@@ -62,7 +62,7 @@ export default function OnboardingScreen() {
           {/* ── Brand mark ── */}
           <View style={ss.brandBlock}>
             {/* monogram */}
-            <Text style={ss.monogram}>N+N</Text>
+            <Text style={ss.monogram}>N|N</Text>
 
             {/* wordmark divider row */}
             <View style={ss.dividerRow}>
@@ -133,7 +133,7 @@ const ss = StyleSheet.create({
   },
 
   monogram: {
-    fontFamily: 'CormorantGaramond_700Bold_Italic',
+    fontFamily: 'CormorantGaramond_400Regular',
     fontSize: 72,
     color: '#F0EAE0',
     letterSpacing: 1,

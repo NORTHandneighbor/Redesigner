@@ -13,6 +13,7 @@ import {
   useFonts,
 } from '@expo-google-fonts/inter';
 import {
+  CormorantGaramond_400Regular,
   CormorantGaramond_400Regular_Italic,
   CormorantGaramond_700Bold,
   CormorantGaramond_700Bold_Italic,
@@ -46,6 +47,7 @@ export default function RootLayout() {
     Inter_500Medium,
     Inter_600SemiBold,
     Inter_700Bold,
+    CormorantGaramond_400Regular,
     CormorantGaramond_400Regular_Italic,
     CormorantGaramond_700Bold,
     CormorantGaramond_700Bold_Italic,
