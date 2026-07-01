@@ -1,0 +1,183 @@
+import React from 'react';
+import {
+  FlatList,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useColors } from '@/hooks/useColors';
+import { useAppContext, Project } from '@/context/AppContext';
+
+function ProjectCard({ project }: { project: Project }) {
+  const colors = useColors();
+  const ago = (iso: string) => {
+    const diff = Date.now() - new Date(iso).getTime();
+    const days = Math.floor(diff / 86400000);
+    if (days === 0) return 'Today';
+    if (days === 1) return 'Yesterday';
+    return `${days} days ago`;
+  };
+
+  return (
+    <Pressable
+      onPress={() => router.push(`/designs?projectId=${project.id}`)}
+      style={({ pressed }) => [
+        ss.card,
+        {
+          backgroundColor: colors.card,
+          borderRadius: colors.radius,
+          borderColor: colors.border,
+          opacity: pressed ? 0.85 : 1,
+        },
+      ]}
+    >
+      <View style={[ss.thumb, { backgroundColor: colors.secondary, borderRadius: colors.radius - 2 }]}>
+        <Ionicons name="home-outline" size={36} color={colors.primary} />
+      </View>
+      <View style={ss.info}>
+        <Text style={[ss.name, { color: colors.foreground }]} numberOfLines={1}>
+          {project.name}
+        </Text>
+        {project.selectedStyle && (
+          <View style={[ss.stylePill, { backgroundColor: colors.secondary }]}>
+            <Text style={[ss.stylePillText, { color: colors.accent }]}>
+              {project.selectedStyle.label}
+            </Text>
+          </View>
+        )}
+        <Text style={[ss.meta, { color: colors.mutedForeground }]}>
+          {project.designs.length} concept{project.designs.length !== 1 ? 's' : ''} · {ago(project.createdAt)}
+        </Text>
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={colors.mutedForeground} />
+    </Pressable>
+  );
+}
+
+export default function ProjectsScreen() {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const { projects } = useAppContext();
+  const topPad = Platform.OS === 'web' ? 67 : insets.top;
+
+  return (
+    <View style={[ss.container, { backgroundColor: colors.background }]}>
+      <FlatList
+        data={projects}
+        keyExtractor={p => p.id}
+        renderItem={({ item }) => <ProjectCard project={item} />}
+        contentContainerStyle={[ss.list, { paddingTop: topPad + 20 }]}
+        showsVerticalScrollIndicator={false}
+        ListHeaderComponent={
+          <View style={ss.header}>
+            <Text style={[ss.title, { color: colors.foreground }]}>My Projects</Text>
+            <Pressable
+              onPress={() => router.push('/upload')}
+              style={({ pressed }) => [
+                ss.newBtn,
+                { backgroundColor: colors.primary, borderRadius: colors.radius - 4, opacity: pressed ? 0.85 : 1 },
+              ]}
+            >
+              <Ionicons name="add" size={18} color="#fff" />
+              <Text style={ss.newBtnText}>New</Text>
+            </Pressable>
+          </View>
+        }
+        ListEmptyComponent={
+          <View style={ss.empty}>
+            <Ionicons name="home-outline" size={48} color={colors.border} />
+            <Text style={[ss.emptyTitle, { color: colors.foreground }]}>No projects yet</Text>
+            <Text style={[ss.emptyText, { color: colors.mutedForeground }]}>
+              Upload your first space to get started
+            </Text>
+            <Pressable
+              onPress={() => router.push('/upload')}
+              style={({ pressed }) => [
+                ss.emptyBtn,
+                { backgroundColor: colors.primary, borderRadius: colors.radius, opacity: pressed ? 0.85 : 1 },
+              ]}
+            >
+              <Text style={ss.emptyBtnText}>UPLOAD YOUR SPACE</Text>
+            </Pressable>
+          </View>
+        }
+        ListFooterComponent={<View style={{ height: Platform.OS === 'web' ? 34 + 84 : 100 }} />}
+      />
+    </View>
+  );
+}
+
+const ss = StyleSheet.create({
+  container: { flex: 1 },
+  list: { paddingHorizontal: 20 },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  title: {
+    fontSize: 26,
+    fontFamily: 'Inter_700Bold',
+    letterSpacing: -0.3,
+  },
+  newBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    gap: 4,
+  },
+  newBtnText: {
+    color: '#fff',
+    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    marginBottom: 10,
+    borderWidth: 1,
+    gap: 14,
+  },
+  thumb: {
+    width: 72,
+    height: 72,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  info: { flex: 1, gap: 5 },
+  name: { fontSize: 15, fontFamily: 'Inter_600SemiBold' },
+  stylePill: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 4,
+  },
+  stylePillText: { fontSize: 11, fontFamily: 'Inter_600SemiBold', letterSpacing: 0.5 },
+  meta: { fontSize: 12, fontFamily: 'Inter_400Regular' },
+  empty: {
+    alignItems: 'center',
+    paddingTop: 60,
+    gap: 12,
+  },
+  emptyTitle: { fontSize: 20, fontFamily: 'Inter_600SemiBold', marginTop: 8 },
+  emptyText: { fontSize: 14, fontFamily: 'Inter_400Regular', textAlign: 'center', maxWidth: 260 },
+  emptyBtn: {
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+    marginTop: 8,
+  },
+  emptyBtnText: {
+    color: '#fff',
+    fontSize: 12,
+    fontFamily: 'Inter_600SemiBold',
+    letterSpacing: 2,
+  },
+});

@@ -1,0 +1,296 @@
+import React, { useState } from 'react';
+import {
+  Image,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
+import * as Haptics from 'expo-haptics';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useColors } from '@/hooks/useColors';
+import { useAppContext } from '@/context/AppContext';
+
+export default function UploadScreen() {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const { setCurrentRoomImage } = useAppContext();
+  const [imageUri, setImageUri] = useState<string | null>(null);
+  const topPad = Platform.OS === 'web' ? 67 : insets.top;
+  const bottomPad = Platform.OS === 'web' ? 34 : insets.bottom;
+
+  const pickImage = async () => {
+    if (Platform.OS === 'web') {
+      // Web: use image picker directly
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.8,
+        allowsEditing: true,
+        aspect: [4, 3],
+      });
+      if (!result.canceled && result.assets[0]) {
+        setImageUri(result.assets[0].uri);
+      }
+      return;
+    }
+
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      const cameraStatus = await ImagePicker.requestCameraPermissionsAsync();
+      if (cameraStatus.status !== 'granted') return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.8,
+      allowsEditing: true,
+      aspect: [4, 3],
+    });
+
+    if (!result.canceled && result.assets[0]) {
+      setImageUri(result.assets[0].uri);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+  };
+
+  const openCamera = async () => {
+    if (Platform.OS === 'web') {
+      pickImage();
+      return;
+    }
+    const { status } = await ImagePicker.requestCameraPermissionsAsync();
+    if (status !== 'granted') return;
+    const result = await ImagePicker.launchCameraAsync({
+      quality: 0.8,
+      allowsEditing: true,
+      aspect: [4, 3],
+    });
+    if (!result.canceled && result.assets[0]) {
+      setImageUri(result.assets[0].uri);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+  };
+
+  const handleContinue = () => {
+    if (!imageUri) return;
+    setCurrentRoomImage(imageUri);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    router.push('/choose-style');
+  };
+
+  return (
+    <View style={[ss.container, { backgroundColor: colors.background }]}>
+      {/* Header */}
+      <View style={[ss.header, { paddingTop: topPad + 12 }]}>
+        <Pressable onPress={() => router.back()} hitSlop={10}>
+          <Ionicons name="arrow-back" size={24} color={colors.foreground} />
+        </Pressable>
+        <Text style={[ss.headerTitle, { color: colors.foreground }]}>Upload Your Space</Text>
+        <View style={{ width: 24 }} />
+      </View>
+
+      <View style={ss.body}>
+        <Text style={[ss.subtitle, { color: colors.mutedForeground }]}>
+          Take a photo of your room to get started
+        </Text>
+
+        {/* Image area */}
+        <Pressable
+          onPress={pickImage}
+          style={({ pressed }) => [
+            ss.imageArea,
+            {
+              backgroundColor: colors.secondary,
+              borderColor: imageUri ? colors.primary : colors.border,
+              borderRadius: colors.radius,
+              opacity: pressed ? 0.85 : 1,
+            },
+          ]}
+        >
+          {imageUri ? (
+            <Image source={{ uri: imageUri }} style={ss.previewImage} resizeMode="cover" />
+          ) : (
+            <View style={ss.placeholder}>
+              <View style={[ss.cameraBtn, { backgroundColor: colors.card }]}>
+                <Ionicons name="camera-outline" size={32} color={colors.primary} />
+              </View>
+              <Text style={[ss.placeholderText, { color: colors.mutedForeground }]}>
+                Tap to choose a photo
+              </Text>
+            </View>
+          )}
+        </Pressable>
+
+        {/* Source options */}
+        <View style={ss.sourceRow}>
+          <Pressable
+            onPress={pickImage}
+            style={({ pressed }) => [
+              ss.sourceBtn,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+                borderRadius: colors.radius,
+                opacity: pressed ? 0.75 : 1,
+              },
+            ]}
+          >
+            <Ionicons name="images-outline" size={20} color={colors.foreground} />
+            <Text style={[ss.sourceBtnText, { color: colors.foreground }]}>Photo Library</Text>
+          </Pressable>
+          <Pressable
+            onPress={openCamera}
+            style={({ pressed }) => [
+              ss.sourceBtn,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+                borderRadius: colors.radius,
+                opacity: pressed ? 0.75 : 1,
+              },
+            ]}
+          >
+            <Ionicons name="camera-outline" size={20} color={colors.foreground} />
+            <Text style={[ss.sourceBtnText, { color: colors.foreground }]}>Camera</Text>
+          </Pressable>
+        </View>
+
+        <View style={ss.tips}>
+          {['Include the whole room', 'Good natural lighting', 'Avoid clutter in frame'].map(tip => (
+            <View key={tip} style={ss.tipRow}>
+              <Ionicons name="checkmark-circle" size={14} color={colors.primary} />
+              <Text style={[ss.tipText, { color: colors.mutedForeground }]}>{tip}</Text>
+            </View>
+          ))}
+        </View>
+      </View>
+
+      {/* Continue button */}
+      <View style={[ss.footer, { paddingBottom: bottomPad + 20 }]}>
+        <Pressable
+          onPress={handleContinue}
+          disabled={!imageUri}
+          style={({ pressed }) => [
+            ss.continueBtn,
+            {
+              backgroundColor: imageUri ? colors.primary : colors.muted,
+              borderRadius: colors.radius,
+              opacity: pressed ? 0.85 : 1,
+            },
+          ]}
+        >
+          <Text style={[ss.continueBtnText, { color: imageUri ? '#fff' : colors.mutedForeground }]}>
+            CONTINUE
+          </Text>
+          <Ionicons name="arrow-forward" size={16} color={imageUri ? '#fff' : colors.mutedForeground} />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const ss = StyleSheet.create({
+  container: { flex: 1 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingBottom: 12,
+  },
+  headerTitle: {
+    fontSize: 17,
+    fontFamily: 'Inter_600SemiBold',
+    letterSpacing: 0.2,
+  },
+  body: {
+    flex: 1,
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    gap: 16,
+  },
+  subtitle: {
+    fontSize: 14,
+    fontFamily: 'Inter_400Regular',
+    lineHeight: 20,
+  },
+  imageArea: {
+    height: 240,
+    borderWidth: 1.5,
+    overflow: 'hidden',
+    borderStyle: 'dashed',
+  },
+  previewImage: {
+    width: '100%',
+    height: '100%',
+  },
+  placeholder: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+  },
+  cameraBtn: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  placeholderText: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+  },
+  sourceRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  sourceBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    gap: 8,
+    borderWidth: 1,
+  },
+  sourceBtnText: {
+    fontSize: 13,
+    fontFamily: 'Inter_500Medium',
+  },
+  tips: { gap: 8 },
+  tipRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  tipText: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+  },
+  footer: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
+  },
+  continueBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 16,
+    gap: 8,
+  },
+  continueBtnText: {
+    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold',
+    letterSpacing: 2,
+  },
+});
