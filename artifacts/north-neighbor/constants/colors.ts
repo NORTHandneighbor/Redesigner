@@ -1,44 +1,44 @@
 /**
  * North + Neighbor brand palette
- * Warm cream, burnished gold, and rich charcoal
+ * Moody dark charcoal with burnished gold accents
  */
 const colors = {
   light: {
     // Legacy aliases
-    text: '#2C2416',
+    text: '#F0EAE0',
     tint: '#C4A46B',
 
-    // Core surfaces
-    background: '#FAF6F1',
-    foreground: '#2C2416',
+    // Core surfaces — deep warm charcoal
+    background: '#1C1916',
+    foreground: '#F0EAE0',
 
     // Cards / elevated surfaces
-    card: '#FFFFFF',
-    cardForeground: '#2C2416',
+    card: '#252119',
+    cardForeground: '#F0EAE0',
 
-    // Primary — warm gold
+    // Primary — burnished gold
     primary: '#C4A46B',
-    primaryForeground: '#FFFFFF',
+    primaryForeground: '#1C1916',
 
-    // Secondary — pale taupe
-    secondary: '#EDE7DB',
-    secondaryForeground: '#2C2416',
+    // Secondary — dark warm surface
+    secondary: '#2A261E',
+    secondaryForeground: '#F0EAE0',
 
     // Muted
-    muted: '#EDE7DB',
-    mutedForeground: '#9B8B7A',
+    muted: '#2A261E',
+    mutedForeground: '#8A7B6E',
 
-    // Accent — deeper warm brown
-    accent: '#8B7355',
-    accentForeground: '#FFFFFF',
+    // Accent — deeper gold
+    accent: '#B8955A',
+    accentForeground: '#1C1916',
 
     // Destructive
     destructive: '#ef4444',
-    destructiveForeground: '#ffffff',
+    destructiveForeground: '#F0EAE0',
 
     // Borders
-    border: '#DDD4C7',
-    input: '#DDD4C7',
+    border: '#3A332A',
+    input: '#3A332A',
   },
 
   radius: 12,

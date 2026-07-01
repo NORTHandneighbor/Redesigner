@@ -33,7 +33,7 @@ export function StyleCard({ style, image, selected, onPress }: StyleCardProps) {
           <Ionicons name="checkmark" size={12} color="#fff" />
         </View>
       )}
-      <View style={[ss.label, { backgroundColor: 'rgba(44,36,22,0.55)' }]}>
+      <View style={[ss.label, { backgroundColor: 'rgba(0,0,0,0.72)' }]}>
         <Text style={ss.labelText}>{style.label.toUpperCase()}</Text>
       </View>
     </Pressable>

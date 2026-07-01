@@ -14,11 +14,11 @@ const CATEGORY_ICONS: Record<Product['category'], keyof typeof MaterialCommunity
 };
 
 const CATEGORY_COLORS: Record<Product['category'], string> = {
-  chair: '#EDE7DB',
-  table: '#E5DDD0',
-  lamp: '#F0EAE0',
-  rug: '#E8E0D5',
-  sofa: '#EBE4D8',
+  chair: '#2C2820',
+  table: '#28241A',
+  lamp: '#2E2A1E',
+  rug: '#2A261C',
+  sofa: '#2E2A1F',
 };
 
 interface ProductCardProps {
