@@ -104,7 +104,7 @@ const ss = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 17,
-    fontFamily: 'Inter_600SemiBold',
+    fontFamily: 'PlayfairDisplay_700Bold',
     letterSpacing: 0.2,
   },
   scroll: { paddingHorizontal: 20 },
@@ -128,7 +128,7 @@ const ss = StyleSheet.create({
   },
   totalAmount: {
     fontSize: 24,
-    fontFamily: 'Inter_700Bold',
+    fontFamily: 'PlayfairDisplay_700Bold',
     letterSpacing: -0.5,
   },
   shareBtn: {

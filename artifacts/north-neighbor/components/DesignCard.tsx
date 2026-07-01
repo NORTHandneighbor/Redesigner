@@ -94,7 +94,7 @@ const ss = StyleSheet.create({
   },
   name: {
     fontSize: 15,
-    fontFamily: 'Inter_600SemiBold',
+    fontFamily: 'PlayfairDisplay_700Bold',
     letterSpacing: 0.2,
   },
   shopBtn: {
@@ -104,7 +104,7 @@ const ss = StyleSheet.create({
   shopBtnText: {
     color: '#fff',
     fontSize: 12,
-    fontFamily: 'Inter_600SemiBold',
+    fontFamily: 'PlayfairDisplay_700Bold',
     letterSpacing: 1.8,
   },
 });

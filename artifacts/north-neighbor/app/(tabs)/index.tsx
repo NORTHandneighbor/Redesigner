@@ -149,8 +149,8 @@ const ss = StyleSheet.create({
     marginBottom: 2,
   },
   heroTitle: {
-    fontSize: 26,
-    fontFamily: 'Inter_700Bold',
+    fontSize: 28,
+    fontFamily: 'PlayfairDisplay_700Bold',
     letterSpacing: -0.3,
   },
   avatarCircle: {
@@ -182,8 +182,8 @@ const ss = StyleSheet.create({
   bannerTitle: {
     color: '#fff',
     fontSize: 22,
-    fontFamily: 'Inter_700Bold',
-    lineHeight: 28,
+    fontFamily: 'PlayfairDisplay_700Bold_Italic',
+    lineHeight: 30,
   },
   bannerSub: {
     color: 'rgba(255,255,255,0.6)',
@@ -245,7 +245,7 @@ const ss = StyleSheet.create({
   },
   miniCardTitle: {
     fontSize: 14,
-    fontFamily: 'Inter_600SemiBold',
+    fontFamily: 'PlayfairDisplay_700Bold',
   },
   miniCardSub: {
     fontSize: 12,

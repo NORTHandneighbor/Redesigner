@@ -112,10 +112,10 @@ const ss = StyleSheet.create({
     paddingHorizontal: 32,
   },
   monogram: {
-    fontSize: 52,
+    fontSize: 56,
     color: '#fff',
-    fontFamily: 'Inter_700Bold',
-    letterSpacing: 4,
+    fontFamily: 'PlayfairDisplay_700Bold_Italic',
+    letterSpacing: 2,
     textShadowColor: 'rgba(0,0,0,0.3)',
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 8,
