@@ -148,7 +148,7 @@ const ss = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 17,
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'CormorantGaramond_700Bold',
     letterSpacing: 0.2,
   },
   loadingContainer: {
@@ -160,7 +160,7 @@ const ss = StyleSheet.create({
   },
   loadingTitle: {
     fontSize: 20,
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'CormorantGaramond_700Bold',
     marginTop: 8,
   },
   loadingText: {

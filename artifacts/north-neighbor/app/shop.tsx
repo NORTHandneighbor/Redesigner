@@ -104,7 +104,7 @@ const ss = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 17,
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'CormorantGaramond_700Bold',
     letterSpacing: 0.2,
   },
   scroll: { paddingHorizontal: 20 },
@@ -128,7 +128,7 @@ const ss = StyleSheet.create({
   },
   totalAmount: {
     fontSize: 24,
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'CormorantGaramond_700Bold',
     letterSpacing: -0.5,
   },
   shareBtn: {

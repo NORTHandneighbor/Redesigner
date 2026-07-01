@@ -72,7 +72,7 @@ const ss = StyleSheet.create({
   labelText: {
     color: '#fff',
     fontSize: 10,
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'CormorantGaramond_700Bold',
     letterSpacing: 1.5,
   },
 });

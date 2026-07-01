@@ -133,7 +133,7 @@ const ss = StyleSheet.create({
   },
 
   monogram: {
-    fontFamily: 'PlayfairDisplay_700Bold_Italic',
+    fontFamily: 'CormorantGaramond_700Bold_Italic',
     fontSize: 72,
     color: '#F0EAE0',
     letterSpacing: 1,
@@ -156,7 +156,7 @@ const ss = StyleSheet.create({
     alignItems: 'baseline',
   },
   wordmarkBold: {
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontFamily: 'CormorantGaramond_700Bold',
     fontSize: 13,
     color: '#F0EAE0',
     letterSpacing: 4,
@@ -168,7 +168,7 @@ const ss = StyleSheet.create({
     letterSpacing: 2,
   },
   wordmarkLight: {
-    fontFamily: 'PlayfairDisplay_400Regular_Italic',
+    fontFamily: 'CormorantGaramond_400Regular_Italic',
     fontSize: 13,
     color: '#F0EAE0',
     letterSpacing: 2,
