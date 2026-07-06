@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Image, Platform, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
 import { buildStorageUrl } from '@/hooks/useStorageUrl';
+import { ShimmerBox } from '@/components/ShimmerBox';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { isLiquidGlassAvailable } from 'expo-glass-effect';
@@ -14,6 +15,8 @@ import { SymbolView } from 'expo-symbols';
 function ProfileTabIcon({ color, size, focused }: { color: string; size: number; focused: boolean }) {
   const { user } = useAuth();
   const colors = useColors();
+  const [imgLoaded, setImgLoaded] = useState(false);
+  const [imgError, setImgError] = useState(false);
 
   const avatarSize = size + 2; // slightly larger than icon baseline so it looks balanced
   const borderRadius = avatarSize / 2;
@@ -22,6 +25,7 @@ function ProfileTabIcon({ color, size, focused }: { color: string; size: number;
   const initial = user?.displayName?.trim().charAt(0).toUpperCase() ?? '?';
 
   const borderColor = focused ? colors.primary : colors.border;
+  const showPhoto = photoUrl && !imgError;
 
   return (
     <View
@@ -34,15 +38,28 @@ function ProfileTabIcon({ color, size, focused }: { color: string; size: number;
         overflow: 'hidden',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: photoUrl ? 'transparent' : colors.muted,
+        backgroundColor: showPhoto ? 'transparent' : colors.muted,
       }}
     >
-      {photoUrl ? (
-        <Image
-          source={{ uri: photoUrl }}
-          style={{ width: avatarSize, height: avatarSize, borderRadius }}
-          resizeMode="cover"
-        />
+      {showPhoto ? (
+        <>
+          {!imgLoaded && (
+            <ShimmerBox width={avatarSize} height={avatarSize} borderRadius={borderRadius} />
+          )}
+          <Image
+            source={{ uri: photoUrl }}
+            style={{
+              width: avatarSize,
+              height: avatarSize,
+              borderRadius,
+              position: 'absolute',
+              opacity: imgLoaded ? 1 : 0,
+            }}
+            resizeMode="cover"
+            onLoad={() => setImgLoaded(true)}
+            onError={() => setImgError(true)}
+          />
+        </>
       ) : (
         <Text
           style={{

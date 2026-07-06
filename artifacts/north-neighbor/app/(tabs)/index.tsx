@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Image,
   Platform,
@@ -15,6 +15,7 @@ import { useColors } from '@/hooks/useColors';
 import { useAppContext } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
 import { buildStorageUrl } from '@/hooks/useStorageUrl';
+import { ShimmerBox } from '@/components/ShimmerBox';
 
 function ProjectMiniCard({ project }: { project: { id: string; name: string; selectedStyle: { label: string } | null; designs: { length: number } } }) {
   const colors = useColors();
@@ -53,6 +54,8 @@ export default function HomeScreen() {
   const photoUrl = user?.profilePhotoKey ? buildStorageUrl(user.profilePhotoKey) : null;
   const initial = userName.trim().charAt(0).toUpperCase() || 'N';
   const recent = projects.slice(0, 3);
+  const [avatarLoaded, setAvatarLoaded] = useState(false);
+  const [avatarError, setAvatarError] = useState(false);
 
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
 
@@ -82,19 +85,26 @@ export default function HomeScreen() {
             style={({ pressed }) => [
               ss.avatarCircle,
               {
-                backgroundColor: photoUrl ? 'transparent' : colors.primary,
+                backgroundColor: photoUrl && !avatarError ? 'transparent' : colors.primary,
                 borderWidth: 2,
                 borderColor: colors.primary,
                 opacity: pressed ? 0.75 : 1,
               },
             ]}
           >
-            {photoUrl ? (
-              <Image
-                source={{ uri: photoUrl }}
-                style={ss.avatarImage}
-                resizeMode="cover"
-              />
+            {photoUrl && !avatarError ? (
+              <>
+                {!avatarLoaded && (
+                  <ShimmerBox width={44} height={44} borderRadius={22} />
+                )}
+                <Image
+                  source={{ uri: photoUrl }}
+                  style={[ss.avatarImage, avatarLoaded ? undefined : ss.hidden]}
+                  resizeMode="cover"
+                  onLoad={() => setAvatarLoaded(true)}
+                  onError={() => setAvatarError(true)}
+                />
+              </>
             ) : (
               <Text style={ss.avatarText}>{initial}</Text>
             )}
@@ -191,6 +201,10 @@ const ss = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
+    position: 'absolute',
+  },
+  hidden: {
+    opacity: 0,
   },
   avatarText: {
     color: '#fff',
