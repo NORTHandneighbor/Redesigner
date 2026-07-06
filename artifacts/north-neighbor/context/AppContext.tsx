@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createHomeImageVariant, deleteHomeImageVariant, listHomeImageVariants, renameHomeImageVariant } from '@workspace/api-client-react';
+import { createHomeImageVariant, deleteHomeImageVariant, listHomeImageVariants, renameHomeImageVariant, restyleHomeImage } from '@workspace/api-client-react';
 
 export interface StyleOption {
   id: string;
@@ -314,22 +314,42 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       if (project.roomImageId) {
         try {
-          // Use a deterministic placeholder key since no real AI generation yet.
-          // When real generation is added, pass the actual uploaded storageKey here.
-          const placeholderKey = `mock/variants/${project.roomImageId}/${design.imageKey}`;
-          const remote = await createHomeImageVariant(project.roomImageId, {
-            storageKey: placeholderKey,
-            kind: 'restyle',
-            label: label ?? design.name,
-          });
-          variant = {
-            id: remote.id,
-            parentId: remote.parentId,
-            storageKey: remote.storageKey,
-            kind: remote.kind,
-            label: remote.label ?? null,
-            createdAt: remote.createdAt,
-          };
+          // Determine the style label from the project for prompt generation.
+          const styleLabel = project.selectedStyle?.label;
+
+          if (project.roomStorageKey && !project.roomStorageKey.startsWith('mock/')) {
+            // Real uploaded image → trigger full AI restyle via Replicate.
+            const remote = await restyleHomeImage(project.roomImageId, {
+              imageKey: design.imageKey,
+              styleLabel,
+              label: label ?? design.name,
+            });
+            variant = {
+              id: remote.id,
+              parentId: remote.parentId,
+              storageKey: remote.storageKey,
+              kind: remote.kind,
+              label: remote.label ?? null,
+              createdAt: remote.createdAt,
+            };
+          } else {
+            // No real upload yet — fall back to creating a variant record with a
+            // placeholder key so the flow still works end-to-end.
+            const placeholderKey = `mock/variants/${project.roomImageId}/${design.imageKey}`;
+            const remote = await createHomeImageVariant(project.roomImageId, {
+              storageKey: placeholderKey,
+              kind: 'restyle',
+              label: label ?? design.name,
+            });
+            variant = {
+              id: remote.id,
+              parentId: remote.parentId,
+              storageKey: remote.storageKey,
+              kind: remote.kind,
+              label: remote.label ?? null,
+              createdAt: remote.createdAt,
+            };
+          }
         } catch {
           // Fall through to local-only variant
         }

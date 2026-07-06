@@ -194,6 +194,55 @@ export class ObjectStorageService {
     return normalizedPath;
   }
 
+  /**
+   * Upload a raw buffer to object storage and return the normalized /objects/… path.
+   * The object is placed under the private dir, same as presigned-URL uploads.
+   */
+  async uploadBuffer(
+    buffer: Buffer,
+    contentType: string,
+    objectId: string = randomUUID(),
+  ): Promise<string> {
+    const privateObjectDir = this.getPrivateObjectDir();
+    const fullPath = `${privateObjectDir.replace(/\/$/, '')}/uploads/${objectId}`;
+    const { bucketName, objectName } = parseObjectPath(fullPath);
+    const bucket = objectStorageClient.bucket(bucketName);
+    const file = bucket.file(objectName);
+    await file.save(buffer, { contentType, resumable: false });
+    return `/objects/uploads/${objectId}`;
+  }
+
+  /**
+   * Return a short-lived signed GET URL for an object that lives under the
+   * private object dir (path must start with /objects/).
+   */
+  async getSignedDownloadUrl(objectPath: string, ttlSec = 900): Promise<string> {
+    const objectFile = await this.getObjectEntityFile(objectPath);
+    const { bucketName, objectName } = parseObjectPath(
+      objectFile.cloudStorageURI.toString().replace('gs:/', ''),
+    );
+    const request = {
+      bucket_name: bucketName,
+      object_name: objectName,
+      method: 'GET' as const,
+      expires_at: new Date(Date.now() + ttlSec * 1000).toISOString(),
+    };
+    const response = await fetch(
+      `${REPLIT_SIDECAR_ENDPOINT}/object-storage/signed-object-url`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(request),
+        signal: AbortSignal.timeout(30_000),
+      },
+    );
+    if (!response.ok) {
+      throw new Error(`Failed to sign download URL: ${response.status}`);
+    }
+    const { signed_url } = await response.json() as { signed_url: string };
+    return signed_url;
+  }
+
   async deleteObjectEntity(rawPath: string): Promise<void> {
     const normalizedPath = this.normalizeObjectEntityPath(rawPath);
     if (!normalizedPath.startsWith('/')) {
