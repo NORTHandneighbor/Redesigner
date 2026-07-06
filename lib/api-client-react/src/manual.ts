@@ -57,6 +57,17 @@ export async function setHomeImageVariantOrder(
 }
 
 /**
+ * Ask the server to resend the verification email for a pending email change.
+ * Returns 204 on success. Throws if there is no pending change or sending fails.
+ */
+export async function resendEmailVerification(options?: RequestInit): Promise<void> {
+  await customFetch<void>("/api/auth/me/resend-email-verification", {
+    method: "POST",
+    ...options,
+  });
+}
+
+/**
  * Fetch the saved display order for a home image's variants.
  * Returns an ordered array of variant UUIDs, or an empty array if none is saved.
  */

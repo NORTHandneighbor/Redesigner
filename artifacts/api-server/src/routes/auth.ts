@@ -275,6 +275,42 @@ router.get("/auth/confirm-email", async (req, res) => {
   res.send(htmlPage("Email confirmed!", "Your email address has been updated successfully. You can now log in with your new email.", true));
 });
 
+// POST /auth/me/resend-email-verification
+router.post("/auth/me/resend-email-verification", requireAuth, async (req, res) => {
+  const [user] = await db
+    .select({
+      id: usersTable.id,
+      pendingEmail: usersTable.pendingEmail,
+    })
+    .from(usersTable)
+    .where(eq(usersTable.id, req.user!.sub))
+    .limit(1);
+
+  if (!user) {
+    res.status(401).json({ error: "User not found" });
+    return;
+  }
+
+  if (!user.pendingEmail) {
+    res.status(400).json({ error: "No pending email change" });
+    return;
+  }
+
+  try {
+    await sendEmailVerification({
+      toEmail: user.pendingEmail,
+      userId: user.id,
+      newEmail: user.pendingEmail,
+    });
+  } catch (err) {
+    console.error("[auth] Failed to resend verification email:", err);
+    res.status(500).json({ error: "Failed to send verification email" });
+    return;
+  }
+
+  res.status(204).send();
+});
+
 // GET /auth/me
 router.get("/auth/me", requireAuth, async (req, res) => {
   const [row] = await db

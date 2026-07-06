@@ -21,7 +21,7 @@ import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
 import { useAppContext } from '@/context/AppContext';
 import { buildStorageUrl } from '@/hooks/useStorageUrl';
-import { getGetMeQueryKey, requestUploadUrl, useSetProfilePhoto, useUpdateMe } from '@workspace/api-client-react';
+import { getGetMeQueryKey, requestUploadUrl, resendEmailVerification, useSetProfilePhoto, useUpdateMe } from '@workspace/api-client-react';
 
 const STYLE_PREFS = [
   'Classic',
@@ -65,6 +65,8 @@ export default function ProfileScreen() {
   const [isEditingEmail, setIsEditingEmail] = useState(false);
   const [emailInput, setEmailInput] = useState('');
   const [isSavingEmail, setIsSavingEmail] = useState(false);
+  const [isResendingEmail, setIsResendingEmail] = useState(false);
+  const [resendSuccess, setResendSuccess] = useState(false);
 
   const queryClient = useQueryClient();
   const { mutateAsync: setProfilePhotoApi } = useSetProfilePhoto();
@@ -115,6 +117,24 @@ export default function ProfileScreen() {
   const cancelEditingEmail = () => {
     setIsEditingEmail(false);
     setEmailInput('');
+  };
+
+  const handleResendVerification = async () => {
+    if (isResendingEmail) return;
+    setIsResendingEmail(true);
+    setResendSuccess(false);
+    try {
+      await resendEmailVerification();
+      setResendSuccess(true);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      // Clear the success indicator after 4 seconds
+      setTimeout(() => setResendSuccess(false), 4000);
+    } catch (err) {
+      console.error('Failed to resend verification email:', err);
+      Alert.alert('Could not resend', 'Failed to resend the verification email. Please try again.');
+    } finally {
+      setIsResendingEmail(false);
+    }
   };
 
   const saveEmail = async () => {
@@ -400,11 +420,40 @@ export default function ProfileScreen() {
               </Pressable>
               {pendingEmail && (
                 <View style={[ss.pendingEmailBanner, { backgroundColor: colors.secondary, borderRadius: colors.radius - 4 }]}>
-                  <Ionicons name="mail-outline" size={13} color={colors.accent} />
-                  <Text style={[ss.pendingEmailText, { color: colors.mutedForeground }]}>
-                    Verify new email:{' '}
-                    <Text style={{ color: colors.foreground }}>{pendingEmail}</Text>
-                  </Text>
+                  <View style={ss.pendingEmailRow}>
+                    <Ionicons name="mail-outline" size={13} color={colors.accent} />
+                    <Text style={[ss.pendingEmailText, { color: colors.mutedForeground }]}>
+                      Verify new email:{' '}
+                      <Text style={{ color: colors.foreground }}>{pendingEmail}</Text>
+                    </Text>
+                  </View>
+                  <Pressable
+                    onPress={handleResendVerification}
+                    disabled={isResendingEmail}
+                    style={({ pressed }) => [
+                      ss.resendBtn,
+                      {
+                        backgroundColor: resendSuccess ? colors.accent + '22' : colors.card,
+                        borderColor: resendSuccess ? colors.accent : colors.border,
+                        borderRadius: colors.radius - 6,
+                        opacity: pressed ? 0.7 : 1,
+                      },
+                    ]}
+                  >
+                    {isResendingEmail ? (
+                      <ActivityIndicator size="small" color={colors.accent} />
+                    ) : resendSuccess ? (
+                      <>
+                        <Ionicons name="checkmark-circle-outline" size={13} color={colors.accent} />
+                        <Text style={[ss.resendBtnText, { color: colors.accent }]}>Sent!</Text>
+                      </>
+                    ) : (
+                      <>
+                        <Ionicons name="refresh-outline" size={13} color={colors.mutedForeground} />
+                        <Text style={[ss.resendBtnText, { color: colors.mutedForeground }]}>Resend email</Text>
+                      </>
+                    )}
+                  </Pressable>
                 </View>
               )}
             </>
@@ -514,17 +563,37 @@ const ss = StyleSheet.create({
     marginTop: 2,
   },
   pendingEmailBanner: {
+    flexDirection: 'column',
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    marginTop: 2,
+  },
+  pendingEmailRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    marginTop: 2,
   },
   pendingEmailText: {
     fontSize: 11,
     fontFamily: 'Inter_400Regular',
     flexShrink: 1,
+  },
+  resendBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderWidth: 1,
+    alignSelf: 'flex-start',
+    minWidth: 110,
+    minHeight: 30,
+  },
+  resendBtnText: {
+    fontSize: 12,
+    fontFamily: 'Inter_500Medium',
   },
   nameEditRow: {
     width: '100%',
