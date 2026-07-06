@@ -1,5 +1,6 @@
 import React, { useCallback, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Dimensions,
   Image,
   ImageSourcePropType,
@@ -49,6 +50,8 @@ export function VariantCompareModal({
   const [sliderX, setSliderX] = useState(SCREEN_W / 2);
   const sliderXRef = useRef(SCREEN_W / 2);
   const lastXRef = useRef(SCREEN_W / 2);
+  const [afterLoading, setAfterLoading] = useState(true);
+  const [beforeLoading, setBeforeLoading] = useState(true);
 
   const panResponder = useRef(
     PanResponder.create({
@@ -73,6 +76,8 @@ export function VariantCompareModal({
     sliderXRef.current = mid;
     lastXRef.current = mid;
     setSliderX(mid);
+    setAfterLoading(true);
+    setBeforeLoading(true);
   }, []);
 
   const handleClose = () => {
@@ -108,7 +113,18 @@ export function VariantCompareModal({
         {/* Comparison area */}
         <View style={[ss.compareWrapper, { height: IMAGE_H }]}>
           {/* AFTER — full width base */}
-          <Image source={afterSource} style={ss.baseImage} resizeMode="cover" />
+          <Image
+            source={afterSource}
+            style={ss.baseImage}
+            resizeMode="cover"
+            onLoadStart={() => setAfterLoading(true)}
+            onLoadEnd={() => setAfterLoading(false)}
+          />
+          {afterLoading && (
+            <View style={ss.loadingOverlay}>
+              <ActivityIndicator size="small" color="rgba(255,255,255,0.6)" />
+            </View>
+          )}
 
           {/* BEFORE — clipped to the left of the slider */}
           <View style={[ss.beforeClip, { width: sliderX }]}>
@@ -116,7 +132,14 @@ export function VariantCompareModal({
               source={beforeSource}
               style={[ss.baseImage, { width: SCREEN_W }]}
               resizeMode="cover"
+              onLoadStart={() => setBeforeLoading(true)}
+              onLoadEnd={() => setBeforeLoading(false)}
             />
+            {beforeLoading && (
+              <View style={[ss.loadingOverlay, { width: SCREEN_W }]}>
+                <ActivityIndicator size="small" color="rgba(255,255,255,0.6)" />
+              </View>
+            )}
           </View>
 
           {/* Divider line */}
@@ -214,6 +237,16 @@ const ss = StyleSheet.create({
     left: 0,
     width: SCREEN_W,
     height: IMAGE_H,
+  },
+  loadingOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: SCREEN_W,
+    height: IMAGE_H,
+    backgroundColor: '#1a1a1a',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   beforeClip: {
     position: 'absolute',

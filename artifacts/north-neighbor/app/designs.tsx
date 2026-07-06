@@ -154,14 +154,32 @@ export default function DesignsScreen() {
     ? Object.values(activeProject.variants)
     : [];
 
-  /** "Before" source: use the persisted room image URI if available, else a concept placeholder. */
+  /**
+   * "Before" source: prefer the in-memory local URI (fastest); fall back to the
+   * object-storage URL built from roomStorageKey (needs auth header); finally
+   * use a static placeholder for demo projects that have neither.
+   */
   const beforeSource = activeProject?.roomImageUri
     ? { uri: activeProject.roomImageUri }
+    : activeProject?.roomStorageKey && !activeProject.roomStorageKey.startsWith('mock/')
+    ? {
+        uri: buildStorageUrl(activeProject.roomStorageKey),
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      }
     : CONCEPT_IMAGES.concept1;
 
-  /** "After" source: the restyled variant image derived from its storageKey. */
+  /**
+   * "After" source: when the variant's storageKey is a real object path (begins
+   * with /objects/) serve it from object storage with auth; otherwise fall back
+   * to the static concept placeholder for legacy/mock keys.
+   */
   const afterSource = compareVariant
-    ? designAfterSource(compareVariant.storageKey)
+    ? compareVariant.storageKey.startsWith('/objects/')
+      ? {
+          uri: buildStorageUrl(compareVariant.storageKey),
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        }
+      : designAfterSource(compareVariant.storageKey)
     : CONCEPT_IMAGES.concept1;
 
   return (
