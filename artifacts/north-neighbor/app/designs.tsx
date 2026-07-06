@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
+  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -14,6 +15,8 @@ import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
 import { useAppContext, Design, ImageVariant } from '@/context/AppContext';
+import { useAuth } from '@/context/AuthContext';
+import { buildStorageUrl } from '@/hooks/useStorageUrl';
 import { DesignCard } from '@/components/DesignCard';
 import { VariantStrip } from '@/components/VariantStrip';
 import { VariantCompareModal } from '@/components/VariantCompareModal';
@@ -43,6 +46,7 @@ export default function DesignsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ projectId?: string }>();
+  const { token } = useAuth();
   const { projects, currentProject, saveProject, toggleFavoriteDesign, saveVariant, loadVariants, deleteVariant } = useAppContext();
 
   const [loading, setLoading] = useState(!params.projectId);
@@ -160,9 +164,28 @@ export default function DesignsScreen() {
       ) : (
         <Animated.View style={[ss.content, { opacity: fadeAnim }]}>
           <ScrollView
-            contentContainerStyle={[ss.scroll, { paddingTop: 8 }]}
+            contentContainerStyle={[ss.scroll, { paddingTop: 0 }]}
             showsVerticalScrollIndicator={false}
           >
+            {/* Room photo hero */}
+            {activeProject?.roomStorageKey ? (
+              <Image
+                source={{
+                  uri: buildStorageUrl(activeProject.roomStorageKey),
+                  headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+                }}
+                style={ss.heroImage}
+                resizeMode="cover"
+              />
+            ) : (
+              <Image
+                source={CONCEPT_IMAGES.concept1}
+                style={ss.heroImage}
+                resizeMode="cover"
+              />
+            )}
+
+            <View style={ss.heroContent}>
             <Text style={[ss.subtitle, { color: colors.mutedForeground }]}>
               Here are your AI concepts
             </Text>
@@ -220,6 +243,7 @@ export default function DesignsScreen() {
             )}
 
             <View style={{ height: Platform.OS === 'web' ? 34 + 84 : 100 }} />
+            </View>{/* end heroContent */}
           </ScrollView>
         </Animated.View>
       )}
@@ -269,7 +293,15 @@ const ss = StyleSheet.create({
   },
   content: { flex: 1 },
   scroll: {
+    paddingHorizontal: 0,
+  },
+  heroImage: {
+    width: '100%',
+    height: 220,
+  },
+  heroContent: {
     paddingHorizontal: 20,
+    paddingTop: 16,
   },
   subtitle: {
     fontSize: 14,
