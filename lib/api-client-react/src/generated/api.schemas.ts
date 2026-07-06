@@ -18,6 +18,14 @@ export interface UserProfile {
   createdAt: string;
 }
 
+export interface UpdateMeRequest {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  displayName: string;
+}
+
 export interface SetProfilePhotoRequest {
   /** The objectPath returned by the upload URL endpoint */
   storageKey: string;

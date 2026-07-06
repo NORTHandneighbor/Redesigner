@@ -83,6 +83,26 @@ export const GetMeResponse = zod.object({
 
 
 /**
+ * @summary Update the current user's profile
+ */
+export const updateMeBodyDisplayNameMax = 80;
+
+
+
+export const UpdateMeBody = zod.object({
+  "displayName": zod.string().min(1).max(updateMeBodyDisplayNameMax)
+})
+
+export const UpdateMeResponse = zod.object({
+  "id": zod.string().uuid(),
+  "email": zod.string().email(),
+  "displayName": zod.string(),
+  "profilePhotoKey": zod.string().nullish().describe('Storage key for the user\'s profile photo, or null if not set'),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
  * Records the storage key of a previously uploaded image as the user's profile photo. Replaces any prior photo.
  * @summary Set or replace the current user's profile photo
  */

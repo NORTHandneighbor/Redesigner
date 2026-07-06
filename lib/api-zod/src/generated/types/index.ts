@@ -18,6 +18,7 @@ export * from './homeImageVariant';
 export * from './logInRequest';
 export * from './setProfilePhotoRequest';
 export * from './signUpRequest';
+export * from './updateMeRequest';
 export * from './uploadUrlRequest';
 export * from './uploadUrlResponse';
 export * from './uploadUrlResponseMetadata';

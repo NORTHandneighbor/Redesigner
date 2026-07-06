@@ -8,6 +8,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -19,7 +20,7 @@ import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
 import { useAppContext } from '@/context/AppContext';
 import { buildStorageUrl } from '@/hooks/useStorageUrl';
-import { requestUploadUrl, useSetProfilePhoto } from '@workspace/api-client-react';
+import { requestUploadUrl, useSetProfilePhoto, useUpdateMe } from '@workspace/api-client-react';
 
 const STYLE_PREFS = [
   'Classic',
@@ -57,8 +58,12 @@ export default function ProfileScreen() {
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
 
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [isEditingName, setIsEditingName] = useState(false);
+  const [nameInput, setNameInput] = useState('');
+  const [isSavingName, setIsSavingName] = useState(false);
 
   const { mutateAsync: setProfilePhotoApi } = useSetProfilePhoto();
+  const { mutateAsync: updateMeApi } = useUpdateMe();
 
   const displayName = user?.displayName ?? '';
   const email = user?.email ?? '';
@@ -82,6 +87,41 @@ export default function ProfileScreen() {
         },
       },
     ]);
+  };
+
+  const startEditingName = () => {
+    setNameInput(displayName);
+    setIsEditingName(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
+
+  const cancelEditingName = () => {
+    setIsEditingName(false);
+    setNameInput('');
+  };
+
+  const saveDisplayName = async () => {
+    const trimmed = nameInput.trim();
+    if (!trimmed) {
+      Alert.alert('Invalid name', 'Display name cannot be empty.');
+      return;
+    }
+    if (trimmed === displayName) {
+      setIsEditingName(false);
+      return;
+    }
+    setIsSavingName(true);
+    try {
+      const updated = await updateMeApi({ data: { displayName: trimmed } });
+      updateUser({ displayName: updated.displayName });
+      setIsEditingName(false);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (err) {
+      console.error('Failed to update display name:', err);
+      Alert.alert('Save failed', 'Could not update your display name. Please try again.');
+    } finally {
+      setIsSavingName(false);
+    }
   };
 
   const pickAndUploadPhoto = async () => {
@@ -186,9 +226,62 @@ export default function ProfileScreen() {
             )}
           </Pressable>
 
-          <Text style={[ss.nameText, { color: colors.foreground }]}>
-            {displayName || 'Your Name'}
-          </Text>
+          {/* Editable display name */}
+          {isEditingName ? (
+            <View style={ss.nameEditRow}>
+              <TextInput
+                style={[
+                  ss.nameInput,
+                  {
+                    color: colors.foreground,
+                    borderColor: colors.primary,
+                    backgroundColor: colors.secondary,
+                    borderRadius: colors.radius - 4,
+                  },
+                ]}
+                value={nameInput}
+                onChangeText={setNameInput}
+                autoFocus
+                returnKeyType="done"
+                onSubmitEditing={saveDisplayName}
+                maxLength={80}
+                selectTextOnFocus
+              />
+              <View style={ss.nameEditActions}>
+                <Pressable
+                  onPress={cancelEditingName}
+                  style={[ss.nameActionBtn, { backgroundColor: colors.secondary, borderRadius: colors.radius - 4 }]}
+                  disabled={isSavingName}
+                >
+                  <Text style={[ss.nameActionText, { color: colors.mutedForeground }]}>Cancel</Text>
+                </Pressable>
+                <Pressable
+                  onPress={saveDisplayName}
+                  style={[ss.nameActionBtn, { backgroundColor: colors.primary, borderRadius: colors.radius - 4 }]}
+                  disabled={isSavingName}
+                >
+                  {isSavingName ? (
+                    <ActivityIndicator size="small" color="#fff" />
+                  ) : (
+                    <Text style={[ss.nameActionText, { color: '#fff' }]}>Save</Text>
+                  )}
+                </Pressable>
+              </View>
+            </View>
+          ) : (
+            <Pressable
+              onPress={user ? startEditingName : undefined}
+              style={({ pressed }) => [ss.nameRow, { opacity: pressed ? 0.7 : 1 }]}
+            >
+              <Text style={[ss.nameText, { color: colors.foreground }]}>
+                {displayName || 'Your Name'}
+              </Text>
+              {user && (
+                <Ionicons name="pencil-outline" size={14} color={colors.mutedForeground} style={ss.editIcon} />
+              )}
+            </Pressable>
+          )}
+
           <Text style={[ss.emailText, { color: colors.mutedForeground }]}>
             {email}
           </Text>
@@ -284,9 +377,45 @@ const ss = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   nameText: {
     fontSize: 18,
     fontFamily: 'Inter_600SemiBold',
+  },
+  editIcon: {
+    marginTop: 2,
+  },
+  nameEditRow: {
+    width: '100%',
+    alignItems: 'center',
+    gap: 10,
+  },
+  nameInput: {
+    width: '100%',
+    fontSize: 17,
+    fontFamily: 'Inter_500Medium',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderWidth: 1.5,
+    textAlign: 'center',
+  },
+  nameEditActions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  nameActionBtn: {
+    paddingHorizontal: 20,
+    paddingVertical: 8,
+    minWidth: 80,
+    alignItems: 'center',
+  },
+  nameActionText: {
+    fontSize: 14,
+    fontFamily: 'Inter_500Medium',
   },
   emailText: {
     fontSize: 13,

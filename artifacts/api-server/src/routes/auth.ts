@@ -7,6 +7,7 @@ import { requireAuth } from "../middlewares/requireAuth.js";
 import {
   SignUpBody,
   LogInBody,
+  UpdateMeBody,
 } from "@workspace/api-zod";
 
 const router: IRouter = Router();
@@ -85,6 +86,34 @@ router.post("/auth/login", async (req, res) => {
 // POST /auth/logout (stateless JWT — client discards the token)
 router.post("/auth/logout", requireAuth, (_req, res) => {
   res.status(204).send();
+});
+
+// PATCH /auth/me
+router.patch("/auth/me", requireAuth, async (req, res) => {
+  const parsed = UpdateMeBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Validation error" });
+    return;
+  }
+  const { displayName } = parsed.data;
+
+  const [updated] = await db
+    .update(usersTable)
+    .set({ displayName })
+    .where(eq(usersTable.id, req.user!.sub))
+    .returning({
+      id: usersTable.id,
+      email: usersTable.email,
+      displayName: usersTable.displayName,
+      profilePhotoKey: usersTable.profilePhotoKey,
+      createdAt: usersTable.createdAt,
+    });
+
+  if (!updated) {
+    res.status(401).json({ error: "User not found" });
+    return;
+  }
+  res.json(updated);
 });
 
 // GET /auth/me
