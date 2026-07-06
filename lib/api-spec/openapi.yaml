@@ -398,6 +398,48 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /home-images/{id}/variants/{variantId}:
+    delete:
+      operationId: deleteHomeImageVariant
+      tags: [homeImages]
+      summary: Delete a variant of a home image
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: variantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Variant deleted
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Variant not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /home-images/{id}/variants:
     post:
       operationId: createHomeImageVariant

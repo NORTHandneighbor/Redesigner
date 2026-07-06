@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '@/hooks/useColors';
 import { ImageVariant } from '@/context/AppContext';
@@ -17,9 +17,11 @@ function variantImageSource(storageKey: string) {
 
 interface VariantStripProps {
   variants: ImageVariant[];
+  /** Called with the variant id when the user taps the delete button. */
+  onDeleteVariant?: (variantId: string) => void;
 }
 
-export function VariantStrip({ variants }: VariantStripProps) {
+export function VariantStrip({ variants, onDeleteVariant }: VariantStripProps) {
   const colors = useColors();
 
   if (!variants.length) return null;
@@ -38,12 +40,26 @@ export function VariantStrip({ variants }: VariantStripProps) {
         contentContainerStyle={ss.scroll}
       >
         {variants.map(v => (
-          <View key={v.id} style={[ss.thumb, { borderRadius: colors.radius - 2, borderColor: colors.primary }]}>
+          <View
+            key={v.id}
+            style={[ss.thumb, { borderRadius: colors.radius - 2, borderColor: colors.primary }]}
+          >
             <Image
               source={variantImageSource(v.storageKey)}
               style={[ss.thumbImage, { borderRadius: colors.radius - 4 }]}
               resizeMode="cover"
             />
+            {onDeleteVariant && (
+              <Pressable
+                onPress={() => onDeleteVariant(v.id)}
+                hitSlop={6}
+                style={[ss.deleteBtn, { backgroundColor: colors.background }]}
+                accessibilityLabel="Delete variant"
+                accessibilityRole="button"
+              >
+                <Ionicons name="close" size={11} color={colors.foreground} />
+              </Pressable>
+            )}
             {v.label ? (
               <Text
                 style={[ss.thumbLabel, { color: colors.foreground }]}
@@ -87,6 +103,17 @@ const ss = StyleSheet.create({
   thumbImage: {
     width: '100%',
     height: 72,
+  },
+  deleteBtn: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    opacity: 0.9,
   },
   thumbLabel: {
     fontSize: 10,

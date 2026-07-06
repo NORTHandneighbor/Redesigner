@@ -222,6 +222,17 @@ export const GetHomeImageResponse = zod.object({
 
 
 /**
+ * @summary Delete a variant of a home image
+ */
+export const DeleteHomeImageVariantParams = zod.object({
+  "id": zod.coerce.string().uuid(),
+  "variantId": zod.coerce.string().uuid()
+})
+
+export const DeleteHomeImageVariantResponse = zod.void()
+
+
+/**
  * Saves a modified/derived version linked to the original. The original is never overwritten.
  * @summary Create a variant of a home image
  */

@@ -26,7 +26,7 @@ export default function DesignsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ projectId?: string }>();
-  const { projects, currentProject, saveProject, toggleFavoriteDesign, saveVariant, loadVariants } = useAppContext();
+  const { projects, currentProject, saveProject, toggleFavoriteDesign, saveVariant, loadVariants, deleteVariant } = useAppContext();
 
   const [loading, setLoading] = useState(!params.projectId);
   const [designs, setDesigns] = useState<Design[]>([]);
@@ -82,6 +82,19 @@ export default function DesignsScreen() {
     setSavingVariant(design.id);
     await saveVariant(projectId, design);
     setSavingVariant(null);
+  };
+
+  /**
+   * Delete a variant by its variant id. We reverse-look up the design key
+   * from the project's variants map so we can call deleteVariant(projectId, designId).
+   */
+  const handleDeleteVariant = async (variantId: string) => {
+    if (!projectId || !activeProject) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const designId = Object.entries(activeProject.variants).find(
+      ([, v]) => v.id === variantId
+    )?.[0];
+    if (designId) await deleteVariant(projectId, designId);
   };
 
   const activeProject = projects.find(p => p.id === projectId);
@@ -146,7 +159,10 @@ export default function DesignsScreen() {
                   />
                   {isSaved && activeProject?.variants[design.id] && (
                     <View style={ss.variantStripWrapper}>
-                      <VariantStrip variants={[activeProject.variants[design.id]]} />
+                      <VariantStrip
+                        variants={[activeProject.variants[design.id]]}
+                        onDeleteVariant={handleDeleteVariant}
+                      />
                     </View>
                   )}
                 </View>
@@ -165,7 +181,7 @@ export default function DesignsScreen() {
                 <Text style={[ss.variantsSummaryText, { color: colors.mutedForeground }]}>
                   {savedVariants.length} variant{savedVariants.length !== 1 ? 's' : ''} saved from this room photo
                 </Text>
-                <VariantStrip variants={savedVariants} />
+                <VariantStrip variants={savedVariants} onDeleteVariant={handleDeleteVariant} />
               </View>
             )}
 

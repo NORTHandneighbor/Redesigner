@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createHomeImageVariant, listHomeImageVariants } from '@workspace/api-client-react';
+import { createHomeImageVariant, deleteHomeImageVariant, listHomeImageVariants } from '@workspace/api-client-react';
 
 export interface StyleOption {
   id: string;
@@ -84,6 +84,8 @@ interface AppContextValue {
   ) => Promise<ImageVariant | null>;
   /** Load variants from the API into a project (idempotent). */
   loadVariants: (projectId: string) => Promise<void>;
+  /** Delete a saved variant by its design key, removing it from state and the server. */
+  deleteVariant: (projectId: string, designId: string) => Promise<void>;
   favoriteDesigns: { project: Project; design: Design }[];
   favoriteProducts: { project: Project; product: Product }[];
 }
@@ -349,6 +351,40 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   /**
+   * Delete a saved variant by design key. Removes it from local state and calls
+   * the server if the variant has a real (non-local) id.
+   */
+  const deleteVariant = useCallback(
+    async (projectId: string, designId: string): Promise<void> => {
+      const project = projects.find(p => p.id === projectId);
+      if (!project) return;
+
+      const variant = project.variants[designId];
+      if (!variant) return;
+
+      // Attempt server-side deletion for persisted (non-local) variants
+      if (project.roomImageId && !variant.id.startsWith('local-')) {
+        try {
+          await deleteHomeImageVariant(project.roomImageId, variant.id);
+        } catch {
+          // Best-effort; proceed with local removal regardless
+        }
+      }
+
+      setProjects(prev => {
+        const updated = prev.map(p => {
+          if (p.id !== projectId) return p;
+          const { [designId]: _removed, ...rest } = p.variants;
+          return { ...p, variants: rest };
+        });
+        persistUserProjects(updated);
+        return updated;
+      });
+    },
+    [projects, persistUserProjects]
+  );
+
+  /**
    * Load variants for a project's room image from the API and merge into local state.
    */
   const loadVariants = useCallback(
@@ -418,6 +454,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         resetCurrentProject,
         saveVariant,
         loadVariants,
+        deleteVariant,
         favoriteDesigns,
         favoriteProducts,
       }}

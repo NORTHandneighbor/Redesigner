@@ -111,4 +111,51 @@ router.get(
   }
 );
 
+/**
+ * DELETE /home-images/:id/variants/:variantId
+ * Delete a single variant. Only the owner of the parent image may do this.
+ */
+router.delete(
+  "/home-images/:id/variants/:variantId",
+  requireAuth,
+  async (req: Request, res: Response) => {
+    const userId = req.user!.sub;
+    const parentId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    const variantId = Array.isArray(req.params.variantId)
+      ? req.params.variantId[0]
+      : req.params.variantId;
+
+    try {
+      // Confirm the parent exists and belongs to the caller
+      const parent = await getOwnedParent(parentId, userId, res);
+      if (!parent) return;
+
+      // Fetch the variant to make sure it belongs to this parent
+      const [variant] = await db
+        .select()
+        .from(homeImageVariantsTable)
+        .where(eq(homeImageVariantsTable.id, variantId))
+        .limit(1);
+
+      if (!variant) {
+        res.status(404).json({ error: "Variant not found" });
+        return;
+      }
+      if (variant.parentId !== parentId) {
+        res.status(403).json({ error: "Forbidden" });
+        return;
+      }
+
+      await db
+        .delete(homeImageVariantsTable)
+        .where(eq(homeImageVariantsTable.id, variantId));
+
+      res.status(204).send();
+    } catch (error) {
+      req.log.error({ err: error }, "Error deleting home image variant");
+      res.status(500).json({ error: "Failed to delete variant" });
+    }
+  }
+);
+
 export default router;
