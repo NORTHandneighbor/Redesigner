@@ -1,17 +1,23 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing } from 'react-native';
+import { useColors } from '@/hooks/useColors';
 
 interface ShimmerBoxProps {
   width: number | string;
   height: number;
   borderRadius?: number;
+  /** Override the shimmer background color. Defaults to the theme's shimmer token. */
+  color?: string;
 }
 
 /**
  * Pulsing shimmer placeholder used while images and cards are loading.
  * Animates opacity between dim and brighter to convey "something is coming".
+ * Color adapts to the active color scheme via useColors.
  */
-export function ShimmerBox({ width, height, borderRadius = 0 }: ShimmerBoxProps) {
+export function ShimmerBox({ width, height, borderRadius = 0, color }: ShimmerBoxProps) {
+  const colors = useColors();
+  const backgroundColor = color ?? colors.shimmer;
   const shimmer = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -39,7 +45,7 @@ export function ShimmerBox({ width, height, borderRadius = 0 }: ShimmerBoxProps)
 
   return (
     <Animated.View
-      style={{ width, height, borderRadius, backgroundColor: '#b0b0b0', opacity }}
+      style={{ width, height, borderRadius, backgroundColor, opacity }}
     />
   );
 }

@@ -39,6 +39,9 @@ const colors = {
     // Borders
     border: '#3A332A',
     input: '#3A332A',
+
+    // Shimmer placeholder
+    shimmer: '#3A332A',
   },
 
   radius: 12,
