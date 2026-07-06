@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Image, Platform, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { captureRef } from 'react-native-view-shot';
 import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
 import { buildStorageUrl } from '@/hooks/useStorageUrl';
@@ -77,36 +78,110 @@ function ProfileTabIcon({ color, size, focused }: { color: string; size: number;
   );
 }
 
+// Size of the off-screen initial-letter bitmap (points → rendered at device pixel ratio).
+const INITIAL_ICON_SIZE = 28;
+
 function NativeTabLayout() {
   const { user } = useAuth();
+  const colors = useColors();
   const photoUrl = user?.profilePhotoKey ? buildStorageUrl(user.profilePhotoKey) : null;
+  const initial = user?.displayName?.trim().charAt(0).toUpperCase() ?? '?';
+
+  // Ref to the off-screen view we'll capture as a PNG.
+  const initialViewRef = useRef<View>(null);
+  // Captured image URI for the initial-letter avatar.
+  const [initialUri, setInitialUri] = useState<string | null>(null);
+
+  // Whenever the user has no photo, capture the initial-letter view to a PNG URI
+  // so it can be supplied as a native Icon src for the Liquid Glass tab bar.
+  useEffect(() => {
+    if (photoUrl) {
+      setInitialUri(null);
+      return;
+    }
+    // Allow one frame for layout to complete before capturing.
+    const timer = setTimeout(async () => {
+      if (!initialViewRef.current) return;
+      try {
+        const uri = await captureRef(initialViewRef, {
+          format: 'png',
+          quality: 1,
+          result: 'tmpfile',
+        });
+        setInitialUri(uri);
+      } catch (e) {
+        // Capture failed — fall back to the SF symbol; no action needed.
+        console.warn('[NativeTabLayout] initial capture failed', e);
+      }
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [photoUrl, initial, colors.muted, colors.mutedForeground]);
+
+  const profileIcon = photoUrl ? (
+    // Profile photo: pass the URI directly so the native layer renders it
+    // as a circular mask in the Liquid Glass tab bar (iOS 26+).
+    <Icon src={{ default: { uri: photoUrl }, selected: { uri: photoUrl } }} />
+  ) : initialUri ? (
+    // Initial letter captured as a bitmap — shown in native tab bar.
+    <Icon src={{ default: { uri: initialUri }, selected: { uri: initialUri } }} />
+  ) : (
+    // Fallback while the capture is pending (first frame only).
+    <Icon sf={{ default: 'person', selected: 'person.fill' }} />
+  );
 
   return (
-    <NativeTabs>
-      <NativeTabs.Trigger name="index">
-        <Icon sf={{ default: 'house', selected: 'house.fill' }} />
-        <Label>Home</Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="projects">
-        <Icon sf={{ default: 'square.grid.2x2', selected: 'square.grid.2x2.fill' }} />
-        <Label>Projects</Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="favorites">
-        <Icon sf={{ default: 'heart', selected: 'heart.fill' }} />
-        <Label>Saved</Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="profile">
-        {photoUrl ? (
-          // Pass the profile photo as a native image source so it renders
-          // in the Liquid Glass tab bar. The native layer renders it as a
-          // circular mask automatically on iOS 26+.
-          <Icon src={{ default: { uri: photoUrl }, selected: { uri: photoUrl } }} />
-        ) : (
-          <Icon sf={{ default: 'person', selected: 'person.fill' }} />
-        )}
-        <Label>Profile</Label>
-      </NativeTabs.Trigger>
-    </NativeTabs>
+    <>
+      {/* Off-screen view used only to capture the initial-letter avatar bitmap.
+          Positioned far off-screen so it never appears in the UI. */}
+      {!photoUrl && (
+        <View
+          ref={initialViewRef}
+          collapsable={false}
+          style={{
+            position: 'absolute',
+            top: -2000,
+            left: -2000,
+            width: INITIAL_ICON_SIZE,
+            height: INITIAL_ICON_SIZE,
+            borderRadius: INITIAL_ICON_SIZE / 2,
+            backgroundColor: colors.muted,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Text
+            style={{
+              fontSize: INITIAL_ICON_SIZE * 0.42,
+              fontFamily: 'Inter_600SemiBold',
+              color: colors.mutedForeground,
+              lineHeight: INITIAL_ICON_SIZE,
+              textAlign: 'center',
+            }}
+          >
+            {initial}
+          </Text>
+        </View>
+      )}
+
+      <NativeTabs>
+        <NativeTabs.Trigger name="index">
+          <Icon sf={{ default: 'house', selected: 'house.fill' }} />
+          <Label>Home</Label>
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="projects">
+          <Icon sf={{ default: 'square.grid.2x2', selected: 'square.grid.2x2.fill' }} />
+          <Label>Projects</Label>
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="favorites">
+          <Icon sf={{ default: 'heart', selected: 'heart.fill' }} />
+          <Label>Saved</Label>
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="profile">
+          {profileIcon}
+          <Label>Profile</Label>
+        </NativeTabs.Trigger>
+      </NativeTabs>
+    </>
   );
 }
 
