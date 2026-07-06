@@ -25,6 +25,7 @@ import { DesignCard } from '@/components/DesignCard';
 import { VariantStrip } from '@/components/VariantStrip';
 import { VariantCompareModal } from '@/components/VariantCompareModal';
 import { ShimmerBox } from '@/components/ShimmerBox';
+import { CropModal } from '@/components/CropModal';
 
 const CONCEPT_IMAGES = {
   concept1: require('../assets/images/design-concept.jpg'),
@@ -61,6 +62,7 @@ export default function DesignsScreen() {
   const [variantError, setVariantError] = useState<string | null>(null);
   const [compareVariant, setCompareVariant] = useState<ImageVariant | null>(null);
   const [isSwapping, setIsSwapping] = useState(false);
+  const [pendingSwapUri, setPendingSwapUri] = useState<string | null>(null);
   const spinAnim = useRef(new Animated.Value(0)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const heroFadeAnim = useRef(new Animated.Value(0)).current;
@@ -147,14 +149,56 @@ export default function DesignsScreen() {
   };
 
   /**
+   * Upload a (possibly cropped) URI and update the project's room image.
+   * Called either directly (web / unauthenticated) or from the CropModal callback.
+   */
+  const doUploadSwap = async (newUri: string) => {
+    if (!projectId) return;
+
+    if (!user) {
+      updateProjectRoomImage(projectId, newUri, null, null);
+      setHeroLoaded(false);
+      setHeroError(false);
+      heroFadeAnim.setValue(0);
+      return;
+    }
+
+    setIsSwapping(true);
+    try {
+      const { uploadURL, objectPath } = await requestUploadUrl({
+        name: 'room-photo.jpg',
+        size: 0,
+        contentType: 'image/jpeg',
+      });
+      const fileResponse = await fetch(newUri);
+      const blob = await fileResponse.blob();
+      const putResponse = await fetch(uploadURL, {
+        method: 'PUT',
+        body: blob,
+        headers: { 'Content-Type': 'image/jpeg' },
+      });
+      if (!putResponse.ok) throw new Error(`Upload failed: ${putResponse.status}`);
+      const record = await createHomeImage({ storageKey: objectPath });
+      updateProjectRoomImage(projectId, newUri, record.storageKey, record.id);
+    } catch (err) {
+      console.error('Swap upload error:', err);
+      updateProjectRoomImage(projectId, newUri, null, null);
+    } finally {
+      setIsSwapping(false);
+      setHeroLoaded(false);
+      setHeroError(false);
+      heroFadeAnim.setValue(0);
+    }
+  };
+
+  /**
    * Let the user swap the room photo from the designs screen.
-   * Opens an action sheet to choose library or camera, uploads the new image,
-   * and updates the project's room image fields.
+   * On native, routes through CropModal before uploading.
    */
   const handleSwapPhoto = () => {
     if (!projectId) return;
 
-    const doPickAndUpload = async (useCamera: boolean) => {
+    const doPick = async (useCamera: boolean) => {
       if (Platform.OS === 'web' || !useCamera) {
         const libStatus = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (libStatus.status !== 'granted') return;
@@ -164,49 +208,24 @@ export default function DesignsScreen() {
       }
 
       const result = useCamera && Platform.OS !== 'web'
-        ? await ImagePicker.launchCameraAsync({ quality: 0.8, allowsEditing: true, aspect: [4, 3] })
-        : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8, allowsEditing: true, aspect: [4, 3] });
+        ? await ImagePicker.launchCameraAsync({ quality: 1 })
+        : await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ['images'],
+            quality: Platform.OS === 'web' ? 0.85 : 1,
+            ...(Platform.OS === 'web' ? { allowsEditing: true, aspect: [4, 3] as [number, number] } : {}),
+          });
 
       if (result.canceled || !result.assets[0]) return;
 
-      const newUri = result.assets[0].uri;
+      const rawUri = result.assets[0].uri;
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
-      if (!user) {
-        // Unauthenticated: update with local URI only
-        updateProjectRoomImage(projectId, newUri, null, null);
-        setHeroLoaded(false);
-        setHeroError(false);
-        heroFadeAnim.setValue(0);
-        return;
-      }
-
-      setIsSwapping(true);
-      try {
-        const { uploadURL, objectPath } = await requestUploadUrl({
-          name: 'room-photo.jpg',
-          size: 0,
-          contentType: 'image/jpeg',
-        });
-        const fileResponse = await fetch(newUri);
-        const blob = await fileResponse.blob();
-        const putResponse = await fetch(uploadURL, {
-          method: 'PUT',
-          body: blob,
-          headers: { 'Content-Type': 'image/jpeg' },
-        });
-        if (!putResponse.ok) throw new Error(`Upload failed: ${putResponse.status}`);
-        const record = await createHomeImage({ storageKey: objectPath });
-        updateProjectRoomImage(projectId, newUri, record.storageKey, record.id);
-      } catch (err) {
-        console.error('Swap upload error:', err);
-        // Still update locally so the user sees the new photo
-        updateProjectRoomImage(projectId, newUri, null, null);
-      } finally {
-        setIsSwapping(false);
-        setHeroLoaded(false);
-        setHeroError(false);
-        heroFadeAnim.setValue(0);
+      if (Platform.OS === 'web') {
+        // Web: no gesture-based crop modal; upload directly
+        doUploadSwap(rawUri);
+      } else {
+        // Native: open crop modal; upload happens after user confirms
+        setPendingSwapUri(rawUri);
       }
     };
 
@@ -214,8 +233,8 @@ export default function DesignsScreen() {
       'Change Room Photo',
       'Replace the current photo with a new one.',
       [
-        { text: 'Photo Library', onPress: () => doPickAndUpload(false) },
-        ...(Platform.OS !== 'web' ? [{ text: 'Camera', onPress: () => doPickAndUpload(true) }] : []),
+        { text: 'Photo Library', onPress: () => doPick(false) },
+        ...(Platform.OS !== 'web' ? [{ text: 'Camera', onPress: () => doPick(true) }] : []),
         { text: 'Cancel', style: 'cancel' },
       ]
     );
@@ -458,6 +477,17 @@ export default function DesignsScreen() {
         variant={compareVariant}
         beforeSource={beforeSource}
         afterSource={afterSource}
+      />
+
+      {/* Crop/adjust modal — shown after picking a swap photo on native */}
+      <CropModal
+        visible={!!pendingSwapUri}
+        imageUri={pendingSwapUri}
+        onConfirm={croppedUri => {
+          setPendingSwapUri(null);
+          doUploadSwap(croppedUri);
+        }}
+        onCancel={() => setPendingSwapUri(null)}
       />
     </View>
   );

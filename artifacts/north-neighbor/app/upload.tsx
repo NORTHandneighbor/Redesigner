@@ -18,6 +18,7 @@ import { useColors } from '@/hooks/useColors';
 import { useAppContext } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
 import { requestUploadUrl, createHomeImage } from '@workspace/api-client-react';
+import { CropModal } from '@/components/CropModal';
 
 export default function UploadScreen() {
   const colors = useColors();
@@ -25,15 +26,17 @@ export default function UploadScreen() {
   const { setCurrentRoomImage } = useAppContext();
   const { user } = useAuth();
   const [imageUri, setImageUri] = useState<string | null>(null);
+  const [pendingCropUri, setPendingCropUri] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
   const bottomPad = Platform.OS === 'web' ? 34 : insets.bottom;
 
   const pickImage = async () => {
     if (Platform.OS === 'web') {
+      // Web: use built-in editing since CropModal relies on native gestures
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
-        quality: 0.8,
+        quality: 0.85,
         allowsEditing: true,
         aspect: [4, 3],
       });
@@ -51,14 +54,11 @@ export default function UploadScreen() {
 
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
-      quality: 0.8,
-      allowsEditing: true,
-      aspect: [4, 3],
+      quality: 1,
     });
 
     if (!result.canceled && result.assets[0]) {
-      setImageUri(result.assets[0].uri);
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      setPendingCropUri(result.assets[0].uri);
     }
   };
 
@@ -69,14 +69,9 @@ export default function UploadScreen() {
     }
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
     if (status !== 'granted') return;
-    const result = await ImagePicker.launchCameraAsync({
-      quality: 0.8,
-      allowsEditing: true,
-      aspect: [4, 3],
-    });
+    const result = await ImagePicker.launchCameraAsync({ quality: 1 });
     if (!result.canceled && result.assets[0]) {
-      setImageUri(result.assets[0].uri);
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      setPendingCropUri(result.assets[0].uri);
     }
   };
 
@@ -260,6 +255,18 @@ export default function UploadScreen() {
           )}
         </Pressable>
       </View>
+
+      {/* Crop/adjust modal — shown after picking an image on native */}
+      <CropModal
+        visible={!!pendingCropUri}
+        imageUri={pendingCropUri}
+        onConfirm={croppedUri => {
+          setImageUri(croppedUri);
+          setPendingCropUri(null);
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        }}
+        onCancel={() => setPendingCropUri(null)}
+      />
     </View>
   );
 }
