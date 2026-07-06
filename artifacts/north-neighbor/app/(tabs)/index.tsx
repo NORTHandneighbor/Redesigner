@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -13,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
 import { useAppContext } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
+import { buildStorageUrl } from '@/hooks/useStorageUrl';
 
 function ProjectMiniCard({ project }: { project: { id: string; name: string; selectedStyle: { label: string } | null; designs: { length: number } } }) {
   const colors = useColors();
@@ -48,6 +50,8 @@ export default function HomeScreen() {
   const { projects } = useAppContext();
   const { user } = useAuth();
   const userName = user?.displayName ?? '';
+  const photoUrl = user?.profilePhotoKey ? buildStorageUrl(user.profilePhotoKey) : null;
+  const initial = userName.trim().charAt(0).toUpperCase() || 'N';
   const recent = projects.slice(0, 3);
 
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
@@ -73,9 +77,28 @@ export default function HomeScreen() {
               {userName ? userName : 'Welcome back'}
             </Text>
           </View>
-          <View style={[ss.avatarCircle, { backgroundColor: colors.primary }]}>
-            <Text style={ss.avatarText}>{userName ? userName.charAt(0).toUpperCase() : 'N'}</Text>
-          </View>
+          <Pressable
+            onPress={() => router.push('/(tabs)/profile')}
+            style={({ pressed }) => [
+              ss.avatarCircle,
+              {
+                backgroundColor: photoUrl ? 'transparent' : colors.primary,
+                borderWidth: 2,
+                borderColor: colors.primary,
+                opacity: pressed ? 0.75 : 1,
+              },
+            ]}
+          >
+            {photoUrl ? (
+              <Image
+                source={{ uri: photoUrl }}
+                style={ss.avatarImage}
+                resizeMode="cover"
+              />
+            ) : (
+              <Text style={ss.avatarText}>{initial}</Text>
+            )}
+          </Pressable>
         </View>
 
         {/* Start New Project banner */}
@@ -162,6 +185,12 @@ const ss = StyleSheet.create({
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  avatarImage: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
   },
   avatarText: {
     color: '#fff',
