@@ -10,10 +10,12 @@ import {
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
-import { useAppContext, Design } from '@/context/AppContext';
+import { useAppContext, Design, ImageVariant } from '@/context/AppContext';
 import { DesignCard } from '@/components/DesignCard';
+import { VariantStrip } from '@/components/VariantStrip';
 
 const GENERATED_DESIGNS: Design[] = [
   { id: 'g1', name: 'Concept 1 — Warm Neutrals', imageKey: 'concept1', isFavorite: false },
@@ -24,30 +26,29 @@ export default function DesignsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ projectId?: string }>();
-  const { projects, currentProject, saveProject, toggleFavoriteDesign } = useAppContext();
+  const { projects, currentProject, saveProject, toggleFavoriteDesign, saveVariant, loadVariants } = useAppContext();
 
-  // Loading state — simulate AI generation
   const [loading, setLoading] = useState(!params.projectId);
   const [designs, setDesigns] = useState<Design[]>([]);
   const [projectId, setProjectId] = useState<string | null>(params.projectId ?? null);
+  const [savingVariant, setSavingVariant] = useState<string | null>(null);
   const spinAnim = useRef(new Animated.Value(0)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
-  const bottomPad = Platform.OS === 'web' ? 34 : insets.bottom;
 
   useEffect(() => {
     if (params.projectId) {
-      // Viewing existing project
       const proj = projects.find(p => p.id === params.projectId);
       if (proj) {
         setDesigns(proj.designs);
         setProjectId(proj.id);
+        // Refresh variants from the API (no-op if no roomImageId)
+        loadVariants(proj.id);
       }
       Animated.timing(fadeAnim, { toValue: 1, duration: 400, useNativeDriver: true }).start();
       return;
     }
 
-    // New project — simulate AI
     const spin = Animated.loop(
       Animated.timing(spinAnim, { toValue: 1, duration: 1200, useNativeDriver: true })
     );
@@ -75,7 +76,18 @@ export default function DesignsScreen() {
     if (projectId) toggleFavoriteDesign(projectId, designId);
   };
 
+  const handleSaveVariant = async (design: Design) => {
+    if (!projectId) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setSavingVariant(design.id);
+    await saveVariant(projectId, design);
+    setSavingVariant(null);
+  };
+
   const activeProject = projects.find(p => p.id === projectId);
+  const savedVariants: ImageVariant[] = activeProject
+    ? Object.values(activeProject.variants)
+    : [];
 
   return (
     <View style={[ss.container, { backgroundColor: colors.background }]}>
@@ -116,18 +128,46 @@ export default function DesignsScreen() {
               </View>
             )}
 
-            {designs.map(design => (
-              <DesignCard
-                key={design.id}
-                design={design}
-                onToggleFavorite={() => handleToggleFavorite(design.id)}
-                onShopLook={() => {
-                  const pid = projectId ?? activeProject?.id ?? '';
-                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                  (router as any).push(`/shop?projectId=${pid}`);
-                }}
-              />
-            ))}
+            {designs.map(design => {
+              const isSaved = !!activeProject?.variants[design.id];
+              return (
+                <View key={design.id}>
+                  <DesignCard
+                    design={design}
+                    onToggleFavorite={() => handleToggleFavorite(design.id)}
+                    onShopLook={() => {
+                      const pid = projectId ?? activeProject?.id ?? '';
+                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                      (router as any).push(`/shop?projectId=${pid}`);
+                    }}
+                    onSaveVariant={isSaved ? undefined : () => handleSaveVariant(design)}
+                    isSavingVariant={savingVariant === design.id}
+                    isSaved={isSaved}
+                  />
+                  {isSaved && activeProject?.variants[design.id] && (
+                    <View style={ss.variantStripWrapper}>
+                      <VariantStrip variants={[activeProject.variants[design.id]]} />
+                    </View>
+                  )}
+                </View>
+              );
+            })}
+
+            {/* All saved variants summary at the bottom */}
+            {savedVariants.length > 1 && (
+              <View style={[ss.variantsSummary, { backgroundColor: colors.card, borderRadius: colors.radius }]}>
+                <View style={ss.variantsSummaryHeader}>
+                  <Ionicons name="layers-outline" size={16} color={colors.primary} />
+                  <Text style={[ss.variantsSummaryTitle, { color: colors.foreground }]}>
+                    All Saved Variants
+                  </Text>
+                </View>
+                <Text style={[ss.variantsSummaryText, { color: colors.mutedForeground }]}>
+                  {savedVariants.length} variant{savedVariants.length !== 1 ? 's' : ''} saved from this room photo
+                </Text>
+                <VariantStrip variants={savedVariants} />
+              </View>
+            )}
 
             <View style={{ height: Platform.OS === 'web' ? 34 + 84 : 100 }} />
           </ScrollView>
@@ -189,5 +229,29 @@ const ss = StyleSheet.create({
     fontSize: 11,
     fontFamily: 'Inter_600SemiBold',
     letterSpacing: 1.5,
+  },
+  variantStripWrapper: {
+    marginTop: -8,
+    marginBottom: 8,
+  },
+  variantsSummary: {
+    padding: 16,
+    marginBottom: 16,
+    gap: 6,
+  },
+  variantsSummaryHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  variantsSummaryTitle: {
+    fontSize: 14,
+    fontFamily: 'CormorantGaramond_700Bold',
+    letterSpacing: 0.2,
+  },
+  variantsSummaryText: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    marginBottom: 4,
   },
 });

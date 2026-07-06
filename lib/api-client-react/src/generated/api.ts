@@ -22,9 +22,11 @@ import type {
 import type {
   AuthResponse,
   CreateHomeImageRequest,
+  CreateHomeImageVariantRequest,
   ErrorResponse,
   HealthStatus,
   HomeImage,
+  HomeImageVariant,
   LogInRequest,
   SetProfilePhotoRequest,
   SignUpRequest,
@@ -856,6 +858,155 @@ export function useGetHomeImage<TData = Awaited<ReturnType<typeof getHomeImage>>
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetHomeImageQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateHomeImageVariantUrl = (id: string,) => {
+
+
+
+
+  return `/api/home-images/${id}/variants`
+}
+
+/**
+ * Saves a modified/derived version linked to the original. The original is never overwritten.
+ * @summary Create a variant of a home image
+ */
+export const createHomeImageVariant = async (id: string,
+    createHomeImageVariantRequest: CreateHomeImageVariantRequest, options?: RequestInit): Promise<HomeImageVariant> => {
+
+  return customFetch<HomeImageVariant>(getCreateHomeImageVariantUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(createHomeImageVariantRequest)
+  }
+);}
+
+
+
+
+export const getCreateHomeImageVariantMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createHomeImageVariant>>, TError,{id: string;data: BodyType<CreateHomeImageVariantRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createHomeImageVariant>>, TError,{id: string;data: BodyType<CreateHomeImageVariantRequest>}, TContext> => {
+
+const mutationKey = ['createHomeImageVariant'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createHomeImageVariant>>, {id: string;data: BodyType<CreateHomeImageVariantRequest>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  createHomeImageVariant(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateHomeImageVariantMutationResult = NonNullable<Awaited<ReturnType<typeof createHomeImageVariant>>>
+    export type CreateHomeImageVariantMutationBody = BodyType<CreateHomeImageVariantRequest>
+    export type CreateHomeImageVariantMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Create a variant of a home image
+ */
+export const useCreateHomeImageVariant = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createHomeImageVariant>>, TError,{id: string;data: BodyType<CreateHomeImageVariantRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createHomeImageVariant>>,
+        TError,
+        {id: string;data: BodyType<CreateHomeImageVariantRequest>},
+        TContext
+      > => {
+      return useMutation(getCreateHomeImageVariantMutationOptions(options));
+    }
+
+export const getListHomeImageVariantsUrl = (id: string,) => {
+
+
+
+
+  return `/api/home-images/${id}/variants`
+}
+
+/**
+ * @summary List variants of a home image
+ */
+export const listHomeImageVariants = async (id: string, options?: RequestInit): Promise<HomeImageVariant[]> => {
+
+  return customFetch<HomeImageVariant[]>(getListHomeImageVariantsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListHomeImageVariantsQueryKey = (id: string,) => {
+    return [
+    `/api/home-images/${id}/variants`
+    ] as const;
+    }
+
+
+export const getListHomeImageVariantsQueryOptions = <TData = Awaited<ReturnType<typeof listHomeImageVariants>>, TError = ErrorType<ErrorResponse>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listHomeImageVariants>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListHomeImageVariantsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listHomeImageVariants>>> = ({ signal }) => listHomeImageVariants(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listHomeImageVariants>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListHomeImageVariantsQueryResult = NonNullable<Awaited<ReturnType<typeof listHomeImageVariants>>>
+export type ListHomeImageVariantsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary List variants of a home image
+ */
+
+export function useListHomeImageVariants<TData = Awaited<ReturnType<typeof listHomeImageVariants>>, TError = ErrorType<ErrorResponse>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listHomeImageVariants>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListHomeImageVariantsQueryOptions(id,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

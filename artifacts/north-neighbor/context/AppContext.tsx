@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createHomeImageVariant, listHomeImageVariants } from '@workspace/api-client-react';
 
 export interface StyleOption {
   id: string;
@@ -12,6 +13,15 @@ export interface Design {
   name: string;
   imageKey: 'concept1' | 'concept2';
   isFavorite: boolean;
+}
+
+export interface ImageVariant {
+  id: string;
+  parentId: string;
+  storageKey: string;
+  kind: string;
+  label: string | null;
+  createdAt: string;
 }
 
 export interface Product {
@@ -28,8 +38,12 @@ export interface Project {
   roomImageUri: string | null;
   /** Storage key returned by the API (e.g. /objects/uploads/uuid). null for un-uploaded images. */
   roomStorageKey: string | null;
+  /** DB id of the home_images record — needed to link variants. null for non-uploaded images. */
+  roomImageId: string | null;
   selectedStyle: StyleOption | null;
   designs: Design[];
+  /** Variants saved for this project's room image, keyed by design id. */
+  variants: Record<string, ImageVariant>;
   products: Product[];
   createdAt: string;
 }
@@ -39,6 +53,8 @@ export interface CurrentProject {
   roomImageUri: string | null;
   /** Persisted storage key used after reload. */
   roomStorageKey: string | null;
+  /** DB id of the home_images record, available after a successful upload. */
+  roomImageId: string | null;
   selectedStyle: StyleOption | null;
 }
 
@@ -47,20 +63,28 @@ interface AppContextValue {
   currentProject: CurrentProject;
   userName: string;
   setUserName: (name: string) => void;
-  /** uri — local device URI for preview; storageKey — server key, null if not yet uploaded */
-  setCurrentRoomImage: (uri: string, storageKey: string | null) => void;
+  /** uri — local device URI for preview; storageKey — server key; imageId — DB id */
+  setCurrentRoomImage: (uri: string, storageKey: string | null, imageId: string | null) => void;
   setCurrentStyle: (style: StyleOption) => void;
   saveProject: (designs: Design[]) => Promise<string>;
   toggleFavoriteDesign: (projectId: string, designId: string) => void;
   toggleFavoriteProduct: (projectId: string, productId: string) => void;
   resetCurrentProject: () => void;
+  /** Save a design as a variant of the project's room image. */
+  saveVariant: (
+    projectId: string,
+    design: Design,
+    label?: string
+  ) => Promise<ImageVariant | null>;
+  /** Load variants from the API into a project (idempotent). */
+  loadVariants: (projectId: string) => Promise<void>;
   favoriteDesigns: { project: Project; design: Design }[];
   favoriteProducts: { project: Project; product: Product }[];
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
 
-const STORAGE_KEY = '@nn_projects_v2';
+const STORAGE_KEY = '@nn_projects_v3';
 const NAME_KEY = '@nn_username_v1';
 
 const MOCK_PROJECTS: Project[] = [
@@ -69,11 +93,13 @@ const MOCK_PROJECTS: Project[] = [
     name: 'Living Room Refresh',
     roomImageUri: null,
     roomStorageKey: null,
+    roomImageId: null,
     selectedStyle: { id: 'warm-minimal', name: 'warm-minimal', label: 'Warm Minimal' },
     designs: [
       { id: 'd1', name: 'Concept 1 — Warm Neutrals', imageKey: 'concept1', isFavorite: true },
       { id: 'd2', name: 'Concept 2 — Organic Warmth', imageKey: 'concept2', isFavorite: false },
     ],
+    variants: {},
     products: [
       { id: 'p1', name: 'Linen Swivel Chair', price: 899, category: 'chair', isFavorite: true },
       { id: 'p2', name: 'Natural Wood Coffee Table', price: 649, category: 'table', isFavorite: false },
@@ -100,6 +126,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [currentProject, setCurrentProject] = useState<CurrentProject>({
     roomImageUri: null,
     roomStorageKey: null,
+    roomImageId: null,
     selectedStyle: null,
   });
 
@@ -109,7 +136,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const stored = await AsyncStorage.getItem(STORAGE_KEY);
         if (stored) {
           const parsed = JSON.parse(stored) as Project[];
-          setProjects([...MOCK_PROJECTS, ...parsed]);
+          // Back-fill missing fields for stored projects migrated from older schema
+          const patched = parsed.map(p => ({
+            ...p,
+            roomImageId: p.roomImageId ?? null,
+            variants: p.variants ?? {},
+          }));
+          setProjects([...MOCK_PROJECTS, ...patched]);
         }
         const storedName = await AsyncStorage.getItem(NAME_KEY);
         if (storedName) setUserNameState(storedName);
@@ -117,41 +150,58 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     })();
   }, []);
 
+  const persistUserProjects = useCallback((updated: Project[]) => {
+    const userProjects = updated.filter(p => p.id !== 'demo-1');
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(userProjects)).catch(() => {});
+  }, []);
+
   const setUserName = useCallback(async (name: string) => {
     setUserNameState(name);
     await AsyncStorage.setItem(NAME_KEY, name);
   }, []);
 
-  const setCurrentRoomImage = useCallback((uri: string, storageKey: string | null) => {
-    setCurrentProject(prev => ({ ...prev, roomImageUri: uri, roomStorageKey: storageKey }));
-  }, []);
+  const setCurrentRoomImage = useCallback(
+    (uri: string, storageKey: string | null, imageId: string | null) => {
+      setCurrentProject(prev => ({
+        ...prev,
+        roomImageUri: uri,
+        roomStorageKey: storageKey,
+        roomImageId: imageId,
+      }));
+    },
+    []
+  );
 
   const setCurrentStyle = useCallback((style: StyleOption) => {
     setCurrentProject(prev => ({ ...prev, selectedStyle: style }));
   }, []);
 
-  const saveProject = useCallback(async (designs: Design[]): Promise<string> => {
-    const id = Date.now().toString() + Math.random().toString(36).substr(2, 9);
-    const newProject: Project = {
-      id,
-      name: currentProject.selectedStyle
-        ? `${currentProject.selectedStyle.label} Design`
-        : 'New Design',
-      roomImageUri: currentProject.roomImageUri,
-      roomStorageKey: currentProject.roomStorageKey,
-      selectedStyle: currentProject.selectedStyle,
-      designs,
-      products: generateProducts(),
-      createdAt: new Date().toISOString(),
-    };
-    setProjects(prev => {
-      const updated = [newProject, ...prev];
-      const userProjects = updated.filter(p => p.id !== 'demo-1');
-      AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(userProjects)).catch(() => {});
-      return updated;
-    });
-    return id;
-  }, [currentProject]);
+  const saveProject = useCallback(
+    async (designs: Design[]): Promise<string> => {
+      const id = Date.now().toString() + Math.random().toString(36).substr(2, 9);
+      const newProject: Project = {
+        id,
+        name: currentProject.selectedStyle
+          ? `${currentProject.selectedStyle.label} Design`
+          : 'New Design',
+        roomImageUri: currentProject.roomImageUri,
+        roomStorageKey: currentProject.roomStorageKey,
+        roomImageId: currentProject.roomImageId,
+        selectedStyle: currentProject.selectedStyle,
+        designs,
+        variants: {},
+        products: generateProducts(),
+        createdAt: new Date().toISOString(),
+      };
+      setProjects(prev => {
+        const updated = [newProject, ...prev];
+        persistUserProjects(updated);
+        return updated;
+      });
+      return id;
+    },
+    [currentProject, persistUserProjects]
+  );
 
   const toggleFavoriteDesign = useCallback((projectId: string, designId: string) => {
     setProjects(prev =>
@@ -184,8 +234,128 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const resetCurrentProject = useCallback(() => {
-    setCurrentProject({ roomImageUri: null, roomStorageKey: null, selectedStyle: null });
+    setCurrentProject({
+      roomImageUri: null,
+      roomStorageKey: null,
+      roomImageId: null,
+      selectedStyle: null,
+    });
   }, []);
+
+  /**
+   * Save a design concept as a variant of the project's room image.
+   * Calls the API if a roomImageId is available; always stores locally.
+   */
+  const saveVariant = useCallback(
+    async (
+      projectId: string,
+      design: Design,
+      label?: string
+    ): Promise<ImageVariant | null> => {
+      const project = projects.find(p => p.id === projectId);
+      if (!project) return null;
+
+      // Don't create a duplicate for the same design
+      if (project.variants[design.id]) return project.variants[design.id];
+
+      let variant: ImageVariant | null = null;
+
+      if (project.roomImageId) {
+        try {
+          // Use a deterministic placeholder key since no real AI generation yet.
+          // When real generation is added, pass the actual uploaded storageKey here.
+          const placeholderKey = `mock/variants/${project.roomImageId}/${design.imageKey}`;
+          const remote = await createHomeImageVariant(project.roomImageId, {
+            storageKey: placeholderKey,
+            kind: 'restyle',
+            label: label ?? design.name,
+          });
+          variant = {
+            id: remote.id,
+            parentId: remote.parentId,
+            storageKey: remote.storageKey,
+            kind: remote.kind,
+            label: remote.label ?? null,
+            createdAt: remote.createdAt,
+          };
+        } catch {
+          // Fall through to local-only variant
+        }
+      }
+
+      // Create a local variant record if the API call wasn't possible or failed
+      if (!variant) {
+        variant = {
+          id: `local-${projectId}-${design.id}`,
+          parentId: project.roomImageId ?? projectId,
+          storageKey: `mock/variants/${design.imageKey}`,
+          kind: 'restyle',
+          label: label ?? design.name,
+          createdAt: new Date().toISOString(),
+        };
+      }
+
+      const saved = variant;
+      setProjects(prev => {
+        const updated = prev.map(p =>
+          p.id === projectId
+            ? { ...p, variants: { ...p.variants, [design.id]: saved } }
+            : p
+        );
+        persistUserProjects(updated);
+        return updated;
+      });
+
+      return saved;
+    },
+    [projects, persistUserProjects]
+  );
+
+  /**
+   * Load variants for a project's room image from the API and merge into local state.
+   */
+  const loadVariants = useCallback(
+    async (projectId: string): Promise<void> => {
+      const project = projects.find(p => p.id === projectId);
+      if (!project?.roomImageId) return;
+
+      try {
+        const remote = await listHomeImageVariants(project.roomImageId);
+        if (!remote.length) return;
+
+        // Build a map of design.id → variant by matching labels
+        const remoteByLabel: Record<string, ImageVariant> = {};
+        for (const r of remote) {
+          const matchingDesign = project.designs.find(d => d.name === r.label);
+          if (matchingDesign) {
+            remoteByLabel[matchingDesign.id] = {
+              id: r.id,
+              parentId: r.parentId,
+              storageKey: r.storageKey,
+              kind: r.kind,
+              label: r.label ?? null,
+              createdAt: r.createdAt,
+            };
+          }
+        }
+
+        if (Object.keys(remoteByLabel).length === 0) return;
+
+        setProjects(prev => {
+          const updated = prev.map(p =>
+            p.id === projectId
+              ? { ...p, variants: { ...remoteByLabel, ...p.variants } }
+              : p
+          );
+          persistUserProjects(updated);
+          return updated;
+        });
+      } catch {
+        // Silently ignore — local state is the source of truth for now
+      }
+    },
+    [projects, persistUserProjects]
+  );
 
   const favoriteDesigns = projects.flatMap(p =>
     p.designs.filter(d => d.isFavorite).map(d => ({ project: p, design: d }))
@@ -208,6 +378,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         toggleFavoriteDesign,
         toggleFavoriteProduct,
         resetCurrentProject,
+        saveVariant,
+        loadVariants,
         favoriteDesigns,
         favoriteProducts,
       }}

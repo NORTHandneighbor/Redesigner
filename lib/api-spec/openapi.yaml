@@ -315,6 +315,99 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /home-images/{id}/variants:
+    post:
+      operationId: createHomeImageVariant
+      tags: [homeImages]
+      summary: Create a variant of a home image
+      description: Saves a modified/derived version linked to the original. The original is never overwritten.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateHomeImageVariantRequest"
+      responses:
+        "201":
+          description: Variant created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomeImageVariant"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Parent image not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    get:
+      operationId: listHomeImageVariants
+      tags: [homeImages]
+      summary: List variants of a home image
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: List of variants
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HomeImageVariant"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Parent image not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -485,4 +578,48 @@ components:
         - id
         - ownerId
         - storageKey
+        - createdAt
+
+    CreateHomeImageVariantRequest:
+      type: object
+      properties:
+        storageKey:
+          type: string
+          description: The objectPath of the modified image (already uploaded to object storage)
+        kind:
+          type: string
+          description: The type of modification (e.g. "restyle")
+          default: restyle
+        label:
+          type: string
+          nullable: true
+          description: Optional human-readable label for this variant
+      required:
+        - storageKey
+
+    HomeImageVariant:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        parentId:
+          type: string
+          format: uuid
+          description: The ID of the original home image
+        storageKey:
+          type: string
+        kind:
+          type: string
+        label:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - parentId
+        - storageKey
+        - kind
         - createdAt

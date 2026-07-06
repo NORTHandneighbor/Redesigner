@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useColors } from '@/hooks/useColors';
@@ -14,9 +14,20 @@ interface DesignCardProps {
   design: Design;
   onToggleFavorite: () => void;
   onShopLook: () => void;
+  /** Called when the user taps "Save Look". Undefined = already saved. */
+  onSaveVariant?: () => void;
+  isSavingVariant?: boolean;
+  isSaved?: boolean;
 }
 
-export function DesignCard({ design, onToggleFavorite, onShopLook }: DesignCardProps) {
+export function DesignCard({
+  design,
+  onToggleFavorite,
+  onShopLook,
+  onSaveVariant,
+  isSavingVariant = false,
+  isSaved = false,
+}: DesignCardProps) {
   const colors = useColors();
 
   const handleFavorite = () => {
@@ -48,6 +59,43 @@ export function DesignCard({ design, onToggleFavorite, onShopLook }: DesignCardP
             />
           </Pressable>
         </View>
+
+        {/* Save as variant */}
+        {(onSaveVariant || isSaved) && (
+          <Pressable
+            onPress={onSaveVariant}
+            disabled={isSaved || isSavingVariant}
+            style={({ pressed }) => [
+              ss.saveBtn,
+              {
+                borderColor: isSaved ? colors.primary : colors.border,
+                borderRadius: colors.radius - 4,
+                opacity: pressed && !isSaved ? 0.75 : 1,
+              },
+            ]}
+          >
+            {isSavingVariant ? (
+              <ActivityIndicator size="small" color={colors.primary} />
+            ) : (
+              <>
+                <Ionicons
+                  name={isSaved ? 'checkmark-circle' : 'save-outline'}
+                  size={14}
+                  color={isSaved ? colors.primary : colors.mutedForeground}
+                />
+                <Text
+                  style={[
+                    ss.saveBtnText,
+                    { color: isSaved ? colors.primary : colors.mutedForeground },
+                  ]}
+                >
+                  {isSaved ? 'VARIANT SAVED' : 'SAVE AS VARIANT'}
+                </Text>
+              </>
+            )}
+          </Pressable>
+        )}
+
         <Pressable
           onPress={onShopLook}
           style={({ pressed }) => [
@@ -96,6 +144,19 @@ const ss = StyleSheet.create({
     fontSize: 15,
     fontFamily: 'CormorantGaramond_700Bold',
     letterSpacing: 0.2,
+  },
+  saveBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 9,
+    borderWidth: 1,
+  },
+  saveBtnText: {
+    fontSize: 11,
+    fontFamily: 'Inter_600SemiBold',
+    letterSpacing: 1.4,
   },
   shopBtn: {
     alignItems: 'center',

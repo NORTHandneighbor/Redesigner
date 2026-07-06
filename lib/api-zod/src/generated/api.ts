@@ -176,3 +176,47 @@ export const GetHomeImageResponse = zod.object({
 })
 
 
+/**
+ * Saves a modified/derived version linked to the original. The original is never overwritten.
+ * @summary Create a variant of a home image
+ */
+export const CreateHomeImageVariantParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const createHomeImageVariantBodyKindDefault = `restyle`;
+
+export const CreateHomeImageVariantBody = zod.object({
+  "storageKey": zod.string().describe('The objectPath of the modified image (already uploaded to object storage)'),
+  "kind": zod.string().default(createHomeImageVariantBodyKindDefault).describe('The type of modification (e.g. \"restyle\")'),
+  "label": zod.string().nullish().describe('Optional human-readable label for this variant')
+})
+
+export const CreateHomeImageVariantResponse = zod.object({
+  "id": zod.string().uuid(),
+  "parentId": zod.string().uuid().describe('The ID of the original home image'),
+  "storageKey": zod.string(),
+  "kind": zod.string(),
+  "label": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary List variants of a home image
+ */
+export const ListHomeImageVariantsParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const ListHomeImageVariantsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "parentId": zod.string().uuid().describe('The ID of the original home image'),
+  "storageKey": zod.string(),
+  "kind": zod.string(),
+  "label": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+export const ListHomeImageVariantsResponse = zod.array(ListHomeImageVariantsResponseItem)
+
+

@@ -8,9 +8,11 @@
 
 export * from './authResponse';
 export * from './createHomeImageRequest';
+export * from './createHomeImageVariantRequest';
 export * from './errorResponse';
 export * from './healthStatus';
 export * from './homeImage';
+export * from './homeImageVariant';
 export * from './logInRequest';
 export * from './setProfilePhotoRequest';
 export * from './signUpRequest';

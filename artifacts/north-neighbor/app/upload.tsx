@@ -85,7 +85,7 @@ export default function UploadScreen() {
 
     // If not signed in, proceed with local URI (unauthenticated flow)
     if (!user) {
-      setCurrentRoomImage(imageUri, null);
+      setCurrentRoomImage(imageUri, null, null);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       router.push('/choose-style');
       return;
@@ -116,7 +116,7 @@ export default function UploadScreen() {
       const record = await createHomeImage({ storageKey: objectPath });
 
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      setCurrentRoomImage(imageUri, record.storageKey);
+      setCurrentRoomImage(imageUri, record.storageKey, record.id);
       router.push('/choose-style');
     } catch (err) {
       console.error('Upload error:', err);
@@ -127,7 +127,7 @@ export default function UploadScreen() {
           {
             text: 'Continue anyway',
             onPress: () => {
-              setCurrentRoomImage(imageUri, null);
+              setCurrentRoomImage(imageUri, null, null);
               router.push('/choose-style');
             },
           },

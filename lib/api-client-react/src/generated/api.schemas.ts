@@ -80,3 +80,22 @@ export interface HomeImage {
   createdAt: string;
 }
 
+export interface CreateHomeImageVariantRequest {
+  /** The objectPath of the modified image (already uploaded to object storage) */
+  storageKey: string;
+  /** The type of modification (e.g. "restyle") */
+  kind?: string;
+  /** Optional human-readable label for this variant */
+  label?: string | null;
+}
+
+export interface HomeImageVariant {
+  id: string;
+  /** The ID of the original home image */
+  parentId: string;
+  storageKey: string;
+  kind: string;
+  label?: string | null;
+  createdAt: string;
+}
+

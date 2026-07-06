@@ -33,9 +33,9 @@ export default function LibraryScreen() {
     retry: 1,
   });
 
-  const handleSelect = (storageKey: string) => {
+  const handleSelect = (storageKey: string, imageId: string) => {
     const serveUrl = buildStorageUrl(storageKey);
-    setCurrentRoomImage(serveUrl, storageKey);
+    setCurrentRoomImage(serveUrl, storageKey, imageId);
     router.push('/choose-style');
   };
 
@@ -125,7 +125,7 @@ export default function LibraryScreen() {
             })();
             return (
               <Pressable
-                onPress={() => handleSelect(item.storageKey)}
+                onPress={() => handleSelect(item.storageKey, item.id)}
                 style={({ pressed }) => [
                   ss.thumb,
                   {
