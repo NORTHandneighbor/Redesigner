@@ -22,6 +22,7 @@ import type {
 import type {
   AuthResponse,
   CatalogItem,
+  ConfirmEmailChangeParams,
   CreateHomeImageRequest,
   CreateHomeImageVariantRequest,
   ErrorResponse,
@@ -29,6 +30,7 @@ import type {
   HomeImage,
   HomeImageVariant,
   LogInRequest,
+  RenameHomeImageVariantRequest,
   SetProfilePhotoRequest,
   SignUpRequest,
   UpdateMeRequest,
@@ -498,6 +500,91 @@ export const useUpdateMe = <TError = ErrorType<ErrorResponse>,
       > => {
       return useMutation(getUpdateMeMutationOptions(options));
     }
+
+export const getConfirmEmailChangeUrl = (params: ConfirmEmailChangeParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/auth/confirm-email?${stringifiedParams}` : `/api/auth/confirm-email`
+}
+
+/**
+ * Verifies the signed token from the confirmation email and applies the new email address. Returns an HTML page with the result.
+ * @summary Confirm a pending email address change
+ */
+export const confirmEmailChange = async (params: ConfirmEmailChangeParams, options?: RequestInit): Promise<string> => {
+
+  return customFetch<string>(getConfirmEmailChangeUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getConfirmEmailChangeQueryKey = (params?: ConfirmEmailChangeParams,) => {
+    return [
+    `/api/auth/confirm-email`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getConfirmEmailChangeQueryOptions = <TData = Awaited<ReturnType<typeof confirmEmailChange>>, TError = ErrorType<string>>(params: ConfirmEmailChangeParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof confirmEmailChange>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getConfirmEmailChangeQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof confirmEmailChange>>> = ({ signal }) => confirmEmailChange(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof confirmEmailChange>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ConfirmEmailChangeQueryResult = NonNullable<Awaited<ReturnType<typeof confirmEmailChange>>>
+export type ConfirmEmailChangeQueryError = ErrorType<string>
+
+
+/**
+ * @summary Confirm a pending email address change
+ */
+
+export function useConfirmEmailChange<TData = Awaited<ReturnType<typeof confirmEmailChange>>, TError = ErrorType<string>>(
+ params: ConfirmEmailChangeParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof confirmEmailChange>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getConfirmEmailChangeQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getSetProfilePhotoUrl = () => {
 
@@ -1092,6 +1179,10 @@ export function useGetHomeImage<TData = Awaited<ReturnType<typeof getHomeImage>>
 
 export const getRenameHomeImageVariantUrl = (id: string,
     variantId: string,) => {
+
+
+
+
   return `/api/home-images/${id}/variants/${variantId}`
 }
 
@@ -1100,15 +1191,64 @@ export const getRenameHomeImageVariantUrl = (id: string,
  */
 export const renameHomeImageVariant = async (id: string,
     variantId: string,
-    body: { label: string },
-    options?: RequestInit): Promise<HomeImageVariant> => {
-  return customFetch<HomeImageVariant>(getRenameHomeImageVariantUrl(id, variantId),
+    renameHomeImageVariantRequest: RenameHomeImageVariantRequest, options?: RequestInit): Promise<HomeImageVariant> => {
+
+  return customFetch<HomeImageVariant>(getRenameHomeImageVariantUrl(id,variantId),
   {
     ...options,
     method: 'PATCH',
-    body: JSON.stringify(body),
-  });
-}
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(renameHomeImageVariantRequest)
+  }
+);}
+
+
+
+
+export const getRenameHomeImageVariantMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof renameHomeImageVariant>>, TError,{id: string;variantId: string;data: BodyType<RenameHomeImageVariantRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof renameHomeImageVariant>>, TError,{id: string;variantId: string;data: BodyType<RenameHomeImageVariantRequest>}, TContext> => {
+
+const mutationKey = ['renameHomeImageVariant'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof renameHomeImageVariant>>, {id: string;variantId: string;data: BodyType<RenameHomeImageVariantRequest>}> = (props) => {
+          const {id,variantId,data} = props ?? {};
+
+          return  renameHomeImageVariant(id,variantId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RenameHomeImageVariantMutationResult = NonNullable<Awaited<ReturnType<typeof renameHomeImageVariant>>>
+    export type RenameHomeImageVariantMutationBody = BodyType<RenameHomeImageVariantRequest>
+    export type RenameHomeImageVariantMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Rename a variant of a home image
+ */
+export const useRenameHomeImageVariant = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof renameHomeImageVariant>>, TError,{id: string;variantId: string;data: BodyType<RenameHomeImageVariantRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof renameHomeImageVariant>>,
+        TError,
+        {id: string;variantId: string;data: BodyType<RenameHomeImageVariantRequest>},
+        TContext
+      > => {
+      return useMutation(getRenameHomeImageVariantMutationOptions(options));
+    }
 
 export const getDeleteHomeImageVariantUrl = (id: string,
     variantId: string,) => {

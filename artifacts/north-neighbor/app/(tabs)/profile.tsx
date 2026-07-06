@@ -72,6 +72,7 @@ export default function ProfileScreen() {
 
   const displayName = user?.displayName ?? '';
   const email = user?.email ?? '';
+  const pendingEmail = user?.pendingEmail ?? null;
   const profilePhotoUrl = user?.profilePhotoKey
     ? buildStorageUrl(user.profilePhotoKey)
     : null;
@@ -134,9 +135,14 @@ export default function ProfileScreen() {
     setIsSavingEmail(true);
     try {
       const updated = await updateMeApi({ data: { email: trimmed } });
-      updateUser({ email: updated.email });
+      // Email change is now pending verification — update local state with pendingEmail
+      updateUser({ pendingEmail: updated.pendingEmail ?? trimmed });
       setIsEditingEmail(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      Alert.alert(
+        'Check your inbox',
+        `A verification link has been sent to ${trimmed}. Tap it to confirm your new email address.`,
+      );
     } catch (err: any) {
       console.error('Failed to update email:', err);
       const msg =
@@ -378,17 +384,28 @@ export default function ProfileScreen() {
               </View>
             </View>
           ) : (
-            <Pressable
-              onPress={user ? startEditingEmail : undefined}
-              style={({ pressed }) => [ss.emailRow, { opacity: pressed ? 0.7 : 1 }]}
-            >
-              <Text style={[ss.emailText, { color: colors.mutedForeground }]}>
-                {email}
-              </Text>
-              {user && (
-                <Ionicons name="pencil-outline" size={12} color={colors.mutedForeground} style={ss.editIcon} />
+            <>
+              <Pressable
+                onPress={user && !pendingEmail ? startEditingEmail : undefined}
+                style={({ pressed }) => [ss.emailRow, { opacity: pressed ? 0.7 : 1 }]}
+              >
+                <Text style={[ss.emailText, { color: colors.mutedForeground }]}>
+                  {email}
+                </Text>
+                {user && !pendingEmail && (
+                  <Ionicons name="pencil-outline" size={12} color={colors.mutedForeground} style={ss.editIcon} />
+                )}
+              </Pressable>
+              {pendingEmail && (
+                <View style={[ss.pendingEmailBanner, { backgroundColor: colors.secondary, borderRadius: colors.radius - 4 }]}>
+                  <Ionicons name="mail-outline" size={13} color={colors.accent} />
+                  <Text style={[ss.pendingEmailText, { color: colors.mutedForeground }]}>
+                    Verify new email:{' '}
+                    <Text style={{ color: colors.foreground }}>{pendingEmail}</Text>
+                  </Text>
+                </View>
               )}
-            </Pressable>
+            </>
           )}
           <Text style={[ss.statText, { color: colors.mutedForeground }]}>
             {projects.length} project{projects.length !== 1 ? 's' : ''}
@@ -493,6 +510,19 @@ const ss = StyleSheet.create({
   },
   editIcon: {
     marginTop: 2,
+  },
+  pendingEmailBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginTop: 2,
+  },
+  pendingEmailText: {
+    fontSize: 11,
+    fontFamily: 'Inter_400Regular',
+    flexShrink: 1,
   },
   nameEditRow: {
     width: '100%',

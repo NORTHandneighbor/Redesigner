@@ -39,6 +39,7 @@ export const SignUpResponse = zod.object({
   "email": zod.string().email(),
   "displayName": zod.string(),
   "profilePhotoKey": zod.string().nullish().describe('Storage key for the user\'s profile photo, or null if not set'),
+  "pendingEmail": zod.string().nullish().describe('New email address awaiting verification, or null if no change is pending'),
   "createdAt": zod.coerce.date()
 })
 })
@@ -59,6 +60,7 @@ export const LogInResponse = zod.object({
   "email": zod.string().email(),
   "displayName": zod.string(),
   "profilePhotoKey": zod.string().nullish().describe('Storage key for the user\'s profile photo, or null if not set'),
+  "pendingEmail": zod.string().nullish().describe('New email address awaiting verification, or null if no change is pending'),
   "createdAt": zod.coerce.date()
 })
 })
@@ -78,6 +80,7 @@ export const GetMeResponse = zod.object({
   "email": zod.string().email(),
   "displayName": zod.string(),
   "profilePhotoKey": zod.string().nullish().describe('Storage key for the user\'s profile photo, or null if not set'),
+  "pendingEmail": zod.string().nullish().describe('New email address awaiting verification, or null if no change is pending'),
   "createdAt": zod.coerce.date()
 })
 
@@ -91,7 +94,7 @@ export const updateMeBodyDisplayNameMax = 80;
 
 export const UpdateMeBody = zod.object({
   "displayName": zod.string().min(1).max(updateMeBodyDisplayNameMax).optional(),
-  "email": zod.string().email().optional(),
+  "email": zod.string().email().optional().describe('New email address for the account')
 })
 
 export const UpdateMeResponse = zod.object({
@@ -99,8 +102,20 @@ export const UpdateMeResponse = zod.object({
   "email": zod.string().email(),
   "displayName": zod.string(),
   "profilePhotoKey": zod.string().nullish().describe('Storage key for the user\'s profile photo, or null if not set'),
+  "pendingEmail": zod.string().nullish().describe('New email address awaiting verification, or null if no change is pending'),
   "createdAt": zod.coerce.date()
 })
+
+
+/**
+ * Verifies the signed token from the confirmation email and applies the new email address. Returns an HTML page with the result.
+ * @summary Confirm a pending email address change
+ */
+export const ConfirmEmailChangeQueryParams = zod.object({
+  "token": zod.coerce.string().describe('Signed JWT from the verification email')
+})
+
+export const ConfirmEmailChangeResponse = zod.unknown()
 
 
 /**
@@ -116,6 +131,7 @@ export const SetProfilePhotoResponse = zod.object({
   "email": zod.string().email(),
   "displayName": zod.string(),
   "profilePhotoKey": zod.string().nullish().describe('Storage key for the user\'s profile photo, or null if not set'),
+  "pendingEmail": zod.string().nullish().describe('New email address awaiting verification, or null if no change is pending'),
   "createdAt": zod.coerce.date()
 })
 

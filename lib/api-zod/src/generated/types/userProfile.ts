@@ -12,5 +12,7 @@ export interface UserProfile {
   displayName: string;
   /** Storage key for the user's profile photo, or null if not set */
   profilePhotoKey?: string | null;
+  /** New email address awaiting verification, or null if no change is pending */
+  pendingEmail?: string | null;
   createdAt: Date;
 }

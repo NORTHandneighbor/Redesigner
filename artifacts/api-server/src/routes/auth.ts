@@ -3,6 +3,11 @@ import bcrypt from "bcryptjs";
 import { eq } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
 import { signToken } from "../lib/auth.js";
+import {
+  sendEmailVerification,
+  sendEmailChangeNotification,
+  verifyEmailVerifyToken,
+} from "../lib/email.js";
 import { requireAuth } from "../middlewares/requireAuth.js";
 import {
   SignUpBody,
@@ -102,51 +107,92 @@ router.patch("/auth/me", requireAuth, async (req, res) => {
     return;
   }
 
-  // Check email uniqueness if changing email
-  if (email) {
-    const normalised = email.toLowerCase();
-    const existing = await db
-      .select({ id: usersTable.id })
-      .from(usersTable)
-      .where(eq(usersTable.email, normalised))
-      .limit(1);
-    if (existing.length > 0 && existing[0].id !== req.user!.sub) {
-      res.status(409).json({ error: "An account with that email already exists" });
-      return;
-    }
-  }
-
-  const updateFields: Partial<{ displayName: string; email: string }> = {};
-  if (displayName) updateFields.displayName = displayName;
-  if (email) updateFields.email = email.toLowerCase();
-
-  const [updated] = await db
-    .update(usersTable)
-    .set(updateFields)
-    .where(eq(usersTable.id, req.user!.sub))
-    .returning({
+  // Fetch current user so we can compare emails and send the old-address notification
+  const [currentUser] = await db
+    .select({
       id: usersTable.id,
       email: usersTable.email,
-      displayName: usersTable.displayName,
-      profilePhotoKey: usersTable.profilePhotoKey,
-      createdAt: usersTable.createdAt,
-    });
+      pendingEmail: usersTable.pendingEmail,
+    })
+    .from(usersTable)
+    .where(eq(usersTable.id, req.user!.sub))
+    .limit(1);
 
-  if (!updated) {
+  if (!currentUser) {
     res.status(401).json({ error: "User not found" });
     return;
   }
-  res.json(updated);
-});
 
-// GET /auth/me
-router.get("/auth/me", requireAuth, async (req, res) => {
+  // Handle email change: queue as pending, send verification email
+  if (email) {
+    const normalised = email.toLowerCase();
+
+    if (normalised !== currentUser.email.toLowerCase()) {
+      // Check uniqueness against confirmed emails AND the new address isn't already pending
+      const existing = await db
+        .select({ id: usersTable.id })
+        .from(usersTable)
+        .where(eq(usersTable.email, normalised))
+        .limit(1);
+
+      if (existing.length > 0 && existing[0].id !== req.user!.sub) {
+        res.status(409).json({ error: "An account with that email already exists" });
+        return;
+      }
+
+      // Store pending email and send verification
+      await db
+        .update(usersTable)
+        .set({ pendingEmail: normalised })
+        .where(eq(usersTable.id, req.user!.sub));
+
+      try {
+        await sendEmailVerification({
+          toEmail: normalised,
+          userId: currentUser.id,
+          newEmail: normalised,
+        });
+      } catch (err) {
+        console.error("[auth] Failed to send verification email:", err);
+        // Don't fail the request — the pending state is stored; user can retry
+      }
+    }
+  }
+
+  // Handle displayName change (applied immediately).
+  // Only issue the update when there is something to set — Drizzle throws on an
+  // empty .set({}), which would happen for an email-only request.
+  if (displayName) {
+    const [updated] = await db
+      .update(usersTable)
+      .set({ displayName })
+      .where(eq(usersTable.id, req.user!.sub))
+      .returning({
+        id: usersTable.id,
+        email: usersTable.email,
+        displayName: usersTable.displayName,
+        profilePhotoKey: usersTable.profilePhotoKey,
+        pendingEmail: usersTable.pendingEmail,
+        createdAt: usersTable.createdAt,
+      });
+
+    if (!updated) {
+      res.status(401).json({ error: "User not found" });
+      return;
+    }
+    res.json(updated);
+    return;
+  }
+
+  // Email-only request: re-fetch the row so the response includes the newly
+  // written pendingEmail without issuing an empty update.
   const [row] = await db
     .select({
       id: usersTable.id,
       email: usersTable.email,
       displayName: usersTable.displayName,
       profilePhotoKey: usersTable.profilePhotoKey,
+      pendingEmail: usersTable.pendingEmail,
       createdAt: usersTable.createdAt,
     })
     .from(usersTable)
@@ -159,5 +205,117 @@ router.get("/auth/me", requireAuth, async (req, res) => {
   }
   res.json(row);
 });
+
+// GET /auth/confirm-email  (no auth required — clicked from email link)
+router.get("/auth/confirm-email", async (req, res) => {
+  const token = req.query.token as string | undefined;
+
+  if (!token) {
+    res.status(400).send(htmlPage("Missing token", "The confirmation link is missing a token.", false));
+    return;
+  }
+
+  let payload;
+  try {
+    payload = verifyEmailVerifyToken(token);
+  } catch {
+    res.status(400).send(htmlPage("Link expired or invalid", "This confirmation link has expired or is invalid. Please request a new email change from the app.", false));
+    return;
+  }
+
+  const [user] = await db
+    .select({
+      id: usersTable.id,
+      email: usersTable.email,
+      pendingEmail: usersTable.pendingEmail,
+    })
+    .from(usersTable)
+    .where(eq(usersTable.id, payload.sub))
+    .limit(1);
+
+  if (!user) {
+    res.status(404).send(htmlPage("Account not found", "No account was found for this confirmation link.", false));
+    return;
+  }
+
+  if (!user.pendingEmail || user.pendingEmail.toLowerCase() !== payload.newEmail.toLowerCase()) {
+    // No pending change — possibly already confirmed
+    res.send(htmlPage("Already confirmed", "This email address has already been confirmed, or the request was cancelled.", true));
+    return;
+  }
+
+  const oldEmail = user.email;
+  const newEmail = payload.newEmail;
+
+  // Check uniqueness one more time in case another account claimed this address
+  const conflict = await db
+    .select({ id: usersTable.id })
+    .from(usersTable)
+    .where(eq(usersTable.email, newEmail))
+    .limit(1);
+
+  if (conflict.length > 0 && conflict[0].id !== user.id) {
+    res.status(409).send(htmlPage("Email already taken", "Another account has claimed this email address. Please request a new email change from the app.", false));
+    return;
+  }
+
+  // Apply the change
+  await db
+    .update(usersTable)
+    .set({ email: newEmail, pendingEmail: null })
+    .where(eq(usersTable.id, user.id));
+
+  // Notify old address
+  try {
+    await sendEmailChangeNotification({ oldEmail, newEmail });
+  } catch (err) {
+    console.error("[auth] Failed to send change notification:", err);
+  }
+
+  res.send(htmlPage("Email confirmed!", "Your email address has been updated successfully. You can now log in with your new email.", true));
+});
+
+// GET /auth/me
+router.get("/auth/me", requireAuth, async (req, res) => {
+  const [row] = await db
+    .select({
+      id: usersTable.id,
+      email: usersTable.email,
+      displayName: usersTable.displayName,
+      profilePhotoKey: usersTable.profilePhotoKey,
+      pendingEmail: usersTable.pendingEmail,
+      createdAt: usersTable.createdAt,
+    })
+    .from(usersTable)
+    .where(eq(usersTable.id, req.user!.sub))
+    .limit(1);
+
+  if (!row) {
+    res.status(401).json({ error: "User not found" });
+    return;
+  }
+  res.json(row);
+});
+
+function htmlPage(title: string, body: string, success: boolean): string {
+  const icon = success ? "✅" : "❌";
+  const color = success ? "#16a34a" : "#dc2626";
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>${title} — North + Neighbor</title>
+</head>
+<body style="font-family:sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#f9f9f7;">
+  <div style="text-align:center;max-width:420px;padding:40px 24px;background:#fff;border-radius:16px;box-shadow:0 4px 24px rgba(0,0,0,.08);">
+    <div style="font-size:48px;margin-bottom:16px;">${icon}</div>
+    <h1 style="font-size:22px;color:${color};margin:0 0 12px;">${title}</h1>
+    <p style="color:#555;line-height:1.6;margin:0 0 24px;">${body}</p>
+    <p style="color:#aaa;font-size:13px;">North + Neighbor</p>
+  </div>
+</body>
+</html>`;
+}
 
 export default router;

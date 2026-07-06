@@ -15,6 +15,8 @@ export interface UserProfile {
   displayName: string;
   /** Storage key for the user's profile photo, or null if not set */
   profilePhotoKey?: string | null;
+  /** New email address awaiting verification, or null if no change is pending */
+  pendingEmail?: string | null;
   createdAt: string;
 }
 
@@ -112,6 +114,11 @@ export interface HomeImage {
   createdAt: string;
 }
 
+export interface RenameHomeImageVariantRequest {
+  /** New human-readable label for the variant */
+  label: string;
+}
+
 export interface CreateHomeImageVariantRequest {
   /** The objectPath of the modified image (already uploaded to object storage) */
   storageKey: string;
@@ -130,4 +137,11 @@ export interface HomeImageVariant {
   label?: string | null;
   createdAt: string;
 }
+
+export type ConfirmEmailChangeParams = {
+/**
+ * Signed JWT from the verification email
+ */
+token: string;
+};
 

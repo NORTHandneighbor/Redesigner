@@ -9,6 +9,7 @@
 export * from './authResponse';
 export * from './catalogItem';
 export * from './catalogItemCategory';
+export * from './confirmEmailChangeParams';
 export * from './createHomeImageRequest';
 export * from './createHomeImageVariantRequest';
 export * from './errorResponse';
@@ -16,6 +17,7 @@ export * from './healthStatus';
 export * from './homeImage';
 export * from './homeImageVariant';
 export * from './logInRequest';
+export * from './renameHomeImageVariantRequest';
 export * from './setProfilePhotoRequest';
 export * from './signUpRequest';
 export * from './updateMeRequest';

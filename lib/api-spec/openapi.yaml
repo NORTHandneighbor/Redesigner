@@ -159,6 +159,39 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /auth/confirm-email:
+    get:
+      operationId: confirmEmailChange
+      tags: [auth]
+      summary: Confirm a pending email address change
+      description: Verifies the signed token from the confirmation email and applies the new email address. Returns an HTML page with the result.
+      parameters:
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Signed JWT from the verification email
+      responses:
+        "200":
+          description: HTML confirmation page (success or failure)
+          content:
+            text/html:
+              schema:
+                type: string
+        "400":
+          description: Missing or invalid token
+          content:
+            text/html:
+              schema:
+                type: string
+        "409":
+          description: Email already taken
+          content:
+            text/html:
+              schema:
+                type: string
+
   /auth/me/profile-photo:
     put:
       operationId: setProfilePhoto
@@ -627,6 +660,10 @@ components:
           type: string
           nullable: true
           description: Storage key for the user's profile photo, or null if not set
+        pendingEmail:
+          type: string
+          nullable: true
+          description: New email address awaiting verification, or null if no change is pending
         createdAt:
           type: string
           format: date-time

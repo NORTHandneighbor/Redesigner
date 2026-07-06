@@ -14,6 +14,7 @@ export interface AuthUser {
   email: string;
   displayName: string;
   profilePhotoKey?: string | null;
+  pendingEmail?: string | null;
   createdAt: string;
 }
 
@@ -68,6 +69,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             email: profile.email,
             displayName: profile.displayName,
             profilePhotoKey: profile.profilePhotoKey ?? null,
+            pendingEmail: profile.pendingEmail ?? null,
             createdAt: profile.createdAt as unknown as string,
           });
         }
