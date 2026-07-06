@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { eq, and } from "drizzle-orm";
-import { db, homeImagesTable } from "@workspace/db";
+import { db, homeImagesTable, homeImageVariantsTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { CreateHomeImageBody } from "@workspace/api-zod";
@@ -86,6 +86,21 @@ router.delete("/home-images/:id", requireAuth, async (req: Request, res: Respons
       return;
     }
 
+    // Fetch all variants so we can delete their storage objects too
+    const variants = await db
+      .select()
+      .from(homeImageVariantsTable)
+      .where(eq(homeImageVariantsTable.parentId, id));
+
+    // Delete variant storage objects (best-effort)
+    for (const variant of variants) {
+      try {
+        await objectStorageService.deleteObjectEntity(variant.storageKey);
+      } catch (err) {
+        req.log.warn({ err, variantId: variant.id }, "Could not delete variant object from storage");
+      }
+    }
+
     // Delete from object storage (best-effort — proceed even if it fails)
     try {
       await objectStorageService.deleteObjectEntity(image.storageKey);
@@ -93,6 +108,7 @@ router.delete("/home-images/:id", requireAuth, async (req: Request, res: Respons
       req.log.warn({ err }, "Could not delete object from storage");
     }
 
+    // Cascade in the DB handles variant rows automatically
     await db
       .delete(homeImagesTable)
       .where(eq(homeImagesTable.id, id));

@@ -20,6 +20,7 @@ import { useAppContext } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
 import {
   deleteHomeImage,
+  listHomeImageVariants,
   getListHomeImagesQueryKey,
   getListHomeImagesQueryOptions,
 } from '@workspace/api-client-react';
@@ -63,19 +64,28 @@ export default function LibraryScreen() {
     router.push('/choose-style');
   };
 
-  const confirmDelete = (id: string) => {
-    Alert.alert(
-      'Delete photo?',
-      'This will permanently remove the photo and free up storage space.',
-      [
-        { text: 'Cancel', style: 'cancel', onPress: () => setDeletingId(null) },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => doDelete(id),
-        },
-      ],
-    );
+  const confirmDelete = async (id: string) => {
+    let variantCount = 0;
+    try {
+      const variants = await listHomeImageVariants(id);
+      variantCount = variants.length;
+    } catch {
+      // If the count fetch fails, proceed with the generic message
+    }
+
+    const message =
+      variantCount > 0
+        ? `This photo has ${variantCount} saved design ${variantCount === 1 ? 'variant' : 'variants'} that will also be permanently removed.`
+        : 'This will permanently remove the photo and free up storage space.';
+
+    Alert.alert('Delete photo?', message, [
+      { text: 'Cancel', style: 'cancel', onPress: () => setDeletingId(null) },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => doDelete(id),
+      },
+    ]);
   };
 
   return (
