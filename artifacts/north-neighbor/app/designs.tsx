@@ -58,6 +58,7 @@ export default function DesignsScreen() {
   const [designs, setDesigns] = useState<Design[]>([]);
   const [projectId, setProjectId] = useState<string | null>(params.projectId ?? null);
   const [savingVariant, setSavingVariant] = useState<string | null>(null);
+  const [variantError, setVariantError] = useState<string | null>(null);
   const [compareVariant, setCompareVariant] = useState<ImageVariant | null>(null);
   const [isSwapping, setIsSwapping] = useState(false);
   const spinAnim = useRef(new Animated.Value(0)).current;
@@ -111,8 +112,15 @@ export default function DesignsScreen() {
     if (!projectId) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setSavingVariant(design.id);
-    await saveVariant(projectId, design);
-    setSavingVariant(null);
+    setVariantError(null);
+    try {
+      await saveVariant(projectId, design);
+    } catch (err) {
+      console.error('Save variant error:', err);
+      setVariantError(design.id);
+    } finally {
+      setSavingVariant(null);
+    }
   };
 
   const handleVariantPress = (variant: ImageVariant) => {
@@ -397,6 +405,7 @@ export default function DesignsScreen() {
                     onSaveVariant={isSaved ? undefined : () => handleSaveVariant(design)}
                     isSavingVariant={savingVariant === design.id}
                     isSaved={isSaved}
+                    hasVariantError={variantError === design.id}
                   />
                   {isSaved && activeProject?.variants[design.id] && (
                     <View style={ss.variantStripWrapper}>

@@ -48,6 +48,8 @@ interface DesignCardProps {
   onSaveVariant?: () => void;
   isSavingVariant?: boolean;
   isSaved?: boolean;
+  /** True when the last save attempt failed — shows a retry error state on the card. */
+  hasVariantError?: boolean;
 }
 
 export function DesignCard({
@@ -57,6 +59,7 @@ export function DesignCard({
   onSaveVariant,
   isSavingVariant = false,
   isSaved = false,
+  hasVariantError = false,
 }: DesignCardProps) {
   const colors = useColors();
   const [imgState, setImgState] = useState<'loading' | 'loaded' | 'error'>('loading');
@@ -105,6 +108,28 @@ export function DesignCard({
           onLoad={handleLoad}
           onError={handleError}
         />
+
+        {/* Generating overlay — shown while AI is saving/styling */}
+        {isSavingVariant && (
+          <View style={ss.generatingOverlay}>
+            <ShimmerBox width="100%" height={220} borderRadius={0} />
+            <View style={ss.generatingLabel}>
+              <ActivityIndicator size="small" color="#fff" style={{ marginRight: 8 }} />
+              <Text style={ss.generatingText}>Generating…</Text>
+            </View>
+          </View>
+        )}
+
+        {/* Error overlay — shown when the last save attempt failed */}
+        {hasVariantError && !isSavingVariant && (
+          <View style={ss.errorOverlay}>
+            <Ionicons name="alert-circle-outline" size={28} color="#fff" />
+            <Text style={ss.errorOverlayText}>Generation failed</Text>
+            {onSaveVariant && (
+              <Text style={ss.retryText}>Tap "Retry" below to try again</Text>
+            )}
+          </View>
+        )}
       </View>
 
       <View style={ss.body}>
@@ -133,7 +158,11 @@ export function DesignCard({
             style={({ pressed }) => [
               ss.saveBtn,
               {
-                borderColor: isSaved ? colors.primary : colors.border,
+                borderColor: hasVariantError
+                  ? '#c0392b'
+                  : isSaved
+                  ? colors.primary
+                  : colors.border,
                 borderRadius: colors.radius - 4,
                 opacity: pressed && !isSaved ? 0.75 : 1,
               },
@@ -144,17 +173,35 @@ export function DesignCard({
             ) : (
               <>
                 <Ionicons
-                  name={isSaved ? 'checkmark-circle' : 'save-outline'}
+                  name={
+                    hasVariantError
+                      ? 'refresh-outline'
+                      : isSaved
+                      ? 'checkmark-circle'
+                      : 'save-outline'
+                  }
                   size={14}
-                  color={isSaved ? colors.primary : colors.mutedForeground}
+                  color={
+                    hasVariantError
+                      ? '#c0392b'
+                      : isSaved
+                      ? colors.primary
+                      : colors.mutedForeground
+                  }
                 />
                 <Text
                   style={[
                     ss.saveBtnText,
-                    { color: isSaved ? colors.primary : colors.mutedForeground },
+                    {
+                      color: hasVariantError
+                        ? '#c0392b'
+                        : isSaved
+                        ? colors.primary
+                        : colors.mutedForeground,
+                    },
                   ]}
                 >
-                  {isSaved ? 'VARIANT SAVED' : 'SAVE AS VARIANT'}
+                  {hasVariantError ? 'RETRY' : isSaved ? 'VARIANT SAVED' : 'SAVE AS VARIANT'}
                 </Text>
               </>
             )}
@@ -203,6 +250,54 @@ const ss = StyleSheet.create({
     height: 220,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  generatingOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  generatingLabel: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+  },
+  generatingText: {
+    color: '#fff',
+    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold',
+    letterSpacing: 0.6,
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 4,
+  },
+  errorOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(150,30,20,0.72)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  errorOverlayText: {
+    color: '#fff',
+    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
+    letterSpacing: 0.4,
+  },
+  retryText: {
+    color: 'rgba(255,255,255,0.75)',
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
   },
   body: {
     padding: 16,
