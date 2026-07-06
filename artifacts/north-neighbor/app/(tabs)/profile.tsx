@@ -1,17 +1,19 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
+  Alert,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
+import { router } from 'expo-router';
 import { useColors } from '@/hooks/useColors';
+import { useAuth } from '@/context/AuthContext';
 import { useAppContext } from '@/context/AppContext';
 
 const STYLE_PREFS = [
@@ -45,25 +47,29 @@ function SettingRow({ icon, label, onPress }: { icon: keyof typeof Ionicons.glyp
 export default function ProfileScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { userName, setUserName, projects } = useAppContext();
-  const [editing, setEditing] = useState(false);
-  const [nameInput, setNameInput] = useState(userName);
-  const [selectedStyles, setSelectedStyles] = useState<string[]>(['Warm Minimal']);
+  const { user, logout } = useAuth();
+  const { projects } = useAppContext();
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
 
-  const handleSaveName = () => {
-    if (nameInput.trim()) {
-      setUserName(nameInput.trim());
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    }
-    setEditing(false);
-  };
+  const displayName = user?.displayName ?? '';
+  const email = user?.email ?? '';
 
-  const toggleStyle = (s: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setSelectedStyles(prev =>
-      prev.includes(s) ? prev.filter(x => x !== s) : [...prev, s]
-    );
+  const handleSignOut = () => {
+    if (Platform.OS === 'web') {
+      logout().then(() => (router as any).replace('/'));
+      return;
+    }
+    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Sign Out',
+        style: 'destructive',
+        onPress: async () => {
+          await logout();
+          (router as any).replace('/');
+        },
+      },
+    ]);
   };
 
   return (
@@ -78,35 +84,15 @@ export default function ProfileScreen() {
         <View style={[ss.profileCard, { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius }]}>
           <View style={[ss.avatar, { backgroundColor: colors.primary }]}>
             <Text style={ss.avatarText}>
-              {userName ? userName.charAt(0).toUpperCase() : 'N'}
+              {displayName ? displayName.charAt(0).toUpperCase() : 'N'}
             </Text>
           </View>
-          {editing ? (
-            <View style={ss.nameEdit}>
-              <TextInput
-                style={[ss.nameInput, { color: colors.foreground, borderBottomColor: colors.primary }]}
-                value={nameInput}
-                onChangeText={setNameInput}
-                placeholder="Your name"
-                placeholderTextColor={colors.mutedForeground}
-                autoFocus
-                returnKeyType="done"
-                onSubmitEditing={handleSaveName}
-              />
-              <Pressable onPress={handleSaveName}>
-                <Text style={[ss.saveText, { color: colors.primary }]}>Save</Text>
-              </Pressable>
-            </View>
-          ) : (
-            <View style={ss.nameRow}>
-              <Text style={[ss.nameText, { color: colors.foreground }]}>
-                {userName || 'Tap to add your name'}
-              </Text>
-              <Pressable onPress={() => { setNameInput(userName); setEditing(true); }}>
-                <Ionicons name="pencil-outline" size={16} color={colors.mutedForeground} />
-              </Pressable>
-            </View>
-          )}
+          <Text style={[ss.nameText, { color: colors.foreground }]}>
+            {displayName || 'Your Name'}
+          </Text>
+          <Text style={[ss.emailText, { color: colors.mutedForeground }]}>
+            {email}
+          </Text>
           <Text style={[ss.statText, { color: colors.mutedForeground }]}>
             {projects.length} project{projects.length !== 1 ? 's' : ''}
           </Text>
@@ -115,31 +101,21 @@ export default function ProfileScreen() {
         {/* Style preferences */}
         <Text style={[ss.sectionLabel, { color: colors.foreground }]}>MY STYLE</Text>
         <View style={ss.styleGrid}>
-          {STYLE_PREFS.map(s => {
-            const active = selectedStyles.includes(s);
-            return (
-              <Pressable
-                key={s}
-                onPress={() => toggleStyle(s)}
-                style={[
-                  ss.styleChip,
-                  {
-                    backgroundColor: active ? colors.primary : colors.secondary,
-                    borderRadius: colors.radius - 2,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    ss.styleChipText,
-                    { color: active ? '#fff' : colors.foreground },
-                  ]}
-                >
-                  {s}
-                </Text>
-              </Pressable>
-            );
-          })}
+          {STYLE_PREFS.map(s => (
+            <Pressable
+              key={s}
+              onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
+              style={[
+                ss.styleChip,
+                {
+                  backgroundColor: colors.secondary,
+                  borderRadius: colors.radius - 2,
+                },
+              ]}
+            >
+              <Text style={[ss.styleChipText, { color: colors.foreground }]}>{s}</Text>
+            </Pressable>
+          ))}
         </View>
 
         {/* Settings */}
@@ -151,7 +127,7 @@ export default function ProfileScreen() {
           <SettingRow icon="star-outline" label="Rate the App" />
         </View>
 
-        <Pressable style={ss.signOut}>
+        <Pressable style={ss.signOut} onPress={handleSignOut}>
           <Text style={[ss.signOutText, { color: colors.destructive }]}>Sign Out</Text>
         </Pressable>
 
@@ -173,7 +149,7 @@ const ss = StyleSheet.create({
   profileCard: {
     padding: 20,
     alignItems: 'center',
-    gap: 10,
+    gap: 6,
     marginBottom: 28,
     borderWidth: 1,
   },
@@ -190,34 +166,18 @@ const ss = StyleSheet.create({
     fontSize: 28,
     fontFamily: 'Inter_600SemiBold',
   },
-  nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
   nameText: {
     fontSize: 18,
     fontFamily: 'Inter_600SemiBold',
   },
-  nameEdit: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  nameInput: {
-    fontSize: 18,
-    fontFamily: 'Inter_500Medium',
-    borderBottomWidth: 1.5,
-    paddingBottom: 2,
-    minWidth: 120,
-  },
-  saveText: {
-    fontSize: 14,
-    fontFamily: 'Inter_600SemiBold',
+  emailText: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
   },
   statText: {
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
+    marginTop: 4,
   },
   sectionLabel: {
     fontSize: 11,

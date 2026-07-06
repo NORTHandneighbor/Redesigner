@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
 import { useAppContext } from '@/context/AppContext';
+import { useAuth } from '@/context/AuthContext';
 
 function ProjectMiniCard({ project }: { project: { id: string; name: string; selectedStyle: { label: string } | null; designs: { length: number } } }) {
   const colors = useColors();
@@ -44,7 +45,9 @@ function ProjectMiniCard({ project }: { project: { id: string; name: string; sel
 export default function HomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { projects, userName } = useAppContext();
+  const { projects } = useAppContext();
+  const { user } = useAuth();
+  const userName = user?.displayName ?? '';
   const recent = projects.slice(0, 3);
 
   const topPad = Platform.OS === 'web' ? 67 : insets.top;

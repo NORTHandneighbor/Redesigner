@@ -12,12 +12,14 @@ import {
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
+import { useAuth } from '@/context/AuthContext';
 
 const heroImage = require('../assets/images/hero-room.jpg');
 
 export default function OnboardingScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const { user, isLoading } = useAuth();
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(24)).current;
@@ -39,10 +41,15 @@ export default function OnboardingScreen() {
     ]).start();
   }, [fadeAnim, slideAnim]);
 
+  // Redirect already-authenticated users straight to the main app
+  useEffect(() => {
+    if (!isLoading && user) {
+      (router as any).replace('/(tabs)/');
+    }
+  }, [isLoading, user]);
+
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
   const bottomPad = Platform.OS === 'web' ? 34 : insets.bottom;
-
-  const navigate = () => (router as any).replace('/(tabs)/');
 
   return (
     <View style={ss.root}>
@@ -85,7 +92,7 @@ export default function OnboardingScreen() {
           {/* ── Buttons ── */}
           <View style={ss.btnStack}>
             <Pressable
-              onPress={navigate}
+              onPress={() => (router as any).push('/auth/signup')}
               style={({ pressed }) => [
                 ss.primaryBtn,
                 { backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1, borderRadius: 4 },
@@ -95,7 +102,7 @@ export default function OnboardingScreen() {
             </Pressable>
 
             <Pressable
-              onPress={navigate}
+              onPress={() => (router as any).push('/auth/login')}
               style={({ pressed }) => [
                 ss.secondaryBtn,
                 { opacity: pressed ? 0.7 : 1, borderRadius: 4 },

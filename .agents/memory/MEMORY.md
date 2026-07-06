@@ -1,0 +1,1 @@
+- [Auth architecture](auth-architecture.md) — JWT bearer tokens (not sessions); mobile stores token in AsyncStorage, uses setAuthTokenGetter from api-client-react.
