@@ -19,9 +19,11 @@ interface VariantStripProps {
   variants: ImageVariant[];
   /** Called with the variant id when the user taps the delete button. */
   onDeleteVariant?: (variantId: string) => void;
+  /** Called with the variant when the user taps the thumbnail to compare. */
+  onVariantPress?: (variant: ImageVariant) => void;
 }
 
-export function VariantStrip({ variants, onDeleteVariant }: VariantStripProps) {
+export function VariantStrip({ variants, onDeleteVariant, onVariantPress }: VariantStripProps) {
   const colors = useColors();
 
   if (!variants.length) return null;
@@ -40,15 +42,26 @@ export function VariantStrip({ variants, onDeleteVariant }: VariantStripProps) {
         contentContainerStyle={ss.scroll}
       >
         {variants.map(v => (
-          <View
+          <Pressable
             key={v.id}
-            style={[ss.thumb, { borderRadius: colors.radius - 2, borderColor: colors.primary }]}
+            onPress={() => onVariantPress?.(v)}
+            style={({ pressed }) => [
+              ss.thumb,
+              { borderRadius: colors.radius - 2, borderColor: colors.primary, opacity: pressed ? 0.8 : 1 },
+            ]}
+            accessibilityLabel={`Compare ${v.label ?? 'variant'}`}
+            accessibilityRole="button"
           >
             <Image
               source={variantImageSource(v.storageKey)}
               style={[ss.thumbImage, { borderRadius: colors.radius - 4 }]}
               resizeMode="cover"
             />
+            {onVariantPress && (
+              <View style={ss.compareHint}>
+                <Ionicons name="swap-horizontal-outline" size={10} color="#fff" />
+              </View>
+            )}
             {onDeleteVariant && (
               <Pressable
                 onPress={() => onDeleteVariant(v.id)}
@@ -68,7 +81,7 @@ export function VariantStrip({ variants, onDeleteVariant }: VariantStripProps) {
                 {v.label}
               </Text>
             ) : null}
-          </View>
+          </Pressable>
         ))}
       </ScrollView>
     </View>
@@ -121,5 +134,13 @@ const ss = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 4,
     textAlign: 'center',
+  },
+  compareHint: {
+    position: 'absolute',
+    bottom: 4,
+    left: 4,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    borderRadius: 4,
+    padding: 3,
   },
 });

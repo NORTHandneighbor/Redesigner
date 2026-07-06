@@ -16,6 +16,23 @@ import { useColors } from '@/hooks/useColors';
 import { useAppContext, Design, ImageVariant } from '@/context/AppContext';
 import { DesignCard } from '@/components/DesignCard';
 import { VariantStrip } from '@/components/VariantStrip';
+import { VariantCompareModal } from '@/components/VariantCompareModal';
+
+const CONCEPT_IMAGES = {
+  concept1: require('../assets/images/design-concept.jpg'),
+  concept2: require('../assets/images/hero-room.jpg'),
+};
+
+/** Derive the variant's concept image from its storageKey. */
+function variantImageSource(storageKey: string) {
+  if (storageKey.includes('concept2')) return CONCEPT_IMAGES.concept2;
+  return CONCEPT_IMAGES.concept1;
+}
+
+/** Map a design's imageKey to an image source for the compare modal "after" side. */
+function designAfterSource(storageKey: string) {
+  return variantImageSource(storageKey);
+}
 
 const GENERATED_DESIGNS: Design[] = [
   { id: 'g1', name: 'Concept 1 — Warm Neutrals', imageKey: 'concept1', isFavorite: false },
@@ -32,6 +49,7 @@ export default function DesignsScreen() {
   const [designs, setDesigns] = useState<Design[]>([]);
   const [projectId, setProjectId] = useState<string | null>(params.projectId ?? null);
   const [savingVariant, setSavingVariant] = useState<string | null>(null);
+  const [compareVariant, setCompareVariant] = useState<ImageVariant | null>(null);
   const spinAnim = useRef(new Animated.Value(0)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
@@ -84,6 +102,11 @@ export default function DesignsScreen() {
     setSavingVariant(null);
   };
 
+  const handleVariantPress = (variant: ImageVariant) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setCompareVariant(variant);
+  };
+
   /**
    * Delete a variant by its variant id. We reverse-look up the design key
    * from the project's variants map so we can call deleteVariant(projectId, designId).
@@ -101,6 +124,16 @@ export default function DesignsScreen() {
   const savedVariants: ImageVariant[] = activeProject
     ? Object.values(activeProject.variants)
     : [];
+
+  /** "Before" source: use the persisted room image URI if available, else a concept placeholder. */
+  const beforeSource = activeProject?.roomImageUri
+    ? { uri: activeProject.roomImageUri }
+    : CONCEPT_IMAGES.concept1;
+
+  /** "After" source: the restyled variant image derived from its storageKey. */
+  const afterSource = compareVariant
+    ? designAfterSource(compareVariant.storageKey)
+    : CONCEPT_IMAGES.concept1;
 
   return (
     <View style={[ss.container, { backgroundColor: colors.background }]}>
@@ -162,6 +195,7 @@ export default function DesignsScreen() {
                       <VariantStrip
                         variants={[activeProject.variants[design.id]]}
                         onDeleteVariant={handleDeleteVariant}
+                        onVariantPress={handleVariantPress}
                       />
                     </View>
                   )}
@@ -181,7 +215,7 @@ export default function DesignsScreen() {
                 <Text style={[ss.variantsSummaryText, { color: colors.mutedForeground }]}>
                   {savedVariants.length} variant{savedVariants.length !== 1 ? 's' : ''} saved from this room photo
                 </Text>
-                <VariantStrip variants={savedVariants} onDeleteVariant={handleDeleteVariant} />
+                <VariantStrip variants={savedVariants} onDeleteVariant={handleDeleteVariant} onVariantPress={handleVariantPress} />
               </View>
             )}
 
@@ -189,6 +223,14 @@ export default function DesignsScreen() {
           </ScrollView>
         </Animated.View>
       )}
+
+      <VariantCompareModal
+        visible={!!compareVariant}
+        onClose={() => setCompareVariant(null)}
+        variant={compareVariant}
+        beforeSource={beforeSource}
+        afterSource={afterSource}
+      />
     </View>
   );
 }

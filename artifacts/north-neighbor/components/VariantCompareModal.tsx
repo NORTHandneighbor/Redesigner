@@ -1,0 +1,314 @@
+import React, { useCallback, useRef, useState } from 'react';
+import {
+  Dimensions,
+  Image,
+  ImageSourcePropType,
+  Modal,
+  PanResponder,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useColors } from '@/hooks/useColors';
+import { ImageVariant } from '@/context/AppContext';
+
+const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
+const IMAGE_H = SCREEN_H * 0.6;
+
+interface VariantCompareModalProps {
+  visible: boolean;
+  onClose: () => void;
+  variant: ImageVariant | null;
+  /** Image source for the "before" (original room photo) side. */
+  beforeSource: ImageSourcePropType;
+  /** Image source for the "after" (restyled variant) side. */
+  afterSource: ImageSourcePropType;
+}
+
+function formatDate(iso: string): string {
+  try {
+    const d = new Date(iso);
+    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  } catch {
+    return iso;
+  }
+}
+
+export function VariantCompareModal({
+  visible,
+  onClose,
+  variant,
+  beforeSource,
+  afterSource,
+}: VariantCompareModalProps) {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const [sliderX, setSliderX] = useState(SCREEN_W / 2);
+  const sliderXRef = useRef(SCREEN_W / 2);
+  const lastXRef = useRef(SCREEN_W / 2);
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderGrant: () => {
+        lastXRef.current = sliderXRef.current;
+      },
+      onPanResponderMove: (_, gs) => {
+        const next = Math.max(4, Math.min(SCREEN_W - 4, lastXRef.current + gs.dx));
+        sliderXRef.current = next;
+        setSliderX(next);
+      },
+      onPanResponderRelease: () => {
+        lastXRef.current = sliderXRef.current;
+      },
+    })
+  ).current;
+
+  const reset = useCallback(() => {
+    const mid = SCREEN_W / 2;
+    sliderXRef.current = mid;
+    lastXRef.current = mid;
+    setSliderX(mid);
+  }, []);
+
+  const handleClose = () => {
+    reset();
+    onClose();
+  };
+
+  if (!variant) return null;
+
+  const beforePct = Math.round((sliderX / SCREEN_W) * 100);
+
+  return (
+    <Modal
+      visible={visible}
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={handleClose}
+    >
+      <View style={[ss.root, { backgroundColor: '#0a0a0a' }]}>
+        {/* Header */}
+        <View style={[ss.header, { paddingTop: insets.top + 12 }]}>
+          <View style={ss.headerMeta}>
+            <Text style={ss.variantLabel} numberOfLines={1}>
+              {variant.label ?? 'Saved Variant'}
+            </Text>
+            <Text style={ss.variantDate}>{formatDate(variant.createdAt)}</Text>
+          </View>
+          <Pressable onPress={handleClose} hitSlop={14} style={ss.closeBtn}>
+            <Ionicons name="close" size={22} color="#fff" />
+          </Pressable>
+        </View>
+
+        {/* Comparison area */}
+        <View style={[ss.compareWrapper, { height: IMAGE_H }]}>
+          {/* AFTER — full width base */}
+          <Image source={afterSource} style={ss.baseImage} resizeMode="cover" />
+
+          {/* BEFORE — clipped to the left of the slider */}
+          <View style={[ss.beforeClip, { width: sliderX }]}>
+            <Image
+              source={beforeSource}
+              style={[ss.baseImage, { width: SCREEN_W }]}
+              resizeMode="cover"
+            />
+          </View>
+
+          {/* Divider line */}
+          <View style={[ss.divider, { left: sliderX - 1 }]} />
+
+          {/* Handle */}
+          <View
+            style={[ss.handle, { left: sliderX - 20, backgroundColor: colors.primary }]}
+            {...panResponder.panHandlers}
+          >
+            <Ionicons name="chevron-back" size={12} color="#fff" />
+            <Ionicons name="chevron-forward" size={12} color="#fff" />
+          </View>
+
+          {/* BEFORE label */}
+          {sliderX > 60 && (
+            <View style={[ss.sideLabelLeft, { left: 14 }]}>
+              <Text style={ss.sideLabelText}>BEFORE</Text>
+            </View>
+          )}
+
+          {/* AFTER label */}
+          {sliderX < SCREEN_W - 60 && (
+            <View style={[ss.sideLabelRight, { right: 14 }]}>
+              <Text style={ss.sideLabelText}>AFTER</Text>
+            </View>
+          )}
+        </View>
+
+        {/* Footer */}
+        <View style={[ss.footer, { paddingBottom: insets.bottom + 24 }]}>
+          <View style={ss.footerRow}>
+            <View style={ss.footerItem}>
+              <Ionicons name="image-outline" size={16} color="rgba(255,255,255,0.5)" />
+              <Text style={ss.footerLabel}>Original Room</Text>
+            </View>
+            <View style={[ss.progressBar, { backgroundColor: 'rgba(255,255,255,0.12)' }]}>
+              <View
+                style={[
+                  ss.progressFill,
+                  { width: `${beforePct}%`, backgroundColor: colors.primary },
+                ]}
+              />
+            </View>
+            <View style={ss.footerItem}>
+              <Ionicons name="sparkles-outline" size={16} color="rgba(255,255,255,0.5)" />
+              <Text style={ss.footerLabel}>AI Variant</Text>
+            </View>
+          </View>
+          <Text style={ss.footerHint}>Drag the handle to compare</Text>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const ss = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingBottom: 16,
+  },
+  headerMeta: {
+    flex: 1,
+    gap: 2,
+  },
+  variantLabel: {
+    color: '#fff',
+    fontSize: 17,
+    fontFamily: 'CormorantGaramond_700Bold',
+    letterSpacing: 0.2,
+  },
+  variantDate: {
+    color: 'rgba(255,255,255,0.5)',
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+  },
+  closeBtn: {
+    padding: 4,
+    marginLeft: 12,
+  },
+  compareWrapper: {
+    width: SCREEN_W,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  baseImage: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: SCREEN_W,
+    height: IMAGE_H,
+  },
+  beforeClip: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    height: IMAGE_H,
+    overflow: 'hidden',
+  },
+  divider: {
+    position: 'absolute',
+    top: 0,
+    width: 2,
+    height: IMAGE_H,
+    backgroundColor: '#fff',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.4,
+    shadowRadius: 4,
+    elevation: 6,
+  },
+  handle: {
+    position: 'absolute',
+    top: IMAGE_H / 2 - 20,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.4,
+    shadowRadius: 6,
+    elevation: 8,
+  },
+  sideLabelLeft: {
+    position: 'absolute',
+    top: 14,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 4,
+  },
+  sideLabelRight: {
+    position: 'absolute',
+    top: 14,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 4,
+  },
+  sideLabelText: {
+    color: '#fff',
+    fontSize: 10,
+    fontFamily: 'Inter_600SemiBold',
+    letterSpacing: 1.6,
+  },
+  footer: {
+    flex: 1,
+    paddingHorizontal: 24,
+    paddingTop: 28,
+    gap: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  footerRow: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  footerItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  footerLabel: {
+    color: 'rgba(255,255,255,0.5)',
+    fontSize: 11,
+    fontFamily: 'Inter_400Regular',
+  },
+  progressBar: {
+    flex: 1,
+    height: 3,
+    borderRadius: 2,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 2,
+  },
+  footerHint: {
+    color: 'rgba(255,255,255,0.25)',
+    fontSize: 11,
+    fontFamily: 'Inter_400Regular',
+    letterSpacing: 0.3,
+  },
+});
