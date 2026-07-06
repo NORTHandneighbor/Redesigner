@@ -584,11 +584,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           const updated = prev.map(p => {
             if (p.id !== projectId) return p;
             const mergedVariants = { ...remoteByLabel, ...p.variants };
+
+            // Reconcile the variant order against the live merged variant map:
+            // 1. Start from the local order (if any) or the server-restored order.
+            // 2. Remove any design IDs whose variants are no longer in mergedVariants
+            //    (stale UUIDs / deleted variants).
+            // 3. Append any variants that are in mergedVariants but missing from the
+            //    order (e.g. newly restored from the server).
+            const baseOrder = p.variantOrder ?? restoredOrder;
+            let reconciledOrder: string[] | undefined;
+            if (baseOrder) {
+              const filtered = baseOrder.filter(id => !!mergedVariants[id]);
+              const orderSet = new Set(filtered);
+              const appended = Object.keys(mergedVariants).filter(id => !orderSet.has(id));
+              reconciledOrder = [...filtered, ...appended];
+            }
+
             return {
               ...p,
               variants: mergedVariants,
-              // Only apply the server order if the project doesn't already have a local order
-              variantOrder: p.variantOrder ?? restoredOrder,
+              variantOrder: reconciledOrder,
             };
           });
           persistUserProjects(updated);
