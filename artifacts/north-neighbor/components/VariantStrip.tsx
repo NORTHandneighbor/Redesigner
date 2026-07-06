@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Image,
   Modal,
@@ -9,9 +9,12 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '@/hooks/useColors';
 import { ImageVariant } from '@/context/AppContext';
+
+const RENAME_HINT_KEY = '@nn_rename_hint_dismissed_v1';
 
 const CONCEPT_IMAGES = {
   concept1: require('../assets/images/design-concept.jpg'),
@@ -43,6 +46,13 @@ export function VariantStrip({
   const colors = useColors();
   const [renamingVariant, setRenamingVariant] = useState<ImageVariant | null>(null);
   const [renameText, setRenameText] = useState('');
+  const [showRenameHint, setShowRenameHint] = useState(false);
+
+  useEffect(() => {
+    AsyncStorage.getItem(RENAME_HINT_KEY).then(val => {
+      if (!val) setShowRenameHint(true);
+    }).catch(() => {});
+  }, []);
 
   if (!variants.length) return null;
 
@@ -56,6 +66,11 @@ export function VariantStrip({
     const trimmed = renameText.trim();
     if (trimmed && trimmed !== renamingVariant.label) {
       onRenameVariant?.(renamingVariant.id, trimmed);
+      // Dismiss the hint permanently once the user renames for the first time
+      if (showRenameHint) {
+        setShowRenameHint(false);
+        AsyncStorage.setItem(RENAME_HINT_KEY, '1').catch(() => {});
+      }
     }
     setRenamingVariant(null);
   }
@@ -133,6 +148,16 @@ export function VariantStrip({
           </Pressable>
         ))}
       </ScrollView>
+
+      {/* Long-press rename hint — shown once until the user renames */}
+      {showRenameHint && onRenameVariant && (
+        <View style={ss.renameHint}>
+          <Ionicons name="hand-left-outline" size={11} color={colors.mutedForeground} />
+          <Text style={[ss.renameHintText, { color: colors.mutedForeground }]}>
+            Long-press to rename a variant
+          </Text>
+        </View>
+      )}
 
       {/* Rename modal */}
       <Modal
@@ -252,6 +277,16 @@ const ss = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.45)',
     borderRadius: 4,
     padding: 3,
+  },
+  renameHint: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 6,
+  },
+  renameHintText: {
+    fontSize: 11,
+    fontFamily: 'Inter_400Regular',
   },
   // Modal styles
   modalBackdrop: {
