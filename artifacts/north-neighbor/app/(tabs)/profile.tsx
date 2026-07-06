@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   ActivityIndicator,
@@ -67,6 +67,14 @@ export default function ProfileScreen() {
   const [isSavingEmail, setIsSavingEmail] = useState(false);
   const [isResendingEmail, setIsResendingEmail] = useState(false);
   const [resendSuccess, setResendSuccess] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0); // seconds remaining
+  const cooldownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (cooldownTimerRef.current) clearInterval(cooldownTimerRef.current);
+    };
+  }, []);
 
   const queryClient = useQueryClient();
   const { mutateAsync: setProfilePhotoApi } = useSetProfilePhoto();
@@ -119,19 +127,44 @@ export default function ProfileScreen() {
     setEmailInput('');
   };
 
+  const RESEND_COOLDOWN_SECS = 60;
+
+  const startCooldown = (seconds: number) => {
+    if (cooldownTimerRef.current) clearInterval(cooldownTimerRef.current);
+    setResendCooldown(seconds);
+    cooldownTimerRef.current = setInterval(() => {
+      setResendCooldown(prev => {
+        if (prev <= 1) {
+          clearInterval(cooldownTimerRef.current!);
+          cooldownTimerRef.current = null;
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+  };
+
   const handleResendVerification = async () => {
-    if (isResendingEmail) return;
+    if (isResendingEmail || resendCooldown > 0) return;
     setIsResendingEmail(true);
     setResendSuccess(false);
     try {
       await resendEmailVerification();
       setResendSuccess(true);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      startCooldown(RESEND_COOLDOWN_SECS);
       // Clear the success indicator after 4 seconds
       setTimeout(() => setResendSuccess(false), 4000);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to resend verification email:', err);
-      Alert.alert('Could not resend', 'Failed to resend the verification email. Please try again.');
+      // If the server tells us how long to wait, start a client-side cooldown too
+      const retryAfter = err?.response?.data?.retryAfter ?? err?.response?.headers?.['retry-after'];
+      if (err?.response?.status === 429 && retryAfter) {
+        startCooldown(Number(retryAfter));
+        Alert.alert('Please wait', `You can resend again in ${retryAfter} seconds.`);
+      } else {
+        Alert.alert('Could not resend', 'Failed to resend the verification email. Please try again.');
+      }
     } finally {
       setIsResendingEmail(false);
     }
@@ -429,14 +462,14 @@ export default function ProfileScreen() {
                   </View>
                   <Pressable
                     onPress={handleResendVerification}
-                    disabled={isResendingEmail}
+                    disabled={isResendingEmail || resendCooldown > 0}
                     style={({ pressed }) => [
                       ss.resendBtn,
                       {
                         backgroundColor: resendSuccess ? colors.accent + '22' : colors.card,
                         borderColor: resendSuccess ? colors.accent : colors.border,
                         borderRadius: colors.radius - 6,
-                        opacity: pressed ? 0.7 : 1,
+                        opacity: (isResendingEmail || resendCooldown > 0) ? 0.5 : pressed ? 0.7 : 1,
                       },
                     ]}
                   >
@@ -446,6 +479,11 @@ export default function ProfileScreen() {
                       <>
                         <Ionicons name="checkmark-circle-outline" size={13} color={colors.accent} />
                         <Text style={[ss.resendBtnText, { color: colors.accent }]}>Sent!</Text>
+                      </>
+                    ) : resendCooldown > 0 ? (
+                      <>
+                        <Ionicons name="time-outline" size={13} color={colors.mutedForeground} />
+                        <Text style={[ss.resendBtnText, { color: colors.mutedForeground }]}>Resend in {resendCooldown}s</Text>
                       </>
                     ) : (
                       <>

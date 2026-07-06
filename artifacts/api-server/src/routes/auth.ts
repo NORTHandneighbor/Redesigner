@@ -17,6 +17,10 @@ import {
 
 const router: IRouter = Router();
 
+// In-memory rate-limit store for resend-email-verification: userId → timestamp of last send
+const resendCooldowns = new Map<string, number>();
+const RESEND_COOLDOWN_MS = 60_000; // 60 seconds
+
 // POST /auth/signup
 router.post("/auth/signup", async (req, res) => {
   const parsed = SignUpBody.safeParse(req.body);
@@ -277,13 +281,28 @@ router.get("/auth/confirm-email", async (req, res) => {
 
 // POST /auth/me/resend-email-verification
 router.post("/auth/me/resend-email-verification", requireAuth, async (req, res) => {
+  const userId = req.user!.sub;
+
+  // Rate-limit: one resend per cooldown window per user
+  const lastSent = resendCooldowns.get(userId);
+  const now = Date.now();
+  if (lastSent !== undefined && now - lastSent < RESEND_COOLDOWN_MS) {
+    const retryAfterSecs = Math.ceil((RESEND_COOLDOWN_MS - (now - lastSent)) / 1000);
+    res.setHeader("Retry-After", String(retryAfterSecs));
+    res.status(429).json({
+      error: "Too many requests. Please wait before resending.",
+      retryAfter: retryAfterSecs,
+    });
+    return;
+  }
+
   const [user] = await db
     .select({
       id: usersTable.id,
       pendingEmail: usersTable.pendingEmail,
     })
     .from(usersTable)
-    .where(eq(usersTable.id, req.user!.sub))
+    .where(eq(usersTable.id, userId))
     .limit(1);
 
   if (!user) {
@@ -307,6 +326,9 @@ router.post("/auth/me/resend-email-verification", requireAuth, async (req, res) 
     res.status(500).json({ error: "Failed to send verification email" });
     return;
   }
+
+  // Record the send time for rate-limiting future requests
+  resendCooldowns.set(userId, Date.now());
 
   res.status(204).send();
 });
