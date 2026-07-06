@@ -10,9 +10,18 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
-import { useAppContext } from '@/context/AppContext';
+import { useAppContext, ImageVariant, Project } from '@/context/AppContext';
+import { useAuth } from '@/context/AuthContext';
+import { buildStorageUrl } from '@/hooks/useStorageUrl';
 import { DesignCard } from '@/components/DesignCard';
 import { ProductCard } from '@/components/ProductCard';
+import { VariantStrip } from '@/components/VariantStrip';
+import { VariantCompareModal } from '@/components/VariantCompareModal';
+
+const CONCEPT_IMAGES = {
+  concept1: require('../../assets/images/design-concept.jpg'),
+  concept2: require('../../assets/images/hero-room.jpg'),
+};
 
 type Tab = 'designs' | 'products';
 
@@ -21,8 +30,29 @@ export default function FavoritesScreen() {
   const insets = useSafeAreaInsets();
   const { favoriteDesigns, favoriteProducts, toggleFavoriteDesign, toggleFavoriteProduct } =
     useAppContext();
+  const { token } = useAuth();
   const [activeTab, setActiveTab] = useState<Tab>('designs');
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
+
+  const [compareVariant, setCompareVariant] = useState<ImageVariant | null>(null);
+  const [compareProject, setCompareProject] = useState<Project | null>(null);
+
+  const handleVariantPress = (variant: ImageVariant, project: Project) => {
+    setCompareVariant(variant);
+    setCompareProject(project);
+  };
+
+  const beforeSource = compareProject?.roomImageUri
+    ? { uri: compareProject.roomImageUri }
+    : compareProject?.roomStorageKey && !compareProject.roomStorageKey.startsWith('mock/')
+    ? { uri: buildStorageUrl(compareProject.roomStorageKey), headers: token ? { Authorization: `Bearer ${token}` } : undefined }
+    : CONCEPT_IMAGES.concept1;
+
+  const afterSource = compareVariant
+    ? compareVariant.storageKey.startsWith('/objects/')
+      ? { uri: buildStorageUrl(compareVariant.storageKey), headers: token ? { Authorization: `Bearer ${token}` } : undefined }
+      : (compareVariant.storageKey.includes('concept2') ? CONCEPT_IMAGES.concept2 : CONCEPT_IMAGES.concept1)
+    : CONCEPT_IMAGES.concept1;
 
   return (
     <View style={[ss.container, { backgroundColor: colors.background }]}>
@@ -72,14 +102,28 @@ export default function FavoritesScreen() {
           favoriteDesigns.length === 0 ? (
             <EmptyState icon="heart-outline" text="No saved designs yet" sub="Heart a design concept to save it here" />
           ) : (
-            favoriteDesigns.map(({ project, design }) => (
-              <DesignCard
-                key={design.id}
-                design={design}
-                onToggleFavorite={() => toggleFavoriteDesign(project.id, design.id)}
-                onShopLook={() => {}}
-              />
-            ))
+            favoriteDesigns.map(({ project, design }) => {
+              const designVariants = project.variants[design.id]
+                ? [project.variants[design.id]]
+                : Object.values(project.variants).filter(v => v.parentId === design.id);
+              return (
+                <View key={design.id} style={ss.designGroup}>
+                  <DesignCard
+                    design={design}
+                    onToggleFavorite={() => toggleFavoriteDesign(project.id, design.id)}
+                    onShopLook={() => {}}
+                  />
+                  {designVariants.length > 0 && (
+                    <View style={[ss.variantArea, { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius }]}>
+                      <VariantStrip
+                        variants={designVariants}
+                        onVariantPress={(v) => handleVariantPress(v, project)}
+                      />
+                    </View>
+                  )}
+                </View>
+              );
+            })
           )
         ) : favoriteProducts.length === 0 ? (
           <EmptyState icon="bag-handle-outline" text="No saved products yet" sub="Heart a product to save it here" />
@@ -95,6 +139,13 @@ export default function FavoritesScreen() {
 
         <View style={{ height: Platform.OS === 'web' ? 34 + 84 : 100 }} />
       </ScrollView>
+      <VariantCompareModal
+        visible={!!compareVariant}
+        onClose={() => { setCompareVariant(null); setCompareProject(null); }}
+        variant={compareVariant}
+        beforeSource={beforeSource}
+        afterSource={afterSource}
+      />
     </View>
   );
 }
@@ -128,6 +179,16 @@ const ss = StyleSheet.create({
     flex: 1,
     paddingVertical: 8,
     alignItems: 'center',
+  },
+  designGroup: {
+    marginBottom: 12,
+  },
+  variantArea: {
+    borderWidth: 1,
+    borderTopWidth: 0,
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    paddingBottom: 4,
   },
   toggleText: {
     fontSize: 14,

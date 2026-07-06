@@ -14,9 +14,22 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
-import { useAppContext, Project } from '@/context/AppContext';
+import { useAppContext, Project, ImageVariant } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
 import { buildStorageUrl } from '@/hooks/useStorageUrl';
+import { VariantStrip } from '@/components/VariantStrip';
+import { VariantCompareModal } from '@/components/VariantCompareModal';
+
+const CONCEPT_IMAGES = {
+  concept1: require('../../assets/images/design-concept.jpg'),
+  concept2: require('../../assets/images/hero-room.jpg'),
+};
+
+function variantAfterSource(storageKey: string) {
+  if (storageKey.startsWith('/objects/')) return null; // handled via URL
+  if (storageKey.includes('concept2')) return CONCEPT_IMAGES.concept2;
+  return CONCEPT_IMAGES.concept1;
+}
 
 function ShimmerBox({ width, height, borderRadius }: { width: number; height: number; borderRadius: number }) {
   const shimmer = useRef(new Animated.Value(0)).current;
@@ -39,11 +52,18 @@ function ShimmerBox({ width, height, borderRadius }: { width: number; height: nu
   );
 }
 
-function ProjectCard({ project }: { project: Project }) {
+function ProjectCard({
+  project,
+  onVariantPress,
+}: {
+  project: Project;
+  onVariantPress: (variant: ImageVariant, project: Project) => void;
+}) {
   const colors = useColors();
   const { token } = useAuth();
   const [imgState, setImgState] = useState<'loading' | 'loaded' | 'error'>('loading');
   const fadeAnim = useRef(new Animated.Value(0)).current;
+  const variants = Object.values(project.variants);
 
   const ago = (iso: string) => {
     const diff = Date.now() - new Date(iso).getTime();
@@ -96,36 +116,46 @@ function ProjectCard({ project }: { project: Project }) {
   );
 
   return (
-    <Pressable
-      onPress={() => router.push(`/designs?projectId=${project.id}`)}
-      style={({ pressed }) => [
-        ss.card,
-        {
-          backgroundColor: colors.card,
-          borderRadius: colors.radius,
-          borderColor: colors.border,
-          opacity: pressed ? 0.85 : 1,
-        },
-      ]}
-    >
-      {thumbContent}
-      <View style={ss.info}>
-        <Text style={[ss.name, { color: colors.foreground }]} numberOfLines={1}>
-          {project.name}
-        </Text>
-        {project.selectedStyle && (
-          <View style={[ss.stylePill, { backgroundColor: colors.secondary }]}>
-            <Text style={[ss.stylePillText, { color: colors.accent }]}>
-              {project.selectedStyle.label}
-            </Text>
-          </View>
-        )}
-        <Text style={[ss.meta, { color: colors.mutedForeground }]}>
-          {project.designs.length} concept{project.designs.length !== 1 ? 's' : ''} · {ago(project.createdAt)}
-        </Text>
-      </View>
-      <Ionicons name="chevron-forward" size={18} color={colors.mutedForeground} />
-    </Pressable>
+    <View style={ss.cardGroup}>
+      <Pressable
+        onPress={() => router.push(`/designs?projectId=${project.id}`)}
+        style={({ pressed }) => [
+          ss.card,
+          {
+            backgroundColor: colors.card,
+            borderRadius: colors.radius,
+            borderColor: colors.border,
+            opacity: pressed ? 0.85 : 1,
+          },
+        ]}
+      >
+        {thumbContent}
+        <View style={ss.info}>
+          <Text style={[ss.name, { color: colors.foreground }]} numberOfLines={1}>
+            {project.name}
+          </Text>
+          {project.selectedStyle && (
+            <View style={[ss.stylePill, { backgroundColor: colors.secondary }]}>
+              <Text style={[ss.stylePillText, { color: colors.accent }]}>
+                {project.selectedStyle.label}
+              </Text>
+            </View>
+          )}
+          <Text style={[ss.meta, { color: colors.mutedForeground }]}>
+            {project.designs.length} concept{project.designs.length !== 1 ? 's' : ''} · {ago(project.createdAt)}
+          </Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={colors.mutedForeground} />
+      </Pressable>
+      {variants.length > 0 && (
+        <View style={[ss.variantArea, { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius }]}>
+          <VariantStrip
+            variants={variants}
+            onVariantPress={(v) => onVariantPress(v, project)}
+          />
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -133,15 +163,35 @@ export default function ProjectsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { projects } = useAppContext();
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
+
+  const [compareVariant, setCompareVariant] = useState<ImageVariant | null>(null);
+  const [compareProject, setCompareProject] = useState<Project | null>(null);
+
+  const handleVariantPress = (variant: ImageVariant, project: Project) => {
+    setCompareVariant(variant);
+    setCompareProject(project);
+  };
+
+  const beforeSource = compareProject?.roomImageUri
+    ? { uri: compareProject.roomImageUri }
+    : compareProject?.roomStorageKey && !compareProject.roomStorageKey.startsWith('mock/')
+    ? { uri: buildStorageUrl(compareProject.roomStorageKey), headers: token ? { Authorization: `Bearer ${token}` } : undefined }
+    : CONCEPT_IMAGES.concept1;
+
+  const afterSource = compareVariant
+    ? compareVariant.storageKey.startsWith('/objects/')
+      ? { uri: buildStorageUrl(compareVariant.storageKey), headers: token ? { Authorization: `Bearer ${token}` } : undefined }
+      : variantAfterSource(compareVariant.storageKey) ?? CONCEPT_IMAGES.concept1
+    : CONCEPT_IMAGES.concept1;
 
   return (
     <View style={[ss.container, { backgroundColor: colors.background }]}>
       <FlatList
         data={projects}
         keyExtractor={p => p.id}
-        renderItem={({ item }) => <ProjectCard project={item} />}
+        renderItem={({ item }) => <ProjectCard project={item} onVariantPress={handleVariantPress} />}
         contentContainerStyle={[ss.list, { paddingTop: topPad + 20 }]}
         showsVerticalScrollIndicator={false}
         ListHeaderComponent={
@@ -193,6 +243,13 @@ export default function ProjectsScreen() {
         }
         ListFooterComponent={<View style={{ height: Platform.OS === 'web' ? 34 + 84 : 100 }} />}
       />
+      <VariantCompareModal
+        visible={!!compareVariant}
+        onClose={() => { setCompareVariant(null); setCompareProject(null); }}
+        variant={compareVariant}
+        beforeSource={beforeSource}
+        afterSource={afterSource}
+      />
     </View>
   );
 }
@@ -235,13 +292,22 @@ const ss = StyleSheet.create({
     fontSize: 13,
     fontFamily: 'Inter_600SemiBold',
   },
+  cardGroup: {
+    marginBottom: 10,
+  },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: 12,
-    marginBottom: 10,
     borderWidth: 1,
     gap: 14,
+  },
+  variantArea: {
+    borderWidth: 1,
+    borderTopWidth: 0,
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    paddingBottom: 4,
   },
   thumb: {
     width: 72,
