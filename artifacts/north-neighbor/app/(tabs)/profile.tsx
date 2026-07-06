@@ -229,8 +229,9 @@ export default function ProfileScreen() {
       // Step 3: record as profile photo
       const updatedUser = await setProfilePhotoApi({ data: { storageKey: objectPath } });
 
-      // Step 4: update local user state
+      // Step 4: update local user state and invalidate cache so all screens reflect the new photo
       updateUser({ profilePhotoKey: updatedUser.profilePhotoKey ?? null });
+      queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err) {
       console.error('Profile photo upload error:', err);
