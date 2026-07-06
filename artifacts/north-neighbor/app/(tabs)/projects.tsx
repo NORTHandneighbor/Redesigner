@@ -1,5 +1,7 @@
-import React from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import {
+  Animated,
+  Easing,
   FlatList,
   Image,
   Platform,
@@ -16,9 +18,33 @@ import { useAppContext, Project } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
 import { buildStorageUrl } from '@/hooks/useStorageUrl';
 
+function ShimmerBox({ width, height, borderRadius }: { width: number; height: number; borderRadius: number }) {
+  const shimmer = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(shimmer, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        Animated.timing(shimmer, { toValue: 0, duration: 900, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [shimmer]);
+
+  const opacity = shimmer.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0.7] });
+
+  return (
+    <Animated.View style={{ width, height, borderRadius, backgroundColor: '#b0b0b0', opacity }} />
+  );
+}
+
 function ProjectCard({ project }: { project: Project }) {
   const colors = useColors();
   const { token } = useAuth();
+  const [imgState, setImgState] = useState<'loading' | 'loaded' | 'error'>('loading');
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+
   const ago = (iso: string) => {
     const diff = Date.now() - new Date(iso).getTime();
     const days = Math.floor(diff / 86400000);
@@ -27,21 +53,47 @@ function ProjectCard({ project }: { project: Project }) {
     return `${days} days ago`;
   };
 
-  const thumbContent =
-    project.roomStorageKey && token ? (
-      <Image
+  const handleLoad = () => {
+    setImgState('loaded');
+    Animated.timing(fadeAnim, { toValue: 1, duration: 200, useNativeDriver: true }).start();
+  };
+
+  const handleError = () => {
+    setImgState('error');
+  };
+
+  const hasImage = !!project.roomStorageKey && !!token;
+  const br = colors.radius - 2;
+
+  const thumbContent = hasImage ? (
+    <View style={[ss.thumb, { borderRadius: br, overflow: 'hidden' }]}>
+      {imgState === 'loading' && (
+        <ShimmerBox width={72} height={72} borderRadius={br} />
+      )}
+      {imgState === 'error' && (
+        <View style={[ss.thumb, { backgroundColor: colors.secondary, borderRadius: br }]}>
+          <Ionicons name="home-outline" size={36} color={colors.primary} />
+        </View>
+      )}
+      <Animated.Image
         source={{
-          uri: buildStorageUrl(project.roomStorageKey),
+          uri: buildStorageUrl(project.roomStorageKey!),
           headers: { Authorization: `Bearer ${token}` },
         }}
-        style={[ss.thumbImage, { borderRadius: colors.radius - 2 }]}
+        style={[
+          ss.thumbImage,
+          { borderRadius: br, opacity: fadeAnim, position: imgState === 'loading' ? 'absolute' : 'relative' },
+        ]}
         resizeMode="cover"
+        onLoad={handleLoad}
+        onError={handleError}
       />
-    ) : (
-      <View style={[ss.thumb, { backgroundColor: colors.secondary, borderRadius: colors.radius - 2 }]}>
-        <Ionicons name="home-outline" size={36} color={colors.primary} />
-      </View>
-    );
+    </View>
+  ) : (
+    <View style={[ss.thumb, { backgroundColor: colors.secondary, borderRadius: br }]}>
+      <Ionicons name="home-outline" size={36} color={colors.primary} />
+    </View>
+  );
 
   return (
     <Pressable
