@@ -79,3 +79,80 @@ export const GetMeResponse = zod.object({
 })
 
 
+/**
+ * Returns a presigned PUT URL for uploading directly to object storage. The client uploads the file bytes to that URL, then records the resulting objectPath via POST /home-images.
+ * @summary Request a presigned upload URL
+ */
+export const RequestUploadUrlBody = zod.object({
+  "name": zod.string(),
+  "size": zod.number(),
+  "contentType": zod.string()
+})
+
+export const RequestUploadUrlResponse = zod.object({
+  "uploadURL": zod.string(),
+  "objectPath": zod.string(),
+  "metadata": zod.object({
+  "name": zod.string(),
+  "size": zod.number(),
+  "contentType": zod.string()
+})
+})
+
+
+/**
+ * @summary Serve a stored object
+ */
+export const GetStorageObjectParams = zod.object({
+  "objectPath": zod.coerce.string()
+})
+
+export const GetStorageObjectResponse = zod.unknown()
+
+
+/**
+ * @summary Record an uploaded home image
+ */
+export const CreateHomeImageBody = zod.object({
+  "storageKey": zod.string().describe('The objectPath returned by the upload URL endpoint'),
+  "label": zod.string().nullish()
+})
+
+export const CreateHomeImageResponse = zod.object({
+  "id": zod.string().uuid(),
+  "ownerId": zod.string().uuid(),
+  "storageKey": zod.string(),
+  "label": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary List the current user's home images
+ */
+export const ListHomeImagesResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "ownerId": zod.string().uuid(),
+  "storageKey": zod.string(),
+  "label": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+export const ListHomeImagesResponse = zod.array(ListHomeImagesResponseItem)
+
+
+/**
+ * @summary Get a single home image
+ */
+export const GetHomeImageParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const GetHomeImageResponse = zod.object({
+  "id": zod.string().uuid(),
+  "ownerId": zod.string().uuid(),
+  "storageKey": zod.string(),
+  "label": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+
+

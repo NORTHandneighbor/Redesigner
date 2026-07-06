@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
 import { useAppContext, Project } from '@/context/AppContext';
+import { useAuth } from '@/context/AuthContext';
 
 function ProjectCard({ project }: { project: Project }) {
   const colors = useColors();
@@ -63,6 +64,7 @@ export default function ProjectsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { projects } = useAppContext();
+  const { user } = useAuth();
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
 
   return (
@@ -76,16 +78,30 @@ export default function ProjectsScreen() {
         ListHeaderComponent={
           <View style={ss.header}>
             <Text style={[ss.title, { color: colors.foreground }]}>My Projects</Text>
-            <Pressable
-              onPress={() => router.push('/upload')}
-              style={({ pressed }) => [
-                ss.newBtn,
-                { backgroundColor: colors.primary, borderRadius: colors.radius - 4, opacity: pressed ? 0.85 : 1 },
-              ]}
-            >
-              <Ionicons name="add" size={18} color="#fff" />
-              <Text style={ss.newBtnText}>New</Text>
-            </Pressable>
+            <View style={ss.headerActions}>
+              {user && (
+                <Pressable
+                  onPress={() => router.push('/library')}
+                  style={({ pressed }) => [
+                    ss.iconBtn,
+                    { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius - 4, opacity: pressed ? 0.75 : 1 },
+                  ]}
+                  hitSlop={6}
+                >
+                  <Ionicons name="images-outline" size={18} color={colors.foreground} />
+                </Pressable>
+              )}
+              <Pressable
+                onPress={() => router.push('/upload')}
+                style={({ pressed }) => [
+                  ss.newBtn,
+                  { backgroundColor: colors.primary, borderRadius: colors.radius - 4, opacity: pressed ? 0.85 : 1 },
+                ]}
+              >
+                <Ionicons name="add" size={18} color="#fff" />
+                <Text style={ss.newBtnText}>New</Text>
+              </Pressable>
+            </View>
           </View>
         }
         ListEmptyComponent={
@@ -125,6 +141,18 @@ const ss = StyleSheet.create({
     fontSize: 26,
     fontFamily: 'Inter_700Bold',
     letterSpacing: -0.3,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  iconBtn: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
   },
   newBtn: {
     flexDirection: 'row',

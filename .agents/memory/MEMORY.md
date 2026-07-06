@@ -1,1 +1,2 @@
 - [Auth architecture](auth-architecture.md) — JWT bearer tokens (not sessions); mobile stores token in AsyncStorage, uses setAuthTokenGetter from api-client-react.
+- [Object storage setup](object-storage-setup.md) — GCS bucket provisioned; server-side storage routes + home_images DB table in place; mobile uploads via presigned URL flow.

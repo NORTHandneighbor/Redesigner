@@ -41,3 +41,35 @@ export interface ErrorResponse {
   error: string;
 }
 
+export interface UploadUrlRequest {
+  name: string;
+  size: number;
+  contentType: string;
+}
+
+export type UploadUrlResponseMetadata = {
+  name: string;
+  size: number;
+  contentType: string;
+};
+
+export interface UploadUrlResponse {
+  uploadURL: string;
+  objectPath: string;
+  metadata: UploadUrlResponseMetadata;
+}
+
+export interface CreateHomeImageRequest {
+  /** The objectPath returned by the upload URL endpoint */
+  storageKey: string;
+  label?: string | null;
+}
+
+export interface HomeImage {
+  id: string;
+  ownerId: string;
+  storageKey: string;
+  label?: string | null;
+  createdAt: string;
+}
+

@@ -26,6 +26,8 @@ export interface Project {
   id: string;
   name: string;
   roomImageUri: string | null;
+  /** Storage key returned by the API (e.g. /objects/uploads/uuid). null for un-uploaded images. */
+  roomStorageKey: string | null;
   selectedStyle: StyleOption | null;
   designs: Design[];
   products: Product[];
@@ -33,7 +35,10 @@ export interface Project {
 }
 
 export interface CurrentProject {
+  /** Local device URI shown as an immediate preview. */
   roomImageUri: string | null;
+  /** Persisted storage key used after reload. */
+  roomStorageKey: string | null;
   selectedStyle: StyleOption | null;
 }
 
@@ -42,7 +47,8 @@ interface AppContextValue {
   currentProject: CurrentProject;
   userName: string;
   setUserName: (name: string) => void;
-  setCurrentRoomImage: (uri: string) => void;
+  /** uri — local device URI for preview; storageKey — server key, null if not yet uploaded */
+  setCurrentRoomImage: (uri: string, storageKey: string | null) => void;
   setCurrentStyle: (style: StyleOption) => void;
   saveProject: (designs: Design[]) => Promise<string>;
   toggleFavoriteDesign: (projectId: string, designId: string) => void;
@@ -54,7 +60,7 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
-const STORAGE_KEY = '@nn_projects_v1';
+const STORAGE_KEY = '@nn_projects_v2';
 const NAME_KEY = '@nn_username_v1';
 
 const MOCK_PROJECTS: Project[] = [
@@ -62,6 +68,7 @@ const MOCK_PROJECTS: Project[] = [
     id: 'demo-1',
     name: 'Living Room Refresh',
     roomImageUri: null,
+    roomStorageKey: null,
     selectedStyle: { id: 'warm-minimal', name: 'warm-minimal', label: 'Warm Minimal' },
     designs: [
       { id: 'd1', name: 'Concept 1 — Warm Neutrals', imageKey: 'concept1', isFavorite: true },
@@ -92,6 +99,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [userName, setUserNameState] = useState<string>('');
   const [currentProject, setCurrentProject] = useState<CurrentProject>({
     roomImageUri: null,
+    roomStorageKey: null,
     selectedStyle: null,
   });
 
@@ -114,8 +122,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     await AsyncStorage.setItem(NAME_KEY, name);
   }, []);
 
-  const setCurrentRoomImage = useCallback((uri: string) => {
-    setCurrentProject(prev => ({ ...prev, roomImageUri: uri }));
+  const setCurrentRoomImage = useCallback((uri: string, storageKey: string | null) => {
+    setCurrentProject(prev => ({ ...prev, roomImageUri: uri, roomStorageKey: storageKey }));
   }, []);
 
   const setCurrentStyle = useCallback((style: StyleOption) => {
@@ -130,6 +138,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ? `${currentProject.selectedStyle.label} Design`
         : 'New Design',
       roomImageUri: currentProject.roomImageUri,
+      roomStorageKey: currentProject.roomStorageKey,
       selectedStyle: currentProject.selectedStyle,
       designs,
       products: generateProducts(),
@@ -175,7 +184,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const resetCurrentProject = useCallback(() => {
-    setCurrentProject({ roomImageUri: null, selectedStyle: null });
+    setCurrentProject({ roomImageUri: null, roomStorageKey: null, selectedStyle: null });
   }, []);
 
   const favoriteDesigns = projects.flatMap(p =>

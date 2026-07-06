@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import {
+  ActivityIndicator,
+  Alert,
   Image,
   Platform,
   Pressable,
@@ -14,18 +16,21 @@ import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
 import { useAppContext } from '@/context/AppContext';
+import { useAuth } from '@/context/AuthContext';
+import { requestUploadUrl, createHomeImage } from '@workspace/api-client-react';
 
 export default function UploadScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { setCurrentRoomImage } = useAppContext();
+  const { user } = useAuth();
   const [imageUri, setImageUri] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
   const bottomPad = Platform.OS === 'web' ? 34 : insets.bottom;
 
   const pickImage = async () => {
     if (Platform.OS === 'web') {
-      // Web: use image picker directly
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         quality: 0.8,
@@ -75,12 +80,66 @@ export default function UploadScreen() {
     }
   };
 
-  const handleContinue = () => {
+  const handleContinue = async () => {
     if (!imageUri) return;
-    setCurrentRoomImage(imageUri);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    router.push('/choose-style');
+
+    // If not signed in, proceed with local URI (unauthenticated flow)
+    if (!user) {
+      setCurrentRoomImage(imageUri, null);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      router.push('/choose-style');
+      return;
+    }
+
+    setIsUploading(true);
+    try {
+      // Step 1: get presigned upload URL
+      const { uploadURL, objectPath } = await requestUploadUrl({
+        name: 'room-photo.jpg',
+        size: 0,
+        contentType: 'image/jpeg',
+      });
+
+      // Step 2: upload file directly to GCS
+      const fileResponse = await fetch(imageUri);
+      const blob = await fileResponse.blob();
+      const putResponse = await fetch(uploadURL, {
+        method: 'PUT',
+        body: blob,
+        headers: { 'Content-Type': 'image/jpeg' },
+      });
+      if (!putResponse.ok) {
+        throw new Error(`Upload failed: ${putResponse.status}`);
+      }
+
+      // Step 3: record in DB
+      const record = await createHomeImage({ storageKey: objectPath });
+
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      setCurrentRoomImage(imageUri, record.storageKey);
+      router.push('/choose-style');
+    } catch (err) {
+      console.error('Upload error:', err);
+      Alert.alert(
+        'Upload failed',
+        'Could not save your photo. You can still continue without saving.',
+        [
+          {
+            text: 'Continue anyway',
+            onPress: () => {
+              setCurrentRoomImage(imageUri, null);
+              router.push('/choose-style');
+            },
+          },
+          { text: 'Try again', style: 'cancel' },
+        ],
+      );
+    } finally {
+      setIsUploading(false);
+    }
   };
+
+  const canContinue = !!imageUri && !isUploading;
 
   return (
     <View style={[ss.container, { backgroundColor: colors.background }]}>
@@ -101,6 +160,7 @@ export default function UploadScreen() {
         {/* Image area */}
         <Pressable
           onPress={pickImage}
+          disabled={isUploading}
           style={({ pressed }) => [
             ss.imageArea,
             {
@@ -129,6 +189,7 @@ export default function UploadScreen() {
         <View style={ss.sourceRow}>
           <Pressable
             onPress={pickImage}
+            disabled={isUploading}
             style={({ pressed }) => [
               ss.sourceBtn,
               {
@@ -144,6 +205,7 @@ export default function UploadScreen() {
           </Pressable>
           <Pressable
             onPress={openCamera}
+            disabled={isUploading}
             style={({ pressed }) => [
               ss.sourceBtn,
               {
@@ -173,20 +235,29 @@ export default function UploadScreen() {
       <View style={[ss.footer, { paddingBottom: bottomPad + 20 }]}>
         <Pressable
           onPress={handleContinue}
-          disabled={!imageUri}
+          disabled={!canContinue}
           style={({ pressed }) => [
             ss.continueBtn,
             {
-              backgroundColor: imageUri ? colors.primary : colors.muted,
+              backgroundColor: canContinue ? colors.primary : colors.muted,
               borderRadius: colors.radius,
               opacity: pressed ? 0.85 : 1,
             },
           ]}
         >
-          <Text style={[ss.continueBtnText, { color: imageUri ? '#fff' : colors.mutedForeground }]}>
-            CONTINUE
-          </Text>
-          <Ionicons name="arrow-forward" size={16} color={imageUri ? '#fff' : colors.mutedForeground} />
+          {isUploading ? (
+            <>
+              <ActivityIndicator size="small" color="#fff" />
+              <Text style={[ss.continueBtnText, { color: '#fff' }]}>SAVING…</Text>
+            </>
+          ) : (
+            <>
+              <Text style={[ss.continueBtnText, { color: canContinue ? '#fff' : colors.mutedForeground }]}>
+                CONTINUE
+              </Text>
+              <Ionicons name="arrow-forward" size={16} color={canContinue ? '#fff' : colors.mutedForeground} />
+            </>
+          )}
         </Pressable>
       </View>
     </View>

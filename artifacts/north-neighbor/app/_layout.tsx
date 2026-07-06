@@ -39,6 +39,7 @@ function RootLayoutNav() {
       <Stack.Screen name="choose-style" options={{ headerShown: false }} />
       <Stack.Screen name="designs" options={{ headerShown: false }} />
       <Stack.Screen name="shop" options={{ headerShown: false }} />
+      <Stack.Screen name="library" options={{ headerShown: false }} />
     </Stack>
   );
 }

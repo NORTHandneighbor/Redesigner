@@ -7,8 +7,13 @@
  */
 
 export * from './authResponse';
+export * from './createHomeImageRequest';
 export * from './errorResponse';
 export * from './healthStatus';
+export * from './homeImage';
 export * from './logInRequest';
 export * from './signUpRequest';
+export * from './uploadUrlRequest';
+export * from './uploadUrlResponse';
+export * from './uploadUrlResponseMetadata';
 export * from './userProfile';
