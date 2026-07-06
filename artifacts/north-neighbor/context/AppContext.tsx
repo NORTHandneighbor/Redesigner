@@ -413,6 +413,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         persistUserProjects(updated);
         return updated;
       });
+
+      // Sync cleaned order to the server so the deleted variant's UUID is removed
+      if (project.roomImageId) {
+        const currentOrder = project.variantOrder ?? Object.keys(project.variants);
+        const newOrderDesignIds = currentOrder.filter(id => id !== designId);
+        const variantIds = newOrderDesignIds
+          .map(id => project.variants[id]?.id)
+          .filter((id): id is string => !!id && !id.startsWith('local-'));
+
+        setHomeImageVariantOrder(project.roomImageId, variantIds).catch(() => {
+          // Best-effort; local state is already updated
+        });
+      }
     },
     [projects, persistUserProjects]
   );
