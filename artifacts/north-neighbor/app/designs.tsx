@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Alert,
   Animated,
   Image,
   Platform,
@@ -112,16 +113,34 @@ export default function DesignsScreen() {
   };
 
   /**
-   * Delete a variant by its variant id. We reverse-look up the design key
-   * from the project's variants map so we can call deleteVariant(projectId, designId).
+   * Delete a variant by its variant id. Shows a confirmation alert before
+   * permanently removing the variant from state and the server.
    */
-  const handleDeleteVariant = async (variantId: string) => {
+  const handleDeleteVariant = (variantId: string) => {
     if (!projectId || !activeProject) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const designId = Object.entries(activeProject.variants).find(
+
+    const variantEntry = Object.entries(activeProject.variants).find(
       ([, v]) => v.id === variantId
-    )?.[0];
-    if (designId) await deleteVariant(projectId, designId);
+    );
+    if (!variantEntry) return;
+    const [designId, variant] = variantEntry;
+    const label = variant.label ?? 'this variant';
+
+    Alert.alert(
+      'Delete Variant',
+      `Remove "${label}"? This can't be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            await deleteVariant(projectId, designId);
+          },
+        },
+      ]
+    );
   };
 
   const activeProject = projects.find(p => p.id === projectId);
