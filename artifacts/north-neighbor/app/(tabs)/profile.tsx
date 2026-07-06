@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   ActivityIndicator,
   Alert,
@@ -20,7 +21,7 @@ import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
 import { useAppContext } from '@/context/AppContext';
 import { buildStorageUrl } from '@/hooks/useStorageUrl';
-import { requestUploadUrl, useSetProfilePhoto, useUpdateMe } from '@workspace/api-client-react';
+import { getGetMeQueryKey, requestUploadUrl, useSetProfilePhoto, useUpdateMe } from '@workspace/api-client-react';
 
 const STYLE_PREFS = [
   'Classic',
@@ -65,6 +66,7 @@ export default function ProfileScreen() {
   const [emailInput, setEmailInput] = useState('');
   const [isSavingEmail, setIsSavingEmail] = useState(false);
 
+  const queryClient = useQueryClient();
   const { mutateAsync: setProfilePhotoApi } = useSetProfilePhoto();
   const { mutateAsync: updateMeApi } = useUpdateMe();
 
@@ -161,6 +163,7 @@ export default function ProfileScreen() {
     try {
       const updated = await updateMeApi({ data: { displayName: trimmed } });
       updateUser({ displayName: updated.displayName });
+      queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
       setIsEditingName(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err) {
