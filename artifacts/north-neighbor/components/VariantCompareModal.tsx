@@ -1,11 +1,13 @@
 import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Dimensions,
   Image,
   ImageSourcePropType,
   Modal,
   PanResponder,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -13,6 +15,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import ViewShot, { ViewShotRef } from 'react-native-view-shot';
+import * as Sharing from 'expo-sharing';
 import { useColors } from '@/hooks/useColors';
 import { ImageVariant } from '@/context/AppContext';
 
@@ -52,6 +56,8 @@ export function VariantCompareModal({
   const lastXRef = useRef(SCREEN_W / 2);
   const [afterLoading, setAfterLoading] = useState(true);
   const [beforeLoading, setBeforeLoading] = useState(true);
+  const [isSharing, setIsSharing] = useState(false);
+  const viewShotRef = useRef<ViewShotRef>(null);
 
   const panResponder = useRef(
     PanResponder.create({
@@ -85,9 +91,32 @@ export function VariantCompareModal({
     onClose();
   };
 
+  const handleShare = async () => {
+    if (!viewShotRef.current || isSharing) return;
+    try {
+      setIsSharing(true);
+      const uri = await viewShotRef.current.capture();
+      const available = await Sharing.isAvailableAsync();
+      if (!available) {
+        Alert.alert('Sharing not available', 'Your device does not support sharing.');
+        return;
+      }
+      await Sharing.shareAsync(uri, {
+        mimeType: 'image/png',
+        dialogTitle: `${variant?.label ?? 'Room variant'} — before & after`,
+      });
+    } catch (err) {
+      console.warn('Share failed:', err);
+      Alert.alert('Could not share', 'Something went wrong capturing the comparison.');
+    } finally {
+      setIsSharing(false);
+    }
+  };
+
   if (!variant) return null;
 
   const beforePct = Math.round((sliderX / SCREEN_W) * 100);
+  const canShare = Platform.OS !== 'web';
 
   return (
     <Modal
@@ -105,69 +134,87 @@ export function VariantCompareModal({
             </Text>
             <Text style={ss.variantDate}>{formatDate(variant.createdAt)}</Text>
           </View>
-          <Pressable onPress={handleClose} hitSlop={14} style={ss.closeBtn}>
-            <Ionicons name="close" size={22} color="#fff" />
-          </Pressable>
+          <View style={ss.headerActions}>
+            {canShare && (
+              <Pressable
+                onPress={handleShare}
+                hitSlop={14}
+                style={ss.actionBtn}
+                disabled={isSharing}
+              >
+                {isSharing ? (
+                  <ActivityIndicator size="small" color="rgba(255,255,255,0.7)" />
+                ) : (
+                  <Ionicons name="share-outline" size={22} color="#fff" />
+                )}
+              </Pressable>
+            )}
+            <Pressable onPress={handleClose} hitSlop={14} style={ss.closeBtn}>
+              <Ionicons name="close" size={22} color="#fff" />
+            </Pressable>
+          </View>
         </View>
 
-        {/* Comparison area */}
-        <View style={[ss.compareWrapper, { height: IMAGE_H }]}>
-          {/* AFTER — full width base */}
-          <Image
-            source={afterSource}
-            style={ss.baseImage}
-            resizeMode="cover"
-            onLoadStart={() => setAfterLoading(true)}
-            onLoadEnd={() => setAfterLoading(false)}
-          />
-          {afterLoading && (
-            <View style={ss.loadingOverlay}>
-              <ActivityIndicator size="small" color="rgba(255,255,255,0.6)" />
-            </View>
-          )}
-
-          {/* BEFORE — clipped to the left of the slider */}
-          <View style={[ss.beforeClip, { width: sliderX }]}>
+        {/* Comparison area — wrapped in ViewShot for capture */}
+        <ViewShot ref={viewShotRef} options={{ format: 'png', quality: 1 }}>
+          <View style={[ss.compareWrapper, { height: IMAGE_H }]}>
+            {/* AFTER — full width base */}
             <Image
-              source={beforeSource}
-              style={[ss.baseImage, { width: SCREEN_W }]}
+              source={afterSource}
+              style={ss.baseImage}
               resizeMode="cover"
-              onLoadStart={() => setBeforeLoading(true)}
-              onLoadEnd={() => setBeforeLoading(false)}
+              onLoadStart={() => setAfterLoading(true)}
+              onLoadEnd={() => setAfterLoading(false)}
             />
-            {beforeLoading && (
-              <View style={[ss.loadingOverlay, { width: SCREEN_W }]}>
+            {afterLoading && (
+              <View style={ss.loadingOverlay}>
                 <ActivityIndicator size="small" color="rgba(255,255,255,0.6)" />
               </View>
             )}
-          </View>
 
-          {/* Divider line */}
-          <View style={[ss.divider, { left: sliderX - 1 }]} />
-
-          {/* Handle */}
-          <View
-            style={[ss.handle, { left: sliderX - 20, backgroundColor: colors.primary }]}
-            {...panResponder.panHandlers}
-          >
-            <Ionicons name="chevron-back" size={12} color="#fff" />
-            <Ionicons name="chevron-forward" size={12} color="#fff" />
-          </View>
-
-          {/* BEFORE label */}
-          {sliderX > 60 && (
-            <View style={[ss.sideLabelLeft, { left: 14 }]}>
-              <Text style={ss.sideLabelText}>BEFORE</Text>
+            {/* BEFORE — clipped to the left of the slider */}
+            <View style={[ss.beforeClip, { width: sliderX }]}>
+              <Image
+                source={beforeSource}
+                style={[ss.baseImage, { width: SCREEN_W }]}
+                resizeMode="cover"
+                onLoadStart={() => setBeforeLoading(true)}
+                onLoadEnd={() => setBeforeLoading(false)}
+              />
+              {beforeLoading && (
+                <View style={[ss.loadingOverlay, { width: SCREEN_W }]}>
+                  <ActivityIndicator size="small" color="rgba(255,255,255,0.6)" />
+                </View>
+              )}
             </View>
-          )}
 
-          {/* AFTER label */}
-          {sliderX < SCREEN_W - 60 && (
-            <View style={[ss.sideLabelRight, { right: 14 }]}>
-              <Text style={ss.sideLabelText}>AFTER</Text>
+            {/* Divider line */}
+            <View style={[ss.divider, { left: sliderX - 1 }]} />
+
+            {/* Handle */}
+            <View
+              style={[ss.handle, { left: sliderX - 20, backgroundColor: colors.primary }]}
+              {...panResponder.panHandlers}
+            >
+              <Ionicons name="chevron-back" size={12} color="#fff" />
+              <Ionicons name="chevron-forward" size={12} color="#fff" />
             </View>
-          )}
-        </View>
+
+            {/* BEFORE label */}
+            {sliderX > 60 && (
+              <View style={[ss.sideLabelLeft, { left: 14 }]}>
+                <Text style={ss.sideLabelText}>BEFORE</Text>
+              </View>
+            )}
+
+            {/* AFTER label */}
+            {sliderX < SCREEN_W - 60 && (
+              <View style={[ss.sideLabelRight, { right: 14 }]}>
+                <Text style={ss.sideLabelText}>AFTER</Text>
+              </View>
+            )}
+          </View>
+        </ViewShot>
 
         {/* Footer */}
         <View style={[ss.footer, { paddingBottom: insets.bottom + 24 }]}>
@@ -211,6 +258,12 @@ const ss = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginLeft: 12,
+  },
   variantLabel: {
     color: '#fff',
     fontSize: 17,
@@ -222,9 +275,14 @@ const ss = StyleSheet.create({
     fontSize: 12,
     fontFamily: 'Inter_400Regular',
   },
+  actionBtn: {
+    padding: 4,
+    width: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   closeBtn: {
     padding: 4,
-    marginLeft: 12,
   },
   compareWrapper: {
     width: SCREEN_W,
