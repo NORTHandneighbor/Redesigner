@@ -59,6 +59,7 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "422":
           description: Validation error
+
           content:
             application/json:
               schema:
@@ -147,6 +148,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Email already in use
           content:
             application/json:
               schema:
@@ -580,8 +587,10 @@ components:
           type: string
           minLength: 1
           maxLength: 80
-      required:
-        - displayName
+        email:
+          type: string
+          format: email
+          description: New email address for the account
 
     SetProfilePhotoRequest:
       type: object

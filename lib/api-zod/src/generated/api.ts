@@ -90,7 +90,8 @@ export const updateMeBodyDisplayNameMax = 80;
 
 
 export const UpdateMeBody = zod.object({
-  "displayName": zod.string().min(1).max(updateMeBodyDisplayNameMax)
+  "displayName": zod.string().min(1).max(updateMeBodyDisplayNameMax).optional(),
+  "email": zod.string().email().optional(),
 })
 
 export const UpdateMeResponse = zod.object({

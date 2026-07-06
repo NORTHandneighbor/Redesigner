@@ -95,11 +95,34 @@ router.patch("/auth/me", requireAuth, async (req, res) => {
     res.status(400).json({ error: "Validation error" });
     return;
   }
-  const { displayName } = parsed.data;
+  const { displayName, email } = parsed.data;
+
+  if (!displayName && !email) {
+    res.status(400).json({ error: "Nothing to update" });
+    return;
+  }
+
+  // Check email uniqueness if changing email
+  if (email) {
+    const normalised = email.toLowerCase();
+    const existing = await db
+      .select({ id: usersTable.id })
+      .from(usersTable)
+      .where(eq(usersTable.email, normalised))
+      .limit(1);
+    if (existing.length > 0 && existing[0].id !== req.user!.sub) {
+      res.status(409).json({ error: "An account with that email already exists" });
+      return;
+    }
+  }
+
+  const updateFields: Partial<{ displayName: string; email: string }> = {};
+  if (displayName) updateFields.displayName = displayName;
+  if (email) updateFields.email = email.toLowerCase();
 
   const [updated] = await db
     .update(usersTable)
-    .set({ displayName })
+    .set(updateFields)
     .where(eq(usersTable.id, req.user!.sub))
     .returning({
       id: usersTable.id,

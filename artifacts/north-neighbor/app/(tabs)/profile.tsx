@@ -61,6 +61,9 @@ export default function ProfileScreen() {
   const [isEditingName, setIsEditingName] = useState(false);
   const [nameInput, setNameInput] = useState('');
   const [isSavingName, setIsSavingName] = useState(false);
+  const [isEditingEmail, setIsEditingEmail] = useState(false);
+  const [emailInput, setEmailInput] = useState('');
+  const [isSavingEmail, setIsSavingEmail] = useState(false);
 
   const { mutateAsync: setProfilePhotoApi } = useSetProfilePhoto();
   const { mutateAsync: updateMeApi } = useUpdateMe();
@@ -98,6 +101,50 @@ export default function ProfileScreen() {
   const cancelEditingName = () => {
     setIsEditingName(false);
     setNameInput('');
+  };
+
+  const startEditingEmail = () => {
+    setEmailInput(email);
+    setIsEditingEmail(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
+
+  const cancelEditingEmail = () => {
+    setIsEditingEmail(false);
+    setEmailInput('');
+  };
+
+  const saveEmail = async () => {
+    const trimmed = emailInput.trim().toLowerCase();
+    if (!trimmed) {
+      Alert.alert('Invalid email', 'Email address cannot be empty.');
+      return;
+    }
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(trimmed)) {
+      Alert.alert('Invalid email', 'Please enter a valid email address.');
+      return;
+    }
+    if (trimmed === email.toLowerCase()) {
+      setIsEditingEmail(false);
+      return;
+    }
+    setIsSavingEmail(true);
+    try {
+      const updated = await updateMeApi({ data: { email: trimmed } });
+      updateUser({ email: updated.email });
+      setIsEditingEmail(false);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (err: any) {
+      console.error('Failed to update email:', err);
+      const msg =
+        err?.response?.status === 409
+          ? 'That email address is already in use by another account.'
+          : 'Could not update your email address. Please try again.';
+      Alert.alert('Save failed', msg);
+    } finally {
+      setIsSavingEmail(false);
+    }
   };
 
   const saveDisplayName = async () => {
@@ -282,9 +329,64 @@ export default function ProfileScreen() {
             </Pressable>
           )}
 
-          <Text style={[ss.emailText, { color: colors.mutedForeground }]}>
-            {email}
-          </Text>
+          {/* Editable email */}
+          {isEditingEmail ? (
+            <View style={ss.nameEditRow}>
+              <TextInput
+                style={[
+                  ss.nameInput,
+                  {
+                    color: colors.foreground,
+                    borderColor: colors.primary,
+                    backgroundColor: colors.secondary,
+                    borderRadius: colors.radius - 4,
+                  },
+                ]}
+                value={emailInput}
+                onChangeText={setEmailInput}
+                autoFocus
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="done"
+                onSubmitEditing={saveEmail}
+                maxLength={254}
+                selectTextOnFocus
+              />
+              <View style={ss.nameEditActions}>
+                <Pressable
+                  onPress={cancelEditingEmail}
+                  style={[ss.nameActionBtn, { backgroundColor: colors.secondary, borderRadius: colors.radius - 4 }]}
+                  disabled={isSavingEmail}
+                >
+                  <Text style={[ss.nameActionText, { color: colors.mutedForeground }]}>Cancel</Text>
+                </Pressable>
+                <Pressable
+                  onPress={saveEmail}
+                  style={[ss.nameActionBtn, { backgroundColor: colors.primary, borderRadius: colors.radius - 4 }]}
+                  disabled={isSavingEmail}
+                >
+                  {isSavingEmail ? (
+                    <ActivityIndicator size="small" color="#fff" />
+                  ) : (
+                    <Text style={[ss.nameActionText, { color: '#fff' }]}>Save</Text>
+                  )}
+                </Pressable>
+              </View>
+            </View>
+          ) : (
+            <Pressable
+              onPress={user ? startEditingEmail : undefined}
+              style={({ pressed }) => [ss.emailRow, { opacity: pressed ? 0.7 : 1 }]}
+            >
+              <Text style={[ss.emailText, { color: colors.mutedForeground }]}>
+                {email}
+              </Text>
+              {user && (
+                <Ionicons name="pencil-outline" size={12} color={colors.mutedForeground} style={ss.editIcon} />
+              )}
+            </Pressable>
+          )}
           <Text style={[ss.statText, { color: colors.mutedForeground }]}>
             {projects.length} project{projects.length !== 1 ? 's' : ''}
           </Text>
@@ -416,6 +518,11 @@ const ss = StyleSheet.create({
   nameActionText: {
     fontSize: 14,
     fontFamily: 'Inter_500Medium',
+  },
+  emailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
   },
   emailText: {
     fontSize: 13,

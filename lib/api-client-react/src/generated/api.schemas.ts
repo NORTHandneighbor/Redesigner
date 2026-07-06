@@ -23,7 +23,9 @@ export interface UpdateMeRequest {
      * @minLength 1
      * @maxLength 80
      */
-  displayName: string;
+  displayName?: string;
+  /** New email address for the account */
+  email?: string;
 }
 
 export interface SetProfilePhotoRequest {
