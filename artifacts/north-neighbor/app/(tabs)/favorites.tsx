@@ -106,12 +106,14 @@ export default function FavoritesScreen() {
               const designVariants = project.variants[design.id]
                 ? [project.variants[design.id]]
                 : Object.values(project.variants).filter(v => v.parentId === design.id);
+              const firstVariant = designVariants[0] ?? null;
               return (
                 <View key={design.id} style={ss.designGroup}>
                   <DesignCard
                     design={design}
                     onToggleFavorite={() => toggleFavoriteDesign(project.id, design.id)}
                     onShopLook={() => {}}
+                    onCompare={firstVariant ? () => handleVariantPress(firstVariant, project) : undefined}
                   />
                   {designVariants.length > 0 && (
                     <View style={[ss.variantArea, { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius }]}>

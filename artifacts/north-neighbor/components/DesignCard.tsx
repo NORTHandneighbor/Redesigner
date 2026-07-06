@@ -50,6 +50,8 @@ interface DesignCardProps {
   isSaved?: boolean;
   /** True when the last save attempt failed — shows a retry error state on the card. */
   hasVariantError?: boolean;
+  /** Called when the user taps the card image to open the compare view. Only provided when a saved variant exists. */
+  onCompare?: () => void;
 }
 
 export function DesignCard({
@@ -60,6 +62,7 @@ export function DesignCard({
   isSavingVariant = false,
   isSaved = false,
   hasVariantError = false,
+  onCompare,
 }: DesignCardProps) {
   const colors = useColors();
   const [imgState, setImgState] = useState<'loading' | 'loaded' | 'error'>('loading');
@@ -83,8 +86,16 @@ export function DesignCard({
 
   return (
     <View style={[ss.card, { borderRadius: colors.radius, backgroundColor: colors.card }]}>
-      {/* Thumbnail with shimmer */}
-      <View style={[ss.imageContainer, { borderTopLeftRadius: topRadius, borderTopRightRadius: topRadius }]}>
+      {/* Thumbnail with shimmer — tappable when a saved variant exists */}
+      <Pressable
+        onPress={onCompare ?? undefined}
+        disabled={!onCompare}
+        style={({ pressed }) => [
+          ss.imageContainer,
+          { borderTopLeftRadius: topRadius, borderTopRightRadius: topRadius },
+          onCompare && pressed && { opacity: 0.85 },
+        ]}
+      >
         {imgState === 'loading' && (
           <ShimmerBox width="100%" height={220} borderRadius={0} />
         )}
@@ -130,7 +141,15 @@ export function DesignCard({
             )}
           </View>
         )}
-      </View>
+
+        {/* Compare hint badge — visible when a variant is saved */}
+        {onCompare && !isSavingVariant && !hasVariantError && (
+          <View style={ss.compareBadge}>
+            <Ionicons name="git-compare-outline" size={13} color="#fff" />
+            <Text style={ss.compareBadgeText}>TAP TO COMPARE</Text>
+          </View>
+        )}
+      </Pressable>
 
       <View style={ss.body}>
         <View style={ss.row}>
@@ -338,5 +357,23 @@ const ss = StyleSheet.create({
     fontSize: 12,
     fontFamily: 'CormorantGaramond_700Bold',
     letterSpacing: 1.8,
+  },
+  compareBadge: {
+    position: 'absolute',
+    bottom: 8,
+    right: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(0,0,0,0.52)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 20,
+  },
+  compareBadgeText: {
+    color: '#fff',
+    fontSize: 10,
+    fontFamily: 'Inter_600SemiBold',
+    letterSpacing: 1.1,
   },
 });

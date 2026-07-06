@@ -406,6 +406,9 @@ export default function DesignsScreen() {
                     isSavingVariant={savingVariant === design.id}
                     isSaved={isSaved}
                     hasVariantError={variantError === design.id}
+                    onCompare={isSaved && activeProject?.variants[design.id]
+                      ? () => handleVariantPress(activeProject.variants[design.id])
+                      : undefined}
                   />
                   {isSaved && activeProject?.variants[design.id] && (
                     <View style={ss.variantStripWrapper}>
