@@ -21,6 +21,7 @@ import { buildStorageUrl } from '@/hooks/useStorageUrl';
 import { DesignCard } from '@/components/DesignCard';
 import { VariantStrip } from '@/components/VariantStrip';
 import { VariantCompareModal } from '@/components/VariantCompareModal';
+import { ShimmerBox } from '@/components/ShimmerBox';
 
 const CONCEPT_IMAGES = {
   concept1: require('../assets/images/design-concept.jpg'),
@@ -57,6 +58,9 @@ export default function DesignsScreen() {
   const [compareVariant, setCompareVariant] = useState<ImageVariant | null>(null);
   const spinAnim = useRef(new Animated.Value(0)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
+  const heroFadeAnim = useRef(new Animated.Value(0)).current;
+  const [heroLoaded, setHeroLoaded] = useState(false);
+  const [heroError, setHeroError] = useState(false);
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
 
   useEffect(() => {
@@ -210,23 +214,39 @@ export default function DesignsScreen() {
             contentContainerStyle={[ss.scroll, { paddingTop: 0 }]}
             showsVerticalScrollIndicator={false}
           >
-            {/* Room photo hero */}
-            {activeProject?.roomStorageKey ? (
-              <Image
-                source={{
-                  uri: buildStorageUrl(activeProject.roomStorageKey),
-                  headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+            {/* Room photo hero with shimmer placeholder and fade-in */}
+            <View style={ss.heroImage}>
+              {/* Shimmer shown until the image finishes loading */}
+              {!heroLoaded && !heroError && (
+                <ShimmerBox width="100%" height={220} borderRadius={0} />
+              )}
+
+              {/* Actual image fades in once ready */}
+              <Animated.Image
+                source={
+                  heroError || !activeProject?.roomStorageKey
+                    ? CONCEPT_IMAGES.concept1
+                    : {
+                        uri: buildStorageUrl(activeProject.roomStorageKey),
+                        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+                      }
+                }
+                style={[ss.heroImageInner, { opacity: heroError ? 1 : heroFadeAnim }]}
+                resizeMode="cover"
+                onLoad={() => {
+                  setHeroLoaded(true);
+                  Animated.timing(heroFadeAnim, {
+                    toValue: 1,
+                    duration: 350,
+                    useNativeDriver: true,
+                  }).start();
                 }}
-                style={ss.heroImage}
-                resizeMode="cover"
+                onError={() => {
+                  setHeroError(true);
+                  setHeroLoaded(true);
+                }}
               />
-            ) : (
-              <Image
-                source={CONCEPT_IMAGES.concept1}
-                style={ss.heroImage}
-                resizeMode="cover"
-              />
-            )}
+            </View>
 
             <View style={ss.heroContent}>
             <Text style={[ss.subtitle, { color: colors.mutedForeground }]}>
@@ -340,6 +360,16 @@ const ss = StyleSheet.create({
     paddingHorizontal: 0,
   },
   heroImage: {
+    width: '100%',
+    height: 220,
+    overflow: 'hidden',
+  },
+  heroImageInner: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     width: '100%',
     height: 220,
   },
