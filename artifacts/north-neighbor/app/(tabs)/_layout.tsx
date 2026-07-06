@@ -61,6 +61,9 @@ function ProfileTabIcon({ color, size, focused }: { color: string; size: number;
 }
 
 function NativeTabLayout() {
+  const { user } = useAuth();
+  const photoUrl = user?.profilePhotoKey ? buildStorageUrl(user.profilePhotoKey) : null;
+
   return (
     <NativeTabs>
       <NativeTabs.Trigger name="index">
@@ -76,7 +79,14 @@ function NativeTabLayout() {
         <Label>Saved</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="profile">
-        <Icon sf={{ default: 'person', selected: 'person.fill' }} />
+        {photoUrl ? (
+          // Pass the profile photo as a native image source so it renders
+          // in the Liquid Glass tab bar. The native layer renders it as a
+          // circular mask automatically on iOS 26+.
+          <Icon src={{ default: { uri: photoUrl }, selected: { uri: photoUrl } }} />
+        ) : (
+          <Icon sf={{ default: 'person', selected: 'person.fill' }} />
+        )}
         <Label>Profile</Label>
       </NativeTabs.Trigger>
     </NativeTabs>
