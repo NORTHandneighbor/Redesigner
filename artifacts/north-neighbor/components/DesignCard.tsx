@@ -1,5 +1,13 @@
-import React from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  Easing,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useColors } from '@/hooks/useColors';
@@ -9,6 +17,28 @@ const CONCEPT_IMAGES = {
   concept1: require('../assets/images/design-concept.jpg'),
   concept2: require('../assets/images/hero-room.jpg'),
 };
+
+/** Pulsing shimmer placeholder — matches the pattern in ProjectCard. */
+function ShimmerBox({ width, height, borderRadius }: { width: number | string; height: number; borderRadius: number }) {
+  const shimmer = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(shimmer, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        Animated.timing(shimmer, { toValue: 0, duration: 900, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [shimmer]);
+
+  const opacity = shimmer.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0.7] });
+
+  return (
+    <Animated.View style={{ width, height, borderRadius, backgroundColor: '#b0b0b0', opacity }} />
+  );
+}
 
 interface DesignCardProps {
   design: Design;
@@ -29,19 +59,54 @@ export function DesignCard({
   isSaved = false,
 }: DesignCardProps) {
   const colors = useColors();
+  const [imgState, setImgState] = useState<'loading' | 'loaded' | 'error'>('loading');
+  const fadeAnim = useRef(new Animated.Value(0)).current;
 
   const handleFavorite = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     onToggleFavorite();
   };
 
+  const handleLoad = () => {
+    setImgState('loaded');
+    Animated.timing(fadeAnim, { toValue: 1, duration: 250, useNativeDriver: true }).start();
+  };
+
+  const handleError = () => {
+    setImgState('error');
+  };
+
+  const topRadius = colors.radius;
+
   return (
     <View style={[ss.card, { borderRadius: colors.radius, backgroundColor: colors.card }]}>
-      <Image
-        source={CONCEPT_IMAGES[design.imageKey]}
-        style={[ss.image, { borderTopLeftRadius: colors.radius, borderTopRightRadius: colors.radius }]}
-        resizeMode="cover"
-      />
+      {/* Thumbnail with shimmer */}
+      <View style={[ss.imageContainer, { borderTopLeftRadius: topRadius, borderTopRightRadius: topRadius }]}>
+        {imgState === 'loading' && (
+          <ShimmerBox width="100%" height={220} borderRadius={0} />
+        )}
+        {imgState === 'error' && (
+          <View style={[ss.errorPlaceholder, { backgroundColor: colors.secondary }]}>
+            <Ionicons name="image-outline" size={40} color={colors.mutedForeground} />
+          </View>
+        )}
+        <Animated.Image
+          source={CONCEPT_IMAGES[design.imageKey as keyof typeof CONCEPT_IMAGES] ?? CONCEPT_IMAGES.concept1}
+          style={[
+            ss.image,
+            {
+              borderTopLeftRadius: topRadius,
+              borderTopRightRadius: topRadius,
+              opacity: fadeAnim,
+              position: imgState === 'loading' ? 'absolute' : 'relative',
+            },
+          ]}
+          resizeMode="cover"
+          onLoad={handleLoad}
+          onError={handleError}
+        />
+      </View>
+
       <View style={ss.body}>
         <View style={ss.row}>
           <View style={ss.meta}>
@@ -124,9 +189,20 @@ const ss = StyleSheet.create({
     elevation: 3,
     overflow: 'hidden',
   },
+  imageContainer: {
+    width: '100%',
+    height: 220,
+    overflow: 'hidden',
+  },
   image: {
     width: '100%',
     height: 220,
+  },
+  errorPlaceholder: {
+    width: '100%',
+    height: 220,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   body: {
     padding: 16,
