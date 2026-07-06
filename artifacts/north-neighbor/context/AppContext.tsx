@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createHomeImageVariant, deleteHomeImageVariant, listHomeImageVariants, renameHomeImageVariant, restyleHomeImage } from '@workspace/api-client-react';
+import { createHomeImageVariant, deleteHomeImageVariant, getHomeImageVariantOrder, listHomeImageVariants, renameHomeImageVariant, restyleHomeImage, setHomeImageVariantOrder } from '@workspace/api-client-react';
 
 export interface StyleOption {
   id: string;
@@ -464,14 +464,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   /**
    * Persist a new display order for a project's saved variants.
    * newOrderDesignIds is an array of design IDs (the keys of the variants Record).
+   * Updates local state immediately and syncs to the server best-effort.
    */
   const reorderVariants = useCallback(
     (projectId: string, newOrderDesignIds: string[]) => {
+      // Capture the current project so we can map design IDs → variant UUIDs
+      // for the server call. We read from `projects` in the updater below.
       setProjects(prev => {
         const updated = prev.map(p =>
           p.id === projectId ? { ...p, variantOrder: newOrderDesignIds } : p
         );
         persistUserProjects(updated);
+
+        // Fire-and-forget server sync after local state is settled
+        const project = prev.find(p => p.id === projectId);
+        if (project?.roomImageId) {
+          // Map each design ID to its variant UUID (skip designs with no saved variant)
+          const variantIds = newOrderDesignIds
+            .map(designId => project.variants[designId]?.id)
+            .filter((id): id is string => !!id && !id.startsWith('local-'));
+
+          if (variantIds.length > 0) {
+            setHomeImageVariantOrder(project.roomImageId, variantIds).catch(() => {
+              // Best-effort — local order is already persisted
+            });
+          }
+        }
+
         return updated;
       });
     },
@@ -498,6 +517,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   /**
    * Load variants for a project's room image from the API and merge into local state.
+   * Also restores the server-saved variant order.
    */
   const loadVariants = useCallback(
     async (projectId: string): Promise<void> => {
@@ -505,13 +525,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (!project?.roomImageId) return;
 
       try {
-        const remote = await listHomeImageVariants(project.roomImageId);
+        // Fetch variants and saved order in parallel
+        const [remote, savedOrderIds] = await Promise.all([
+          listHomeImageVariants(project.roomImageId),
+          getHomeImageVariantOrder(project.roomImageId).catch(() => [] as string[]),
+        ]);
+
         if (!remote.length) return;
 
         // Build a map of design.id → variant.
         // Primary match: storageKey ends with the design's imageKey (stable, survives renames).
         // Fallback match: label equals design name (for legacy variants created before this fix).
         const remoteByLabel: Record<string, ImageVariant> = {};
+        // Also build a reverse map: variant UUID → design ID (for order reconstruction)
+        const variantIdToDesignId: Record<string, string> = {};
         for (const r of remote) {
           const matchingDesign =
             project.designs.find(d => r.storageKey.endsWith(`/${d.imageKey}`)) ??
@@ -525,17 +552,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               label: r.label ?? null,
               createdAt: r.createdAt,
             };
+            variantIdToDesignId[r.id] = matchingDesign.id;
           }
         }
 
         if (Object.keys(remoteByLabel).length === 0) return;
 
+        // Reconstruct variantOrder as design IDs from the saved server order
+        let restoredOrder: string[] | undefined;
+        if (savedOrderIds.length > 0) {
+          const mapped = savedOrderIds
+            .map(vid => variantIdToDesignId[vid])
+            .filter((id): id is string => !!id);
+          if (mapped.length > 0) restoredOrder = mapped;
+        }
+
         setProjects(prev => {
-          const updated = prev.map(p =>
-            p.id === projectId
-              ? { ...p, variants: { ...remoteByLabel, ...p.variants } }
-              : p
-          );
+          const updated = prev.map(p => {
+            if (p.id !== projectId) return p;
+            const mergedVariants = { ...remoteByLabel, ...p.variants };
+            return {
+              ...p,
+              variants: mergedVariants,
+              // Only apply the server order if the project doesn't already have a local order
+              variantOrder: p.variantOrder ?? restoredOrder,
+            };
+          });
           persistUserProjects(updated);
           return updated;
         });

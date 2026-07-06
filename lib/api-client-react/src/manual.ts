@@ -34,3 +34,39 @@ export async function restyleHomeImage(
     ...options,
   });
 }
+
+export interface VariantOrderResponse {
+  variantIds: string[];
+}
+
+/**
+ * Persist the display order for the variants of a home image.
+ * variantIds is an ordered array of variant UUIDs (as stored on the server).
+ */
+export async function setHomeImageVariantOrder(
+  parentId: string,
+  variantIds: string[],
+  options?: RequestInit,
+): Promise<void> {
+  await customFetch<void>(`/api/home-images/${parentId}/variant-order`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ variantIds }),
+    ...options,
+  });
+}
+
+/**
+ * Fetch the saved display order for a home image's variants.
+ * Returns an ordered array of variant UUIDs, or an empty array if none is saved.
+ */
+export async function getHomeImageVariantOrder(
+  parentId: string,
+  options?: RequestInit,
+): Promise<string[]> {
+  const result = await customFetch<VariantOrderResponse>(
+    `/api/home-images/${parentId}/variant-order`,
+    { method: "GET", ...options },
+  );
+  return result.variantIds;
+}

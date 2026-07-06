@@ -10,6 +10,8 @@ export const homeImagesTable = pgTable("home_images", {
     .references(() => usersTable.id, { onDelete: "cascade" }),
   storageKey: text("storage_key").notNull(),
   label: text("label"),
+  /** JSON-encoded array of variant UUIDs defining the display order. Null = use creation order. */
+  variantOrder: text("variant_order"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

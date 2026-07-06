@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { db, homeImagesTable, homeImageVariantsTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
-import { CreateHomeImageVariantBody, RenameHomeImageVariantBody } from "@workspace/api-zod";
+import { CreateHomeImageVariantBody, RenameHomeImageVariantBody, SetHomeImageVariantOrderBody } from "@workspace/api-zod";
 
 // ---------------------------------------------------------------------------
 // Replicate helpers
@@ -336,6 +336,74 @@ router.get(
     } catch (error) {
       req.log.error({ err: error }, "Error listing home image variants");
       res.status(500).json({ error: "Failed to list variants" });
+    }
+  }
+);
+
+/**
+ * PUT /home-images/:id/variant-order
+ * Persist the display order for a home image's variants.
+ * Body: { variantIds: string[] } — ordered array of variant UUIDs.
+ */
+router.put(
+  "/home-images/:id/variant-order",
+  requireAuth,
+  async (req: Request, res: Response) => {
+    const userId = req.user!.sub;
+    const parentId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+
+    const parsed = SetHomeImageVariantOrderBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "variantIds must be an array of UUIDs" });
+      return;
+    }
+
+    try {
+      const parent = await getOwnedParent(parentId, userId, res);
+      if (!parent) return;
+
+      await db
+        .update(homeImagesTable)
+        .set({ variantOrder: JSON.stringify(parsed.data.variantIds) })
+        .where(eq(homeImagesTable.id, parentId));
+
+      res.status(204).send();
+    } catch (error) {
+      req.log.error({ err: error }, "Error saving variant order");
+      res.status(500).json({ error: "Failed to save variant order" });
+    }
+  }
+);
+
+/**
+ * GET /home-images/:id/variant-order
+ * Retrieve the saved display order for a home image's variants.
+ * Returns { variantIds: string[] } — empty array if no order has been saved.
+ */
+router.get(
+  "/home-images/:id/variant-order",
+  requireAuth,
+  async (req: Request, res: Response) => {
+    const userId = req.user!.sub;
+    const parentId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+
+    try {
+      const parent = await getOwnedParent(parentId, userId, res);
+      if (!parent) return;
+
+      let variantIds: string[] = [];
+      if (parent.variantOrder) {
+        try {
+          variantIds = JSON.parse(parent.variantOrder) as string[];
+        } catch {
+          variantIds = [];
+        }
+      }
+
+      res.json({ variantIds });
+    } catch (error) {
+      req.log.error({ err: error }, "Error fetching variant order");
+      res.status(500).json({ error: "Failed to fetch variant order" });
     }
   }
 );
