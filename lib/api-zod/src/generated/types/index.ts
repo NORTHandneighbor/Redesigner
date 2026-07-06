@@ -7,6 +7,8 @@
  */
 
 export * from './authResponse';
+export * from './catalogItem';
+export * from './catalogItemCategory';
 export * from './createHomeImageRequest';
 export * from './createHomeImageVariantRequest';
 export * from './errorResponse';

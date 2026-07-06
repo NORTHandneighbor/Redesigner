@@ -16,6 +16,8 @@ tags:
     description: Object storage operations
   - name: homeImages
     description: Home image library operations
+  - name: catalog
+    description: Furniture catalog operations
 paths:
   /healthz:
     get:
@@ -220,6 +222,22 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+
+  /catalog:
+    get:
+      operationId: listCatalogItems
+      tags: [catalog]
+      summary: List the curated furniture catalog
+      description: Returns the curated list of furniture items available for selection.
+      responses:
+        "200":
+          description: List of catalog items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CatalogItem"
 
   /home-images:
     post:
@@ -497,6 +515,32 @@ components:
       required:
         - email
         - password
+
+    CatalogItem:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+          enum: [chair, table, lamp, rug, sofa]
+        price:
+          type: number
+        imageUrl:
+          type: string
+          description: Hosted image URL for the product
+        shopUrl:
+          type: string
+          description: Direct shopping link for the product
+      required:
+        - id
+        - name
+        - category
+        - price
+        - imageUrl
+        - shopUrl
 
     ErrorResponse:
       type: object

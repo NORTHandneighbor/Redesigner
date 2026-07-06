@@ -131,6 +131,21 @@ export const GetStorageObjectResponse = zod.unknown()
 
 
 /**
+ * Returns the curated list of furniture items available for selection.
+ * @summary List the curated furniture catalog
+ */
+export const ListCatalogItemsResponseItem = zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "category": zod.enum(['chair', 'table', 'lamp', 'rug', 'sofa']),
+  "price": zod.number(),
+  "imageUrl": zod.string().describe('Hosted image URL for the product'),
+  "shopUrl": zod.string().describe('Direct shopping link for the product')
+})
+export const ListCatalogItemsResponse = zod.array(ListCatalogItemsResponseItem)
+
+
+/**
  * @summary Record an uploaded home image
  */
 export const CreateHomeImageBody = zod.object({

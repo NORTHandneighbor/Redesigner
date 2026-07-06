@@ -44,6 +44,28 @@ export interface LogInRequest {
   password: string;
 }
 
+export type CatalogItemCategory = typeof CatalogItemCategory[keyof typeof CatalogItemCategory];
+
+
+export const CatalogItemCategory = {
+  chair: 'chair',
+  table: 'table',
+  lamp: 'lamp',
+  rug: 'rug',
+  sofa: 'sofa',
+} as const;
+
+export interface CatalogItem {
+  id: string;
+  name: string;
+  category: CatalogItemCategory;
+  price: number;
+  /** Hosted image URL for the product */
+  imageUrl: string;
+  /** Direct shopping link for the product */
+  shopUrl: string;
+}
+
 export interface ErrorResponse {
   error: string;
 }

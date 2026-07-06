@@ -29,6 +29,8 @@ export interface Product {
   name: string;
   price: number;
   category: 'chair' | 'table' | 'lamp' | 'rug' | 'sofa';
+  imageUrl: string;
+  shopUrl: string;
   isFavorite: boolean;
 }
 
@@ -56,6 +58,8 @@ export interface CurrentProject {
   /** DB id of the home_images record, available after a successful upload. */
   roomImageId: string | null;
   selectedStyle: StyleOption | null;
+  /** Catalog items the user selected before restyling. */
+  selectedCatalogItems: Product[] | null;
 }
 
 interface AppContextValue {
@@ -66,6 +70,8 @@ interface AppContextValue {
   /** uri — local device URI for preview; storageKey — server key; imageId — DB id */
   setCurrentRoomImage: (uri: string, storageKey: string | null, imageId: string | null) => void;
   setCurrentStyle: (style: StyleOption) => void;
+  /** Store catalog items selected by the user before restyling. */
+  setSelectedCatalogItems: (items: { id: string; name: string; price: number; category: string; imageUrl: string; shopUrl: string }[]) => void;
   saveProject: (designs: Design[]) => Promise<string>;
   toggleFavoriteDesign: (projectId: string, designId: string) => void;
   toggleFavoriteProduct: (projectId: string, productId: string) => void;
@@ -101,22 +107,41 @@ const MOCK_PROJECTS: Project[] = [
     ],
     variants: {},
     products: [
-      { id: 'p1', name: 'Linen Swivel Chair', price: 899, category: 'chair', isFavorite: true },
-      { id: 'p2', name: 'Natural Wood Coffee Table', price: 649, category: 'table', isFavorite: false },
-      { id: 'p3', name: 'Ceramic Table Lamp', price: 189, category: 'lamp', isFavorite: true },
-      { id: 'p4', name: 'Vintage Style Rug', price: 479, category: 'rug', isFavorite: false },
+      { id: 'p1', name: 'Linen Swivel Chair', price: 899, category: 'chair', imageUrl: 'https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?w=400&q=80', shopUrl: 'https://www.westelm.com/products/linen-slope-arm-swivel-chair-h3625/', isFavorite: true },
+      { id: 'p2', name: 'Natural Oak Coffee Table', price: 649, category: 'table', imageUrl: 'https://images.unsplash.com/photo-1532372320978-9b4d6fa2b891?w=400&q=80', shopUrl: 'https://www.potterybarn.com/products/benchwright-coffee-table/', isFavorite: false },
+      { id: 'p3', name: 'Rattan Floor Lamp', price: 289, category: 'lamp', imageUrl: 'https://images.unsplash.com/photo-1507473885765-e6ed057f782c?w=400&q=80', shopUrl: 'https://www.cb2.com/terracina-rattan-floor-lamp/s450033', isFavorite: true },
+      { id: 'p4', name: 'Vintage Moroccan Rug', price: 479, category: 'rug', imageUrl: 'https://images.unsplash.com/photo-1600166898405-da9535204843?w=400&q=80', shopUrl: 'https://www.rugsusa.com/rugsusa/rugs/heritage-flatweave-moroccan-rug/', isFavorite: false },
     ],
     createdAt: new Date(Date.now() - 86400000 * 3).toISOString(),
   },
 ];
 
+export function catalogItemToProduct(item: {
+  id: string;
+  name: string;
+  price: number;
+  category: string;
+  imageUrl: string;
+  shopUrl: string;
+}, opts?: { isFavorite?: boolean }): Product {
+  return {
+    id: item.id,
+    name: item.name,
+    price: item.price,
+    category: item.category as Product['category'],
+    imageUrl: item.imageUrl,
+    shopUrl: item.shopUrl,
+    isFavorite: opts?.isFavorite ?? false,
+  };
+}
+
 function generateProducts(): Product[] {
   return [
-    { id: 'p1', name: 'Linen Swivel Chair', price: 899, category: 'chair', isFavorite: false },
-    { id: 'p2', name: 'Natural Wood Coffee Table', price: 649, category: 'table', isFavorite: false },
-    { id: 'p3', name: 'Ceramic Table Lamp', price: 189, category: 'lamp', isFavorite: false },
-    { id: 'p4', name: 'Vintage Style Rug', price: 479, category: 'rug', isFavorite: false },
-    { id: 'p5', name: 'Boucle Accent Sofa', price: 1299, category: 'sofa', isFavorite: false },
+    { id: 'cat-1', name: 'Linen Swivel Chair', price: 899, category: 'chair', imageUrl: 'https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?w=400&q=80', shopUrl: 'https://www.westelm.com/products/linen-slope-arm-swivel-chair-h3625/', isFavorite: false },
+    { id: 'cat-2', name: 'Natural Oak Coffee Table', price: 649, category: 'table', imageUrl: 'https://images.unsplash.com/photo-1532372320978-9b4d6fa2b891?w=400&q=80', shopUrl: 'https://www.potterybarn.com/products/benchwright-coffee-table/', isFavorite: false },
+    { id: 'cat-3', name: 'Rattan Floor Lamp', price: 289, category: 'lamp', imageUrl: 'https://images.unsplash.com/photo-1507473885765-e6ed057f782c?w=400&q=80', shopUrl: 'https://www.cb2.com/terracina-rattan-floor-lamp/s450033', isFavorite: false },
+    { id: 'cat-4', name: 'Vintage Moroccan Rug', price: 479, category: 'rug', imageUrl: 'https://images.unsplash.com/photo-1600166898405-da9535204843?w=400&q=80', shopUrl: 'https://www.rugsusa.com/rugsusa/rugs/heritage-flatweave-moroccan-rug/', isFavorite: false },
+    { id: 'cat-5', name: 'Boucle Accent Sofa', price: 1299, category: 'sofa', imageUrl: 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=400&q=80', shopUrl: 'https://www.article.com/product/15512/napa-white-sofa', isFavorite: false },
   ];
 }
 
@@ -128,6 +153,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     roomStorageKey: null,
     roomImageId: null,
     selectedStyle: null,
+    selectedCatalogItems: null,
   });
 
   useEffect(() => {
@@ -176,6 +202,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setCurrentProject(prev => ({ ...prev, selectedStyle: style }));
   }, []);
 
+  const setSelectedCatalogItems = useCallback(
+    (items: { id: string; name: string; price: number; category: string; imageUrl: string; shopUrl: string }[]) => {
+      const products = items.map(item => catalogItemToProduct(item));
+      setCurrentProject(prev => ({ ...prev, selectedCatalogItems: products }));
+    },
+    []
+  );
+
   const saveProject = useCallback(
     async (designs: Design[]): Promise<string> => {
       const id = Date.now().toString() + Math.random().toString(36).substr(2, 9);
@@ -190,7 +224,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         selectedStyle: currentProject.selectedStyle,
         designs,
         variants: {},
-        products: generateProducts(),
+        products: currentProject.selectedCatalogItems?.length
+          ? currentProject.selectedCatalogItems
+          : generateProducts(),
         createdAt: new Date().toISOString(),
       };
       setProjects(prev => {
@@ -239,6 +275,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       roomStorageKey: null,
       roomImageId: null,
       selectedStyle: null,
+      selectedCatalogItems: null,
     });
   }, []);
 
@@ -374,6 +411,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setUserName,
         setCurrentRoomImage,
         setCurrentStyle,
+        setSelectedCatalogItems,
         saveProject,
         toggleFavoriteDesign,
         toggleFavoriteProduct,
