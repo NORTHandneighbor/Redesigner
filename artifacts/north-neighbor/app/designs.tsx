@@ -48,7 +48,7 @@ export default function DesignsScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ projectId?: string }>();
   const { token } = useAuth();
-  const { projects, currentProject, saveProject, toggleFavoriteDesign, saveVariant, loadVariants, deleteVariant } = useAppContext();
+  const { projects, currentProject, saveProject, toggleFavoriteDesign, saveVariant, loadVariants, deleteVariant, renameVariant } = useAppContext();
 
   const [loading, setLoading] = useState(!params.projectId);
   const [designs, setDesigns] = useState<Design[]>([]);
@@ -110,6 +110,12 @@ export default function DesignsScreen() {
   const handleVariantPress = (variant: ImageVariant) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setCompareVariant(variant);
+  };
+
+  const handleRenameVariant = async (variantId: string, newLabel: string) => {
+    if (!projectId) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    await renameVariant(projectId, variantId, newLabel);
   };
 
   /**
@@ -238,6 +244,7 @@ export default function DesignsScreen() {
                         variants={[activeProject.variants[design.id]]}
                         onDeleteVariant={handleDeleteVariant}
                         onVariantPress={handleVariantPress}
+                        onRenameVariant={handleRenameVariant}
                       />
                     </View>
                   )}
@@ -257,7 +264,7 @@ export default function DesignsScreen() {
                 <Text style={[ss.variantsSummaryText, { color: colors.mutedForeground }]}>
                   {savedVariants.length} variant{savedVariants.length !== 1 ? 's' : ''} saved from this room photo
                 </Text>
-                <VariantStrip variants={savedVariants} onDeleteVariant={handleDeleteVariant} onVariantPress={handleVariantPress} />
+                <VariantStrip variants={savedVariants} onDeleteVariant={handleDeleteVariant} onVariantPress={handleVariantPress} onRenameVariant={handleRenameVariant} />
               </View>
             )}
 

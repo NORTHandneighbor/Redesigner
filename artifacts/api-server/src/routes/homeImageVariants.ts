@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { db, homeImagesTable, homeImageVariantsTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
-import { CreateHomeImageVariantBody } from "@workspace/api-zod";
+import { CreateHomeImageVariantBody, RenameHomeImageVariantBody } from "@workspace/api-zod";
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
@@ -78,6 +78,61 @@ router.post(
     } catch (error) {
       req.log.error({ err: error }, "Error creating home image variant");
       res.status(500).json({ error: "Failed to save variant" });
+    }
+  }
+);
+
+/**
+ * PATCH /home-images/:id/variants/:variantId
+ * Rename a single variant. Only the owner of the parent image may do this.
+ */
+router.patch(
+  "/home-images/:id/variants/:variantId",
+  requireAuth,
+  async (req: Request, res: Response) => {
+    const userId = req.user!.sub;
+    const parentId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    const variantId = Array.isArray(req.params.variantId)
+      ? req.params.variantId[0]
+      : req.params.variantId;
+
+    const parsed = RenameHomeImageVariantBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Missing or invalid fields" });
+      return;
+    }
+
+    const { label } = parsed.data;
+
+    try {
+      const parent = await getOwnedParent(parentId, userId, res);
+      if (!parent) return;
+
+      const [existing] = await db
+        .select()
+        .from(homeImageVariantsTable)
+        .where(eq(homeImageVariantsTable.id, variantId))
+        .limit(1);
+
+      if (!existing) {
+        res.status(404).json({ error: "Variant not found" });
+        return;
+      }
+      if (existing.parentId !== parentId) {
+        res.status(403).json({ error: "Forbidden" });
+        return;
+      }
+
+      const [updated] = await db
+        .update(homeImageVariantsTable)
+        .set({ label })
+        .where(eq(homeImageVariantsTable.id, variantId))
+        .returning();
+
+      res.json(updated);
+    } catch (error) {
+      req.log.error({ err: error }, "Error renaming home image variant");
+      res.status(500).json({ error: "Failed to rename variant" });
     }
   }
 );

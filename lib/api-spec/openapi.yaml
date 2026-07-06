@@ -406,6 +406,62 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
 
   /home-images/{id}/variants/{variantId}:
+    patch:
+      operationId: renameHomeImageVariant
+      tags: [homeImages]
+      summary: Rename a variant of a home image
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: variantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RenameHomeImageVariantRequest"
+      responses:
+        "200":
+          description: Variant renamed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomeImageVariant"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Variant not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
     delete:
       operationId: deleteHomeImageVariant
       tags: [homeImages]
@@ -749,6 +805,15 @@ components:
         - ownerId
         - storageKey
         - createdAt
+
+    RenameHomeImageVariantRequest:
+      type: object
+      properties:
+        label:
+          type: string
+          description: New human-readable label for the variant
+      required:
+        - label
 
     CreateHomeImageVariantRequest:
       type: object

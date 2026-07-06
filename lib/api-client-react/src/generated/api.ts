@@ -1090,6 +1090,26 @@ export function useGetHomeImage<TData = Awaited<ReturnType<typeof getHomeImage>>
 
 
 
+export const getRenameHomeImageVariantUrl = (id: string,
+    variantId: string,) => {
+  return `/api/home-images/${id}/variants/${variantId}`
+}
+
+/**
+ * @summary Rename a variant of a home image
+ */
+export const renameHomeImageVariant = async (id: string,
+    variantId: string,
+    body: { label: string },
+    options?: RequestInit): Promise<HomeImageVariant> => {
+  return customFetch<HomeImageVariant>(getRenameHomeImageVariantUrl(id, variantId),
+  {
+    ...options,
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  });
+}
+
 export const getDeleteHomeImageVariantUrl = (id: string,
     variantId: string,) => {
 

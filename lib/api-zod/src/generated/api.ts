@@ -223,6 +223,28 @@ export const GetHomeImageResponse = zod.object({
 
 
 /**
+ * @summary Rename a variant of a home image
+ */
+export const RenameHomeImageVariantParams = zod.object({
+  "id": zod.coerce.string().uuid(),
+  "variantId": zod.coerce.string().uuid()
+})
+
+export const RenameHomeImageVariantBody = zod.object({
+  "label": zod.string().describe('New human-readable label for the variant')
+})
+
+export const RenameHomeImageVariantResponse = zod.object({
+  "id": zod.string().uuid(),
+  "parentId": zod.string().uuid().describe('The ID of the original home image'),
+  "storageKey": zod.string(),
+  "kind": zod.string(),
+  "label": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
  * @summary Delete a variant of a home image
  */
 export const DeleteHomeImageVariantParams = zod.object({

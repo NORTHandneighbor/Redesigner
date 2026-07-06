@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createHomeImageVariant, deleteHomeImageVariant, listHomeImageVariants } from '@workspace/api-client-react';
+import { createHomeImageVariant, deleteHomeImageVariant, listHomeImageVariants, renameHomeImageVariant } from '@workspace/api-client-react';
 
 export interface StyleOption {
   id: string;
@@ -86,6 +86,8 @@ interface AppContextValue {
   loadVariants: (projectId: string) => Promise<void>;
   /** Delete a saved variant by its design key, removing it from state and the server. */
   deleteVariant: (projectId: string, designId: string) => Promise<void>;
+  /** Rename a saved variant by its variant id, persisting locally and on the server. */
+  renameVariant: (projectId: string, variantId: string, newLabel: string) => Promise<void>;
   favoriteDesigns: { project: Project; design: Design }[];
   favoriteProducts: { project: Project; product: Product }[];
 }
@@ -385,6 +387,50 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   /**
+   * Rename a saved variant by its variant id.
+   * Updates local state optimistically and syncs to the server when possible.
+   */
+  const renameVariant = useCallback(
+    async (projectId: string, variantId: string, newLabel: string): Promise<void> => {
+      const project = projects.find(p => p.id === projectId);
+      if (!project) return;
+
+      // Find which design key owns this variant
+      const designEntry = Object.entries(project.variants).find(([, v]) => v.id === variantId);
+      if (!designEntry) return;
+      const [designId] = designEntry;
+
+      // Optimistic local update
+      setProjects(prev => {
+        const updated = prev.map(p => {
+          if (p.id !== projectId) return p;
+          const variant = p.variants[designId];
+          if (!variant) return p;
+          return {
+            ...p,
+            variants: {
+              ...p.variants,
+              [designId]: { ...variant, label: newLabel },
+            },
+          };
+        });
+        persistUserProjects(updated);
+        return updated;
+      });
+
+      // Sync to server for non-local variants
+      if (project.roomImageId && !variantId.startsWith('local-')) {
+        try {
+          await renameHomeImageVariant(project.roomImageId, variantId, { label: newLabel });
+        } catch {
+          // Best-effort; local state already updated
+        }
+      }
+    },
+    [projects, persistUserProjects]
+  );
+
+  /**
    * Load variants for a project's room image from the API and merge into local state.
    */
   const loadVariants = useCallback(
@@ -455,6 +501,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         saveVariant,
         loadVariants,
         deleteVariant,
+        renameVariant,
         favoriteDesigns,
         favoriteProducts,
       }}
