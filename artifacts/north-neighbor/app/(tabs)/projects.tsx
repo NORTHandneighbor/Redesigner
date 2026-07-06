@@ -1,7 +1,6 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Animated,
-  Easing,
   FlatList,
   Image,
   Platform,
@@ -19,6 +18,7 @@ import { useAuth } from '@/context/AuthContext';
 import { buildStorageUrl } from '@/hooks/useStorageUrl';
 import { VariantStrip } from '@/components/VariantStrip';
 import { VariantCompareModal } from '@/components/VariantCompareModal';
+import { ShimmerBox } from '@/components/ShimmerBox';
 
 const CONCEPT_IMAGES = {
   concept1: require('../../assets/images/design-concept.jpg'),
@@ -29,27 +29,6 @@ function variantAfterSource(storageKey: string) {
   if (storageKey.startsWith('/objects/')) return null; // handled via URL
   if (storageKey.includes('concept2')) return CONCEPT_IMAGES.concept2;
   return CONCEPT_IMAGES.concept1;
-}
-
-function ShimmerBox({ width, height, borderRadius }: { width: number; height: number; borderRadius: number }) {
-  const shimmer = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(shimmer, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-        Animated.timing(shimmer, { toValue: 0, duration: 900, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [shimmer]);
-
-  const opacity = shimmer.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0.7] });
-
-  return (
-    <Animated.View style={{ width, height, borderRadius, backgroundColor: '#b0b0b0', opacity }} />
-  );
 }
 
 function ProjectCard({

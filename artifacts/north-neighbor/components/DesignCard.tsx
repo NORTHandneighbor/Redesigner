@@ -1,8 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
-  Easing,
   Pressable,
   StyleSheet,
   Text,
@@ -12,33 +11,12 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useColors } from '@/hooks/useColors';
 import { Design } from '@/context/AppContext';
+import { ShimmerBox } from '@/components/ShimmerBox';
 
 const CONCEPT_IMAGES = {
   concept1: require('../assets/images/design-concept.jpg'),
   concept2: require('../assets/images/hero-room.jpg'),
 };
-
-/** Pulsing shimmer placeholder — matches the pattern in ProjectCard. */
-function ShimmerBox({ width, height, borderRadius }: { width: number | string; height: number; borderRadius: number }) {
-  const shimmer = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(shimmer, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-        Animated.timing(shimmer, { toValue: 0, duration: 900, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [shimmer]);
-
-  const opacity = shimmer.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0.7] });
-
-  return (
-    <Animated.View style={{ width, height, borderRadius, backgroundColor: '#b0b0b0', opacity }} />
-  );
-}
 
 interface DesignCardProps {
   design: Design;
