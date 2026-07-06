@@ -467,10 +467,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const remote = await listHomeImageVariants(project.roomImageId);
         if (!remote.length) return;
 
-        // Build a map of design.id → variant by matching labels
+        // Build a map of design.id → variant.
+        // Primary match: storageKey ends with the design's imageKey (stable, survives renames).
+        // Fallback match: label equals design name (for legacy variants created before this fix).
         const remoteByLabel: Record<string, ImageVariant> = {};
         for (const r of remote) {
-          const matchingDesign = project.designs.find(d => d.name === r.label);
+          const matchingDesign =
+            project.designs.find(d => r.storageKey.endsWith(`/${d.imageKey}`)) ??
+            project.designs.find(d => d.name === r.label);
           if (matchingDesign) {
             remoteByLabel[matchingDesign.id] = {
               id: r.id,
