@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Animated,
   Image,
@@ -13,11 +14,13 @@ import {
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
 import { useAppContext, Design, ImageVariant } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
 import { buildStorageUrl } from '@/hooks/useStorageUrl';
+import { requestUploadUrl, createHomeImage } from '@workspace/api-client-react';
 import { DesignCard } from '@/components/DesignCard';
 import { VariantStrip } from '@/components/VariantStrip';
 import { VariantCompareModal } from '@/components/VariantCompareModal';
@@ -48,14 +51,15 @@ export default function DesignsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ projectId?: string }>();
-  const { token } = useAuth();
-  const { projects, currentProject, saveProject, toggleFavoriteDesign, saveVariant, loadVariants, deleteVariant, renameVariant } = useAppContext();
+  const { token, user } = useAuth();
+  const { projects, currentProject, saveProject, toggleFavoriteDesign, saveVariant, loadVariants, deleteVariant, renameVariant, updateProjectRoomImage } = useAppContext();
 
   const [loading, setLoading] = useState(!params.projectId);
   const [designs, setDesigns] = useState<Design[]>([]);
   const [projectId, setProjectId] = useState<string | null>(params.projectId ?? null);
   const [savingVariant, setSavingVariant] = useState<string | null>(null);
   const [compareVariant, setCompareVariant] = useState<ImageVariant | null>(null);
+  const [isSwapping, setIsSwapping] = useState(false);
   const spinAnim = useRef(new Animated.Value(0)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const heroFadeAnim = useRef(new Animated.Value(0)).current;
@@ -120,6 +124,81 @@ export default function DesignsScreen() {
     if (!projectId) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     await renameVariant(projectId, variantId, newLabel);
+  };
+
+  /**
+   * Let the user swap the room photo from the designs screen.
+   * Opens an action sheet to choose library or camera, uploads the new image,
+   * and updates the project's room image fields.
+   */
+  const handleSwapPhoto = () => {
+    if (!projectId) return;
+
+    const doPickAndUpload = async (useCamera: boolean) => {
+      if (Platform.OS === 'web' || !useCamera) {
+        const libStatus = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (libStatus.status !== 'granted') return;
+      } else {
+        const camStatus = await ImagePicker.requestCameraPermissionsAsync();
+        if (camStatus.status !== 'granted') return;
+      }
+
+      const result = useCamera && Platform.OS !== 'web'
+        ? await ImagePicker.launchCameraAsync({ quality: 0.8, allowsEditing: true, aspect: [4, 3] })
+        : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8, allowsEditing: true, aspect: [4, 3] });
+
+      if (result.canceled || !result.assets[0]) return;
+
+      const newUri = result.assets[0].uri;
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+      if (!user) {
+        // Unauthenticated: update with local URI only
+        updateProjectRoomImage(projectId, newUri, null, null);
+        setHeroLoaded(false);
+        setHeroError(false);
+        heroFadeAnim.setValue(0);
+        return;
+      }
+
+      setIsSwapping(true);
+      try {
+        const { uploadURL, objectPath } = await requestUploadUrl({
+          name: 'room-photo.jpg',
+          size: 0,
+          contentType: 'image/jpeg',
+        });
+        const fileResponse = await fetch(newUri);
+        const blob = await fileResponse.blob();
+        const putResponse = await fetch(uploadURL, {
+          method: 'PUT',
+          body: blob,
+          headers: { 'Content-Type': 'image/jpeg' },
+        });
+        if (!putResponse.ok) throw new Error(`Upload failed: ${putResponse.status}`);
+        const record = await createHomeImage({ storageKey: objectPath });
+        updateProjectRoomImage(projectId, newUri, record.storageKey, record.id);
+      } catch (err) {
+        console.error('Swap upload error:', err);
+        // Still update locally so the user sees the new photo
+        updateProjectRoomImage(projectId, newUri, null, null);
+      } finally {
+        setIsSwapping(false);
+        setHeroLoaded(false);
+        setHeroError(false);
+        heroFadeAnim.setValue(0);
+      }
+    };
+
+    Alert.alert(
+      'Change Room Photo',
+      'Replace the current photo with a new one.',
+      [
+        { text: 'Photo Library', onPress: () => doPickAndUpload(false) },
+        ...(Platform.OS !== 'web' ? [{ text: 'Camera', onPress: () => doPickAndUpload(true) }] : []),
+        { text: 'Cancel', style: 'cancel' },
+      ]
+    );
   };
 
   /**
@@ -224,10 +303,12 @@ export default function DesignsScreen() {
               {/* Actual image fades in once ready */}
               <Animated.Image
                 source={
-                  heroError || !activeProject?.roomStorageKey
+                  heroError || (!activeProject?.roomStorageKey && !activeProject?.roomImageUri)
                     ? CONCEPT_IMAGES.concept1
+                    : activeProject?.roomImageUri
+                    ? { uri: activeProject.roomImageUri }
                     : {
-                        uri: buildStorageUrl(activeProject.roomStorageKey),
+                        uri: buildStorageUrl(activeProject!.roomStorageKey!),
                         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
                       }
                 }
@@ -246,6 +327,20 @@ export default function DesignsScreen() {
                   setHeroLoaded(true);
                 }}
               />
+
+              {/* Swap photo button — bottom-right corner */}
+              <Pressable
+                onPress={handleSwapPhoto}
+                disabled={isSwapping}
+                style={ss.swapBtn}
+                hitSlop={8}
+              >
+                {isSwapping ? (
+                  <ActivityIndicator size="small" color="#fff" />
+                ) : (
+                  <Ionicons name="camera" size={16} color="#fff" />
+                )}
+              </Pressable>
             </View>
 
             <View style={ss.heroContent}>
@@ -372,6 +467,17 @@ const ss = StyleSheet.create({
     bottom: 0,
     width: '100%',
     height: 220,
+  },
+  swapBtn: {
+    position: 'absolute',
+    bottom: 10,
+    right: 10,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   heroContent: {
     paddingHorizontal: 20,

@@ -86,6 +86,13 @@ interface AppContextValue {
   loadVariants: (projectId: string) => Promise<void>;
   /** Delete a saved variant by its design key, removing it from state and the server. */
   deleteVariant: (projectId: string, designId: string) => Promise<void>;
+  /** Update an existing project's room image (after a swap/re-take). */
+  updateProjectRoomImage: (
+    projectId: string,
+    uri: string,
+    storageKey: string | null,
+    imageId: string | null
+  ) => void;
   /** Rename a saved variant by its variant id, persisting locally and on the server. */
   renameVariant: (projectId: string, variantId: string, newLabel: string) => Promise<void>;
   favoriteDesigns: { project: Project; design: Design }[];
@@ -431,6 +438,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   /**
+   * Update an existing project's room image after a swap/re-take on the designs screen.
+   */
+  const updateProjectRoomImage = useCallback(
+    (projectId: string, uri: string, storageKey: string | null, imageId: string | null) => {
+      setProjects(prev => {
+        const updated = prev.map(p =>
+          p.id === projectId
+            ? { ...p, roomImageUri: uri, roomStorageKey: storageKey, roomImageId: imageId }
+            : p
+        );
+        persistUserProjects(updated);
+        return updated;
+      });
+    },
+    [persistUserProjects]
+  );
+
+  /**
    * Load variants for a project's room image from the API and merge into local state.
    */
   const loadVariants = useCallback(
@@ -502,6 +527,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         loadVariants,
         deleteVariant,
         renameVariant,
+        updateProjectRoomImage,
         favoriteDesigns,
         favoriteProducts,
       }}
