@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   FlatList,
+  Image,
   Platform,
   Pressable,
   StyleSheet,
@@ -13,9 +14,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
 import { useAppContext, Project } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
+import { buildStorageUrl } from '@/hooks/useStorageUrl';
 
 function ProjectCard({ project }: { project: Project }) {
   const colors = useColors();
+  const { token } = useAuth();
   const ago = (iso: string) => {
     const diff = Date.now() - new Date(iso).getTime();
     const days = Math.floor(diff / 86400000);
@@ -23,6 +26,22 @@ function ProjectCard({ project }: { project: Project }) {
     if (days === 1) return 'Yesterday';
     return `${days} days ago`;
   };
+
+  const thumbContent =
+    project.roomStorageKey && token ? (
+      <Image
+        source={{
+          uri: buildStorageUrl(project.roomStorageKey),
+          headers: { Authorization: `Bearer ${token}` },
+        }}
+        style={[ss.thumbImage, { borderRadius: colors.radius - 2 }]}
+        resizeMode="cover"
+      />
+    ) : (
+      <View style={[ss.thumb, { backgroundColor: colors.secondary, borderRadius: colors.radius - 2 }]}>
+        <Ionicons name="home-outline" size={36} color={colors.primary} />
+      </View>
+    );
 
   return (
     <Pressable
@@ -37,9 +56,7 @@ function ProjectCard({ project }: { project: Project }) {
         },
       ]}
     >
-      <View style={[ss.thumb, { backgroundColor: colors.secondary, borderRadius: colors.radius - 2 }]}>
-        <Ionicons name="home-outline" size={36} color={colors.primary} />
-      </View>
+      {thumbContent}
       <View style={ss.info}>
         <Text style={[ss.name, { color: colors.foreground }]} numberOfLines={1}>
           {project.name}
@@ -179,6 +196,10 @@ const ss = StyleSheet.create({
     height: 72,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  thumbImage: {
+    width: 72,
+    height: 72,
   },
   info: { flex: 1, gap: 5 },
   name: { fontSize: 15, fontFamily: 'Inter_600SemiBold' },
