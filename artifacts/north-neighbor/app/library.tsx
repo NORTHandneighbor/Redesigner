@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   Image,
   Platform,
@@ -12,20 +13,28 @@ import {
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useColors } from '@/hooks/useColors';
 import { buildStorageUrl } from '@/hooks/useStorageUrl';
 import { useAppContext } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
-import { getListHomeImagesQueryOptions } from '@workspace/api-client-react';
+import {
+  deleteHomeImage,
+  getListHomeImagesQueryKey,
+  getListHomeImagesQueryOptions,
+} from '@workspace/api-client-react';
 
 export default function LibraryScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { setCurrentRoomImage } = useAppContext();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
   const bottomPad = Platform.OS === 'web' ? 34 : insets.bottom;
+
+  // Track which card is in "delete mode" (showing the trash icon prominently)
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const { data: images, isLoading, error, refetch } = useQuery({
     ...getListHomeImagesQueryOptions(),
@@ -33,10 +42,40 @@ export default function LibraryScreen() {
     retry: 1,
   });
 
+  const { mutate: doDelete, isPending: isDeleting } = useMutation({
+    mutationFn: (id: string) => deleteHomeImage(id),
+    onSuccess: (_data, id) => {
+      queryClient.setQueryData(
+        getListHomeImagesQueryKey(),
+        (old: typeof images) => (old ?? []).filter((img) => img.id !== id),
+      );
+      setDeletingId(null);
+    },
+    onError: () => {
+      Alert.alert('Error', 'Could not delete the photo. Please try again.');
+      setDeletingId(null);
+    },
+  });
+
   const handleSelect = (storageKey: string, imageId: string) => {
     const serveUrl = buildStorageUrl(storageKey);
     setCurrentRoomImage(serveUrl, storageKey, imageId);
     router.push('/choose-style');
+  };
+
+  const confirmDelete = (id: string) => {
+    Alert.alert(
+      'Delete photo?',
+      'This will permanently remove the photo and free up storage space.',
+      [
+        { text: 'Cancel', style: 'cancel', onPress: () => setDeletingId(null) },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => doDelete(id),
+        },
+      ],
+    );
   };
 
   return (
@@ -123,9 +162,17 @@ export default function LibraryScreen() {
               if (days === 1) return 'Yesterday';
               return `${days}d ago`;
             })();
+            const isThisDeleting = deletingId === item.id && isDeleting;
             return (
               <Pressable
-                onPress={() => handleSelect(item.storageKey, item.id)}
+                onPress={() => {
+                  if (deletingId) {
+                    setDeletingId(null);
+                  } else {
+                    handleSelect(item.storageKey, item.id);
+                  }
+                }}
+                onLongPress={() => setDeletingId(item.id)}
                 style={({ pressed }) => [
                   ss.thumb,
                   {
@@ -144,6 +191,23 @@ export default function LibraryScreen() {
                 <View style={[ss.thumbOverlay, { backgroundColor: colors.card + 'cc' }]}>
                   <Text style={[ss.thumbDate, { color: colors.mutedForeground }]}>{ago}</Text>
                 </View>
+
+                {/* Delete button — always visible in the corner */}
+                <Pressable
+                  hitSlop={8}
+                  onPress={(e) => {
+                    e.stopPropagation?.();
+                    setDeletingId(item.id);
+                    confirmDelete(item.id);
+                  }}
+                  style={[ss.deleteBtn, { backgroundColor: colors.card + 'dd' }]}
+                >
+                  {isThisDeleting ? (
+                    <ActivityIndicator size="small" color="#ef4444" />
+                  ) : (
+                    <Ionicons name="trash-outline" size={16} color="#ef4444" />
+                  )}
+                </Pressable>
               </Pressable>
             );
           }}
@@ -198,6 +262,16 @@ const ss = StyleSheet.create({
   thumbDate: {
     fontSize: 11,
     fontFamily: 'Inter_400Regular',
+  },
+  deleteBtn: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   empty: {
     flex: 1,

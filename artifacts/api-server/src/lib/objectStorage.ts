@@ -194,6 +194,16 @@ export class ObjectStorageService {
     return normalizedPath;
   }
 
+  async deleteObjectEntity(rawPath: string): Promise<void> {
+    const normalizedPath = this.normalizeObjectEntityPath(rawPath);
+    if (!normalizedPath.startsWith('/')) {
+      throw new ObjectNotFoundError();
+    }
+
+    const objectFile = await this.getObjectEntityFile(normalizedPath);
+    await objectFile.delete();
+  }
+
   async canAccessObjectEntity({
     userId,
     objectFile,

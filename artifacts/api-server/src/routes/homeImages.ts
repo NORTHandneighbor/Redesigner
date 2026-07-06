@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { db, homeImagesTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
@@ -63,6 +63,44 @@ router.get("/home-images", requireAuth, async (req: Request, res: Response) => {
   } catch (error) {
     req.log.error({ err: error }, "Error listing home images");
     res.status(500).json({ error: "Failed to list images" });
+  }
+});
+
+/**
+ * DELETE /home-images/:id
+ * Delete a home image record and its object from storage (must belong to the current user).
+ */
+router.delete("/home-images/:id", requireAuth, async (req: Request, res: Response) => {
+  const userId = req.user!.sub;
+  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+
+  try {
+    const [image] = await db
+      .select()
+      .from(homeImagesTable)
+      .where(and(eq(homeImagesTable.id, id), eq(homeImagesTable.ownerId, userId)))
+      .limit(1);
+
+    if (!image) {
+      res.status(404).json({ error: "Not found" });
+      return;
+    }
+
+    // Delete from object storage (best-effort — proceed even if it fails)
+    try {
+      await objectStorageService.deleteObjectEntity(image.storageKey);
+    } catch (err) {
+      req.log.warn({ err }, "Could not delete object from storage");
+    }
+
+    await db
+      .delete(homeImagesTable)
+      .where(eq(homeImagesTable.id, id));
+
+    res.status(204).end();
+  } catch (error) {
+    req.log.error({ err: error }, "Error deleting home image");
+    res.status(500).json({ error: "Failed to delete image" });
   }
 });
 

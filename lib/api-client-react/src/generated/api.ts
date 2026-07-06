@@ -872,6 +872,76 @@ export function useListHomeImages<TData = Awaited<ReturnType<typeof listHomeImag
 
 
 
+export const getDeleteHomeImageUrl = (id: string,) => {
+
+
+
+
+  return `/api/home-images/${id}`
+}
+
+/**
+ * @summary Delete a home image and its object from storage
+ */
+export const deleteHomeImage = async (id: string, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getDeleteHomeImageUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteHomeImageMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteHomeImage>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteHomeImage>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['deleteHomeImage'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteHomeImage>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteHomeImage(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteHomeImageMutationResult = NonNullable<Awaited<ReturnType<typeof deleteHomeImage>>>
+
+    export type DeleteHomeImageMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Delete a home image and its object from storage
+ */
+export const useDeleteHomeImage = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteHomeImage>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteHomeImage>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getDeleteHomeImageMutationOptions(options));
+    }
+
 export const getGetHomeImageUrl = (id: string,) => {
 
 

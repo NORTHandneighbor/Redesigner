@@ -176,6 +176,16 @@ export const ListHomeImagesResponse = zod.array(ListHomeImagesResponseItem)
 
 
 /**
+ * @summary Delete a home image and its object from storage
+ */
+export const DeleteHomeImageParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const DeleteHomeImageResponse = zod.void()
+
+
+/**
  * @summary Get a single home image
  */
 export const GetHomeImageParams = zod.object({
