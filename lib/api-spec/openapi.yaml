@@ -119,6 +119,40 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /auth/me/profile-photo:
+    put:
+      operationId: setProfilePhoto
+      tags: [auth]
+      summary: Set or replace the current user's profile photo
+      description: Records the storage key of a previously uploaded image as the user's profile photo. Replaces any prior photo.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetProfilePhotoRequest"
+      responses:
+        "200":
+          description: Profile photo updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /storage/uploads/request-url:
     post:
       operationId: requestUploadUrl
@@ -308,6 +342,10 @@ components:
           format: email
         displayName:
           type: string
+        profilePhotoKey:
+          type: string
+          nullable: true
+          description: Storage key for the user's profile photo, or null if not set
         createdAt:
           type: string
           format: date-time
@@ -316,6 +354,15 @@ components:
         - email
         - displayName
         - createdAt
+
+    SetProfilePhotoRequest:
+      type: object
+      properties:
+        storageKey:
+          type: string
+          description: The objectPath returned by the upload URL endpoint
+      required:
+        - storageKey
 
     AuthResponse:
       type: object

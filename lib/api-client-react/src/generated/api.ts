@@ -26,6 +26,7 @@ import type {
   HealthStatus,
   HomeImage,
   LogInRequest,
+  SetProfilePhotoRequest,
   SignUpRequest,
   UploadUrlRequest,
   UploadUrlResponse,
@@ -423,6 +424,77 @@ export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = Err
 
 
 
+
+export const getSetProfilePhotoUrl = () => {
+
+
+
+
+  return `/api/auth/me/profile-photo`
+}
+
+/**
+ * Records the storage key of a previously uploaded image as the user's profile photo. Replaces any prior photo.
+ * @summary Set or replace the current user's profile photo
+ */
+export const setProfilePhoto = async (setProfilePhotoRequest: SetProfilePhotoRequest, options?: RequestInit): Promise<UserProfile> => {
+
+  return customFetch<UserProfile>(getSetProfilePhotoUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(setProfilePhotoRequest)
+  }
+);}
+
+
+
+
+export const getSetProfilePhotoMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setProfilePhoto>>, TError,{data: BodyType<SetProfilePhotoRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setProfilePhoto>>, TError,{data: BodyType<SetProfilePhotoRequest>}, TContext> => {
+
+const mutationKey = ['setProfilePhoto'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setProfilePhoto>>, {data: BodyType<SetProfilePhotoRequest>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  setProfilePhoto(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetProfilePhotoMutationResult = NonNullable<Awaited<ReturnType<typeof setProfilePhoto>>>
+    export type SetProfilePhotoMutationBody = BodyType<SetProfilePhotoRequest>
+    export type SetProfilePhotoMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Set or replace the current user's profile photo
+ */
+export const useSetProfilePhoto = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setProfilePhoto>>, TError,{data: BodyType<SetProfilePhotoRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setProfilePhoto>>,
+        TError,
+        {data: BodyType<SetProfilePhotoRequest>},
+        TContext
+      > => {
+      return useMutation(getSetProfilePhotoMutationOptions(options));
+    }
 
 export const getRequestUploadUrlUrl = () => {
 

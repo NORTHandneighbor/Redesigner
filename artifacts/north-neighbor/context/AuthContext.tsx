@@ -13,6 +13,7 @@ export interface AuthUser {
   id: string;
   email: string;
   displayName: string;
+  profilePhotoKey?: string | null;
   createdAt: string;
 }
 
@@ -21,6 +22,7 @@ interface AuthContextValue {
   token: string | null;
   isLoading: boolean;
   setAuth: (token: string, user: AuthUser) => Promise<void>;
+  updateUser: (updates: Partial<AuthUser>) => void;
   logout: () => Promise<void>;
 }
 
@@ -65,6 +67,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             id: profile.id,
             email: profile.email,
             displayName: profile.displayName,
+            profilePhotoKey: profile.profilePhotoKey ?? null,
             createdAt: profile.createdAt as unknown as string,
           });
         }
@@ -83,6 +86,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(newUser);
   }, []);
 
+  const updateUser = useCallback((updates: Partial<AuthUser>) => {
+    setUser(prev => prev ? { ...prev, ...updates } : prev);
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       await apiLogOut();
@@ -95,7 +102,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, token, isLoading, setAuth, logout }}>
+    <AuthContext.Provider value={{ user, token, isLoading, setAuth, updateUser, logout }}>
       {children}
     </AuthContext.Provider>
   );

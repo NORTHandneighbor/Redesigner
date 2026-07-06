@@ -12,6 +12,7 @@ export * from './errorResponse';
 export * from './healthStatus';
 export * from './homeImage';
 export * from './logInRequest';
+export * from './setProfilePhotoRequest';
 export * from './signUpRequest';
 export * from './uploadUrlRequest';
 export * from './uploadUrlResponse';

@@ -94,6 +94,7 @@ router.get("/auth/me", requireAuth, async (req, res) => {
       id: usersTable.id,
       email: usersTable.email,
       displayName: usersTable.displayName,
+      profilePhotoKey: usersTable.profilePhotoKey,
       createdAt: usersTable.createdAt,
     })
     .from(usersTable)

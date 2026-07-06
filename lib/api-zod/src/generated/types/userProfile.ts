@@ -10,5 +10,7 @@ export interface UserProfile {
   id: string;
   email: string;
   displayName: string;
+  /** Storage key for the user's profile photo, or null if not set */
+  profilePhotoKey?: string | null;
   createdAt: Date;
 }

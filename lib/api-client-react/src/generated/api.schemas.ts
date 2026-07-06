@@ -13,7 +13,14 @@ export interface UserProfile {
   id: string;
   email: string;
   displayName: string;
+  /** Storage key for the user's profile photo, or null if not set */
+  profilePhotoKey?: string | null;
   createdAt: string;
+}
+
+export interface SetProfilePhotoRequest {
+  /** The objectPath returned by the upload URL endpoint */
+  storageKey: string;
 }
 
 export interface AuthResponse {

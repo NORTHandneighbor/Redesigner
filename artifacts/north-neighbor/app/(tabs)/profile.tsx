@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
+  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -11,10 +13,13 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
+import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
 import { useAppContext } from '@/context/AppContext';
+import { buildStorageUrl } from '@/hooks/useStorageUrl';
+import { requestUploadUrl, useSetProfilePhoto } from '@workspace/api-client-react';
 
 const STYLE_PREFS = [
   'Classic',
@@ -47,12 +52,19 @@ function SettingRow({ icon, label, onPress }: { icon: keyof typeof Ionicons.glyp
 export default function ProfileScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { user, logout } = useAuth();
+  const { user, logout, updateUser } = useAuth();
   const { projects } = useAppContext();
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
 
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+
+  const { mutateAsync: setProfilePhotoApi } = useSetProfilePhoto();
+
   const displayName = user?.displayName ?? '';
   const email = user?.email ?? '';
+  const profilePhotoUrl = user?.profilePhotoKey
+    ? buildStorageUrl(user.profilePhotoKey)
+    : null;
 
   const handleSignOut = () => {
     if (Platform.OS === 'web') {
@@ -72,6 +84,68 @@ export default function ProfileScreen() {
     ]);
   };
 
+  const pickAndUploadPhoto = async () => {
+    if (!user) return;
+
+    // Request permissions
+    if (Platform.OS !== 'web') {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission needed', 'Please allow access to your photo library to set a profile photo.');
+        return;
+      }
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.8,
+      allowsEditing: true,
+      aspect: [1, 1],
+    });
+
+    if (result.canceled || !result.assets[0]) return;
+
+    const imageUri = result.assets[0].uri;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setIsUploadingPhoto(true);
+
+    try {
+      // Step 1: get presigned upload URL
+      const { uploadURL, objectPath } = await requestUploadUrl({
+        name: 'profile-photo.jpg',
+        size: 0,
+        contentType: 'image/jpeg',
+      });
+
+      // Step 2: upload directly to GCS
+      const fileResponse = await fetch(imageUri);
+      const blob = await fileResponse.blob();
+      const putResponse = await fetch(uploadURL, {
+        method: 'PUT',
+        body: blob,
+        headers: { 'Content-Type': 'image/jpeg' },
+      });
+      if (!putResponse.ok) {
+        throw new Error(`Upload failed: ${putResponse.status}`);
+      }
+
+      // Step 3: record as profile photo
+      const updatedUser = await setProfilePhotoApi({ data: { storageKey: objectPath } });
+
+      // Step 4: update local user state
+      updateUser({ profilePhotoKey: updatedUser.profilePhotoKey ?? null });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (err) {
+      console.error('Profile photo upload error:', err);
+      Alert.alert(
+        'Upload failed',
+        'Could not update your profile photo. Please try again.',
+      );
+    } finally {
+      setIsUploadingPhoto(false);
+    }
+  };
+
   return (
     <View style={[ss.container, { backgroundColor: colors.background }]}>
       <ScrollView
@@ -82,11 +156,36 @@ export default function ProfileScreen() {
 
         {/* Avatar + name */}
         <View style={[ss.profileCard, { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius }]}>
-          <View style={[ss.avatar, { backgroundColor: colors.primary }]}>
-            <Text style={ss.avatarText}>
-              {displayName ? displayName.charAt(0).toUpperCase() : 'N'}
-            </Text>
-          </View>
+          <Pressable
+            onPress={user ? pickAndUploadPhoto : undefined}
+            disabled={isUploadingPhoto}
+            style={({ pressed }) => [ss.avatarWrapper, { opacity: pressed ? 0.8 : 1 }]}
+          >
+            {profilePhotoUrl ? (
+              <Image
+                source={{ uri: profilePhotoUrl }}
+                style={[ss.avatarImage, { backgroundColor: colors.secondary }]}
+              />
+            ) : (
+              <View style={[ss.avatar, { backgroundColor: colors.primary }]}>
+                <Text style={ss.avatarText}>
+                  {displayName ? displayName.charAt(0).toUpperCase() : 'N'}
+                </Text>
+              </View>
+            )}
+
+            {/* Camera badge overlay */}
+            {user && (
+              <View style={[ss.cameraBadge, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                {isUploadingPhoto ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : (
+                  <Ionicons name="camera" size={14} color={colors.foreground} />
+                )}
+              </View>
+            )}
+          </Pressable>
+
           <Text style={[ss.nameText, { color: colors.foreground }]}>
             {displayName || 'Your Name'}
           </Text>
@@ -153,18 +252,37 @@ const ss = StyleSheet.create({
     marginBottom: 28,
     borderWidth: 1,
   },
+  avatarWrapper: {
+    position: 'relative',
+    marginBottom: 4,
+  },
   avatar: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: 80,
+    height: 80,
+    borderRadius: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 4,
+  },
+  avatarImage: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
   },
   avatarText: {
     color: '#fff',
-    fontSize: 28,
+    fontSize: 32,
     fontFamily: 'Inter_600SemiBold',
+  },
+  cameraBadge: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   nameText: {
     fontSize: 18,

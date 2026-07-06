@@ -38,6 +38,7 @@ export const SignUpResponse = zod.object({
   "id": zod.string().uuid(),
   "email": zod.string().email(),
   "displayName": zod.string(),
+  "profilePhotoKey": zod.string().nullish().describe('Storage key for the user\'s profile photo, or null if not set'),
   "createdAt": zod.coerce.date()
 })
 })
@@ -57,6 +58,7 @@ export const LogInResponse = zod.object({
   "id": zod.string().uuid(),
   "email": zod.string().email(),
   "displayName": zod.string(),
+  "profilePhotoKey": zod.string().nullish().describe('Storage key for the user\'s profile photo, or null if not set'),
   "createdAt": zod.coerce.date()
 })
 })
@@ -75,6 +77,24 @@ export const GetMeResponse = zod.object({
   "id": zod.string().uuid(),
   "email": zod.string().email(),
   "displayName": zod.string(),
+  "profilePhotoKey": zod.string().nullish().describe('Storage key for the user\'s profile photo, or null if not set'),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * Records the storage key of a previously uploaded image as the user's profile photo. Replaces any prior photo.
+ * @summary Set or replace the current user's profile photo
+ */
+export const SetProfilePhotoBody = zod.object({
+  "storageKey": zod.string().describe('The objectPath returned by the upload URL endpoint')
+})
+
+export const SetProfilePhotoResponse = zod.object({
+  "id": zod.string().uuid(),
+  "email": zod.string().email(),
+  "displayName": zod.string(),
+  "profilePhotoKey": zod.string().nullish().describe('Storage key for the user\'s profile photo, or null if not set'),
   "createdAt": zod.coerce.date()
 })
 
