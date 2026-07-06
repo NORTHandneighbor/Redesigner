@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Image,
   Modal,
@@ -9,8 +9,16 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  runOnJS,
+} from 'react-native-reanimated';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { useColors } from '@/hooks/useColors';
 import { ImageVariant } from '@/context/AppContext';
 
@@ -20,6 +28,10 @@ const CONCEPT_IMAGES = {
   concept1: require('../assets/images/design-concept.jpg'),
   concept2: require('../assets/images/hero-room.jpg'),
 };
+
+const ITEM_WIDTH = 88;
+const ITEM_GAP = 10;
+const ITEM_STRIDE = ITEM_WIDTH + ITEM_GAP; // 98px between item origins
 
 /** Derive a displayable image source from a variant's storageKey. */
 function variantImageSource(storageKey: string) {
@@ -35,18 +47,249 @@ interface VariantStripProps {
   onVariantPress?: (variant: ImageVariant) => void;
   /** Called when the user renames a variant. */
   onRenameVariant?: (variantId: string, newLabel: string) => void;
+  /** Called with the new ordered array of variant IDs when the user reorders. */
+  onReorderVariants?: (newOrderVariantIds: string[]) => void;
 }
+
+// ---------------------------------------------------------------------------
+// DraggableItem
+// Renders a single variant thumbnail with drag gesture support.
+// ---------------------------------------------------------------------------
+
+interface DraggableItemProps {
+  variant: ImageVariant;
+  itemIndex: number;
+  totalCount: number;
+  dragFromIdx: ReturnType<typeof useSharedValue<number>>;
+  dragToIdx: ReturnType<typeof useSharedValue<number>>;
+  dragOffsetX: ReturnType<typeof useSharedValue<number>>;
+  onDragStart: (index: number) => void;
+  onDragEnd: (from: number, to: number) => void;
+  onPress?: () => void;
+  onLongPressForRename?: () => void;
+  onDelete?: () => void;
+  onEditPress?: () => void;
+  canDrag: boolean;
+  colors: ReturnType<typeof import('@/hooks/useColors').useColors>;
+}
+
+function DraggableItem({
+  variant,
+  itemIndex,
+  totalCount,
+  dragFromIdx,
+  dragToIdx,
+  dragOffsetX,
+  onDragStart,
+  onDragEnd,
+  onPress,
+  onLongPressForRename,
+  onDelete,
+  onEditPress,
+  canDrag,
+  colors,
+}: DraggableItemProps) {
+  const itemIndexRef = useRef(itemIndex);
+  useEffect(() => { itemIndexRef.current = itemIndex; }, [itemIndex]);
+
+  const totalRef = useRef(totalCount);
+  useEffect(() => { totalRef.current = totalCount; }, [totalCount]);
+
+  const animStyle = useAnimatedStyle(() => {
+    const from = dragFromIdx.value;
+    if (from === -1) return {};
+
+    const to = dragToIdx.value;
+    const offset = dragOffsetX.value;
+
+    if (itemIndex === from) {
+      return {
+        transform: [{ translateX: offset }, { scale: withSpring(1.06) }],
+        zIndex: 20,
+        shadowColor: '#000',
+        shadowOpacity: 0.25,
+        shadowRadius: 8,
+        elevation: 10,
+        opacity: 0.95,
+      };
+    }
+
+    // Shift other items to visually make room for the dragged item
+    let shift = 0;
+    if (from < to && itemIndex > from && itemIndex <= to) {
+      shift = -ITEM_STRIDE;
+    } else if (from > to && itemIndex >= to && itemIndex < from) {
+      shift = ITEM_STRIDE;
+    }
+
+    return {
+      transform: [{ translateX: withSpring(shift, { damping: 20, stiffness: 180 }) }],
+      zIndex: 0,
+    };
+  });
+
+  const gesture = React.useMemo(() => {
+    if (!canDrag) {
+      return Gesture.Tap()
+        .onEnd(() => {
+          runOnJS(() => onPress?.())();
+        });
+    }
+
+    const longPress = Gesture.LongPress()
+      .minDuration(350)
+      .onStart(() => {
+        'worklet';
+        dragFromIdx.value = itemIndex;
+        dragToIdx.value = itemIndex;
+        dragOffsetX.value = 0;
+        runOnJS(onDragStart)(itemIndex);
+      })
+      .onFinalize(() => {
+        'worklet';
+        // If pan never cleaned up (user held then released without moving)
+        if (dragFromIdx.value === itemIndex) {
+          const from = dragFromIdx.value;
+          const to = dragToIdx.value;
+          dragFromIdx.value = -1;
+          dragOffsetX.value = 0;
+          runOnJS(onDragEnd)(from, to);
+        }
+      });
+
+    const pan = Gesture.Pan()
+      .onChange((e) => {
+        'worklet';
+        if (dragFromIdx.value !== itemIndex) return;
+        dragOffsetX.value += e.changeX;
+        const n = totalRef.current;
+        const newTo = Math.max(
+          0,
+          Math.min(n - 1, dragFromIdx.value + Math.round(dragOffsetX.value / ITEM_STRIDE))
+        );
+        dragToIdx.value = newTo;
+      })
+      .onFinalize(() => {
+        'worklet';
+        if (dragFromIdx.value !== itemIndex) return;
+        const from = dragFromIdx.value;
+        const to = dragToIdx.value;
+        dragFromIdx.value = -1;
+        dragOffsetX.value = 0;
+        runOnJS(onDragEnd)(from, to);
+      });
+
+    return Gesture.Simultaneous(longPress, pan);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canDrag, itemIndex]);
+
+  return (
+    <GestureDetector gesture={gesture}>
+      <Animated.View
+        style={[
+          ss.thumb,
+          { borderRadius: colors.radius - 2, borderColor: colors.primary },
+          animStyle,
+        ]}
+      >
+        <Pressable
+          onPress={onPress}
+          onLongPress={onLongPressForRename}
+          delayLongPress={400}
+          style={{ flex: 1 }}
+          accessibilityLabel={`Compare ${variant.label ?? 'variant'}`}
+          accessibilityRole="button"
+        >
+          <Image
+            source={variantImageSource(variant.storageKey)}
+            style={[ss.thumbImage, { borderRadius: colors.radius - 4 }]}
+            resizeMode="cover"
+          />
+          {onPress && (
+            <View style={ss.compareHint}>
+              <Ionicons name="swap-horizontal-outline" size={10} color="#fff" />
+            </View>
+          )}
+          {canDrag && (
+            <View style={ss.dragHandle}>
+              <Ionicons name="reorder-two-outline" size={10} color="rgba(255,255,255,0.9)" />
+            </View>
+          )}
+          {onEditPress && (
+            <Pressable
+              onPress={onEditPress}
+              hitSlop={6}
+              style={[ss.editBtn, { backgroundColor: colors.background }]}
+              accessibilityLabel="Rename variant"
+              accessibilityRole="button"
+            >
+              <Ionicons name="pencil-outline" size={10} color={colors.foreground} />
+            </Pressable>
+          )}
+          {onDelete && (
+            <Pressable
+              onPress={onDelete}
+              hitSlop={6}
+              style={[ss.deleteBtn, { backgroundColor: colors.background }]}
+              accessibilityLabel="Delete variant"
+              accessibilityRole="button"
+            >
+              <Ionicons name="close" size={11} color={colors.foreground} />
+            </Pressable>
+          )}
+          {variant.label ? (
+            <Text
+              style={[ss.thumbLabel, { color: colors.foreground }]}
+              numberOfLines={1}
+            >
+              {variant.label}
+            </Text>
+          ) : null}
+        </Pressable>
+      </Animated.View>
+    </GestureDetector>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// VariantStrip
+// ---------------------------------------------------------------------------
 
 export function VariantStrip({
   variants,
   onDeleteVariant,
   onVariantPress,
   onRenameVariant,
+  onReorderVariants,
 }: VariantStripProps) {
   const colors = useColors();
   const [renamingVariant, setRenamingVariant] = useState<ImageVariant | null>(null);
   const [renameText, setRenameText] = useState('');
   const [showRenameHint, setShowRenameHint] = useState(false);
+  const [scrollEnabled, setScrollEnabled] = useState(true);
+
+  // Local display order — mirrors `variants` prop but allows optimistic reorder UI
+  const [localVariants, setLocalVariants] = useState<ImageVariant[]>(variants);
+
+  // Sync local order when parent variants change (add/remove/rename), but preserve
+  // any custom ordering the user has applied.
+  useEffect(() => {
+    setLocalVariants(prev => {
+      // Keep existing order for items that are still present; append new items at end
+      const existingIds = prev.map(v => v.id);
+      const incomingMap = new Map(variants.map(v => [v.id, v]));
+      const reordered = existingIds
+        .filter(id => incomingMap.has(id))
+        .map(id => incomingMap.get(id)!);
+      const newItems = variants.filter(v => !existingIds.includes(v.id));
+      return [...reordered, ...newItems];
+    });
+  }, [variants]);
+
+  // Shared values for drag state (-1 = inactive)
+  const dragFromIdx = useSharedValue(-1);
+  const dragToIdx = useSharedValue(-1);
+  const dragOffsetX = useSharedValue(0);
 
   useEffect(() => {
     AsyncStorage.getItem(RENAME_HINT_KEY).then(val => {
@@ -55,6 +298,25 @@ export function VariantStrip({
   }, []);
 
   if (!variants.length) return null;
+
+  const canDrag = !!onReorderVariants && localVariants.length > 1;
+
+  function handleDragStart(index: number) {
+    setScrollEnabled(false);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+  }
+
+  function handleDragEnd(from: number, to: number) {
+    setScrollEnabled(true);
+    if (from === to) return;
+    setLocalVariants(prev => {
+      const next = [...prev];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      onReorderVariants?.(next.map(v => v.id));
+      return next;
+    });
+  }
 
   function openRename(v: ImageVariant) {
     setRenamingVariant(v);
@@ -66,7 +328,6 @@ export function VariantStrip({
     const trimmed = renameText.trim();
     if (trimmed && trimmed !== renamingVariant.label) {
       onRenameVariant?.(renamingVariant.id, trimmed);
-      // Dismiss the hint permanently once the user renames for the first time
       if (showRenameHint) {
         setShowRenameHint(false);
         AsyncStorage.setItem(RENAME_HINT_KEY, '1').catch(() => {});
@@ -84,80 +345,55 @@ export function VariantStrip({
       <View style={ss.headerRow}>
         <Ionicons name="checkmark-circle" size={14} color={colors.primary} />
         <Text style={[ss.heading, { color: colors.mutedForeground }]}>
-          SAVED VARIANTS ({variants.length})
+          SAVED VARIANTS ({localVariants.length})
         </Text>
       </View>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
+        scrollEnabled={scrollEnabled}
         contentContainerStyle={ss.scroll}
       >
-        {variants.map(v => (
-          <Pressable
+        {localVariants.map((v, idx) => (
+          <DraggableItem
             key={v.id}
-            onPress={() => onVariantPress?.(v)}
-            onLongPress={() => onRenameVariant && openRename(v)}
-            delayLongPress={400}
-            style={({ pressed }) => [
-              ss.thumb,
-              { borderRadius: colors.radius - 2, borderColor: colors.primary, opacity: pressed ? 0.8 : 1 },
-            ]}
-            accessibilityLabel={`Compare ${v.label ?? 'variant'}`}
-            accessibilityRole="button"
-          >
-            <Image
-              source={variantImageSource(v.storageKey)}
-              style={[ss.thumbImage, { borderRadius: colors.radius - 4 }]}
-              resizeMode="cover"
-            />
-            {onVariantPress && (
-              <View style={ss.compareHint}>
-                <Ionicons name="swap-horizontal-outline" size={10} color="#fff" />
-              </View>
-            )}
-            {onRenameVariant && (
-              <Pressable
-                onPress={() => openRename(v)}
-                hitSlop={6}
-                style={[ss.editBtn, { backgroundColor: colors.background }]}
-                accessibilityLabel="Rename variant"
-                accessibilityRole="button"
-              >
-                <Ionicons name="pencil-outline" size={10} color={colors.foreground} />
-              </Pressable>
-            )}
-            {onDeleteVariant && (
-              <Pressable
-                onPress={() => onDeleteVariant(v.id)}
-                hitSlop={6}
-                style={[ss.deleteBtn, { backgroundColor: colors.background }]}
-                accessibilityLabel="Delete variant"
-                accessibilityRole="button"
-              >
-                <Ionicons name="close" size={11} color={colors.foreground} />
-              </Pressable>
-            )}
-            {v.label ? (
-              <Text
-                style={[ss.thumbLabel, { color: colors.foreground }]}
-                numberOfLines={1}
-              >
-                {v.label}
-              </Text>
-            ) : null}
-          </Pressable>
+            variant={v}
+            itemIndex={idx}
+            totalCount={localVariants.length}
+            dragFromIdx={dragFromIdx}
+            dragToIdx={dragToIdx}
+            dragOffsetX={dragOffsetX}
+            onDragStart={handleDragStart}
+            onDragEnd={handleDragEnd}
+            onPress={onVariantPress ? () => onVariantPress(v) : undefined}
+            onLongPressForRename={onRenameVariant ? () => openRename(v) : undefined}
+            onDelete={onDeleteVariant ? () => onDeleteVariant(v.id) : undefined}
+            onEditPress={onRenameVariant ? () => openRename(v) : undefined}
+            canDrag={canDrag}
+            colors={colors}
+          />
         ))}
       </ScrollView>
 
-      {/* Long-press rename hint — shown once until the user renames */}
-      {showRenameHint && onRenameVariant && (
-        <View style={ss.renameHint}>
-          <Ionicons name="hand-left-outline" size={11} color={colors.mutedForeground} />
-          <Text style={[ss.renameHintText, { color: colors.mutedForeground }]}>
-            Long-press to rename a variant
-          </Text>
-        </View>
-      )}
+      {/* Hints row */}
+      <View style={ss.hintsRow}>
+        {showRenameHint && onRenameVariant && (
+          <View style={ss.renameHint}>
+            <Ionicons name="hand-left-outline" size={11} color={colors.mutedForeground} />
+            <Text style={[ss.renameHintText, { color: colors.mutedForeground }]}>
+              Long-press to rename a variant
+            </Text>
+          </View>
+        )}
+        {canDrag && (
+          <View style={ss.renameHint}>
+            <Ionicons name="reorder-two-outline" size={11} color={colors.mutedForeground} />
+            <Text style={[ss.renameHintText, { color: colors.mutedForeground }]}>
+              Hold & drag to reorder
+            </Text>
+          </View>
+        )}
+      </View>
 
       {/* Rename modal */}
       <Modal
@@ -169,7 +405,7 @@ export function VariantStrip({
         <Pressable style={ss.modalBackdrop} onPress={cancelRename}>
           <Pressable
             style={[ss.modalCard, { backgroundColor: colors.card, borderRadius: colors.radius }]}
-            onPress={() => {}} // swallow tap so card doesn't dismiss
+            onPress={() => {}}
           >
             <Text style={[ss.modalTitle, { color: colors.foreground }]}>Rename Variant</Text>
             <TextInput
@@ -235,11 +471,12 @@ const ss = StyleSheet.create({
   thumb: {
     width: 88,
     borderWidth: 1.5,
-    overflow: 'hidden',
+    overflow: 'visible', // allow shadow to show during drag
   },
   thumbImage: {
-    width: '100%',
+    width: ITEM_WIDTH,
     height: 72,
+    overflow: 'hidden',
   },
   editBtn: {
     position: 'absolute',
@@ -263,6 +500,14 @@ const ss = StyleSheet.create({
     justifyContent: 'center',
     opacity: 0.9,
   },
+  dragHandle: {
+    position: 'absolute',
+    bottom: 22,
+    right: 4,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    borderRadius: 4,
+    padding: 2,
+  },
   thumbLabel: {
     fontSize: 10,
     fontFamily: 'Inter_400Regular',
@@ -278,11 +523,15 @@ const ss = StyleSheet.create({
     borderRadius: 4,
     padding: 3,
   },
+  hintsRow: {
+    flexDirection: 'column',
+    gap: 4,
+    marginTop: 6,
+  },
   renameHint: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    marginTop: 6,
   },
   renameHintText: {
     fontSize: 11,

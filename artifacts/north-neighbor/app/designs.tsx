@@ -52,7 +52,7 @@ export default function DesignsScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ projectId?: string }>();
   const { token, user } = useAuth();
-  const { projects, currentProject, saveProject, toggleFavoriteDesign, saveVariant, loadVariants, deleteVariant, renameVariant, updateProjectRoomImage } = useAppContext();
+  const { projects, currentProject, saveProject, toggleFavoriteDesign, saveVariant, loadVariants, deleteVariant, renameVariant, reorderVariants, updateProjectRoomImage } = useAppContext();
 
   const [loading, setLoading] = useState(!params.projectId);
   const [designs, setDesigns] = useState<Design[]>([]);
@@ -124,6 +124,18 @@ export default function DesignsScreen() {
     if (!projectId) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     await renameVariant(projectId, variantId, newLabel);
+  };
+
+  const handleReorderVariants = (newOrderVariantIds: string[]) => {
+    if (!projectId || !activeProject) return;
+    // Map variant IDs back to design IDs (the keys of the variants Record)
+    const variantIdToDesignId = new Map(
+      Object.entries(activeProject.variants).map(([designId, v]) => [v.id, designId])
+    );
+    const newOrderDesignIds = newOrderVariantIds
+      .map(vid => variantIdToDesignId.get(vid))
+      .filter((id): id is string => !!id);
+    reorderVariants(projectId, newOrderDesignIds);
   };
 
   /**
@@ -234,7 +246,22 @@ export default function DesignsScreen() {
 
   const activeProject = projects.find(p => p.id === projectId);
   const savedVariants: ImageVariant[] = activeProject
-    ? Object.values(activeProject.variants)
+    ? (() => {
+        const all = activeProject.variants;
+        const order = activeProject.variantOrder;
+        if (order?.length) {
+          const ordered = order
+            .filter(designId => all[designId])
+            .map(designId => all[designId]);
+          // Append any variants not yet in the order array (newly saved)
+          const orderedDesignIds = new Set(order);
+          const unordered = Object.entries(all)
+            .filter(([designId]) => !orderedDesignIds.has(designId))
+            .map(([, v]) => v);
+          return [...ordered, ...unordered];
+        }
+        return Object.values(all);
+      })()
     : [];
 
   /**
@@ -397,7 +424,13 @@ export default function DesignsScreen() {
                 <Text style={[ss.variantsSummaryText, { color: colors.mutedForeground }]}>
                   {savedVariants.length} variant{savedVariants.length !== 1 ? 's' : ''} saved from this room photo
                 </Text>
-                <VariantStrip variants={savedVariants} onDeleteVariant={handleDeleteVariant} onVariantPress={handleVariantPress} onRenameVariant={handleRenameVariant} />
+                <VariantStrip
+                  variants={savedVariants}
+                  onDeleteVariant={handleDeleteVariant}
+                  onVariantPress={handleVariantPress}
+                  onRenameVariant={handleRenameVariant}
+                  onReorderVariants={handleReorderVariants}
+                />
               </View>
             )}
 

@@ -46,6 +46,8 @@ export interface Project {
   designs: Design[];
   /** Variants saved for this project's room image, keyed by design id. */
   variants: Record<string, ImageVariant>;
+  /** Ordered list of design IDs defining the display order of saved variants. */
+  variantOrder?: string[];
   products: Product[];
   createdAt: string;
 }
@@ -95,6 +97,8 @@ interface AppContextValue {
   ) => void;
   /** Rename a saved variant by its variant id, persisting locally and on the server. */
   renameVariant: (projectId: string, variantId: string, newLabel: string) => Promise<void>;
+  /** Persist a new display order for a project's saved variants (array of design IDs). */
+  reorderVariants: (projectId: string, newOrderDesignIds: string[]) => void;
   favoriteDesigns: { project: Project; design: Design }[];
   favoriteProducts: { project: Project; product: Product }[];
 }
@@ -438,6 +442,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   /**
+   * Persist a new display order for a project's saved variants.
+   * newOrderDesignIds is an array of design IDs (the keys of the variants Record).
+   */
+  const reorderVariants = useCallback(
+    (projectId: string, newOrderDesignIds: string[]) => {
+      setProjects(prev => {
+        const updated = prev.map(p =>
+          p.id === projectId ? { ...p, variantOrder: newOrderDesignIds } : p
+        );
+        persistUserProjects(updated);
+        return updated;
+      });
+    },
+    [persistUserProjects]
+  );
+
+  /**
    * Update an existing project's room image after a swap/re-take on the designs screen.
    */
   const updateProjectRoomImage = useCallback(
@@ -531,6 +552,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         loadVariants,
         deleteVariant,
         renameVariant,
+        reorderVariants,
         updateProjectRoomImage,
         favoriteDesigns,
         favoriteProducts,
