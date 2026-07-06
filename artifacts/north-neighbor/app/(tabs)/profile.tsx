@@ -137,6 +137,7 @@ export default function ProfileScreen() {
       const updated = await updateMeApi({ data: { email: trimmed } });
       // Email change is now pending verification — update local state with pendingEmail
       updateUser({ pendingEmail: updated.pendingEmail ?? trimmed });
+      queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
       setIsEditingEmail(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       Alert.alert(
