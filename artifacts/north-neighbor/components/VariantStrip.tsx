@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Image,
+  Animated as RNAnimated,
+  Easing,
   Modal,
   Pressable,
   ScrollView,
@@ -32,6 +33,28 @@ const CONCEPT_IMAGES = {
 const ITEM_WIDTH = 88;
 const ITEM_GAP = 10;
 const ITEM_STRIDE = ITEM_WIDTH + ITEM_GAP; // 98px between item origins
+
+/** Pulsing shimmer placeholder — matches the pattern in DesignCard. */
+function ShimmerBox({ width, height, borderRadius }: { width: number | string; height: number; borderRadius: number }) {
+  const shimmer = useRef(new RNAnimated.Value(0)).current;
+
+  useEffect(() => {
+    const loop = RNAnimated.loop(
+      RNAnimated.sequence([
+        RNAnimated.timing(shimmer, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        RNAnimated.timing(shimmer, { toValue: 0, duration: 900, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [shimmer]);
+
+  const opacity = shimmer.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0.7] });
+
+  return (
+    <RNAnimated.View style={{ width, height, borderRadius, backgroundColor: '#b0b0b0', opacity }} />
+  );
+}
 
 /** Derive a displayable image source from a variant's storageKey. */
 function variantImageSource(storageKey: string) {
@@ -89,6 +112,18 @@ function DraggableItem({
   canDrag,
   colors,
 }: DraggableItemProps) {
+  const [imgState, setImgState] = useState<'loading' | 'loaded' | 'error'>('loading');
+  const fadeAnim = useRef(new RNAnimated.Value(0)).current;
+
+  const handleLoad = () => {
+    setImgState('loaded');
+    RNAnimated.timing(fadeAnim, { toValue: 1, duration: 200, useNativeDriver: true }).start();
+  };
+
+  const handleError = () => {
+    setImgState('error');
+  };
+
   const itemIndexRef = useRef(itemIndex);
   useEffect(() => { itemIndexRef.current = itemIndex; }, [itemIndex]);
 
@@ -200,10 +235,25 @@ function DraggableItem({
           accessibilityLabel={`Compare ${variant.label ?? 'variant'}`}
           accessibilityRole="button"
         >
-          <Image
+          {/* Shimmer shown while image loads */}
+          {imgState === 'loading' && (
+            <ShimmerBox width={ITEM_WIDTH} height={72} borderRadius={colors.radius - 4} />
+          )}
+          {/* Error fallback */}
+          {imgState === 'error' && (
+            <View style={[ss.thumbImage, ss.thumbErrorPlaceholder, { borderRadius: colors.radius - 4 }]}>
+              <Ionicons name="image-outline" size={20} color="rgba(0,0,0,0.3)" />
+            </View>
+          )}
+          <RNAnimated.Image
             source={variantImageSource(variant.storageKey)}
-            style={[ss.thumbImage, { borderRadius: colors.radius - 4 }]}
+            style={[
+              ss.thumbImage,
+              { borderRadius: colors.radius - 4, opacity: fadeAnim, position: imgState === 'loading' ? 'absolute' : 'relative' },
+            ]}
             resizeMode="cover"
+            onLoad={handleLoad}
+            onError={handleError}
           />
           {onPress && (
             <View style={ss.compareHint}>
@@ -477,6 +527,11 @@ const ss = StyleSheet.create({
     width: ITEM_WIDTH,
     height: 72,
     overflow: 'hidden',
+  },
+  thumbErrorPlaceholder: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#e0e0e0',
   },
   editBtn: {
     position: 'absolute',
