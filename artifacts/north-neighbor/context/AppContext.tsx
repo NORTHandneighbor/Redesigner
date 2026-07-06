@@ -583,7 +583,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setProjects(prev => {
           const updated = prev.map(p => {
             if (p.id !== projectId) return p;
-            const mergedVariants = { ...remoteByLabel, ...p.variants };
+
+            // Server is the authoritative source for persisted variants.
+            // Local-only variants (ids starting with 'local-') are device-only and
+            // have no server record, so we keep them as-is.
+            // Any local copy of a server-managed variant must NOT override the server
+            // response — otherwise a variant deleted on another device gets resurrected.
+            const localOnlyVariants = Object.fromEntries(
+              Object.entries(p.variants).filter(([, v]) => v.id.startsWith('local-'))
+            );
+            const mergedVariants = { ...localOnlyVariants, ...remoteByLabel };
 
             // Reconcile the variant order against the live merged variant map:
             // 1. Start from the local order (if any) or the server-restored order.
