@@ -17,6 +17,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ViewShot, { ViewShotRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
+import * as MediaLibrary from 'expo-media-library';
+import * as Haptics from 'expo-haptics';
 import { useColors } from '@/hooks/useColors';
 import { ImageVariant } from '@/context/AppContext';
 
@@ -57,6 +59,7 @@ export function VariantCompareModal({
   const [afterLoading, setAfterLoading] = useState(true);
   const [beforeLoading, setBeforeLoading] = useState(true);
   const [isSharing, setIsSharing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const viewShotRef = useRef<ViewShotRef>(null);
 
   const panResponder = useRef(
@@ -113,6 +116,29 @@ export function VariantCompareModal({
     }
   };
 
+  const handleSave = async () => {
+    if (!viewShotRef.current || isSaving) return;
+    try {
+      setIsSaving(true);
+      const { status } = await MediaLibrary.requestPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(
+          'Permission required',
+          'Allow access to your photo library to save images.',
+        );
+        return;
+      }
+      const uri = await viewShotRef.current.capture();
+      await MediaLibrary.saveToLibraryAsync(uri);
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (err) {
+      console.warn('Save failed:', err);
+      Alert.alert('Could not save', 'Something went wrong saving the comparison.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   if (!variant) return null;
 
   const beforePct = Math.round((sliderX / SCREEN_W) * 100);
@@ -137,10 +163,24 @@ export function VariantCompareModal({
           <View style={ss.headerActions}>
             {canShare && (
               <Pressable
+                onPress={handleSave}
+                hitSlop={14}
+                style={ss.actionBtn}
+                disabled={isSaving || isSharing}
+              >
+                {isSaving ? (
+                  <ActivityIndicator size="small" color="rgba(255,255,255,0.7)" />
+                ) : (
+                  <Ionicons name="download-outline" size={22} color="#fff" />
+                )}
+              </Pressable>
+            )}
+            {canShare && (
+              <Pressable
                 onPress={handleShare}
                 hitSlop={14}
                 style={ss.actionBtn}
-                disabled={isSharing}
+                disabled={isSharing || isSaving}
               >
                 {isSharing ? (
                   <ActivityIndicator size="small" color="rgba(255,255,255,0.7)" />
