@@ -29,16 +29,26 @@ export default function SignUpScreen() {
   const { mutate: signUp, isPending } = useSignUp({
     mutation: {
       onSuccess: async (data) => {
-        await setAuth(data.token, {
-          id: data.user.id,
-          email: data.user.email,
-          displayName: data.user.displayName,
-          createdAt: data.user.createdAt as unknown as string,
-        });
-        (router as any).replace('/(tabs)/');
+        try {
+          await setAuth(data.token, {
+            id: data.user.id,
+            email: data.user.email,
+            displayName: data.user.displayName,
+            createdAt: data.user.createdAt as unknown as string,
+          });
+          router.replace('/(tabs)/' as any);
+        } catch (e) {
+          console.error('Sign-up navigation error:', e);
+          setFormError('Account created but could not navigate. Please reload.');
+        }
       },
       onError: (err: any) => {
-        const msg = err?.payload?.error ?? 'Could not create account. Please try again.';
+        console.error('Sign-up error:', err);
+        // ApiError exposes the parsed response body on .data
+        const msg =
+          err?.data?.error ??
+          err?.message ??
+          'Could not create account. Please try again.';
         setFormError(msg);
       },
     },

@@ -28,16 +28,26 @@ export default function LoginScreen() {
   const { mutate: logIn, isPending } = useLogIn({
     mutation: {
       onSuccess: async (data) => {
-        await setAuth(data.token, {
-          id: data.user.id,
-          email: data.user.email,
-          displayName: data.user.displayName,
-          createdAt: data.user.createdAt as unknown as string,
-        });
-        (router as any).replace('/(tabs)/');
+        try {
+          await setAuth(data.token, {
+            id: data.user.id,
+            email: data.user.email,
+            displayName: data.user.displayName,
+            createdAt: data.user.createdAt as unknown as string,
+          });
+          router.replace('/(tabs)/' as any);
+        } catch (e) {
+          console.error('Login navigation error:', e);
+          setFormError('Signed in but could not navigate. Please reload.');
+        }
       },
       onError: (err: any) => {
-        const msg = err?.payload?.error ?? 'Invalid email or password.';
+        console.error('Login error:', err);
+        // ApiError exposes the parsed response body on .data
+        const msg =
+          err?.data?.error ??
+          err?.message ??
+          'Invalid email or password.';
         setFormError(msg);
       },
     },
