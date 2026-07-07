@@ -3,18 +3,18 @@
  * storageKey is like /objects/uploads/<uuid>
  * The serve path is /api/storage/objects/<uuid>
  *
- * EXPO_PUBLIC_API_URL is the full API base (e.g. https://domain/api), so
- * storage URLs are constructed as: <apiBase>/storage<storageKey>
- * Guard against an empty REPLIT_DEV_DOMAIN producing 'https:///api'.
+ * Base URL is the bare origin — generated client paths already include /api,
+ * so storage paths (/api/storage/...) are appended directly to the origin.
+ * Guard against empty REPLIT_DEV_DOMAIN producing 'https:///' in the bundle.
  */
 const _rawApiUrl = process.env.EXPO_PUBLIC_API_URL;
-const _apiBase =
+const _origin =
   (_rawApiUrl && !_rawApiUrl.includes(':///') ? _rawApiUrl : null) ||
   (process.env.EXPO_PUBLIC_DOMAIN
-    ? 'https://' + process.env.EXPO_PUBLIC_DOMAIN + '/api'
+    ? 'https://' + process.env.EXPO_PUBLIC_DOMAIN
     : 'http://localhost:8080');
 
 export function buildStorageUrl(storageKey: string): string {
   // storageKey: /objects/uploads/uuid → serve: /api/storage/objects/uploads/uuid
-  return `${_apiBase}/storage${storageKey}`;
+  return `${_origin}/api/storage${storageKey}`;
 }

@@ -36,11 +36,13 @@ const TOKEN_KEY = '@nn_auth_token_v1';
 // bundled into the Expo client (bare env vars like REPLIT_DEV_DOMAIN are
 // server-side only and never reach the device).
 // Guard against an empty REPLIT_DEV_DOMAIN producing 'https:///api'.
+// Base URL is the bare origin — generated client paths already include /api.
+// Guard against empty REPLIT_DEV_DOMAIN producing 'https:///' in the bundle.
 const _rawApiUrl = process.env.EXPO_PUBLIC_API_URL;
 const API_BASE =
   (_rawApiUrl && !_rawApiUrl.includes(':///') ? _rawApiUrl : null) ||
   (process.env.EXPO_PUBLIC_DOMAIN
-    ? 'https://' + process.env.EXPO_PUBLIC_DOMAIN + '/api'
+    ? 'https://' + process.env.EXPO_PUBLIC_DOMAIN
     : 'http://localhost:8080');
 setBaseUrl(API_BASE);
 
