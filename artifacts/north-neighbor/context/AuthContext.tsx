@@ -31,13 +31,17 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 const TOKEN_KEY = '@nn_auth_token_v1';
 
-// Configure the API base URL for the mobile client
-// In development this reads from the environment; falls back to localhost.
+// Configure the API base URL for the mobile client.
+// EXPO_PUBLIC_API_URL is injected explicitly by the dev script so it gets
+// bundled into the Expo client (bare env vars like REPLIT_DEV_DOMAIN are
+// server-side only and never reach the device).
+// Guard against an empty REPLIT_DEV_DOMAIN producing 'https:///api'.
+const _rawApiUrl = process.env.EXPO_PUBLIC_API_URL;
 const API_BASE =
-  process.env.EXPO_PUBLIC_API_URL ||
-  (typeof __DEV__ !== 'undefined' && __DEV__
-    ? 'https://' + (process.env.REPLIT_DEV_DOMAIN ?? 'localhost')
-    : '');
+  (_rawApiUrl && !_rawApiUrl.includes(':///') ? _rawApiUrl : null) ||
+  (process.env.EXPO_PUBLIC_DOMAIN
+    ? 'https://' + process.env.EXPO_PUBLIC_DOMAIN + '/api'
+    : 'http://localhost:8080');
 setBaseUrl(API_BASE);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
