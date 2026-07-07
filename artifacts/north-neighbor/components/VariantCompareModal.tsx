@@ -17,7 +17,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ViewShot, { ViewShotRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
-import * as MediaLibrary from 'expo-media-library';
 import * as Haptics from 'expo-haptics';
 import { useColors } from '@/hooks/useColors';
 import { ImageVariant } from '@/context/AppContext';
@@ -117,9 +116,11 @@ export function VariantCompareModal({
   };
 
   const handleSave = async () => {
-    if (!viewShotRef.current || isSaving) return;
+    if (!viewShotRef.current || isSaving || Platform.OS === 'web') return;
     try {
       setIsSaving(true);
+      // Dynamic import keeps the native module off the web bundle entirely
+      const MediaLibrary = await import('expo-media-library');
       const { status } = await MediaLibrary.requestPermissionsAsync();
       if (status !== 'granted') {
         Alert.alert(
