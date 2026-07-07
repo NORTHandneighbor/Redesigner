@@ -4,7 +4,7 @@
  * the screen; the user moves the image underneath it.  On "Done" the visible
  * region is extracted with expo-image-manipulator and returned as a new URI.
  */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Dimensions,
@@ -24,6 +24,7 @@ import Animated, {
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { useColors } from '@/hooks/useColors';
 
 // ─── constants ────────────────────────────────────────────────────────────────
@@ -79,6 +80,9 @@ export function CropModal({ visible, imageUri, onConfirm, onCancel }: CropModalP
   // Slider thumb position (0..SLIDER_W), starts in the centre
   const [thumbX, setThumbX] = useState(SLIDER_W / 2);
 
+  // Tracks whether the slider is currently held in the snap zone (to fire haptic only once on entry)
+  const isSnapped = useRef(false);
+
   // ── reset state whenever the modal opens ──────────────────────────────────
   useEffect(() => {
     if (visible && imageUri) {
@@ -87,6 +91,7 @@ export function CropModal({ visible, imageUri, onConfirm, onCancel }: CropModalP
       setProcessing(false);
       setNaturalSize(null);
       setThumbX(SLIDER_W / 2);
+      isSnapped.current = false;
       translateX.value = 0;
       translateY.value = 0;
       scale.value = 1;
@@ -195,6 +200,7 @@ export function CropModal({ visible, imageUri, onConfirm, onCancel }: CropModalP
     setRotation(next);
     setFineRotation(0);
     setThumbX(SLIDER_W / 2);
+    isSnapped.current = false;
     refit(next);
   };
 
@@ -205,6 +211,7 @@ export function CropModal({ visible, imageUri, onConfirm, onCancel }: CropModalP
     setRotation(next);
     setFineRotation(0);
     setThumbX(SLIDER_W / 2);
+    isSnapped.current = false;
     refit(next);
   };
 
@@ -228,12 +235,28 @@ export function CropModal({ visible, imageUri, onConfirm, onCancel }: CropModalP
     return Math.round((clamped / SLIDER_W) * 90 - 45);
   };
 
+  // Snap zone: if the slider lands within ±2° of centre, lock it to exactly 0°
+  const SNAP_DEG = 2;
+
   const applySliderX = (x: number) => {
     const clamped = Math.max(0, Math.min(SLIDER_W, x));
     const deg = xToDeg(clamped);
-    setThumbX(clamped);
-    setFineRotation(deg);
-    fineRotDeg.value = deg;
+
+    if (Math.abs(deg) <= SNAP_DEG) {
+      // Entering the snap zone — fire haptic only on the first frame of entry
+      if (!isSnapped.current) {
+        isSnapped.current = true;
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      }
+      setThumbX(SLIDER_W / 2);
+      setFineRotation(0);
+      fineRotDeg.value = 0;
+    } else {
+      isSnapped.current = false;
+      setThumbX(clamped);
+      setFineRotation(deg);
+      fineRotDeg.value = deg;
+    }
   };
 
   const sliderResponder = {
