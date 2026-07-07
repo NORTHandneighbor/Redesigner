@@ -37,6 +37,9 @@ const CROP_H = Math.round(CROP_W * (3 / 4));
 // How far from the screen centre the crop frame sits (vertically slightly above centre)
 const FRAME_CENTER_Y_OFFSET = -30;
 
+// Fine-rotation slider track width
+const SLIDER_W = SCREEN_W - 96;
+
 // ─── types ────────────────────────────────────────────────────────────────────
 interface CropModalProps {
   visible: boolean;
@@ -55,6 +58,9 @@ export function CropModal({ visible, imageUri, onConfirm, onCancel }: CropModalP
   // Rotation in 90° increments (applied via manipulator, not CSS)
   const [rotation, setRotation] = useState(0); // 0 | 90 | 180 | 270
 
+  // Fine rotation from slider: -45° to +45°
+  const [fineRotation, setFineRotation] = useState(0);
+
   // Processing state while manipulator runs
   const [processing, setProcessing] = useState(false);
 
@@ -62,23 +68,30 @@ export function CropModal({ visible, imageUri, onConfirm, onCancel }: CropModalP
   const translateX = useSharedValue(0);
   const translateY = useSharedValue(0);
   const scale = useSharedValue(1);
-  const rotDeg = useSharedValue(0); // drives the live rotation preview
+  const rotDeg = useSharedValue(0); // drives the 90° live rotation preview
+  const fineRotDeg = useSharedValue(0); // drives the fine rotation preview
   const savedTranslateX = useSharedValue(0);
   const savedTranslateY = useSharedValue(0);
   const savedScale = useSharedValue(1);
   const pinchFocalX = useSharedValue(0);
   const pinchFocalY = useSharedValue(0);
 
+  // Slider thumb position (0..SLIDER_W), starts in the centre
+  const [thumbX, setThumbX] = useState(SLIDER_W / 2);
+
   // ── reset state whenever the modal opens ──────────────────────────────────
   useEffect(() => {
     if (visible && imageUri) {
       setRotation(0);
+      setFineRotation(0);
       setProcessing(false);
       setNaturalSize(null);
+      setThumbX(SLIDER_W / 2);
       translateX.value = 0;
       translateY.value = 0;
       scale.value = 1;
       rotDeg.value = 0;
+      fineRotDeg.value = 0;
       savedTranslateX.value = 0;
       savedTranslateY.value = 0;
       savedScale.value = 1;
@@ -150,20 +163,20 @@ export function CropModal({ visible, imageUri, onConfirm, onCancel }: CropModalP
   const composed = Gesture.Simultaneous(panGesture, pinchGesture);
 
   // Single transform array: translate (outermost) → scale → rotate (innermost).
-  // Order matters: rotation is applied first, then scale, then screen-space translation.
-  // Keeping everything in one array avoids RN overwriting an earlier `transform` prop.
+  // Fine rotation is added to the 90° step so both are previewed together.
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [
       { translateX: translateX.value },
       { translateY: translateY.value },
       { scale: scale.value },
-      { rotate: `${rotDeg.value}deg` },
+      { rotate: `${rotDeg.value + fineRotDeg.value}deg` },
     ],
   }));
 
   // ── rotation handlers ─────────────────────────────────────────────────────
   // Re-fit the image to the new orientation each time the user rotates, keeping
   // scale.value consistent with the "screen pixels per image pixel" model.
+  // Fine rotation is reset on each 90° step to avoid compound confusion.
   const refit = (newRot: number) => {
     if (!naturalSize) return;
     const base = initialScale(naturalSize.w, naturalSize.h, newRot);
@@ -178,14 +191,20 @@ export function CropModal({ visible, imageUri, onConfirm, onCancel }: CropModalP
   const rotateLeft = () => {
     const next = (rotDeg.value + 270) % 360;
     rotDeg.value = next;
+    fineRotDeg.value = 0;
     setRotation(next);
+    setFineRotation(0);
+    setThumbX(SLIDER_W / 2);
     refit(next);
   };
 
   const rotateRight = () => {
     const next = (rotDeg.value + 90) % 360;
     rotDeg.value = next;
+    fineRotDeg.value = 0;
     setRotation(next);
+    setFineRotation(0);
+    setThumbX(SLIDER_W / 2);
     refit(next);
   };
 
@@ -202,6 +221,35 @@ export function CropModal({ visible, imageUri, onConfirm, onCancel }: CropModalP
     savedTranslateY.value = 0;
   };
 
+  // ── fine-rotation slider ───────────────────────────────────────────────────
+  // Maps thumbX (0..SLIDER_W) → degrees (-45..+45).
+  const xToDeg = (x: number): number => {
+    const clamped = Math.max(0, Math.min(SLIDER_W, x));
+    return Math.round((clamped / SLIDER_W) * 90 - 45);
+  };
+
+  const applySliderX = (x: number) => {
+    const clamped = Math.max(0, Math.min(SLIDER_W, x));
+    const deg = xToDeg(clamped);
+    setThumbX(clamped);
+    setFineRotation(deg);
+    fineRotDeg.value = deg;
+  };
+
+  const sliderResponder = {
+    onStartShouldSetResponder: () => true,
+    onMoveShouldSetResponder: () => true,
+    onResponderGrant: (e: any) => {
+      applySliderX(e.nativeEvent.locationX);
+    },
+    onResponderMove: (e: any) => {
+      applySliderX(e.nativeEvent.locationX);
+    },
+  };
+
+  const fineLabel =
+    fineRotation === 0 ? '0°' : fineRotation > 0 ? `+${fineRotation}°` : `${fineRotation}°`;
+
   // ── apply the crop via expo-image-manipulator ─────────────────────────────
   const handleDone = async () => {
     if (!imageUri || !naturalSize) return;
@@ -209,39 +257,55 @@ export function CropModal({ visible, imageUri, onConfirm, onCancel }: CropModalP
     try {
       const nat = naturalSize;
       const rot = rotation;
+      const fine = fineRotation;
 
-      // Step 1: apply rotation (manipulator rotates CW in degrees)
+      // Step 1: apply total rotation (90° step + fine adjustment).
+      // The manipulator rotates CW in degrees.
       let actions: ImageManipulator.Action[] = [];
-      if (rot !== 0) {
-        actions.push({ rotate: rot });
+      const totalRot = rot + fine;
+      if (totalRot !== 0) {
+        actions.push({ rotate: totalRot });
       }
 
-      // After rotation the displayed natural dimensions change
-      const dispNatW = rot % 180 === 0 ? nat.w : nat.h;
-      const dispNatH = rot % 180 === 0 ? nat.h : nat.w;
+      // Step 2: compute the bounding-box dimensions of the rotated image.
+      //
+      // When the manipulator rotates by `totalRot` degrees the output image
+      // is a bounding-box–sized canvas:
+      //   outputW = |natW·cos θ| + |natH·sin θ|
+      //   outputH = |natW·sin θ| + |natH·cos θ|
+      //
+      // The CSS preview transform applies the same rotation, so both the
+      // on-screen image and the manipulator output share the same centre.
+      // The rotation therefore cancels in the inverse mapping — only the
+      // scale and translate remain, making the crop math angle-independent:
+      //
+      //   cropOrigin = (frameTL_screen − imgCentre_screen) / scale + (outputW/2, outputH/2)
+      //   cropSize   = frameSize / scale
+      //
+      // This holds exactly for any angle, including 90°/180°/270° multiples.
+      const θ = (totalRot * Math.PI) / 180;
+      const cosθ = Math.abs(Math.cos(θ));
+      const sinθ = Math.abs(Math.sin(θ));
+      const outputW = nat.w * cosθ + nat.h * sinθ;
+      const outputH = nat.w * sinθ + nat.h * cosθ;
 
-      // Step 2: calculate crop in image-pixel space.
-      // scale.value IS the total screen-pixels-per-image-pixel ratio because the
-      // image renders at natural pixel dimensions and scale started at initialScale.
+      // Step 3: map the crop frame from screen space to rotated-image space.
       const totalScale = scale.value;
 
-      // Image display centre in screen space (crop frame is centred on screen with offset)
       const imgCentreScreenX = SCREEN_W / 2 + translateX.value;
       const imgCentreScreenY = SCREEN_H / 2 + FRAME_CENTER_Y_OFFSET + translateY.value;
 
-      // Crop frame edges in screen space
       const frameLeft = SCREEN_W / 2 - CROP_W / 2;
-      const frameTop = SCREEN_H / 2 + FRAME_CENTER_Y_OFFSET - CROP_H / 2;
+      const frameTop  = SCREEN_H / 2 + FRAME_CENTER_Y_OFFSET - CROP_H / 2;
 
-      // Crop frame top-left in image coordinates
-      const originX = (frameLeft - imgCentreScreenX) / totalScale + dispNatW / 2;
-      const originY = (frameTop - imgCentreScreenY) / totalScale + dispNatH / 2;
+      const originX = (frameLeft - imgCentreScreenX) / totalScale + outputW / 2;
+      const originY = (frameTop  - imgCentreScreenY) / totalScale + outputH / 2;
 
       // Clamp to image bounds
-      const clampedOriginX = Math.max(0, Math.min(dispNatW - 1, originX));
-      const clampedOriginY = Math.max(0, Math.min(dispNatH - 1, originY));
-      const cropWidth = Math.max(1, Math.min(dispNatW - clampedOriginX, CROP_W / totalScale));
-      const cropHeight = Math.max(1, Math.min(dispNatH - clampedOriginY, CROP_H / totalScale));
+      const clampedOriginX = Math.max(0, Math.min(outputW - 1, originX));
+      const clampedOriginY = Math.max(0, Math.min(outputH - 1, originY));
+      const cropWidth  = Math.max(1, Math.min(outputW - clampedOriginX, CROP_W / totalScale));
+      const cropHeight = Math.max(1, Math.min(outputH - clampedOriginY, CROP_H / totalScale));
 
       actions.push({
         crop: {
@@ -360,6 +424,23 @@ export function CropModal({ visible, imageUri, onConfirm, onCancel }: CropModalP
               <Text style={[ss.doneText, { color: '#fff' }]}>Done</Text>
             )}
           </Pressable>
+        </View>
+
+        {/* ── fine-rotation slider ── */}
+        <View style={ss.sliderSection}>
+          <Text style={ss.sliderLabel}>{fineLabel}</Text>
+          <View style={[ss.sliderTrack, { width: SLIDER_W }]} {...sliderResponder}>
+            {/* Left fill */}
+            <View style={[ss.sliderFill, { width: thumbX }]} />
+            {/* Centre tick */}
+            <View style={ss.sliderCentreTick} />
+            {/* Thumb */}
+            <View style={[ss.sliderThumb, { left: thumbX - 12 }]} />
+          </View>
+          <View style={[ss.sliderEndLabels, { width: SLIDER_W }]}>
+            <Text style={ss.sliderEndText}>-45°</Text>
+            <Text style={ss.sliderEndText}>+45°</Text>
+          </View>
         </View>
 
         {/* ── toolbar ── */}
@@ -482,6 +563,71 @@ const ss = StyleSheet.create({
     fontSize: 15,
     fontFamily: 'Inter_600SemiBold',
   },
+  // ── fine-rotation slider ──────────────────────────────────────────────────
+  sliderSection: {
+    position: 'absolute',
+    bottom: Platform.OS === 'ios' ? 140 : 120,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    gap: 6,
+  },
+  sliderLabel: {
+    color: '#fff',
+    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold',
+    letterSpacing: 0.3,
+    minWidth: 42,
+    textAlign: 'center',
+  },
+  sliderTrack: {
+    height: 28,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    borderRadius: 14,
+    overflow: 'visible',
+    position: 'relative',
+    justifyContent: 'center',
+  },
+  sliderFill: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(255,255,255,0.25)',
+    borderRadius: 14,
+  },
+  sliderCentreTick: {
+    position: 'absolute',
+    left: '50%',
+    top: 6,
+    bottom: 6,
+    width: 1.5,
+    backgroundColor: 'rgba(255,255,255,0.5)',
+    marginLeft: -0.75,
+  },
+  sliderThumb: {
+    position: 'absolute',
+    top: 2,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#fff',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.35,
+    shadowRadius: 3,
+    elevation: 4,
+  },
+  sliderEndLabels: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  sliderEndText: {
+    color: 'rgba(255,255,255,0.4)',
+    fontSize: 10,
+    fontFamily: 'Inter_400Regular',
+  },
+  // ── toolbar ───────────────────────────────────────────────────────────────
   toolbar: {
     position: 'absolute',
     bottom: Platform.OS === 'ios' ? 60 : 40,
