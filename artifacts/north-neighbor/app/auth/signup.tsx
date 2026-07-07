@@ -45,9 +45,11 @@ export default function SignUpScreen() {
       onError: (err: any) => {
         console.error('Sign-up error:', err);
         // ApiError exposes the parsed response body on .data
+        // Fall back to a string representation so we can debug unknown errors
         const msg =
           err?.data?.error ??
-          err?.message ??
+          (err?.message || null) ??
+          (err != null ? String(err) : null) ??
           'Could not create account. Please try again.';
         setFormError(msg);
       },

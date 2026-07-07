@@ -5,6 +5,7 @@ import React, {
   useEffect,
   useState,
 } from 'react';
+import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { setAuthTokenGetter, setBaseUrl } from '@workspace/api-client-react';
 import { getMe, logOut as apiLogOut } from '@workspace/api-client-react';
@@ -31,20 +32,31 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 const TOKEN_KEY = '@nn_auth_token_v1';
 
-// Configure the API base URL for the mobile client.
-// EXPO_PUBLIC_API_URL is injected explicitly by the dev script so it gets
-// bundled into the Expo client (bare env vars like REPLIT_DEV_DOMAIN are
-// server-side only and never reach the device).
-// Guard against an empty REPLIT_DEV_DOMAIN producing 'https:///api'.
-// Base URL is the bare origin — generated client paths already include /api.
-// Guard against empty REPLIT_DEV_DOMAIN producing 'https:///' in the bundle.
-const _rawApiUrl = process.env.EXPO_PUBLIC_API_URL;
-const API_BASE =
-  (_rawApiUrl && !_rawApiUrl.includes(':///') ? _rawApiUrl : null) ||
-  (process.env.EXPO_PUBLIC_DOMAIN
-    ? 'https://' + process.env.EXPO_PUBLIC_DOMAIN
-    : 'http://localhost:8080');
+// Configure the API base URL.
+//
+// The Replit proxy routes /api/* to the API server on BOTH the main dev domain
+// (*.kirk.replit.dev) and the Expo web domain (*.expo.kirk.replit.dev).
+//
+// On web we deliberately set NO base URL so the generated client uses
+// relative paths (/api/auth/signup → same origin). This avoids any
+// cross-origin complexity in the browser.
+//
+// On native (iOS/Android) we must use an absolute URL because relative
+// paths don't work in React Native's fetch. We prefer the Expo dev domain
+// (EXPO_PUBLIC_DOMAIN) since it also routes to the API server; the main
+// dev domain (EXPO_PUBLIC_API_URL) works equally well.
+let API_BASE: string | null = null;
+if (Platform.OS !== 'web') {
+  const _rawApiUrl = process.env.EXPO_PUBLIC_API_URL;
+  API_BASE =
+    (_rawApiUrl && !_rawApiUrl.includes(':///') ? _rawApiUrl : null) ||
+    (process.env.EXPO_PUBLIC_DOMAIN
+      ? 'https://' + process.env.EXPO_PUBLIC_DOMAIN
+      : 'http://localhost:8080');
+}
 setBaseUrl(API_BASE);
+// eslint-disable-next-line no-console
+console.log('[NN] API_BASE resolved to:', API_BASE, '| platform:', Platform.OS);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
