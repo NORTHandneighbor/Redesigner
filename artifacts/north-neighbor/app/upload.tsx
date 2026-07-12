@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  ActionSheetIOS,
   ActivityIndicator,
   Alert,
   Image,
@@ -48,8 +49,11 @@ export default function UploadScreen() {
 
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
-      const cameraStatus = await ImagePicker.requestCameraPermissionsAsync();
-      if (cameraStatus.status !== 'granted') return;
+      Alert.alert(
+        'Photo Library Access Needed',
+        'Please allow access to your photo library in Settings to choose a photo.',
+      );
+      return;
     }
 
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -68,10 +72,41 @@ export default function UploadScreen() {
       return;
     }
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
-    if (status !== 'granted') return;
+    if (status !== 'granted') {
+      Alert.alert(
+        'Camera Access Needed',
+        'Please allow camera access in Settings to take a photo.',
+      );
+      return;
+    }
     const result = await ImagePicker.launchCameraAsync({ quality: 1 });
     if (!result.canceled && result.assets[0]) {
       setPendingCropUri(result.assets[0].uri);
+    }
+  };
+
+  const showSourceSheet = () => {
+    if (Platform.OS === 'web') {
+      pickImage();
+      return;
+    }
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions(
+        {
+          options: ['Cancel', 'Take Photo', 'Choose from Library'],
+          cancelButtonIndex: 0,
+        },
+        (buttonIndex) => {
+          if (buttonIndex === 1) openCamera();
+          else if (buttonIndex === 2) pickImage();
+        },
+      );
+    } else {
+      Alert.alert('Add a Photo', undefined, [
+        { text: 'Take Photo', onPress: openCamera },
+        { text: 'Choose from Library', onPress: pickImage },
+        { text: 'Cancel', style: 'cancel' },
+      ]);
     }
   };
 
@@ -154,7 +189,7 @@ export default function UploadScreen() {
 
         {/* Image area */}
         <Pressable
-          onPress={pickImage}
+          onPress={showSourceSheet}
           disabled={isUploading}
           style={({ pressed }) => [
             ss.imageArea,
