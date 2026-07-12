@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   ActionSheetIOS,
   ActivityIndicator,
@@ -14,12 +14,16 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
 import { useAppContext } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
 import { requestUploadUrl, createHomeImage } from '@workspace/api-client-react';
 import { CropModal } from '@/components/CropModal';
+
+const PHOTO_SOURCE_KEY = '@north_neighbor/last_photo_source';
+type PhotoSource = 'library' | 'camera';
 
 export default function UploadScreen() {
   const colors = useColors();
@@ -29,8 +33,20 @@ export default function UploadScreen() {
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [pendingCropUri, setPendingCropUri] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [lastSource, setLastSource] = useState<PhotoSource | null>(null);
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
   const bottomPad = Platform.OS === 'web' ? 34 : insets.bottom;
+
+  useEffect(() => {
+    AsyncStorage.getItem(PHOTO_SOURCE_KEY).then(val => {
+      if (val === 'library' || val === 'camera') setLastSource(val);
+    });
+  }, []);
+
+  const saveSource = (source: PhotoSource) => {
+    setLastSource(source);
+    AsyncStorage.setItem(PHOTO_SOURCE_KEY, source);
+  };
 
   const pickImage = async () => {
     if (Platform.OS === 'web') {
@@ -62,6 +78,7 @@ export default function UploadScreen() {
     });
 
     if (!result.canceled && result.assets[0]) {
+      saveSource('library');
       setPendingCropUri(result.assets[0].uri);
     }
   };
@@ -81,6 +98,7 @@ export default function UploadScreen() {
     }
     const result = await ImagePicker.launchCameraAsync({ quality: 1 });
     if (!result.canceled && result.assets[0]) {
+      saveSource('camera');
       setPendingCropUri(result.assets[0].uri);
     }
   };
@@ -90,6 +108,16 @@ export default function UploadScreen() {
       pickImage();
       return;
     }
+    // If the user has a remembered preference, go straight to it
+    if (lastSource === 'camera') {
+      openCamera();
+      return;
+    }
+    if (lastSource === 'library') {
+      pickImage();
+      return;
+    }
+    // No preference stored — show the picker sheet
     if (Platform.OS === 'ios') {
       ActionSheetIOS.showActionSheetWithOptions(
         {
@@ -223,15 +251,26 @@ export default function UploadScreen() {
             style={({ pressed }) => [
               ss.sourceBtn,
               {
-                backgroundColor: colors.card,
-                borderColor: colors.border,
+                backgroundColor: lastSource === 'library' ? colors.primary + '18' : colors.card,
+                borderColor: lastSource === 'library' ? colors.primary : colors.border,
                 borderRadius: colors.radius,
                 opacity: pressed ? 0.75 : 1,
               },
             ]}
           >
-            <Ionicons name="images-outline" size={20} color={colors.foreground} />
-            <Text style={[ss.sourceBtnText, { color: colors.foreground }]}>Photo Library</Text>
+            <Ionicons
+              name="images-outline"
+              size={20}
+              color={lastSource === 'library' ? colors.primary : colors.foreground}
+            />
+            <Text
+              style={[
+                ss.sourceBtnText,
+                { color: lastSource === 'library' ? colors.primary : colors.foreground },
+              ]}
+            >
+              Photo Library
+            </Text>
           </Pressable>
           <Pressable
             onPress={openCamera}
@@ -239,15 +278,26 @@ export default function UploadScreen() {
             style={({ pressed }) => [
               ss.sourceBtn,
               {
-                backgroundColor: colors.card,
-                borderColor: colors.border,
+                backgroundColor: lastSource === 'camera' ? colors.primary + '18' : colors.card,
+                borderColor: lastSource === 'camera' ? colors.primary : colors.border,
                 borderRadius: colors.radius,
                 opacity: pressed ? 0.75 : 1,
               },
             ]}
           >
-            <Ionicons name="camera-outline" size={20} color={colors.foreground} />
-            <Text style={[ss.sourceBtnText, { color: colors.foreground }]}>Camera</Text>
+            <Ionicons
+              name="camera-outline"
+              size={20}
+              color={lastSource === 'camera' ? colors.primary : colors.foreground}
+            />
+            <Text
+              style={[
+                ss.sourceBtnText,
+                { color: lastSource === 'camera' ? colors.primary : colors.foreground },
+              ]}
+            >
+              Camera
+            </Text>
           </Pressable>
         </View>
 
