@@ -43,9 +43,16 @@ function createTransporter() {
   }
 
   // Development fallback: log to console
-  return nodemailer.createTransport({
-    jsonTransport: true,
-  });
+  return nodemailer.createTransport({ jsonTransport: true });
+}
+
+function isDevTransport(transporter: ReturnType<typeof createTransporter>): boolean {
+  // nodemailer wraps jsonTransport inside a base transport layer
+  const t = transporter as any;
+  return (
+    t.transporter?.name === "JSONTransport" ||
+    t.options?.jsonTransport === true
+  );
 }
 
 function getAppBaseUrl(): string {
@@ -59,6 +66,53 @@ function getAppBaseUrl(): string {
 }
 
 const FROM_ADDRESS = process.env.SMTP_FROM ?? "North + Neighbor <noreply@northneighbor.app>";
+
+// ── Shared HTML wrapper ───────────────────────────────────────────────────────
+// Uses a centered table so body styles aren't stripped by Gmail / Outlook.
+
+function emailHtml(title: string, bodyContent: string): string {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <title>${title}</title>
+</head>
+<body style="margin:0;padding:0;background:#f5f5f2;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f2;padding:32px 0;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="520" cellpadding="0" cellspacing="0"
+               style="max-width:520px;width:100%;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.06);">
+          <!-- Header bar -->
+          <tr>
+            <td style="background:#1a1a1a;padding:20px 32px;">
+              <span style="color:#ffffff;font-size:16px;font-weight:600;letter-spacing:.02em;">North + Neighbor</span>
+            </td>
+          </tr>
+          <!-- Body -->
+          <tr>
+            <td style="padding:32px;">
+              ${bodyContent}
+            </td>
+          </tr>
+          <!-- Footer -->
+          <tr>
+            <td style="padding:20px 32px;background:#f9f9f7;border-top:1px solid #ebebeb;">
+              <p style="margin:0;color:#aaa;font-size:12px;line-height:1.5;">
+                You received this email because you have an account with North + Neighbor.<br>
+                If you have questions, reply to this email and we'll be happy to help.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
 
 // ── Send functions ────────────────────────────────────────────────────────────
 
@@ -80,7 +134,7 @@ export async function sendEmailVerification(opts: {
       "",
       "You requested to change your email address on North + Neighbor.",
       "",
-      `Please confirm your new address by clicking the link below (valid for 24 hours):`,
+      "Please confirm your new address by clicking the link below (valid for 24 hours):",
       "",
       confirmUrl,
       "",
@@ -88,25 +142,30 @@ export async function sendEmailVerification(opts: {
       "",
       "— The North + Neighbor team",
     ].join("\n"),
-    html: `
-<!DOCTYPE html>
-<html>
-<body style="font-family: sans-serif; color: #1a1a1a; max-width: 520px; margin: 0 auto; padding: 32px 16px;">
-  <h2 style="margin-bottom: 8px;">Confirm your new email</h2>
-  <p style="color: #555;">You requested to change your email address on <strong>North + Neighbor</strong>.</p>
-  <p style="margin: 24px 0;">
-    <a href="${confirmUrl}"
-       style="background:#1a1a1a;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-block;">
-      Confirm new email
-    </a>
-  </p>
-  <p style="color:#888;font-size:13px;">This link expires in 24 hours. If you didn't request this change, you can safely ignore this email.</p>
-</body>
-</html>`,
+    html: emailHtml("Confirm your new email — North + Neighbor", `
+      <h2 style="margin:0 0 12px;font-size:20px;font-weight:600;color:#1a1a1a;">Confirm your new email</h2>
+      <p style="margin:0 0 16px;color:#555;line-height:1.6;">
+        You requested to change your email address on <strong>North + Neighbor</strong>.
+        Click the button below to confirm your new address.
+      </p>
+      <table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0;">
+        <tr>
+          <td style="border-radius:8px;background:#1a1a1a;">
+            <a href="${confirmUrl}"
+               style="display:inline-block;padding:12px 24px;color:#ffffff;font-size:15px;font-weight:600;text-decoration:none;border-radius:8px;">
+              Confirm new email
+            </a>
+          </td>
+        </tr>
+      </table>
+      <p style="margin:0;color:#888;font-size:13px;line-height:1.5;">
+        This link expires in 24 hours. If you didn't request this change, you can safely ignore this email —
+        your current address will remain active.
+      </p>
+    `),
   });
 
-  // In dev (jsonTransport), log the confirmation URL so developers can test
-  if ((transporter as any).transporter?.name === "JSONTransport") {
+  if (isDevTransport(transporter)) {
     console.log("[email] Email verification link (dev):", confirmUrl);
     console.log("[email] Mail JSON:", (info as any).message);
   }
@@ -133,21 +192,22 @@ export async function sendEmailChangeNotification(opts: {
       "",
       "— The North + Neighbor team",
     ].join("\n"),
-    html: `
-<!DOCTYPE html>
-<html>
-<body style="font-family: sans-serif; color: #1a1a1a; max-width: 520px; margin: 0 auto; padding: 32px 16px;">
-  <h2 style="margin-bottom: 8px;">Your email address was changed</h2>
-  <p style="color: #555;">The email address on your <strong>North + Neighbor</strong> account was updated to:</p>
-  <p style="font-weight:600;">${opts.newEmail}</p>
-  <p style="color:#555;">If you made this change, no action is needed.</p>
-  <p style="color:#888;font-size:13px;">If you didn't request this change, please contact support immediately.</p>
-</body>
-</html>`,
+    html: emailHtml("Your email address was changed — North + Neighbor", `
+      <h2 style="margin:0 0 12px;font-size:20px;font-weight:600;color:#1a1a1a;">Your email address was changed</h2>
+      <p style="margin:0 0 16px;color:#555;line-height:1.6;">
+        The email address on your <strong>North + Neighbor</strong> account was updated to:
+      </p>
+      <p style="margin:0 0 16px;font-weight:600;font-size:16px;color:#1a1a1a;">${opts.newEmail}</p>
+      <p style="margin:0 0 12px;color:#555;line-height:1.6;">If you made this change, no action is needed.</p>
+      <p style="margin:0;color:#888;font-size:13px;line-height:1.5;">
+        If you didn't request this change, please contact support immediately by replying to this email.
+      </p>
+    `),
   });
 
-  if ((transporter as any).transporter?.name === "JSONTransport") {
+  if (isDevTransport(transporter)) {
     console.log("[email] Change notification (dev):", JSON.stringify({ to: opts.oldEmail, newEmail: opts.newEmail }));
+    console.log("[email] Mail JSON:", (info as any).message);
   }
 }
 
@@ -156,34 +216,46 @@ export async function sendSignupConfirmation(opts: {
   displayName: string;
 }): Promise<void> {
   const transporter = createTransporter();
+
+  // Escape display name to prevent HTML injection in the email body
+  const safeName = opts.displayName
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
   const info = await transporter.sendMail({
     from: FROM_ADDRESS,
     to: opts.toEmail,
     subject: "Welcome to North + Neighbor!",
+    // Plain-text version (always include for spam filter compliance)
     text: [
       `Hi ${opts.displayName},`,
       "",
-      "Welcome to North + Neighbor! Your account has been created and you're all set.",
+      "Welcome to North + Neighbor!",
       "",
-      "Open the app to start exploring design ideas for your home.",
+      "Your account is ready. Open the app to start exploring design ideas for your home.",
       "",
       "We're excited to have you.",
       "",
       "— The North + Neighbor team",
     ].join("\n"),
-    html: `
-<!DOCTYPE html>
-<html>
-<body style="font-family: sans-serif; color: #1a1a1a; max-width: 520px; margin: 0 auto; padding: 32px 16px;">
-  <h2 style="margin-bottom: 8px;">Welcome to North + Neighbor</h2>
-  <p style="color: #555;">Hi <strong>${opts.displayName}</strong>, your account has been created and you're all set.</p>
-  <p style="color: #555;">Open the app to start exploring design ideas for your home — we're excited to have you.</p>
-  <p style="color:#888;font-size:13px;margin-top:32px;">— The North + Neighbor team</p>
-</body>
-</html>`,
+    html: emailHtml("Welcome to North + Neighbor!", `
+      <h2 style="margin:0 0 12px;font-size:20px;font-weight:600;color:#1a1a1a;">Welcome to North + Neighbor 👋</h2>
+      <p style="margin:0 0 16px;color:#555;line-height:1.6;">
+        Hi <strong>${safeName}</strong>,<br>
+        your account is ready and you're all set.
+      </p>
+      <p style="margin:0 0 24px;color:#555;line-height:1.6;">
+        Open the app to start exploring design ideas for your home. We can't wait to see what you create.
+      </p>
+      <p style="margin:0;color:#888;font-size:13px;line-height:1.5;">
+        We're excited to have you on board.
+      </p>
+    `),
   });
 
-  if ((transporter as any).transporter?.name === "JSONTransport") {
+  if (isDevTransport(transporter)) {
     console.log("[email] Welcome email (dev):", JSON.stringify({ to: opts.toEmail, displayName: opts.displayName }));
     console.log("[email] Mail JSON:", (info as any).message);
   }
