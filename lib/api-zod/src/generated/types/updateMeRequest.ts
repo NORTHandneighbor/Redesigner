@@ -14,4 +14,6 @@ export interface UpdateMeRequest {
   displayName?: string;
   /** New email address for the account */
   email?: string;
+  /** Default photo source preference ('library', 'camera', or null to always ask) */
+  photoSourceDefault?: string | null;
 }

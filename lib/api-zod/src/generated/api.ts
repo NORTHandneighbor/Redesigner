@@ -81,6 +81,7 @@ export const GetMeResponse = zod.object({
   "displayName": zod.string(),
   "profilePhotoKey": zod.string().nullish().describe('Storage key for the user\'s profile photo, or null if not set'),
   "pendingEmail": zod.string().nullish().describe('New email address awaiting verification, or null if no change is pending'),
+  "photoSourceDefault": zod.string().nullish().describe('Default photo source preference synced across devices'),
   "createdAt": zod.coerce.date()
 })
 
@@ -94,7 +95,8 @@ export const updateMeBodyDisplayNameMax = 80;
 
 export const UpdateMeBody = zod.object({
   "displayName": zod.string().min(1).max(updateMeBodyDisplayNameMax).optional(),
-  "email": zod.string().email().optional().describe('New email address for the account')
+  "email": zod.string().email().optional().describe('New email address for the account'),
+  "photoSourceDefault": zod.string().nullable().optional().describe('Default photo source preference (library, camera, or null to always ask)')
 })
 
 export const UpdateMeResponse = zod.object({
@@ -103,6 +105,7 @@ export const UpdateMeResponse = zod.object({
   "displayName": zod.string(),
   "profilePhotoKey": zod.string().nullish().describe('Storage key for the user\'s profile photo, or null if not set'),
   "pendingEmail": zod.string().nullish().describe('New email address awaiting verification, or null if no change is pending'),
+  "photoSourceDefault": zod.string().nullish().describe('Default photo source preference synced across devices'),
   "createdAt": zod.coerce.date()
 })
 

@@ -16,6 +16,7 @@ export interface AuthUser {
   displayName: string;
   profilePhotoKey?: string | null;
   pendingEmail?: string | null;
+  photoSourceDefault?: string | null;
   createdAt: string;
 }
 
@@ -88,8 +89,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             displayName: profile.displayName,
             profilePhotoKey: profile.profilePhotoKey ?? null,
             pendingEmail: profile.pendingEmail ?? null,
+            photoSourceDefault: profile.photoSourceDefault ?? null,
             createdAt: profile.createdAt as unknown as string,
           });
+          // Seed the local photo source preference from the server value so it
+          // follows the user across devices.  We only overwrite when the server
+          // has an explicit value; if null/absent we leave the local value alone
+          // so an existing device-specific choice is not erased.
+          const serverSource = profile.photoSourceDefault;
+          if (serverSource === 'library' || serverSource === 'camera') {
+            await AsyncStorage.setItem('@north_neighbor/last_photo_source', serverSource);
+          } else if (serverSource === null) {
+            await AsyncStorage.removeItem('@north_neighbor/last_photo_source');
+          }
         }
       } catch {
         // Token invalid or expired — clear it

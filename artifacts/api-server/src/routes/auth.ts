@@ -117,9 +117,9 @@ router.patch("/auth/me", requireAuth, async (req, res) => {
     res.status(400).json({ error: "Validation error" });
     return;
   }
-  const { displayName, email } = parsed.data;
+  const { displayName, email, photoSourceDefault } = parsed.data;
 
-  if (!displayName && !email) {
+  if (!displayName && !email && photoSourceDefault === undefined) {
     res.status(400).json({ error: "Nothing to update" });
     return;
   }
@@ -175,13 +175,19 @@ router.patch("/auth/me", requireAuth, async (req, res) => {
     }
   }
 
-  // Handle displayName change (applied immediately).
-  // Only issue the update when there is something to set — Drizzle throws on an
-  // empty .set({}), which would happen for an email-only request.
-  if (displayName) {
+  // Build a set of fields to update immediately (displayName, photoSourceDefault).
+  // Email changes are handled separately above (stored as pendingEmail).
+  const immediateUpdates: Partial<typeof usersTable.$inferInsert> = {};
+  if (displayName) immediateUpdates.displayName = displayName;
+  if (photoSourceDefault !== undefined) {
+    // null means "always ask" — store null; a string value stores the preference.
+    immediateUpdates.photoSourceDefault = photoSourceDefault;
+  }
+
+  if (Object.keys(immediateUpdates).length > 0) {
     const [updated] = await db
       .update(usersTable)
-      .set({ displayName })
+      .set(immediateUpdates)
       .where(eq(usersTable.id, req.user!.sub))
       .returning({
         id: usersTable.id,
@@ -189,6 +195,7 @@ router.patch("/auth/me", requireAuth, async (req, res) => {
         displayName: usersTable.displayName,
         profilePhotoKey: usersTable.profilePhotoKey,
         pendingEmail: usersTable.pendingEmail,
+        photoSourceDefault: usersTable.photoSourceDefault,
         createdAt: usersTable.createdAt,
       });
 
@@ -209,6 +216,7 @@ router.patch("/auth/me", requireAuth, async (req, res) => {
       displayName: usersTable.displayName,
       profilePhotoKey: usersTable.profilePhotoKey,
       pendingEmail: usersTable.pendingEmail,
+      photoSourceDefault: usersTable.photoSourceDefault,
       createdAt: usersTable.createdAt,
     })
     .from(usersTable)
@@ -359,6 +367,7 @@ router.get("/auth/me", requireAuth, async (req, res) => {
       displayName: usersTable.displayName,
       profilePhotoKey: usersTable.profilePhotoKey,
       pendingEmail: usersTable.pendingEmail,
+      photoSourceDefault: usersTable.photoSourceDefault,
       createdAt: usersTable.createdAt,
     })
     .from(usersTable)

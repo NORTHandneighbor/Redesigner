@@ -9,6 +9,7 @@ export const usersTable = pgTable("users", {
   passwordHash: text("password_hash").notNull(),
   profilePhotoKey: text("profile_photo_key"),
   pendingEmail: text("pending_email"),
+  photoSourceDefault: text("photo_source_default"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

@@ -155,6 +155,14 @@ export default function ProfileScreen() {
         AsyncStorage.removeItem(PHOTO_SOURCE_KEY);
       }
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      // Sync to server in the background so the preference follows the user
+      // across devices. Fire-and-forget — a transient failure is acceptable
+      // since the local AsyncStorage value is the source of truth at runtime.
+      if (user) {
+        updateMeApi({ data: { photoSourceDefault: next } }).catch(err => {
+          console.warn('[profile] Failed to sync photo source pref to server:', err);
+        });
+      }
     };
     if (Platform.OS === 'ios') {
       ActionSheetIOS.showActionSheetWithOptions(
