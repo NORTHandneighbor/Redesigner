@@ -7,6 +7,7 @@ import {
   sendEmailVerification,
   sendEmailChangeNotification,
   sendSignupConfirmation,
+  sendEmailWithRetry,
   verifyEmailVerifyToken,
 } from "../lib/email.js";
 import { requireAuth } from "../middlewares/requireAuth.js";
@@ -56,12 +57,16 @@ router.post("/auth/signup", async (req, res) => {
   const token = signToken(user);
   res.status(201).json({ token, user });
 
-  // Fire welcome email after responding — failure must not affect signup
-  try {
-    await sendSignupConfirmation({ toEmail: user.email, displayName: user.displayName });
-  } catch (err) {
-    console.error("[email] Failed to send welcome email:", err);
-  }
+  // Fire welcome email after responding — failure must not affect signup.
+  // Retried up to 3× with exponential back-off; each failure is logged as a
+  // structured error so the team can identify and replay missed sends.
+  sendEmailWithRetry(
+    () => sendSignupConfirmation({ toEmail: user.email, displayName: user.displayName }),
+    { emailType: "welcome", toEmail: user.email, userId: user.id }
+  ).catch(() => {
+    // All retries exhausted — already logged inside sendEmailWithRetry.
+    // Do not rethrow; the response has already been sent.
+  });
 });
 
 // POST /auth/login
@@ -159,14 +164,13 @@ router.patch("/auth/me", requireAuth, async (req, res) => {
         .where(eq(usersTable.id, req.user!.sub));
 
       try {
-        await sendEmailVerification({
-          toEmail: normalised,
-          userId: currentUser.id,
-          newEmail: normalised,
-        });
+        await sendEmailWithRetry(
+          () => sendEmailVerification({ toEmail: normalised, userId: currentUser.id, newEmail: normalised }),
+          { emailType: "email-verification", toEmail: normalised, userId: currentUser.id }
+        );
       } catch (err) {
-        console.error("[auth] Failed to send verification email:", err);
-        // Don't fail the request — the pending state is stored; user can retry
+        // All retries exhausted — already logged inside sendEmailWithRetry.
+        // Don't fail the request — the pending state is stored; user can retry via resend.
       }
     }
   }
@@ -277,11 +281,16 @@ router.get("/auth/confirm-email", async (req, res) => {
     .set({ email: newEmail, pendingEmail: null })
     .where(eq(usersTable.id, user.id));
 
-  // Notify old address
+  // Notify old address — retry up to 3× so a transient SMTP hiccup doesn't
+  // silently drop the security notification.
   try {
-    await sendEmailChangeNotification({ oldEmail, newEmail });
+    await sendEmailWithRetry(
+      () => sendEmailChangeNotification({ oldEmail, newEmail }),
+      { emailType: "email-change-notification", toEmail: oldEmail, userId: user.id }
+    );
   } catch (err) {
-    console.error("[auth] Failed to send change notification:", err);
+    // All retries exhausted — already logged inside sendEmailWithRetry.
+    // Confirmation page is still shown; don't surface an error to the user.
   }
 
   res.send(htmlPage("Email confirmed!", "Your email address has been updated successfully. You can now log in with your new email.", true));

@@ -26,6 +26,70 @@ export function verifyEmailVerifyToken(token: string): EmailVerifyPayload {
   return decoded;
 }
 
+// ── Email alert / retry helpers ───────────────────────────────────────────────
+
+/**
+ * Context attached to every email-failure log so ops can identify and replay
+ * a failed send without digging through request traces.
+ */
+export interface EmailFailureContext {
+  emailType: "welcome" | "email-verification" | "email-change-notification";
+  toEmail: string;
+  /** The authenticated user id, when available */
+  userId?: string;
+  attempt: number;
+  error: unknown;
+}
+
+function logEmailFailure(ctx: EmailFailureContext): void {
+  console.error(
+    JSON.stringify({
+      level: "error",
+      source: "email",
+      emailType: ctx.emailType,
+      toEmail: ctx.toEmail,
+      ...(ctx.userId ? { userId: ctx.userId } : {}),
+      attempt: ctx.attempt,
+      message: `[email] ALERT: failed to send ${ctx.emailType} to ${ctx.toEmail} (attempt ${ctx.attempt})`,
+      error: ctx.error instanceof Error
+        ? { name: ctx.error.name, message: ctx.error.message }
+        : String(ctx.error),
+    })
+  );
+}
+
+/**
+ * Retry `fn` up to `maxAttempts` times using exponential back-off.
+ * Logs a structured error on every failure and re-throws after exhausting
+ * attempts so callers can decide whether to surface an error response.
+ */
+export async function sendEmailWithRetry(
+  fn: () => Promise<void>,
+  ctx: Omit<EmailFailureContext, "attempt" | "error">,
+  { maxAttempts = 3, baseDelayMs = 500 }: { maxAttempts?: number; baseDelayMs?: number } = {}
+): Promise<void> {
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      await fn();
+      return; // success — nothing more to do
+    } catch (err) {
+      logEmailFailure({ ...ctx, attempt, error: err });
+
+      if (attempt < maxAttempts) {
+        // Exponential back-off: 500 ms, 1 000 ms, 2 000 ms …
+        const delay = baseDelayMs * Math.pow(2, attempt - 1);
+        await new Promise<void>((resolve) => setTimeout(resolve, delay));
+      }
+    }
+  }
+
+  // All attempts exhausted — already logged above; re-throw so the caller
+  // can decide whether to surface a 500 or silently continue (fire-and-forget).
+  throw new Error(
+    `[email] All ${maxAttempts} attempts to send ${ctx.emailType} to ${ctx.toEmail} failed.`
+  );
+}
+
 // ── Transporter ───────────────────────────────────────────────────────────────
 
 function createTransporter() {
