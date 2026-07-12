@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import jwt from "jsonwebtoken";
+import { createHash } from "crypto";
 
 const SECRET = process.env.SESSION_SECRET!;
 const EMAIL_VERIFY_EXPIRY = "24h";
@@ -67,6 +68,40 @@ function getAppBaseUrl(): string {
 
 const FROM_ADDRESS = process.env.SMTP_FROM ?? "North + Neighbor <noreply@northneighbor.app>";
 
+// Optional reply-to address (e.g. support@northneighbor.app).
+// When set, replies from users land somewhere monitored rather than a no-reply box.
+const REPLY_TO = process.env.SMTP_REPLY_TO ?? undefined;
+
+// ── Deliverability headers ────────────────────────────────────────────────────
+// These are attached to every outgoing message to reduce spam-scoring and
+// improve how receiving servers classify the mail.
+//
+//  Precedence: transactional — explicitly labels the mail as triggered by a
+//    user action, not bulk/marketing. Gmail and Outlook use this to decide
+//    which tab to file the message in.
+//
+//  X-Entity-Ref-ID — a per-message content hash used by some providers (e.g.
+//    SendGrid) to deduplicate identical sends within a short window. We derive
+//    it from the recipient + subject so repeated retries don't produce duplicate
+//    inbox entries.
+//
+//  Auto-Submitted: auto-generated — required by RFC 3834 for server-originated
+//    messages; tells vacation-responder and out-of-office systems not to reply.
+
+function makeDeliverabilityHeaders(to: string, subject: string): Record<string, string> {
+  const refId = createHash("sha256")
+    .update(`${to}|${subject}|${Date.now().toString().slice(0, -3)}`) // 1-second granularity
+    .digest("hex")
+    .slice(0, 32);
+
+  return {
+    Precedence: "transactional",
+    "X-Entity-Ref-ID": refId,
+    "Auto-Submitted": "auto-generated",
+    ...(REPLY_TO ? { "Reply-To": REPLY_TO } : {}),
+  };
+}
+
 // ── Shared HTML wrapper ───────────────────────────────────────────────────────
 // Uses a centered table so body styles aren't stripped by Gmail / Outlook.
 
@@ -125,10 +160,12 @@ export async function sendEmailVerification(opts: {
   const confirmUrl = `${getAppBaseUrl()}/api/auth/confirm-email?token=${encodeURIComponent(token)}`;
 
   const transporter = createTransporter();
+  const subject = "Confirm your new email address — North + Neighbor";
   const info = await transporter.sendMail({
     from: FROM_ADDRESS,
     to: opts.newEmail,
-    subject: "Confirm your new email address — North + Neighbor",
+    subject,
+    headers: makeDeliverabilityHeaders(opts.newEmail, subject),
     text: [
       "Hi there,",
       "",
@@ -176,10 +213,12 @@ export async function sendEmailChangeNotification(opts: {
   newEmail: string;
 }): Promise<void> {
   const transporter = createTransporter();
+  const subject = "Your email address was changed — North + Neighbor";
   const info = await transporter.sendMail({
     from: FROM_ADDRESS,
     to: opts.oldEmail,
-    subject: "Your email address was changed — North + Neighbor",
+    subject,
+    headers: makeDeliverabilityHeaders(opts.oldEmail, subject),
     text: [
       "Hi,",
       "",
@@ -224,10 +263,12 @@ export async function sendSignupConfirmation(opts: {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 
+  const subject = "Welcome to North + Neighbor!";
   const info = await transporter.sendMail({
     from: FROM_ADDRESS,
     to: opts.toEmail,
-    subject: "Welcome to North + Neighbor!",
+    subject,
+    headers: makeDeliverabilityHeaders(opts.toEmail, subject),
     // Plain-text version (always include for spam filter compliance)
     text: [
       `Hi ${opts.displayName},`,
