@@ -6,6 +6,7 @@ import { signToken } from "../lib/auth.js";
 import {
   sendEmailVerification,
   sendEmailChangeNotification,
+  sendSignupConfirmation,
   verifyEmailVerifyToken,
 } from "../lib/email.js";
 import { requireAuth } from "../middlewares/requireAuth.js";
@@ -54,6 +55,13 @@ router.post("/auth/signup", async (req, res) => {
 
   const token = signToken(user);
   res.status(201).json({ token, user });
+
+  // Fire welcome email after responding — failure must not affect signup
+  try {
+    await sendSignupConfirmation({ toEmail: user.email, displayName: user.displayName });
+  } catch (err) {
+    console.error("[email] Failed to send welcome email:", err);
+  }
 });
 
 // POST /auth/login

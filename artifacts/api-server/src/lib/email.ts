@@ -150,3 +150,41 @@ export async function sendEmailChangeNotification(opts: {
     console.log("[email] Change notification (dev):", JSON.stringify({ to: opts.oldEmail, newEmail: opts.newEmail }));
   }
 }
+
+export async function sendSignupConfirmation(opts: {
+  toEmail: string;
+  displayName: string;
+}): Promise<void> {
+  const transporter = createTransporter();
+  const info = await transporter.sendMail({
+    from: FROM_ADDRESS,
+    to: opts.toEmail,
+    subject: "Welcome to North + Neighbor!",
+    text: [
+      `Hi ${opts.displayName},`,
+      "",
+      "Welcome to North + Neighbor! Your account has been created and you're all set.",
+      "",
+      "Open the app to start exploring design ideas for your home.",
+      "",
+      "We're excited to have you.",
+      "",
+      "— The North + Neighbor team",
+    ].join("\n"),
+    html: `
+<!DOCTYPE html>
+<html>
+<body style="font-family: sans-serif; color: #1a1a1a; max-width: 520px; margin: 0 auto; padding: 32px 16px;">
+  <h2 style="margin-bottom: 8px;">Welcome to North + Neighbor</h2>
+  <p style="color: #555;">Hi <strong>${opts.displayName}</strong>, your account has been created and you're all set.</p>
+  <p style="color: #555;">Open the app to start exploring design ideas for your home — we're excited to have you.</p>
+  <p style="color:#888;font-size:13px;margin-top:32px;">— The North + Neighbor team</p>
+</body>
+</html>`,
+  });
+
+  if ((transporter as any).transporter?.name === "JSONTransport") {
+    console.log("[email] Welcome email (dev):", JSON.stringify({ to: opts.toEmail, displayName: opts.displayName }));
+    console.log("[email] Mail JSON:", (info as any).message);
+  }
+}
