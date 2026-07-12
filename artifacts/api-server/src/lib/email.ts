@@ -59,20 +59,65 @@ function logEmailFailure(ctx: EmailFailureContext): void {
 }
 
 /**
+ * POST a notification to OPS_ALERT_WEBHOOK_URL (e.g. a Slack incoming webhook)
+ * when all email send attempts are exhausted.  The webhook URL is read at
+ * call-time so it can be rotated without a restart.  Failures are swallowed
+ * so a bad webhook never masks the original error.
+ */
+async function sendOpsAlert(
+  ctx: Omit<EmailFailureContext, "attempt">,
+  maxAttempts: number
+): Promise<void> {
+  const webhookUrl = process.env.OPS_ALERT_WEBHOOK_URL;
+  if (!webhookUrl) return;
+
+  const errorText =
+    ctx.error instanceof Error
+      ? `${ctx.error.name}: ${ctx.error.message}`
+      : String(ctx.error);
+
+  const payload = {
+    text: [
+      `🚨 *Email send failed after ${maxAttempts} attempts*`,
+      `• *Type:* ${ctx.emailType}`,
+      `• *To:* ${ctx.toEmail}`,
+      ...(ctx.userId ? [`• *User ID:* ${ctx.userId}`] : []),
+      `• *Error:* ${errorText}`,
+    ].join("\n"),
+  };
+
+  try {
+    await fetch(webhookUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  } catch (alertErr) {
+    // Never let a webhook failure propagate — the original error is what matters.
+    console.error("[email] Failed to send ops alert:", alertErr);
+  }
+}
+
+/**
  * Retry `fn` up to `maxAttempts` times using exponential back-off.
  * Logs a structured error on every failure and re-throws after exhausting
  * attempts so callers can decide whether to surface an error response.
+ * When all attempts are exhausted a notification is sent to OPS_ALERT_WEBHOOK_URL
+ * (if configured) so the team can manually replay the send.
  */
 export async function sendEmailWithRetry(
   fn: () => Promise<void>,
   ctx: Omit<EmailFailureContext, "attempt" | "error">,
   { maxAttempts = 3, baseDelayMs = 500 }: { maxAttempts?: number; baseDelayMs?: number } = {}
 ): Promise<void> {
+  let lastErr: unknown;
+
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
       await fn();
       return; // success — nothing more to do
     } catch (err) {
+      lastErr = err;
       logEmailFailure({ ...ctx, attempt, error: err });
 
       if (attempt < maxAttempts) {
@@ -83,8 +128,12 @@ export async function sendEmailWithRetry(
     }
   }
 
-  // All attempts exhausted — already logged above; re-throw so the caller
-  // can decide whether to surface a 500 or silently continue (fire-and-forget).
+  // All attempts exhausted — fire an ops alert so the team is notified
+  // immediately without needing to poll logs.
+  await sendOpsAlert({ ...ctx, error: lastErr }, maxAttempts);
+
+  // Re-throw so the caller can decide whether to surface a 500 or silently
+  // continue (fire-and-forget).
   throw new Error(
     `[email] All ${maxAttempts} attempts to send ${ctx.emailType} to ${ctx.toEmail} failed.`
   );
