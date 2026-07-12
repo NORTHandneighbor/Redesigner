@@ -20,7 +20,7 @@ import { useColors } from '@/hooks/useColors';
 import { useAppContext, Design, ImageVariant } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
 import { buildStorageUrl } from '@/hooks/useStorageUrl';
-import { requestUploadUrl, createHomeImage } from '@workspace/api-client-react';
+import { requestUploadUrl, createHomeImage, restyleHomeImage } from '@workspace/api-client-react';
 import { DesignCard } from '@/components/DesignCard';
 import { VariantStrip } from '@/components/VariantStrip';
 import { VariantCompareModal } from '@/components/VariantCompareModal';
@@ -53,7 +53,7 @@ export default function DesignsScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ projectId?: string }>();
   const { token, user } = useAuth();
-  const { projects, currentProject, saveProject, toggleFavoriteDesign, saveVariant, loadVariants, deleteVariant, renameVariant, reorderVariants, updateProjectRoomImage } = useAppContext();
+  const { projects, currentProject, saveProject, toggleFavoriteDesign, saveVariant, addGeneratedVariant, loadVariants, deleteVariant, renameVariant, reorderVariants, updateProjectRoomImage } = useAppContext();
 
   const [loading, setLoading] = useState(!params.projectId);
   const [designs, setDesigns] = useState<Design[]>([]);
@@ -88,17 +88,59 @@ export default function DesignsScreen() {
     );
     spin.start();
 
-    const timer = setTimeout(async () => {
+    // Capture the current project details at mount time so we can use them
+    // inside the async flow even if context state changes later.
+    const roomImageId = currentProject.roomImageId;
+    const roomStorageKey = currentProject.roomStorageKey;
+    const styleLabel = currentProject.selectedStyle?.label;
+    const hasRealImage =
+      !!(roomImageId && roomStorageKey && !roomStorageKey.startsWith('mock/'));
+
+    let cancelled = false;
+
+    (async () => {
+      const newDesigns = GENERATED_DESIGNS.map(d => ({ ...d }));
+      if (!cancelled) setDesigns(newDesigns);
+      const newId = await saveProject(newDesigns);
+      if (cancelled) return;
+      setProjectId(newId);
+
+      if (hasRealImage) {
+        // Generate both AI concepts in parallel via Replicate (~30–90 s each).
+        // Results are stored as auto-saved variants so they appear immediately.
+        await Promise.allSettled(
+          newDesigns.map(async (design) => {
+            try {
+              const variant = await restyleHomeImage(roomImageId!, {
+                imageKey: design.imageKey,
+                styleLabel,
+                label: design.name,
+              });
+              if (!cancelled) {
+                addGeneratedVariant(newId, design.id, {
+                  id: variant.id,
+                  parentId: variant.parentId,
+                  storageKey: variant.storageKey,
+                  kind: variant.kind,
+                  label: variant.label ?? null,
+                  createdAt: variant.createdAt,
+                });
+              }
+            } catch (err) {
+              console.error(`[NN] Replicate restyle failed for ${design.imageKey}:`, err);
+              // Card will fall back to the static placeholder on error
+            }
+          })
+        );
+      }
+
+      if (cancelled) return;
       spin.stop();
       setLoading(false);
-      const newDesigns = GENERATED_DESIGNS.map(d => ({ ...d }));
-      setDesigns(newDesigns);
-      const newId = await saveProject(newDesigns);
-      setProjectId(newId);
       Animated.timing(fadeAnim, { toValue: 1, duration: 600, useNativeDriver: true }).start();
-    }, 2500);
+    })();
 
-    return () => clearTimeout(timer);
+    return () => { cancelled = true; spin.stop(); };
   }, []);
 
   const rotate = spinAnim.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
@@ -335,10 +377,10 @@ export default function DesignsScreen() {
           <Animated.View style={{ transform: [{ rotate }] }}>
             <Ionicons name="sparkles-outline" size={40} color={colors.primary} />
           </Animated.View>
-          <Text style={[ss.loadingTitle, { color: colors.foreground }]}>Creating your concepts</Text>
+          <Text style={[ss.loadingTitle, { color: colors.foreground }]}>Generating your designs</Text>
           <Text style={[ss.loadingText, { color: colors.mutedForeground }]}>
-            Our AI is designing your{' '}
-            {currentProject.selectedStyle?.label ?? 'personalized'} space…
+            Our AI is reimagining your space in the{' '}
+            {currentProject.selectedStyle?.label ?? 'chosen'} style.{'\n'}This usually takes about a minute…
           </Text>
         </View>
       ) : (
@@ -411,6 +453,17 @@ export default function DesignsScreen() {
 
             {designs.map(design => {
               const isSaved = !!activeProject?.variants[design.id];
+              const variant = activeProject?.variants[design.id];
+              // Use the real AI-generated image when available (stored in object storage).
+              // On web, browsers can't send Authorization headers with <img> so this only
+              // works reliably on native — the error fallback shows the static placeholder.
+              const designImageSource =
+                variant?.storageKey.startsWith('/objects/')
+                  ? {
+                      uri: buildStorageUrl(variant.storageKey),
+                      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+                    }
+                  : null;
               return (
                 <View key={design.id}>
                   <DesignCard
@@ -425,8 +478,9 @@ export default function DesignsScreen() {
                     isSavingVariant={savingVariant === design.id}
                     isSaved={isSaved}
                     hasVariantError={variantError === design.id}
-                    onCompare={isSaved && activeProject?.variants[design.id]
-                      ? () => handleVariantPress(activeProject.variants[design.id])
+                    imageSource={designImageSource}
+                    onCompare={isSaved && variant
+                      ? () => handleVariantPress(variant)
                       : undefined}
                   />
                   {isSaved && activeProject?.variants[design.id] && (

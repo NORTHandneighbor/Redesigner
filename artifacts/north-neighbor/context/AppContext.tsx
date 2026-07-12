@@ -84,6 +84,12 @@ interface AppContextValue {
     design: Design,
     label?: string
   ) => Promise<ImageVariant | null>;
+  /**
+   * Store an already-generated variant (returned from the API) into local project state
+   * without making any additional API calls. Used when variants are auto-generated on
+   * the designs screen so they are immediately visible.
+   */
+  addGeneratedVariant: (projectId: string, designId: string, variant: ImageVariant) => void;
   /** Load variants from the API into a project (idempotent). */
   loadVariants: (projectId: string) => Promise<void>;
   /** Delete a saved variant by its design key, removing it from state and the server. */
@@ -384,6 +390,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   /**
+   * Store an already-generated variant into local project state without any API calls.
+   * Skips if a variant for this designId already exists (idempotent).
+   */
+  const addGeneratedVariant = useCallback(
+    (projectId: string, designId: string, variant: ImageVariant) => {
+      setProjects(prev => {
+        const project = prev.find(p => p.id === projectId);
+        // Skip if this design slot already has a variant
+        if (project?.variants[designId]) return prev;
+        const updated = prev.map(p =>
+          p.id === projectId
+            ? { ...p, variants: { ...p.variants, [designId]: variant } }
+            : p
+        );
+        persistUserProjects(updated);
+        return updated;
+      });
+    },
+    [persistUserProjects]
+  );
+
+  /**
    * Delete a saved variant by design key. Removes it from local state and calls
    * the server if the variant has a real (non-local) id.
    */
@@ -648,6 +676,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         toggleFavoriteProduct,
         resetCurrentProject,
         saveVariant,
+        addGeneratedVariant,
         loadVariants,
         deleteVariant,
         renameVariant,

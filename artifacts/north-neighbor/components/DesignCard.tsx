@@ -30,6 +30,11 @@ interface DesignCardProps {
   hasVariantError?: boolean;
   /** Called when the user taps the card image to open the compare view. Only provided when a saved variant exists. */
   onCompare?: () => void;
+  /**
+   * Real AI-generated image source. When provided, replaces the static placeholder.
+   * Accepts a React Native image source object ({ uri, headers? }) or a static require().
+   */
+  imageSource?: { uri: string; headers?: Record<string, string> } | null;
 }
 
 export function DesignCard({
@@ -41,10 +46,19 @@ export function DesignCard({
   isSaved = false,
   hasVariantError = false,
   onCompare,
+  imageSource,
 }: DesignCardProps) {
   const colors = useColors();
   const [imgState, setImgState] = useState<'loading' | 'loaded' | 'error'>('loading');
   const fadeAnim = useRef(new Animated.Value(0)).current;
+
+  // Reset image state when the source changes (e.g. AI image arrives after generation)
+  const prevSourceRef = useRef<typeof imageSource>(imageSource);
+  if (prevSourceRef.current !== imageSource) {
+    prevSourceRef.current = imageSource;
+    // Reset so shimmer shows while the new image loads
+    fadeAnim.setValue(0);
+  }
 
   const handleFavorite = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -83,7 +97,7 @@ export function DesignCard({
           </View>
         )}
         <Animated.Image
-          source={CONCEPT_IMAGES[design.imageKey as keyof typeof CONCEPT_IMAGES] ?? CONCEPT_IMAGES.concept1}
+          source={imageSource ?? (CONCEPT_IMAGES[design.imageKey as keyof typeof CONCEPT_IMAGES] ?? CONCEPT_IMAGES.concept1)}
           style={[
             ss.image,
             {
