@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  ActionSheetIOS,
   ActivityIndicator,
   Alert,
   Image,
@@ -16,12 +17,22 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
 import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
 import { useAppContext } from '@/context/AppContext';
 import { buildStorageUrl } from '@/hooks/useStorageUrl';
 import { getGetMeQueryKey, requestUploadUrl, resendEmailVerification, useSetProfilePhoto, useUpdateMe } from '@workspace/api-client-react';
+
+const PHOTO_SOURCE_KEY = '@north_neighbor/last_photo_source';
+type PhotoSource = 'library' | 'camera';
+
+const PHOTO_SOURCE_LABELS: Record<PhotoSource | 'ask', string> = {
+  camera: 'Camera',
+  library: 'Photo Library',
+  ask: 'Always ask',
+};
 
 const STYLE_PREFS = [
   'Classic',
@@ -69,8 +80,12 @@ export default function ProfileScreen() {
   const [resendSuccess, setResendSuccess] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0); // seconds remaining
   const cooldownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [photoSourcePref, setPhotoSourcePref] = useState<PhotoSource | null>(null);
 
   useEffect(() => {
+    AsyncStorage.getItem(PHOTO_SOURCE_KEY).then(val => {
+      if (val === 'library' || val === 'camera') setPhotoSourcePref(val);
+    });
     return () => {
       if (cooldownTimerRef.current) clearInterval(cooldownTimerRef.current);
     };
@@ -125,6 +140,35 @@ export default function ProfileScreen() {
   const cancelEditingEmail = () => {
     setIsEditingEmail(false);
     setEmailInput('');
+  };
+
+  const changePhotoSource = () => {
+    const options = ['Cancel', 'Camera', 'Photo Library', 'Always ask'];
+    const applyChoice = (idx: number) => {
+      if (idx === 0) return; // cancel
+      const next: PhotoSource | null =
+        idx === 1 ? 'camera' : idx === 2 ? 'library' : null;
+      setPhotoSourcePref(next);
+      if (next) {
+        AsyncStorage.setItem(PHOTO_SOURCE_KEY, next);
+      } else {
+        AsyncStorage.removeItem(PHOTO_SOURCE_KEY);
+      }
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    };
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions(
+        { options, cancelButtonIndex: 0, title: 'Default photo source' },
+        applyChoice,
+      );
+    } else {
+      Alert.alert('Default photo source', undefined, [
+        { text: 'Camera', onPress: () => applyChoice(1) },
+        { text: 'Photo Library', onPress: () => applyChoice(2) },
+        { text: 'Always ask', onPress: () => applyChoice(3) },
+        { text: 'Cancel', style: 'cancel' },
+      ]);
+    }
   };
 
   const RESEND_COOLDOWN_SECS = 60;
@@ -524,6 +568,22 @@ export default function ProfileScreen() {
         {/* Settings */}
         <Text style={[ss.sectionLabel, { color: colors.foreground }]}>SETTINGS</Text>
         <View style={[ss.settingsCard, { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius }]}>
+          <Pressable
+            onPress={changePhotoSource}
+            style={({ pressed }) => [
+              ss.settingRow,
+              { borderBottomColor: colors.border, opacity: pressed ? 0.7 : 1 },
+            ]}
+          >
+            <View style={[ss.settingIcon, { backgroundColor: colors.secondary }]}>
+              <Ionicons name="camera-outline" size={18} color={colors.accent} />
+            </View>
+            <Text style={[ss.settingLabel, { color: colors.foreground }]}>Default photo source</Text>
+            <Text style={[ss.settingValue, { color: colors.mutedForeground }]}>
+              {PHOTO_SOURCE_LABELS[photoSourcePref ?? 'ask']}
+            </Text>
+            <Ionicons name="chevron-forward" size={16} color={colors.mutedForeground} />
+          </Pressable>
           <SettingRow icon="notifications-outline" label="Notifications" />
           <SettingRow icon="lock-closed-outline" label="Privacy" />
           <SettingRow icon="help-circle-outline" label="Help & Support" />
@@ -718,6 +778,11 @@ const ss = StyleSheet.create({
     flex: 1,
     fontSize: 15,
     fontFamily: 'Inter_400Regular',
+  },
+  settingValue: {
+    fontSize: 14,
+    fontFamily: 'Inter_400Regular',
+    marginRight: 4,
   },
   signOut: {
     alignItems: 'center',
