@@ -35,9 +35,10 @@ async function callReplicate(
 
   const prompt = buildStylePrompt(imageKey, styleLabel);
 
-  // Create prediction using the adirik/interior-design model
+  // Use FLUX Dev img2img — the adirik/interior-design community model endpoint
+  // (POST /v1/models/{owner}/{name}/predictions) returns 404 for non-official models.
   const createRes = await fetch(
-    `${REPLICATE_BASE}/models/adirik/interior-design/predictions`,
+    `${REPLICATE_BASE}/models/black-forest-labs/flux-dev/predictions`,
     {
       method: "POST",
       headers: {
@@ -49,11 +50,11 @@ async function callReplicate(
         input: {
           image: sourceUrl,
           prompt,
-          negative_prompt: NEGATIVE_PROMPT,
-          guidance_scale: 15,
-          num_inference_steps: 50,
           strength: 0.8,
-          scheduler: "DDIM",
+          num_inference_steps: 28,
+          guidance: 3.5,
+          output_format: "webp",
+          output_quality: 90,
         },
       }),
       signal: AbortSignal.timeout(60_000),

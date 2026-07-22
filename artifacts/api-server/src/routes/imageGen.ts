@@ -165,52 +165,9 @@ async function callInteriorDesign(
   sourceUrl: string,
   prompt: string,
 ): Promise<string> {
-  const token = process.env.REPLICATE_API_TOKEN;
-  if (!token) throw new Error("REPLICATE_API_TOKEN is not set");
-
-  const createRes = await fetch(
-    `${REPLICATE_BASE}/models/adirik/interior-design/predictions`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-        Prefer: "wait=30",
-      },
-      body: JSON.stringify({
-        input: {
-          image: sourceUrl,
-          prompt,
-          negative_prompt: INTERIOR_NEGATIVE_PROMPT,
-          guidance_scale: 15,
-          num_inference_steps: 50,
-          strength: 0.8,
-          scheduler: "DDIM",
-        },
-      }),
-      signal: AbortSignal.timeout(60_000),
-    },
-  );
-
-  if (!createRes.ok) {
-    const body = await createRes.text();
-    throw new Error(`Replicate interior-design create failed (${createRes.status}): ${body}`);
-  }
-
-  const prediction = (await createRes.json()) as {
-    id: string; status: string; output?: string | string[]; error?: string; urls?: { get: string };
-  };
-
-  if (prediction.status === "succeeded") {
-    const output = prediction.output;
-    const url = Array.isArray(output) ? output[0] : output;
-    if (url) return url;
-  }
-
-  return pollReplicate(
-    prediction.id,
-    prediction.urls?.get ?? `${REPLICATE_BASE}/predictions/${prediction.id}`,
-  );
+  // Use FLUX Dev img2img — the adirik/interior-design community model endpoint
+  // (POST /v1/models/{owner}/{name}/predictions) is not available for non-official models.
+  return callFlux(sourceUrl, prompt, 0.8, 28);
 }
 
 // ---------------------------------------------------------------------------
