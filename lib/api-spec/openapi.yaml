@@ -296,6 +296,38 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /image-gen/restyle:
+    post:
+      operationId: restyleRoom
+      tags: [imageGen]
+      summary: Redesign a room photo in a chosen interior design style
+      description: Takes a previously uploaded room photo (by storage key) and a style ID, builds a rich interior-design prompt, and runs the adirik/interior-design Replicate model. Returns a signed output URL.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImageRestyleInput"
+      responses:
+        "200":
+          description: Restyled image
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImageRestyleResult"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Generation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /image-gen/process:
     post:
       operationId: processImage
@@ -929,6 +961,37 @@ components:
         - storageKey
         - kind
         - createdAt
+
+    ImageRestyleInput:
+      type: object
+      properties:
+        storageKey:
+          type: string
+          description: Storage key of the uploaded room photo
+        styleId:
+          type: string
+          enum: [classic, coastal, modern, transitional, warm-minimal, organic]
+          description: Interior design style to apply
+      required:
+        - storageKey
+        - styleId
+
+    ImageRestyleResult:
+      type: object
+      properties:
+        outputUrl:
+          type: string
+          description: Signed URL for the restyled image
+        outputStorageKey:
+          type: string
+          description: Storage key of the generated image
+        styleId:
+          type: string
+          description: The style that was applied
+      required:
+        - outputUrl
+        - outputStorageKey
+        - styleId
 
     SourceImageResult:
       type: object

@@ -1,20 +1,29 @@
 import React, { useState, useRef } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster, toast } from 'sonner';
-import { UploadCloud, Loader2, Maximize, Download, RotateCcw } from 'lucide-react';
-import { useProcessImage, ImageProcessInputModel } from '@workspace/api-client-react';
-
-import { Button, Textarea, Slider, cn } from './components/ui';
+import { Upload, Loader2, Download, Image as ImageIcon, Check } from 'lucide-react';
+import { useRestyleRoom } from '@workspace/api-client-react';
+import { cn, Button } from './components/ui';
 
 const queryClient = new QueryClient();
 
-// Data Types
+// --- Types ---
+type StyleId = 'classic' | 'coastal' | 'modern' | 'transitional' | 'warm-minimal' | 'organic';
 type SourceImage = { storageKey: string; previewUrl: string };
-type GenerationResult = { outputUrl: string; outputStorageKey: string; model: string; prompt: string };
-type HistoryEntry = { id: string; sourcePreviewUrl: string; result: GenerationResult; createdAt: Date };
+type RestyleResult = { outputUrl: string; outputStorageKey: string; styleId: StyleId };
+type HistoryEntry = { id: string; sourcePreviewUrl: string; result: RestyleResult; styleLabel: string };
 
-// Upload Function
-async function uploadImage(file: File): Promise<SourceImage> {
+const STYLES = [
+  { id: "classic", label: "Classic", description: "Timeless & refined", color: "bg-[#333B44]", textColor: "text-white" },
+  { id: "coastal", label: "Coastal", description: "Breezy & light", color: "bg-[#D6E3E9]", textColor: "text-[#2A3744]" },
+  { id: "modern", label: "Modern", description: "Clean lines", color: "bg-[#EAEAEA]", textColor: "text-[#111111]" },
+  { id: "transitional", label: "Transitional", description: "Classic contemporary", color: "bg-[#D0C9C0]", textColor: "text-[#2B2723]" },
+  { id: "warm-minimal", label: "Warm Minimal", description: "Cozy & serene", color: "bg-[#D9BFA9]", textColor: "text-[#3A2D23]" },
+  { id: "organic", label: "Organic", description: "Natural & earthy", color: "bg-[#8A9380]", textColor: "text-white" }
+] as const;
+
+// --- API Function ---
+async function uploadImage(file: File): Promise<{ storageKey: string; previewUrl: string }> {
   const formData = new FormData();
   formData.append('file', file);
   const base = import.meta.env.BASE_URL.replace(/\/$/, '');
@@ -23,6 +32,7 @@ async function uploadImage(file: File): Promise<SourceImage> {
   return res.json();
 }
 
+// --- Components ---
 function CompareSlider({ before, after }: { before: string, after: string }) {
   const [position, setPosition] = useState(50);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -54,34 +64,42 @@ function CompareSlider({ before, after }: { before: string, after: string }) {
   return (
     <div
       ref={containerRef}
-      className="relative w-full h-full overflow-hidden select-none cursor-ew-resize rounded-xl border border-border shadow-2xl bg-black/5"
+      className="relative w-full h-full overflow-hidden select-none touch-none cursor-ew-resize rounded-xl border border-border shadow-2xl bg-muted/50 group"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
     >
       {/* After image (full width, sits at back) */}
-      <img src={after} alt="After" className="absolute inset-0 w-full h-full object-contain pointer-events-none" draggable={false} />
+      <img src={after} alt="After" className="absolute inset-0 w-full h-full object-cover pointer-events-none" draggable={false} />
 
       {/* Before image (clipped, sits on top) */}
       <div
         className="absolute inset-0 overflow-hidden pointer-events-none"
         style={{ clipPath: `inset(0 ${100 - position}% 0 0)` }}
       >
-        <img src={before} alt="Before" className="absolute inset-0 w-full h-full object-contain pointer-events-none bg-black" draggable={false} />
+        <img src={before} alt="Before" className="absolute inset-0 w-full h-full object-cover pointer-events-none bg-background" draggable={false} />
       </div>
 
-      {/* Slider line */}
+      {/* Slider line & handle */}
       <div
-        className="absolute top-0 bottom-0 w-1 bg-white pointer-events-none drop-shadow-md"
-        style={{ left: `calc(${position}% - 2px)` }}
+        className="absolute top-0 bottom-0 w-[1.5px] bg-white pointer-events-none drop-shadow-[0_0_2px_rgba(0,0,0,0.5)] transition-all duration-75"
+        style={{ left: `calc(${position}% - 0.75px)` }}
       >
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 bg-white rounded-full flex items-center justify-center shadow-xl ring-4 ring-black/10">
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-11 h-11 bg-white/95 backdrop-blur-sm rounded-full flex items-center justify-center shadow-[0_4px_16px_rgba(0,0,0,0.3)] ring-1 ring-black/5 transition-transform active:scale-95 group-hover:scale-105">
           <div className="flex gap-[3px]">
-            <div className="w-[2px] h-3 bg-gray-400 rounded-full" />
-            <div className="w-[2px] h-3 bg-gray-400 rounded-full" />
+            <div className="w-[1.5px] h-3.5 bg-gray-400 rounded-full" />
+            <div className="w-[1.5px] h-3.5 bg-gray-400 rounded-full" />
           </div>
         </div>
+      </div>
+
+      {/* Labels */}
+      <div className="absolute top-4 left-4 pointer-events-none bg-black/40 backdrop-blur-md text-white text-[10px] uppercase tracking-widest px-3 py-1.5 rounded-full font-medium shadow-sm transition-opacity" style={{ opacity: position < 15 ? 0 : 1 }}>
+        Original
+      </div>
+      <div className="absolute top-4 right-4 pointer-events-none bg-primary/90 backdrop-blur-md text-primary-foreground text-[10px] uppercase tracking-widest px-3 py-1.5 rounded-full font-medium shadow-sm transition-opacity" style={{ opacity: position > 85 ? 0 : 1 }}>
+        Redesign
       </div>
     </div>
   );
@@ -89,22 +107,17 @@ function CompareSlider({ before, after }: { before: string, after: string }) {
 
 function MainStudio() {
   const [sourceImage, setSourceImage] = useState<SourceImage | null>(null);
+  const [selectedStyle, setSelectedStyle] = useState<StyleId | null>(null);
   const [isUploading, setIsUploading] = useState(false);
-
-  const [model, setModel] = useState<'flux' | 'controlnet'>('flux');
-  const [prompt, setPrompt] = useState('');
-  const [negativePrompt, setNegativePrompt] = useState('');
-  const [strength, setStrength] = useState(0.75);
-  const [steps, setSteps] = useState(28);
+  const [isDragActive, setIsDragActive] = useState(false);
 
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [currentEntryId, setCurrentEntryId] = useState<string | null>(null);
 
-  const processMutation = useProcessImage();
+  const restyleMutation = useRestyleRoom();
+  const mainViewerRef = useRef<HTMLDivElement>(null);
 
-  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleFileUpload = async (file: File) => {
     if (file.size > 20 * 1024 * 1024) {
       toast.error('File size exceeds 20MB limit');
       return;
@@ -118,28 +131,46 @@ function MainStudio() {
       toast.error('Failed to upload image');
     } finally {
       setIsUploading(false);
-      if (e.target) e.target.value = '';
     }
   };
 
-  const handleModelChange = (m: 'flux' | 'controlnet') => {
-    setModel(m);
-    if (m === 'flux' && steps === 20) setSteps(28);
-    if (m === 'controlnet' && steps === 28) setSteps(20);
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    handleFileUpload(file);
+    if (e.target) e.target.value = '';
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragActive(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragActive(false);
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragActive(false);
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    handleFileUpload(file);
   };
 
   const handleGenerate = () => {
-    if (!sourceImage || !prompt.trim()) return;
+    if (!sourceImage || !selectedStyle) return;
 
-    processMutation.mutate(
+    if (window.innerWidth < 1024) {
+      mainViewerRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    restyleMutation.mutate(
       {
         data: {
           storageKey: sourceImage.storageKey,
-          model: model as ImageProcessInputModel,
-          prompt: prompt.trim(),
-          negativePrompt: negativePrompt.trim() || undefined,
-          strength,
-          steps
+          styleId: selectedStyle
         }
       },
       {
@@ -147,62 +178,76 @@ function MainStudio() {
           const entry: HistoryEntry = {
             id: crypto.randomUUID(),
             sourcePreviewUrl: sourceImage.previewUrl,
-            result: res as GenerationResult,
-            createdAt: new Date()
+            result: res as RestyleResult,
+            styleLabel: STYLES.find(s => s.id === selectedStyle)?.label || selectedStyle
           };
           setHistory(prev => [entry, ...prev]);
           setCurrentEntryId(entry.id);
-          toast.success('Generation complete');
+          toast.success('Space transformed successfully');
         },
-        onError: (err) => {
-          toast.error(err.error?.error || 'Generation failed');
+        onError: (err: any) => {
+          toast.error(err.error?.error || 'Transformation failed. Please try again.');
         }
       }
     );
   };
 
+  const isGenerating = restyleMutation.isPending;
+
   return (
-    <div className="min-h-[100dvh] w-full flex flex-col lg:flex-row bg-background text-foreground font-sans selection:bg-primary/30">
-      {/* SIDEBAR */}
-      <aside className="w-full lg:w-[400px] xl:w-[440px] shrink-0 border-r border-border bg-card flex flex-col h-[100dvh] shadow-[4px_0_24px_rgba(0,0,0,0.02)] z-10">
+    <div className="min-h-[100dvh] w-full flex flex-col lg:flex-row bg-background text-foreground font-sans relative selection:bg-primary/30">
+      
+      {/* Noise overlay */}
+      <div className="fixed inset-0 pointer-events-none opacity-[0.03] mix-blend-overlay z-50" style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E")` }}></div>
+
+      {/* SIDEBAR (Config) */}
+      <aside className="w-full lg:w-[420px] xl:w-[460px] shrink-0 lg:border-r border-border bg-card flex flex-col z-20 shadow-2xl lg:shadow-xl lg:h-[100dvh] relative">
         {/* Header */}
-        <div className="px-8 py-6 border-b border-border bg-card/50 backdrop-blur sticky top-0 z-20">
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-3">
-            <span className="w-2.5 h-2.5 rounded-full bg-primary shadow-[0_0_12px_rgba(var(--primary),0.8)] animate-pulse" />
-            Image Studio
-          </h1>
-          <p className="text-xs text-muted-foreground mt-2 font-mono tracking-wider">REPLICATE // V1.0</p>
+        <div className="px-8 py-8 border-b border-border bg-card/80 backdrop-blur sticky top-0 z-20">
+          <h1 className="font-serif text-3xl lg:text-4xl text-foreground tracking-tight">Atelier</h1>
+          <p className="text-[10px] text-muted-foreground mt-2 tracking-widest uppercase font-semibold">AI Interior Architect</p>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-8 space-y-10 custom-scrollbar">
-          {/* Upload Zone */}
-          <section className="space-y-4">
-            <div className="flex items-center justify-between">
-               <h2 className="text-sm font-bold uppercase tracking-widest text-foreground/80">Source</h2>
+        <div className="flex-1 lg:overflow-y-auto p-6 lg:p-8 space-y-10 custom-scrollbar pb-32 lg:pb-8">
+          {/* Step 1: Upload */}
+          <section className="space-y-5">
+            <div className="flex items-center gap-3">
+              <div className="flex items-center justify-center w-5 h-5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold shadow-sm">1</div>
+              <h2 className="text-xs font-bold uppercase tracking-widest text-foreground/80">Source Space</h2>
             </div>
+            
             {sourceImage ? (
-              <div className="relative group rounded-xl overflow-hidden border border-border bg-muted/30 aspect-video flex items-center justify-center shadow-inner">
+              <div className="relative group rounded-xl overflow-hidden border border-border bg-muted/30 aspect-[4/3] flex items-center justify-center shadow-inner">
                 <img src={sourceImage.previewUrl} alt="Source" className="w-full h-full object-cover" />
-                <div className="absolute inset-0 bg-background/60 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                  <Button variant="secondary" className="shadow-lg font-mono text-xs uppercase tracking-wider" onClick={() => { setSourceImage(null); setCurrentEntryId(null); }}>
-                    <RotateCcw className="w-4 h-4 mr-2" /> Replace
+                <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                  <Button variant="secondary" className="shadow-lg uppercase tracking-widest text-[10px] font-bold h-9 px-6" onClick={() => { setSourceImage(null); setCurrentEntryId(null); }}>
+                    Replace Photo
                   </Button>
                 </div>
               </div>
             ) : (
-              <label className="flex flex-col items-center justify-center w-full aspect-video border-2 border-dashed border-border rounded-xl cursor-pointer bg-muted/10 hover:bg-muted/30 hover:border-primary/50 transition-all group">
+              <label
+                className={cn(
+                  "flex flex-col items-center justify-center w-full aspect-[4/3] border-2 border-dashed rounded-xl cursor-pointer transition-all duration-300 group bg-card",
+                  isDragActive ? "border-primary bg-primary/5 scale-[1.02]" : "border-border hover:border-primary/40 hover:bg-muted/30",
+                  isUploading ? "pointer-events-none opacity-80" : ""
+                )}
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+              >
                 {isUploading ? (
-                  <div className="flex flex-col items-center gap-3">
+                  <div className="flex flex-col items-center gap-4">
                     <Loader2 className="w-6 h-6 text-primary animate-spin" />
-                    <span className="text-xs font-mono text-muted-foreground uppercase tracking-wider">Uploading...</span>
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Uploading...</span>
                   </div>
                 ) : (
-                  <div className="flex flex-col items-center gap-2 group-hover:scale-105 transition-transform duration-300">
-                    <div className="w-12 h-12 rounded-full bg-background border border-border flex items-center justify-center shadow-sm mb-2 group-hover:shadow-md transition-shadow">
-                      <UploadCloud className="w-5 h-5 text-foreground/70" />
+                  <div className="flex flex-col items-center gap-3 group-hover:scale-105 transition-transform duration-500">
+                    <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center shadow-sm mb-2 group-hover:shadow-md transition-shadow">
+                      <Upload className="w-5 h-5 text-foreground/70" strokeWidth={1.5} />
                     </div>
-                    <span className="text-sm font-semibold">Drop or click to upload</span>
-                    <span className="text-xs text-muted-foreground font-mono">JPEG, PNG, WEBP (Max 20MB)</span>
+                    <span className="text-sm font-semibold text-foreground">Drop or click to upload</span>
+                    <span className="text-[10px] uppercase tracking-widest text-muted-foreground font-medium">JPEG, PNG, WEBP (Max 20MB)</span>
                   </div>
                 )}
                 <input type="file" className="hidden" accept="image/jpeg,image/png,image/webp" onChange={handleFileSelect} disabled={isUploading} />
@@ -210,186 +255,174 @@ function MainStudio() {
             )}
           </section>
 
-          {/* Model Selection */}
-          <section className="space-y-4">
-            <h2 className="text-sm font-bold uppercase tracking-widest text-foreground/80">Model</h2>
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                className={cn("p-4 border rounded-xl text-left transition-all relative overflow-hidden", model === 'flux' ? "border-primary bg-primary/[0.03] shadow-[0_0_0_1px_rgba(var(--primary),1)]" : "border-border hover:border-foreground/30 bg-background")}
-                onClick={() => handleModelChange('flux')}
-              >
-                <div className="font-bold text-sm font-sans">FLUX Dev</div>
-                <div className="text-xs text-muted-foreground mt-1 font-mono leading-relaxed">Creative reimagining</div>
-              </button>
-              <button
-                className={cn("p-4 border rounded-xl text-left transition-all relative overflow-hidden", model === 'controlnet' ? "border-primary bg-primary/[0.03] shadow-[0_0_0_1px_rgba(var(--primary),1)]" : "border-border hover:border-foreground/30 bg-background")}
-                onClick={() => handleModelChange('controlnet')}
-              >
-                <div className="font-bold text-sm font-sans">ControlNet</div>
-                <div className="text-xs text-muted-foreground mt-1 font-mono leading-relaxed">Structure preserving</div>
-              </button>
-            </div>
-          </section>
-
-          {/* Prompts */}
+          {/* Step 2: Style */}
           <section className="space-y-5">
-            <div className="space-y-3">
-              <h2 className="text-sm font-bold uppercase tracking-widest text-foreground/80 flex gap-2">
-                Prompt <span className="text-primary">*</span>
-              </h2>
-              <Textarea
-                placeholder="Describe the desired output in detail..."
-                className="min-h-[120px] resize-none text-base leading-relaxed bg-background"
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-              />
+            <div className="flex items-center gap-3">
+              <div className="flex items-center justify-center w-5 h-5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold shadow-sm">2</div>
+              <h2 className="text-xs font-bold uppercase tracking-widest text-foreground/80">Design Direction</h2>
             </div>
-            <div className="space-y-3">
-              <h2 className="text-sm font-bold uppercase tracking-widest text-foreground/80">Negative Prompt</h2>
-              <Textarea
-                placeholder="What to avoid (e.g., blurry, text, distortion)..."
-                className="min-h-[80px] resize-none text-sm text-muted-foreground bg-background"
-                value={negativePrompt}
-                onChange={(e) => setNegativePrompt(e.target.value)}
-              />
-            </div>
-          </section>
-
-          {/* Sliders */}
-          <section className="space-y-8 pt-6 border-t border-border/50">
-            <div className="space-y-5">
-              <div className="flex justify-between items-center">
-                <h2 className="text-sm font-bold uppercase tracking-widest text-foreground/80">Strength</h2>
-                <span className="font-mono text-xs bg-muted px-2 py-1 rounded text-foreground font-semibold">{strength.toFixed(2)}</span>
-              </div>
-              <Slider value={[strength]} min={0} max={1} step={0.01} onValueChange={(v) => setStrength(v[0])} />
-            </div>
-            <div className="space-y-5">
-              <div className="flex justify-between items-center">
-                <h2 className="text-sm font-bold uppercase tracking-widest text-foreground/80">Steps</h2>
-                <span className="font-mono text-xs bg-muted px-2 py-1 rounded text-foreground font-semibold">{steps}</span>
-              </div>
-              <Slider value={[steps]} min={1} max={50} step={1} onValueChange={(v) => setSteps(v[0])} />
+            
+            <div className="grid grid-cols-2 gap-3 lg:gap-4">
+              {STYLES.map(style => (
+                <button
+                  key={style.id}
+                  onClick={() => setSelectedStyle(style.id)}
+                  className={cn(
+                    "group relative flex flex-col text-left transition-all duration-300 ease-out outline-none overflow-hidden rounded-xl border border-border bg-card",
+                    selectedStyle === style.id
+                      ? "ring-2 ring-primary shadow-lg scale-[1.02] border-transparent"
+                      : "shadow-sm hover:shadow-md hover:border-muted-foreground/30"
+                  )}
+                >
+                  <div className={cn("w-full h-20 p-4 relative overflow-hidden", style.color, style.textColor)}>
+                    <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-black/10 mix-blend-overlay" />
+                    {selectedStyle === style.id && (
+                      <div className="absolute top-3 right-3 w-5 h-5 rounded-full bg-background/30 backdrop-blur-md flex items-center justify-center text-current shadow-sm z-10 border border-white/20">
+                        <Check className="w-3 h-3" strokeWidth={3} />
+                      </div>
+                    )}
+                  </div>
+                  <div className="p-3 lg:p-4 flex-1">
+                    <div className="font-serif text-lg text-foreground leading-tight">{style.label}</div>
+                    <div className="text-[10px] text-muted-foreground mt-1.5 uppercase tracking-widest font-semibold">{style.description}</div>
+                  </div>
+                </button>
+              ))}
             </div>
           </section>
         </div>
 
-        <div className="p-6 border-t border-border bg-card/80 backdrop-blur sticky bottom-0 z-20">
+        {/* Action Bottom Bar */}
+        <div className="fixed lg:sticky bottom-0 inset-x-0 lg:inset-auto p-6 border-t border-border bg-card/90 backdrop-blur-md z-30">
           <Button
-            className="w-full h-14 text-base font-bold tracking-wide shadow-[0_8px_20px_-8px_rgba(var(--primary),0.6)] hover:shadow-[0_8px_24px_-4px_rgba(var(--primary),0.8)] transition-all"
+            className="w-full h-14 text-sm font-bold tracking-widest uppercase shadow-[0_8px_20px_-8px_rgba(var(--primary),0.6)] hover:shadow-[0_8px_24px_-4px_rgba(var(--primary),0.8)] transition-all"
             size="lg"
             onClick={handleGenerate}
-            disabled={!sourceImage || !prompt.trim() || processMutation.isPending}
+            disabled={!sourceImage || !selectedStyle || isGenerating}
           >
-            {processMutation.isPending ? (
-              <span className="flex items-center gap-3 font-mono text-sm uppercase tracking-widest">
+            {isGenerating ? (
+              <span className="flex items-center gap-3">
                 <Loader2 className="w-4 h-4 animate-spin" /> Processing...
               </span>
             ) : (
-              "Generate"
+              "Redesign My Room"
             )}
           </Button>
         </div>
       </aside>
 
       {/* MAIN VIEWER */}
-      <main className="flex-1 flex flex-col h-[100dvh] overflow-hidden bg-background relative z-0">
-        <div className="flex-1 p-6 lg:p-10 flex flex-col relative overflow-hidden">
-           {/* Decorative background grid */}
-           <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGRlZnM+PHBhdHRlcm4gaWQ9ImdyaWQiIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHBhdGggZD0iTSAwIDEwIEwgNDAgMTAgTSAxMCAwIEwgMTAgNDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLW9wYWNpdHk9IjAuMDMiIHN0cm9rZS13aWR0aD0iMSIvPjwvcGF0dGVybj48L2RlZnM+PHJlY3Qgd2lkdGg9IjEwMCUiIGhlaWdodD0iMTAwJSIgZmlsbD0idXJsKCNncmlkKSIvPjwvc3ZnPg==')] opacity-50 pointer-events-none" />
+      <main ref={mainViewerRef} className="flex-1 flex flex-col min-h-[800px] lg:min-h-0 lg:h-[100dvh] bg-muted/30 relative z-10 overflow-hidden">
+        
+        {/* Drafting Grid Background */}
+        <div className="absolute inset-0 pointer-events-none opacity-20">
+          <svg width="100%" height="100%">
+            <defs>
+              <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+                <path d="M 0 10 L 40 10 M 10 0 L 10 40" fill="none" stroke="currentColor" strokeWidth="0.5" strokeOpacity="0.5" />
+              </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#grid)" />
+          </svg>
+        </div>
 
-           {currentEntryId ? (() => {
-              const entry = history.find(e => e.id === currentEntryId);
-              if (!entry) return null;
-              return (
-                <div className="w-full h-full flex flex-col relative z-10 animate-in fade-in duration-700">
-                  <div className="absolute top-4 right-4 z-20 flex gap-3">
-                    <Button variant="outline" size="sm" className="font-mono text-xs uppercase tracking-wider bg-background/80 backdrop-blur shadow-sm border-border" asChild>
-                      <a href={entry.result.outputUrl} download target="_blank" rel="noreferrer">
-                        <Download className="w-4 h-4 mr-2" /> Download
-                      </a>
-                    </Button>
+        <div className="flex-1 p-6 lg:p-12 flex flex-col relative overflow-hidden items-center justify-center">
+           
+           {isGenerating ? (
+             <div className="flex-1 flex flex-col items-center justify-center text-center space-y-8 relative z-10 animate-in fade-in zoom-in-95 duration-700 p-4">
+               <div className="relative">
+                  <div className="w-24 h-24 rounded-full border border-primary/20 flex items-center justify-center relative shadow-inner bg-card">
+                     <div className="absolute inset-0 rounded-full border-t-2 border-primary animate-spin" style={{ animationDuration: '2s' }} />
+                     <div className="absolute inset-3 rounded-full border-r-2 border-primary/40 animate-spin" style={{ animationDuration: '3s', animationDirection: 'reverse' }} />
+                     <Loader2 className="w-5 h-5 text-primary animate-spin" />
                   </div>
-                  <div className="flex-1 flex items-center justify-center p-4">
-                    <div className="w-full max-w-6xl aspect-[4/3] lg:aspect-[16/9] mx-auto">
-                      <CompareSlider before={entry.sourcePreviewUrl} after={entry.result.outputUrl} />
-                    </div>
-                  </div>
-                </div>
-              );
-           })() : processMutation.isPending ? (
-              <div className="flex-1 flex flex-col items-center justify-center text-center space-y-8 relative z-10 animate-in fade-in">
-                <div className="relative">
-                   <div className="w-24 h-24 rounded-full border-4 border-primary/20 border-t-primary animate-spin" />
-                   <div className="absolute inset-0 flex items-center justify-center">
-                      <div className="w-16 h-16 rounded-full border-4 border-foreground/10 border-b-foreground animate-[spin_2s_linear_reverse]" />
+               </div>
+               <div className="space-y-3 max-w-sm mx-auto">
+                 <h3 className="text-3xl font-serif tracking-tight text-foreground">Synthesizing Design</h3>
+                 <p className="text-[11px] text-muted-foreground leading-relaxed uppercase tracking-widest font-semibold">
+                   Applying the {STYLES.find(s => s.id === selectedStyle)?.label} aesthetic.<br />
+                   This requires deep processing (30-90s).
+                 </p>
+               </div>
+             </div>
+           ) : currentEntryId ? (() => {
+             const entry = history.find(e => e.id === currentEntryId);
+             if (!entry) return null;
+             return (
+               <div className="w-full h-full flex flex-col relative z-10 animate-in fade-in zoom-in-[0.98] duration-700">
+                 <div className="absolute top-0 right-0 z-20 flex gap-3">
+                   <Button variant="outline" size="sm" className="uppercase tracking-widest text-[10px] font-bold bg-background/80 backdrop-blur border-border/50 shadow-sm hover:bg-background h-9 px-4" asChild>
+                     <a href={entry.result.outputUrl} download target="_blank" rel="noreferrer">
+                       <Download className="w-4 h-4 mr-2" /> Download Image
+                     </a>
+                   </Button>
+                 </div>
+                 <div className="flex-1 flex items-center justify-center w-full mt-14 lg:mt-0">
+                   <div className="w-full max-w-6xl aspect-[4/3] lg:aspect-[16/9] mx-auto shadow-2xl rounded-xl ring-1 ring-border/50 bg-card">
+                     <CompareSlider before={entry.sourcePreviewUrl} after={entry.result.outputUrl} />
                    </div>
-                </div>
-                <div className="space-y-3 max-w-sm">
-                  <h3 className="text-2xl font-bold tracking-tight">Synthesizing Pixels</h3>
-                  <p className="text-sm text-muted-foreground font-mono leading-relaxed">
-                    Running {model === 'flux' ? 'FLUX Dev' : 'ControlNet Canny'} pipeline.<br />
-                    This usually takes 30-90 seconds.
-                  </p>
-                </div>
-              </div>
-           ) : sourceImage ? (
-              <div className="flex-1 flex items-center justify-center p-4 relative z-10 animate-in fade-in">
-                <div className="relative max-w-4xl w-full aspect-video rounded-2xl overflow-hidden border border-border shadow-2xl bg-card">
-                  <img src={sourceImage.previewUrl} alt="Ready" className="w-full h-full object-contain opacity-40 grayscale" />
-                  <div className="absolute inset-0 flex items-center justify-center bg-background/20 backdrop-blur-[2px]">
-                    <div className="bg-background/90 backdrop-blur-md px-8 py-4 rounded-xl border border-border shadow-2xl flex flex-col items-center gap-3">
-                      <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-                      <p className="text-sm font-bold font-mono uppercase tracking-widest text-foreground">Awaiting Prompt</p>
+                 </div>
+               </div>
+             );
+           })() : sourceImage ? (
+             <div className="flex-1 flex flex-col items-center justify-center relative z-10 animate-in fade-in duration-500 w-full max-w-5xl mx-auto p-4">
+               <div className="relative w-full aspect-[4/3] lg:aspect-[16/9] rounded-2xl overflow-hidden border border-border/50 shadow-2xl bg-card ring-1 ring-black/5">
+                 <img src={sourceImage.previewUrl} alt="Ready" className="w-full h-full object-cover opacity-90" />
+                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-end p-6 lg:p-10">
+                    <div className="bg-background/95 backdrop-blur-md px-5 py-3 lg:px-6 lg:py-4 rounded-xl border border-white/10 shadow-xl flex items-center gap-4 self-start">
+                      <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.8)] animate-pulse" />
+                      <p className="text-xs lg:text-sm font-bold uppercase tracking-widest text-foreground">Source Image Locked</p>
                     </div>
-                  </div>
-                </div>
-              </div>
+                 </div>
+               </div>
+             </div>
            ) : (
-              <div className="flex-1 flex items-center justify-center relative z-10">
-                <div className="text-center space-y-6">
-                  <div className="w-32 h-32 rounded-full bg-card mx-auto flex items-center justify-center border-2 border-dashed border-border shadow-sm">
-                    <Maximize className="w-10 h-10 text-muted-foreground opacity-30" />
-                  </div>
-                  <div className="space-y-2">
-                     <p className="text-muted-foreground font-mono text-sm uppercase tracking-widest">Workspace Empty</p>
-                     <p className="text-xs text-muted-foreground/60 max-w-xs mx-auto">Upload a source image to begin the transformation process.</p>
-                  </div>
-                </div>
-              </div>
+             <div className="flex-1 flex items-center justify-center relative z-10 animate-in fade-in duration-700">
+               <div className="text-center space-y-6 max-w-sm px-4">
+                 <div className="w-24 h-24 rounded-full bg-card mx-auto flex items-center justify-center border border-border shadow-sm ring-1 ring-black/5">
+                   <ImageIcon className="w-8 h-8 text-muted-foreground/40" strokeWidth={1.5} />
+                 </div>
+                 <div className="space-y-3">
+                    <h3 className="font-serif text-3xl lg:text-4xl text-foreground">Awaiting Canvas</h3>
+                    <p className="text-sm text-muted-foreground leading-relaxed">
+                      Begin by uploading a photo of your space, then select a design direction from the atelier to synthesize a new aesthetic.
+                    </p>
+                 </div>
+               </div>
+             </div>
            )}
+
         </div>
 
         {/* HISTORY STRIP */}
-        <div className="h-44 border-t border-border bg-card/80 backdrop-blur shrink-0 flex flex-col relative z-20">
-          <div className="px-8 py-3 border-b border-border flex justify-between items-center bg-muted/20">
-             <h3 className="text-xs font-bold uppercase tracking-widest text-foreground/70 flex items-center gap-2">
-               <span className="w-1.5 h-1.5 rounded-full bg-foreground/30" />
-               Session History
+        <div className="h-36 lg:h-44 border-t border-border bg-card/90 backdrop-blur shrink-0 flex flex-col relative z-20 shadow-[0_-4px_24px_rgba(0,0,0,0.02)]">
+          <div className="px-6 py-3 border-b border-border flex justify-between items-center bg-muted/30">
+             <h3 className="text-[10px] font-bold uppercase tracking-widest text-foreground/80 flex items-center gap-2">
+               Project History
              </h3>
-             <span className="text-xs font-mono text-muted-foreground bg-background px-2 py-0.5 rounded border border-border shadow-sm">{history.length} items</span>
+             <span className="text-[10px] font-bold text-muted-foreground bg-background px-2 py-1 rounded shadow-sm border border-border">{history.length} {history.length === 1 ? 'Design' : 'Designs'}</span>
           </div>
-          <div className="flex-1 overflow-x-auto p-5 flex gap-5 items-center custom-scrollbar">
+          <div className="flex-1 overflow-x-auto p-4 lg:p-5 flex gap-4 items-center custom-scrollbar">
              {history.length === 0 ? (
                 <div className="h-full w-full flex items-center justify-center">
-                  <p className="text-xs text-muted-foreground font-mono uppercase tracking-widest opacity-50">No generations yet</p>
+                  <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest opacity-50">No designs generated yet</p>
                 </div>
              ) : (
                 history.map(entry => (
                    <button
                       key={entry.id}
                       className={cn(
-                         "relative h-full aspect-[4/3] rounded-xl overflow-hidden border-2 transition-all shrink-0 group shadow-sm",
-                         currentEntryId === entry.id ? "border-primary shadow-[0_0_15px_rgba(var(--primary),0.3)] scale-[1.02]" : "border-border hover:border-foreground/40 bg-muted/30"
+                         "relative h-full aspect-[4/3] rounded-lg overflow-hidden border-2 transition-all shrink-0 group shadow-sm bg-card",
+                         currentEntryId === entry.id ? "border-primary shadow-[0_4px_16px_rgba(var(--primary),0.2)] scale-[1.02]" : "border-border hover:border-foreground/30 hover:shadow-md"
                       )}
                       onClick={() => setCurrentEntryId(entry.id)}
                    >
-                      <img src={entry.result.outputUrl} alt="Generated" className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" />
-                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-background via-background/80 to-transparent pt-8 pb-3 px-3 text-left opacity-0 group-hover:opacity-100 transition-opacity">
-                         <p className="text-[10px] font-bold text-foreground font-mono uppercase tracking-wider truncate">{entry.result.model}</p>
+                      <img src={entry.result.outputUrl} alt="Generated" className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent pt-10 pb-2 px-3 text-left">
+                         <p className="text-[10px] font-bold text-white/95 uppercase tracking-widest truncate">{entry.styleLabel}</p>
                       </div>
                       {currentEntryId === entry.id && (
-                        <div className="absolute top-2 right-2 w-2 h-2 rounded-full bg-primary shadow-[0_0_8px_rgba(var(--primary),1)]" />
+                        <div className="absolute top-2 right-2 w-2 h-2 rounded-full bg-primary shadow-[0_0_8px_rgba(var(--primary),1)] ring-2 ring-white/50" />
                       )}
                    </button>
                 ))
@@ -405,7 +438,7 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <MainStudio />
-      <Toaster position="top-right" theme="light" />
+      <Toaster position="top-center" theme="light" className="font-sans uppercase tracking-widest text-[10px] font-bold" />
     </QueryClientProvider>
   );
 }

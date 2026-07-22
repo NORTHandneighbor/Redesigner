@@ -140,6 +140,80 @@ async function callControlNet(
 }
 
 // ---------------------------------------------------------------------------
+// Style-based restyle helpers (adirik/interior-design model)
+// ---------------------------------------------------------------------------
+
+const STYLE_PROMPTS: Record<string, string> = {
+  classic:
+    "Classic traditional interior design, refined elegance, symmetrical furniture, rich wood tones, antique details, warm candlelight hues, timeless and sophisticated, professional interior photography, high quality",
+  coastal:
+    "Coastal beach house interior, breezy and light-filled, whitewashed wood, linen textures, sea glass tones, natural rattan, soft blue and sandy beige palette, relaxed and airy, professional interior photography, high quality",
+  modern:
+    "Modern minimalist interior design, clean architectural lines, sleek furniture, neutral palette, bold geometric accents, uncluttered and sophisticated, professional interior photography, high quality",
+  transitional:
+    "Transitional interior design, classic meets contemporary, neutral warm palette, mix of traditional shapes and modern materials, comfortable updated elegance, professional interior photography, high quality",
+  "warm-minimal":
+    "Warm minimalist Japandi interior, cozy simplicity, muted warm tones, handcrafted ceramics, natural linen, wabi-sabi sensibility, serene and grounded, professional interior photography, high quality",
+  organic:
+    "Organic modern biophilic interior, natural materials, earth tones, live-edge wood, woven textures, indoor plants, raw stone, warm and nature-connected, professional interior photography, high quality",
+};
+
+const INTERIOR_NEGATIVE_PROMPT =
+  "lowres, watermark, banner, logo, text, deformed, blurry, out of focus, surreal, ugly, muddy colors, multiple rooms, people, person";
+
+async function callInteriorDesign(
+  sourceUrl: string,
+  prompt: string,
+): Promise<string> {
+  const token = process.env.REPLICATE_API_TOKEN;
+  if (!token) throw new Error("REPLICATE_API_TOKEN is not set");
+
+  const createRes = await fetch(
+    `${REPLICATE_BASE}/models/adirik/interior-design/predictions`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        Prefer: "wait=30",
+      },
+      body: JSON.stringify({
+        input: {
+          image: sourceUrl,
+          prompt,
+          negative_prompt: INTERIOR_NEGATIVE_PROMPT,
+          guidance_scale: 15,
+          num_inference_steps: 50,
+          strength: 0.8,
+          scheduler: "DDIM",
+        },
+      }),
+      signal: AbortSignal.timeout(60_000),
+    },
+  );
+
+  if (!createRes.ok) {
+    const body = await createRes.text();
+    throw new Error(`Replicate interior-design create failed (${createRes.status}): ${body}`);
+  }
+
+  const prediction = (await createRes.json()) as {
+    id: string; status: string; output?: string | string[]; error?: string; urls?: { get: string };
+  };
+
+  if (prediction.status === "succeeded") {
+    const output = prediction.output;
+    const url = Array.isArray(output) ? output[0] : output;
+    if (url) return url;
+  }
+
+  return pollReplicate(
+    prediction.id,
+    prediction.urls?.get ?? `${REPLICATE_BASE}/predictions/${prediction.id}`,
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Router
 // ---------------------------------------------------------------------------
 
@@ -155,6 +229,53 @@ const upload = multer({
     cb(null, allowed.includes(file.mimetype));
   },
 });
+
+/**
+ * POST /image-gen/restyle
+ * Redesign a room photo in one of the six supported interior design styles.
+ * Uses the adirik/interior-design Replicate model with style-specific prompts.
+ * No JWT auth required — this is a standalone developer tool.
+ */
+router.post(
+  "/image-gen/restyle",
+  async (req: Request, res: Response) => {
+    const { storageKey, styleId } = req.body as { storageKey?: string; styleId?: string };
+
+    if (!storageKey || !styleId) {
+      res.status(400).json({ error: "storageKey and styleId are required" });
+      return;
+    }
+
+    const prompt = STYLE_PROMPTS[styleId];
+    if (!prompt) {
+      res.status(400).json({ error: `Unknown styleId "${styleId}". Valid values: ${Object.keys(STYLE_PROMPTS).join(", ")}` });
+      return;
+    }
+
+    try {
+      const sourceUrl = await objectStorageService.getSignedDownloadUrl(storageKey);
+
+      req.log.info({ styleId, storageKey }, "Starting interior-design restyle");
+
+      const outputUrl = await callInteriorDesign(sourceUrl, prompt);
+
+      // Download from Replicate's CDN and store in App Storage
+      const imageRes = await fetch(outputUrl, { signal: AbortSignal.timeout(60_000) });
+      if (!imageRes.ok) throw new Error(`Failed to download Replicate output: ${imageRes.status}`);
+      const imageBuffer = Buffer.from(await imageRes.arrayBuffer());
+      const contentType = imageRes.headers.get("content-type") ?? "image/webp";
+
+      const outputStorageKey = await objectStorageService.uploadBuffer(imageBuffer, contentType);
+      const signedOutputUrl = await objectStorageService.getSignedDownloadUrl(outputStorageKey);
+
+      req.log.info({ outputStorageKey, styleId }, "Interior-design restyle complete");
+      res.json({ outputUrl: signedOutputUrl, outputStorageKey, styleId });
+    } catch (err) {
+      req.log.error({ err }, "Error during interior-design restyle");
+      res.status(500).json({ error: err instanceof Error ? err.message : "Restyle failed" });
+    }
+  },
+);
 
 /**
  * POST /image-gen/upload

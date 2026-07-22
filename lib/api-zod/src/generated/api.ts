@@ -168,6 +168,22 @@ export const GetStorageObjectResponse = zod.unknown()
 
 
 /**
+ * Takes a previously uploaded room photo (by storage key) and a style ID, builds a rich interior-design prompt, and runs the adirik/interior-design Replicate model. Returns a signed output URL.
+ * @summary Redesign a room photo in a chosen interior design style
+ */
+export const RestyleRoomBody = zod.object({
+  "storageKey": zod.string().describe('Storage key of the uploaded room photo'),
+  "styleId": zod.enum(['classic', 'coastal', 'modern', 'transitional', 'warm-minimal', 'organic']).describe('Interior design style to apply')
+})
+
+export const RestyleRoomResponse = zod.object({
+  "outputUrl": zod.string().describe('Signed URL for the restyled image'),
+  "outputStorageKey": zod.string().describe('Storage key of the generated image'),
+  "styleId": zod.string().describe('The style that was applied')
+})
+
+
+/**
  * Accepts a storage key for a previously uploaded image, runs it through the selected Replicate model (FLUX or ControlNet), uploads the result to storage, and returns a signed URL to display the output.
  * @summary Run AI image processing via Replicate
  */

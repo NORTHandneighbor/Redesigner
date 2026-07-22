@@ -31,6 +31,8 @@ import type {
   HomeImageVariant,
   ImageProcessInput,
   ImageProcessResult,
+  ImageRestyleInput,
+  ImageRestyleResult,
   LogInRequest,
   RenameHomeImageVariantRequest,
   SetProfilePhotoRequest,
@@ -806,6 +808,77 @@ export function useGetStorageObject<TData = Awaited<ReturnType<typeof getStorage
 
 
 
+
+export const getRestyleRoomUrl = () => {
+
+
+
+
+  return `/api/image-gen/restyle`
+}
+
+/**
+ * Takes a previously uploaded room photo (by storage key) and a style ID, builds a rich interior-design prompt, and runs the adirik/interior-design Replicate model. Returns a signed output URL.
+ * @summary Redesign a room photo in a chosen interior design style
+ */
+export const restyleRoom = async (imageRestyleInput: ImageRestyleInput, options?: RequestInit): Promise<ImageRestyleResult> => {
+
+  return customFetch<ImageRestyleResult>(getRestyleRoomUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(imageRestyleInput)
+  }
+);}
+
+
+
+
+export const getRestyleRoomMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restyleRoom>>, TError,{data: BodyType<ImageRestyleInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof restyleRoom>>, TError,{data: BodyType<ImageRestyleInput>}, TContext> => {
+
+const mutationKey = ['restyleRoom'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof restyleRoom>>, {data: BodyType<ImageRestyleInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  restyleRoom(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RestyleRoomMutationResult = NonNullable<Awaited<ReturnType<typeof restyleRoom>>>
+    export type RestyleRoomMutationBody = BodyType<ImageRestyleInput>
+    export type RestyleRoomMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Redesign a room photo in a chosen interior design style
+ */
+export const useRestyleRoom = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restyleRoom>>, TError,{data: BodyType<ImageRestyleInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof restyleRoom>>,
+        TError,
+        {data: BodyType<ImageRestyleInput>},
+        TContext
+      > => {
+      return useMutation(getRestyleRoomMutationOptions(options));
+    }
 
 export const getProcessImageUrl = () => {
 

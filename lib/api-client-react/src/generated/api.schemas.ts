@@ -138,6 +138,37 @@ export interface HomeImageVariant {
   createdAt: string;
 }
 
+/**
+ * Interior design style to apply
+ */
+export type ImageRestyleInputStyleId = typeof ImageRestyleInputStyleId[keyof typeof ImageRestyleInputStyleId];
+
+
+export const ImageRestyleInputStyleId = {
+  classic: 'classic',
+  coastal: 'coastal',
+  modern: 'modern',
+  transitional: 'transitional',
+  'warm-minimal': 'warm-minimal',
+  organic: 'organic',
+} as const;
+
+export interface ImageRestyleInput {
+  /** Storage key of the uploaded room photo */
+  storageKey: string;
+  /** Interior design style to apply */
+  styleId: ImageRestyleInputStyleId;
+}
+
+export interface ImageRestyleResult {
+  /** Signed URL for the restyled image */
+  outputUrl: string;
+  /** Storage key of the generated image */
+  outputStorageKey: string;
+  /** The style that was applied */
+  styleId: string;
+}
+
 export interface SourceImageResult {
   /** Storage key for the uploaded image (pass to /image-gen/process) */
   storageKey: string;
