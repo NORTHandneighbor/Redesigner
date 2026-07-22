@@ -221,76 +221,10 @@ function MainStudio() {
         </div>
 
         <div className="flex-1 lg:overflow-y-auto p-6 lg:p-8 space-y-10 custom-scrollbar pb-32 lg:pb-8">
-          {/* Step 1: Style */}
+          {/* Step 1: Upload */}
           <section className="space-y-5">
             <div className="flex items-center gap-3">
               <div className="flex items-center justify-center w-5 h-5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold shadow-sm">1</div>
-              <h2 className="text-xs font-bold uppercase tracking-widest text-foreground/80">Design Direction</h2>
-            </div>
-            
-            <div className="grid grid-cols-2 gap-3 lg:gap-4">
-              {STYLES.map(style => (
-                <button
-                  key={style.id}
-                  onClick={() => setSelectedStyle(style.id)}
-                  className={cn(
-                    "group relative flex flex-col text-left transition-all duration-300 ease-out outline-none overflow-hidden rounded-xl border border-border bg-card",
-                    selectedStyle === style.id
-                      ? "ring-2 ring-primary shadow-lg scale-[1.02] border-transparent"
-                      : "shadow-sm hover:shadow-md hover:border-muted-foreground/30"
-                  )}
-                >
-                  <div className={cn("w-full h-20 p-4 relative overflow-hidden", style.color, style.textColor)}>
-                    <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-black/10 mix-blend-overlay" />
-                    {selectedStyle === style.id && (
-                      <div className="absolute top-3 right-3 w-5 h-5 rounded-full bg-background/30 backdrop-blur-md flex items-center justify-center text-current shadow-sm z-10 border border-white/20">
-                        <Check className="w-3 h-3" strokeWidth={3} />
-                      </div>
-                    )}
-                  </div>
-                  <div className="p-3 lg:p-4 flex-1">
-                    <div className="font-serif text-lg text-foreground leading-tight">{style.label}</div>
-                    <div className="text-[10px] text-muted-foreground mt-1.5 uppercase tracking-widest font-semibold">{style.description}</div>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          {/* Step 2: Room Type */}
-          <section className="space-y-5">
-            <div className="flex items-center gap-3">
-              <div className="flex items-center justify-center w-5 h-5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold shadow-sm">2</div>
-              <h2 className="text-xs font-bold uppercase tracking-widest text-foreground/80">Room Type</h2>
-            </div>
-            
-            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-              {ROOM_TYPES.map(roomType => (
-                <button
-                  key={roomType.id}
-                  onClick={() => setSelectedRoomType(roomType.id)}
-                  className={cn(
-                    "group relative flex flex-col text-left transition-all duration-300 ease-out outline-none overflow-hidden rounded-xl border bg-card p-4",
-                    selectedRoomType === roomType.id
-                      ? "ring-2 ring-primary shadow-lg scale-[1.02] border-transparent bg-primary/5"
-                      : "border-border shadow-sm hover:shadow-md hover:border-muted-foreground/30"
-                  )}
-                >
-                  <div className="font-serif text-sm text-foreground leading-tight">{roomType.label}</div>
-                  {selectedRoomType === roomType.id && (
-                    <div className="absolute top-3 right-3 text-primary">
-                      <Check className="w-3 h-3" strokeWidth={3} />
-                    </div>
-                  )}
-                </button>
-              ))}
-            </div>
-          </section>
-
-          {/* Step 3: Upload */}
-          <section className="space-y-5">
-            <div className="flex items-center gap-3">
-              <div className="flex items-center justify-center w-5 h-5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold shadow-sm">3</div>
               <h2 className="text-xs font-bold uppercase tracking-widest text-foreground/80">Source Space</h2>
             </div>
             
@@ -331,6 +265,70 @@ function MainStudio() {
                 <input type="file" className="hidden" accept="image/jpeg,image/png,image/webp" onChange={handleFileSelect} disabled={isUploading} />
               </label>
             )}
+          </section>
+
+          {/* Step 2: Room Type */}
+          <section className="space-y-5">
+            <div className="flex items-center gap-3">
+              <div className="flex items-center justify-center w-5 h-5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold shadow-sm">2</div>
+              <h2 className="text-xs font-bold uppercase tracking-widest text-foreground/80">Room Type</h2>
+            </div>
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+              {ROOM_TYPES.map(roomType => (
+                <button
+                  key={roomType.id}
+                  onClick={() => setSelectedRoomType(roomType.id)}
+                  className={cn(
+                    "group relative flex flex-col text-left transition-all duration-300 ease-out outline-none overflow-hidden rounded-xl border bg-card p-4",
+                    selectedRoomType === roomType.id
+                      ? "ring-2 ring-primary shadow-lg scale-[1.02] border-transparent bg-primary/5"
+                      : "border-border shadow-sm hover:shadow-md hover:border-muted-foreground/30"
+                  )}
+                >
+                  <div className="font-serif text-sm text-foreground leading-tight">{roomType.label}</div>
+                  {selectedRoomType === roomType.id && (
+                    <div className="absolute top-3 right-3 text-primary">
+                      <Check className="w-3 h-3" strokeWidth={3} />
+                    </div>
+                  )}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {/* Step 3: Design Direction */}
+          <section className="space-y-5">
+            <div className="flex items-center gap-3">
+              <div className="flex items-center justify-center w-5 h-5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold shadow-sm">3</div>
+              <h2 className="text-xs font-bold uppercase tracking-widest text-foreground/80">Design Direction</h2>
+            </div>
+            <div className="grid grid-cols-2 gap-3 lg:gap-4">
+              {STYLES.map(style => (
+                <button
+                  key={style.id}
+                  onClick={() => setSelectedStyle(style.id)}
+                  className={cn(
+                    "group relative flex flex-col text-left transition-all duration-300 ease-out outline-none overflow-hidden rounded-xl border border-border bg-card",
+                    selectedStyle === style.id
+                      ? "ring-2 ring-primary shadow-lg scale-[1.02] border-transparent"
+                      : "shadow-sm hover:shadow-md hover:border-muted-foreground/30"
+                  )}
+                >
+                  <div className={cn("w-full h-20 p-4 relative overflow-hidden", style.color, style.textColor)}>
+                    <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-black/10 mix-blend-overlay" />
+                    {selectedStyle === style.id && (
+                      <div className="absolute top-3 right-3 w-5 h-5 rounded-full bg-background/30 backdrop-blur-md flex items-center justify-center text-current shadow-sm z-10 border border-white/20">
+                        <Check className="w-3 h-3" strokeWidth={3} />
+                      </div>
+                    )}
+                  </div>
+                  <div className="p-3 lg:p-4 flex-1">
+                    <div className="font-serif text-lg text-foreground leading-tight">{style.label}</div>
+                    <div className="text-[10px] text-muted-foreground mt-1.5 uppercase tracking-widest font-semibold">{style.description}</div>
+                  </div>
+                </button>
+              ))}
+            </div>
           </section>
         </div>
 

@@ -35,33 +35,29 @@ async function callReplicate(
 
   const prompt = buildStylePrompt(imageKey, styleLabel);
 
-  // adirik/interior-design uses ControlNet — preserves walls/floors/windows structurally.
-  // Must use /v1/predictions + version ID; /v1/models/{owner}/{name}/predictions returns
-  // 404 for community (non-official) models.
-  const INTERIOR_DESIGN_VERSION =
-    "76604baddc85b1b4616e1c6475eca080da339c8875bd4996705440484a6eac38";
-
-  const createRes = await fetch(`${REPLICATE_BASE}/predictions`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-      Prefer: "wait=30",
-    },
-    body: JSON.stringify({
-      version: INTERIOR_DESIGN_VERSION,
-      input: {
-        image: sourceUrl,
-        prompt,
-        negative_prompt: NEGATIVE_PROMPT,
-        guidance_scale: 15,
-        num_inference_steps: 50,
-        strength: 0.8,
-        scheduler: "DDIM",
+  const createRes = await fetch(
+    `${REPLICATE_BASE}/models/black-forest-labs/flux-dev/predictions`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        Prefer: "wait=30",
       },
-    }),
-    signal: AbortSignal.timeout(60_000),
-  });
+      body: JSON.stringify({
+        input: {
+          image: sourceUrl,
+          prompt,
+          strength: 0.5,
+          num_inference_steps: 28,
+          guidance: 3.5,
+          output_format: "webp",
+          output_quality: 90,
+        },
+      }),
+      signal: AbortSignal.timeout(60_000),
+    }
+  );
 
   if (!createRes.ok) {
     const body = await createRes.text();

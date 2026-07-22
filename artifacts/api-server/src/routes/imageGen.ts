@@ -171,68 +171,25 @@ const STYLE_DESCRIPTORS: Record<string, string> = {
 function buildRestylePrompt(styleId: string, roomType: string): string {
   const room = ROOM_LABELS[roomType] ?? roomType.replace(/-/g, " ");
   const style = STYLE_DESCRIPTORS[styleId] ?? `${styleId} interior design`;
-  // ControlNet (used by adirik/interior-design) preserves walls/floors/windows
-  // structurally via edge detection — no need to state it in the prompt.
-  return `a beautifully styled ${room} in ${style}, professional interior photography, high quality`;
+  return (
+    `interior design photo of a ${room}: preserve the exact same walls, floors, windows, ceiling, ` +
+    `and architectural layout from the source image. Apply ${style} — change only the furniture, ` +
+    `soft furnishings, rugs, lighting fixtures, and decorative accessories. ` +
+    `Professional interior photography, high quality`
+  );
 }
 
 const INTERIOR_NEGATIVE_PROMPT =
   "lowres, watermark, banner, logo, text, deformed, blurry, out of focus, surreal, ugly, muddy colors, multiple rooms, people, person";
 
-// adirik/interior-design uses ControlNet to structurally preserve walls/floors/windows.
-// Must be called via /v1/predictions + explicit version ID — the
-// /v1/models/{owner}/{name}/predictions shorthand only works for official hosted models.
-const INTERIOR_DESIGN_VERSION =
-  "76604baddc85b1b4616e1c6475eca080da339c8875bd4996705440484a6eac38";
-
 async function callInteriorDesign(
   sourceUrl: string,
   prompt: string,
 ): Promise<string> {
-  const token = process.env.REPLICATE_API_TOKEN;
-  if (!token) throw new Error("REPLICATE_API_TOKEN is not set");
-
-  const createRes = await fetch(`${REPLICATE_BASE}/predictions`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-      Prefer: "wait=30",
-    },
-    body: JSON.stringify({
-      version: INTERIOR_DESIGN_VERSION,
-      input: {
-        image: sourceUrl,
-        prompt,
-        negative_prompt: INTERIOR_NEGATIVE_PROMPT,
-        guidance_scale: 15,
-        num_inference_steps: 50,
-        strength: 0.8,
-        scheduler: "DDIM",
-      },
-    }),
-    signal: AbortSignal.timeout(60_000),
-  });
-
-  if (!createRes.ok) {
-    const body = await createRes.text();
-    throw new Error(`Replicate interior-design create failed (${createRes.status}): ${body}`);
-  }
-
-  const prediction = (await createRes.json()) as {
-    id: string; status: string; output?: string | string[]; error?: string; urls?: { get: string };
-  };
-
-  if (prediction.status === "succeeded") {
-    const output = prediction.output;
-    const url = Array.isArray(output) ? output[0] : output;
-    if (url) return url;
-  }
-
-  return pollReplicate(
-    prediction.id,
-    prediction.urls?.get ?? `${REPLICATE_BASE}/predictions/${prediction.id}`,
-  );
+  // FLUX Dev img2img via the official hosted model endpoint.
+  // Strength 0.5 preserves the source geometry (walls/floors/windows) more faithfully
+  // than the 0.8 we used before; the detailed prompt handles style direction.
+  return callFlux(sourceUrl, prompt, 0.5, 28);
 }
 
 // ---------------------------------------------------------------------------
