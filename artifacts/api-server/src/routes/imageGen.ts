@@ -225,8 +225,8 @@ router.post(
       return;
     }
 
-    if (!STYLE_DESCRIPTORS[styleId]) {
-      res.status(400).json({ error: `Unknown styleId "${styleId}". Valid values: ${Object.keys(STYLE_DESCRIPTORS).join(", ")}` });
+    if (!STYLE_ADDITIONS[styleId]) {
+      res.status(400).json({ error: `Unknown styleId "${styleId}". Valid values: ${Object.keys(STYLE_ADDITIONS).join(", ")}` });
       return;
     }
 
