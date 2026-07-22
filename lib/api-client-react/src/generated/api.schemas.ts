@@ -138,6 +138,58 @@ export interface HomeImageVariant {
   createdAt: string;
 }
 
+export interface SourceImageResult {
+  /** Storage key for the uploaded image (pass to /image-gen/process) */
+  storageKey: string;
+  /** Signed URL to preview the uploaded source image */
+  previewUrl: string;
+}
+
+/**
+ * AI model: flux (FLUX Dev img2img) or controlnet (ControlNet Canny)
+ */
+export type ImageProcessInputModel = typeof ImageProcessInputModel[keyof typeof ImageProcessInputModel];
+
+
+export const ImageProcessInputModel = {
+  flux: 'flux',
+  controlnet: 'controlnet',
+} as const;
+
+export interface ImageProcessInput {
+  /** Storage key of the uploaded source image */
+  storageKey: string;
+  /** AI model: flux (FLUX Dev img2img) or controlnet (ControlNet Canny) */
+  model: ImageProcessInputModel;
+  /** Text prompt describing the desired output */
+  prompt: string;
+  /**
+     * How strongly to transform the image (0 = keep original, 1 = fully reimagine)
+     * @minimum 0
+     * @maximum 1
+     */
+  strength?: number;
+  /** What to avoid in the output (optional) */
+  negativePrompt?: string;
+  /**
+     * Number of inference steps (higher = more detail, slower)
+     * @minimum 1
+     * @maximum 50
+     */
+  steps?: number;
+}
+
+export interface ImageProcessResult {
+  /** Signed URL to view/download the generated image */
+  outputUrl: string;
+  /** Storage key of the generated image in App Storage */
+  outputStorageKey: string;
+  /** Which model was used */
+  model: string;
+  /** The prompt that was used */
+  prompt: string;
+}
+
 export type ConfirmEmailChangeParams = {
 /**
  * Signed JWT from the verification email

@@ -6,6 +6,7 @@ import homeImagesRouter from "./homeImages";
 import homeImageVariantsRouter from "./homeImageVariants";
 import profilePhotoRouter from "./profilePhoto";
 import catalogRouter from "./catalog";
+import imageGenRouter from "./imageGen";
 
 const router: IRouter = Router();
 
@@ -16,5 +17,6 @@ router.use(homeImagesRouter);
 router.use(homeImageVariantsRouter);
 router.use(profilePhotoRouter);
 router.use(catalogRouter);
+router.use(imageGenRouter);
 
 export default router;

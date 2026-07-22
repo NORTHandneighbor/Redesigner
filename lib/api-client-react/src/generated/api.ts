@@ -29,6 +29,8 @@ import type {
   HealthStatus,
   HomeImage,
   HomeImageVariant,
+  ImageProcessInput,
+  ImageProcessResult,
   LogInRequest,
   RenameHomeImageVariantRequest,
   SetProfilePhotoRequest,
@@ -804,6 +806,77 @@ export function useGetStorageObject<TData = Awaited<ReturnType<typeof getStorage
 
 
 
+
+export const getProcessImageUrl = () => {
+
+
+
+
+  return `/api/image-gen/process`
+}
+
+/**
+ * Accepts a storage key for a previously uploaded image, runs it through the selected Replicate model (FLUX or ControlNet), uploads the result to storage, and returns a signed URL to display the output.
+ * @summary Run AI image processing via Replicate
+ */
+export const processImage = async (imageProcessInput: ImageProcessInput, options?: RequestInit): Promise<ImageProcessResult> => {
+
+  return customFetch<ImageProcessResult>(getProcessImageUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(imageProcessInput)
+  }
+);}
+
+
+
+
+export const getProcessImageMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof processImage>>, TError,{data: BodyType<ImageProcessInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof processImage>>, TError,{data: BodyType<ImageProcessInput>}, TContext> => {
+
+const mutationKey = ['processImage'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof processImage>>, {data: BodyType<ImageProcessInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  processImage(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ProcessImageMutationResult = NonNullable<Awaited<ReturnType<typeof processImage>>>
+    export type ProcessImageMutationBody = BodyType<ImageProcessInput>
+    export type ProcessImageMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Run AI image processing via Replicate
+ */
+export const useProcessImage = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof processImage>>, TError,{data: BodyType<ImageProcessInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof processImage>>,
+        TError,
+        {data: BodyType<ImageProcessInput>},
+        TContext
+      > => {
+      return useMutation(getProcessImageMutationOptions(options));
+    }
 
 export const getListCatalogItemsUrl = () => {
 

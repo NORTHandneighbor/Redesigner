@@ -81,7 +81,6 @@ export const GetMeResponse = zod.object({
   "displayName": zod.string(),
   "profilePhotoKey": zod.string().nullish().describe('Storage key for the user\'s profile photo, or null if not set'),
   "pendingEmail": zod.string().nullish().describe('New email address awaiting verification, or null if no change is pending'),
-  "photoSourceDefault": zod.string().nullish().describe('Default photo source preference synced across devices'),
   "createdAt": zod.coerce.date()
 })
 
@@ -95,8 +94,7 @@ export const updateMeBodyDisplayNameMax = 80;
 
 export const UpdateMeBody = zod.object({
   "displayName": zod.string().min(1).max(updateMeBodyDisplayNameMax).optional(),
-  "email": zod.string().email().optional().describe('New email address for the account'),
-  "photoSourceDefault": zod.string().nullable().optional().describe('Default photo source preference (library, camera, or null to always ask)')
+  "email": zod.string().email().optional().describe('New email address for the account')
 })
 
 export const UpdateMeResponse = zod.object({
@@ -105,7 +103,6 @@ export const UpdateMeResponse = zod.object({
   "displayName": zod.string(),
   "profilePhotoKey": zod.string().nullish().describe('Storage key for the user\'s profile photo, or null if not set'),
   "pendingEmail": zod.string().nullish().describe('New email address awaiting verification, or null if no change is pending'),
-  "photoSourceDefault": zod.string().nullish().describe('Default photo source preference synced across devices'),
   "createdAt": zod.coerce.date()
 })
 
@@ -168,6 +165,34 @@ export const GetStorageObjectParams = zod.object({
 })
 
 export const GetStorageObjectResponse = zod.unknown()
+
+
+/**
+ * Accepts a storage key for a previously uploaded image, runs it through the selected Replicate model (FLUX or ControlNet), uploads the result to storage, and returns a signed URL to display the output.
+ * @summary Run AI image processing via Replicate
+ */
+export const processImageBodyStrengthMin = 0;
+export const processImageBodyStrengthMax = 1;
+
+export const processImageBodyStepsMax = 50;
+
+
+
+export const ProcessImageBody = zod.object({
+  "storageKey": zod.string().describe('Storage key of the uploaded source image'),
+  "model": zod.enum(['flux', 'controlnet']).describe('AI model: flux (FLUX Dev img2img) or controlnet (ControlNet Canny)'),
+  "prompt": zod.string().describe('Text prompt describing the desired output'),
+  "strength": zod.number().min(processImageBodyStrengthMin).max(processImageBodyStrengthMax).optional().describe('How strongly to transform the image (0 = keep original, 1 = fully reimagine)'),
+  "negativePrompt": zod.string().optional().describe('What to avoid in the output (optional)'),
+  "steps": zod.number().min(1).max(processImageBodyStepsMax).optional().describe('Number of inference steps (higher = more detail, slower)')
+})
+
+export const ProcessImageResponse = zod.object({
+  "outputUrl": zod.string().describe('Signed URL to view\/download the generated image'),
+  "outputStorageKey": zod.string().describe('Storage key of the generated image in App Storage'),
+  "model": zod.string().describe('Which model was used'),
+  "prompt": zod.string().describe('The prompt that was used')
+})
 
 
 /**

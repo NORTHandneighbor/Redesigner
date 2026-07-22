@@ -14,7 +14,5 @@ export interface UserProfile {
   profilePhotoKey?: string | null;
   /** New email address awaiting verification, or null if no change is pending */
   pendingEmail?: string | null;
-  /** Default photo source preference synced across devices */
-  photoSourceDefault?: string | null;
   createdAt: Date;
 }

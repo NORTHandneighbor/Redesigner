@@ -18,6 +18,8 @@ tags:
     description: Home image library operations
   - name: catalog
     description: Furniture catalog operations
+  - name: imageGen
+    description: Replicate AI image generation operations
 paths:
   /healthz:
     get:
@@ -289,6 +291,38 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: Object not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /image-gen/process:
+    post:
+      operationId: processImage
+      tags: [imageGen]
+      summary: Run AI image processing via Replicate
+      description: Accepts a storage key for a previously uploaded image, runs it through the selected Replicate model (FLUX or ControlNet), uploads the result to storage, and returns a signed URL to display the output.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImageProcessInput"
+      responses:
+        "200":
+          description: Generated image
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImageProcessResult"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Generation failed
           content:
             application/json:
               schema:
@@ -895,3 +929,68 @@ components:
         - storageKey
         - kind
         - createdAt
+
+    SourceImageResult:
+      type: object
+      properties:
+        storageKey:
+          type: string
+          description: Storage key for the uploaded image (pass to /image-gen/process)
+        previewUrl:
+          type: string
+          description: Signed URL to preview the uploaded source image
+      required:
+        - storageKey
+        - previewUrl
+
+    ImageProcessInput:
+      type: object
+      properties:
+        storageKey:
+          type: string
+          description: Storage key of the uploaded source image
+        model:
+          type: string
+          enum: [flux, controlnet]
+          description: "AI model: flux (FLUX Dev img2img) or controlnet (ControlNet Canny)"
+        prompt:
+          type: string
+          description: Text prompt describing the desired output
+        strength:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: How strongly to transform the image (0 = keep original, 1 = fully reimagine)
+        negativePrompt:
+          type: string
+          description: What to avoid in the output (optional)
+        steps:
+          type: integer
+          minimum: 1
+          maximum: 50
+          description: Number of inference steps (higher = more detail, slower)
+      required:
+        - storageKey
+        - model
+        - prompt
+
+    ImageProcessResult:
+      type: object
+      properties:
+        outputUrl:
+          type: string
+          description: Signed URL to view/download the generated image
+        outputStorageKey:
+          type: string
+          description: Storage key of the generated image in App Storage
+        model:
+          type: string
+          description: Which model was used
+        prompt:
+          type: string
+          description: The prompt that was used
+      required:
+        - outputUrl
+        - outputStorageKey
+        - model
+        - prompt
