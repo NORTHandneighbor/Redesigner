@@ -26,8 +26,7 @@ const STYLES = [
 async function uploadImage(file: File): Promise<{ storageKey: string; previewUrl: string }> {
   const formData = new FormData();
   formData.append('file', file);
-  const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-  const res = await fetch(`${base}/api/image-gen/upload`, { method: 'POST', body: formData });
+  const res = await fetch(`/api/image-gen/upload`, { method: 'POST', body: formData });
   if (!res.ok) throw new Error('Upload failed');
   return res.json();
 }
