@@ -153,29 +153,30 @@ const ROOM_LABELS: Record<string, string> = {
   "home-office": "home office",
 };
 
-const STYLE_DESCRIPTORS: Record<string, string> = {
+// Per-style additions: only paint colour, curtains/blinds, and rugs — nothing structural.
+const STYLE_ADDITIONS: Record<string, string> = {
   classic:
-    "classic traditional style, refined elegance, symmetrical furniture, rich wood tones, antique details, warm candlelight hues, timeless and sophisticated",
+    "repaint the walls in warm cream or antique ivory; add floor-length velvet drapes in burgundy or gold; layer a richly patterned Persian or floral area rug on the floor",
   coastal:
-    "coastal beach house style, breezy and light-filled, whitewashed wood, linen textures, sea glass tones, natural rattan, soft blue and sandy beige palette, relaxed and airy",
+    "repaint the walls in soft coastal blue or crisp whitewash; add breezy sheer linen curtains in white or sky blue; place a natural jute or sisal area rug on the floor",
   modern:
-    "modern minimalist style, clean architectural lines, sleek furniture, neutral palette, bold geometric accents, uncluttered and sophisticated",
+    "repaint the walls in crisp white or warm light grey; hang clean roller shades or slim roman blinds in off-white; lay a low-pile geometric area rug in neutral tones",
   transitional:
-    "transitional style, classic meets contemporary, neutral warm palette, mix of traditional shapes and modern materials, comfortable updated elegance",
+    "repaint the walls in warm greige or soft off-white; add layered soft fabric window panels; place a transitional patterned area rug in warm neutral tones",
   "warm-minimal":
-    "warm minimalist Japandi style, cozy simplicity, muted warm tones, handcrafted ceramics, natural linen, wabi-sabi sensibility, serene and grounded",
+    "repaint the walls in warm white or warm sand; hang simple linen Roman shades in natural ecru; lay a chunky natural-fiber or boucle area rug",
   organic:
-    "organic modern biophilic style, natural materials, earth tones, live-edge wood, woven textures, indoor plants, raw stone, warm and nature-connected",
+    "repaint the walls in earthy sage green or soft terracotta; hang woven bamboo or rattan blinds; lay an organic textured wool or jute area rug; add one or two potted plants",
 };
 
 function buildRestylePrompt(styleId: string, roomType: string): string {
   const room = ROOM_LABELS[roomType] ?? roomType.replace(/-/g, " ");
-  const style = STYLE_DESCRIPTORS[styleId] ?? `${styleId} interior design`;
+  const additions = STYLE_ADDITIONS[styleId] ?? `apply ${styleId} style accent additions`;
   return (
-    `interior design photo of a ${room}: preserve the exact same walls, floors, windows, ceiling, ` +
-    `and architectural layout from the source image. Apply ${style} — change only the furniture, ` +
-    `soft furnishings, rugs, lighting fixtures, and decorative accessories. ` +
-    `Professional interior photography, high quality`
+    `Photorealistic interior photo of a ${room}. ` +
+    `Preserve exactly: walls structure, window frames and glass, floor material, ceiling, all furniture pieces, room layout, and lighting. ` +
+    `Make only these specific additions: ${additions}. ` +
+    `Do not move or replace any furniture. Do not change flooring, ceiling, or windows.`
   );
 }
 
@@ -186,10 +187,9 @@ async function callInteriorDesign(
   sourceUrl: string,
   prompt: string,
 ): Promise<string> {
-  // FLUX Dev img2img via the official hosted model endpoint.
-  // Strength 0.5 preserves the source geometry (walls/floors/windows) more faithfully
-  // than the 0.8 we used before; the detailed prompt handles style direction.
-  return callFlux(sourceUrl, prompt, 0.5, 28);
+  // Strength 0.25 keeps the source image as the dominant anchor — FLUX only adds the
+  // specific paint/curtain/rug accents described in the prompt without rebuilding the scene.
+  return callFlux(sourceUrl, prompt, 0.25, 28);
 }
 
 // ---------------------------------------------------------------------------
