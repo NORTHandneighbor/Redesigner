@@ -171,7 +171,11 @@ const STYLE_DESCRIPTORS: Record<string, string> = {
 function buildRestylePrompt(styleId: string, roomType: string): string {
   const room = ROOM_LABELS[roomType] ?? roomType.replace(/-/g, " ");
   const style = STYLE_DESCRIPTORS[styleId] ?? `${styleId} interior design`;
-  return `a beautifully styled ${room} in ${style}, professional interior photography, high quality`;
+  return (
+    `a beautifully styled ${room} in ${style}, professional interior photography, high quality, ` +
+    `keeping the exact same walls, windows, floors, ceiling, and room structure as the original photo, ` +
+    `only the furniture, soft furnishings, and decorative accessories are changed`
+  );
 }
 
 const INTERIOR_NEGATIVE_PROMPT =
@@ -183,7 +187,8 @@ async function callInteriorDesign(
 ): Promise<string> {
   // Use FLUX Dev img2img — the adirik/interior-design community model endpoint
   // (POST /v1/models/{owner}/{name}/predictions) is not available for non-official models.
-  return callFlux(sourceUrl, prompt, 0.8, 28);
+  // strength 0.6 preserves walls/floors/windows while still restyling furniture and decor
+  return callFlux(sourceUrl, prompt, 0.6, 28);
 }
 
 // ---------------------------------------------------------------------------

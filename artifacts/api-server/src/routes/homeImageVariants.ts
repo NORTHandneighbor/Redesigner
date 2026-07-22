@@ -50,7 +50,7 @@ async function callReplicate(
         input: {
           image: sourceUrl,
           prompt,
-          strength: 0.8,
+          strength: 0.6,
           num_inference_steps: 28,
           guidance: 3.5,
           output_format: "webp",
