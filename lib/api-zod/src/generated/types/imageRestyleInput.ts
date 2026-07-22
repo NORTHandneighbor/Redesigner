@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ImageRestyleInputRoomType } from './imageRestyleInputRoomType';
 import type { ImageRestyleInputStyleId } from './imageRestyleInputStyleId';
 
 export interface ImageRestyleInput {
@@ -12,4 +13,6 @@ export interface ImageRestyleInput {
   storageKey: string;
   /** Interior design style to apply */
   styleId: ImageRestyleInputStyleId;
+  /** Type of room in the photo — used to keep the generated image in the correct room context */
+  roomType: ImageRestyleInputRoomType;
 }

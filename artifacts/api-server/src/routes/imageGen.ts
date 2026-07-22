@@ -143,20 +143,36 @@ async function callControlNet(
 // Style-based restyle helpers (adirik/interior-design model)
 // ---------------------------------------------------------------------------
 
-const STYLE_PROMPTS: Record<string, string> = {
-  classic:
-    "Classic traditional interior design, refined elegance, symmetrical furniture, rich wood tones, antique details, warm candlelight hues, timeless and sophisticated, professional interior photography, high quality",
-  coastal:
-    "Coastal beach house interior, breezy and light-filled, whitewashed wood, linen textures, sea glass tones, natural rattan, soft blue and sandy beige palette, relaxed and airy, professional interior photography, high quality",
-  modern:
-    "Modern minimalist interior design, clean architectural lines, sleek furniture, neutral palette, bold geometric accents, uncluttered and sophisticated, professional interior photography, high quality",
-  transitional:
-    "Transitional interior design, classic meets contemporary, neutral warm palette, mix of traditional shapes and modern materials, comfortable updated elegance, professional interior photography, high quality",
-  "warm-minimal":
-    "Warm minimalist Japandi interior, cozy simplicity, muted warm tones, handcrafted ceramics, natural linen, wabi-sabi sensibility, serene and grounded, professional interior photography, high quality",
-  organic:
-    "Organic modern biophilic interior, natural materials, earth tones, live-edge wood, woven textures, indoor plants, raw stone, warm and nature-connected, professional interior photography, high quality",
+const ROOM_LABELS: Record<string, string> = {
+  "living-room": "living room",
+  kitchen: "kitchen",
+  "dining-room": "dining room",
+  bedroom: "bedroom",
+  bathroom: "bathroom",
+  "play-room": "children's play room",
+  "home-office": "home office",
 };
+
+const STYLE_DESCRIPTORS: Record<string, string> = {
+  classic:
+    "classic traditional style, refined elegance, symmetrical furniture, rich wood tones, antique details, warm candlelight hues, timeless and sophisticated",
+  coastal:
+    "coastal beach house style, breezy and light-filled, whitewashed wood, linen textures, sea glass tones, natural rattan, soft blue and sandy beige palette, relaxed and airy",
+  modern:
+    "modern minimalist style, clean architectural lines, sleek furniture, neutral palette, bold geometric accents, uncluttered and sophisticated",
+  transitional:
+    "transitional style, classic meets contemporary, neutral warm palette, mix of traditional shapes and modern materials, comfortable updated elegance",
+  "warm-minimal":
+    "warm minimalist Japandi style, cozy simplicity, muted warm tones, handcrafted ceramics, natural linen, wabi-sabi sensibility, serene and grounded",
+  organic:
+    "organic modern biophilic style, natural materials, earth tones, live-edge wood, woven textures, indoor plants, raw stone, warm and nature-connected",
+};
+
+function buildRestylePrompt(styleId: string, roomType: string): string {
+  const room = ROOM_LABELS[roomType] ?? roomType.replace(/-/g, " ");
+  const style = STYLE_DESCRIPTORS[styleId] ?? `${styleId} interior design`;
+  return `a beautifully styled ${room} in ${style}, professional interior photography, high quality`;
+}
 
 const INTERIOR_NEGATIVE_PROMPT =
   "lowres, watermark, banner, logo, text, deformed, blurry, out of focus, surreal, ugly, muddy colors, multiple rooms, people, person";
@@ -196,18 +212,19 @@ const upload = multer({
 router.post(
   "/image-gen/restyle",
   async (req: Request, res: Response) => {
-    const { storageKey, styleId } = req.body as { storageKey?: string; styleId?: string };
+    const { storageKey, styleId, roomType } = req.body as { storageKey?: string; styleId?: string; roomType?: string };
 
-    if (!storageKey || !styleId) {
-      res.status(400).json({ error: "storageKey and styleId are required" });
+    if (!storageKey || !styleId || !roomType) {
+      res.status(400).json({ error: "storageKey, styleId, and roomType are required" });
       return;
     }
 
-    const prompt = STYLE_PROMPTS[styleId];
-    if (!prompt) {
-      res.status(400).json({ error: `Unknown styleId "${styleId}". Valid values: ${Object.keys(STYLE_PROMPTS).join(", ")}` });
+    if (!STYLE_DESCRIPTORS[styleId]) {
+      res.status(400).json({ error: `Unknown styleId "${styleId}". Valid values: ${Object.keys(STYLE_DESCRIPTORS).join(", ")}` });
       return;
     }
+
+    const prompt = buildRestylePrompt(styleId, roomType);
 
     try {
       const sourceUrl = await objectStorageService.getSignedDownloadUrl(storageKey);

@@ -972,9 +972,14 @@ components:
           type: string
           enum: [classic, coastal, modern, transitional, warm-minimal, organic]
           description: Interior design style to apply
+        roomType:
+          type: string
+          enum: [living-room, kitchen, dining-room, bedroom, bathroom, play-room, home-office]
+          description: Type of room in the photo — used to keep the generated image in the correct room context
       required:
         - storageKey
         - styleId
+        - roomType
 
     ImageRestyleResult:
       type: object

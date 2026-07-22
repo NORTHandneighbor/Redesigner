@@ -153,11 +153,29 @@ export const ImageRestyleInputStyleId = {
   organic: 'organic',
 } as const;
 
+/**
+ * Type of room in the photo — used to keep the generated image in the correct room context
+ */
+export type ImageRestyleInputRoomType = typeof ImageRestyleInputRoomType[keyof typeof ImageRestyleInputRoomType];
+
+
+export const ImageRestyleInputRoomType = {
+  'living-room': 'living-room',
+  kitchen: 'kitchen',
+  'dining-room': 'dining-room',
+  bedroom: 'bedroom',
+  bathroom: 'bathroom',
+  'play-room': 'play-room',
+  'home-office': 'home-office',
+} as const;
+
 export interface ImageRestyleInput {
   /** Storage key of the uploaded room photo */
   storageKey: string;
   /** Interior design style to apply */
   styleId: ImageRestyleInputStyleId;
+  /** Type of room in the photo — used to keep the generated image in the correct room context */
+  roomType: ImageRestyleInputRoomType;
 }
 
 export interface ImageRestyleResult {
