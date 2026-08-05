@@ -403,28 +403,48 @@ const ROOM_LABELS: Record<string, string> = {
  * that will be repainted in the non-structural (white) mask regions.
  * Wall paint, flooring, and windows are excluded — the mask preserves those.
  */
-const STYLE_ADDITIONS: Record<string, string> = {
-  classic:
-    "floor-length velvet drapes in burgundy or deep gold; a richly patterned Persian or floral area rug; ornate furniture with dark mahogany finishes and tufted upholstery; decorative vases, gilded mirrors, and classic table lamps",
-  coastal:
-    "breezy sheer linen curtains in white or sky blue; a natural jute or sisal area rug; light wicker and rattan furniture; coastal decorative accessories including driftwood pieces and soft blue accents",
-  modern:
-    "clean roller shades or slim roman blinds in off-white; a low-pile geometric area rug in neutral tones; sleek minimalist furniture with clean metal or concrete-effect finishes; simple sculptural accessories",
-  transitional:
-    "layered soft fabric window panels in warm taupe; a transitional patterned area rug in warm neutral tones; furniture blending classic silhouettes and contemporary upholstery; subtle decorative accessories in mixed metals",
-  "warm-minimal":
-    "simple linen Roman shades in natural ecru; a chunky natural-fiber or boucle area rug; warm-toned minimal furniture with clean organic forms; a few carefully chosen ceramic and wooden accessories",
-  organic:
-    "woven bamboo or rattan window blinds; an organic textured wool or jute area rug; natural wood furniture with organic curved forms; one or two large potted plants and earth-toned decorative elements",
+const STYLE_ADDITIONS: Record<string, { name: string; furnishings: string }> = {
+  classic: {
+    name: "classic traditional",
+    furnishings:
+      "ornate dark mahogany furniture with deep button-tufted upholstery in burgundy and gold velvet, a richly patterned red-and-gold Persian area rug, gilded mirrors, antique brass table lamps, and floor-length burgundy velvet drapes",
+  },
+  coastal: {
+    name: "coastal beach house",
+    furnishings:
+      "white slipcovered sofas, light wicker and rattan furniture, a chunky natural jute area rug, sky-blue and sandy-beige throw pillows, driftwood decor, white sheer linen curtains, and nautical accents",
+  },
+  modern: {
+    name: "sleek contemporary modern",
+    furnishings:
+      "low-profile minimalist furniture in charcoal grey and black leather with polished chrome legs, a bold geometric black-and-white area rug, glass and matte-black side tables, and abstract sculptural decor",
+  },
+  transitional: {
+    name: "transitional",
+    furnishings:
+      "furniture blending classic silhouettes with crisp contemporary greige upholstery, a subtly patterned area rug in warm taupe, mixed-metal accents in brushed nickel and brass, and layered taupe fabric window panels",
+  },
+  "warm-minimal": {
+    name: "warm minimalist japandi",
+    furnishings:
+      "low warm-oak furniture with clean organic lines, cream boucle upholstery, a chunky ivory wool area rug, unglazed ceramic vases, pale linen Roman shades, and very few carefully chosen objects with generous empty space",
+  },
+  organic: {
+    name: "organic natural",
+    furnishings:
+      "curved natural wood furniture, cane and rattan pieces, an earthy textured wool rug in terracotta and moss tones, several large lush potted plants, woven bamboo blinds, and handmade clay and stone decor",
+  },
 };
 
 function buildRestylePrompt(styleId: string, roomType: string): string {
   const room = ROOM_LABELS[roomType] ?? roomType.replace(/-/g, " ");
-  const additions = STYLE_ADDITIONS[styleId] ?? `${styleId} style soft furnishings and decor`;
+  const style = STYLE_ADDITIONS[styleId];
+  const name = style?.name ?? styleId.replace(/-/g, " ");
+  const furnishings = style?.furnishings ?? `${name} style furniture, rug, and decor`;
   return (
-    `Photorealistic interior design photo of a ${room}. ` +
-    `Redesigned with ${additions}. ` +
-    `High quality professional interior photography, natural lighting, sharp focus.`
+    `A ${room} fully furnished in ${name} interior design style: ${furnishings}. ` +
+    `All furniture and decor strictly follow the ${name} aesthetic. ` +
+    `Photorealistic professional interior photography, natural lighting, sharp focus.`
   );
 }
 
