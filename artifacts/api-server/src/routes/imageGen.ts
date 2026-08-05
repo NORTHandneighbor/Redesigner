@@ -161,6 +161,26 @@ const STRUCTURAL_PROMPTS = [
 const CLIPSEG_THRESHOLD = 70;
 
 /**
+ * Compute a wait time (ms) for a Replicate 429 response body.
+ * Honors `retry_after` when it's a finite non-negative number, caps it at 60s,
+ * and adds random jitter so concurrent retries don't collide.
+ */
+function rateLimitWaitMs(body: string): number {
+  let waitSec = 12;
+  try {
+    const parsed = JSON.parse(body) as { retry_after?: number };
+    if (
+      typeof parsed.retry_after === "number" &&
+      Number.isFinite(parsed.retry_after) &&
+      parsed.retry_after >= 0
+    ) {
+      waitSec = Math.min(parsed.retry_after, 60) + 2;
+    }
+  } catch { /* use default wait */ }
+  return waitSec * 1000 + Math.random() * 2000;
+}
+
+/**
  * Run a single CLIPSeg pass on the image for a given text query.
  * Returns the URL of the grayscale probability-map PNG produced by Replicate.
  */
@@ -168,22 +188,36 @@ async function runClipSeg(imageUrl: string, text: string): Promise<string> {
   const token = process.env.REPLICATE_API_TOKEN;
   if (!token) throw new Error("REPLICATE_API_TOKEN is not set");
 
-  const createRes = await fetch(`${REPLICATE_BASE}/models/lucataco/clipseg/predictions`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-      Prefer: "wait=30",
-    },
-    body: JSON.stringify({
-      input: { image: imageUrl, text },
-    }),
-    signal: AbortSignal.timeout(60_000),
-  });
+  // Accounts without a payment method are throttled to 6 predictions/min with a
+  // burst of 1, so retry on 429 honoring Replicate's retry_after hint.
+  const maxAttempts = 6;
+  let createRes: globalThis.Response | undefined;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    createRes = await fetch(`${REPLICATE_BASE}/models/lucataco/clipseg/predictions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        Prefer: "wait=30",
+      },
+      body: JSON.stringify({
+        input: { image: imageUrl, text },
+      }),
+      signal: AbortSignal.timeout(60_000),
+    });
 
-  if (!createRes.ok) {
+    if (createRes.status !== 429) break;
+
     const body = await createRes.text();
-    throw new Error(`CLIPSeg create failed (${createRes.status}): ${body}`);
+    if (attempt === maxAttempts) {
+      throw new Error(`CLIPSeg create failed (429) after ${maxAttempts} attempts: ${body}`);
+    }
+    await new Promise((r) => setTimeout(r, rateLimitWaitMs(body)));
+  }
+
+  if (!createRes || !createRes.ok) {
+    const body = createRes ? await createRes.text() : "no response";
+    throw new Error(`CLIPSeg create failed (${createRes?.status ?? "?"}): ${body}`);
   }
 
   const prediction = (await createRes.json()) as {
@@ -221,10 +255,12 @@ async function generateInpaintMask(imageUrl: string, log: { info: (obj: unknown,
 
   log.info({ width, height, prompts: STRUCTURAL_PROMPTS }, "Running CLIPSeg segmentation passes");
 
-  // --- 2. Run CLIPSeg for all structural prompts in parallel ---
-  const mapUrls = await Promise.all(
-    STRUCTURAL_PROMPTS.map((text) => runClipSeg(imageUrl, text)),
-  );
+  // --- 2. Run CLIPSeg passes sequentially — parallel fan-out instantly trips the
+  // 6-requests/min (burst 1) rate limit on Replicate accounts without a payment method ---
+  const mapUrls: string[] = [];
+  for (const text of STRUCTURAL_PROMPTS) {
+    mapUrls.push(await runClipSeg(imageUrl, text));
+  }
 
   // --- 3. Download each probability map and extract raw grayscale pixels ---
   const rawMaps = await Promise.all(
@@ -286,33 +322,46 @@ async function callFluxFillDev(
   const token = process.env.REPLICATE_API_TOKEN;
   if (!token) throw new Error("REPLICATE_API_TOKEN is not set");
 
-  const createRes = await fetch(
-    `${REPLICATE_BASE}/models/black-forest-labs/flux-fill-dev/predictions`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-        Prefer: "wait=30",
-      },
-      body: JSON.stringify({
-        input: {
-          image: imageUrl,
-          mask: maskDataUri,
-          prompt,
-          guidance: 30,
-          num_inference_steps: 28,
-          output_format: "webp",
-          output_quality: 90,
+  // Same 429 retry as CLIPSeg — this is the 7th request in the same rate-limit window.
+  const maxAttempts = 6;
+  let createRes: globalThis.Response | undefined;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    createRes = await fetch(
+      `${REPLICATE_BASE}/models/black-forest-labs/flux-fill-dev/predictions`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          Prefer: "wait=30",
         },
-      }),
-      signal: AbortSignal.timeout(60_000),
-    },
-  );
+        body: JSON.stringify({
+          input: {
+            image: imageUrl,
+            mask: maskDataUri,
+            prompt,
+            guidance: 30,
+            num_inference_steps: 28,
+            output_format: "webp",
+            output_quality: 90,
+          },
+        }),
+        signal: AbortSignal.timeout(60_000),
+      },
+    );
 
-  if (!createRes.ok) {
+    if (createRes.status !== 429) break;
+
     const body = await createRes.text();
-    throw new Error(`FLUX Fill Dev create failed (${createRes.status}): ${body}`);
+    if (attempt === maxAttempts) {
+      throw new Error(`FLUX Fill Dev create failed (429) after ${maxAttempts} attempts: ${body}`);
+    }
+    await new Promise((r) => setTimeout(r, rateLimitWaitMs(body)));
+  }
+
+  if (!createRes || !createRes.ok) {
+    const body = createRes ? await createRes.text() : "no response";
+    throw new Error(`FLUX Fill Dev create failed (${createRes?.status ?? "?"}): ${body}`);
   }
 
   const prediction = (await createRes.json()) as {

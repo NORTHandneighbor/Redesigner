@@ -1,2 +1,3 @@
 - [Auth architecture](auth-architecture.md) — JWT bearer tokens (not sessions); mobile stores token in AsyncStorage, uses setAuthTokenGetter from api-client-react.
 - [Object storage setup](object-storage-setup.md) — GCS bucket provisioned; server-side storage routes + home_images DB table in place; mobile uploads via presigned URL flow.
+- [Replicate account limits](replicate-limits.md) — user's account has no payment method: 6 req/min burst 1, and some models (adirik/interior-design) return 402; serialize calls + retry on 429.
