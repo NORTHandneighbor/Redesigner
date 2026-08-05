@@ -389,7 +389,7 @@ function MainStudio() {
                  <h3 className="text-3xl font-serif tracking-tight text-foreground">Synthesizing Design</h3>
                  <p className="text-[11px] text-muted-foreground leading-relaxed uppercase tracking-widest font-semibold">
                    Applying the {STYLES.find(s => s.id === selectedStyle)?.label} aesthetic.<br />
-                   This requires deep processing (30-90s).
+                   Segmenting structure, then inpainting — 60–120s.
                  </p>
                </div>
              </div>

@@ -1,5 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import multer from "multer";
+import sharp from "sharp";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { ProcessImageBody } from "@workspace/api-zod";
 
@@ -140,7 +141,198 @@ async function callControlNet(
 }
 
 // ---------------------------------------------------------------------------
-// Style-based restyle helpers (adirik/interior-design model)
+// Inpainting pipeline helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Text prompts for structural room elements that should NOT be repainted.
+ * CLIPSeg returns a high-value (bright) heatmap wherever the image matches.
+ */
+const STRUCTURAL_PROMPTS = [
+  "wall",
+  "floor",
+  "ceiling",
+  "window",
+  "door",
+  "baseboard",
+];
+
+/** Pixel brightness threshold (0-255) to classify a CLIPSeg hit as "structural". */
+const CLIPSEG_THRESHOLD = 70;
+
+/**
+ * Run a single CLIPSeg pass on the image for a given text query.
+ * Returns the URL of the grayscale probability-map PNG produced by Replicate.
+ */
+async function runClipSeg(imageUrl: string, text: string): Promise<string> {
+  const token = process.env.REPLICATE_API_TOKEN;
+  if (!token) throw new Error("REPLICATE_API_TOKEN is not set");
+
+  const createRes = await fetch(`${REPLICATE_BASE}/models/lucataco/clipseg/predictions`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      Prefer: "wait=30",
+    },
+    body: JSON.stringify({
+      input: { image: imageUrl, text },
+    }),
+    signal: AbortSignal.timeout(60_000),
+  });
+
+  if (!createRes.ok) {
+    const body = await createRes.text();
+    throw new Error(`CLIPSeg create failed (${createRes.status}): ${body}`);
+  }
+
+  const prediction = (await createRes.json()) as {
+    id: string; status: string; output?: string | string[]; error?: string; urls?: { get: string };
+  };
+
+  if (prediction.status === "succeeded") {
+    const output = prediction.output;
+    const url = Array.isArray(output) ? output[0] : output;
+    if (url) return url as string;
+  }
+
+  return pollReplicate(
+    prediction.id,
+    prediction.urls?.get ?? `${REPLICATE_BASE}/predictions/${prediction.id}`,
+  );
+}
+
+/**
+ * Build a binary inpaint mask from the source image using CLIPSeg segmentation.
+ *
+ * The mask uses the FLUX Fill Dev convention:
+ *   - White (255) = repaint this area  (furniture, soft furnishings, decor)
+ *   - Black (0)   = keep this area     (walls, floor, ceiling, windows)
+ *
+ * Returns the mask as a base64 data-URI PNG ready to pass to FLUX Fill Dev.
+ */
+async function generateInpaintMask(imageUrl: string, log: { info: (obj: unknown, msg: string) => void }): Promise<string> {
+  // --- 1. Fetch source image to learn its dimensions ---
+  const sourceRes = await fetch(imageUrl, { signal: AbortSignal.timeout(30_000) });
+  if (!sourceRes.ok) throw new Error(`Failed to fetch source image (${sourceRes.status})`);
+  const sourceBuffer = Buffer.from(await sourceRes.arrayBuffer());
+  const { width, height } = await sharp(sourceBuffer).metadata();
+  if (!width || !height) throw new Error("Could not determine source image dimensions");
+
+  log.info({ width, height, prompts: STRUCTURAL_PROMPTS }, "Running CLIPSeg segmentation passes");
+
+  // --- 2. Run CLIPSeg for all structural prompts in parallel ---
+  const mapUrls = await Promise.all(
+    STRUCTURAL_PROMPTS.map((text) => runClipSeg(imageUrl, text)),
+  );
+
+  // --- 3. Download each probability map and extract raw grayscale pixels ---
+  const rawMaps = await Promise.all(
+    mapUrls.map(async (url) => {
+      const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+      if (!res.ok) throw new Error(`Failed to fetch CLIPSeg output (${res.status})`);
+      const buf = Buffer.from(await res.arrayBuffer());
+      return sharp(buf)
+        .grayscale()
+        .resize(width, height, { fit: "fill" })
+        .raw()
+        .toBuffer();
+    }),
+  );
+
+  // --- 4. Union all structural maps ---
+  // A pixel is "structural" (black in final mask) if ANY map exceeds the threshold.
+  const totalPixels = width * height;
+  const structuralPixels = new Uint8Array(totalPixels); // 0 = non-structural, 255 = structural
+
+  for (const mapBuf of rawMaps) {
+    for (let i = 0; i < totalPixels; i++) {
+      if ((mapBuf[i] ?? 0) > CLIPSEG_THRESHOLD) {
+        structuralPixels[i] = 255;
+      }
+    }
+  }
+
+  // --- 5. Invert: structural → black (preserve), non-structural → white (repaint) ---
+  const maskPixels = Buffer.alloc(totalPixels);
+  for (let i = 0; i < totalPixels; i++) {
+    maskPixels[i] = structuralPixels[i] > 0 ? 0 : 255;
+  }
+
+  // --- 6. Smooth edges to avoid hard artefact borders ---
+  const maskPng = await sharp(maskPixels, {
+    raw: { width, height, channels: 1 },
+  })
+    .blur(5)          // soft Gaussian blur
+    .threshold(128)   // re-binarise after blur
+    .png()
+    .toBuffer();
+
+  return `data:image/png;base64,${maskPng.toString("base64")}`;
+}
+
+/**
+ * Call FLUX Fill Dev (inpainting) with the source image and pre-built mask.
+ *
+ * Mask convention (FLUX Fill Dev):
+ *   - White pixels (255) are regenerated using the prompt.
+ *   - Black pixels (0) are copied pixel-for-pixel from the source image.
+ */
+async function callFluxFillDev(
+  imageUrl: string,
+  maskDataUri: string,
+  prompt: string,
+): Promise<string> {
+  const token = process.env.REPLICATE_API_TOKEN;
+  if (!token) throw new Error("REPLICATE_API_TOKEN is not set");
+
+  const createRes = await fetch(
+    `${REPLICATE_BASE}/models/black-forest-labs/flux-fill-dev/predictions`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        Prefer: "wait=30",
+      },
+      body: JSON.stringify({
+        input: {
+          image: imageUrl,
+          mask: maskDataUri,
+          prompt,
+          guidance: 30,
+          num_inference_steps: 28,
+          output_format: "webp",
+          output_quality: 90,
+        },
+      }),
+      signal: AbortSignal.timeout(60_000),
+    },
+  );
+
+  if (!createRes.ok) {
+    const body = await createRes.text();
+    throw new Error(`FLUX Fill Dev create failed (${createRes.status}): ${body}`);
+  }
+
+  const prediction = (await createRes.json()) as {
+    id: string; status: string; output?: string | string[]; error?: string; urls?: { get: string };
+  };
+
+  if (prediction.status === "succeeded") {
+    const output = prediction.output;
+    const url = Array.isArray(output) ? output[0] : output;
+    if (url) return url as string;
+  }
+
+  return pollReplicate(
+    prediction.id,
+    prediction.urls?.get ?? `${REPLICATE_BASE}/predictions/${prediction.id}`,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Style-based restyle helpers
 // ---------------------------------------------------------------------------
 
 const ROOM_LABELS: Record<string, string> = {
@@ -153,43 +345,51 @@ const ROOM_LABELS: Record<string, string> = {
   "home-office": "home office",
 };
 
-// Per-style additions: only paint colour, curtains/blinds, and rugs — nothing structural.
+/**
+ * Style-specific additions describing only the SOFT FURNISHINGS and DECOR
+ * that will be repainted in the non-structural (white) mask regions.
+ * Wall paint, flooring, and windows are excluded — the mask preserves those.
+ */
 const STYLE_ADDITIONS: Record<string, string> = {
   classic:
-    "repaint the walls in warm cream or antique ivory; add floor-length velvet drapes in burgundy or gold; layer a richly patterned Persian or floral area rug on the floor",
+    "floor-length velvet drapes in burgundy or deep gold; a richly patterned Persian or floral area rug; ornate furniture with dark mahogany finishes and tufted upholstery; decorative vases, gilded mirrors, and classic table lamps",
   coastal:
-    "repaint the walls in soft coastal blue or crisp whitewash; add breezy sheer linen curtains in white or sky blue; place a natural jute or sisal area rug on the floor",
+    "breezy sheer linen curtains in white or sky blue; a natural jute or sisal area rug; light wicker and rattan furniture; coastal decorative accessories including driftwood pieces and soft blue accents",
   modern:
-    "repaint the walls in crisp white or warm light grey; hang clean roller shades or slim roman blinds in off-white; lay a low-pile geometric area rug in neutral tones",
+    "clean roller shades or slim roman blinds in off-white; a low-pile geometric area rug in neutral tones; sleek minimalist furniture with clean metal or concrete-effect finishes; simple sculptural accessories",
   transitional:
-    "repaint the walls in warm greige or soft off-white; add layered soft fabric window panels; place a transitional patterned area rug in warm neutral tones",
+    "layered soft fabric window panels in warm taupe; a transitional patterned area rug in warm neutral tones; furniture blending classic silhouettes and contemporary upholstery; subtle decorative accessories in mixed metals",
   "warm-minimal":
-    "repaint the walls in warm white or warm sand; hang simple linen Roman shades in natural ecru; lay a chunky natural-fiber or boucle area rug",
+    "simple linen Roman shades in natural ecru; a chunky natural-fiber or boucle area rug; warm-toned minimal furniture with clean organic forms; a few carefully chosen ceramic and wooden accessories",
   organic:
-    "repaint the walls in earthy sage green or soft terracotta; hang woven bamboo or rattan blinds; lay an organic textured wool or jute area rug; add one or two potted plants",
+    "woven bamboo or rattan window blinds; an organic textured wool or jute area rug; natural wood furniture with organic curved forms; one or two large potted plants and earth-toned decorative elements",
 };
 
 function buildRestylePrompt(styleId: string, roomType: string): string {
   const room = ROOM_LABELS[roomType] ?? roomType.replace(/-/g, " ");
-  const additions = STYLE_ADDITIONS[styleId] ?? `apply ${styleId} style accent additions`;
+  const additions = STYLE_ADDITIONS[styleId] ?? `${styleId} style soft furnishings and decor`;
   return (
-    `Photorealistic interior photo of a ${room}. ` +
-    `Preserve exactly: walls structure, window frames and glass, floor material, ceiling, all furniture pieces, room layout, and lighting. ` +
-    `Make only these specific additions: ${additions}. ` +
-    `Do not move or replace any furniture. Do not change flooring, ceiling, or windows.`
+    `Photorealistic interior design photo of a ${room}. ` +
+    `Redesigned with ${additions}. ` +
+    `High quality professional interior photography, natural lighting, sharp focus.`
   );
 }
 
-const INTERIOR_NEGATIVE_PROMPT =
-  "lowres, watermark, banner, logo, text, deformed, blurry, out of focus, surreal, ugly, muddy colors, multiple rooms, people, person";
-
+/**
+ * Run the full inpainting pipeline:
+ * 1. CLIPSeg → structural mask
+ * 2. FLUX Fill Dev → inpaint only the non-structural regions
+ */
 async function callInteriorDesign(
   sourceUrl: string,
   prompt: string,
+  log: { info: (obj: unknown, msg: string) => void },
 ): Promise<string> {
-  // Strength 0.25 keeps the source image as the dominant anchor — FLUX only adds the
-  // specific paint/curtain/rug accents described in the prompt without rebuilding the scene.
-  return callFlux(sourceUrl, prompt, 0.25, 28);
+  log.info({}, "Generating structural mask via CLIPSeg");
+  const maskDataUri = await generateInpaintMask(sourceUrl, log);
+
+  log.info({}, "Running FLUX Fill Dev inpainting");
+  return callFluxFillDev(sourceUrl, maskDataUri, prompt);
 }
 
 // ---------------------------------------------------------------------------
@@ -212,8 +412,8 @@ const upload = multer({
 /**
  * POST /image-gen/restyle
  * Redesign a room photo in one of the six supported interior design styles.
- * Uses the adirik/interior-design Replicate model with style-specific prompts.
- * No JWT auth required — this is a standalone developer tool.
+ * Uses an inpainting pipeline (CLIPSeg mask + FLUX Fill Dev) so that walls,
+ * floors, and windows are pixel-identical to the source.
  */
 router.post(
   "/image-gen/restyle",
@@ -235,9 +435,9 @@ router.post(
     try {
       const sourceUrl = await objectStorageService.getSignedDownloadUrl(storageKey);
 
-      req.log.info({ styleId, storageKey }, "Starting interior-design restyle");
+      req.log.info({ styleId, storageKey }, "Starting inpainting-based interior-design restyle");
 
-      const outputUrl = await callInteriorDesign(sourceUrl, prompt);
+      const outputUrl = await callInteriorDesign(sourceUrl, prompt, req.log);
 
       // Download from Replicate's CDN and store in App Storage
       const imageRes = await fetch(outputUrl, { signal: AbortSignal.timeout(60_000) });
@@ -248,10 +448,10 @@ router.post(
       const outputStorageKey = await objectStorageService.uploadBuffer(imageBuffer, contentType);
       const signedOutputUrl = await objectStorageService.getSignedDownloadUrl(outputStorageKey);
 
-      req.log.info({ outputStorageKey, styleId }, "Interior-design restyle complete");
+      req.log.info({ outputStorageKey, styleId }, "Inpainting restyle complete");
       res.json({ outputUrl: signedOutputUrl, outputStorageKey, styleId });
     } catch (err) {
-      req.log.error({ err }, "Error during interior-design restyle");
+      req.log.error({ err }, "Error during inpainting restyle");
       res.status(500).json({ error: err instanceof Error ? err.message : "Restyle failed" });
     }
   },
@@ -261,7 +461,6 @@ router.post(
  * POST /image-gen/upload
  * Accept a multipart image upload, store it in App Storage, return the
  * storageKey and a short-lived signed URL for preview.
- * No JWT auth required — this is a standalone developer tool.
  */
 router.post(
   "/image-gen/upload",
@@ -289,9 +488,6 @@ router.post(
 /**
  * POST /image-gen/process
  * Run AI image-to-image generation via Replicate.
- * Accepts a storageKey (from /image-gen/upload), model choice, prompt, and
- * optional parameters. Returns a signed URL for the generated output.
- * Long-running — can take 30–90 s.
  */
 router.post(
   "/image-gen/process",
@@ -312,7 +508,6 @@ router.post(
     } = parsed.data;
 
     try {
-      // Give Replicate a signed download URL for the source image
       const sourceUrl = await objectStorageService.getSignedDownloadUrl(storageKey);
 
       req.log.info({ model, prompt, storageKey }, "Starting Replicate generation");
@@ -324,13 +519,11 @@ router.post(
         outputUrl = await callControlNet(sourceUrl, prompt, negativePrompt, steps);
       }
 
-      // Download the result from Replicate's CDN
       const imageRes = await fetch(outputUrl, { signal: AbortSignal.timeout(60_000) });
       if (!imageRes.ok) throw new Error(`Failed to download Replicate output: ${imageRes.status}`);
       const imageBuffer = Buffer.from(await imageRes.arrayBuffer());
       const contentType = imageRes.headers.get("content-type") ?? "image/webp";
 
-      // Upload to App Storage
       const outputStorageKey = await objectStorageService.uploadBuffer(imageBuffer, contentType);
       const signedOutputUrl = await objectStorageService.getSignedDownloadUrl(outputStorageKey);
 
