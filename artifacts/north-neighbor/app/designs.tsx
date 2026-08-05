@@ -93,6 +93,7 @@ export default function DesignsScreen() {
     const roomImageId = currentProject.roomImageId;
     const roomStorageKey = currentProject.roomStorageKey;
     const styleLabel = currentProject.selectedStyle?.label;
+    const styleId = currentProject.selectedStyle?.id;
     const hasRealImage =
       !!(roomImageId && roomStorageKey && !roomStorageKey.startsWith('mock/'));
 
@@ -106,7 +107,8 @@ export default function DesignsScreen() {
       setProjectId(newId);
 
       if (hasRealImage) {
-        // Generate both AI concepts in parallel via Replicate (~30–90 s each).
+        // Generate both AI concepts in parallel via Replicate (~1–3 min each:
+        // structural segmentation + inpainting, plus rate-limit retries).
         // Results are stored as auto-saved variants so they appear immediately.
         await Promise.allSettled(
           newDesigns.map(async (design) => {
@@ -114,6 +116,7 @@ export default function DesignsScreen() {
               const variant = await restyleHomeImage(roomImageId!, {
                 imageKey: design.imageKey,
                 styleLabel,
+                styleId,
                 label: design.name,
               });
               if (!cancelled) {

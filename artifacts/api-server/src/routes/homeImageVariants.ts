@@ -4,99 +4,60 @@ import { db, homeImagesTable, homeImageVariantsTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { CreateHomeImageVariantBody, RenameHomeImageVariantBody, SetHomeImageVariantOrderBody } from "@workspace/api-zod";
+import {
+  callInteriorDesign,
+  buildRestylePrompt,
+  ROOM_LABELS,
+  STYLE_ADDITIONS,
+} from "../lib/interiorRestyle.js";
 
 // ---------------------------------------------------------------------------
-// Replicate helpers
+// Prompt helpers
 // ---------------------------------------------------------------------------
 
-const REPLICATE_BASE = "https://api.replicate.com/v1";
+/** Map a human-readable style label (e.g. "Warm Minimal") to a STYLE_ADDITIONS id. */
+function styleIdFromLabel(styleLabel?: string): string | undefined {
+  if (!styleLabel) return undefined;
+  const slug = styleLabel.trim().toLowerCase().replace(/\s+/g, "-");
+  return STYLE_ADDITIONS[slug] ? slug : undefined;
+}
 
-function buildStylePrompt(imageKey: string, styleLabel?: string): string {
+/**
+ * Build the inpainting prompt for a mobile restyle.
+ * Uses the same style vocabulary as the web pipeline, adds the per-concept
+ * variation flavor, and reflects the actual room type when provided
+ * (falling back to a neutral "room" instead of hardcoding "living room").
+ */
+function buildMobileRestylePrompt(
+  imageKey: string,
+  styleLabel?: string,
+  styleId?: string,
+  roomType?: string,
+): string {
+  const room = roomType
+    ? (ROOM_LABELS[roomType] ?? roomType.replace(/-/g, " "))
+    : "room";
+
+  const resolvedStyleId = (styleId && STYLE_ADDITIONS[styleId] ? styleId : undefined)
+    ?? styleIdFromLabel(styleLabel);
+
+  const variation =
+    imageKey === "concept2"
+      ? " Emphasize organic materials, natural textures, an earthy palette, and biophilic touches."
+      : " Emphasize clean lines, warm neutrals, a cozy atmosphere, linen and wood.";
+
+  if (resolvedStyleId) {
+    return buildRestylePrompt(resolvedStyleId, roomType ?? "room") + variation;
+  }
+
   const base = styleLabel
     ? `${styleLabel} interior design style`
     : "modern interior design";
-  const variation =
-    imageKey === "concept2"
-      ? ", organic materials, natural textures, earthy palette, biophilic touches"
-      : ", clean lines, warm neutrals, cozy atmosphere, linen and wood";
-  return `a beautifully styled living room in ${base}${variation}, professional interior photography, high quality`;
-}
-
-const NEGATIVE_PROMPT =
-  "lowres, watermark, banner, logo, text, deformed, blurry, out of focus, surreal, ugly, muddy colors, multiple rooms, people, person";
-
-async function callReplicate(
-  sourceUrl: string,
-  imageKey: string,
-  styleLabel?: string,
-): Promise<string> {
-  const token = process.env.REPLICATE_API_TOKEN;
-  if (!token) throw new Error("REPLICATE_API_TOKEN is not set");
-
-  const prompt = buildStylePrompt(imageKey, styleLabel);
-
-  const createRes = await fetch(
-    `${REPLICATE_BASE}/models/black-forest-labs/flux-dev/predictions`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-        Prefer: "wait=30",
-      },
-      body: JSON.stringify({
-        input: {
-          image: sourceUrl,
-          prompt,
-          strength: 0.5,
-          num_inference_steps: 28,
-          guidance: 3.5,
-          output_format: "webp",
-          output_quality: 90,
-        },
-      }),
-      signal: AbortSignal.timeout(60_000),
-    }
+  return (
+    `A ${room} fully furnished in ${base}: furniture, rugs, and decor strictly following that aesthetic.` +
+    variation +
+    " Photorealistic professional interior photography, natural lighting, sharp focus."
   );
-
-  if (!createRes.ok) {
-    const body = await createRes.text();
-    throw new Error(`Replicate create failed (${createRes.status}): ${body}`);
-  }
-
-  let prediction = await createRes.json() as {
-    id: string;
-    status: string;
-    output?: string | string[];
-    error?: string;
-    urls?: { get: string };
-  };
-
-  // Poll if not immediately completed (max ~2 minutes)
-  const maxAttempts = 60;
-  for (let i = 0; i < maxAttempts; i++) {
-    if (prediction.status === "succeeded") break;
-    if (prediction.status === "failed" || prediction.status === "canceled") {
-      throw new Error(`Replicate prediction ${prediction.status}: ${prediction.error ?? "unknown error"}`);
-    }
-    await new Promise((r) => setTimeout(r, 2000));
-    const pollUrl = prediction.urls?.get ?? `${REPLICATE_BASE}/predictions/${prediction.id}`;
-    const pollRes = await fetch(pollUrl, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!pollRes.ok) throw new Error(`Replicate poll failed (${pollRes.status})`);
-    prediction = await pollRes.json() as typeof prediction;
-  }
-
-  if (prediction.status !== "succeeded") {
-    throw new Error("Replicate prediction timed out");
-  }
-
-  const output = prediction.output;
-  const outputUrl = Array.isArray(output) ? output[0] : output;
-  if (!outputUrl) throw new Error("Replicate returned no output URL");
-  return outputUrl;
 }
 
 const router: IRouter = Router();
@@ -141,9 +102,11 @@ router.post(
     const userId = req.user!.sub;
     const parentId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 
-    const { imageKey, styleLabel, label } = req.body as {
+    const { imageKey, styleLabel, styleId, roomType, label } = req.body as {
       imageKey?: string;
       styleLabel?: string;
+      styleId?: string;
+      roomType?: string;
       label?: string;
     };
 
@@ -164,16 +127,17 @@ router.post(
       // Get a signed download URL so Replicate can fetch the source image
       const sourceUrl = await objectStorageService.getSignedDownloadUrl(parent.storageKey);
 
-      req.log.info({ parentId, imageKey, styleLabel }, "Starting Replicate restyle");
+      const prompt = buildMobileRestylePrompt(imageKey, styleLabel, styleId, roomType);
 
-      // Call Replicate — may take 30–90 s
-      const outputUrl = await callReplicate(sourceUrl, imageKey, styleLabel);
+      req.log.info(
+        { parentId, imageKey, styleLabel, styleId, roomType },
+        "Starting inpainting-based restyle (Grounded SAM + FLUX Fill Dev)",
+      );
 
-      // Download the generated image from Replicate's CDN
-      const imageRes = await fetch(outputUrl, { signal: AbortSignal.timeout(60_000) });
-      if (!imageRes.ok) throw new Error(`Failed to download Replicate output: ${imageRes.status}`);
-      const imageBuffer = Buffer.from(await imageRes.arrayBuffer());
-      const contentType = imageRes.headers.get("content-type") ?? "image/webp";
+      // Run the shared inpainting pipeline — may take 1–3 min. Walls, floors,
+      // ceilings, and windows keep the original photo's pixels.
+      const imageBuffer = await callInteriorDesign(sourceUrl, prompt, req.log);
+      const contentType = "image/jpeg";
 
       // Upload to our object storage
       const storageKey = await objectStorageService.uploadBuffer(imageBuffer, contentType);

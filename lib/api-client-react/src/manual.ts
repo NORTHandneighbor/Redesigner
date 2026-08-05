@@ -11,6 +11,10 @@ export interface RestyleHomeImageRequest {
   imageKey: string;
   /** Human-readable style label used to guide the AI prompt (e.g. 'Warm Minimal'). */
   styleLabel?: string;
+  /** Canonical style id matching the server's style catalog (e.g. 'warm-minimal'). */
+  styleId?: string;
+  /** Room type slug (e.g. 'living-room', 'bedroom') so the prompt reflects the actual room. */
+  roomType?: string;
   /** Optional label stored on the resulting variant record. */
   label?: string;
 }
@@ -20,7 +24,8 @@ export interface RestyleHomeImageRequest {
  * The server calls Replicate, uploads the result to object storage,
  * creates a variant record, and returns it.
  *
- * This call is long-running (30–90 s) — show a progress indicator while awaiting.
+ * This call is long-running (~1–3 min: structural segmentation + inpainting,
+ * plus rate-limit retries) — show a progress indicator while awaiting.
  */
 export async function restyleHomeImage(
   parentId: string,
