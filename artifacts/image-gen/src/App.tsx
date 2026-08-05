@@ -116,6 +116,7 @@ function CompareSlider({ before, after }: { before: string, after: string }) {
 }
 
 function MainStudio() {
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [sourceImage, setSourceImage] = useState<SourceImage | null>(null);
   const [selectedStyle, setSelectedStyle] = useState<StyleId | null>(null);
   const [selectedRoomType, setSelectedRoomType] = useState<RoomTypeId | null>(null);
@@ -238,12 +239,13 @@ function MainStudio() {
                 </div>
               </div>
             ) : (
-              <label
+              <div
                 className={cn(
-                  "flex flex-col items-center justify-center w-full aspect-[4/3] border-2 border-dashed rounded-xl cursor-pointer transition-all duration-300 group bg-card",
+                  "flex flex-col items-center justify-center w-full aspect-[4/3] border-2 border-dashed rounded-xl transition-all duration-300 group bg-card",
                   isDragActive ? "border-primary bg-primary/5 scale-[1.02]" : "border-border hover:border-primary/40 hover:bg-muted/30",
-                  isUploading ? "pointer-events-none opacity-80" : ""
+                  isUploading ? "pointer-events-none opacity-80 cursor-default" : "cursor-pointer"
                 )}
+                onClick={() => !isUploading && fileInputRef.current?.click()}
                 onDragOver={handleDragOver}
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
@@ -254,7 +256,7 @@ function MainStudio() {
                     <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Uploading...</span>
                   </div>
                 ) : (
-                  <div className="flex flex-col items-center gap-3 group-hover:scale-105 transition-transform duration-500">
+                  <div className="flex flex-col items-center gap-3 group-hover:scale-105 transition-transform duration-500 pointer-events-none">
                     <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center shadow-sm mb-2 group-hover:shadow-md transition-shadow">
                       <Upload className="w-5 h-5 text-foreground/70" strokeWidth={1.5} />
                     </div>
@@ -262,8 +264,14 @@ function MainStudio() {
                     <span className="text-[10px] uppercase tracking-widest text-muted-foreground font-medium">JPEG, PNG, WEBP (Max 20MB)</span>
                   </div>
                 )}
-                <input type="file" className="hidden" accept="image/*" onChange={handleFileSelect} disabled={isUploading} />
-              </label>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  className="hidden"
+                  accept="image/*"
+                  onChange={handleFileSelect}
+                />
+              </div>
             )}
           </section>
 
