@@ -279,15 +279,32 @@ async function runGroundedSam(imageUrl: string): Promise<string> {
  *   - White (255) = repaint this area  (furniture, soft furnishings, decor)
  *   - Black (0)   = keep this area     (walls, floor, ceiling, windows)
  *
- * Returns the mask as a base64 data-URI PNG ready to pass to FLUX Fill Dev.
+ * Returns the mask as a base64 data-URI PNG ready to pass to FLUX Fill Dev,
+ * plus the raw source image buffer and dimensions for final compositing.
  */
-async function generateInpaintMask(imageUrl: string, log: { info: (obj: unknown, msg: string) => void }): Promise<string> {
+async function generateInpaintMask(imageUrl: string, log: { info: (obj: unknown, msg: string) => void }): Promise<{
+  maskDataUri: string;
+  maskPng: Buffer;
+  sourceBuffer: Buffer;
+  width: number;
+  height: number;
+}> {
   // --- 1. Fetch source image to learn its dimensions ---
   const sourceRes = await fetch(imageUrl, { signal: AbortSignal.timeout(30_000) });
   if (!sourceRes.ok) throw new Error(`Failed to fetch source image (${sourceRes.status})`);
-  const sourceBuffer = Buffer.from(await sourceRes.arrayBuffer());
-  const { width, height } = await sharp(sourceBuffer).metadata();
+  let sourceBuffer = Buffer.from(await sourceRes.arrayBuffer());
+  let { width, height } = await sharp(sourceBuffer).metadata();
   if (!width || !height) throw new Error("Could not determine source image dimensions");
+
+  // Cap the working resolution — FLUX Fill generates at ~1MP anyway, so huge
+  // photos (e.g. 4284px phone shots) only add blur when stretched back up.
+  const MAX_EDGE = 1600;
+  if (width > MAX_EDGE || height > MAX_EDGE) {
+    const scale = MAX_EDGE / Math.max(width, height);
+    width = Math.round(width * scale);
+    height = Math.round(height * scale);
+    sourceBuffer = await sharp(sourceBuffer).resize(width, height, { fit: "fill" }).jpeg({ quality: 95 }).toBuffer();
+  }
 
   log.info({ width, height, maskPrompt: STRUCTURAL_MASK_PROMPT }, "Running Grounded SAM segmentation");
 
@@ -308,7 +325,56 @@ async function generateInpaintMask(imageUrl: string, log: { info: (obj: unknown,
     .png()
     .toBuffer();
 
-  return `data:image/png;base64,${maskPng.toString("base64")}`;
+  return {
+    maskDataUri: `data:image/png;base64,${maskPng.toString("base64")}`,
+    maskPng,
+    sourceBuffer,
+    width,
+    height,
+  };
+}
+
+/**
+ * Composite the AI-generated output back onto the untouched source photo.
+ * Only the white (repaint) mask regions take pixels from the AI output;
+ * everything else — walls, floors, ceilings, windows — is the original photo,
+ * pixel-for-pixel. A slight feather on the mask avoids hard seams.
+ */
+async function compositeOntoSource(
+  sourceBuffer: Buffer,
+  outputBuffer: Buffer,
+  maskPng: Buffer,
+  width: number,
+  height: number,
+): Promise<Buffer> {
+  // Feathered alpha: blur the binary mask slightly so seams blend.
+  const featheredMask = await sharp(maskPng)
+    .grayscale()
+    .resize(width, height, { fit: "fill" })
+    .blur(2)
+    .raw()
+    .toBuffer();
+
+  // AI output resized to source dims, with the feathered mask as its alpha channel.
+  const outputRgb = await sharp(outputBuffer)
+    .resize(width, height, { fit: "fill" })
+    .removeAlpha()
+    .raw()
+    .toBuffer();
+
+  const rgba = Buffer.alloc(width * height * 4);
+  for (let i = 0, p = 0; i < width * height; i++, p += 4) {
+    rgba[p] = outputRgb[i * 3] ?? 0;
+    rgba[p + 1] = outputRgb[i * 3 + 1] ?? 0;
+    rgba[p + 2] = outputRgb[i * 3 + 2] ?? 0;
+    rgba[p + 3] = featheredMask[i] ?? 0;
+  }
+
+  return sharp(sourceBuffer)
+    .resize(width, height, { fit: "fill" })
+    .composite([{ input: rgba, raw: { width, height, channels: 4 } }])
+    .jpeg({ quality: 92 })
+    .toBuffer();
 }
 
 /**
@@ -457,12 +523,22 @@ async function callInteriorDesign(
   sourceUrl: string,
   prompt: string,
   log: { info: (obj: unknown, msg: string) => void },
-): Promise<string> {
+): Promise<Buffer> {
   log.info({}, "Generating structural mask via Grounded SAM");
-  const maskDataUri = await generateInpaintMask(sourceUrl, log);
+  const { maskDataUri, maskPng, sourceBuffer, width, height } =
+    await generateInpaintMask(sourceUrl, log);
 
   log.info({}, "Running FLUX Fill Dev inpainting");
-  return callFluxFillDev(sourceUrl, maskDataUri, prompt);
+  const outputUrl = await callFluxFillDev(sourceUrl, maskDataUri, prompt);
+
+  const outputRes = await fetch(outputUrl, { signal: AbortSignal.timeout(60_000) });
+  if (!outputRes.ok) throw new Error(`Failed to download Replicate output: ${outputRes.status}`);
+  const outputBuffer = Buffer.from(await outputRes.arrayBuffer());
+
+  // Paste only the repainted regions onto the untouched source photo so the
+  // room's structure keeps the original pixels at full sharpness.
+  log.info({}, "Compositing generated regions onto original photo");
+  return compositeOntoSource(sourceBuffer, outputBuffer, maskPng, width, height);
 }
 
 // ---------------------------------------------------------------------------
@@ -510,13 +586,8 @@ router.post(
 
       req.log.info({ styleId, storageKey }, "Starting inpainting-based interior-design restyle");
 
-      const outputUrl = await callInteriorDesign(sourceUrl, prompt, req.log);
-
-      // Download from Replicate's CDN and store in App Storage
-      const imageRes = await fetch(outputUrl, { signal: AbortSignal.timeout(60_000) });
-      if (!imageRes.ok) throw new Error(`Failed to download Replicate output: ${imageRes.status}`);
-      const imageBuffer = Buffer.from(await imageRes.arrayBuffer());
-      const contentType = imageRes.headers.get("content-type") ?? "image/webp";
+      const imageBuffer = await callInteriorDesign(sourceUrl, prompt, req.log);
+      const contentType = "image/jpeg";
 
       const outputStorageKey = await objectStorageService.uploadBuffer(imageBuffer, contentType);
       const signedOutputUrl = await objectStorageService.getSignedDownloadUrl(outputStorageKey);
