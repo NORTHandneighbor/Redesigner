@@ -262,7 +262,7 @@ function MainStudio() {
                     <span className="text-[10px] uppercase tracking-widest text-muted-foreground font-medium">JPEG, PNG, WEBP (Max 20MB)</span>
                   </div>
                 )}
-                <input type="file" className="hidden" accept="image/jpeg,image/png,image/webp" onChange={handleFileSelect} disabled={isUploading} />
+                <input type="file" className="hidden" accept="image/*" onChange={handleFileSelect} disabled={isUploading} />
               </label>
             )}
           </section>
