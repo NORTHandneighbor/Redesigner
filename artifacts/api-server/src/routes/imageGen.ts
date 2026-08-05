@@ -10,11 +10,18 @@ import { ProcessImageBody } from "@workspace/api-zod";
 
 const REPLICATE_BASE = "https://api.replicate.com/v1";
 
-async function pollReplicate(predictionId: string, getUrl: string): Promise<string> {
+/**
+ * Poll a Replicate prediction until it succeeds and return its complete output
+ * (which may be a single URL or an array of URLs). Transient poll failures
+ * (429/5xx/network) are retried a bounded number of times.
+ */
+async function pollReplicateOutput(predictionId: string, getUrl: string): Promise<string | string[]> {
   const token = process.env.REPLICATE_API_TOKEN;
   if (!token) throw new Error("REPLICATE_API_TOKEN is not set");
 
   const maxAttempts = 90; // up to ~3 minutes
+  const maxTransientFailures = 5;
+  let transientFailures = 0;
   type Prediction = { id: string; status: string; output?: string | string[]; error?: string; urls?: { get: string } };
   let prediction: Prediction = { id: predictionId, status: "starting", urls: { get: getUrl } };
 
@@ -25,17 +32,37 @@ async function pollReplicate(predictionId: string, getUrl: string): Promise<stri
     }
     await new Promise((r) => setTimeout(r, 2000));
     const pollUrl = prediction.urls?.get ?? `${REPLICATE_BASE}/predictions/${prediction.id}`;
-    const pollRes = await fetch(pollUrl, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (!pollRes.ok) throw new Error(`Replicate poll failed (${pollRes.status})`);
-    prediction = (await pollRes.json()) as Prediction;
+    try {
+      const pollRes = await fetch(pollUrl, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!pollRes.ok) {
+        if ((pollRes.status === 429 || pollRes.status >= 500) && transientFailures < maxTransientFailures) {
+          transientFailures++;
+          continue;
+        }
+        throw new Error(`Replicate poll failed (${pollRes.status})`);
+      }
+      prediction = (await pollRes.json()) as Prediction;
+    } catch (err) {
+      const isAbortOrNetwork = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError" || err.message.includes("fetch failed"));
+      if (isAbortOrNetwork && transientFailures < maxTransientFailures) {
+        transientFailures++;
+        continue;
+      }
+      throw err;
+    }
   }
 
   if (prediction.status !== "succeeded") throw new Error("Replicate prediction timed out");
+  if (!prediction.output) throw new Error("Replicate returned no output");
+  return prediction.output;
+}
 
-  const output = prediction.output;
+/** Poll a Replicate prediction and return its first (or only) output URL. */
+async function pollReplicate(predictionId: string, getUrl: string): Promise<string> {
+  const output = await pollReplicateOutput(predictionId, getUrl);
   const url = Array.isArray(output) ? output[0] : output;
   if (!url) throw new Error("Replicate returned no output URL");
   return url;
@@ -145,20 +172,14 @@ async function callControlNet(
 // ---------------------------------------------------------------------------
 
 /**
- * Text prompts for structural room elements that should NOT be repainted.
- * CLIPSeg returns a high-value (bright) heatmap wherever the image matches.
+ * Text prompt for structural room elements that should NOT be repainted.
+ * Grounded SAM masks everything matching this prompt in a single prediction.
  */
-const STRUCTURAL_PROMPTS = [
-  "wall",
-  "floor",
-  "ceiling",
-  "window",
-  "door",
-  "baseboard",
-];
+const STRUCTURAL_MASK_PROMPT = "wall,floor,ceiling,window,door,baseboard";
 
-/** Pixel brightness threshold (0-255) to classify a CLIPSeg hit as "structural". */
-const CLIPSEG_THRESHOLD = 70;
+/** Pinned version of schananas/grounded_sam (community models require /predictions + version). */
+const GROUNDED_SAM_VERSION =
+  "ee871c19efb1941f55f66a3d7d960428c8a5afcb77449547fe8e5a3ab9ebc21c";
 
 /**
  * Compute a wait time (ms) for a Replicate 429 response body.
@@ -181,63 +202,78 @@ function rateLimitWaitMs(body: string): number {
 }
 
 /**
- * Run a single CLIPSeg pass on the image for a given text query.
- * Returns the URL of the grayscale probability-map PNG produced by Replicate.
+ * Run a single Grounded SAM pass segmenting all structural room elements at once.
+ * Returns the URL of the *inverted* mask image (white = non-structural = repaint).
  */
-async function runClipSeg(imageUrl: string, text: string): Promise<string> {
+async function runGroundedSam(imageUrl: string): Promise<string> {
   const token = process.env.REPLICATE_API_TOKEN;
   if (!token) throw new Error("REPLICATE_API_TOKEN is not set");
 
-  // Accounts without a payment method are throttled to 6 predictions/min with a
-  // burst of 1, so retry on 429 honoring Replicate's retry_after hint.
+  // Retry on 429 honoring Replicate's retry_after hint.
   const maxAttempts = 6;
   let createRes: globalThis.Response | undefined;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    createRes = await fetch(`${REPLICATE_BASE}/models/lucataco/clipseg/predictions`, {
+    createRes = await fetch(`${REPLICATE_BASE}/predictions`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
-        Prefer: "wait=30",
+        Prefer: "wait=60",
       },
       body: JSON.stringify({
-        input: { image: imageUrl, text },
+        version: GROUNDED_SAM_VERSION,
+        input: {
+          image: imageUrl,
+          mask_prompt: STRUCTURAL_MASK_PROMPT,
+          negative_mask_prompt: "",
+          adjustment_factor: 0,
+        },
       }),
-      signal: AbortSignal.timeout(60_000),
+      signal: AbortSignal.timeout(90_000),
     });
 
     if (createRes.status !== 429) break;
 
     const body = await createRes.text();
     if (attempt === maxAttempts) {
-      throw new Error(`CLIPSeg create failed (429) after ${maxAttempts} attempts: ${body}`);
+      throw new Error(`Grounded SAM create failed (429) after ${maxAttempts} attempts: ${body}`);
     }
     await new Promise((r) => setTimeout(r, rateLimitWaitMs(body)));
   }
 
   if (!createRes || !createRes.ok) {
     const body = createRes ? await createRes.text() : "no response";
-    throw new Error(`CLIPSeg create failed (${createRes?.status ?? "?"}): ${body}`);
+    throw new Error(`Grounded SAM create failed (${createRes?.status ?? "?"}): ${body}`);
   }
 
   const prediction = (await createRes.json()) as {
     id: string; status: string; output?: string | string[]; error?: string; urls?: { get: string };
   };
 
-  if (prediction.status === "succeeded") {
-    const output = prediction.output;
-    const url = Array.isArray(output) ? output[0] : output;
-    if (url) return url as string;
+  let output: string | string[] | undefined = prediction.output;
+  if (prediction.status !== "succeeded" || !output) {
+    output = await pollReplicateOutput(
+      prediction.id,
+      prediction.urls?.get ?? `${REPLICATE_BASE}/predictions/${prediction.id}`,
+    );
   }
 
-  return pollReplicate(
-    prediction.id,
-    prediction.urls?.get ?? `${REPLICATE_BASE}/predictions/${prediction.id}`,
+  // Output order: [annotated_mask, neg_annotated_mask, mask, inverted_mask].
+  // inverted_mask has white = NOT matching the prompt = furniture/decor to repaint.
+  const outputs = (Array.isArray(output) ? output : [output]).filter(
+    (u): u is string => typeof u === "string",
   );
+  const invertedMask =
+    outputs.find((u) => u.includes("inverted_mask")) ??
+    (outputs.length === 4 ? outputs[3] : undefined);
+  if (!invertedMask) {
+    throw new Error(`Grounded SAM output missing inverted_mask: ${JSON.stringify(outputs)}`);
+  }
+  return invertedMask;
 }
 
 /**
- * Build a binary inpaint mask from the source image using CLIPSeg segmentation.
+ * Build a binary inpaint mask from the source image using Grounded SAM segmentation.
  *
  * The mask uses the FLUX Fill Dev convention:
  *   - White (255) = repaint this area  (furniture, soft furnishings, decor)
@@ -253,53 +289,21 @@ async function generateInpaintMask(imageUrl: string, log: { info: (obj: unknown,
   const { width, height } = await sharp(sourceBuffer).metadata();
   if (!width || !height) throw new Error("Could not determine source image dimensions");
 
-  log.info({ width, height, prompts: STRUCTURAL_PROMPTS }, "Running CLIPSeg segmentation passes");
+  log.info({ width, height, maskPrompt: STRUCTURAL_MASK_PROMPT }, "Running Grounded SAM segmentation");
 
-  // --- 2. Run CLIPSeg passes sequentially — parallel fan-out instantly trips the
-  // 6-requests/min (burst 1) rate limit on Replicate accounts without a payment method ---
-  const mapUrls: string[] = [];
-  for (const text of STRUCTURAL_PROMPTS) {
-    mapUrls.push(await runClipSeg(imageUrl, text));
-  }
+  // --- 2. One Grounded SAM call segments all structural elements at once ---
+  const maskUrl = await runGroundedSam(imageUrl);
 
-  // --- 3. Download each probability map and extract raw grayscale pixels ---
-  const rawMaps = await Promise.all(
-    mapUrls.map(async (url) => {
-      const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
-      if (!res.ok) throw new Error(`Failed to fetch CLIPSeg output (${res.status})`);
-      const buf = Buffer.from(await res.arrayBuffer());
-      return sharp(buf)
-        .grayscale()
-        .resize(width, height, { fit: "fill" })
-        .raw()
-        .toBuffer();
-    }),
-  );
+  // --- 3. Download the inverted mask (white = repaint) ---
+  const maskRes = await fetch(maskUrl, { signal: AbortSignal.timeout(30_000) });
+  if (!maskRes.ok) throw new Error(`Failed to fetch Grounded SAM mask (${maskRes.status})`);
+  const maskBuffer = Buffer.from(await maskRes.arrayBuffer());
 
-  // --- 4. Union all structural maps ---
-  // A pixel is "structural" (black in final mask) if ANY map exceeds the threshold.
-  const totalPixels = width * height;
-  const structuralPixels = new Uint8Array(totalPixels); // 0 = non-structural, 255 = structural
-
-  for (const mapBuf of rawMaps) {
-    for (let i = 0; i < totalPixels; i++) {
-      if ((mapBuf[i] ?? 0) > CLIPSEG_THRESHOLD) {
-        structuralPixels[i] = 255;
-      }
-    }
-  }
-
-  // --- 5. Invert: structural → black (preserve), non-structural → white (repaint) ---
-  const maskPixels = Buffer.alloc(totalPixels);
-  for (let i = 0; i < totalPixels; i++) {
-    maskPixels[i] = structuralPixels[i] > 0 ? 0 : 255;
-  }
-
-  // --- 6. Smooth edges to avoid hard artefact borders ---
-  const maskPng = await sharp(maskPixels, {
-    raw: { width, height, channels: 1 },
-  })
-    .blur(5)          // soft Gaussian blur
+  // --- 4. Resize to source dimensions, binarise, and smooth edges ---
+  const maskPng = await sharp(maskBuffer)
+    .grayscale()
+    .resize(width, height, { fit: "fill" })
+    .blur(5)          // soft Gaussian blur to avoid hard artefact borders
     .threshold(128)   // re-binarise after blur
     .png()
     .toBuffer();
@@ -322,7 +326,7 @@ async function callFluxFillDev(
   const token = process.env.REPLICATE_API_TOKEN;
   if (!token) throw new Error("REPLICATE_API_TOKEN is not set");
 
-  // Same 429 retry as CLIPSeg — this is the 7th request in the same rate-limit window.
+  // Same 429 retry as Grounded SAM — protects against burst rate limits.
   const maxAttempts = 6;
   let createRes: globalThis.Response | undefined;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -426,7 +430,7 @@ function buildRestylePrompt(styleId: string, roomType: string): string {
 
 /**
  * Run the full inpainting pipeline:
- * 1. CLIPSeg → structural mask
+ * 1. Grounded SAM → structural mask
  * 2. FLUX Fill Dev → inpaint only the non-structural regions
  */
 async function callInteriorDesign(
@@ -434,7 +438,7 @@ async function callInteriorDesign(
   prompt: string,
   log: { info: (obj: unknown, msg: string) => void },
 ): Promise<string> {
-  log.info({}, "Generating structural mask via CLIPSeg");
+  log.info({}, "Generating structural mask via Grounded SAM");
   const maskDataUri = await generateInpaintMask(sourceUrl, log);
 
   log.info({}, "Running FLUX Fill Dev inpainting");
@@ -461,7 +465,7 @@ const upload = multer({
 /**
  * POST /image-gen/restyle
  * Redesign a room photo in one of the six supported interior design styles.
- * Uses an inpainting pipeline (CLIPSeg mask + FLUX Fill Dev) so that walls,
+ * Uses an inpainting pipeline (Grounded SAM mask + FLUX Fill Dev) so that walls,
  * floors, and windows are pixel-identical to the source.
  */
 router.post(
