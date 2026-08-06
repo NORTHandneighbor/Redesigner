@@ -241,49 +241,6 @@ async function generateInpaintMask(imageUrl: string, log: PipelineLogger): Promi
 }
 
 /**
- * Composite the AI-generated output back onto the untouched source photo.
- * Only the white (repaint) mask regions take pixels from the AI output;
- * everything else — walls, floors, ceilings, windows — is the original photo,
- * pixel-for-pixel. A slight feather on the mask avoids hard seams.
- */
-async function compositeOntoSource(
-  sourceBuffer: Buffer,
-  outputBuffer: Buffer,
-  maskPng: Buffer,
-  width: number,
-  height: number,
-): Promise<Buffer> {
-  // Feathered alpha: blur the binary mask slightly so seams blend.
-  const featheredMask = await sharp(maskPng)
-    .grayscale()
-    .resize(width, height, { fit: "fill" })
-    .blur(2)
-    .raw()
-    .toBuffer();
-
-  // AI output resized to source dims, with the feathered mask as its alpha channel.
-  const outputRgb = await sharp(outputBuffer)
-    .resize(width, height, { fit: "fill" })
-    .removeAlpha()
-    .raw()
-    .toBuffer();
-
-  const rgba = Buffer.alloc(width * height * 4);
-  for (let i = 0, p = 0; i < width * height; i++, p += 4) {
-    rgba[p] = outputRgb[i * 3] ?? 0;
-    rgba[p + 1] = outputRgb[i * 3 + 1] ?? 0;
-    rgba[p + 2] = outputRgb[i * 3 + 2] ?? 0;
-    rgba[p + 3] = featheredMask[i] ?? 0;
-  }
-
-  return sharp(sourceBuffer)
-    .resize(width, height, { fit: "fill" })
-    .composite([{ input: rgba, raw: { width, height, channels: 4 } }])
-    .jpeg({ quality: 92 })
-    .toBuffer();
-}
-
-/**
  * Call FLUX Fill Dev (inpainting) with the source image and pre-built mask.
  *
  * Mask convention (FLUX Fill Dev):
@@ -424,7 +381,10 @@ export function buildRestylePrompt(styleId: string, roomType: string): string {
  * Run the full inpainting pipeline:
  * 1. Grounded SAM → structural mask
  * 2. FLUX Fill Dev → inpaint only the non-structural regions
- * 3. Composite the generated regions onto the untouched source photo
+ *
+ * The FLUX Fill output is returned directly (no cut-and-paste compositing) so
+ * the result is one cohesive render: the mask keeps the room's structure very
+ * close to the original while the whole image shares consistent lighting.
  */
 export async function callInteriorDesign(
   sourceUrl: string,
@@ -432,18 +392,12 @@ export async function callInteriorDesign(
   log: PipelineLogger,
 ): Promise<Buffer> {
   log.info({}, "Generating structural mask via Grounded SAM");
-  const { maskDataUri, maskPng, sourceBuffer, width, height } =
-    await generateInpaintMask(sourceUrl, log);
+  const { maskDataUri } = await generateInpaintMask(sourceUrl, log);
 
   log.info({}, "Running FLUX Fill Dev inpainting");
   const outputUrl = await callFluxFillDev(sourceUrl, maskDataUri, prompt);
 
   const outputRes = await fetch(outputUrl, { signal: AbortSignal.timeout(60_000) });
   if (!outputRes.ok) throw new Error(`Failed to download Replicate output: ${outputRes.status}`);
-  const outputBuffer = Buffer.from(await outputRes.arrayBuffer());
-
-  // Paste only the repainted regions onto the untouched source photo so the
-  // room's structure keeps the original pixels at full sharpness.
-  log.info({}, "Compositing generated regions onto original photo");
-  return compositeOntoSource(sourceBuffer, outputBuffer, maskPng, width, height);
+  return Buffer.from(await outputRes.arrayBuffer());
 }
