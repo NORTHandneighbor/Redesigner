@@ -135,7 +135,12 @@ const upload = multer({
 router.post(
   "/image-gen/restyle",
   async (req: Request, res: Response) => {
-    const { storageKey, styleId, roomType } = req.body as { storageKey?: string; styleId?: string; roomType?: string };
+    const { storageKey, styleId, roomType, dimensions } = req.body as {
+      storageKey?: string;
+      styleId?: string;
+      roomType?: string;
+      dimensions?: { widthFt?: number; lengthFt?: number; ceilingHeightFt?: number };
+    };
 
     if (!storageKey || !styleId || !roomType) {
       res.status(400).json({ error: "storageKey, styleId, and roomType are required" });
@@ -147,7 +152,27 @@ router.post(
       return;
     }
 
-    const prompt = buildRestylePrompt(styleId, roomType);
+    // Validate optional dimensions: finite positive numbers within practical bounds.
+    let validDims: { widthFt?: number; lengthFt?: number; ceilingHeightFt?: number } | undefined;
+    if (dimensions !== undefined) {
+      if (typeof dimensions !== "object" || dimensions === null || Array.isArray(dimensions)) {
+        res.status(400).json({ error: "dimensions must be an object" });
+        return;
+      }
+      const bounds: Record<string, number> = { widthFt: 200, lengthFt: 200, ceilingHeightFt: 40 };
+      validDims = {};
+      for (const key of ["widthFt", "lengthFt", "ceilingHeightFt"] as const) {
+        const val = (dimensions as Record<string, unknown>)[key];
+        if (val === undefined || val === null) continue;
+        if (typeof val !== "number" || !Number.isFinite(val) || val < 1 || val > bounds[key]) {
+          res.status(400).json({ error: `dimensions.${key} must be a number between 1 and ${bounds[key]} (feet)` });
+          return;
+        }
+        validDims[key] = val;
+      }
+    }
+
+    const prompt = buildRestylePrompt(styleId, roomType, validDims);
 
     try {
       const sourceUrl = await objectStorageService.getSignedDownloadUrl(storageKey);

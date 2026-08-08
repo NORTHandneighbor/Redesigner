@@ -174,7 +174,12 @@ export const GetStorageObjectResponse = zod.unknown()
 export const RestyleRoomBody = zod.object({
   "storageKey": zod.string().describe('Storage key of the uploaded room photo'),
   "styleId": zod.enum(['classic', 'coastal', 'modern', 'transitional', 'warm-minimal', 'organic']).describe('Interior design style to apply'),
-  "roomType": zod.enum(['living-room', 'kitchen', 'dining-room', 'bedroom', 'bathroom', 'play-room', 'home-office']).describe('Type of room in the photo — used to keep the generated image in the correct room context')
+  "roomType": zod.enum(['living-room', 'kitchen', 'dining-room', 'bedroom', 'bathroom', 'play-room', 'home-office']).describe('Type of room in the photo — used to keep the generated image in the correct room context'),
+  "dimensions": zod.object({
+  "widthFt": zod.number().optional().describe('Room width in feet'),
+  "lengthFt": zod.number().optional().describe('Room length in feet'),
+  "ceilingHeightFt": zod.number().optional().describe('Ceiling height in feet')
+}).optional().describe('Optional room measurements used to keep generated furniture realistically scaled')
 })
 
 export const RestyleRoomResponse = zod.object({

@@ -20,6 +20,7 @@ export * from './imageProcessInput';
 export * from './imageProcessInputModel';
 export * from './imageProcessResult';
 export * from './imageRestyleInput';
+export * from './imageRestyleInputDimensions';
 export * from './imageRestyleInputRoomType';
 export * from './imageRestyleInputStyleId';
 export * from './imageRestyleResult';

@@ -6,9 +6,10 @@ import sharp from "sharp";
  *
  *   1. Grounded SAM → structural mask (walls/floor/ceiling/windows/doors)
  *   2. FLUX Fill Dev → inpaint only the non-structural regions
- *   3. Composite the generated regions back onto the untouched source photo
  *
- * This keeps the room's structure pixel-identical to the uploaded photo.
+ * The FLUX output is returned as one cohesive render: the mask keeps the
+ * room's structure very close to the original while the whole image shares
+ * consistent lighting.
  */
 
 export const REPLICATE_BASE = "https://api.replicate.com/v1";
@@ -185,31 +186,25 @@ export type PipelineLogger = { info: (obj: unknown, msg: string) => void };
  *   - White (255) = repaint this area  (furniture, soft furnishings, decor)
  *   - Black (0)   = keep this area     (walls, floor, ceiling, windows)
  *
- * Returns the mask as a base64 data-URI PNG ready to pass to FLUX Fill Dev,
- * plus the raw source image buffer and dimensions for final compositing.
+ * Returns the mask as a base64 data-URI PNG ready to pass to FLUX Fill Dev.
  */
 async function generateInpaintMask(imageUrl: string, log: PipelineLogger): Promise<{
   maskDataUri: string;
-  maskPng: Buffer;
-  sourceBuffer: Buffer;
-  width: number;
-  height: number;
 }> {
   // --- 1. Fetch source image to learn its dimensions ---
   const sourceRes = await fetch(imageUrl, { signal: AbortSignal.timeout(30_000) });
   if (!sourceRes.ok) throw new Error(`Failed to fetch source image (${sourceRes.status})`);
-  let sourceBuffer = Buffer.from(await sourceRes.arrayBuffer());
+  const sourceBuffer = Buffer.from(await sourceRes.arrayBuffer());
   let { width, height } = await sharp(sourceBuffer).metadata();
   if (!width || !height) throw new Error("Could not determine source image dimensions");
 
-  // Cap the working resolution — FLUX Fill generates at ~1MP anyway, so huge
-  // photos (e.g. 4284px phone shots) only add blur when stretched back up.
+  // Cap the mask working resolution — FLUX Fill generates at ~1MP anyway, so
+  // there is no benefit to a mask larger than this.
   const MAX_EDGE = 1600;
   if (width > MAX_EDGE || height > MAX_EDGE) {
     const scale = MAX_EDGE / Math.max(width, height);
     width = Math.round(width * scale);
     height = Math.round(height * scale);
-    sourceBuffer = await sharp(sourceBuffer).resize(width, height, { fit: "fill" }).jpeg({ quality: 95 }).toBuffer();
   }
 
   log.info({ width, height, maskPrompt: STRUCTURAL_MASK_PROMPT }, "Running Grounded SAM segmentation");
@@ -233,10 +228,6 @@ async function generateInpaintMask(imageUrl: string, log: PipelineLogger): Promi
 
   return {
     maskDataUri: `data:image/png;base64,${maskPng.toString("base64")}`,
-    maskPng,
-    sourceBuffer,
-    width,
-    height,
   };
 }
 
@@ -365,7 +356,28 @@ export const STYLE_ADDITIONS: Record<string, { name: string; furnishings: string
   },
 };
 
-export function buildRestylePrompt(styleId: string, roomType: string): string {
+export interface RoomDimensions {
+  widthFt?: number;
+  lengthFt?: number;
+  ceilingHeightFt?: number;
+}
+
+function describeDimensions(dims?: RoomDimensions): string {
+  if (!dims) return "";
+  const parts: string[] = [];
+  if (dims.widthFt && dims.lengthFt) {
+    parts.push(`approximately ${dims.widthFt} by ${dims.lengthFt} feet`);
+  } else if (dims.widthFt || dims.lengthFt) {
+    parts.push(`approximately ${dims.widthFt ?? dims.lengthFt} feet across`);
+  }
+  if (dims.ceilingHeightFt) {
+    parts.push(`with ${dims.ceilingHeightFt}-foot ceilings`);
+  }
+  if (parts.length === 0) return "";
+  return `The room measures ${parts.join(" ")}; all furniture is realistically sized and proportioned for a room of these dimensions. `;
+}
+
+export function buildRestylePrompt(styleId: string, roomType: string, dimensions?: RoomDimensions): string {
   const room = ROOM_LABELS[roomType] ?? roomType.replace(/-/g, " ");
   const style = STYLE_ADDITIONS[styleId];
   const name = style?.name ?? styleId.replace(/-/g, " ");
@@ -373,6 +385,7 @@ export function buildRestylePrompt(styleId: string, roomType: string): string {
   return (
     `A ${room} fully furnished in ${name} interior design style: ${furnishings}. ` +
     `All furniture and decor strictly follow the ${name} aesthetic. ` +
+    describeDimensions(dimensions) +
     `Photorealistic professional interior photography, natural lighting, sharp focus.`
   );
 }
@@ -399,5 +412,9 @@ export async function callInteriorDesign(
 
   const outputRes = await fetch(outputUrl, { signal: AbortSignal.timeout(60_000) });
   if (!outputRes.ok) throw new Error(`Failed to download Replicate output: ${outputRes.status}`);
-  return Buffer.from(await outputRes.arrayBuffer());
+  const outputBuffer = Buffer.from(await outputRes.arrayBuffer());
+
+  // FLUX returns webp; callers upload the result as image/jpeg, so transcode
+  // to keep the stored content type accurate.
+  return sharp(outputBuffer).jpeg({ quality: 92 }).toBuffer();
 }

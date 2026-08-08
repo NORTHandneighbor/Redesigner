@@ -169,6 +169,18 @@ export const ImageRestyleInputRoomType = {
   'home-office': 'home-office',
 } as const;
 
+/**
+ * Optional room measurements used to keep generated furniture realistically scaled
+ */
+export type ImageRestyleInputDimensions = {
+  /** Room width in feet */
+  widthFt?: number;
+  /** Room length in feet */
+  lengthFt?: number;
+  /** Ceiling height in feet */
+  ceilingHeightFt?: number;
+};
+
 export interface ImageRestyleInput {
   /** Storage key of the uploaded room photo */
   storageKey: string;
@@ -176,6 +188,8 @@ export interface ImageRestyleInput {
   styleId: ImageRestyleInputStyleId;
   /** Type of room in the photo — used to keep the generated image in the correct room context */
   roomType: ImageRestyleInputRoomType;
+  /** Optional room measurements used to keep generated furniture realistically scaled */
+  dimensions?: ImageRestyleInputDimensions;
 }
 
 export interface ImageRestyleResult {

@@ -11,6 +11,7 @@ const queryClient = new QueryClient();
 type StyleId = 'classic' | 'coastal' | 'modern' | 'transitional' | 'warm-minimal' | 'organic';
 type RoomTypeId = 'living-room' | 'kitchen' | 'dining-room' | 'bedroom' | 'bathroom' | 'play-room' | 'home-office';
 type SourceImage = { storageKey: string; previewUrl: string };
+type RoomDimensions = { widthFt?: number; lengthFt?: number; ceilingHeightFt?: number };
 type RestyleResult = { outputUrl: string; outputStorageKey: string; styleId: StyleId };
 type HistoryEntry = { id: string; sourcePreviewUrl: string; result: RestyleResult; styleLabel: string };
 
@@ -120,6 +121,7 @@ function MainStudio() {
   const [sourceImage, setSourceImage] = useState<SourceImage | null>(null);
   const [selectedStyle, setSelectedStyle] = useState<StyleId | null>(null);
   const [selectedRoomType, setSelectedRoomType] = useState<RoomTypeId | null>(null);
+  const [dimensions, setDimensions] = useState<{ widthFt: string; lengthFt: string; ceilingHeightFt: string }>({ widthFt: '', lengthFt: '', ceilingHeightFt: '' });
   const [isUploading, setIsUploading] = useState(false);
   const [isDragActive, setIsDragActive] = useState(false);
 
@@ -178,12 +180,22 @@ function MainStudio() {
       mainViewerRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
 
+    const parsedDims: RoomDimensions = {};
+    const w = parseFloat(dimensions.widthFt);
+    const l = parseFloat(dimensions.lengthFt);
+    const h = parseFloat(dimensions.ceilingHeightFt);
+    if (w > 0) parsedDims.widthFt = w;
+    if (l > 0) parsedDims.lengthFt = l;
+    if (h > 0) parsedDims.ceilingHeightFt = h;
+    const hasDims = Object.keys(parsedDims).length > 0;
+
     restyleMutation.mutate(
       {
         data: {
           storageKey: sourceImage.storageKey,
           styleId: selectedStyle,
-          roomType: selectedRoomType
+          roomType: selectedRoomType,
+          ...(hasDims ? { dimensions: parsedDims } : {})
         }
       },
       {
@@ -271,6 +283,37 @@ function MainStudio() {
                   accept="image/*"
                   onChange={handleFileSelect}
                 />
+              </div>
+            )}
+            {sourceImage && (
+              <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-[10px] font-bold uppercase tracking-widest text-foreground/70">Room Measurements</h3>
+                  <span className="text-[9px] uppercase tracking-widest text-muted-foreground font-semibold bg-background border border-border rounded px-1.5 py-0.5">Optional</span>
+                </div>
+                <p className="text-[10px] text-muted-foreground leading-relaxed">Helps the AI scale furniture realistically to your space.</p>
+                <div className="grid grid-cols-3 gap-2">
+                  {([
+                    { key: 'widthFt', label: 'Width' },
+                    { key: 'lengthFt', label: 'Length' },
+                    { key: 'ceilingHeightFt', label: 'Ceiling' },
+                  ] as const).map(({ key, label }) => (
+                    <div key={key} className="space-y-1">
+                      <label htmlFor={`dim-${key}`} className="block text-[9px] font-bold uppercase tracking-widest text-muted-foreground">{label} (ft)</label>
+                      <input
+                        id={`dim-${key}`}
+                        type="number"
+                        min="1"
+                        step="0.5"
+                        inputMode="decimal"
+                        placeholder="—"
+                        value={dimensions[key]}
+                        onChange={e => setDimensions(prev => ({ ...prev, [key]: e.target.value }))}
+                        className="w-full h-9 rounded-lg border border-border bg-background px-2.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-shadow"
+                      />
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </section>

@@ -976,6 +976,19 @@ components:
           type: string
           enum: [living-room, kitchen, dining-room, bedroom, bathroom, play-room, home-office]
           description: Type of room in the photo — used to keep the generated image in the correct room context
+        dimensions:
+          type: object
+          description: Optional room measurements used to keep generated furniture realistically scaled
+          properties:
+            widthFt:
+              type: number
+              description: Room width in feet
+            lengthFt:
+              type: number
+              description: Room length in feet
+            ceilingHeightFt:
+              type: number
+              description: Ceiling height in feet
       required:
         - storageKey
         - styleId
