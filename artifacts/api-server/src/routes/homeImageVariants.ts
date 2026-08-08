@@ -7,8 +7,11 @@ import { CreateHomeImageVariantBody, RenameHomeImageVariantBody, SetHomeImageVar
 import {
   callInteriorDesign,
   buildRestylePrompt,
+  describeDimensions,
+  parseRoomDimensions,
   ROOM_LABELS,
   STYLE_ADDITIONS,
+  type RoomDimensions,
 } from "../lib/interiorRestyle.js";
 
 // ---------------------------------------------------------------------------
@@ -33,6 +36,7 @@ function buildMobileRestylePrompt(
   styleLabel?: string,
   styleId?: string,
   roomType?: string,
+  dimensions?: RoomDimensions,
 ): string {
   const room = roomType
     ? (ROOM_LABELS[roomType] ?? roomType.replace(/-/g, " "))
@@ -47,7 +51,7 @@ function buildMobileRestylePrompt(
       : " Emphasize clean lines, warm neutrals, a cozy atmosphere, linen and wood.";
 
   if (resolvedStyleId) {
-    return buildRestylePrompt(resolvedStyleId, roomType ?? "room") + variation;
+    return buildRestylePrompt(resolvedStyleId, roomType ?? "room", dimensions) + variation;
   }
 
   const base = styleLabel
@@ -56,7 +60,9 @@ function buildMobileRestylePrompt(
   return (
     `A ${room} fully furnished in ${base}: furniture, rugs, and decor strictly following that aesthetic.` +
     variation +
-    " Photorealistic professional interior photography, natural lighting, sharp focus."
+    " " +
+    describeDimensions(dimensions) +
+    "Photorealistic professional interior photography, natural lighting, sharp focus."
   );
 }
 
@@ -102,16 +108,23 @@ router.post(
     const userId = req.user!.sub;
     const parentId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 
-    const { imageKey, styleLabel, styleId, roomType, label } = req.body as {
+    const { imageKey, styleLabel, styleId, roomType, label, dimensions } = req.body as {
       imageKey?: string;
       styleLabel?: string;
       styleId?: string;
       roomType?: string;
       label?: string;
+      dimensions?: unknown;
     };
 
     if (!imageKey) {
       res.status(400).json({ error: "imageKey is required" });
+      return;
+    }
+
+    const parsedDims = parseRoomDimensions(dimensions);
+    if (!parsedDims.ok) {
+      res.status(400).json({ error: parsedDims.error });
       return;
     }
 
@@ -127,10 +140,10 @@ router.post(
       // Get a signed download URL so Replicate can fetch the source image
       const sourceUrl = await objectStorageService.getSignedDownloadUrl(parent.storageKey);
 
-      const prompt = buildMobileRestylePrompt(imageKey, styleLabel, styleId, roomType);
+      const prompt = buildMobileRestylePrompt(imageKey, styleLabel, styleId, roomType, parsedDims.dims);
 
       req.log.info(
-        { parentId, imageKey, styleLabel, styleId, roomType },
+        { parentId, imageKey, styleLabel, styleId, roomType, dimensions: parsedDims.dims },
         "Starting inpainting-based restyle (Grounded SAM + FLUX Fill Dev)",
       );
 

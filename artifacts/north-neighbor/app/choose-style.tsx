@@ -5,6 +5,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { router } from 'expo-router';
@@ -34,23 +35,74 @@ const STYLE_IMAGES: Record<string, any> = {
   organic: require('../assets/images/style-classic.jpg'),
 };
 
+/**
+ * Bounds for optional room measurements (feet). Mirror the server's
+ * validation in parseRoomDimensions so a valid form never gets a 400.
+ */
+const DIMENSION_BOUNDS = {
+  widthFt: { min: 1, max: 200, label: 'Width' },
+  lengthFt: { min: 1, max: 200, label: 'Length' },
+  ceilingHeightFt: { min: 4, max: 50, label: 'Ceiling height' },
+} as const;
+
+type DimensionKey = keyof typeof DIMENSION_BOUNDS;
+
+/**
+ * Parse one measurement field. Empty string is valid (field is optional).
+ * Returns { valid, value } where value is undefined for empty input.
+ */
+function parseDimensionField(key: DimensionKey, raw: string): { valid: boolean; value?: number } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { valid: true };
+  const num = Number(trimmed.replace(',', '.'));
+  const { min, max } = DIMENSION_BOUNDS[key];
+  if (!Number.isFinite(num) || num < min || num > max) return { valid: false };
+  return { valid: true, value: num };
+}
+
 export default function ChooseStyleScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { setCurrentStyle } = useAppContext();
+  const { setCurrentStyle, setRoomDimensions } = useAppContext();
   const [selected, setSelected] = useState<string | null>(null);
+  const [dims, setDims] = useState<Record<DimensionKey, string>>({
+    widthFt: '',
+    lengthFt: '',
+    ceilingHeightFt: '',
+  });
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
   const bottomPad = Platform.OS === 'web' ? 34 : insets.bottom;
+
+  const fieldStates = (Object.keys(DIMENSION_BOUNDS) as DimensionKey[]).map(key => ({
+    key,
+    ...parseDimensionField(key, dims[key]),
+  }));
+  const invalidFields = fieldStates.filter(f => !f.valid);
+  const dimsValid = invalidFields.length === 0;
 
   const handleSelect = (id: string) => {
     setSelected(id);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
+  const handleDimChange = (key: DimensionKey, text: string) => {
+    // Allow only digits, one decimal separator
+    const cleaned = text.replace(/[^0-9.,]/g, '');
+    setDims(prev => ({ ...prev, [key]: cleaned }));
+  };
+
   const handleContinue = () => {
     const style = STYLES.find(s => s.id === selected);
-    if (!style) return;
+    if (!style || !dimsValid) return;
     setCurrentStyle(style);
+
+    // Store optional measurements (feet) so the AI scales furniture realistically
+    const entered: { widthFt?: number; lengthFt?: number; ceilingHeightFt?: number } = {};
+    for (const f of fieldStates) {
+      if (f.value !== undefined) entered[f.key] = f.value;
+    }
+    setRoomDimensions(Object.keys(entered).length > 0 ? entered : null);
+
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     router.push('/designs');
   };
@@ -98,6 +150,53 @@ export default function ChooseStyleScreen() {
           ))}
         </View>
 
+        {/* Optional room measurements */}
+        <View style={ss.dimsSection}>
+          <Text style={[ss.dimsTitle, { color: colors.foreground }]}>Room measurements</Text>
+          <Text style={[ss.dimsSubtitle, { color: colors.mutedForeground }]}>
+            Optional — helps us size furniture realistically (in feet)
+          </Text>
+          <View style={ss.dimsRow}>
+            {(Object.keys(DIMENSION_BOUNDS) as DimensionKey[]).map(key => {
+              const state = fieldStates.find(f => f.key === key)!;
+              return (
+                <View key={key} style={ss.dimField}>
+                  <Text style={[ss.dimLabel, { color: colors.mutedForeground }]}>
+                    {DIMENSION_BOUNDS[key].label}
+                  </Text>
+                  <TextInput
+                    value={dims[key]}
+                    onChangeText={text => handleDimChange(key, text)}
+                    keyboardType="decimal-pad"
+                    inputMode="decimal"
+                    placeholder="ft"
+                    placeholderTextColor={colors.mutedForeground}
+                    maxLength={6}
+                    style={[
+                      ss.dimInput,
+                      {
+                        color: colors.foreground,
+                        backgroundColor: colors.card,
+                        borderColor: state.valid ? colors.border : '#C0392B',
+                      },
+                    ]}
+                  />
+                </View>
+              );
+            })}
+          </View>
+          {!dimsValid && (
+            <Text style={ss.dimError}>
+              {invalidFields
+                .map(f => {
+                  const { label, min, max } = DIMENSION_BOUNDS[f.key];
+                  return `${label} must be between ${min} and ${max} ft`;
+                })
+                .join('. ')}
+            </Text>
+          )}
+        </View>
+
         <View style={{ height: Platform.OS === 'web' ? 34 + 84 : 120 }} />
       </ScrollView>
 
@@ -105,17 +204,17 @@ export default function ChooseStyleScreen() {
       <View style={[ss.footer, { paddingBottom: bottomPad + 20 }]}>
         <Pressable
           onPress={handleContinue}
-          disabled={!selected}
+          disabled={!selected || !dimsValid}
           style={({ pressed }) => [
             ss.continueBtn,
             {
-              backgroundColor: selected ? colors.primary : colors.muted,
+              backgroundColor: selected && dimsValid ? colors.primary : colors.muted,
               borderRadius: colors.radius,
               opacity: pressed ? 0.85 : 1,
             },
           ]}
         >
-          <Text style={[ss.continueBtnText, { color: selected ? '#fff' : colors.mutedForeground }]}>
+          <Text style={[ss.continueBtnText, { color: selected && dimsValid ? '#fff' : colors.mutedForeground }]}>
             GENERATE MY DESIGNS
           </Text>
         </Pressable>
@@ -162,6 +261,47 @@ const ss = StyleSheet.create({
     flexWrap: 'wrap',
     justifyContent: 'space-between',
     gap: 0,
+  },
+  dimsSection: {
+    marginTop: 24,
+  },
+  dimsTitle: {
+    fontSize: 16,
+    fontFamily: 'CormorantGaramond_700Bold',
+    letterSpacing: 0.2,
+    marginBottom: 2,
+  },
+  dimsSubtitle: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    marginBottom: 12,
+  },
+  dimsRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  dimField: {
+    flex: 1,
+  },
+  dimLabel: {
+    fontSize: 11,
+    fontFamily: 'Inter_600SemiBold',
+    letterSpacing: 0.4,
+    marginBottom: 6,
+  },
+  dimInput: {
+    height: 46,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    fontSize: 15,
+    fontFamily: 'Inter_400Regular',
+  },
+  dimError: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    color: '#C0392B',
+    marginTop: 8,
   },
   footer: {
     paddingHorizontal: 20,

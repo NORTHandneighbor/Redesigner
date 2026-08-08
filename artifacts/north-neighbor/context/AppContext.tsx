@@ -8,6 +8,13 @@ export interface StyleOption {
   label: string;
 }
 
+/** Optional room measurements (feet) used to scale AI-generated furniture realistically. */
+export interface RoomDimensions {
+  widthFt?: number;
+  lengthFt?: number;
+  ceilingHeightFt?: number;
+}
+
 export interface Design {
   id: string;
   name: string;
@@ -49,6 +56,8 @@ export interface Project {
   /** Ordered list of design IDs defining the display order of saved variants. */
   variantOrder?: string[];
   products: Product[];
+  /** Optional room measurements entered by the user (feet). */
+  roomDimensions?: RoomDimensions | null;
   createdAt: string;
 }
 
@@ -62,6 +71,8 @@ export interface CurrentProject {
   selectedStyle: StyleOption | null;
   /** Catalog items the user selected before restyling. */
   selectedCatalogItems: Product[] | null;
+  /** Optional room measurements entered by the user (feet). */
+  roomDimensions: RoomDimensions | null;
 }
 
 interface AppContextValue {
@@ -72,6 +83,8 @@ interface AppContextValue {
   /** uri — local device URI for preview; storageKey — server key; imageId — DB id */
   setCurrentRoomImage: (uri: string, storageKey: string | null, imageId: string | null) => void;
   setCurrentStyle: (style: StyleOption) => void;
+  /** Store optional room measurements (feet) for the current project. */
+  setRoomDimensions: (dims: RoomDimensions | null) => void;
   /** Store catalog items selected by the user before restyling. */
   setSelectedCatalogItems: (items: { id: string; name: string; price: number; category: string; imageUrl: string; shopUrl: string }[]) => void;
   saveProject: (designs: Design[]) => Promise<string>;
@@ -175,6 +188,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     roomImageId: null,
     selectedStyle: null,
     selectedCatalogItems: null,
+    roomDimensions: null,
   });
 
   useEffect(() => {
@@ -223,6 +237,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setCurrentProject(prev => ({ ...prev, selectedStyle: style }));
   }, []);
 
+  const setRoomDimensions = useCallback((dims: RoomDimensions | null) => {
+    setCurrentProject(prev => ({ ...prev, roomDimensions: dims }));
+  }, []);
+
   const setSelectedCatalogItems = useCallback(
     (items: { id: string; name: string; price: number; category: string; imageUrl: string; shopUrl: string }[]) => {
       const products = items.map(item => catalogItemToProduct(item));
@@ -248,6 +266,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         products: currentProject.selectedCatalogItems?.length
           ? currentProject.selectedCatalogItems
           : generateProducts(),
+        roomDimensions: currentProject.roomDimensions,
         createdAt: new Date().toISOString(),
       };
       setProjects(prev => {
@@ -297,6 +316,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       roomImageId: null,
       selectedStyle: null,
       selectedCatalogItems: null,
+      roomDimensions: null,
     });
   }, []);
 
@@ -331,6 +351,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               styleLabel,
               styleId,
               label: label ?? design.name,
+              dimensions: project.roomDimensions ?? undefined,
             });
             variant = {
               id: remote.id,
@@ -672,6 +693,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setUserName,
         setCurrentRoomImage,
         setCurrentStyle,
+        setRoomDimensions,
         setSelectedCatalogItems,
         saveProject,
         toggleFavoriteDesign,

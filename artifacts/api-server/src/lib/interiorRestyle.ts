@@ -195,18 +195,12 @@ async function generateInpaintMask(imageUrl: string, log: PipelineLogger): Promi
   const sourceRes = await fetch(imageUrl, { signal: AbortSignal.timeout(30_000) });
   if (!sourceRes.ok) throw new Error(`Failed to fetch source image (${sourceRes.status})`);
   const sourceBuffer = Buffer.from(await sourceRes.arrayBuffer());
-  let { width, height } = await sharp(sourceBuffer).metadata();
+  const { width, height } = await sharp(sourceBuffer).metadata();
   if (!width || !height) throw new Error("Could not determine source image dimensions");
 
-  // Cap the mask working resolution — FLUX Fill generates at ~1MP anyway, so
-  // there is no benefit to a mask larger than this.
-  const MAX_EDGE = 1600;
-  if (width > MAX_EDGE || height > MAX_EDGE) {
-    const scale = MAX_EDGE / Math.max(width, height);
-    width = Math.round(width * scale);
-    height = Math.round(height * scale);
-  }
-
+  // The mask MUST match the source image pixel-for-pixel: FLUX Fill Dev is
+  // given the original image URL, so the mask is resized to the source's
+  // exact dimensions (no cap) to keep the two inputs aligned.
   log.info({ width, height, maskPrompt: STRUCTURAL_MASK_PROMPT }, "Running Grounded SAM segmentation");
 
   // --- 2. One Grounded SAM call segments all structural elements at once ---
@@ -362,7 +356,40 @@ export interface RoomDimensions {
   ceilingHeightFt?: number;
 }
 
-function describeDimensions(dims?: RoomDimensions): string {
+/**
+ * Validate and normalize a client-supplied `dimensions` object.
+ * Each field is optional but, when present, must be a finite positive number
+ * within sensible bounds (width/length 1–200 ft, ceiling 4–50 ft).
+ * Returns { ok: true, dims } (undefined when nothing usable was supplied)
+ * or { ok: false, error } describing the first invalid field.
+ */
+export function parseRoomDimensions(
+  raw: unknown,
+): { ok: true; dims?: RoomDimensions } | { ok: false; error: string } {
+  if (raw === undefined || raw === null) return { ok: true };
+  if (typeof raw !== "object" || Array.isArray(raw)) {
+    return { ok: false, error: "dimensions must be an object" };
+  }
+  const input = raw as Record<string, unknown>;
+  const bounds: Record<keyof RoomDimensions, { min: number; max: number; label: string }> = {
+    widthFt: { min: 1, max: 200, label: "widthFt" },
+    lengthFt: { min: 1, max: 200, label: "lengthFt" },
+    ceilingHeightFt: { min: 4, max: 50, label: "ceilingHeightFt" },
+  };
+  const dims: RoomDimensions = {};
+  for (const key of Object.keys(bounds) as (keyof RoomDimensions)[]) {
+    const value = input[key];
+    if (value === undefined || value === null) continue;
+    const { min, max, label } = bounds[key];
+    if (typeof value !== "number" || !Number.isFinite(value) || value < min || value > max) {
+      return { ok: false, error: `${label} must be a number between ${min} and ${max}` };
+    }
+    dims[key] = Math.round(value * 10) / 10;
+  }
+  return { ok: true, dims: Object.keys(dims).length > 0 ? dims : undefined };
+}
+
+export function describeDimensions(dims?: RoomDimensions): string {
   if (!dims) return "";
   const parts: string[] = [];
   if (dims.widthFt && dims.lengthFt) {

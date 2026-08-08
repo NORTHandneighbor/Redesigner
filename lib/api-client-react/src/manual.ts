@@ -17,6 +17,12 @@ export interface RestyleHomeImageRequest {
   roomType?: string;
   /** Optional label stored on the resulting variant record. */
   label?: string;
+  /** Optional room measurements (feet) so generated furniture is realistically scaled. */
+  dimensions?: {
+    widthFt?: number;
+    lengthFt?: number;
+    ceilingHeightFt?: number;
+  };
 }
 
 /**

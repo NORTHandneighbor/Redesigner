@@ -94,6 +94,7 @@ export default function DesignsScreen() {
     const roomStorageKey = currentProject.roomStorageKey;
     const styleLabel = currentProject.selectedStyle?.label;
     const styleId = currentProject.selectedStyle?.id;
+    const roomDimensions = currentProject.roomDimensions ?? undefined;
     const hasRealImage =
       !!(roomImageId && roomStorageKey && !roomStorageKey.startsWith('mock/'));
 
@@ -118,6 +119,7 @@ export default function DesignsScreen() {
                 styleLabel,
                 styleId,
                 label: design.name,
+                dimensions: roomDimensions,
               });
               if (!cancelled) {
                 addGeneratedVariant(newId, design.id, {

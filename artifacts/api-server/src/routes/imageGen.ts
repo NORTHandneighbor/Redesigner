@@ -7,6 +7,7 @@ import {
   pollReplicate,
   callInteriorDesign,
   buildRestylePrompt,
+  parseRoomDimensions,
   STYLE_ADDITIONS,
 } from "../lib/interiorRestyle.js";
 
@@ -152,27 +153,15 @@ router.post(
       return;
     }
 
-    // Validate optional dimensions: finite positive numbers within practical bounds.
-    let validDims: { widthFt?: number; lengthFt?: number; ceilingHeightFt?: number } | undefined;
-    if (dimensions !== undefined) {
-      if (typeof dimensions !== "object" || dimensions === null || Array.isArray(dimensions)) {
-        res.status(400).json({ error: "dimensions must be an object" });
-        return;
-      }
-      const bounds: Record<string, number> = { widthFt: 200, lengthFt: 200, ceilingHeightFt: 40 };
-      validDims = {};
-      for (const key of ["widthFt", "lengthFt", "ceilingHeightFt"] as const) {
-        const val = (dimensions as Record<string, unknown>)[key];
-        if (val === undefined || val === null) continue;
-        if (typeof val !== "number" || !Number.isFinite(val) || val < 1 || val > bounds[key]) {
-          res.status(400).json({ error: `dimensions.${key} must be a number between 1 and ${bounds[key]} (feet)` });
-          return;
-        }
-        validDims[key] = val;
-      }
+    // Validate optional dimensions with the shared parser so the mobile and
+    // web restyle routes enforce identical bounds.
+    const parsedDims = parseRoomDimensions(dimensions);
+    if (!parsedDims.ok) {
+      res.status(400).json({ error: parsedDims.error });
+      return;
     }
 
-    const prompt = buildRestylePrompt(styleId, roomType, validDims);
+    const prompt = buildRestylePrompt(styleId, roomType, parsedDims.dims);
 
     try {
       const sourceUrl = await objectStorageService.getSignedDownloadUrl(storageKey);
