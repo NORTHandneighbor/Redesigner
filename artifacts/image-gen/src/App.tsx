@@ -324,10 +324,16 @@ function MainStudio() {
       }
       const results = await rehydrateAssets(keys);
       const restored: HistoryEntry[] = [];
+      const expired: PersistedEntry[] = [];
       for (const e of persisted) {
         const src = results[e.sourceStorageKey];
         const out = results[e.outputStorageKey];
-        if (!src || !out) continue; // dropped by the server (invalid/deleted)
+        if (!src || !out) {
+          // Dropped by the server — guest images are deleted from storage
+          // 48h after upload unless attached to an account.
+          expired.push(e);
+          continue;
+        }
         restored.push({
           id: e.id,
           sourceStorageKey: e.sourceStorageKey,
@@ -340,6 +346,28 @@ function MainStudio() {
       if (restored.length > 0) {
         // Newer designs generated while rehydrating (unlikely but possible) stay first.
         setHistory(prev => [...prev, ...restored.filter(r => !prev.some(p => p.id === r.id))]);
+      }
+      if (expired.length > 0) {
+        // Remove the expired entries from localStorage right away — the
+        // persistence effect won't fire when nothing was restored, so a
+        // rewrite here keeps them from reappearing as broken on next load.
+        try {
+          const expiredIds = new Set(expired.map(e => e.id));
+          const remaining = loadPersistedHistory().filter(e => !expiredIds.has(e.id));
+          localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(remaining));
+        } catch {
+          // localStorage unavailable — nothing to clean up.
+        }
+        toast.info(
+          expired.length === 1
+            ? '1 past design expired and was removed'
+            : `${expired.length} past designs expired and were removed`,
+          {
+            description:
+              'Guest designs are kept for 48 hours. Create an account in the North + Neighbor app to keep your designs permanently.',
+            duration: 8000,
+          },
+        );
       }
       setRestoreStatus('done');
       // Only mark hydrated on success — a failed restore must never allow the
