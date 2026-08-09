@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster, toast } from 'sonner';
-import { Upload, Loader2, Download, Image as ImageIcon, Check, ShoppingBag, ArrowLeft, ExternalLink } from 'lucide-react';
+import { Upload, Loader2, Download, Image as ImageIcon, Check, ShoppingBag, ArrowLeft, ExternalLink, X } from 'lucide-react';
 import { useRestyleRoom, useShopTheLook } from '@workspace/api-client-react';
 import { cn, Button } from './components/ui';
 
@@ -440,6 +440,13 @@ function MainStudio() {
     );
   };
 
+  const handleDeleteEntry = (id: string) => {
+    setHistory(prev => prev.filter(e => e.id !== id));
+    // Fall back gracefully if the deleted design was open anywhere.
+    if (currentEntryId === id) setCurrentEntryId(null);
+    if (shopEntryId === id) setShopEntryId(null);
+  };
+
   const isGenerating = restyleMutation.isPending;
 
   const shopEntry = shopEntryId ? history.find(e => e.id === shopEntryId) : null;
@@ -736,13 +743,17 @@ function MainStudio() {
                 </div>
              ) : (
                 history.map(entry => (
-                   <button
+                   <div
                       key={entry.id}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`View ${entry.styleLabel} design`}
                       className={cn(
-                         "relative h-full aspect-[4/3] rounded-lg overflow-hidden border-2 transition-all shrink-0 group shadow-sm bg-card",
+                         "relative h-full aspect-[4/3] rounded-lg overflow-hidden border-2 transition-all shrink-0 group shadow-sm bg-card cursor-pointer",
                          currentEntryId === entry.id ? "border-primary shadow-[0_4px_16px_rgba(var(--primary),0.2)] scale-[1.02]" : "border-border hover:border-foreground/30 hover:shadow-md"
                       )}
                       onClick={() => setCurrentEntryId(entry.id)}
+                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setCurrentEntryId(entry.id); } }}
                    >
                       <img src={entry.result.outputUrl} alt="Generated" className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
                       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent pt-10 pb-2 px-3 text-left">
@@ -751,7 +762,16 @@ function MainStudio() {
                       {currentEntryId === entry.id && (
                         <div className="absolute top-2 right-2 w-2 h-2 rounded-full bg-primary shadow-[0_0_8px_rgba(var(--primary),1)] ring-2 ring-white/50" />
                       )}
-                   </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete ${entry.styleLabel} design`}
+                        title="Delete design"
+                        className="absolute top-1.5 left-1.5 w-6 h-6 rounded-full bg-black/60 backdrop-blur-sm text-white/90 flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 focus-visible:opacity-100 transition-opacity hover:bg-black/80 hover:text-white shadow-sm"
+                        onClick={(e) => { e.stopPropagation(); handleDeleteEntry(entry.id); }}
+                      >
+                        <X className="w-3.5 h-3.5" strokeWidth={2.5} />
+                      </button>
+                   </div>
                 ))
              )}
           </div>
