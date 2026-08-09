@@ -1,39 +1,82 @@
 import type { NextFunction, Request, Response } from "express";
+import { db, rateLimitHits } from "@workspace/db";
+import { and, eq, gt, lt, asc, count, sql } from "drizzle-orm";
 
 export type RateLimitCheck =
   | { ok: true }
   | { ok: false; retryAfterSec: number };
 
 /**
- * Simple in-memory sliding-window rate limiter. Suitable for a
- * single-process server. `check(key)` consumes one slot when allowed.
+ * Postgres-backed sliding-window rate limiter. Hits are stored in the
+ * rate_limit_hits table so counters survive server restarts and are shared
+ * across instances. `check(key)` consumes one slot when allowed.
+ *
+ * Fail-open: if the database is unavailable the request is allowed rather
+ * than blocking legitimate traffic on an infrastructure hiccup.
  */
-export function createRateLimiter(options: { limit: number; windowMs: number }) {
-  const { limit, windowMs } = options;
-  const buckets = new Map<string, number[]>();
+export function createRateLimiter(options: { scope: string; limit: number; windowMs: number }) {
+  const { scope, limit, windowMs } = options;
+
+  // Prune expired rows for this scope at most once per window so the table
+  // can't grow unbounded, without a delete on every request.
+  let lastPruneAt = 0;
+
+  async function pruneIfDue(now: Date): Promise<void> {
+    if (now.getTime() - lastPruneAt < windowMs) return;
+    lastPruneAt = now.getTime();
+    await db
+      .delete(rateLimitHits)
+      .where(and(eq(rateLimitHits.scope, scope), lt(rateLimitHits.hitAt, new Date(now.getTime() - windowMs))));
+  }
 
   return {
-    check(key: string): RateLimitCheck {
-      const now = Date.now();
-      const hits = (buckets.get(key) ?? []).filter((t) => now - t < windowMs);
+    async check(key: string): Promise<RateLimitCheck> {
+      try {
+        const now = new Date();
+        const windowStart = new Date(now.getTime() - windowMs);
 
-      if (hits.length >= limit) {
-        buckets.set(key, hits);
-        const oldest = hits[0] ?? now;
-        return { ok: false, retryAfterSec: Math.max(1, Math.ceil((oldest + windowMs - now) / 1000)) };
+        const result = await db.transaction(async (tx) => {
+          // Serialize concurrent checks for the same scope+key (including
+          // across instances) so count-then-insert cannot oversubscribe the
+          // limit. The transaction-scoped advisory lock releases on commit.
+          await tx.execute(
+            sql`SELECT pg_advisory_xact_lock(hashtextextended(${`rate-limit:${scope}:${key}`}, 0))`,
+          );
+
+          const inWindow = and(
+            eq(rateLimitHits.scope, scope),
+            eq(rateLimitHits.key, key),
+            gt(rateLimitHits.hitAt, windowStart),
+          );
+
+          const [{ hits }] = await tx.select({ hits: count() }).from(rateLimitHits).where(inWindow);
+
+          if (hits >= limit) {
+            const [oldest] = await tx
+              .select({ hitAt: rateLimitHits.hitAt })
+              .from(rateLimitHits)
+              .where(inWindow)
+              .orderBy(asc(rateLimitHits.hitAt))
+              .limit(1);
+            const oldestMs = oldest?.hitAt.getTime() ?? now.getTime();
+            return {
+              ok: false as const,
+              retryAfterSec: Math.max(1, Math.ceil((oldestMs + windowMs - now.getTime()) / 1000)),
+            };
+          }
+
+          await tx.insert(rateLimitHits).values({ scope, key, hitAt: now });
+          return { ok: true as const };
+        });
+
+        if (result.ok) await pruneIfDue(now);
+        return result;
+      } catch (err) {
+        // Fail-open on DB errors so an infrastructure problem doesn't take
+        // down the public endpoints; log so it is visible.
+        console.error("rate-limit check failed, allowing request", err);
+        return { ok: true };
       }
-
-      hits.push(now);
-      buckets.set(key, hits);
-
-      // Opportunistic cleanup so the map can't grow unbounded.
-      if (buckets.size > 10_000) {
-        for (const [k, v] of buckets) {
-          if (v.every((t) => now - t >= windowMs)) buckets.delete(k);
-        }
-      }
-
-      return { ok: true };
     },
   };
 }
@@ -52,21 +95,26 @@ export function sendRateLimited(res: Response, message: string, retryAfterSec: n
  * cannot exhaust a victim IP's quota.
  */
 export function createRateLimitMiddleware(options: {
+  scope: string;
   limit: number;
   windowMs: number;
   message: string;
   keyFor?: (req: Request) => string;
 }) {
-  const { limit, windowMs, message, keyFor } = options;
-  const limiter = createRateLimiter({ limit, windowMs });
+  const { scope, limit, windowMs, message, keyFor } = options;
+  const limiter = createRateLimiter({ scope, limit, windowMs });
 
   return function rateLimit(req: Request, res: Response, next: NextFunction) {
     const key = keyFor?.(req) ?? req.ip ?? "anonymous";
-    const result = limiter.check(key);
-    if (!result.ok) {
-      sendRateLimited(res, message, result.retryAfterSec);
-      return;
-    }
-    next();
+    limiter
+      .check(key)
+      .then((result) => {
+        if (!result.ok) {
+          sendRateLimited(res, message, result.retryAfterSec);
+          return;
+        }
+        next();
+      })
+      .catch(next);
   };
 }

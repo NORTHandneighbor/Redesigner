@@ -182,6 +182,7 @@ function checkShopRateLimit(key: string): boolean {
 const rateLimitKey = (req: Request) => getAuthenticatedUserId(req) ?? req.ip ?? "anonymous";
 
 const uploadRateLimit = createRateLimitMiddleware({
+  scope: "upload",
   limit: 10,
   windowMs: 10 * 60_000,
   message: "Upload limit reached — you can upload up to 10 images every 10 minutes. Please try again shortly.",
@@ -191,13 +192,13 @@ const uploadRateLimit = createRateLimitMiddleware({
 // Generation limiting is checked *inside* the handlers, after validation and
 // token authorization, so malformed or unauthorized requests cannot burn a
 // victim NAT/IP's quota.
-const generationLimiter = createRateLimiter({ limit: 5, windowMs: 10 * 60_000 });
+const generationLimiter = createRateLimiter({ scope: "generation", limit: 5, windowMs: 10 * 60_000 });
 const GENERATION_LIMIT_MESSAGE =
   "Generation limit reached — you can create up to 5 AI designs every 10 minutes. Please try again shortly.";
 
 /** Returns true when allowed; otherwise sends the 429 and returns false. */
-function checkGenerationLimit(req: Request, res: Response): boolean {
-  const result = generationLimiter.check(rateLimitKey(req));
+async function checkGenerationLimit(req: Request, res: Response): Promise<boolean> {
+  const result = await generationLimiter.check(rateLimitKey(req));
   if (!result.ok) {
     sendRateLimited(res, GENERATION_LIMIT_MESSAGE, result.retryAfterSec);
     return false;
@@ -267,7 +268,7 @@ router.post(
 
     // Rate-limit only valid, authorized requests so invalid ones can't
     // exhaust a shared IP's quota.
-    if (!checkGenerationLimit(req, res)) return;
+    if (!(await checkGenerationLimit(req, res))) return;
 
     const matchedItems = await matchCatalogItems(roomType, designDirectionForStyle(styleId));
     const prompt = buildRestylePrompt(styleId, roomType, parsedDims.dims, matchedItems);
@@ -543,7 +544,7 @@ router.post(
     }
 
     // Rate-limit only valid, authorized requests (see restyle above).
-    if (!checkGenerationLimit(req, res)) return;
+    if (!(await checkGenerationLimit(req, res))) return;
 
     const {
       storageKey,

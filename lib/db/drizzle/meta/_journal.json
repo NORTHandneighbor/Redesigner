@@ -43,6 +43,13 @@
       "when": 1786295652882,
       "tag": "0005_catalog_seed",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1786303110798,
+      "tag": "0006_lush_longshot",
+      "breakpoints": true
     }
   ]
 }
