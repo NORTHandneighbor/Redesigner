@@ -285,17 +285,27 @@ function MainStudio() {
   // Whether persisted entries exist at mount — drives the "Restoring…" state
   // in the history strip while the rehydrate request is in flight.
   const [hasPersistedHistory] = useState(() => loadPersistedHistory().length > 0);
-  React.useEffect(() => {
-    if (hydrationStartedRef.current) return; // StrictMode double-mount guard
-    hydrationStartedRef.current = true;
+  // 'restoring' while the rehydrate request is in flight, 'error' when it
+  // failed (shows the Retry state in the history strip), 'done' on success.
+  const [restoreStatus, setRestoreStatus] = useState<'restoring' | 'error' | 'done'>(
+    () => (loadPersistedHistory().length > 0 ? 'restoring' : 'done'),
+  );
+  const restoreInFlightRef = useRef(false);
+
+  const runRestore = React.useCallback(async () => {
+    if (restoreInFlightRef.current) return;
+    restoreInFlightRef.current = true;
 
     const persisted = loadPersistedHistory();
     if (persisted.length === 0) {
+      setRestoreStatus('done');
       setIsHydrated(true);
+      restoreInFlightRef.current = false;
       return;
     }
 
-    (async () => {
+    setRestoreStatus('restoring');
+    try {
       const seen = new Set<string>();
       const keys: { storageKey: string; token: string }[] = [];
       for (const e of persisted) {
@@ -325,12 +335,23 @@ function MainStudio() {
         // Newer designs generated while rehydrating (unlikely but possible) stay first.
         setHistory(prev => [...prev, ...restored.filter(r => !prev.some(p => p.id === r.id))]);
       }
-    })()
-      .catch(() => {
-        toast.error('Could not restore your previous designs');
-      })
-      .finally(() => setIsHydrated(true));
+      setRestoreStatus('done');
+      // Only mark hydrated on success — a failed restore must never allow the
+      // persistence effect to overwrite the stored entries.
+      setIsHydrated(true);
+    } catch {
+      setRestoreStatus('error');
+      toast.error('Could not restore your previous designs');
+    } finally {
+      restoreInFlightRef.current = false;
+    }
   }, []);
+
+  React.useEffect(() => {
+    if (hydrationStartedRef.current) return; // StrictMode double-mount guard
+    hydrationStartedRef.current = true;
+    runRestore();
+  }, [runRestore]);
 
   // Save minimal history fields whenever history changes (skip until the
   // initial restore has finished so we never wipe stored entries).
@@ -732,10 +753,22 @@ function MainStudio() {
              <span className="text-[10px] font-bold text-muted-foreground bg-background px-2 py-1 rounded shadow-sm border border-border">{history.length} {history.length === 1 ? 'Design' : 'Designs'}</span>
           </div>
           <div className="flex-1 overflow-x-auto p-4 lg:p-5 flex gap-4 items-center custom-scrollbar">
-             {history.length === 0 && !isHydrated && hasPersistedHistory ? (
+             {history.length === 0 && restoreStatus === 'restoring' && hasPersistedHistory ? (
                 <div className="h-full w-full flex items-center justify-center gap-3">
                   <Loader2 className="w-4 h-4 text-primary animate-spin" />
                   <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest">Restoring your designs…</p>
+                </div>
+             ) : history.length === 0 && restoreStatus === 'error' ? (
+                <div className="h-full w-full flex items-center justify-center gap-4">
+                  <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest">Couldn't restore designs</p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="uppercase tracking-widest text-[10px] font-bold h-8 px-4"
+                    onClick={() => runRestore()}
+                  >
+                    Retry
+                  </Button>
                 </div>
              ) : history.length === 0 ? (
                 <div className="h-full w-full flex items-center justify-center">
