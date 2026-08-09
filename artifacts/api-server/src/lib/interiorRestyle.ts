@@ -99,6 +99,61 @@ function rateLimitWaitMs(body: string): number {
 
 export type PipelineLogger = { info: (obj: unknown, msg: string) => void };
 
+/** Pinned version of nightmareai/real-esrgan (community models require /predictions + version). */
+const REAL_ESRGAN_VERSION =
+  "b3ef194191d13140337468c916c2c5b96dd0cb06dffc032a022a31807f6a5ea8";
+
+/**
+ * Upscale the Kontext output 2x with Real-ESRGAN. Kontext returns ~1.2 MP
+ * images that look soft next to a real photo; upscaling restores the crisp,
+ * clear-photograph quality. Failure falls back to the original URL so an
+ * upscaler outage never breaks restyles.
+ */
+async function upscaleImage(imageUrl: string, log: PipelineLogger): Promise<string> {
+  const token = process.env.REPLICATE_API_TOKEN;
+  if (!token) throw new Error("REPLICATE_API_TOKEN is not set");
+  try {
+    const maxAttempts = 4;
+    let createRes: globalThis.Response | undefined;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      createRes = await fetch(`${REPLICATE_BASE}/predictions`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          Prefer: "wait=30",
+        },
+        body: JSON.stringify({
+          version: REAL_ESRGAN_VERSION,
+          input: { image: imageUrl, scale: 2, face_enhance: false },
+        }),
+        signal: AbortSignal.timeout(60_000),
+      });
+      if (createRes.status !== 429) break;
+      const body = await createRes.text();
+      if (attempt === maxAttempts) throw new Error(`Real-ESRGAN create failed (429): ${body}`);
+      await new Promise((r) => setTimeout(r, rateLimitWaitMs(body)));
+    }
+    if (!createRes || !createRes.ok) {
+      throw new Error(`Real-ESRGAN create failed (${createRes?.status ?? "?"})`);
+    }
+    const prediction = (await createRes.json()) as {
+      id: string; status: string; output?: string | string[]; urls?: { get: string };
+    };
+    if (prediction.status === "succeeded") {
+      const url = Array.isArray(prediction.output) ? prediction.output[0] : prediction.output;
+      if (url) return url;
+    }
+    return await pollReplicate(
+      prediction.id,
+      prediction.urls?.get ?? `${REPLICATE_BASE}/predictions/${prediction.id}`,
+    );
+  } catch (err) {
+    log.info({ err: String(err) }, "Upscale failed; using original resolution");
+    return imageUrl;
+  }
+}
+
 /**
  * Call FLUX Kontext Pro — instruction-based photo editing that preserves
  * camera angle, walls, windows, and proportions while changing only what the
@@ -374,7 +429,9 @@ export function buildRestylePrompt(styleId: string, roomType: string, dimensions
     `Replace the furniture, soft furnishings, and decor with ${name} interior design style pieces: ${furnishings}. ` +
     `Apply this direction: ${rules.moodFragment} ` +
     describeDimensions(dimensions) +
-    `Style notes: photorealistic, correct scale, believable natural shadows, real-world lived-in warmth — not a catalog showroom. ` +
+    `Style notes: this must look like a clear, sharp, unedited photograph taken with a real camera — ` +
+    `photorealistic materials, correct scale, believable natural shadows, crisp focus, high resolution, ` +
+    `real-world lived-in warmth, not a catalog showroom and not a digital rendering. ` +
     `Avoid: ${rules.avoidList}.`
   );
 }
@@ -391,7 +448,10 @@ export async function callInteriorDesign(
   log: PipelineLogger,
 ): Promise<Buffer> {
   log.info({}, "Running FLUX Kontext Pro photo edit");
-  const outputUrl = await callFluxKontext(sourceUrl, prompt);
+  const editedUrl = await callFluxKontext(sourceUrl, prompt);
+
+  log.info({}, "Upscaling output for photo-level clarity");
+  const outputUrl = await upscaleImage(editedUrl, log);
 
   const outputRes = await fetch(outputUrl, { signal: AbortSignal.timeout(60_000) });
   if (!outputRes.ok) throw new Error(`Failed to download Replicate output: ${outputRes.status}`);
