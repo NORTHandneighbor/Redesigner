@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
 import { toast } from 'sonner';
-import { ArrowLeft, ExternalLink, Loader2, Plus, Trash2, Upload, X } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Loader2, LogIn, LogOut, Pencil, Plus, Trash2, Upload, X } from 'lucide-react';
 import {
   useListCatalogItems,
   useCreateCatalogItem,
+  useUpdateCatalogItem,
   useDeleteCatalogItem,
+  useLogIn,
   type CatalogItem,
 } from '@workspace/api-client-react';
 import { cn, Button } from './components/ui';
+import { getAdminEmail, setAdminSession, clearAdminSession } from './adminAuth';
 
 const DIRECTIONS = [
   { id: 'light-timeless', label: 'Light + Timeless', swatch: 'bg-[#EDE7DC]' },
@@ -16,6 +19,9 @@ const DIRECTIONS = [
 ] as const;
 
 const CATEGORIES = ['sofa', 'chair', 'table', 'rug', 'lamp', 'art', 'plant', 'decor', 'storage', 'bed'] as const;
+
+/** UI-side copy of the catalog admin allowlist (server enforces the real one). */
+const ADMIN_EMAILS = ['jaioee11@gmail.com', 'snludwig@gmail.com', 'northandneighbor@gmail.com'];
 
 const ROOM_TYPE_OPTIONS = [
   { id: 'living-room', label: 'Living Room' },
@@ -51,9 +57,18 @@ async function uploadProductImage(file: File): Promise<string> {
 export function CatalogPage({ onBack }: { onBack: () => void }) {
   const { data: items, isLoading, refetch } = useListCatalogItems();
   const createMutation = useCreateCatalogItem();
+  const updateMutation = useUpdateCatalogItem();
   const deleteMutation = useDeleteCatalogItem();
+  const loginMutation = useLogIn();
+
+  // Admin session — catalog changes require an allowlisted account.
+  const [adminEmail, setAdminEmail] = useState<string | null>(() => getAdminEmail());
+  const [showLogin, setShowLogin] = useState(false);
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
 
   const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [shopUrl, setShopUrl] = useState('');
   const [category, setCategory] = useState<string>('sofa');
@@ -71,7 +86,65 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
   const resetForm = () => {
     setName(''); setShopUrl(''); setCategory('sofa'); setDirection('warm-collected');
     setRoomTypes([]); setPrice(''); setWidthIn(''); setDepthIn(''); setHeightIn('');
-    setNotes(''); setImageStorageKey(null); setImagePreview(null);
+    setNotes(''); setImageStorageKey(null); setImagePreview(null); setEditingId(null);
+  };
+
+  const handleLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    loginMutation.mutate(
+      { data: { email: loginEmail.trim(), password: loginPassword } },
+      {
+        onSuccess: (res) => {
+          // UI-only gate; the server independently enforces the allowlist.
+          if (!ADMIN_EMAILS.includes(res.user.email.toLowerCase())) {
+            toast.error("This account doesn't have permission to manage the catalog.");
+            return;
+          }
+          setAdminSession(res.token, res.user.email);
+          setAdminEmail(res.user.email);
+          setShowLogin(false);
+          setLoginEmail('');
+          setLoginPassword('');
+          toast.success('Signed in');
+        },
+        onError: () => toast.error('Sign in failed — check your email and password.'),
+      },
+    );
+  };
+
+  /** Handle 401 (expired/invalid session) on any catalog mutation. */
+  const handleSessionExpired = () => {
+    clearAdminSession();
+    setAdminEmail(null);
+    setShowForm(false);
+    resetForm();
+    setShowLogin(true);
+    toast.error('Your session expired — please sign in again.');
+  };
+
+  const handleLogout = () => {
+    clearAdminSession();
+    setAdminEmail(null);
+    setShowForm(false);
+    resetForm();
+  };
+
+  const startEdit = (item: CatalogItem) => {
+    setEditingId(item.id);
+    setName(item.name);
+    setShopUrl(item.shopUrl);
+    setCategory(item.category);
+    setDirection(item.designDirection);
+    setRoomTypes(item.roomTypes ?? []);
+    setPrice(item.price != null ? String(item.price) : '');
+    setWidthIn(item.widthIn != null ? String(item.widthIn) : '');
+    setDepthIn(item.depthIn != null ? String(item.depthIn) : '');
+    setHeightIn(item.heightIn != null ? String(item.heightIn) : '');
+    setNotes(item.notes ?? '');
+    setImageStorageKey(item.imageStorageKey ?? null);
+    setImagePreview(item.imageUrl ?? null);
+    setShowForm(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const parseNum = (v: string): number | undefined => {
@@ -98,32 +171,38 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
     e.preventDefault();
     if (!name.trim()) { toast.error('Please enter a product name.'); return; }
     if (!/^https?:\/\//i.test(shopUrl)) { toast.error('Please enter a valid product link (starting with http).'); return; }
-    createMutation.mutate(
-      {
-        data: {
-          name: name.trim(),
-          shopUrl,
-          category,
-          designDirection: direction as 'light-timeless' | 'warm-collected' | 'moody-cozy',
-          roomTypes,
-          imageStorageKey: imageStorageKey ?? undefined,
-          price: parseNum(price),
-          widthIn: parseNum(widthIn),
-          depthIn: parseNum(depthIn),
-          heightIn: parseNum(heightIn),
-          notes: notes.trim() || undefined,
-        },
+    const data = {
+      name: name.trim(),
+      shopUrl,
+      category,
+      designDirection: direction as 'light-timeless' | 'warm-collected' | 'moody-cozy',
+      roomTypes,
+      imageStorageKey: imageStorageKey ?? undefined,
+      price: parseNum(price),
+      widthIn: parseNum(widthIn),
+      depthIn: parseNum(depthIn),
+      heightIn: parseNum(heightIn),
+      notes: notes.trim() || undefined,
+    };
+    const callbacks = {
+      onSuccess: () => {
+        toast.success(editingId ? 'Product updated' : 'Product added to catalog');
+        resetForm();
+        setShowForm(false);
+        refetch();
       },
-      {
-        onSuccess: () => {
-          toast.success('Product added to catalog');
-          resetForm();
-          setShowForm(false);
-          refetch();
-        },
-        onError: (err: any) => toast.error(err?.error?.error || 'Could not save the product.'),
+      onError: (err: any) => {
+        const status = err?.status ?? err?.response?.status;
+        if (status === 401) handleSessionExpired();
+        else if (status === 403) toast.error("This account doesn't have permission to manage the catalog.");
+        else toast.error(err?.error?.error || 'Could not save the product.');
       },
-    );
+    };
+    if (editingId) {
+      updateMutation.mutate({ id: editingId, data }, callbacks);
+    } else {
+      createMutation.mutate({ data }, callbacks);
+    }
   };
 
   const handleDelete = (item: CatalogItem) => {
@@ -131,7 +210,12 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
       { id: item.id },
       {
         onSuccess: () => { toast.success(`Removed "${item.name}"`); refetch(); },
-        onError: () => toast.error('Could not delete the item.'),
+        onError: (err: any) => {
+          const status = err?.status ?? err?.response?.status;
+          if (status === 401) handleSessionExpired();
+          else if (status === 403) toast.error("This account doesn't have permission to manage the catalog.");
+          else toast.error('Could not delete the item.');
+        },
       },
     );
   };
@@ -151,10 +235,29 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
           >
             <ArrowLeft className="w-4 h-4" /> Back to Studio
           </button>
-          <Button size="sm" className="uppercase tracking-widest text-[10px] font-bold" onClick={() => setShowForm((v) => !v)}>
-            {showForm ? <X className="w-3.5 h-3.5 mr-1.5" /> : <Plus className="w-3.5 h-3.5 mr-1.5" />}
-            {showForm ? 'Close' : 'Add Product'}
-          </Button>
+          <div className="flex items-center gap-2">
+            {adminEmail ? (
+              <>
+                <span className="text-[10px] uppercase tracking-widest text-muted-foreground hidden sm:inline">{adminEmail}</span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="uppercase tracking-widest text-[10px] font-bold"
+                  onClick={handleLogout}
+                >
+                  <LogOut className="w-3.5 h-3.5 mr-1.5" /> Sign Out
+                </Button>
+                <Button size="sm" className="uppercase tracking-widest text-[10px] font-bold" onClick={() => { if (showForm) { resetForm(); } setShowForm((v) => !v); }}>
+                  {showForm ? <X className="w-3.5 h-3.5 mr-1.5" /> : <Plus className="w-3.5 h-3.5 mr-1.5" />}
+                  {showForm ? 'Close' : 'Add Product'}
+                </Button>
+              </>
+            ) : (
+              <Button size="sm" className="uppercase tracking-widest text-[10px] font-bold" onClick={() => setShowLogin((v) => !v)}>
+                <LogIn className="w-3.5 h-3.5 mr-1.5" /> {showLogin ? 'Close' : 'Admin Sign In'}
+              </Button>
+            )}
+          </div>
         </div>
         <h1 className="font-serif text-3xl lg:text-4xl tracking-tight">Product Catalog</h1>
         <p className="text-sm text-muted-foreground mt-2 max-w-2xl">
@@ -162,8 +265,44 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
           direction are automatically rendered into the result at their true dimensions.
         </p>
 
-        {/* Add form */}
-        {showForm && (
+        {/* Admin sign-in */}
+        {!adminEmail && showLogin && (
+          <form onSubmit={handleLogin} className="mt-8 border border-border rounded-lg bg-card p-6 max-w-md space-y-4">
+            <p className="text-xs text-muted-foreground">
+              Catalog changes are limited to North + Neighbor team accounts.
+            </p>
+            <div>
+              <label className={labelCls}>Email</label>
+              <input
+                className={inputCls}
+                type="email"
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+                placeholder="you@northandneighbor.com"
+                autoComplete="email"
+              />
+            </div>
+            <div>
+              <label className={labelCls}>Password</label>
+              <input
+                className={inputCls}
+                type="password"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                autoComplete="current-password"
+              />
+            </div>
+            <div className="flex justify-end">
+              <Button type="submit" disabled={loginMutation.isPending} className="uppercase tracking-widest text-[10px] font-bold">
+                {loginMutation.isPending && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
+                Sign In
+              </Button>
+            </div>
+          </form>
+        )}
+
+        {/* Add / edit form */}
+        {adminEmail && showForm && (
           <form onSubmit={handleSubmit} className="mt-8 border border-border rounded-lg bg-card p-6 space-y-5">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div>
@@ -277,10 +416,19 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
               </div>
             </div>
 
-            <div className="flex justify-end">
-              <Button type="submit" disabled={createMutation.isPending} className="uppercase tracking-widest text-[10px] font-bold">
-                {createMutation.isPending && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
-                Save Product
+            <div className="flex justify-end items-center gap-3">
+              {editingId && (
+                <button
+                  type="button"
+                  onClick={() => { resetForm(); setShowForm(false); }}
+                  className="text-xs font-semibold text-muted-foreground hover:text-foreground"
+                >
+                  Cancel
+                </button>
+              )}
+              <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending} className="uppercase tracking-widest text-[10px] font-bold">
+                {(createMutation.isPending || updateMutation.isPending) && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
+                {editingId ? 'Save Changes' : 'Save Product'}
               </Button>
             </div>
           </form>
@@ -306,13 +454,24 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-muted-foreground text-xs">No photo</div>
                     )}
-                    <button
-                      onClick={() => handleDelete(item)}
-                      className="absolute top-2 right-2 p-1.5 rounded-md bg-background/80 backdrop-blur text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
-                      title="Delete"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    {adminEmail && (
+                      <div className="absolute top-2 right-2 flex gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button
+                          onClick={() => startEdit(item)}
+                          className="p-1.5 rounded-md bg-background/80 backdrop-blur text-muted-foreground hover:text-foreground"
+                          title="Edit"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(item)}
+                          className="p-1.5 rounded-md bg-background/80 backdrop-blur text-muted-foreground hover:text-destructive"
+                          title="Delete"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
                   </div>
                   <div className="p-4 space-y-1.5">
                     <div className="flex items-start justify-between gap-2">

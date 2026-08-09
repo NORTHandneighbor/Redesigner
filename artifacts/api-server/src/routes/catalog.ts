@@ -1,10 +1,41 @@
-import { Router, type IRouter, type Request, type Response } from "express";
-import { db, catalogItems } from "@workspace/db";
+import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
+import { db, catalogItems, usersTable } from "@workspace/db";
 import { eq, desc } from "drizzle-orm";
 import { ObjectStorageService } from "../lib/objectStorage.js";
+import { requireAuth } from "../middlewares/requireAuth.js";
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
+
+/**
+ * Only these accounts may add, edit, or delete catalog items. Compared
+ * against the user's CURRENT email from the database (not the JWT claim,
+ * which can go stale after an email change).
+ */
+const CATALOG_ADMIN_EMAILS = new Set([
+  "jaioee11@gmail.com",
+  "snludwig@gmail.com",
+  "northandneighbor@gmail.com",
+]);
+
+async function requireCatalogAdmin(req: Request, res: Response, next: NextFunction) {
+  requireAuth(req, res, async () => {
+    try {
+      const [row] = await db
+        .select({ email: usersTable.email })
+        .from(usersTable)
+        .where(eq(usersTable.id, req.user!.sub))
+        .limit(1);
+      if (!row || !CATALOG_ADMIN_EMAILS.has(row.email.toLowerCase())) {
+        res.status(403).json({ error: "You don't have permission to manage the catalog" });
+        return;
+      }
+      next();
+    } catch (err) {
+      next(err);
+    }
+  });
+}
 
 export const DESIGN_DIRECTIONS = ["light-timeless", "warm-collected", "moody-cozy"] as const;
 
@@ -99,7 +130,7 @@ router.get("/catalog", async (_req: Request, res: Response) => {
 });
 
 /** POST /catalog — add a product. */
-router.post("/catalog", async (req: Request, res: Response) => {
+router.post("/catalog", requireCatalogAdmin, async (req: Request, res: Response) => {
   const parsed = parseBody(req.body);
   if (!parsed.ok) {
     res.status(400).json({ error: parsed.error });
@@ -110,7 +141,7 @@ router.post("/catalog", async (req: Request, res: Response) => {
 });
 
 /** PUT /catalog/:id — update a product. */
-router.put("/catalog/:id", async (req: Request, res: Response) => {
+router.put("/catalog/:id", requireCatalogAdmin, async (req: Request, res: Response) => {
   const parsed = parseBody(req.body);
   if (!parsed.ok) {
     res.status(400).json({ error: parsed.error });
@@ -129,7 +160,7 @@ router.put("/catalog/:id", async (req: Request, res: Response) => {
 });
 
 /** DELETE /catalog/:id — remove a product. */
-router.delete("/catalog/:id", async (req: Request, res: Response) => {
+router.delete("/catalog/:id", requireCatalogAdmin, async (req: Request, res: Response) => {
   const [row] = await db.delete(catalogItems).where(eq(catalogItems.id, String(req.params.id))).returning();
   if (!row) {
     res.status(404).json({ error: "Catalog item not found" });
