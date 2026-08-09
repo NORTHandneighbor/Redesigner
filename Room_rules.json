@@ -1,0 +1,415 @@
+{
+  "schema_version": "1.0",
+  "design_system_version": "nn-replicate-1.0",
+  "brand": "North + Neighbor",
+  "model": {
+    "provider": "replicate",
+    "model_id": "openai/gpt-image-2",
+    "workflow": "image_edit",
+    "quality_draft": "medium",
+    "quality_final": "high",
+    "number_of_images": 1,
+    "output_format": "webp",
+    "background": "opaque",
+    "supported_aspect_ratios": ["1:1", "3:2", "2:3"],
+    "max_style_references": 2,
+    "original_image_index": 0
+  },
+  "product_promise": "Six genuinely distinct design styles. The exact same physical room. One warm, livable North + Neighbor standard.",
+  "input_authority": [
+    "original_room_photo",
+    "homeowner_constraints",
+    "selected_style",
+    "selected_mood",
+    "north_neighbor_quality",
+    "style_references"
+  ],
+  "brand_principles": [
+    "timeless",
+    "warm",
+    "collected",
+    "cozy",
+    "elevated",
+    "approachable",
+    "layered",
+    "livable",
+    "intentional",
+    "buildable"
+  ],
+  "anti_sameness_rules": [
+    "Treat the shared brand layer as a quality standard, not a fixed visual recipe.",
+    "Do not force olive accents, greige walls, dark paneling, vintage rugs, landscape art, linen curtains, or brass into every style.",
+    "Choose art according to the room, architecture, sightlines, style, and missing visual element.",
+    "Do not use the same reference image across styles unless it calibrates photorealism only.",
+    "Do not reduce style transformation to color and accessory swaps."
+  ],
+  "architecture_lock": {
+    "hard_invariants": [
+      "camera position",
+      "viewpoint",
+      "lens perspective",
+      "crop logic",
+      "orientation",
+      "room proportions",
+      "wall locations",
+      "ceiling plane and height",
+      "floor boundaries",
+      "window locations and dimensions",
+      "door locations and dimensions",
+      "openings",
+      "fireplaces",
+      "columns",
+      "soffits",
+      "vents",
+      "stairs",
+      "exterior view",
+      "natural-light direction",
+      "permanent built-in footprint",
+      "required circulation",
+      "room function"
+    ],
+    "editable_default": [
+      "movable furniture",
+      "rugs",
+      "textiles",
+      "lamps",
+      "art",
+      "decor",
+      "window treatments",
+      "paint",
+      "removable wall finishes",
+      "cabinet color",
+      "cabinet hardware"
+    ],
+    "requires_authorization": [
+      "new built-ins",
+      "new millwork",
+      "flooring replacement",
+      "fixed-lighting relocation",
+      "fireplace facade changes",
+      "plumbing changes",
+      "cabinetry footprint changes",
+      "structural changes"
+    ]
+  },
+  "moods": {
+    "light_timeless": {
+      "label": "Light + Timeless",
+      "value": 1,
+      "direction": "Brighter daylight, lighter values, soft contrast, airy but not washed out. Mood affects brightness and contrast only and must not override style."
+    },
+    "warm_collected": {
+      "label": "Warm + Collected",
+      "value": 2,
+      "default": true,
+      "direction": "Warm balanced exposure, layered tonal depth, gentle shadow, and inviting evening-ready warmth. Mood affects brightness and contrast only and must not override style."
+    },
+    "moody_cozy": {
+      "label": "Moody + Cozy",
+      "value": 3,
+      "direction": "Deeper values, richer contrast, focused pools of warm light, and intimate atmosphere. Moody does not mean every wall or cabinet is dark. Mood must not override style."
+    }
+  },
+  "styles": {
+    "collected_classic": {
+      "label": "Collected Classic",
+      "thesis": "Timeless American tradition that feels gathered over time, tailored rather than ornate.",
+      "required_signals": [
+        "traditional proportions",
+        "tailored upholstery",
+        "warm wood",
+        "refined millwork where appropriate",
+        "one restrained pattern family",
+        "warm or aged metal",
+        "collected art or objects"
+      ],
+      "palette_materials": [
+        "cream",
+        "parchment",
+        "putty",
+        "tobacco",
+        "deep blue",
+        "muted green",
+        "oxblood only as a small accent",
+        "walnut",
+        "mahogany",
+        "aged oak",
+        "wool",
+        "linen",
+        "leather",
+        "marble",
+        "brass",
+        "bronze"
+      ],
+      "forms": [
+        "turned or tapered legs",
+        "framed cabinetry",
+        "classic casegoods",
+        "graceful curves",
+        "balanced symmetry with slight looseness"
+      ],
+      "avoid": [
+        "Victorian theatricality",
+        "red velvet parlors",
+        "excessive tufting",
+        "carved furniture overload",
+        "heavy burgundy drapes",
+        "matching furniture sets",
+        "theme-room historicism"
+      ]
+    },
+    "relaxed_coastal": {
+      "label": "Relaxed Coastal",
+      "thesis": "Airy, tailored ease shaped by light, natural fibers, and quiet coastal color, never beach themed.",
+      "required_signals": [
+        "pale or sun-washed wood",
+        "relaxed linen",
+        "woven fiber",
+        "soft blue-green or mineral accents",
+        "light visual weight",
+        "casual but tailored furniture"
+      ],
+      "palette_materials": [
+        "chalk",
+        "oyster",
+        "sand",
+        "fog blue",
+        "sea-glass green",
+        "driftwood",
+        "pale oak",
+        "limestone",
+        "linen",
+        "cotton",
+        "cane",
+        "seagrass"
+      ],
+      "forms": [
+        "slipcovered or softly tailored seating",
+        "simple cabinetry",
+        "light frames",
+        "woven accents",
+        "open silhouettes"
+      ],
+      "avoid": [
+        "anchors",
+        "shells",
+        "coral displays",
+        "navy-and-white stripe overload",
+        "rope decor",
+        "turquoise themes",
+        "weathered-everything",
+        "generic vacation rental styling"
+      ]
+    },
+    "refined_modern": {
+      "label": "Refined Modern",
+      "thesis": "Clean architectural clarity softened by natural materials and a few sculptural moments.",
+      "required_signals": [
+        "crisp geometry",
+        "low visual clutter",
+        "controlled contrast",
+        "flat or minimal profiles",
+        "one or two sculptural focal points",
+        "graphic lighting or art"
+      ],
+      "palette_materials": [
+        "warm white",
+        "camel",
+        "espresso",
+        "charcoal",
+        "muted earth",
+        "walnut",
+        "oak",
+        "honed stone",
+        "glass",
+        "plaster",
+        "blackened steel"
+      ],
+      "forms": [
+        "clean-lined seating",
+        "slab or flat-front cabinetry",
+        "simple planes",
+        "strong negative space",
+        "precise proportions"
+      ],
+      "avoid": [
+        "cold glossy minimalism",
+        "all-black rooms",
+        "sterile white boxes",
+        "chrome overload",
+        "random curves",
+        "ultra-trendy blob furniture",
+        "generic luxury-hotel styling"
+      ]
+    },
+    "warm_transitional": {
+      "label": "Warm Transitional",
+      "thesis": "Traditional comfort simplified with cleaner lines and a balanced mix of old and new.",
+      "required_signals": [
+        "familiar proportions",
+        "simplified millwork",
+        "tailored comfort",
+        "mixed clean and classic silhouettes",
+        "quiet contrast",
+        "limited pattern"
+      ],
+      "palette_materials": [
+        "creamy neutral",
+        "mushroom",
+        "warm taupe",
+        "walnut",
+        "soft charcoal",
+        "dusty blue or green",
+        "linen",
+        "wool",
+        "natural wood",
+        "understated stone",
+        "warm metals"
+      ],
+      "forms": [
+        "clean-track or softly rolled arms",
+        "simple framed cabinetry",
+        "restrained curves",
+        "classic layout with edited details"
+      ],
+      "avoid": [
+        "builder-beige sameness",
+        "catalog coordination",
+        "gray-on-gray",
+        "excessive farmhouse cues",
+        "modern pieces unrelated to the architecture"
+      ]
+    },
+    "quiet_minimal": {
+      "label": "Quiet Minimal",
+      "thesis": "Calm, warm restraint where every object earns its place and texture carries the room.",
+      "required_signals": [
+        "generous visual breathing room",
+        "low object count",
+        "tonal depth",
+        "soft light",
+        "gentle geometry",
+        "tactile surfaces",
+        "concealed or disciplined storage"
+      ],
+      "palette_materials": [
+        "bone",
+        "chalk",
+        "oat",
+        "clay",
+        "mushroom",
+        "pale or medium warm wood",
+        "limewash or plaster-like surfaces",
+        "linen",
+        "boucle used sparingly",
+        "wool",
+        "travertine"
+      ],
+      "forms": [
+        "simple volumes",
+        "subtle curves",
+        "low-profile furniture",
+        "quiet asymmetry",
+        "uninterrupted surfaces"
+      ],
+      "avoid": [
+        "empty beige boxes",
+        "monastic coldness",
+        "tiny scattered decor",
+        "stark black accents everywhere",
+        "trend-driven arches",
+        "boucle on every piece",
+        "artlessness"
+      ]
+    },
+    "organic_modern": {
+      "label": "Organic Modern",
+      "thesis": "Grounded modern structure animated by tactile natural materials and sculptural irregularity.",
+      "required_signals": [
+        "modern foundation",
+        "pronounced material texture",
+        "natural stone or wood grain",
+        "sculptural forms",
+        "earthy contrast",
+        "asymmetry",
+        "living or handcrafted elements"
+      ],
+      "palette_materials": [
+        "clay",
+        "flax",
+        "bark",
+        "moss",
+        "charcoal",
+        "warm cream",
+        "walnut",
+        "reclaimed or expressive oak",
+        "stone",
+        "linen",
+        "wool",
+        "ceramics",
+        "hand-forged metal"
+      ],
+      "forms": [
+        "substantial but simple furniture",
+        "irregular tables or objects",
+        "rounded edges balanced by clean architecture",
+        "sculptural lighting"
+      ],
+      "avoid": [
+        "plants as the only organic cue",
+        "boho clutter",
+        "rattan overload",
+        "beige-on-beige",
+        "raw-edge wood on every surface",
+        "spa-catalog sameness"
+      ]
+    }
+  },
+  "prompt_blocks": {
+    "task": "Edit and redesign IMAGE 1. This is an image-edit request for the exact physical room shown, not a request to invent a new room.",
+    "input_roles": "IMAGE 1 is the authoritative original room photograph. It controls all geometry, architecture, camera, perspective, crop, exterior view, and room proportions. IMAGE 2 and IMAGE 3, when present, are style references only. Learn their palette, material language, furniture silhouettes, pattern, lighting, and styling density. Do not copy their room, architecture, layout, openings, or camera.",
+    "architecture_lock": "Preserve exactly the camera position, viewpoint, perspective, crop, orientation, room width and depth, ceiling height and shape, floor boundaries, natural-light direction, and every wall, window, door, opening, fireplace, soffit, vent, column, and permanent built-in. Preserve the size, placement, trim, and relationship of openings to adjoining walls and preserve the exterior view.",
+    "brand_quality": "Create a timeless, warm, collected, elevated, approachable, layered and livable result. Diagnose scale and function before decorating. Use realistic furniture scale, believable construction, natural material behavior, coherent lighting, intentional negative space, and restrained styling. The room should look professionally photographed and realistically buildable.",
+    "negative_constraints": "Do not move, remove, resize, add, or duplicate windows, doors, walls, openings, fireplaces, vents, or permanent architecture. Do not enlarge the room, change the camera, distort perspective, copy a reference layout, add unapproved construction, block circulation, create a matching furniture set, over-accessorize, default to generic beige, or repeat North + Neighbor signature props mechanically. No collage, split image, before-and-after graphic, labels, text, logos, or watermarks.",
+    "output_contract": "Return one photorealistic redesigned image only, in the same orientation and closest supported aspect ratio as IMAGE 1. The result must be immediately recognizable as the same room after a professional design transformation. Change only the authorized design elements and keep everything else the same."
+  },
+  "qc": {
+    "hard_fail_rules": [
+      "A window, door, wall, opening, fireplace, ceiling, vent, or permanent feature moves, disappears, duplicates, or appears without authorization.",
+      "Camera angle, crop logic, perspective, or room proportions materially change.",
+      "The room becomes a different type or loses a required function.",
+      "The result is a collage, split image, labeled graphic, or contains a watermark.",
+      "Furniture blocks a door, walkway, desk, cabinet, or required use."
+    ],
+    "categories": {
+      "architecture_camera": {"max_points": 30, "minimum": 27},
+      "function_must_keep": {"max_points": 15, "minimum": 12},
+      "style_legibility": {"max_points": 20, "minimum": 16},
+      "style_separation": {"max_points": 10, "minimum": 7},
+      "scale_layout": {"max_points": 10, "minimum": 7},
+      "buildability": {"max_points": 5, "minimum": 3},
+      "photorealism": {"max_points": 5, "minimum": 3},
+      "brand_quality": {"max_points": 5, "minimum": 3}
+    },
+    "minimum_total": 85,
+    "acceptance_requires_no_hard_fail": true
+  },
+  "logging": [
+    "design_system_version",
+    "model_id",
+    "style_id",
+    "mood_id",
+    "room_type",
+    "permissions",
+    "must_keep_items",
+    "reference_asset_ids",
+    "compiled_prompt",
+    "aspect_ratio",
+    "quality",
+    "prediction_id",
+    "attempt_number",
+    "hard_fail",
+    "qc_scores",
+    "accepted"
+  ]
+}

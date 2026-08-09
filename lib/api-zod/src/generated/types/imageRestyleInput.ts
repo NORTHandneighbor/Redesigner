@@ -18,4 +18,6 @@ export interface ImageRestyleInput {
   roomType: ImageRestyleInputRoomType;
   /** Optional room measurements used to keep generated furniture realistically scaled */
   dimensions?: ImageRestyleInputDimensions;
+  /** Token issued by the upload endpoint proving this server stored the source image */
+  sourceToken: string;
 }

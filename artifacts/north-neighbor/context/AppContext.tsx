@@ -70,6 +70,8 @@ export interface CurrentProject {
   roomStorageKey: string | null;
   /** DB id of the home_images record, available after a successful upload. */
   roomImageId: string | null;
+  /** Guest flow: token from the public upload endpoint authorizing restyles of this key. */
+  roomSourceToken: string | null;
   selectedStyle: StyleOption | null;
   /** Catalog items the user selected before restyling. */
   selectedCatalogItems: Product[] | null;
@@ -83,7 +85,7 @@ interface AppContextValue {
   userName: string;
   setUserName: (name: string) => void;
   /** uri — local device URI for preview; storageKey — server key; imageId — DB id */
-  setCurrentRoomImage: (uri: string, storageKey: string | null, imageId: string | null) => void;
+  setCurrentRoomImage: (uri: string, storageKey: string | null, imageId: string | null, sourceToken?: string | null) => void;
   setCurrentStyle: (style: StyleOption) => void;
   /** Store optional room measurements (feet) for the current project. */
   setRoomDimensions: (dims: RoomDimensions | null) => void;
@@ -188,6 +190,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     roomImageUri: null,
     roomStorageKey: null,
     roomImageId: null,
+    roomSourceToken: null,
     selectedStyle: null,
     selectedCatalogItems: null,
     roomDimensions: null,
@@ -224,12 +227,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setCurrentRoomImage = useCallback(
-    (uri: string, storageKey: string | null, imageId: string | null) => {
+    (uri: string, storageKey: string | null, imageId: string | null, sourceToken: string | null = null) => {
       setCurrentProject(prev => ({
         ...prev,
         roomImageUri: uri,
         roomStorageKey: storageKey,
         roomImageId: imageId,
+        roomSourceToken: sourceToken,
       }));
     },
     []
@@ -316,6 +320,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       roomImageUri: null,
       roomStorageKey: null,
       roomImageId: null,
+      roomSourceToken: null,
       selectedStyle: null,
       selectedCatalogItems: null,
       roomDimensions: null,

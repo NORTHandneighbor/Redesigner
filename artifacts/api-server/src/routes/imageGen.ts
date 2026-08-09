@@ -193,15 +193,25 @@ const upload = multer({
 router.post(
   "/image-gen/restyle",
   async (req: Request, res: Response) => {
-    const { storageKey, styleId, roomType, dimensions } = req.body as {
+    const { storageKey, styleId, roomType, dimensions, sourceToken } = req.body as {
       storageKey?: string;
       styleId?: string;
       roomType?: string;
       dimensions?: { widthFt?: number; lengthFt?: number; ceilingHeightFt?: number };
+      sourceToken?: string;
     };
 
     if (!storageKey || !styleId || !roomType) {
       res.status(400).json({ error: "storageKey, styleId, and roomType are required" });
+      return;
+    }
+
+    // Authorization: the caller must present the token issued by the upload
+    // endpoint for this exact storage key (signature-only check, so tokens
+    // renewed via /rehydrate keep working). Prevents restyling arbitrary
+    // private objects and anonymous abuse of paid generation.
+    if (!sourceToken || !isShopTokenForKey(storageKey, sourceToken)) {
+      res.status(403).json({ error: "A valid sourceToken for this image is required" });
       return;
     }
 

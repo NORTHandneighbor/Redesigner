@@ -20,7 +20,8 @@ import { useColors } from '@/hooks/useColors';
 import { useAppContext, Design, ImageVariant } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
 import { buildStorageUrl } from '@/hooks/useStorageUrl';
-import { requestUploadUrl, createHomeImage, restyleHomeImage } from '@workspace/api-client-react';
+import { requestUploadUrl, createHomeImage, restyleHomeImage, restyleRoom } from '@workspace/api-client-react';
+import type { ImageRestyleInputStyleId } from '@workspace/api-client-react';
 import { DesignCard } from '@/components/DesignCard';
 import { VariantStrip } from '@/components/VariantStrip';
 import { VariantCompareModal } from '@/components/VariantCompareModal';
@@ -61,6 +62,9 @@ export default function DesignsScreen() {
   const [savingVariant, setSavingVariant] = useState<string | null>(null);
   const [variantError, setVariantError] = useState<string | null>(null);
   const [compareVariant, setCompareVariant] = useState<ImageVariant | null>(null);
+  // Guest mode: AI results keyed by design id (signed URLs, no server persistence)
+  const [guestResults, setGuestResults] = useState<Record<string, { outputUrl: string }>>({});
+  const [showSignupPrompt, setShowSignupPrompt] = useState(false);
   const [isSwapping, setIsSwapping] = useState(false);
   const [pendingSwapUri, setPendingSwapUri] = useState<string | null>(null);
   const spinAnim = useRef(new Animated.Value(0)).current;
@@ -92,6 +96,7 @@ export default function DesignsScreen() {
     // inside the async flow even if context state changes later.
     const roomImageId = currentProject.roomImageId;
     const roomStorageKey = currentProject.roomStorageKey;
+    const sourceToken = currentProject.roomSourceToken;
     const styleLabel = currentProject.selectedStyle?.label;
     const styleId = currentProject.selectedStyle?.id;
     const roomDimensions = currentProject.roomDimensions ?? undefined;
@@ -107,7 +112,36 @@ export default function DesignsScreen() {
       if (cancelled) return;
       setProjectId(newId);
 
-      if (hasRealImage) {
+      if (!user && roomStorageKey && sourceToken && !roomStorageKey.startsWith('mock/')) {
+        // Guest flow: generate through the public studio endpoint. Results are
+        // signed URLs only — nothing is stored against an account, so we
+        // invite the guest to create one afterwards. Requests run serially:
+        // the Replicate account's burst limit is 1, so parallel calls would
+        // just contend and retry.
+        const guestStyleId = (styleId ?? 'modern') as ImageRestyleInputStyleId;
+        let anySucceeded = false;
+        for (const design of newDesigns) {
+          if (cancelled) break;
+          try {
+            const result = await restyleRoom({
+              storageKey: roomStorageKey,
+              styleId: guestStyleId,
+              roomType: 'living-room',
+              dimensions: roomDimensions,
+              sourceToken,
+            });
+            anySucceeded = true;
+            if (!cancelled) {
+              setGuestResults(prev => ({ ...prev, [design.id]: { outputUrl: result.outputUrl } }));
+            }
+          } catch (err) {
+            console.error('[NN] Guest restyle failed:', err);
+          }
+        }
+        if (!cancelled && anySucceeded) {
+          setShowSignupPrompt(true);
+        }
+      } else if (hasRealImage) {
         // Generate both AI concepts in parallel via Replicate (~1–3 min each:
         // structural segmentation + inpainting, plus rate-limit retries).
         // Results are stored as auto-saved variants so they appear immediately.
@@ -159,6 +193,11 @@ export default function DesignsScreen() {
   };
 
   const handleSaveVariant = async (design: Design) => {
+    if (!user) {
+      // Guests can't persist designs — invite them to create an account.
+      setShowSignupPrompt(true);
+      return;
+    }
     if (!projectId) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setSavingVariant(design.id);
@@ -469,6 +508,8 @@ export default function DesignsScreen() {
                       uri: buildStorageUrl(variant.storageKey),
                       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
                     }
+                  : guestResults[design.id]
+                  ? { uri: guestResults[design.id].outputUrl }
                   : null;
               return (
                 <View key={design.id}>
@@ -554,6 +595,38 @@ export default function DesignsScreen() {
             : undefined
         }
       />
+
+      {/* Guest signup prompt — shown after AI designs are generated without an account */}
+      {showSignupPrompt && (
+        <View style={ss.promptOverlay}>
+          <View style={[ss.promptCard, { backgroundColor: colors.card, borderRadius: colors.radius }]}>
+            <View style={[ss.promptIcon, { backgroundColor: colors.secondary }]}>
+              <Ionicons name="bookmark-outline" size={26} color={colors.primary} />
+            </View>
+            <Text style={[ss.promptTitle, { color: colors.foreground }]}>
+              Want to store your designs?
+            </Text>
+            <Text style={[ss.promptText, { color: colors.mutedForeground }]}>
+              Create an account here to save your redesigns and come back to them anytime.
+            </Text>
+            <Pressable
+              onPress={() => {
+                setShowSignupPrompt(false);
+                (router as any).push('/auth/signup');
+              }}
+              style={({ pressed }) => [
+                ss.promptBtn,
+                { backgroundColor: colors.primary, borderRadius: colors.radius, opacity: pressed ? 0.85 : 1 },
+              ]}
+            >
+              <Text style={ss.promptBtnText}>CREATE AN ACCOUNT</Text>
+            </Pressable>
+            <Pressable onPress={() => setShowSignupPrompt(false)} hitSlop={10}>
+              <Text style={[ss.promptDismiss, { color: colors.mutedForeground }]}>Not now</Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
 
       {/* Crop/adjust modal — shown after picking a swap photo on native */}
       <CropModal
@@ -674,5 +747,60 @@ const ss = StyleSheet.create({
     fontSize: 12,
     fontFamily: 'Inter_400Regular',
     marginBottom: 4,
+  },
+  promptOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 28,
+    zIndex: 50,
+  },
+  promptCard: {
+    width: '100%',
+    maxWidth: 400,
+    padding: 24,
+    alignItems: 'center',
+    gap: 12,
+  },
+  promptIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
+  },
+  promptTitle: {
+    fontSize: 22,
+    fontFamily: 'CormorantGaramond_700Bold',
+    textAlign: 'center',
+  },
+  promptText: {
+    fontSize: 14,
+    fontFamily: 'Inter_400Regular',
+    textAlign: 'center',
+    lineHeight: 21,
+  },
+  promptBtn: {
+    alignSelf: 'stretch',
+    paddingVertical: 14,
+    alignItems: 'center',
+    marginTop: 6,
+  },
+  promptBtnText: {
+    color: '#fff',
+    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold',
+    letterSpacing: 2,
+  },
+  promptDismiss: {
+    fontSize: 13,
+    fontFamily: 'Inter_500Medium',
+    paddingVertical: 6,
   },
 });

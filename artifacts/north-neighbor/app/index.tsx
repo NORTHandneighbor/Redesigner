@@ -92,13 +92,13 @@ export default function OnboardingScreen() {
           {/* ── Buttons ── */}
           <View style={ss.btnStack}>
             <Pressable
-              onPress={() => (router as any).push('/auth/signup')}
+              onPress={() => (router as any).push('/upload')}
               style={({ pressed }) => [
                 ss.primaryBtn,
                 { backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1, borderRadius: 4 },
               ]}
             >
-              <Text style={ss.primaryBtnText}>GET STARTED</Text>
+              <Text style={ss.primaryBtnText}>DESIGN MY SPACE</Text>
             </Pressable>
 
             <Pressable

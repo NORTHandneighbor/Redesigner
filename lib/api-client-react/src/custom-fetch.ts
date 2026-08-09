@@ -30,6 +30,15 @@ export function setBaseUrl(url: string | null): void {
 }
 
 /**
+ * Read the configured base URL (or null when requests are relative).
+ * Useful for manual fetches (e.g. multipart uploads) that must target the
+ * same API server as the generated client.
+ */
+export function getBaseUrl(): string | null {
+  return _baseUrl;
+}
+
+/**
  * Register a getter that supplies a bearer auth token.  Before every fetch
  * the getter is invoked; when it returns a non-null string, an
  * `Authorization: Bearer <token>` header is attached to the request.

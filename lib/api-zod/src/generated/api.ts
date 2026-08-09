@@ -185,7 +185,8 @@ export const RestyleRoomBody = zod.object({
   "widthFt": zod.number().optional().describe('Room width in feet'),
   "lengthFt": zod.number().optional().describe('Room length in feet'),
   "ceilingHeightFt": zod.number().optional().describe('Ceiling height in feet')
-}).optional().describe('Optional room measurements used to keep generated furniture realistically scaled')
+}).optional().describe('Optional room measurements used to keep generated furniture realistically scaled'),
+  "sourceToken": zod.string().describe('Token issued by the upload endpoint proving this server stored the source image')
 })
 
 export const RestyleRoomResponse = zod.object({

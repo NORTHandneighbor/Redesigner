@@ -19,7 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
 import { useAppContext } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
-import { requestUploadUrl, createHomeImage } from '@workspace/api-client-react';
+import { requestUploadUrl, createHomeImage, getBaseUrl } from '@workspace/api-client-react';
 import { CropModal } from '@/components/CropModal';
 
 const PHOTO_SOURCE_KEY = '@north_neighbor/last_photo_source';
@@ -141,9 +141,38 @@ export default function UploadScreen() {
   const handleContinue = async () => {
     if (!imageUri) return;
 
-    // If not signed in, proceed with local URI (unauthenticated flow)
+    // Guest flow (no account): upload through the public studio endpoint so
+    // the AI can still redesign the real photo. No DB record is created.
     if (!user) {
-      setCurrentRoomImage(imageUri, null, null);
+      setIsUploading(true);
+      try {
+        const form = new FormData();
+        if (Platform.OS === 'web') {
+          // Web: fetch the blob from the object/data URI
+          const fileResponse = await fetch(imageUri);
+          const blob = await fileResponse.blob();
+          form.append('file', blob, 'room-photo.jpg');
+        } else {
+          // Native: append the RN file descriptor directly — some file://
+          // and content:// URIs cannot be fetched as blobs.
+          form.append('file', {
+            uri: imageUri,
+            name: 'room-photo.jpg',
+            type: 'image/jpeg',
+          } as unknown as Blob);
+        }
+        const base = getBaseUrl() ?? '';
+        const res = await fetch(`${base}/api/image-gen/upload`, { method: 'POST', body: form });
+        if (!res.ok) throw new Error(`Upload failed: ${res.status}`);
+        const data = (await res.json()) as { storageKey: string; token: string };
+        setCurrentRoomImage(imageUri, data.storageKey, null, data.token);
+      } catch (err) {
+        console.error('Guest upload error:', err);
+        // Fall back to local-only preview; designs will show placeholders
+        setCurrentRoomImage(imageUri, null, null);
+      } finally {
+        setIsUploading(false);
+      }
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       router.push('/choose-style');
       return;

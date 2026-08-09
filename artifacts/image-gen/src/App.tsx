@@ -439,6 +439,7 @@ function MainStudio() {
           storageKey: sourceImage.storageKey,
           styleId: selectedStyle,
           roomType: selectedRoomType,
+          sourceToken: sourceImage.token,
           ...(hasDims ? { dimensions: parsedDims } : {})
         }
       },

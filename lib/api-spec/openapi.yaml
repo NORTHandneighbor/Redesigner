@@ -1092,10 +1092,14 @@ components:
             ceilingHeightFt:
               type: number
               description: Ceiling height in feet
+        sourceToken:
+          type: string
+          description: Token issued by the upload endpoint proving this server stored the source image
       required:
         - storageKey
         - styleId
         - roomType
+        - sourceToken
 
     ShopTheLookInput:
       type: object
