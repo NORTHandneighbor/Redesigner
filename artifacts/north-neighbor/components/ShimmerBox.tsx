@@ -1,9 +1,9 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing } from 'react-native';
+import { Animated, Easing, type DimensionValue } from 'react-native';
 import { useColors } from '@/hooks/useColors';
 
 interface ShimmerBoxProps {
-  width: number | string;
+  width: DimensionValue;
   height: number;
   borderRadius?: number;
   /** Override the shimmer background color. Defaults to the theme's shimmer token. */

@@ -12,8 +12,10 @@ import {
   ROOM_LABELS,
   STYLE_ADDITIONS,
   type RoomDimensions,
+  designDirectionForStyle,
 } from "../lib/interiorRestyle.js";
 import { shopTokenFor } from "../lib/shopToken.js";
+import { matchCatalogItems } from "../lib/catalogMatch.js";
 
 /**
  * Attach a shop-the-look token to a variant record when its storage key is a
@@ -45,13 +47,13 @@ function styleIdFromLabel(styleLabel?: string): string | undefined {
  * variation flavor, and reflects the actual room type when provided
  * (falling back to a neutral "room" instead of hardcoding "living room").
  */
-function buildMobileRestylePrompt(
+async function buildMobileRestylePrompt(
   imageKey: string,
   styleLabel?: string,
   styleId?: string,
   roomType?: string,
   dimensions?: RoomDimensions,
-): string {
+): Promise<string> {
   const room = roomType
     ? (ROOM_LABELS[roomType] ?? roomType.replace(/-/g, " "))
     : "room";
@@ -65,7 +67,8 @@ function buildMobileRestylePrompt(
       : " Emphasize clean lines, warm neutrals, a cozy atmosphere, linen and wood.";
 
   if (resolvedStyleId) {
-    return buildRestylePrompt(resolvedStyleId, roomType ?? "room", dimensions) + variation;
+    const matchedItems = await matchCatalogItems(roomType ?? "room", designDirectionForStyle(resolvedStyleId));
+    return buildRestylePrompt(resolvedStyleId, roomType ?? "room", dimensions, matchedItems) + variation;
   }
 
   const base = styleLabel
@@ -154,7 +157,7 @@ router.post(
       // Get a signed download URL so Replicate can fetch the source image
       const sourceUrl = await objectStorageService.getSignedDownloadUrl(parent.storageKey);
 
-      const prompt = buildMobileRestylePrompt(imageKey, styleLabel, styleId, roomType, parsedDims.dims);
+      const prompt = await buildMobileRestylePrompt(imageKey, styleLabel, styleId, roomType, parsedDims.dims);
 
       req.log.info(
         { parentId, imageKey, styleLabel, styleId, roomType, dimensions: parsedDims.dims },

@@ -100,9 +100,9 @@ export default function ShopScreen() {
               const product = {
                 id: item.id,
                 name: item.name,
-                price: item.price,
-                category: item.category as 'chair' | 'table' | 'lamp' | 'rug' | 'sofa',
-                imageUrl: item.imageUrl,
+                price: item.price ?? null,
+                category: item.category,
+                imageUrl: item.imageUrl ?? null,
                 shopUrl: item.shopUrl,
                 isFavorite: false,
               };
@@ -170,7 +170,7 @@ export default function ShopScreen() {
             <View>
               <Text style={[ss.totalLabel, { color: colors.mutedForeground }]}>ESTIMATED TOTAL</Text>
               <Text style={[ss.totalAmount, { color: colors.foreground }]}>
-                ${project.products.reduce((sum, p) => sum + p.price, 0).toLocaleString()}
+                ${project.products.reduce((sum, p) => sum + (p.price ?? 0), 0).toLocaleString()}
               </Text>
             </View>
             <Pressable

@@ -5,15 +5,11 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { CatalogItemCategory } from './catalogItemCategory';
+import type { CatalogItemInput } from './catalogItemInput';
 
-export interface CatalogItem {
+export type CatalogItem = CatalogItemInput & ({
   id: string;
-  name: string;
-  category: CatalogItemCategory;
-  price: number;
-  /** Hosted image URL for the product */
-  imageUrl: string;
-  /** Direct shopping link for the product */
-  shopUrl: string;
-}
+  /** Signed URL for the product image */
+  imageUrl?: string | null;
+  createdAt: string;
+});

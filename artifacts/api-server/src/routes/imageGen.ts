@@ -13,7 +13,9 @@ import {
   buildRestylePrompt,
   parseRoomDimensions,
   STYLE_ADDITIONS,
+  designDirectionForStyle,
 } from "../lib/interiorRestyle.js";
+import { matchCatalogItems } from "../lib/catalogMatch.js";
 
 async function callFlux(
   sourceUrl: string,
@@ -216,7 +218,11 @@ router.post(
       return;
     }
 
-    const prompt = buildRestylePrompt(styleId, roomType, parsedDims.dims);
+    const matchedItems = await matchCatalogItems(roomType, designDirectionForStyle(styleId));
+    const prompt = buildRestylePrompt(styleId, roomType, parsedDims.dims, matchedItems);
+    if (matchedItems.length > 0) {
+      req.log.info({ count: matchedItems.length }, "Including catalog products in restyle prompt");
+    }
 
     try {
       const sourceUrl = await objectStorageService.getSignedDownloadUrl(storageKey);

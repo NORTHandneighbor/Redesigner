@@ -1,0 +1,348 @@
+import React, { useState } from 'react';
+import { toast } from 'sonner';
+import { ArrowLeft, ExternalLink, Loader2, Plus, Trash2, Upload, X } from 'lucide-react';
+import {
+  useListCatalogItems,
+  useCreateCatalogItem,
+  useDeleteCatalogItem,
+  type CatalogItem,
+} from '@workspace/api-client-react';
+import { cn, Button } from './components/ui';
+
+const DIRECTIONS = [
+  { id: 'light-timeless', label: 'Light + Timeless', swatch: 'bg-[#EDE7DC]' },
+  { id: 'warm-collected', label: 'Warm + Collected', swatch: 'bg-[#B98E63]' },
+  { id: 'moody-cozy', label: 'Moody + Cozy', swatch: 'bg-[#3E4A3D]' },
+] as const;
+
+const CATEGORIES = ['sofa', 'chair', 'table', 'rug', 'lamp', 'art', 'plant', 'decor', 'storage', 'bed'] as const;
+
+const ROOM_TYPE_OPTIONS = [
+  { id: 'living-room', label: 'Living Room' },
+  { id: 'kitchen', label: 'Kitchen' },
+  { id: 'dining-room', label: 'Dining Room' },
+  { id: 'bedroom', label: 'Bedroom' },
+  { id: 'bathroom', label: 'Bathroom' },
+  { id: 'play-room', label: 'Play Room' },
+  { id: 'home-office', label: 'Home Office' },
+] as const;
+
+function directionLabel(id: string | undefined): string {
+  return DIRECTIONS.find((d) => d.id === id)?.label ?? id ?? '';
+}
+
+function formatDims(item: CatalogItem): string {
+  const parts: string[] = [];
+  if (item.widthIn) parts.push(`${item.widthIn}"W`);
+  if (item.depthIn) parts.push(`${item.depthIn}"D`);
+  if (item.heightIn) parts.push(`${item.heightIn}"H`);
+  return parts.join(' × ');
+}
+
+async function uploadProductImage(file: File): Promise<string> {
+  const form = new FormData();
+  form.append('file', file);
+  const res = await fetch('/api/image-gen/upload', { method: 'POST', body: form });
+  if (!res.ok) throw new Error('Upload failed');
+  const data = (await res.json()) as { storageKey: string; previewUrl: string };
+  return data.storageKey;
+}
+
+export function CatalogPage({ onBack }: { onBack: () => void }) {
+  const { data: items, isLoading, refetch } = useListCatalogItems();
+  const createMutation = useCreateCatalogItem();
+  const deleteMutation = useDeleteCatalogItem();
+
+  const [showForm, setShowForm] = useState(false);
+  const [name, setName] = useState('');
+  const [shopUrl, setShopUrl] = useState('');
+  const [category, setCategory] = useState<string>('sofa');
+  const [direction, setDirection] = useState<string>('warm-collected');
+  const [roomTypes, setRoomTypes] = useState<string[]>([]);
+  const [price, setPrice] = useState('');
+  const [widthIn, setWidthIn] = useState('');
+  const [depthIn, setDepthIn] = useState('');
+  const [heightIn, setHeightIn] = useState('');
+  const [notes, setNotes] = useState('');
+  const [imageStorageKey, setImageStorageKey] = useState<string | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+
+  const resetForm = () => {
+    setName(''); setShopUrl(''); setCategory('sofa'); setDirection('warm-collected');
+    setRoomTypes([]); setPrice(''); setWidthIn(''); setDepthIn(''); setHeightIn('');
+    setNotes(''); setImageStorageKey(null); setImagePreview(null);
+  };
+
+  const parseNum = (v: string): number | undefined => {
+    if (!v.trim()) return undefined;
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 ? n : undefined;
+  };
+
+  const handleImageChange = async (file: File | undefined) => {
+    if (!file) return;
+    setIsUploadingImage(true);
+    try {
+      const key = await uploadProductImage(file);
+      setImageStorageKey(key);
+      setImagePreview(URL.createObjectURL(file));
+    } catch {
+      toast.error('Image upload failed. Please try again.');
+    } finally {
+      setIsUploadingImage(false);
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) { toast.error('Please enter a product name.'); return; }
+    if (!/^https?:\/\//i.test(shopUrl)) { toast.error('Please enter a valid product link (starting with http).'); return; }
+    createMutation.mutate(
+      {
+        data: {
+          name: name.trim(),
+          shopUrl,
+          category,
+          designDirection: direction as 'light-timeless' | 'warm-collected' | 'moody-cozy',
+          roomTypes,
+          imageStorageKey: imageStorageKey ?? undefined,
+          price: parseNum(price),
+          widthIn: parseNum(widthIn),
+          depthIn: parseNum(depthIn),
+          heightIn: parseNum(heightIn),
+          notes: notes.trim() || undefined,
+        },
+      },
+      {
+        onSuccess: () => {
+          toast.success('Product added to catalog');
+          resetForm();
+          setShowForm(false);
+          refetch();
+        },
+        onError: (err: any) => toast.error(err?.error?.error || 'Could not save the product.'),
+      },
+    );
+  };
+
+  const handleDelete = (item: CatalogItem) => {
+    deleteMutation.mutate(
+      { id: item.id },
+      {
+        onSuccess: () => { toast.success(`Removed "${item.name}"`); refetch(); },
+        onError: () => toast.error('Could not delete the item.'),
+      },
+    );
+  };
+
+  const inputCls =
+    'w-full bg-background border border-border rounded-md px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-primary';
+  const labelCls = 'block text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5';
+
+  return (
+    <div className="min-h-[100dvh] w-full bg-background text-foreground font-sans">
+      <div className="max-w-5xl mx-auto px-6 py-10">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-2">
+          <button
+            onClick={onBack}
+            className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" /> Back to Studio
+          </button>
+          <Button size="sm" className="uppercase tracking-widest text-[10px] font-bold" onClick={() => setShowForm((v) => !v)}>
+            {showForm ? <X className="w-3.5 h-3.5 mr-1.5" /> : <Plus className="w-3.5 h-3.5 mr-1.5" />}
+            {showForm ? 'Close' : 'Add Product'}
+          </Button>
+        </div>
+        <h1 className="font-serif text-3xl lg:text-4xl tracking-tight">Product Catalog</h1>
+        <p className="text-sm text-muted-foreground mt-2 max-w-2xl">
+          Real, purchasable furniture and decor. When you redesign a room, products matching the room type and design
+          direction are automatically rendered into the result at their true dimensions.
+        </p>
+
+        {/* Add form */}
+        {showForm && (
+          <form onSubmit={handleSubmit} className="mt-8 border border-border rounded-lg bg-card p-6 space-y-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div>
+                <label className={labelCls}>Product Name *</label>
+                <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="Boucle Accent Sofa" />
+              </div>
+              <div>
+                <label className={labelCls}>Product Link *</label>
+                <input className={inputCls} value={shopUrl} onChange={(e) => setShopUrl(e.target.value)} placeholder="https://..." />
+              </div>
+              <div>
+                <label className={labelCls}>Category *</label>
+                <select className={inputCls} value={category} onChange={(e) => setCategory(e.target.value)}>
+                  {CATEGORIES.map((c) => (
+                    <option key={c} value={c}>{c.charAt(0).toUpperCase() + c.slice(1)}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>Design Direction *</label>
+                <div className="flex gap-2">
+                  {DIRECTIONS.map((d) => (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() => setDirection(d.id)}
+                      className={cn(
+                        'flex-1 border rounded-md px-2 py-2 text-[11px] font-semibold transition-all',
+                        direction === d.id ? 'border-primary ring-1 ring-primary' : 'border-border hover:border-foreground/30',
+                      )}
+                    >
+                      <span className={cn('inline-block w-2.5 h-2.5 rounded-full mr-1.5 align-middle', d.swatch)} />
+                      {d.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label className={labelCls}>Rooms (leave empty for any room)</label>
+              <div className="flex flex-wrap gap-2">
+                {ROOM_TYPE_OPTIONS.map((r) => {
+                  const active = roomTypes.includes(r.id);
+                  return (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => setRoomTypes((prev) => (active ? prev.filter((x) => x !== r.id) : [...prev, r.id]))}
+                      className={cn(
+                        'border rounded-full px-3 py-1 text-[11px] font-semibold transition-all',
+                        active ? 'border-primary bg-primary/10 text-foreground' : 'border-border text-muted-foreground hover:border-foreground/30',
+                      )}
+                    >
+                      {r.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div>
+                <label className={labelCls}>Width (in)</label>
+                <input className={inputCls} type="number" min="0" step="0.5" value={widthIn} onChange={(e) => setWidthIn(e.target.value)} placeholder="84" />
+              </div>
+              <div>
+                <label className={labelCls}>Depth (in)</label>
+                <input className={inputCls} type="number" min="0" step="0.5" value={depthIn} onChange={(e) => setDepthIn(e.target.value)} placeholder="36" />
+              </div>
+              <div>
+                <label className={labelCls}>Height (in)</label>
+                <input className={inputCls} type="number" min="0" step="0.5" value={heightIn} onChange={(e) => setHeightIn(e.target.value)} placeholder="32" />
+              </div>
+              <div>
+                <label className={labelCls}>Price (USD)</label>
+                <input className={inputCls} type="number" min="0" step="1" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="1299" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div>
+                <label className={labelCls}>Product Photo</label>
+                <label
+                  className={cn(
+                    'flex items-center gap-3 border border-dashed border-border rounded-md px-4 py-3 cursor-pointer hover:border-foreground/40 transition-colors',
+                    isUploadingImage && 'opacity-60 pointer-events-none',
+                  )}
+                >
+                  {imagePreview ? (
+                    <img src={imagePreview} alt="" className="w-10 h-10 rounded object-cover" />
+                  ) : isUploadingImage ? (
+                    <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+                  ) : (
+                    <Upload className="w-5 h-5 text-muted-foreground" />
+                  )}
+                  <span className="text-xs text-muted-foreground">
+                    {imagePreview ? 'Replace photo' : isUploadingImage ? 'Uploading…' : 'Upload a product photo'}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => handleImageChange(e.target.files?.[0])}
+                  />
+                </label>
+              </div>
+              <div>
+                <label className={labelCls}>Notes for the AI (color, material, style)</label>
+                <input className={inputCls} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="cream boucle fabric, low profile, rounded arms" />
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <Button type="submit" disabled={createMutation.isPending} className="uppercase tracking-widest text-[10px] font-bold">
+                {createMutation.isPending && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
+                Save Product
+              </Button>
+            </div>
+          </form>
+        )}
+
+        {/* List */}
+        <div className="mt-8">
+          {isLoading ? (
+            <div className="flex items-center justify-center py-20 text-muted-foreground">
+              <Loader2 className="w-6 h-6 animate-spin" />
+            </div>
+          ) : !items || items.length === 0 ? (
+            <div className="text-center py-20 text-muted-foreground text-sm">
+              No products yet. Add your first item to start furnishing redesigns with real products.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {items.map((item) => (
+                <div key={item.id} className="border border-border rounded-lg bg-card overflow-hidden group">
+                  <div className="aspect-[4/3] bg-secondary/50 relative">
+                    {item.imageUrl ? (
+                      <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-muted-foreground text-xs">No photo</div>
+                    )}
+                    <button
+                      onClick={() => handleDelete(item)}
+                      className="absolute top-2 right-2 p-1.5 rounded-md bg-background/80 backdrop-blur text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
+                      title="Delete"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="p-4 space-y-1.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="font-serif text-base leading-tight">{item.name}</h3>
+                      {item.price != null && <span className="text-sm text-muted-foreground shrink-0">${item.price.toLocaleString()}</span>}
+                    </div>
+                    <div className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">
+                      {item.category} · {directionLabel(item.designDirection)}
+                    </div>
+                    {formatDims(item) && <div className="text-xs text-muted-foreground">{formatDims(item)}</div>}
+                    {item.roomTypes && item.roomTypes.length > 0 && (
+                      <div className="text-xs text-muted-foreground">
+                        {item.roomTypes.map((r) => ROOM_TYPE_OPTIONS.find((o) => o.id === r)?.label ?? r).join(', ')}
+                      </div>
+                    )}
+                    <a
+                      href={item.shopUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline pt-1"
+                    >
+                      View product <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

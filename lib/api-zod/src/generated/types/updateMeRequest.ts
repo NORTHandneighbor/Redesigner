@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { UpdateMeRequestPhotoSourceDefault } from './updateMeRequestPhotoSourceDefault';
 
 export interface UpdateMeRequest {
   /**
@@ -14,4 +15,6 @@ export interface UpdateMeRequest {
   displayName?: string;
   /** New email address for the account */
   email?: string;
+  /** Preferred default photo source, or null to always ask */
+  photoSourceDefault?: UpdateMeRequestPhotoSourceDefault;
 }

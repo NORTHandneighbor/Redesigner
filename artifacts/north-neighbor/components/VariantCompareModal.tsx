@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import ViewShot, { ViewShotRef } from 'react-native-view-shot';
+import ViewShot from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import * as Haptics from 'expo-haptics';
 import { useColors } from '@/hooks/useColors';
@@ -62,7 +62,7 @@ export function VariantCompareModal({
   const [beforeLoading, setBeforeLoading] = useState(true);
   const [isSharing, setIsSharing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const viewShotRef = useRef<ViewShotRef>(null);
+  const viewShotRef = useRef<ViewShot>(null);
 
   const panResponder = useRef(
     PanResponder.create({
@@ -100,7 +100,8 @@ export function VariantCompareModal({
     if (!viewShotRef.current || isSharing) return;
     try {
       setIsSharing(true);
-      const uri = await viewShotRef.current.capture();
+      const uri = await viewShotRef.current.capture?.();
+      if (!uri) throw new Error('Capture returned no image');
       const available = await Sharing.isAvailableAsync();
       if (!available) {
         Alert.alert('Sharing not available', 'Your device does not support sharing.');
@@ -132,7 +133,8 @@ export function VariantCompareModal({
         );
         return;
       }
-      const uri = await viewShotRef.current.capture();
+      const uri = await viewShotRef.current.capture?.();
+      if (!uri) throw new Error('Capture returned no image');
       await MediaLibrary.saveToLibraryAsync(uri);
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err) {

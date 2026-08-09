@@ -22,9 +22,11 @@ import type {
 import type {
   AuthResponse,
   CatalogItem,
+  CatalogItemInput,
   ConfirmEmailChangeParams,
   CreateHomeImageRequest,
   CreateHomeImageVariantRequest,
+  DeleteCatalogItem200,
   ErrorResponse,
   HealthStatus,
   HomeImage,
@@ -953,6 +955,294 @@ export const useShopTheLook = <TError = ErrorType<ErrorResponse>,
       return useMutation(getShopTheLookMutationOptions(options));
     }
 
+export const getListCatalogItemsUrl = () => {
+
+
+
+
+  return `/api/catalog`
+}
+
+/**
+ * @summary List all product catalog items
+ */
+export const listCatalogItems = async ( options?: RequestInit): Promise<CatalogItem[]> => {
+
+  return customFetch<CatalogItem[]>(getListCatalogItemsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCatalogItemsQueryKey = () => {
+    return [
+    `/api/catalog`
+    ] as const;
+    }
+
+
+export const getListCatalogItemsQueryOptions = <TData = Awaited<ReturnType<typeof listCatalogItems>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCatalogItems>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCatalogItemsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCatalogItems>>> = ({ signal }) => listCatalogItems({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCatalogItems>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListCatalogItemsQueryResult = NonNullable<Awaited<ReturnType<typeof listCatalogItems>>>
+export type ListCatalogItemsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List all product catalog items
+ */
+
+export function useListCatalogItems<TData = Awaited<ReturnType<typeof listCatalogItems>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCatalogItems>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListCatalogItemsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateCatalogItemUrl = () => {
+
+
+
+
+  return `/api/catalog`
+}
+
+/**
+ * @summary Add a product to the catalog
+ */
+export const createCatalogItem = async (catalogItemInput: CatalogItemInput, options?: RequestInit): Promise<CatalogItem> => {
+
+  return customFetch<CatalogItem>(getCreateCatalogItemUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(catalogItemInput)
+  }
+);}
+
+
+
+
+export const getCreateCatalogItemMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCatalogItem>>, TError,{data: BodyType<CatalogItemInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCatalogItem>>, TError,{data: BodyType<CatalogItemInput>}, TContext> => {
+
+const mutationKey = ['createCatalogItem'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCatalogItem>>, {data: BodyType<CatalogItemInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createCatalogItem(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCatalogItemMutationResult = NonNullable<Awaited<ReturnType<typeof createCatalogItem>>>
+    export type CreateCatalogItemMutationBody = BodyType<CatalogItemInput>
+    export type CreateCatalogItemMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Add a product to the catalog
+ */
+export const useCreateCatalogItem = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCatalogItem>>, TError,{data: BodyType<CatalogItemInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createCatalogItem>>,
+        TError,
+        {data: BodyType<CatalogItemInput>},
+        TContext
+      > => {
+      return useMutation(getCreateCatalogItemMutationOptions(options));
+    }
+
+export const getUpdateCatalogItemUrl = (id: string,) => {
+
+
+
+
+  return `/api/catalog/${id}`
+}
+
+/**
+ * @summary Update a catalog item
+ */
+export const updateCatalogItem = async (id: string,
+    catalogItemInput: CatalogItemInput, options?: RequestInit): Promise<CatalogItem> => {
+
+  return customFetch<CatalogItem>(getUpdateCatalogItemUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(catalogItemInput)
+  }
+);}
+
+
+
+
+export const getUpdateCatalogItemMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCatalogItem>>, TError,{id: string;data: BodyType<CatalogItemInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCatalogItem>>, TError,{id: string;data: BodyType<CatalogItemInput>}, TContext> => {
+
+const mutationKey = ['updateCatalogItem'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCatalogItem>>, {id: string;data: BodyType<CatalogItemInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateCatalogItem(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCatalogItemMutationResult = NonNullable<Awaited<ReturnType<typeof updateCatalogItem>>>
+    export type UpdateCatalogItemMutationBody = BodyType<CatalogItemInput>
+    export type UpdateCatalogItemMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Update a catalog item
+ */
+export const useUpdateCatalogItem = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCatalogItem>>, TError,{id: string;data: BodyType<CatalogItemInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCatalogItem>>,
+        TError,
+        {id: string;data: BodyType<CatalogItemInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateCatalogItemMutationOptions(options));
+    }
+
+export const getDeleteCatalogItemUrl = (id: string,) => {
+
+
+
+
+  return `/api/catalog/${id}`
+}
+
+/**
+ * @summary Delete a catalog item
+ */
+export const deleteCatalogItem = async (id: string, options?: RequestInit): Promise<DeleteCatalogItem200> => {
+
+  return customFetch<DeleteCatalogItem200>(getDeleteCatalogItemUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteCatalogItemMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCatalogItem>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteCatalogItem>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['deleteCatalogItem'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCatalogItem>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteCatalogItem(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteCatalogItemMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCatalogItem>>>
+
+    export type DeleteCatalogItemMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Delete a catalog item
+ */
+export const useDeleteCatalogItem = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCatalogItem>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteCatalogItem>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getDeleteCatalogItemMutationOptions(options));
+    }
+
 export const getProcessImageUrl = () => {
 
 
@@ -1023,84 +1313,6 @@ export const useProcessImage = <TError = ErrorType<ErrorResponse>,
       > => {
       return useMutation(getProcessImageMutationOptions(options));
     }
-
-export const getListCatalogItemsUrl = () => {
-
-
-
-
-  return `/api/catalog`
-}
-
-/**
- * Returns the curated list of furniture items available for selection.
- * @summary List the curated furniture catalog
- */
-export const listCatalogItems = async ( options?: RequestInit): Promise<CatalogItem[]> => {
-
-  return customFetch<CatalogItem[]>(getListCatalogItemsUrl(),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
-
-export const getListCatalogItemsQueryKey = () => {
-    return [
-    `/api/catalog`
-    ] as const;
-    }
-
-
-export const getListCatalogItemsQueryOptions = <TData = Awaited<ReturnType<typeof listCatalogItems>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCatalogItems>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getListCatalogItemsQueryKey();
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCatalogItems>>> = ({ signal }) => listCatalogItems({ signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCatalogItems>>, TError, TData> & { queryKey: QueryKey }
-}
-
-export type ListCatalogItemsQueryResult = NonNullable<Awaited<ReturnType<typeof listCatalogItems>>>
-export type ListCatalogItemsQueryError = ErrorType<unknown>
-
-
-/**
- * @summary List the curated furniture catalog
- */
-
-export function useListCatalogItems<TData = Awaited<ReturnType<typeof listCatalogItems>>, TError = ErrorType<unknown>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCatalogItems>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-
-  const queryOptions = getListCatalogItemsQueryOptions(options)
-
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
 
 export const getCreateHomeImageUrl = () => {
 

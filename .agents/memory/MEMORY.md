@@ -2,3 +2,4 @@
 - [Object storage setup](object-storage-setup.md) — GCS bucket provisioned; server-side storage routes + home_images DB table in place; mobile uploads via presigned URL flow.
 - [Replicate account limits](replicate-limits.md) — user's account has no payment method: 6 req/min burst 1, and some models (adirik/interior-design) return 402; serialize calls + retry on 429.
 - [Restyle prompt & Room_Rules](restyle-prompt-rules.md) — Room_Rules.md is read per request and distilled (not dumped) into the FLUX prompt; keep guidance after style text, ~512-token budget.
+- [Product catalog](product-catalog.md) — DB-backed catalog auto-matched into restyle prompts by room type + style→design-direction map; mutations are unauthenticated (known gap awaiting user decision).

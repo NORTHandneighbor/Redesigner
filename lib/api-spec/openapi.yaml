@@ -360,6 +360,106 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /catalog:
+    get:
+      operationId: listCatalogItems
+      tags: [catalog]
+      summary: List all product catalog items
+      responses:
+        "200":
+          description: Catalog items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CatalogItem"
+    post:
+      operationId: createCatalogItem
+      tags: [catalog]
+      summary: Add a product to the catalog
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatalogItemInput"
+      responses:
+        "200":
+          description: Created item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogItem"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /catalog/{id}:
+    put:
+      operationId: updateCatalogItem
+      tags: [catalog]
+      summary: Update a catalog item
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatalogItemInput"
+      responses:
+        "200":
+          description: Updated item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogItem"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteCatalogItem
+      tags: [catalog]
+      summary: Delete a catalog item
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                required: [ok]
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /image-gen/process:
     post:
       operationId: processImage
@@ -391,22 +491,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-
-  /catalog:
-    get:
-      operationId: listCatalogItems
-      tags: [catalog]
-      summary: List the curated furniture catalog
-      description: Returns the curated list of furniture items available for selection.
-      responses:
-        "200":
-          description: List of catalog items
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/CatalogItem"
 
   /home-images:
     post:
@@ -762,6 +846,11 @@ components:
           type: string
           nullable: true
           description: New email address awaiting verification, or null if no change is pending
+        photoSourceDefault:
+          type: string
+          nullable: true
+          enum: [camera, library, null]
+          description: Preferred default photo source, or null to always ask
         createdAt:
           type: string
           format: date-time
@@ -782,6 +871,11 @@ components:
           type: string
           format: email
           description: New email address for the account
+        photoSourceDefault:
+          type: string
+          nullable: true
+          enum: [camera, library, null]
+          description: Preferred default photo source, or null to always ask
 
     SetProfilePhotoRequest:
       type: object
@@ -832,32 +926,6 @@ components:
       required:
         - email
         - password
-
-    CatalogItem:
-      type: object
-      properties:
-        id:
-          type: string
-        name:
-          type: string
-        category:
-          type: string
-          enum: [chair, table, lamp, rug, sofa]
-        price:
-          type: number
-        imageUrl:
-          type: string
-          description: Hosted image URL for the product
-        shopUrl:
-          type: string
-          description: Direct shopping link for the product
-      required:
-        - id
-        - name
-        - category
-        - price
-        - imageUrl
-        - shopUrl
 
     ErrorResponse:
       type: object
@@ -1070,6 +1138,73 @@ components:
             $ref: "#/components/schemas/ShopTheLookItem"
       required:
         - items
+
+    CatalogItemInput:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Product name
+        shopUrl:
+          type: string
+          description: Link to the purchasable product page
+        imageStorageKey:
+          type: string
+          nullable: true
+          description: Storage key of the product image (from /image-gen/upload)
+        category:
+          type: string
+          description: "Item category (sofa, rug, lamp, art, ...)"
+        designDirection:
+          type: string
+          enum: [light-timeless, warm-collected, moody-cozy]
+          description: Brand design direction this item belongs to
+        roomTypes:
+          type: array
+          items:
+            type: string
+          description: Room type ids this item suits; empty = any room
+        widthIn:
+          type: number
+          nullable: true
+          description: Width in inches
+        depthIn:
+          type: number
+          nullable: true
+          description: Depth in inches
+        heightIn:
+          type: number
+          nullable: true
+          description: Height in inches
+        notes:
+          type: string
+          nullable: true
+        price:
+          type: number
+          nullable: true
+          description: Price in USD
+      required:
+        - name
+        - shopUrl
+        - category
+        - designDirection
+
+    CatalogItem:
+      allOf:
+        - $ref: "#/components/schemas/CatalogItemInput"
+        - type: object
+          properties:
+            id:
+              type: string
+            imageUrl:
+              type: string
+              nullable: true
+              description: Signed URL for the product image
+            createdAt:
+              type: string
+          required:
+            - id
+            - createdAt
 
     ImageRestyleResult:
       type: object

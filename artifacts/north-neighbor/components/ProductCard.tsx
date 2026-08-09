@@ -45,7 +45,7 @@ export function ProductCard({ product, onToggleFavorite, selected, onSelect }: P
       {/* Product image */}
       <View style={[ss.imageBox, { borderRadius: colors.radius - 2, backgroundColor: colors.secondary }]}>
         <Image
-          source={{ uri: product.imageUrl }}
+          source={{ uri: product.imageUrl ?? undefined }}
           style={[ss.image, { borderRadius: colors.radius - 2 }]}
           resizeMode="cover"
         />
@@ -56,7 +56,9 @@ export function ProductCard({ product, onToggleFavorite, selected, onSelect }: P
         <Text style={[ss.name, { color: colors.foreground }]} numberOfLines={2}>
           {product.name}
         </Text>
-        <Text style={[ss.price, { color: colors.primary }]}>${product.price.toLocaleString()}</Text>
+        {product.price != null && (
+          <Text style={[ss.price, { color: colors.primary }]}>${product.price.toLocaleString()}</Text>
+        )}
         <Pressable
           onPress={handleShop}
           hitSlop={6}

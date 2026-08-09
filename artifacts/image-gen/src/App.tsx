@@ -4,6 +4,7 @@ import { Toaster, toast } from 'sonner';
 import { Upload, Loader2, Download, Image as ImageIcon, Check, ShoppingBag, ArrowLeft, ExternalLink, X } from 'lucide-react';
 import { useRestyleRoom, useShopTheLook } from '@workspace/api-client-react';
 import { cn, Button } from './components/ui';
+import { CatalogPage } from './CatalogPage';
 
 const queryClient = new QueryClient();
 
@@ -273,6 +274,7 @@ function MainStudio() {
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [currentEntryId, setCurrentEntryId] = useState<string | null>(null);
   const [shopEntryId, setShopEntryId] = useState<string | null>(null);
+  const [showCatalog, setShowCatalog] = useState(false);
 
   const restyleMutation = useRestyleRoom();
   const mainViewerRef = useRef<HTMLDivElement>(null);
@@ -475,6 +477,10 @@ function MainStudio() {
     return <ShopTheLookPage entry={shopEntry} onBack={() => setShopEntryId(null)} />;
   }
 
+  if (showCatalog) {
+    return <CatalogPage onBack={() => setShowCatalog(false)} />;
+  }
+
   return (
     <div className="min-h-[100dvh] w-full flex flex-col lg:flex-row bg-background text-foreground font-sans relative selection:bg-primary/30">
       
@@ -485,8 +491,19 @@ function MainStudio() {
       <aside className="w-full lg:w-[420px] xl:w-[460px] shrink-0 lg:border-r border-border bg-card flex flex-col z-20 shadow-2xl lg:shadow-xl lg:h-[100dvh] relative">
         {/* Header */}
         <div className="px-8 py-8 border-b border-border bg-card/80 backdrop-blur sticky top-0 z-20">
-          <h1 className="font-serif text-3xl lg:text-4xl text-foreground tracking-tight">Atelier</h1>
-          <p className="text-[10px] text-muted-foreground mt-2 tracking-widest uppercase font-semibold">AI Interior Architect</p>
+          <div className="flex items-start justify-between">
+            <div>
+              <h1 className="font-serif text-3xl lg:text-4xl text-foreground tracking-tight">Atelier</h1>
+              <p className="text-[10px] text-muted-foreground mt-2 tracking-widest uppercase font-semibold">AI Interior Architect</p>
+            </div>
+            <button
+              onClick={() => setShowCatalog(true)}
+              className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-muted-foreground hover:text-foreground border border-border rounded-md px-3 py-2 transition-colors"
+              title="Manage the product catalog"
+            >
+              <ShoppingBag className="w-3.5 h-3.5" /> Catalog
+            </button>
+          </div>
         </div>
 
         <div className="flex-1 lg:overflow-y-auto p-6 lg:p-8 space-y-10 custom-scrollbar pb-32 lg:pb-8">

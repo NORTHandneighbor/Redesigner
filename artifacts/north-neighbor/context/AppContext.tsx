@@ -36,9 +36,9 @@ export interface ImageVariant {
 export interface Product {
   id: string;
   name: string;
-  price: number;
-  category: 'chair' | 'table' | 'lamp' | 'rug' | 'sofa';
-  imageUrl: string;
+  price: number | null;
+  category: string;
+  imageUrl: string | null;
   shopUrl: string;
   isFavorite: boolean;
 }
@@ -88,7 +88,7 @@ interface AppContextValue {
   /** Store optional room measurements (feet) for the current project. */
   setRoomDimensions: (dims: RoomDimensions | null) => void;
   /** Store catalog items selected by the user before restyling. */
-  setSelectedCatalogItems: (items: { id: string; name: string; price: number; category: string; imageUrl: string; shopUrl: string }[]) => void;
+  setSelectedCatalogItems: (items: { id: string; name: string; price?: number | null; category: string; imageUrl?: string | null; shopUrl: string }[]) => void;
   saveProject: (designs: Design[]) => Promise<string>;
   toggleFavoriteDesign: (projectId: string, designId: string) => void;
   toggleFavoriteProduct: (projectId: string, productId: string) => void;
@@ -155,17 +155,17 @@ const MOCK_PROJECTS: Project[] = [
 export function catalogItemToProduct(item: {
   id: string;
   name: string;
-  price: number;
+  price?: number | null;
   category: string;
-  imageUrl: string;
+  imageUrl?: string | null;
   shopUrl: string;
 }, opts?: { isFavorite?: boolean }): Product {
   return {
     id: item.id,
     name: item.name,
-    price: item.price,
-    category: item.category as Product['category'],
-    imageUrl: item.imageUrl,
+    price: item.price ?? null,
+    category: item.category,
+    imageUrl: item.imageUrl ?? null,
     shopUrl: item.shopUrl,
     isFavorite: opts?.isFavorite ?? false,
   };
@@ -244,7 +244,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setSelectedCatalogItems = useCallback(
-    (items: { id: string; name: string; price: number; category: string; imageUrl: string; shopUrl: string }[]) => {
+    (items: { id: string; name: string; price?: number | null; category: string; imageUrl?: string | null; shopUrl: string }[]) => {
       const products = items.map(item => catalogItemToProduct(item));
       setCurrentProject(prev => ({ ...prev, selectedCatalogItems: products }));
     },

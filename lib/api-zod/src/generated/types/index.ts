@@ -8,10 +8,12 @@
 
 export * from './authResponse';
 export * from './catalogItem';
-export * from './catalogItemCategory';
+export * from './catalogItemInput';
+export * from './catalogItemInputDesignDirection';
 export * from './confirmEmailChangeParams';
 export * from './createHomeImageRequest';
 export * from './createHomeImageVariantRequest';
+export * from './deleteCatalogItem200';
 export * from './errorResponse';
 export * from './healthStatus';
 export * from './homeImage';
@@ -33,7 +35,9 @@ export * from './shopTheLookResult';
 export * from './signUpRequest';
 export * from './sourceImageResult';
 export * from './updateMeRequest';
+export * from './updateMeRequestPhotoSourceDefault';
 export * from './uploadUrlRequest';
 export * from './uploadUrlResponse';
 export * from './uploadUrlResponseMetadata';
 export * from './userProfile';
+export * from './userProfilePhotoSourceDefault';

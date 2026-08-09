@@ -414,19 +414,85 @@ export function loadRoomRulesGuidance(): RoomRulesGuidance {
 }
 
 /**
+ * Map each studio style to the closest Room_Rules design direction so
+ * catalog matching pulls products that actually suit the selected style.
+ */
+export const STYLE_DESIGN_DIRECTIONS: Record<string, string> = {
+  classic: "moody-cozy",
+  coastal: "light-timeless",
+  modern: "light-timeless",
+  transitional: "warm-collected",
+  "warm-minimal": "warm-collected",
+  organic: "warm-collected",
+};
+
+export function designDirectionForStyle(styleId?: string): string {
+  return (styleId && STYLE_DESIGN_DIRECTIONS[styleId]) || "warm-collected";
+}
+
+/** A real catalog product to render into the room at true scale. */
+export interface CatalogPromptItem {
+  name: string;
+  category: string;
+  widthIn?: number | null;
+  depthIn?: number | null;
+  heightIn?: number | null;
+  notes?: string | null;
+}
+
+function describeItemSize(item: CatalogPromptItem): string {
+  const dims: string[] = [];
+  if (item.widthIn) dims.push(`${item.widthIn}"W`);
+  if (item.depthIn) dims.push(`${item.depthIn}"D`);
+  if (item.heightIn) dims.push(`${item.heightIn}"H`);
+  return dims.length > 0 ? ` (${dims.join(" × ")})` : "";
+}
+
+/**
+ * Describe real catalog products for the edit prompt so the model renders
+ * them at true real-world scale relative to the room (Client Mode,
+ * Room_Rules.md Section 7).
+ */
+export function describeCatalogItems(items: CatalogPromptItem[]): string {
+  if (items.length === 0) return "";
+  const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
+  const lines = items
+    .slice(0, 6) // keep the prompt within budget
+    .map((i) => `${clip(i.name, 60)}${describeItemSize(i)}${i.notes ? ` — ${clip(i.notes, 80)}` : ""}`)
+    .join("; ");
+  return (
+    `Furnish the room with these specific real products, each rendered accurately at its ` +
+    `true dimensions and correct scale relative to the room: ${lines}. ` +
+    `Depict each product faithfully; do not substitute look-alikes. `
+  );
+}
+
+/**
  * Build an instruction-style edit prompt for FLUX Kontext following the
  * Room_Rules.md Section 6 master template: edit instruction + architecture
  * clause, mood direction, requested changes, style notes, avoid list.
+ * When catalog items are supplied (Client Mode), they take priority over the
+ * generic style furnishings.
  */
-export function buildRestylePrompt(styleId: string, roomType: string, dimensions?: RoomDimensions): string {
+export function buildRestylePrompt(
+  styleId: string,
+  roomType: string,
+  dimensions?: RoomDimensions,
+  catalogItems: CatalogPromptItem[] = [],
+): string {
   const room = ROOM_LABELS[roomType] ?? roomType.replace(/-/g, " ");
   const style = STYLE_ADDITIONS[styleId];
   const name = style?.name ?? styleId.replace(/-/g, " ");
   const furnishings = style?.furnishings ?? `${name} style furniture, rug, and decor`;
   const rules = loadRoomRulesGuidance();
+  const catalogText = describeCatalogItems(catalogItems);
+  const furnishingText = catalogText
+    ? catalogText +
+      `Fill any remaining gaps with ${name} interior design style pieces that complement the products above. `
+    : `Replace the furniture, soft furnishings, and decor with ${name} interior design style pieces: ${furnishings}. `;
   return (
     `Edit this photograph of a ${room}. ${rules.architectureClause} ` +
-    `Replace the furniture, soft furnishings, and decor with ${name} interior design style pieces: ${furnishings}. ` +
+    furnishingText +
     `Apply this direction: ${rules.moodFragment} ` +
     describeDimensions(dimensions) +
     `Style notes: this must look like a clear, sharp, unedited photograph taken with a real camera — ` +

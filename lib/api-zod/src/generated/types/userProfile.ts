@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { UserProfilePhotoSourceDefault } from './userProfilePhotoSourceDefault';
 
 export interface UserProfile {
   id: string;
@@ -14,5 +15,7 @@ export interface UserProfile {
   profilePhotoKey?: string | null;
   /** New email address awaiting verification, or null if no change is pending */
   pendingEmail?: string | null;
+  /** Preferred default photo source, or null to always ask */
+  photoSourceDefault?: UserProfilePhotoSourceDefault;
   createdAt: Date;
 }

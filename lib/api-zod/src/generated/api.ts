@@ -40,6 +40,7 @@ export const SignUpResponse = zod.object({
   "displayName": zod.string(),
   "profilePhotoKey": zod.string().nullish().describe('Storage key for the user\'s profile photo, or null if not set'),
   "pendingEmail": zod.string().nullish().describe('New email address awaiting verification, or null if no change is pending'),
+  "photoSourceDefault": zod.union([zod.literal('camera'),zod.literal('library'),zod.literal(null)]).nullish().describe('Preferred default photo source, or null to always ask'),
   "createdAt": zod.coerce.date()
 })
 })
@@ -61,6 +62,7 @@ export const LogInResponse = zod.object({
   "displayName": zod.string(),
   "profilePhotoKey": zod.string().nullish().describe('Storage key for the user\'s profile photo, or null if not set'),
   "pendingEmail": zod.string().nullish().describe('New email address awaiting verification, or null if no change is pending'),
+  "photoSourceDefault": zod.union([zod.literal('camera'),zod.literal('library'),zod.literal(null)]).nullish().describe('Preferred default photo source, or null to always ask'),
   "createdAt": zod.coerce.date()
 })
 })
@@ -81,6 +83,7 @@ export const GetMeResponse = zod.object({
   "displayName": zod.string(),
   "profilePhotoKey": zod.string().nullish().describe('Storage key for the user\'s profile photo, or null if not set'),
   "pendingEmail": zod.string().nullish().describe('New email address awaiting verification, or null if no change is pending'),
+  "photoSourceDefault": zod.union([zod.literal('camera'),zod.literal('library'),zod.literal(null)]).nullish().describe('Preferred default photo source, or null to always ask'),
   "createdAt": zod.coerce.date()
 })
 
@@ -94,7 +97,8 @@ export const updateMeBodyDisplayNameMax = 80;
 
 export const UpdateMeBody = zod.object({
   "displayName": zod.string().min(1).max(updateMeBodyDisplayNameMax).optional(),
-  "email": zod.string().email().optional().describe('New email address for the account')
+  "email": zod.string().email().optional().describe('New email address for the account'),
+  "photoSourceDefault": zod.union([zod.literal('camera'),zod.literal('library'),zod.literal(null)]).nullish().describe('Preferred default photo source, or null to always ask')
 })
 
 export const UpdateMeResponse = zod.object({
@@ -103,6 +107,7 @@ export const UpdateMeResponse = zod.object({
   "displayName": zod.string(),
   "profilePhotoKey": zod.string().nullish().describe('Storage key for the user\'s profile photo, or null if not set'),
   "pendingEmail": zod.string().nullish().describe('New email address awaiting verification, or null if no change is pending'),
+  "photoSourceDefault": zod.union([zod.literal('camera'),zod.literal('library'),zod.literal(null)]).nullish().describe('Preferred default photo source, or null to always ask'),
   "createdAt": zod.coerce.date()
 })
 
@@ -132,6 +137,7 @@ export const SetProfilePhotoResponse = zod.object({
   "displayName": zod.string(),
   "profilePhotoKey": zod.string().nullish().describe('Storage key for the user\'s profile photo, or null if not set'),
   "pendingEmail": zod.string().nullish().describe('New email address awaiting verification, or null if no change is pending'),
+  "photoSourceDefault": zod.union([zod.literal('camera'),zod.literal('library'),zod.literal(null)]).nullish().describe('Preferred default photo source, or null to always ask'),
   "createdAt": zod.coerce.date()
 })
 
@@ -210,6 +216,117 @@ export const ShopTheLookResponse = zod.object({
 
 
 /**
+ * @summary List all product catalog items
+ */
+export const ListCatalogItemsResponseItem = zod.object({
+  "name": zod.string().describe('Product name'),
+  "shopUrl": zod.string().describe('Link to the purchasable product page'),
+  "imageStorageKey": zod.string().nullish().describe('Storage key of the product image (from \/image-gen\/upload)'),
+  "category": zod.string().describe('Item category (sofa, rug, lamp, art, ...)'),
+  "designDirection": zod.enum(['light-timeless', 'warm-collected', 'moody-cozy']).describe('Brand design direction this item belongs to'),
+  "roomTypes": zod.array(zod.string()).optional().describe('Room type ids this item suits; empty = any room'),
+  "widthIn": zod.number().nullish().describe('Width in inches'),
+  "depthIn": zod.number().nullish().describe('Depth in inches'),
+  "heightIn": zod.number().nullish().describe('Height in inches'),
+  "notes": zod.string().nullish(),
+  "price": zod.number().nullish().describe('Price in USD')
+}).and(zod.object({
+  "id": zod.string(),
+  "imageUrl": zod.string().nullish().describe('Signed URL for the product image'),
+  "createdAt": zod.string()
+}))
+export const ListCatalogItemsResponse = zod.array(ListCatalogItemsResponseItem)
+
+
+/**
+ * @summary Add a product to the catalog
+ */
+export const CreateCatalogItemBody = zod.object({
+  "name": zod.string().describe('Product name'),
+  "shopUrl": zod.string().describe('Link to the purchasable product page'),
+  "imageStorageKey": zod.string().nullish().describe('Storage key of the product image (from \/image-gen\/upload)'),
+  "category": zod.string().describe('Item category (sofa, rug, lamp, art, ...)'),
+  "designDirection": zod.enum(['light-timeless', 'warm-collected', 'moody-cozy']).describe('Brand design direction this item belongs to'),
+  "roomTypes": zod.array(zod.string()).optional().describe('Room type ids this item suits; empty = any room'),
+  "widthIn": zod.number().nullish().describe('Width in inches'),
+  "depthIn": zod.number().nullish().describe('Depth in inches'),
+  "heightIn": zod.number().nullish().describe('Height in inches'),
+  "notes": zod.string().nullish(),
+  "price": zod.number().nullish().describe('Price in USD')
+})
+
+export const CreateCatalogItemResponse = zod.object({
+  "name": zod.string().describe('Product name'),
+  "shopUrl": zod.string().describe('Link to the purchasable product page'),
+  "imageStorageKey": zod.string().nullish().describe('Storage key of the product image (from \/image-gen\/upload)'),
+  "category": zod.string().describe('Item category (sofa, rug, lamp, art, ...)'),
+  "designDirection": zod.enum(['light-timeless', 'warm-collected', 'moody-cozy']).describe('Brand design direction this item belongs to'),
+  "roomTypes": zod.array(zod.string()).optional().describe('Room type ids this item suits; empty = any room'),
+  "widthIn": zod.number().nullish().describe('Width in inches'),
+  "depthIn": zod.number().nullish().describe('Depth in inches'),
+  "heightIn": zod.number().nullish().describe('Height in inches'),
+  "notes": zod.string().nullish(),
+  "price": zod.number().nullish().describe('Price in USD')
+}).and(zod.object({
+  "id": zod.string(),
+  "imageUrl": zod.string().nullish().describe('Signed URL for the product image'),
+  "createdAt": zod.string()
+}))
+
+
+/**
+ * @summary Update a catalog item
+ */
+export const UpdateCatalogItemParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const UpdateCatalogItemBody = zod.object({
+  "name": zod.string().describe('Product name'),
+  "shopUrl": zod.string().describe('Link to the purchasable product page'),
+  "imageStorageKey": zod.string().nullish().describe('Storage key of the product image (from \/image-gen\/upload)'),
+  "category": zod.string().describe('Item category (sofa, rug, lamp, art, ...)'),
+  "designDirection": zod.enum(['light-timeless', 'warm-collected', 'moody-cozy']).describe('Brand design direction this item belongs to'),
+  "roomTypes": zod.array(zod.string()).optional().describe('Room type ids this item suits; empty = any room'),
+  "widthIn": zod.number().nullish().describe('Width in inches'),
+  "depthIn": zod.number().nullish().describe('Depth in inches'),
+  "heightIn": zod.number().nullish().describe('Height in inches'),
+  "notes": zod.string().nullish(),
+  "price": zod.number().nullish().describe('Price in USD')
+})
+
+export const UpdateCatalogItemResponse = zod.object({
+  "name": zod.string().describe('Product name'),
+  "shopUrl": zod.string().describe('Link to the purchasable product page'),
+  "imageStorageKey": zod.string().nullish().describe('Storage key of the product image (from \/image-gen\/upload)'),
+  "category": zod.string().describe('Item category (sofa, rug, lamp, art, ...)'),
+  "designDirection": zod.enum(['light-timeless', 'warm-collected', 'moody-cozy']).describe('Brand design direction this item belongs to'),
+  "roomTypes": zod.array(zod.string()).optional().describe('Room type ids this item suits; empty = any room'),
+  "widthIn": zod.number().nullish().describe('Width in inches'),
+  "depthIn": zod.number().nullish().describe('Depth in inches'),
+  "heightIn": zod.number().nullish().describe('Height in inches'),
+  "notes": zod.string().nullish(),
+  "price": zod.number().nullish().describe('Price in USD')
+}).and(zod.object({
+  "id": zod.string(),
+  "imageUrl": zod.string().nullish().describe('Signed URL for the product image'),
+  "createdAt": zod.string()
+}))
+
+
+/**
+ * @summary Delete a catalog item
+ */
+export const DeleteCatalogItemParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const DeleteCatalogItemResponse = zod.object({
+  "ok": zod.boolean()
+})
+
+
+/**
  * Accepts a storage key for a previously uploaded image, runs it through the selected Replicate model (FLUX or ControlNet), uploads the result to storage, and returns a signed URL to display the output.
  * @summary Run AI image processing via Replicate
  */
@@ -235,21 +352,6 @@ export const ProcessImageResponse = zod.object({
   "model": zod.string().describe('Which model was used'),
   "prompt": zod.string().describe('The prompt that was used')
 })
-
-
-/**
- * Returns the curated list of furniture items available for selection.
- * @summary List the curated furniture catalog
- */
-export const ListCatalogItemsResponseItem = zod.object({
-  "id": zod.string(),
-  "name": zod.string(),
-  "category": zod.enum(['chair', 'table', 'lamp', 'rug', 'sofa']),
-  "price": zod.number(),
-  "imageUrl": zod.string().describe('Hosted image URL for the product'),
-  "shopUrl": zod.string().describe('Direct shopping link for the product')
-})
-export const ListCatalogItemsResponse = zod.array(ListCatalogItemsResponseItem)
 
 
 /**

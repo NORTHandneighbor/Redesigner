@@ -20,3 +20,4 @@
 export * from "./users";
 export * from "./home-images";
 export * from "./home-image-variants";
+export * from "./catalog-items";

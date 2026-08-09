@@ -9,6 +9,7 @@ import {
   Text,
   TextInput,
   View,
+  type DimensionValue,
 } from 'react-native';
 import Animated, {
   useSharedValue,
@@ -35,7 +36,7 @@ const ITEM_GAP = 10;
 const ITEM_STRIDE = ITEM_WIDTH + ITEM_GAP; // 98px between item origins
 
 /** Pulsing shimmer placeholder — matches the pattern in DesignCard. */
-function ShimmerBox({ width, height, borderRadius }: { width: number | string; height: number; borderRadius: number }) {
+function ShimmerBox({ width, height, borderRadius }: { width: DimensionValue; height: number; borderRadius: number }) {
   const shimmer = useRef(new RNAnimated.Value(0)).current;
 
   useEffect(() => {

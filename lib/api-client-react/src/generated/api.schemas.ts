@@ -9,6 +9,17 @@ export interface HealthStatus {
   status: string;
 }
 
+/**
+ * Preferred default photo source, or null to always ask
+ */
+export type UserProfilePhotoSourceDefault = typeof UserProfilePhotoSourceDefault[keyof typeof UserProfilePhotoSourceDefault] | null;
+
+
+export const UserProfilePhotoSourceDefault = {
+  camera: 'camera',
+  library: 'library',
+} as const;
+
 export interface UserProfile {
   id: string;
   email: string;
@@ -17,8 +28,21 @@ export interface UserProfile {
   profilePhotoKey?: string | null;
   /** New email address awaiting verification, or null if no change is pending */
   pendingEmail?: string | null;
+  /** Preferred default photo source, or null to always ask */
+  photoSourceDefault?: UserProfilePhotoSourceDefault;
   createdAt: string;
 }
+
+/**
+ * Preferred default photo source, or null to always ask
+ */
+export type UpdateMeRequestPhotoSourceDefault = typeof UpdateMeRequestPhotoSourceDefault[keyof typeof UpdateMeRequestPhotoSourceDefault] | null;
+
+
+export const UpdateMeRequestPhotoSourceDefault = {
+  camera: 'camera',
+  library: 'library',
+} as const;
 
 export interface UpdateMeRequest {
   /**
@@ -28,6 +52,8 @@ export interface UpdateMeRequest {
   displayName?: string;
   /** New email address for the account */
   email?: string;
+  /** Preferred default photo source, or null to always ask */
+  photoSourceDefault?: UpdateMeRequestPhotoSourceDefault;
 }
 
 export interface SetProfilePhotoRequest {
@@ -54,28 +80,6 @@ export interface SignUpRequest {
 export interface LogInRequest {
   email: string;
   password: string;
-}
-
-export type CatalogItemCategory = typeof CatalogItemCategory[keyof typeof CatalogItemCategory];
-
-
-export const CatalogItemCategory = {
-  chair: 'chair',
-  table: 'table',
-  lamp: 'lamp',
-  rug: 'rug',
-  sofa: 'sofa',
-} as const;
-
-export interface CatalogItem {
-  id: string;
-  name: string;
-  category: CatalogItemCategory;
-  price: number;
-  /** Hosted image URL for the product */
-  imageUrl: string;
-  /** Direct shopping link for the product */
-  shopUrl: string;
 }
 
 export interface ErrorResponse {
@@ -216,6 +220,49 @@ export interface ShopTheLookResult {
   items: ShopTheLookItem[];
 }
 
+/**
+ * Brand design direction this item belongs to
+ */
+export type CatalogItemInputDesignDirection = typeof CatalogItemInputDesignDirection[keyof typeof CatalogItemInputDesignDirection];
+
+
+export const CatalogItemInputDesignDirection = {
+  'light-timeless': 'light-timeless',
+  'warm-collected': 'warm-collected',
+  'moody-cozy': 'moody-cozy',
+} as const;
+
+export interface CatalogItemInput {
+  /** Product name */
+  name: string;
+  /** Link to the purchasable product page */
+  shopUrl: string;
+  /** Storage key of the product image (from /image-gen/upload) */
+  imageStorageKey?: string | null;
+  /** Item category (sofa, rug, lamp, art, ...) */
+  category: string;
+  /** Brand design direction this item belongs to */
+  designDirection: CatalogItemInputDesignDirection;
+  /** Room type ids this item suits; empty = any room */
+  roomTypes?: string[];
+  /** Width in inches */
+  widthIn?: number | null;
+  /** Depth in inches */
+  depthIn?: number | null;
+  /** Height in inches */
+  heightIn?: number | null;
+  notes?: string | null;
+  /** Price in USD */
+  price?: number | null;
+}
+
+export type CatalogItem = CatalogItemInput & ({
+  id: string;
+  /** Signed URL for the product image */
+  imageUrl?: string | null;
+  createdAt: string;
+});
+
 export interface ImageRestyleResult {
   /** Signed URL for the restyled image */
   outputUrl: string;
@@ -284,5 +331,9 @@ export type ConfirmEmailChangeParams = {
  * Signed JWT from the verification email
  */
 token: string;
+};
+
+export type DeleteCatalogItem200 = {
+  ok: boolean;
 };
 
