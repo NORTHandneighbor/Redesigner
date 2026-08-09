@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import multer from "multer";
-import { shopTokenFor, isValidShopToken, isShopTokenForKey } from "../lib/shopToken.js";
+import { shopTokenFor, isValidShopToken, isShopTokenForKey, generateTokenFor, isValidGenerateToken } from "../lib/shopToken.js";
 import { canAccessObject, ObjectPermission } from "../lib/objectAcl.js";
 import { verifyToken } from "../lib/auth.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
@@ -17,6 +17,7 @@ import {
   designDirectionForStyle,
 } from "../lib/interiorRestyle.js";
 import { matchCatalogItems } from "../lib/catalogMatch.js";
+import { createRateLimiter, createRateLimitMiddleware, sendRateLimited } from "../lib/rateLimit.js";
 
 async function callFlux(
   sourceUrl: string,
@@ -175,6 +176,35 @@ function checkShopRateLimit(key: string): boolean {
   return true;
 }
 
+// Rate limits for the public endpoints, keyed by authenticated user id when
+// present, otherwise client IP. Guards against anonymous callers running up
+// storage (upload) and Replicate (restyle/process) costs.
+const rateLimitKey = (req: Request) => getAuthenticatedUserId(req) ?? req.ip ?? "anonymous";
+
+const uploadRateLimit = createRateLimitMiddleware({
+  limit: 10,
+  windowMs: 10 * 60_000,
+  message: "Upload limit reached — you can upload up to 10 images every 10 minutes. Please try again shortly.",
+  keyFor: rateLimitKey,
+});
+
+// Generation limiting is checked *inside* the handlers, after validation and
+// token authorization, so malformed or unauthorized requests cannot burn a
+// victim NAT/IP's quota.
+const generationLimiter = createRateLimiter({ limit: 5, windowMs: 10 * 60_000 });
+const GENERATION_LIMIT_MESSAGE =
+  "Generation limit reached — you can create up to 5 AI designs every 10 minutes. Please try again shortly.";
+
+/** Returns true when allowed; otherwise sends the 429 and returns false. */
+function checkGenerationLimit(req: Request, res: Response): boolean {
+  const result = generationLimiter.check(rateLimitKey(req));
+  if (!result.ok) {
+    sendRateLimited(res, GENERATION_LIMIT_MESSAGE, result.retryAfterSec);
+    return false;
+  }
+  return true;
+}
+
 // multer — keep files in memory, limit to 20 MB
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -207,12 +237,13 @@ router.post(
       return;
     }
 
-    // Authorization: the caller must present the token issued by the upload
-    // endpoint for this exact storage key (signature-only check, so tokens
-    // renewed via /rehydrate keep working). Prevents restyling arbitrary
-    // private objects and anonymous abuse of paid generation.
-    if (!sourceToken || !isShopTokenForKey(storageKey, sourceToken)) {
-      res.status(403).json({ error: "A valid sourceToken for this image is required" });
+    // Authorization: paid generation requires the expiry-enforced generation
+    // token issued by the upload endpoint for this exact uploaded object.
+    // /rehydrate can never mint these, so a persisted or leaked token cannot
+    // invoke paid generation indefinitely, and arbitrary /objects/ keys
+    // (e.g. from presigned account uploads) are rejected outright.
+    if (!storageKey.startsWith("/objects/uploads/") || !sourceToken || !isValidGenerateToken(storageKey, sourceToken)) {
+      res.status(403).json({ error: "A valid, unexpired sourceToken from the upload endpoint is required. Please re-upload your photo." });
       return;
     }
 
@@ -233,6 +264,10 @@ router.post(
       res.status(400).json({ error: parsedDims.error });
       return;
     }
+
+    // Rate-limit only valid, authorized requests so invalid ones can't
+    // exhaust a shared IP's quota.
+    if (!checkGenerationLimit(req, res)) return;
 
     const matchedItems = await matchCatalogItems(roomType, designDirectionForStyle(styleId));
     const prompt = buildRestylePrompt(styleId, roomType, parsedDims.dims, matchedItems);
@@ -413,6 +448,7 @@ router.post(
  */
 router.post(
   "/image-gen/upload",
+  uploadRateLimit,
   upload.single("file"),
   async (req: Request, res: Response) => {
     if (!req.file) {
@@ -426,9 +462,16 @@ router.post(
         req.file.mimetype,
       );
       const previewUrl = await objectStorageService.getSignedDownloadUrl(storageKey);
-      // Token lets the web studio (no accounts) persist this upload in local
+      // `token` lets the web studio (no accounts) persist this upload in local
       // history and later re-request a fresh signed URL via /rehydrate.
-      res.json({ storageKey, previewUrl, token: shopTokenFor(storageKey) });
+      // `generateToken` is the separate, expiry-enforced capability required
+      // for paid generation (restyle/process); /rehydrate never re-issues it.
+      res.json({
+        storageKey,
+        previewUrl,
+        token: shopTokenFor(storageKey),
+        generateToken: generateTokenFor(storageKey),
+      });
     } catch (err) {
       req.log.error({ err }, "Error uploading source image");
       res.status(500).json({ error: "Failed to upload image" });
@@ -488,6 +531,19 @@ router.post(
       res.status(400).json({ error: "Invalid request body", details: parsed.error.flatten() });
       return;
     }
+
+    // Authorization: same rule as /restyle — an unexpired, upload-issued
+    // generation token bound to this exact uploaded object.
+    if (
+      !parsed.data.storageKey.startsWith("/objects/uploads/") ||
+      !isValidGenerateToken(parsed.data.storageKey, parsed.data.sourceToken)
+    ) {
+      res.status(403).json({ error: "A valid, unexpired sourceToken from the upload endpoint is required. Please re-upload your photo." });
+      return;
+    }
+
+    // Rate-limit only valid, authorized requests (see restyle above).
+    if (!checkGenerationLimit(req, res)) return;
 
     const {
       storageKey,

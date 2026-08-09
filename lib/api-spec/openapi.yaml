@@ -1094,7 +1094,7 @@ components:
               description: Ceiling height in feet
         sourceToken:
           type: string
-          description: Token issued by the upload endpoint proving this server stored the source image
+          description: Expiry-enforced generation token (generateToken) issued by the upload endpoint for this exact storageKey; required to authorize paid restyling
       required:
         - storageKey
         - styleId
@@ -1269,10 +1269,14 @@ components:
           minimum: 1
           maximum: 50
           description: Number of inference steps (higher = more detail, slower)
+        sourceToken:
+          type: string
+          description: Expiry-enforced generation token (generateToken) issued by the upload endpoint for this exact storageKey; required to authorize paid processing of the source image
       required:
         - storageKey
         - model
         - prompt
+        - sourceToken
 
     ImageProcessResult:
       type: object

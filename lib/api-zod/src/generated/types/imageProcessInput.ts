@@ -28,4 +28,6 @@ export interface ImageProcessInput {
      * @maximum 50
      */
   steps?: number;
+  /** Expiry-enforced generation token (generateToken) issued by the upload endpoint for this exact storageKey; required to authorize paid processing of the source image */
+  sourceToken: string;
 }

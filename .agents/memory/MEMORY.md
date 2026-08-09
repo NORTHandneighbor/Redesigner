@@ -3,4 +3,5 @@
 - [Replicate account limits](replicate-limits.md) — user's account has no payment method: 6 req/min burst 1, and some models (adirik/interior-design) return 402; serialize calls + retry on 429.
 - [Restyle prompt & Room_Rules](restyle-prompt-rules.md) — Room_Rules.md is read per request and distilled (not dumped) into the FLUX prompt; keep guidance after style text, ~512-token budget.
 - [Guest flow & restyle token](guest-flow.md) — public /image-gen/restyle now requires the upload-issued sourceToken; guest mobile flow runs restyles serially, RN uploads use FormData descriptors.
+- [Guest object lifecycle](guest-object-lifecycle.md) — anonymous uploads rate-limited per IP and TTL-swept after 48h; account attachment = DB row referencing the storage key.
 - [Product catalog](product-catalog.md) — DB-backed catalog auto-matched into restyle prompts by room type + style→design-direction map; mutations are unauthenticated (known gap awaiting user decision).

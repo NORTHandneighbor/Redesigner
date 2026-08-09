@@ -11,7 +11,7 @@ const queryClient = new QueryClient();
 // --- Types ---
 type StyleId = 'classic' | 'coastal' | 'modern' | 'transitional' | 'warm-minimal' | 'organic';
 type RoomTypeId = 'living-room' | 'kitchen' | 'dining-room' | 'bedroom' | 'bathroom' | 'play-room' | 'home-office';
-type SourceImage = { storageKey: string; previewUrl: string; token: string };
+type SourceImage = { storageKey: string; previewUrl: string; token: string; generateToken: string };
 type RoomDimensions = { widthFt?: number; lengthFt?: number; ceilingHeightFt?: number };
 type RestyleResult = { outputUrl: string; outputStorageKey: string; styleId: StyleId; shopToken: string };
 type HistoryEntry = { id: string; sourceStorageKey: string; sourceToken: string; sourcePreviewUrl: string; result: RestyleResult; styleLabel: string };
@@ -54,7 +54,11 @@ async function uploadImage(file: File): Promise<SourceImage> {
   const formData = new FormData();
   formData.append('file', file);
   const res = await fetch(`/api/image-gen/upload`, { method: 'POST', body: formData });
-  if (!res.ok) throw new Error('Upload failed');
+  if (!res.ok) {
+    // Surface the server's message (e.g. rate-limit errors) when available.
+    const body = await res.json().catch(() => null) as { error?: string } | null;
+    throw new Error(body?.error || 'Upload failed');
+  }
   return res.json();
 }
 
@@ -439,7 +443,7 @@ function MainStudio() {
           storageKey: sourceImage.storageKey,
           styleId: selectedStyle,
           roomType: selectedRoomType,
-          sourceToken: sourceImage.token,
+          sourceToken: sourceImage.generateToken,
           ...(hasDims ? { dimensions: parsedDims } : {})
         }
       },

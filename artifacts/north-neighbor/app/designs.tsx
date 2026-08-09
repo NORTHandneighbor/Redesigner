@@ -64,6 +64,16 @@ export default function DesignsScreen() {
   const [compareVariant, setCompareVariant] = useState<ImageVariant | null>(null);
   // Guest mode: AI results keyed by design id (signed URLs, no server persistence)
   const [guestResults, setGuestResults] = useState<Record<string, { outputUrl: string }>>({});
+  // Guest mode: surfaced generation error (e.g. rate limit) + retry support
+  const [guestGenError, setGuestGenError] = useState<string | null>(null);
+  const [isRetryingGuest, setIsRetryingGuest] = useState(false);
+  const guestGenMeta = useRef<{
+    roomStorageKey: string;
+    sourceToken: string;
+    styleId: ImageRestyleInputStyleId;
+    roomType: ImageRestyleInputRoomType;
+    roomDimensions?: { widthFt?: number; lengthFt?: number; ceilingHeightFt?: number };
+  } | null>(null);
   const [showSignupPrompt, setShowSignupPrompt] = useState(false);
   const [isSwapping, setIsSwapping] = useState(false);
   const [pendingSwapUri, setPendingSwapUri] = useState<string | null>(null);
@@ -120,25 +130,14 @@ export default function DesignsScreen() {
         // the Replicate account's burst limit is 1, so parallel calls would
         // just contend and retry.
         const guestStyleId = (styleId ?? 'modern') as ImageRestyleInputStyleId;
-        let anySucceeded = false;
-        for (const design of newDesigns) {
-          if (cancelled) break;
-          try {
-            const result = await restyleRoom({
-              storageKey: roomStorageKey,
-              styleId: guestStyleId,
-              roomType: (roomType ?? 'living-room') as ImageRestyleInputRoomType,
-              dimensions: roomDimensions,
-              sourceToken,
-            });
-            anySucceeded = true;
-            if (!cancelled) {
-              setGuestResults(prev => ({ ...prev, [design.id]: { outputUrl: result.outputUrl } }));
-            }
-          } catch (err) {
-            console.error('[NN] Guest restyle failed:', err);
-          }
-        }
+        guestGenMeta.current = {
+          roomStorageKey,
+          sourceToken,
+          styleId: guestStyleId,
+          roomType: (roomType ?? 'living-room') as ImageRestyleInputRoomType,
+          roomDimensions,
+        };
+        const anySucceeded = await runGuestRestyles(newDesigns, () => cancelled);
         if (!cancelled && anySucceeded) {
           setShowSignupPrompt(true);
         }
@@ -184,6 +183,67 @@ export default function DesignsScreen() {
 
     return () => { cancelled = true; spin.stop(); };
   }, []);
+
+  /**
+   * Run guest restyles serially for the given designs. Surfaces rate-limit
+   * (429) and other failures via guestGenError so the user can retry.
+   * Returns true when at least one design succeeded.
+   */
+  const runGuestRestyles = async (
+    targets: Design[],
+    isCancelled: () => boolean = () => false,
+  ): Promise<boolean> => {
+    const meta = guestGenMeta.current;
+    if (!meta) return false;
+    setGuestGenError(null);
+    let anySucceeded = false;
+    for (const design of targets) {
+      if (isCancelled()) break;
+      try {
+        const result = await restyleRoom({
+          storageKey: meta.roomStorageKey,
+          styleId: meta.styleId,
+          roomType: meta.roomType,
+          dimensions: meta.roomDimensions,
+          sourceToken: meta.sourceToken,
+        });
+        anySucceeded = true;
+        if (!isCancelled()) {
+          setGuestResults(prev => ({ ...prev, [design.id]: { outputUrl: result.outputUrl } }));
+        }
+      } catch (err) {
+        console.error('[NN] Guest restyle failed:', err);
+        if (isCancelled()) break;
+        const status = (err as { status?: number })?.status;
+        const serverMessage = (err as { data?: { error?: string } })?.data?.error;
+        if (status === 429) {
+          setGuestGenError(
+            serverMessage ??
+              'Generation limit reached — please wait a few minutes, then tap Retry.',
+          );
+          break; // further requests would also be rejected
+        }
+        setGuestGenError(serverMessage ?? 'AI styling failed for some designs. Tap Retry to try again.');
+      }
+    }
+    return anySucceeded;
+  };
+
+  const handleRetryGuestGeneration = async () => {
+    if (isRetryingGuest) return;
+    const missing = designs.filter(d => !guestResults[d.id]);
+    if (missing.length === 0) {
+      setGuestGenError(null);
+      return;
+    }
+    setIsRetryingGuest(true);
+    try {
+      const anySucceeded = await runGuestRestyles(missing);
+      if (anySucceeded) setShowSignupPrompt(true);
+    } finally {
+      setIsRetryingGuest(false);
+    }
+  };
 
   const rotate = spinAnim.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
 
@@ -498,6 +558,25 @@ export default function DesignsScreen() {
               </View>
             )}
 
+            {/* Guest generation error (e.g. rate limit) with retry */}
+            {!user && guestGenError && (
+              <View style={[ss.genErrorBanner, { backgroundColor: colors.secondary }]}>
+                <Ionicons name="alert-circle-outline" size={20} color={colors.destructive} />
+                <Text style={[ss.genErrorText, { color: colors.foreground }]}>{guestGenError}</Text>
+                <Pressable
+                  onPress={handleRetryGuestGeneration}
+                  disabled={isRetryingGuest}
+                  style={[ss.genErrorRetryBtn, { backgroundColor: colors.primary, opacity: isRetryingGuest ? 0.6 : 1 }]}
+                >
+                  {isRetryingGuest ? (
+                    <ActivityIndicator size="small" color="#fff" />
+                  ) : (
+                    <Text style={ss.genErrorRetryText}>Retry</Text>
+                  )}
+                </Pressable>
+              </View>
+            )}
+
             {designs.map(design => {
               const isSaved = !!activeProject?.variants[design.id];
               const variant = activeProject?.variants[design.id];
@@ -725,6 +804,31 @@ const ss = StyleSheet.create({
     fontSize: 11,
     fontFamily: 'Inter_600SemiBold',
     letterSpacing: 1.5,
+  },
+  genErrorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 16,
+  },
+  genErrorText: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  genErrorRetryBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 8,
+    minWidth: 64,
+    alignItems: 'center',
+  },
+  genErrorRetryText: {
+    color: '#fff',
+    fontSize: 13,
+    fontWeight: '600',
   },
   variantStripWrapper: {
     marginTop: -8,

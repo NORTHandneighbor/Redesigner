@@ -186,7 +186,7 @@ export const RestyleRoomBody = zod.object({
   "lengthFt": zod.number().optional().describe('Room length in feet'),
   "ceilingHeightFt": zod.number().optional().describe('Ceiling height in feet')
 }).optional().describe('Optional room measurements used to keep generated furniture realistically scaled'),
-  "sourceToken": zod.string().describe('Token issued by the upload endpoint proving this server stored the source image')
+  "sourceToken": zod.string().describe('Expiry-enforced generation token (generateToken) issued by the upload endpoint for this exact storageKey; required to authorize paid restyling')
 })
 
 export const RestyleRoomResponse = zod.object({
@@ -344,7 +344,8 @@ export const ProcessImageBody = zod.object({
   "prompt": zod.string().describe('Text prompt describing the desired output'),
   "strength": zod.number().min(processImageBodyStrengthMin).max(processImageBodyStrengthMax).optional().describe('How strongly to transform the image (0 = keep original, 1 = fully reimagine)'),
   "negativePrompt": zod.string().optional().describe('What to avoid in the output (optional)'),
-  "steps": zod.number().min(1).max(processImageBodyStepsMax).optional().describe('Number of inference steps (higher = more detail, slower)')
+  "steps": zod.number().min(1).max(processImageBodyStepsMax).optional().describe('Number of inference steps (higher = more detail, slower)'),
+  "sourceToken": zod.string().describe('Expiry-enforced generation token (generateToken) issued by the upload endpoint for this exact storageKey; required to authorize paid processing of the source image')
 })
 
 export const ProcessImageResponse = zod.object({

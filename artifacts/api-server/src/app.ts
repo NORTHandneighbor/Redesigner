@@ -6,6 +6,12 @@ import { logger } from "./lib/logger";
 
 const app: Express = express();
 
+// The server sits behind exactly one Replit proxy hop; trust only that hop so
+// req.ip is the client IP the proxy observed. Do NOT use `true` here — that
+// would trust the entire client-supplied X-Forwarded-For chain, letting
+// callers rotate spoofed IPs to bypass per-IP rate limits.
+app.set("trust proxy", 1);
+
 app.use(
   pinoHttp({
     logger,

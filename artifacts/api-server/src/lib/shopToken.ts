@@ -40,6 +40,44 @@ export function isShopTokenForKey(storageKey: string, token: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+// ---------------------------------------------------------------------------
+// Generation tokens — a separate, expiry-enforced capability required to run
+// paid AI generation (restyle/process) against an uploaded source image.
+// Issued ONLY by the upload endpoint and never renewable via /rehydrate, so a
+// leaked or persisted token cannot invoke paid generation indefinitely.
+// ---------------------------------------------------------------------------
+
+const GENERATE_TTL_SECONDS = 24 * 60 * 60; // 24 hours
+
+function signGenerateToken(storageKey: string, expiresAt: number): string {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret) throw new Error("SESSION_SECRET is not set");
+  return createHmac("sha256", secret)
+    .update(`generate:${storageKey}:${expiresAt}`)
+    .digest("hex");
+}
+
+export function generateTokenFor(storageKey: string, ttlSeconds: number = GENERATE_TTL_SECONDS): string {
+  const expiresAt = Math.floor(Date.now() / 1000) + ttlSeconds;
+  return `${expiresAt}.${signGenerateToken(storageKey, expiresAt)}`;
+}
+
+/** Verify a generation token: correct scope, correct key, and NOT expired. */
+export function isValidGenerateToken(storageKey: string, token: string): boolean {
+  const match = /^(\d{1,12})\.([0-9a-f]{64})$/.exec(token);
+  if (!match) return false;
+
+  const expiresAt = Number(match[1]);
+  if (!Number.isFinite(expiresAt) || expiresAt < Math.floor(Date.now() / 1000)) {
+    return false; // expired
+  }
+
+  const expected = signGenerateToken(storageKey, expiresAt);
+  const a = Buffer.from(expected, "hex");
+  const b = Buffer.from(match[2], "hex");
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 export function isValidShopToken(storageKey: string, token: string): boolean {
   const match = /^(\d{1,12})\.([0-9a-f]{64})$/.exec(token);
   if (!match) return false;

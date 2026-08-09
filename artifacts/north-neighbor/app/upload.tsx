@@ -163,9 +163,22 @@ export default function UploadScreen() {
         }
         const base = getBaseUrl() ?? '';
         const res = await fetch(`${base}/api/image-gen/upload`, { method: 'POST', body: form });
+        if (res.status === 429) {
+          // Rate limited — surface the server's message and stay on this
+          // screen; continuing would just fail again at the restyle step.
+          const body = await res.json().catch(() => null) as { error?: string } | null;
+          Alert.alert(
+            'Slow down a moment',
+            body?.error ?? 'Too many uploads — please wait a few minutes and try again.',
+          );
+          setIsUploading(false);
+          return;
+        }
         if (!res.ok) throw new Error(`Upload failed: ${res.status}`);
-        const data = (await res.json()) as { storageKey: string; token: string };
-        setCurrentRoomImage(imageUri, data.storageKey, null, data.token);
+        // generateToken is the expiry-enforced capability required for AI
+        // generation; the plain token is only for viewing/shop-the-look.
+        const data = (await res.json()) as { storageKey: string; token: string; generateToken: string };
+        setCurrentRoomImage(imageUri, data.storageKey, null, data.generateToken);
       } catch (err) {
         console.error('Guest upload error:', err);
         // Fall back to local-only preview; designs will show placeholders

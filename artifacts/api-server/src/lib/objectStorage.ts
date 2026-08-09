@@ -243,6 +243,32 @@ export class ObjectStorageService {
     return signed_url;
   }
 
+  /**
+   * List every object under the private dir's uploads/ prefix (where both
+   * anonymous guest uploads and generated outputs are stored), with its
+   * normalized /objects/... storage key and creation time.
+   */
+  async listUploadObjects(): Promise<
+    Array<{ storageKey: string; createdAt: Date; file: File }>
+  > {
+    const privateObjectDir = this.getPrivateObjectDir().replace(/\/$/, '');
+    const { bucketName, objectName } = parseObjectPath(
+      `${privateObjectDir}/uploads/`,
+    );
+    const [files] = await objectStorageClient
+      .bucket(bucketName)
+      .getFiles({ prefix: objectName });
+
+    return files.map((file) => {
+      const entityId = file.name.slice(objectName.length);
+      return {
+        storageKey: `/objects/uploads/${entityId}`,
+        createdAt: new Date(file.metadata.timeCreated ?? Date.now()),
+        file,
+      };
+    });
+  }
+
   async deleteObjectEntity(rawPath: string): Promise<void> {
     const normalizedPath = this.normalizeObjectEntityPath(rawPath);
     if (!normalizedPath.startsWith('/')) {
