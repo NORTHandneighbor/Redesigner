@@ -150,7 +150,7 @@ const upload = multer({
 /**
  * POST /image-gen/restyle
  * Redesign a room photo in one of the six supported interior design styles.
- * Uses an inpainting pipeline (Grounded SAM mask + FLUX Fill Dev) so that walls,
+ * Uses a FLUX Kontext Pro instruction-based photo edit so that walls,
  * floors, and windows are pixel-identical to the source.
  */
 router.post(
@@ -186,7 +186,7 @@ router.post(
     try {
       const sourceUrl = await objectStorageService.getSignedDownloadUrl(storageKey);
 
-      req.log.info({ styleId, storageKey }, "Starting inpainting-based interior-design restyle");
+      req.log.info({ styleId, storageKey }, "Starting Kontext-based interior-design restyle");
 
       const imageBuffer = await callInteriorDesign(sourceUrl, prompt, req.log);
       const contentType = "image/jpeg";
@@ -194,10 +194,10 @@ router.post(
       const outputStorageKey = await objectStorageService.uploadBuffer(imageBuffer, contentType);
       const signedOutputUrl = await objectStorageService.getSignedDownloadUrl(outputStorageKey);
 
-      req.log.info({ outputStorageKey, styleId }, "Inpainting restyle complete");
+      req.log.info({ outputStorageKey, styleId }, "Kontext restyle complete");
       res.json({ outputUrl: signedOutputUrl, outputStorageKey, styleId, shopToken: shopTokenFor(outputStorageKey) });
     } catch (err) {
-      req.log.error({ err }, "Error during inpainting restyle");
+      req.log.error({ err }, "Error during Kontext restyle");
       res.status(500).json({ error: err instanceof Error ? err.message : "Restyle failed" });
     }
   },

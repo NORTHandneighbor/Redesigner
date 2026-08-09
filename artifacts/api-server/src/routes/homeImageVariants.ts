@@ -26,7 +26,7 @@ function styleIdFromLabel(styleLabel?: string): string | undefined {
 }
 
 /**
- * Build the inpainting prompt for a mobile restyle.
+ * Build the photo-edit prompt for a mobile restyle.
  * Uses the same style vocabulary as the web pipeline, adds the per-concept
  * variation flavor, and reflects the actual room type when provided
  * (falling back to a neutral "room" instead of hardcoding "living room").
@@ -144,10 +144,10 @@ router.post(
 
       req.log.info(
         { parentId, imageKey, styleLabel, styleId, roomType, dimensions: parsedDims.dims },
-        "Starting inpainting-based restyle (Grounded SAM + FLUX Fill Dev)",
+        "Starting Kontext-based restyle",
       );
 
-      // Run the shared inpainting pipeline — may take 1–3 min. Walls, floors,
+      // Run the shared Kontext photo-edit pipeline. Walls, floors,
       // ceilings, and windows keep the original photo's pixels.
       const imageBuffer = await callInteriorDesign(sourceUrl, prompt, req.log);
       const contentType = "image/jpeg";

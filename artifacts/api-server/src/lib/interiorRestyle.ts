@@ -6,10 +6,9 @@ import path from "path";
  * Shared interior-restyle pipeline used by both the web app (imageGen routes)
  * and the mobile app (homeImageVariants restyle route):
  *
- *   1. Grounded SAM → structural mask (walls/floor/ceiling/windows/doors)
- *   2. FLUX Fill Dev → inpaint only the non-structural regions
+ *   FLUX Kontext Pro instruction-based photo edit (Photo-Lock Mode per Room_Rules.md)
  *
- * The FLUX output is returned as one cohesive render: the mask keeps the
+ * The FLUX output is returned as one cohesive render: the edit instruction keeps the
  * room's structure very close to the original while the whole image shares
  * consistent lighting.
  */
@@ -75,18 +74,8 @@ export async function pollReplicate(predictionId: string, getUrl: string): Promi
 }
 
 // ---------------------------------------------------------------------------
-// Inpainting pipeline helpers
+// Photo-edit pipeline helpers
 // ---------------------------------------------------------------------------
-
-/**
- * Text prompt for structural room elements that should NOT be repainted.
- * Grounded SAM masks everything matching this prompt in a single prediction.
- */
-const STRUCTURAL_MASK_PROMPT = "wall,floor,ceiling,window,door,baseboard";
-
-/** Pinned version of schananas/grounded_sam (community models require /predictions + version). */
-const GROUNDED_SAM_VERSION =
-  "ee871c19efb1941f55f66a3d7d960428c8a5afcb77449547fe8e5a3ab9ebc21c";
 
 /**
  * Compute a wait time (ms) for a Replicate 429 response body.
@@ -108,146 +97,25 @@ function rateLimitWaitMs(body: string): number {
   return waitSec * 1000 + Math.random() * 2000;
 }
 
-/**
- * Run a single Grounded SAM pass segmenting all structural room elements at once.
- * Returns the URL of the *inverted* mask image (white = non-structural = repaint).
- */
-async function runGroundedSam(imageUrl: string): Promise<string> {
-  const token = process.env.REPLICATE_API_TOKEN;
-  if (!token) throw new Error("REPLICATE_API_TOKEN is not set");
-
-  // Retry on 429 honoring Replicate's retry_after hint.
-  const maxAttempts = 6;
-  let createRes: globalThis.Response | undefined;
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    createRes = await fetch(`${REPLICATE_BASE}/predictions`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-        Prefer: "wait=60",
-      },
-      body: JSON.stringify({
-        version: GROUNDED_SAM_VERSION,
-        input: {
-          image: imageUrl,
-          mask_prompt: STRUCTURAL_MASK_PROMPT,
-          negative_mask_prompt: "",
-          adjustment_factor: 0,
-        },
-      }),
-      signal: AbortSignal.timeout(90_000),
-    });
-
-    if (createRes.status !== 429) break;
-
-    const body = await createRes.text();
-    if (attempt === maxAttempts) {
-      throw new Error(`Grounded SAM create failed (429) after ${maxAttempts} attempts: ${body}`);
-    }
-    await new Promise((r) => setTimeout(r, rateLimitWaitMs(body)));
-  }
-
-  if (!createRes || !createRes.ok) {
-    const body = createRes ? await createRes.text() : "no response";
-    throw new Error(`Grounded SAM create failed (${createRes?.status ?? "?"}): ${body}`);
-  }
-
-  const prediction = (await createRes.json()) as {
-    id: string; status: string; output?: string | string[]; error?: string; urls?: { get: string };
-  };
-
-  let output: string | string[] | undefined = prediction.output;
-  if (prediction.status !== "succeeded" || !output) {
-    output = await pollReplicateOutput(
-      prediction.id,
-      prediction.urls?.get ?? `${REPLICATE_BASE}/predictions/${prediction.id}`,
-    );
-  }
-
-  // Output order: [annotated_mask, neg_annotated_mask, mask, inverted_mask].
-  // inverted_mask has white = NOT matching the prompt = furniture/decor to repaint.
-  const outputs = (Array.isArray(output) ? output : [output]).filter(
-    (u): u is string => typeof u === "string",
-  );
-  const invertedMask =
-    outputs.find((u) => u.includes("inverted_mask")) ??
-    (outputs.length === 4 ? outputs[3] : undefined);
-  if (!invertedMask) {
-    throw new Error(`Grounded SAM output missing inverted_mask: ${JSON.stringify(outputs)}`);
-  }
-  return invertedMask;
-}
-
 export type PipelineLogger = { info: (obj: unknown, msg: string) => void };
 
 /**
- * Build a binary inpaint mask from the source image using Grounded SAM segmentation.
- *
- * The mask uses the FLUX Fill Dev convention:
- *   - White (255) = repaint this area  (furniture, soft furnishings, decor)
- *   - Black (0)   = keep this area     (walls, floor, ceiling, windows)
- *
- * Returns the mask as a base64 data-URI PNG ready to pass to FLUX Fill Dev.
+ * Call FLUX Kontext Pro — instruction-based photo editing that preserves
+ * camera angle, walls, windows, and proportions while changing only what the
+ * prompt asks for. This is the model Room_Rules.md Section 1 mandates for
+ * editing a real room photo (Photo-Lock Mode); it produces one cohesive
+ * photorealistic render with no mask seams.
  */
-async function generateInpaintMask(imageUrl: string, log: PipelineLogger): Promise<{
-  maskDataUri: string;
-}> {
-  // --- 1. Fetch source image to learn its dimensions ---
-  const sourceRes = await fetch(imageUrl, { signal: AbortSignal.timeout(30_000) });
-  if (!sourceRes.ok) throw new Error(`Failed to fetch source image (${sourceRes.status})`);
-  const sourceBuffer = Buffer.from(await sourceRes.arrayBuffer());
-  const { width, height } = await sharp(sourceBuffer).metadata();
-  if (!width || !height) throw new Error("Could not determine source image dimensions");
-
-  // The mask MUST match the source image pixel-for-pixel: FLUX Fill Dev is
-  // given the original image URL, so the mask is resized to the source's
-  // exact dimensions (no cap) to keep the two inputs aligned.
-  log.info({ width, height, maskPrompt: STRUCTURAL_MASK_PROMPT }, "Running Grounded SAM segmentation");
-
-  // --- 2. One Grounded SAM call segments all structural elements at once ---
-  const maskUrl = await runGroundedSam(imageUrl);
-
-  // --- 3. Download the inverted mask (white = repaint) ---
-  const maskRes = await fetch(maskUrl, { signal: AbortSignal.timeout(30_000) });
-  if (!maskRes.ok) throw new Error(`Failed to fetch Grounded SAM mask (${maskRes.status})`);
-  const maskBuffer = Buffer.from(await maskRes.arrayBuffer());
-
-  // --- 4. Resize to source dimensions, binarise, and smooth edges ---
-  const maskPng = await sharp(maskBuffer)
-    .grayscale()
-    .resize(width, height, { fit: "fill" })
-    .blur(5)          // soft Gaussian blur to avoid hard artefact borders
-    .threshold(128)   // re-binarise after blur
-    .png()
-    .toBuffer();
-
-  return {
-    maskDataUri: `data:image/png;base64,${maskPng.toString("base64")}`,
-  };
-}
-
-/**
- * Call FLUX Fill Dev (inpainting) with the source image and pre-built mask.
- *
- * Mask convention (FLUX Fill Dev):
- *   - White pixels (255) are regenerated using the prompt.
- *   - Black pixels (0) are copied pixel-for-pixel from the source image.
- */
-async function callFluxFillDev(
-  imageUrl: string,
-  maskDataUri: string,
-  prompt: string,
-): Promise<string> {
+async function callFluxKontext(imageUrl: string, prompt: string): Promise<string> {
   const token = process.env.REPLICATE_API_TOKEN;
   if (!token) throw new Error("REPLICATE_API_TOKEN is not set");
 
-  // Same 429 retry as Grounded SAM — protects against burst rate limits.
+  // 429 retry — protects against burst rate limits on the user's account.
   const maxAttempts = 6;
   let createRes: globalThis.Response | undefined;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     createRes = await fetch(
-      `${REPLICATE_BASE}/models/black-forest-labs/flux-fill-dev/predictions`,
+      `${REPLICATE_BASE}/models/black-forest-labs/flux-kontext-pro/predictions`,
       {
         method: "POST",
         headers: {
@@ -257,13 +125,11 @@ async function callFluxFillDev(
         },
         body: JSON.stringify({
           input: {
-            image: imageUrl,
-            mask: maskDataUri,
+            input_image: imageUrl,
             prompt,
-            guidance: 30,
-            num_inference_steps: 28,
-            output_format: "webp",
-            output_quality: 90,
+            aspect_ratio: "match_input_image",
+            output_format: "jpg",
+            safety_tolerance: 2,
           },
         }),
         signal: AbortSignal.timeout(60_000),
@@ -274,14 +140,14 @@ async function callFluxFillDev(
 
     const body = await createRes.text();
     if (attempt === maxAttempts) {
-      throw new Error(`FLUX Fill Dev create failed (429) after ${maxAttempts} attempts: ${body}`);
+      throw new Error(`FLUX Kontext create failed (429) after ${maxAttempts} attempts: ${body}`);
     }
     await new Promise((r) => setTimeout(r, rateLimitWaitMs(body)));
   }
 
   if (!createRes || !createRes.ok) {
     const body = createRes ? await createRes.text() : "no response";
-    throw new Error(`FLUX Fill Dev create failed (${createRes?.status ?? "?"}): ${body}`);
+    throw new Error(`FLUX Kontext create failed (${createRes?.status ?? "?"}): ${body}`);
   }
 
   const prediction = (await createRes.json()) as {
@@ -316,8 +182,8 @@ export const ROOM_LABELS: Record<string, string> = {
 
 /**
  * Style-specific additions describing only the SOFT FURNISHINGS and DECOR
- * that will be repainted in the non-structural (white) mask regions.
- * Wall paint, flooring, and windows are excluded — the mask preserves those.
+ * the photo edit swaps in. Wall paint, flooring, and windows are excluded —
+ * the architecture clause preserves those.
  */
 export const STYLE_ADDITIONS: Record<string, { name: string; furnishings: string }> = {
   classic: {
@@ -433,79 +299,90 @@ function extractCodeBlockAfter(markdown: string, headingPattern: RegExp): string
   return blockMatch[1].replace(/\s+/g, " ").trim();
 }
 
+export interface RoomRulesGuidance {
+  architectureClause: string;
+  moodFragment: string;
+  avoidList: string;
+}
+
 /**
- * Read Room_Rules.md and distill it into prompt guidance:
+ * Read Room_Rules.md fresh and extract the pieces the Section 6 master
+ * template asks for:
  *  - the Section 2 architecture-preservation clause
- *  - the brand style summary
- *  - the Section 4 negative list, phrased as "avoid" guidance (FLUX Fill has
- *    no separate negative-prompt input)
- * Returns "" when the file is missing so restyles never break because of it.
+ *  - the Section 5 default mood ("Mood 2 — Warm + Collected", the brand's
+ *    stated home base when no mood is specified)
+ *  - the Section 4 negative list (compact, phrased as avoid guidance)
+ * Every field falls back to a sensible built-in so a missing/broken file
+ * never breaks restyles.
  */
-export function loadRoomRulesGuidance(): string {
+export function loadRoomRulesGuidance(): RoomRulesGuidance {
+  const fallback: RoomRulesGuidance = {
+    architectureClause:
+      "Preserve the exact camera position, perspective, and crop. Do not move, add, or remove windows " +
+      "or doors. Do not alter walls, ceiling height, room dimensions, flooring, trim, fireplaces, or " +
+      "built-ins. Change only the furniture, soft furnishings, and decor. The result should look like " +
+      "the same room after a designer made only that change — not a different room.",
+    moodFragment:
+      "Warm and collected mood: cream, mushroom, walnut, aged oak, olive and moss accents, " +
+      "linen textiles, warm metals, layered warm lighting, a room that feels gathered over time.",
+    avoidList:
+      "generic AI beige interior, warped or impossible furniture, duplicated accessories, " +
+      "distorted architecture, cool gray tones, blown-out overhead lighting, unrealistic shadows, flat lighting",
+  };
   try {
     const file = findRoomRulesFile();
-    if (!file) return "";
+    if (!file) return fallback;
     const md = fs.readFileSync(file, "utf-8");
 
-    const parts: string[] = [];
-
     const architectureClause = extractCodeBlockAfter(md, /##\s*2\.[^\n]*\n/);
-    if (architectureClause) {
-      parts.push(
-        architectureClause.replace(
-          "Change only: [the specific requested elements].",
-          "Change only the furniture, soft furnishings, and decor.",
-        ),
-      );
-    }
-
-    parts.push(
-      "Brand style: warm American traditional, organic texture, restrained modern simplicity, " +
-        "collected-over-time character, layered warm lighting (lamps and sconces, never blasted overhead light), " +
-        "intentional sparing greenery, negative space. " +
-        "Echo: something old-looking + something natural + something soft + something living + negative space.",
-    );
-
+    const moodFragment = extractCodeBlockAfter(md, /\*\*Mood 2[^\n]*\n/);
     const negative = extractCodeBlockAfter(md, /##\s*4\.[^\n]*\n/);
-    if (negative) {
-      // Keep the avoid-list compact so it cannot crowd out the style content
-      // within FLUX Fill's ~512-token prompt budget.
-      const negItems = negative.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 12);
-      parts.push(`Strictly avoid: ${negItems.join(", ")}.`);
-    }
+    // Keep the avoid-list compact so it can't crowd out the rest of the
+    // prompt within the model's token budget.
+    const avoidList = negative
+      ? negative.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 14).join(", ")
+      : null;
 
-    // Hard cap the total guidance so the style/room/dimensions text always fits.
-    const guidance = parts.join(" ");
-    const MAX_GUIDANCE_CHARS = 1100;
-    return (guidance.length > MAX_GUIDANCE_CHARS ? guidance.slice(0, MAX_GUIDANCE_CHARS) : guidance) + " ";
+    return {
+      architectureClause: architectureClause
+        ? architectureClause.replace(
+            "Change only: [the specific requested elements].",
+            "Change only the furniture, soft furnishings, and decor.",
+          )
+        : fallback.architectureClause,
+      moodFragment: moodFragment ?? fallback.moodFragment,
+      avoidList: avoidList ?? fallback.avoidList,
+    };
   } catch {
-    return ""; // never let missing/broken rules take down the pipeline
+    return fallback; // never let a broken rules file take down the pipeline
   }
 }
 
+/**
+ * Build an instruction-style edit prompt for FLUX Kontext following the
+ * Room_Rules.md Section 6 master template: edit instruction + architecture
+ * clause, mood direction, requested changes, style notes, avoid list.
+ */
 export function buildRestylePrompt(styleId: string, roomType: string, dimensions?: RoomDimensions): string {
   const room = ROOM_LABELS[roomType] ?? roomType.replace(/-/g, " ");
   const style = STYLE_ADDITIONS[styleId];
   const name = style?.name ?? styleId.replace(/-/g, " ");
   const furnishings = style?.furnishings ?? `${name} style furniture, rug, and decor`;
-  // Style/room/dimensions first so the task-specific content is never the part
-  // that gets truncated; brand guidance from Room_Rules.md follows.
+  const rules = loadRoomRulesGuidance();
   return (
-    `A ${room} fully furnished in ${name} interior design style: ${furnishings}. ` +
-    `All furniture and decor strictly follow the ${name} aesthetic. ` +
+    `Edit this photograph of a ${room}. ${rules.architectureClause} ` +
+    `Replace the furniture, soft furnishings, and decor with ${name} interior design style pieces: ${furnishings}. ` +
+    `Apply this direction: ${rules.moodFragment} ` +
     describeDimensions(dimensions) +
-    `Photorealistic professional interior photography, natural lighting, sharp focus. ` +
-    loadRoomRulesGuidance()
+    `Style notes: photorealistic, correct scale, believable natural shadows, real-world lived-in warmth — not a catalog showroom. ` +
+    `Avoid: ${rules.avoidList}.`
   );
 }
 
 /**
- * Run the full inpainting pipeline:
- * 1. Grounded SAM → structural mask
- * 2. FLUX Fill Dev → inpaint only the non-structural regions
- *
- * The FLUX Fill output is returned directly (no cut-and-paste compositing) so
- * the result is one cohesive render: the mask keeps the room's structure very
+ * Run the restyle pipeline: a single FLUX Kontext Pro instruction-based
+ * photo edit (no mask, no compositing) so the result is one cohesive render
+ * that keeps the room's structure very
  * close to the original while the whole image shares consistent lighting.
  */
 export async function callInteriorDesign(
@@ -513,17 +390,14 @@ export async function callInteriorDesign(
   prompt: string,
   log: PipelineLogger,
 ): Promise<Buffer> {
-  log.info({}, "Generating structural mask via Grounded SAM");
-  const { maskDataUri } = await generateInpaintMask(sourceUrl, log);
-
-  log.info({}, "Running FLUX Fill Dev inpainting");
-  const outputUrl = await callFluxFillDev(sourceUrl, maskDataUri, prompt);
+  log.info({}, "Running FLUX Kontext Pro photo edit");
+  const outputUrl = await callFluxKontext(sourceUrl, prompt);
 
   const outputRes = await fetch(outputUrl, { signal: AbortSignal.timeout(60_000) });
   if (!outputRes.ok) throw new Error(`Failed to download Replicate output: ${outputRes.status}`);
   const outputBuffer = Buffer.from(await outputRes.arrayBuffer());
 
-  // FLUX returns webp; callers upload the result as image/jpeg, so transcode
-  // to keep the stored content type accurate.
+  // Re-encode so the stored image/jpeg content type is always accurate
+  // regardless of what the model returns.
   return sharp(outputBuffer).jpeg({ quality: 92 }).toBuffer();
 }
