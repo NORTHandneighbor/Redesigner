@@ -199,6 +199,8 @@ export interface ShopTheLookInput {
   storageKey: string;
   /** Short-lived authorization token issued alongside the generated image (restyle endpoint or variant records). Authenticated owners of the image may omit it. */
   token?: string;
+  /** When true, bypass the server-side cache and re-run the paid vision analysis. */
+  refresh?: boolean;
 }
 
 export interface ShopTheLookItem {

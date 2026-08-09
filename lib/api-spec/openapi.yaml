@@ -1038,6 +1038,9 @@ components:
         token:
           type: string
           description: Short-lived authorization token issued alongside the generated image (restyle endpoint or variant records). Authenticated owners of the image may omit it.
+        refresh:
+          type: boolean
+          description: When true, bypass the server-side cache and re-run the paid vision analysis.
       required:
         - storageKey
 

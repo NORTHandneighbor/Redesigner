@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -17,8 +17,11 @@ import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
 import { buildStorageUrl } from '@/hooks/useStorageUrl';
 import { useShopTheLook } from '@workspace/api-client-react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 type ShopItem = { name: string; description: string; searchQuery: string };
+
+const cacheKeyFor = (storageKey: string) => `shopLook:${storageKey}`;
 
 const RETAILERS = [
   { name: 'Google Shopping', url: (q: string) => `https://www.google.com/search?tbm=shop&q=${encodeURIComponent(q)}` },
@@ -38,24 +41,51 @@ export default function ShopLookScreen() {
 
   const shopMutation = useShopTheLook();
   const startedRef = useRef(false);
+  const [cachedItems, setCachedItems] = useState<ShopItem[] | null>(null);
 
-  const analyze = () => {
+  const analyze = (refresh = false) => {
     if (!storageKey || !shopToken) return;
-    shopMutation.mutate({ data: { storageKey, token: shopToken } });
+    if (refresh) setCachedItems(null);
+    shopMutation.mutate(
+      { data: { storageKey, token: shopToken, refresh } },
+      {
+        onSuccess: data => {
+          const fresh = (data as { items: ShopItem[] }).items;
+          if (fresh) {
+            AsyncStorage.setItem(cacheKeyFor(storageKey), JSON.stringify(fresh)).catch(() => {});
+          }
+        },
+      },
+    );
   };
 
   useEffect(() => {
     // Guard against double-mount so we don't run two paid analyses.
     if (startedRef.current) return;
     startedRef.current = true;
-    analyze();
+    if (!storageKey) return;
+    // Check the local cache first — item lists for a generated image never
+    // change, so a hit means we can skip the paid vision analysis entirely.
+    AsyncStorage.getItem(cacheKeyFor(storageKey))
+      .then(raw => {
+        if (raw) {
+          const parsed = JSON.parse(raw) as ShopItem[];
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setCachedItems(parsed);
+            return;
+          }
+        }
+        analyze();
+      })
+      .catch(() => analyze());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const items: ShopItem[] | null =
+  const freshItems: ShopItem[] | null =
     shopMutation.isSuccess && shopMutation.data
       ? ((shopMutation.data as { items: ShopItem[] }).items ?? null)
       : null;
+  const items = freshItems ?? cachedItems;
 
   const openLink = (url: string) => {
     Linking.openURL(url).catch(() => {});
@@ -74,7 +104,13 @@ export default function ShopLookScreen() {
             {label}
           </Text>
         </View>
-        <View style={{ width: 24 }} />
+        {items && !shopMutation.isPending ? (
+          <Pressable onPress={() => analyze(true)} hitSlop={10} accessibilityLabel="Re-analyze image">
+            <Ionicons name="refresh" size={22} color={colors.foreground} />
+          </Pressable>
+        ) : (
+          <View style={{ width: 24 }} />
+        )}
       </View>
 
       <ScrollView contentContainerStyle={ss.scroll} showsVerticalScrollIndicator={false}>
@@ -92,7 +128,7 @@ export default function ShopLookScreen() {
           </View>
         )}
 
-        {shopMutation.isPending && (
+        {shopMutation.isPending && !items && (
           <View style={ss.centered}>
             <ActivityIndicator color={colors.primary} />
             <Text style={[ss.pendingTitle, { color: colors.foreground }]}>
@@ -104,14 +140,14 @@ export default function ShopLookScreen() {
           </View>
         )}
 
-        {shopMutation.isError && (
+        {shopMutation.isError && !items && (
           <View style={ss.centered}>
             <Ionicons name="alert-circle-outline" size={28} color={colors.mutedForeground} />
             <Text style={[ss.errorText, { color: colors.mutedForeground }]}>
               We couldn't identify the items in this image.
             </Text>
             <Pressable
-              onPress={analyze}
+              onPress={() => analyze()}
               style={[ss.retryBtn, { borderColor: colors.border }]}
               hitSlop={6}
             >

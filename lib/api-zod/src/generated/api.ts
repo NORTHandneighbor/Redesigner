@@ -196,7 +196,8 @@ export const RestyleRoomResponse = zod.object({
  */
 export const ShopTheLookBody = zod.object({
   "storageKey": zod.string().describe('Storage key of the AI-generated room image to analyze'),
-  "token": zod.string().optional().describe('Short-lived authorization token issued alongside the generated image (restyle endpoint or variant records). Authenticated owners of the image may omit it.')
+  "token": zod.string().optional().describe('Short-lived authorization token issued alongside the generated image (restyle endpoint or variant records). Authenticated owners of the image may omit it.'),
+  "refresh": zod.boolean().optional().describe('When true, bypass the server-side cache and re-run the paid vision analysis.')
 })
 
 export const ShopTheLookResponse = zod.object({

@@ -132,6 +132,23 @@ function getAuthenticatedUserId(req: Request): string | null {
   }
 }
 
+// Cache of shop-the-look results keyed by storageKey. Generated images are
+// immutable, so the identified item list never changes for a given key — a
+// cache hit avoids re-running the paid vision analysis.
+type ShopItem = { name: string; description: string; searchQuery: string };
+const SHOP_CACHE_MAX = 500;
+const shopLookCache = new Map<string, ShopItem[]>();
+
+function cacheShopLookResult(storageKey: string, items: ShopItem[]) {
+  // Refresh insertion order so eviction is LRU-ish.
+  shopLookCache.delete(storageKey);
+  shopLookCache.set(storageKey, items);
+  if (shopLookCache.size > SHOP_CACHE_MAX) {
+    const oldest = shopLookCache.keys().next().value;
+    if (oldest !== undefined) shopLookCache.delete(oldest);
+  }
+}
+
 // Simple in-memory sliding-window rate limiter for the paid vision analysis.
 const SHOP_RATE_LIMIT = 5; // requests
 const SHOP_RATE_WINDOW_MS = 60_000; // per minute
@@ -229,7 +246,11 @@ router.post(
 router.post(
   "/image-gen/shop-the-look",
   async (req: Request, res: Response) => {
-    const { storageKey, token } = req.body as { storageKey?: string; token?: string };
+    const { storageKey, token, refresh } = req.body as {
+      storageKey?: string;
+      token?: string;
+      refresh?: boolean;
+    };
     if (!storageKey || typeof storageKey !== "string") {
       res.status(400).json({ error: "storageKey is required" });
       return;
@@ -261,6 +282,17 @@ router.post(
         return;
       }
       authorized = true;
+    }
+
+    // Serve a cached result when possible — the item list for a generated
+    // image never changes, so there's no need to re-run the paid analysis.
+    if (!refresh) {
+      const cached = shopLookCache.get(storageKey);
+      if (cached) {
+        req.log.info({ storageKey }, "Shop-the-look cache hit");
+        res.json({ items: cached });
+        return;
+      }
     }
 
     // Rate-limit the paid vision analysis per caller.
@@ -343,6 +375,7 @@ router.post(
       if (items.length === 0) throw new Error("No items identified in the image");
 
       req.log.info({ count: items.length }, "Shop-the-look analysis complete");
+      cacheShopLookResult(storageKey, items);
       res.json({ items });
     } catch (err) {
       req.log.error({ err }, "Error during shop-the-look analysis");
