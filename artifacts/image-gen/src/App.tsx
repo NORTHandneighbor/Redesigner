@@ -282,6 +282,9 @@ function MainStudio() {
   // tokens (both are short-lived) for every stored storage key.
   const hydrationStartedRef = useRef(false);
   const [isHydrated, setIsHydrated] = useState(false);
+  // Whether persisted entries exist at mount — drives the "Restoring…" state
+  // in the history strip while the rehydrate request is in flight.
+  const [hasPersistedHistory] = useState(() => loadPersistedHistory().length > 0);
   React.useEffect(() => {
     if (hydrationStartedRef.current) return; // StrictMode double-mount guard
     hydrationStartedRef.current = true;
@@ -722,7 +725,12 @@ function MainStudio() {
              <span className="text-[10px] font-bold text-muted-foreground bg-background px-2 py-1 rounded shadow-sm border border-border">{history.length} {history.length === 1 ? 'Design' : 'Designs'}</span>
           </div>
           <div className="flex-1 overflow-x-auto p-4 lg:p-5 flex gap-4 items-center custom-scrollbar">
-             {history.length === 0 ? (
+             {history.length === 0 && !isHydrated && hasPersistedHistory ? (
+                <div className="h-full w-full flex items-center justify-center gap-3">
+                  <Loader2 className="w-4 h-4 text-primary animate-spin" />
+                  <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest">Restoring your designs…</p>
+                </div>
+             ) : history.length === 0 ? (
                 <div className="h-full w-full flex items-center justify-center">
                   <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest opacity-50">No designs generated yet</p>
                 </div>
