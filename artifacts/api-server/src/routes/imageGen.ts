@@ -153,28 +153,9 @@ function cacheShopLookResult(storageKey: string, items: ShopItem[]) {
   }
 }
 
-// Simple in-memory sliding-window rate limiter for the paid vision analysis.
-const SHOP_RATE_LIMIT = 5; // requests
-const SHOP_RATE_WINDOW_MS = 60_000; // per minute
-const shopRateBuckets = new Map<string, number[]>();
-
-function checkShopRateLimit(key: string): boolean {
-  const now = Date.now();
-  const hits = (shopRateBuckets.get(key) ?? []).filter(t => now - t < SHOP_RATE_WINDOW_MS);
-  if (hits.length >= SHOP_RATE_LIMIT) {
-    shopRateBuckets.set(key, hits);
-    return false;
-  }
-  hits.push(now);
-  shopRateBuckets.set(key, hits);
-  // Opportunistic cleanup so the map can't grow unbounded.
-  if (shopRateBuckets.size > 10_000) {
-    for (const [k, v] of shopRateBuckets) {
-      if (v.every(t => now - t >= SHOP_RATE_WINDOW_MS)) shopRateBuckets.delete(k);
-    }
-  }
-  return true;
-}
+// Postgres-backed sliding-window rate limiter for the paid vision analysis,
+// so the limit survives restarts and is shared across instances.
+const shopLookLimiter = createRateLimiter({ scope: "shop-look", limit: 5, windowMs: 60_000 });
 
 // Rate limits for the public endpoints, keyed by authenticated user id when
 // present, otherwise client IP. Guards against anonymous callers running up
@@ -355,8 +336,9 @@ router.post(
 
     // Rate-limit the paid vision analysis per caller.
     const limiterKey = userId ?? req.ip ?? "anonymous";
-    if (!checkShopRateLimit(limiterKey)) {
-      res.status(429).json({ error: "Too many analysis requests — please wait a minute and try again" });
+    const shopLimit = await shopLookLimiter.check(limiterKey);
+    if (!shopLimit.ok) {
+      sendRateLimited(res, "Too many analysis requests — please wait a minute and try again", shopLimit.retryAfterSec);
       return;
     }
 
