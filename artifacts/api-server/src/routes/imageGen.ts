@@ -6,6 +6,7 @@ import { ProcessImageBody } from "@workspace/api-zod";
 import {
   REPLICATE_BASE,
   pollReplicate,
+  pollReplicateOutput,
   callInteriorDesign,
   buildRestylePrompt,
   parseRoomDimensions,
@@ -221,9 +222,9 @@ router.post(
       return;
     }
 
-    const apiKey = process.env.OPENAI_API_KEY;
-    if (!apiKey) {
-      res.status(500).json({ error: "OPENAI_API_KEY is not configured" });
+    const replicateToken = process.env.REPLICATE_API_TOKEN;
+    if (!replicateToken) {
+      res.status(500).json({ error: "REPLICATE_API_TOKEN is not configured" });
       return;
     }
 
@@ -232,48 +233,53 @@ router.post(
 
       req.log.info({ storageKey }, "Analyzing generated image for shop-the-look");
 
-      const aiRes = await fetch("https://api.openai.com/v1/chat/completions", {
+      // Vision analysis via Replicate-hosted gpt-4o-mini (billed to the
+      // user's Replicate account — no OpenAI key needed).
+      const createRes = await fetch(`${REPLICATE_BASE}/models/openai/gpt-4o-mini/predictions`, {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${apiKey}`,
+          Authorization: `Bearer ${replicateToken}`,
           "Content-Type": "application/json",
+          Prefer: "wait=60",
         },
         body: JSON.stringify({
-          model: "gpt-4o",
-          max_tokens: 1500,
-          response_format: { type: "json_object" },
-          messages: [
-            {
-              role: "system",
-              content:
-                'You identify furniture and decor in interior design photos. Respond with JSON: {"items": [{"name": string, "description": string, "searchQuery": string}]}. ' +
-                "List each distinct furniture piece and notable decor item (rugs, lamps, plants, art, pillows, etc.). " +
-                "name: short product-style name. description: one sentence describing the item as seen. " +
-                "searchQuery: a concise shopping search phrase someone could use to buy a similar item (include color, material, style). " +
-                "List 5-12 items. Skip structural elements (walls, floors, windows, doors).",
-            },
-            {
-              role: "user",
-              content: [
-                { type: "text", text: "List the furniture and decor items in this room so I can shop for similar pieces." },
-                { type: "image_url", image_url: { url: imageUrl, detail: "high" } },
-              ],
-            },
-          ],
+          input: {
+            system_prompt:
+              'You identify furniture and decor in interior design photos. Respond with ONLY valid JSON, no markdown fences: {"items": [{"name": string, "description": string, "searchQuery": string}]}. ' +
+              "List each distinct furniture piece and notable decor item (rugs, lamps, plants, art, pillows, etc.). " +
+              "name: short product-style name. description: one sentence describing the item as seen. " +
+              "searchQuery: a concise shopping search phrase someone could use to buy a similar item (include color, material, style). " +
+              "List 5-12 items. Skip structural elements (walls, floors, windows, doors).",
+            prompt: "List the furniture and decor items in this room so I can shop for similar pieces.",
+            image_input: [imageUrl],
+            max_completion_tokens: 1500,
+          },
         }),
         signal: AbortSignal.timeout(90_000),
       });
 
-      if (!aiRes.ok) {
-        const body = await aiRes.text();
-        req.log.error({ status: aiRes.status, body: body.slice(0, 500) }, "OpenAI vision call failed");
-        res.status(500).json({ error: `Item analysis failed (${aiRes.status})` });
+      if (!createRes.ok) {
+        const body = await createRes.text();
+        req.log.error({ status: createRes.status, body: body.slice(0, 500) }, "Replicate vision call failed");
+        res.status(500).json({ error: `Item analysis failed (${createRes.status})` });
         return;
       }
 
-      const completion = (await aiRes.json()) as { choices?: { message?: { content?: string } }[] };
-      const content = completion.choices?.[0]?.message?.content;
+      const prediction = (await createRes.json()) as {
+        id: string; status: string; output?: string | string[]; error?: string; urls?: { get: string };
+      };
+
+      let output: string | string[] | undefined = prediction.output;
+      if (prediction.status !== "succeeded") {
+        output = await pollReplicateOutput(prediction.id, prediction.urls?.get ?? `${REPLICATE_BASE}/predictions/${prediction.id}`);
+      }
+
+      // Language models on Replicate stream output as an array of text chunks.
+      let content = (Array.isArray(output) ? output.join("") : output ?? "").trim();
       if (!content) throw new Error("Empty response from vision model");
+
+      // Strip markdown code fences if the model added them anyway.
+      content = content.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
 
       const parsed = JSON.parse(content) as { items?: unknown };
       const rawItems = Array.isArray(parsed.items) ? parsed.items : [];
