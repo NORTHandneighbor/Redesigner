@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import multer from "multer";
-import { shopTokenFor, isValidShopToken } from "../lib/shopToken.js";
+import { shopTokenFor, isValidShopToken, isShopTokenForKey } from "../lib/shopToken.js";
 import { canAccessObject, ObjectPermission } from "../lib/objectAcl.js";
 import { verifyToken } from "../lib/auth.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
@@ -404,11 +404,53 @@ router.post(
         req.file.mimetype,
       );
       const previewUrl = await objectStorageService.getSignedDownloadUrl(storageKey);
-      res.json({ storageKey, previewUrl });
+      // Token lets the web studio (no accounts) persist this upload in local
+      // history and later re-request a fresh signed URL via /rehydrate.
+      res.json({ storageKey, previewUrl, token: shopTokenFor(storageKey) });
     } catch (err) {
       req.log.error({ err }, "Error uploading source image");
       res.status(500).json({ error: "Failed to upload image" });
     }
+  },
+);
+
+/**
+ * POST /image-gen/rehydrate
+ * Re-issue fresh signed download URLs and shop tokens for storage keys the
+ * web studio persisted in localStorage. Signed URLs and shop tokens are
+ * short-lived, so a page refresh would otherwise strand past designs.
+ * Authorization: each key must come with a token whose HMAC signature (expiry
+ * ignored) proves this server issued it for that exact key — arbitrary keys
+ * are rejected.
+ */
+router.post(
+  "/image-gen/rehydrate",
+  async (req: Request, res: Response) => {
+    const { entries } = req.body as { entries?: { storageKey?: string; token?: string }[] };
+    if (!Array.isArray(entries) || entries.length === 0 || entries.length > 100) {
+      res.status(400).json({ error: "entries must be a non-empty array (max 100)" });
+      return;
+    }
+
+    const results: Record<string, { url: string; token: string }> = {};
+    for (const entry of entries) {
+      const { storageKey, token } = entry ?? {};
+      if (
+        typeof storageKey !== "string" ||
+        typeof token !== "string" ||
+        !isShopTokenForKey(storageKey, token)
+      ) {
+        continue; // silently drop invalid/tampered entries
+      }
+      try {
+        const url = await objectStorageService.getSignedDownloadUrl(storageKey);
+        results[storageKey] = { url, token: shopTokenFor(storageKey) };
+      } catch (err) {
+        req.log.warn({ err, storageKey }, "Failed to rehydrate storage key");
+      }
+    }
+
+    res.json({ results });
   },
 );
 

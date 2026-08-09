@@ -24,6 +24,22 @@ export function shopTokenFor(storageKey: string, ttlSeconds: number = DEFAULT_TT
   return `${expiresAt}.${signShopToken(storageKey, expiresAt)}`;
 }
 
+/**
+ * Verify only the HMAC signature, ignoring expiry. Used to re-issue fresh
+ * tokens/URLs for history entries persisted client-side: the signature proves
+ * this server originally issued a token for this storage key, so renewal never
+ * grants access to arbitrary keys. Callers must issue a NEW short-lived token
+ * rather than accepting the old one for privileged operations.
+ */
+export function isShopTokenForKey(storageKey: string, token: string): boolean {
+  const match = /^(\d{1,12})\.([0-9a-f]{64})$/.exec(token);
+  if (!match) return false;
+  const expected = signShopToken(storageKey, Number(match[1]));
+  const a = Buffer.from(expected, "hex");
+  const b = Buffer.from(match[2], "hex");
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 export function isValidShopToken(storageKey: string, token: string): boolean {
   const match = /^(\d{1,12})\.([0-9a-f]{64})$/.exec(token);
   if (!match) return false;

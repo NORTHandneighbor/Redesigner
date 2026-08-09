@@ -10,10 +10,23 @@ const queryClient = new QueryClient();
 // --- Types ---
 type StyleId = 'classic' | 'coastal' | 'modern' | 'transitional' | 'warm-minimal' | 'organic';
 type RoomTypeId = 'living-room' | 'kitchen' | 'dining-room' | 'bedroom' | 'bathroom' | 'play-room' | 'home-office';
-type SourceImage = { storageKey: string; previewUrl: string };
+type SourceImage = { storageKey: string; previewUrl: string; token: string };
 type RoomDimensions = { widthFt?: number; lengthFt?: number; ceilingHeightFt?: number };
 type RestyleResult = { outputUrl: string; outputStorageKey: string; styleId: StyleId; shopToken: string };
-type HistoryEntry = { id: string; sourcePreviewUrl: string; result: RestyleResult; styleLabel: string };
+type HistoryEntry = { id: string; sourceStorageKey: string; sourceToken: string; sourcePreviewUrl: string; result: RestyleResult; styleLabel: string };
+// Minimal fields persisted to localStorage — URLs and tokens are short-lived,
+// so they're re-issued via /rehydrate on load rather than trusted from storage.
+type PersistedEntry = {
+  id: string;
+  styleLabel: string;
+  styleId: StyleId;
+  sourceStorageKey: string;
+  sourceToken: string;
+  outputStorageKey: string;
+  shopToken: string;
+};
+
+const HISTORY_STORAGE_KEY = 'atelier-history-v1';
 type ShopItem = { name: string; description: string; searchQuery: string };
 
 const STYLES = [
@@ -36,12 +49,42 @@ const ROOM_TYPES = [
 ] as const;
 
 // --- API Function ---
-async function uploadImage(file: File): Promise<{ storageKey: string; previewUrl: string }> {
+async function uploadImage(file: File): Promise<SourceImage> {
   const formData = new FormData();
   formData.append('file', file);
   const res = await fetch(`/api/image-gen/upload`, { method: 'POST', body: formData });
   if (!res.ok) throw new Error('Upload failed');
   return res.json();
+}
+
+// Re-issue fresh signed URLs + shop tokens for persisted storage keys.
+async function rehydrateAssets(
+  entries: { storageKey: string; token: string }[],
+): Promise<Record<string, { url: string; token: string }>> {
+  const res = await fetch(`/api/image-gen/rehydrate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ entries }),
+  });
+  if (!res.ok) throw new Error('Rehydrate failed');
+  const data = (await res.json()) as { results: Record<string, { url: string; token: string }> };
+  return data.results;
+}
+
+function loadPersistedHistory(): PersistedEntry[] {
+  try {
+    const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((e): e is PersistedEntry =>
+      e && typeof e.id === 'string' &&
+      typeof e.sourceStorageKey === 'string' && typeof e.sourceToken === 'string' &&
+      typeof e.outputStorageKey === 'string' && typeof e.shopToken === 'string'
+    );
+  } catch {
+    return [];
+  }
 }
 
 // --- Components ---
@@ -234,6 +277,78 @@ function MainStudio() {
   const restyleMutation = useRestyleRoom();
   const mainViewerRef = useRef<HTMLDivElement>(null);
 
+  // --- History persistence ---
+  // Restore persisted history on mount: re-request fresh signed URLs and shop
+  // tokens (both are short-lived) for every stored storage key.
+  const hydrationStartedRef = useRef(false);
+  const [isHydrated, setIsHydrated] = useState(false);
+  React.useEffect(() => {
+    if (hydrationStartedRef.current) return; // StrictMode double-mount guard
+    hydrationStartedRef.current = true;
+
+    const persisted = loadPersistedHistory();
+    if (persisted.length === 0) {
+      setIsHydrated(true);
+      return;
+    }
+
+    (async () => {
+      const seen = new Set<string>();
+      const keys: { storageKey: string; token: string }[] = [];
+      for (const e of persisted) {
+        for (const [storageKey, token] of [[e.sourceStorageKey, e.sourceToken], [e.outputStorageKey, e.shopToken]] as const) {
+          if (!seen.has(storageKey)) {
+            seen.add(storageKey);
+            keys.push({ storageKey, token });
+          }
+        }
+      }
+      const results = await rehydrateAssets(keys);
+      const restored: HistoryEntry[] = [];
+      for (const e of persisted) {
+        const src = results[e.sourceStorageKey];
+        const out = results[e.outputStorageKey];
+        if (!src || !out) continue; // dropped by the server (invalid/deleted)
+        restored.push({
+          id: e.id,
+          sourceStorageKey: e.sourceStorageKey,
+          sourceToken: src.token,
+          sourcePreviewUrl: src.url,
+          styleLabel: e.styleLabel,
+          result: { outputUrl: out.url, outputStorageKey: e.outputStorageKey, styleId: e.styleId, shopToken: out.token },
+        });
+      }
+      if (restored.length > 0) {
+        // Newer designs generated while rehydrating (unlikely but possible) stay first.
+        setHistory(prev => [...prev, ...restored.filter(r => !prev.some(p => p.id === r.id))]);
+      }
+    })()
+      .catch(() => {
+        toast.error('Could not restore your previous designs');
+      })
+      .finally(() => setIsHydrated(true));
+  }, []);
+
+  // Save minimal history fields whenever history changes (skip until the
+  // initial restore has finished so we never wipe stored entries).
+  React.useEffect(() => {
+    if (!isHydrated) return;
+    try {
+      const persisted: PersistedEntry[] = history.map(e => ({
+        id: e.id,
+        styleLabel: e.styleLabel,
+        styleId: e.result.styleId,
+        sourceStorageKey: e.sourceStorageKey,
+        sourceToken: e.sourceToken,
+        outputStorageKey: e.result.outputStorageKey,
+        shopToken: e.result.shopToken,
+      }));
+      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(persisted));
+    } catch {
+      // localStorage unavailable/full — history still works for this session.
+    }
+  }, [history]);
+
   const handleFileUpload = async (file: File) => {
     if (file.size > 20 * 1024 * 1024) {
       toast.error('File size exceeds 20MB limit');
@@ -305,6 +420,8 @@ function MainStudio() {
         onSuccess: (res) => {
           const entry: HistoryEntry = {
             id: crypto.randomUUID(),
+            sourceStorageKey: sourceImage.storageKey,
+            sourceToken: sourceImage.token,
             sourcePreviewUrl: sourceImage.previewUrl,
             result: res as RestyleResult,
             styleLabel: STYLES.find(s => s.id === selectedStyle)?.label || selectedStyle
