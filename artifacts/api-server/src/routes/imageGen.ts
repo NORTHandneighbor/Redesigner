@@ -16,7 +16,7 @@ import {
   ROOM_LABELS,
   designDirectionForStyle,
 } from "../lib/interiorRestyle.js";
-import { matchCatalogItems } from "../lib/catalogMatch.js";
+import { matchCatalogItems, CatalogUnavailableError } from "../lib/catalogMatch.js";
 import { createRateLimiter, createRateLimitMiddleware, sendRateLimited } from "../lib/rateLimit.js";
 
 async function callFlux(
@@ -251,11 +251,24 @@ router.post(
     // exhaust a shared IP's quota.
     if (!(await checkGenerationLimit(req, res))) return;
 
-    const matchedItems = await matchCatalogItems(roomType, designDirectionForStyle(styleId));
-    const prompt = buildRestylePrompt(styleId, roomType, parsedDims.dims, matchedItems);
-    if (matchedItems.length > 0) {
-      req.log.info({ count: matchedItems.length }, "Including catalog products in restyle prompt");
+    // Redesigns furnish exclusively from the product catalog — fail closed
+    // rather than let the model invent furniture.
+    let matchedItems;
+    try {
+      matchedItems = await matchCatalogItems(roomType, designDirectionForStyle(styleId));
+    } catch (err) {
+      if (err instanceof CatalogUnavailableError) {
+        res.status(503).json({ error: "The product catalog is temporarily unavailable. Please try again in a moment." });
+        return;
+      }
+      throw err;
     }
+    if (matchedItems.length === 0) {
+      res.status(409).json({ error: "The product catalog is empty, so a redesign can't be generated. Please add products to the catalog first." });
+      return;
+    }
+    const prompt = buildRestylePrompt(styleId, roomType, parsedDims.dims, matchedItems);
+    req.log.info({ count: matchedItems.length }, "Including catalog products in restyle prompt");
 
     try {
       const sourceUrl = await objectStorageService.getSignedDownloadUrl(storageKey);

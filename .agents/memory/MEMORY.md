@@ -5,4 +5,5 @@
 - [Guest flow & restyle token](guest-flow.md) — public /image-gen/restyle now requires the upload-issued sourceToken; guest mobile flow runs restyles serially, RN uploads use FormData descriptors.
 - [Guest object lifecycle](guest-object-lifecycle.md) — anonymous uploads rate-limited per IP and TTL-swept after 48h; account attachment = DB row referencing the storage key.
 - [Typecheck contract](stale-dist-declarations.md) — always build referenced composite packages (tsc -b) before typechecking a dependent package, or stale dist .d.ts cause phantom errors.
-- [Product catalog](product-catalog.md) — DB-backed catalog auto-matched into restyle prompts by room type + style→design-direction map; mutations are unauthenticated (known gap awaiting user decision).
+- [Product catalog](product-catalog.md) — redesigns are catalog-ONLY by product decision: tiered matching, fail closed (409 empty / 503 unavailable), never invent furniture; mutations restricted to a 3-email allowlist.
+- [Room_Rules extraction](restyle-prompt-rules.md) — Room_Rules.md sections get renumbered; extract prompt guidance by named template sections, never by section number, and keep fallbacks.

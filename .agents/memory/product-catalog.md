@@ -14,3 +14,8 @@ description: How real-product catalog items feed the restyle pipeline and its kn
 **Known gap:** POST/PUT/DELETE /catalog are unauthenticated because the web studio has no login. Flagged by code review; needs a user decision before production.
 
 **Why:** user chose auto-matching (no manual pick) and web-studio-only management via AskQuestion Aug 2026.
+
+## Catalog-only redesigns (user decision, Aug 2026)
+Rule: generated redesigns may only feature catalog products — the model must never invent furniture/decor.
+**Why:** the user sells/curates these products; designs must be shoppable from the catalog.
+**How to apply:** matchCatalogItems widens in tiers (direction+room → direction → room-fit → any) so something always matches when the catalog is non-empty; routes fail closed — 409 when the catalog is empty, 503 when the DB read fails, 400 for unknown mobile styles (no generic-prompt fallback).

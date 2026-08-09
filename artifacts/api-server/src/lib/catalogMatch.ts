@@ -2,40 +2,68 @@ import { db, catalogItems } from "@workspace/db";
 import { desc } from "drizzle-orm";
 import type { CatalogPromptItem } from "./interiorRestyle.js";
 
+/** Thrown when the catalog cannot be read (DB failure) — distinct from an empty catalog. */
+export class CatalogUnavailableError extends Error {
+  constructor() {
+    super("Product catalog is temporarily unavailable");
+    this.name = "CatalogUnavailableError";
+  }
+}
+
 /**
  * Auto-pick catalog products for a redesign (Client Mode): items whose
  * design direction matches the active direction and whose room types
  * include the target room (or are unrestricted). Newest first, capped so
- * the prompt stays within budget. Failures return [] — the catalog must
- * never break a restyle.
+ * the prompt stays within budget.
+ *
+ * Redesigns furnish exclusively from the catalog, so this fails loudly:
+ * a DB error throws CatalogUnavailableError (callers should 503) and an
+ * empty catalog returns [] (callers should reject rather than let the
+ * model invent furniture).
  */
 export async function matchCatalogItems(
   roomType: string,
   designDirection = "warm-collected",
   limit = 6,
 ): Promise<CatalogPromptItem[]> {
+  let rows;
   try {
-    const rows = await db.select().from(catalogItems).orderBy(desc(catalogItems.createdAt));
-    return rows
-      .filter((r) => {
-        if (r.designDirection !== designDirection) return false;
-        try {
-          const rooms = JSON.parse(r.roomTypes || "[]") as string[];
-          return rooms.length === 0 || rooms.includes(roomType);
-        } catch {
-          return true;
-        }
-      })
-      .slice(0, limit)
-      .map((r) => ({
-        name: r.name,
-        category: r.category,
-        widthIn: r.widthIn,
-        depthIn: r.depthIn,
-        heightIn: r.heightIn,
-        notes: r.notes,
-      }));
+    rows = await db.select().from(catalogItems).orderBy(desc(catalogItems.createdAt));
   } catch {
-    return [];
+    throw new CatalogUnavailableError();
   }
+
+  const fitsRoom = (r: (typeof rows)[number]) => {
+    try {
+      const rooms = JSON.parse(r.roomTypes || "[]") as string[];
+      return rooms.length === 0 || rooms.includes(roomType);
+    } catch {
+      return true;
+    }
+  };
+
+  // Redesigns furnish exclusively from the catalog, so widen the match in
+  // tiers rather than returning nothing: exact direction+room match first,
+  // then same direction any room, then anything that fits the room.
+  let matched = rows.filter((r) => r.designDirection === designDirection && fitsRoom(r));
+  if (matched.length === 0) {
+    matched = rows.filter((r) => r.designDirection === designDirection);
+  }
+  if (matched.length === 0) {
+    matched = rows.filter(fitsRoom);
+  }
+  if (matched.length === 0) {
+    matched = rows;
+  }
+
+  return matched
+    .slice(0, limit)
+    .map((r) => ({
+      name: r.name,
+      category: r.category,
+      widthIn: r.widthIn,
+      depthIn: r.depthIn,
+      heightIn: r.heightIn,
+      notes: r.notes,
+    }));
 }

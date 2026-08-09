@@ -7,7 +7,6 @@ import { CreateHomeImageVariantBody, RenameHomeImageVariantBody, SetHomeImageVar
 import {
   callInteriorDesign,
   buildRestylePrompt,
-  describeDimensions,
   parseRoomDimensions,
   ROOM_LABELS,
   STYLE_ADDITIONS,
@@ -15,7 +14,7 @@ import {
   designDirectionForStyle,
 } from "../lib/interiorRestyle.js";
 import { shopTokenFor } from "../lib/shopToken.js";
-import { matchCatalogItems } from "../lib/catalogMatch.js";
+import { matchCatalogItems, CatalogUnavailableError } from "../lib/catalogMatch.js";
 
 /**
  * Attach a shop-the-look token to a variant record when its storage key is a
@@ -54,33 +53,40 @@ async function buildMobileRestylePrompt(
   roomType?: string,
   dimensions?: RoomDimensions,
 ): Promise<string> {
-  const room = roomType
-    ? (ROOM_LABELS[roomType] ?? roomType.replace(/-/g, " "))
-    : "room";
-
   const resolvedStyleId = (styleId && STYLE_ADDITIONS[styleId] ? styleId : undefined)
     ?? styleIdFromLabel(styleLabel);
+
+  // Redesigns furnish exclusively from the product catalog, and catalog
+  // matching needs a recognized style — reject unknown styles rather than
+  // fall back to a generic invented-furniture prompt.
+  if (!resolvedStyleId) {
+    throw new UnknownStyleError(styleId ?? styleLabel);
+  }
 
   const variation =
     imageKey === "concept2"
       ? " Emphasize organic materials, natural textures, an earthy palette, and biophilic touches."
       : " Emphasize clean lines, warm neutrals, a cozy atmosphere, linen and wood.";
 
-  if (resolvedStyleId) {
-    const matchedItems = await matchCatalogItems(roomType ?? "room", designDirectionForStyle(resolvedStyleId));
-    return buildRestylePrompt(resolvedStyleId, roomType ?? "room", dimensions, matchedItems) + variation;
+  const matchedItems = await matchCatalogItems(roomType ?? "room", designDirectionForStyle(resolvedStyleId));
+  if (matchedItems.length === 0) {
+    throw new EmptyCatalogError();
   }
+  return buildRestylePrompt(resolvedStyleId, roomType ?? "room", dimensions, matchedItems) + variation;
+}
 
-  const base = styleLabel
-    ? `${styleLabel} interior design style`
-    : "modern interior design";
-  return (
-    `A ${room} fully furnished in ${base}: furniture, rugs, and decor strictly following that aesthetic.` +
-    variation +
-    " " +
-    describeDimensions(dimensions) +
-    "Photorealistic professional interior photography, natural lighting, sharp focus."
-  );
+class UnknownStyleError extends Error {
+  constructor(style?: string) {
+    super(`Unknown style${style ? ` "${style}"` : ""}. Valid styles: ${Object.keys(STYLE_ADDITIONS).join(", ")}`);
+    this.name = "UnknownStyleError";
+  }
+}
+
+class EmptyCatalogError extends Error {
+  constructor() {
+    super("The product catalog is empty, so a redesign can't be generated. Please add products to the catalog first.");
+    this.name = "EmptyCatalogError";
+  }
 }
 
 const router: IRouter = Router();
@@ -164,7 +170,24 @@ router.post(
         return;
       }
 
-      const prompt = await buildMobileRestylePrompt(imageKey, styleLabel, styleId, roomType, parsedDims.dims);
+      let prompt;
+      try {
+        prompt = await buildMobileRestylePrompt(imageKey, styleLabel, styleId, roomType, parsedDims.dims);
+      } catch (err) {
+        if (err instanceof UnknownStyleError) {
+          res.status(400).json({ error: err.message });
+          return;
+        }
+        if (err instanceof EmptyCatalogError) {
+          res.status(409).json({ error: err.message });
+          return;
+        }
+        if (err instanceof CatalogUnavailableError) {
+          res.status(503).json({ error: "The product catalog is temporarily unavailable. Please try again in a moment." });
+          return;
+        }
+        throw err;
+      }
 
       req.log.info(
         { parentId, imageKey, styleLabel, styleId, roomType, dimensions: parsedDims.dims },

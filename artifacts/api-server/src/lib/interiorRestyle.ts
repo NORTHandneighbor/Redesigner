@@ -345,15 +345,6 @@ function findRoomRulesFile(): string | null {
 }
 
 /** Extract the fenced code block that follows a given markdown heading. */
-function extractCodeBlockAfter(markdown: string, headingPattern: RegExp): string | null {
-  const headingMatch = headingPattern.exec(markdown);
-  if (!headingMatch) return null;
-  const rest = markdown.slice(headingMatch.index + headingMatch[0].length);
-  const blockMatch = /```\n?([\s\S]*?)```/.exec(rest);
-  if (!blockMatch) return null;
-  return blockMatch[1].replace(/\s+/g, " ").trim();
-}
-
 export interface RoomRulesGuidance {
   architectureClause: string;
   moodFragment: string;
@@ -381,30 +372,49 @@ export function loadRoomRulesGuidance(): RoomRulesGuidance {
       "Warm and collected mood: cream, mushroom, walnut, aged oak, olive and moss accents, " +
       "linen textiles, warm metals, layered warm lighting, a room that feels gathered over time.",
     avoidList:
-      "generic AI beige interior, warped or impossible furniture, duplicated accessories, " +
-      "distorted architecture, cool gray tones, blown-out overhead lighting, unrealistic shadows, flat lighting",
+      "Avoid: generic AI beige interior, warped or impossible furniture, duplicated accessories, " +
+      "distorted architecture, cool gray tones, blown-out overhead lighting, unrealistic shadows, flat lighting.",
   };
   try {
     const file = findRoomRulesFile();
     if (!file) return fallback;
     const md = fs.readFileSync(file, "utf-8");
 
-    const architectureClause = extractCodeBlockAfter(md, /##\s*2\.[^\n]*\n/);
-    const moodFragment = extractCodeBlockAfter(md, /\*\*Mood 2[^\n]*\n/);
-    const negative = extractCodeBlockAfter(md, /##\s*4\.[^\n]*\n/);
-    // Keep the avoid-list compact so it can't crowd out the rest of the
-    // prompt within the model's token budget.
-    const avoidList = negative
-      ? negative.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 14).join(", ")
+    // The guidance lives inside the "Production prompt template" code block
+    // (Prompt assembly contract section). Pull the named template sections
+    // rather than relying on section numbers, which have shifted before.
+    const templateMatch = /###\s*Production prompt template\s*\n+```text\n([\s\S]*?)```/.exec(md);
+    const template = templateMatch?.[1] ?? "";
+    const templateSection = (name: string): string | null => {
+      // Note: with the `m` flag a bare `$` would match every line end and
+      // truncate the section to one line, so end-of-string is `(?![\s\S])`.
+      const m = new RegExp(`^${name}[^\\n]*\\n([\\s\\S]*?)(?=\\n[A-Z][A-Z &+—-]+\\n|(?![\\s\\S]))`, "m").exec(template);
+      if (!m) return null;
+      const text = m[1].replace(/^[-*]\s*/gm, "").replace(/\s+/g, " ").trim();
+      return text.length > 0 ? text : null;
+    };
+
+    const lock = templateSection("ARCHITECTURE LOCK");
+    const architectureClause = lock
+      ? `Preserve exactly: ${lock} Change only the furniture, soft furnishings, and decor — the result ` +
+        `should look like the same room after a designer made only that change, not a different room.`
       : null;
 
+    // Default mood is "Warm + Collected" — read its direction from the mood
+    // scale table.
+    const moodRow = /\|\s*2\s*\|\s*Warm \+ Collected\s*\|\s*([^|\n]+)\|/.exec(md);
+    const moodFragment = moodRow
+      ? `Warm and collected mood: ${moodRow[1].replace(/\s+/g, " ").trim()}`
+      : null;
+
+    // The negative constraints are full imperative sentences; keep them
+    // intact but cap the length so they can't crowd out the rest of the
+    // prompt within the model's token budget.
+    const negative = templateSection("NEGATIVE CONSTRAINTS");
+    const avoidList = negative ? (negative.length > 700 ? `${negative.slice(0, 699).trimEnd()}…` : negative) : null;
+
     return {
-      architectureClause: architectureClause
-        ? architectureClause.replace(
-            "Change only: [the specific requested elements].",
-            "Change only the furniture, soft furnishings, and decor.",
-          )
-        : fallback.architectureClause,
+      architectureClause: architectureClause ?? fallback.architectureClause,
       moodFragment: moodFragment ?? fallback.moodFragment,
       avoidList: avoidList ?? fallback.avoidList,
     };
@@ -488,7 +498,10 @@ export function buildRestylePrompt(
   const catalogText = describeCatalogItems(catalogItems);
   const furnishingText = catalogText
     ? catalogText +
-      `Fill any remaining gaps with ${name} interior design style pieces that complement the products above. `
+      `Use ONLY the products listed above — do not add, invent, or substitute any other furniture, ` +
+      `rugs, lamps, art, plants, or decor pieces. If the room feels sparse, leave it sparse and ` +
+      `let the ${name} palette, wall treatment, and lighting carry the mood instead of extra objects. ` +
+      `Remove existing furniture and decor that the listed products replace. `
     : `Replace the furniture, soft furnishings, and decor with ${name} interior design style pieces: ${furnishings}. `;
   return (
     `Edit this photograph of a ${room}. ${rules.architectureClause} ` +
@@ -498,7 +511,7 @@ export function buildRestylePrompt(
     `Style notes: this must look like a clear, sharp, unedited photograph taken with a real camera — ` +
     `photorealistic materials, correct scale, believable natural shadows, crisp focus, high resolution, ` +
     `real-world lived-in warmth, not a catalog showroom and not a digital rendering. ` +
-    `Avoid: ${rules.avoidList}.`
+    rules.avoidList
   );
 }
 
