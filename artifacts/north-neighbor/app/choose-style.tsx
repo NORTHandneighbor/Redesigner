@@ -126,12 +126,12 @@ export default function ChooseStyleScreen() {
 
         {/* Progress dots */}
         <View style={ss.progressRow}>
-          {[0, 1, 2].map(i => (
+          {[0, 1, 2, 3].map(i => (
             <View
               key={i}
               style={[
                 ss.dot,
-                { backgroundColor: i <= 1 ? colors.primary : colors.border },
+                { backgroundColor: i <= 2 ? colors.primary : colors.border },
               ]}
             />
           ))}

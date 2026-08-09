@@ -61,7 +61,7 @@ export default function LibraryScreen() {
   const handleSelect = (storageKey: string, imageId: string) => {
     const serveUrl = buildStorageUrl(storageKey);
     setCurrentRoomImage(serveUrl, storageKey, imageId);
-    router.push('/choose-style');
+    router.push('/choose-room');
   };
 
   const confirmDelete = async (id: string) => {

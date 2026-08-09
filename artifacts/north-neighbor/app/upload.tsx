@@ -174,7 +174,7 @@ export default function UploadScreen() {
         setIsUploading(false);
       }
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      router.push('/choose-style');
+      router.push('/choose-room');
       return;
     }
 
@@ -204,7 +204,7 @@ export default function UploadScreen() {
 
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       setCurrentRoomImage(imageUri, record.storageKey, record.id);
-      router.push('/choose-style');
+      router.push('/choose-room');
     } catch (err) {
       console.error('Upload error:', err);
       Alert.alert(
@@ -215,7 +215,7 @@ export default function UploadScreen() {
             text: 'Continue anyway',
             onPress: () => {
               setCurrentRoomImage(imageUri, null, null);
-              router.push('/choose-style');
+              router.push('/choose-room');
             },
           },
           { text: 'Try again', style: 'cancel' },

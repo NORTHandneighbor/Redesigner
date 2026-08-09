@@ -157,6 +157,13 @@ router.post(
       // Get a signed download URL so Replicate can fetch the source image
       const sourceUrl = await objectStorageService.getSignedDownloadUrl(parent.storageKey);
 
+      // Validate optional roomType against the known room list; reject typos
+      // rather than silently generating against a generic "room".
+      if (roomType !== undefined && !ROOM_LABELS[roomType]) {
+        res.status(400).json({ error: `Unknown roomType "${roomType}". Valid values: ${Object.keys(ROOM_LABELS).join(", ")}` });
+        return;
+      }
+
       const prompt = await buildMobileRestylePrompt(imageKey, styleLabel, styleId, roomType, parsedDims.dims);
 
       req.log.info(

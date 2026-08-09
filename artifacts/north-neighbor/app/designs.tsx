@@ -21,7 +21,7 @@ import { useAppContext, Design, ImageVariant } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
 import { buildStorageUrl } from '@/hooks/useStorageUrl';
 import { requestUploadUrl, createHomeImage, restyleHomeImage, restyleRoom } from '@workspace/api-client-react';
-import type { ImageRestyleInputStyleId } from '@workspace/api-client-react';
+import type { ImageRestyleInputStyleId, ImageRestyleInputRoomType } from '@workspace/api-client-react';
 import { DesignCard } from '@/components/DesignCard';
 import { VariantStrip } from '@/components/VariantStrip';
 import { VariantCompareModal } from '@/components/VariantCompareModal';
@@ -100,6 +100,7 @@ export default function DesignsScreen() {
     const styleLabel = currentProject.selectedStyle?.label;
     const styleId = currentProject.selectedStyle?.id;
     const roomDimensions = currentProject.roomDimensions ?? undefined;
+    const roomType = currentProject.roomType ?? undefined;
     const hasRealImage =
       !!(roomImageId && roomStorageKey && !roomStorageKey.startsWith('mock/'));
 
@@ -126,7 +127,7 @@ export default function DesignsScreen() {
             const result = await restyleRoom({
               storageKey: roomStorageKey,
               styleId: guestStyleId,
-              roomType: 'living-room',
+              roomType: (roomType ?? 'living-room') as ImageRestyleInputRoomType,
               dimensions: roomDimensions,
               sourceToken,
             });
@@ -152,6 +153,7 @@ export default function DesignsScreen() {
                 imageKey: design.imageKey,
                 styleLabel,
                 styleId,
+                roomType,
                 label: design.name,
                 dimensions: roomDimensions,
               });

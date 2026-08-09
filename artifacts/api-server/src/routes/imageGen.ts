@@ -13,6 +13,7 @@ import {
   buildRestylePrompt,
   parseRoomDimensions,
   STYLE_ADDITIONS,
+  ROOM_LABELS,
   designDirectionForStyle,
 } from "../lib/interiorRestyle.js";
 import { matchCatalogItems } from "../lib/catalogMatch.js";
@@ -217,6 +218,11 @@ router.post(
 
     if (!STYLE_ADDITIONS[styleId]) {
       res.status(400).json({ error: `Unknown styleId "${styleId}". Valid values: ${Object.keys(STYLE_ADDITIONS).join(", ")}` });
+      return;
+    }
+
+    if (!ROOM_LABELS[roomType]) {
+      res.status(400).json({ error: `Unknown roomType "${roomType}". Valid values: ${Object.keys(ROOM_LABELS).join(", ")}` });
       return;
     }
 

@@ -60,6 +60,8 @@ export interface Project {
   products: Product[];
   /** Optional room measurements entered by the user (feet). */
   roomDimensions?: RoomDimensions | null;
+  /** Kind of room in the photo (living-room, kitchen, ...); absent on legacy projects. */
+  roomType?: string | null;
   createdAt: string;
 }
 
@@ -72,6 +74,8 @@ export interface CurrentProject {
   roomImageId: string | null;
   /** Guest flow: token from the public upload endpoint authorizing restyles of this key. */
   roomSourceToken: string | null;
+  /** Kind of room in the photo (living-room, kitchen, ...) chosen after upload. */
+  roomType: string | null;
   selectedStyle: StyleOption | null;
   /** Catalog items the user selected before restyling. */
   selectedCatalogItems: Product[] | null;
@@ -87,6 +91,8 @@ interface AppContextValue {
   /** uri — local device URI for preview; storageKey — server key; imageId — DB id */
   setCurrentRoomImage: (uri: string, storageKey: string | null, imageId: string | null, sourceToken?: string | null) => void;
   setCurrentStyle: (style: StyleOption) => void;
+  /** Store the kind of room being redesigned (living-room, kitchen, ...). */
+  setRoomType: (roomType: string | null) => void;
   /** Store optional room measurements (feet) for the current project. */
   setRoomDimensions: (dims: RoomDimensions | null) => void;
   /** Store catalog items selected by the user before restyling. */
@@ -191,6 +197,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     roomStorageKey: null,
     roomImageId: null,
     roomSourceToken: null,
+    roomType: null,
     selectedStyle: null,
     selectedCatalogItems: null,
     roomDimensions: null,
@@ -243,6 +250,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setCurrentProject(prev => ({ ...prev, selectedStyle: style }));
   }, []);
 
+  const setRoomType = useCallback((roomType: string | null) => {
+    setCurrentProject(prev => ({ ...prev, roomType }));
+  }, []);
+
   const setRoomDimensions = useCallback((dims: RoomDimensions | null) => {
     setCurrentProject(prev => ({ ...prev, roomDimensions: dims }));
   }, []);
@@ -273,6 +284,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           ? currentProject.selectedCatalogItems
           : generateProducts(),
         roomDimensions: currentProject.roomDimensions,
+        roomType: currentProject.roomType,
         createdAt: new Date().toISOString(),
       };
       setProjects(prev => {
@@ -321,6 +333,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       roomStorageKey: null,
       roomImageId: null,
       roomSourceToken: null,
+      roomType: null,
       selectedStyle: null,
       selectedCatalogItems: null,
       roomDimensions: null,
@@ -357,6 +370,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               imageKey: design.imageKey,
               styleLabel,
               styleId,
+              roomType: project.roomType ?? undefined,
               label: label ?? design.name,
               dimensions: project.roomDimensions ?? undefined,
             });
@@ -702,6 +716,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setUserName,
         setCurrentRoomImage,
         setCurrentStyle,
+        setRoomType,
         setRoomDimensions,
         setSelectedCatalogItems,
         saveProject,
