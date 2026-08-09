@@ -29,6 +29,8 @@ export interface ImageVariant {
   kind: string;
   label: string | null;
   createdAt: string;
+  /** Token authorizing shop-the-look analysis of this variant's generated image. */
+  shopToken?: string | null;
 }
 
 export interface Product {
@@ -360,6 +362,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               kind: remote.kind,
               label: remote.label ?? null,
               createdAt: remote.createdAt,
+              shopToken: remote.shopToken ?? null,
             };
           } else {
             // No real upload yet — fall back to creating a variant record with a
@@ -615,6 +618,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               kind: r.kind,
               label: r.label ?? null,
               createdAt: r.createdAt,
+              shopToken: r.shopToken ?? null,
             };
             variantIdToDesignId[r.id] = matchingDesign.id;
           }

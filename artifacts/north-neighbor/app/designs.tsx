@@ -129,6 +129,7 @@ export default function DesignsScreen() {
                   kind: variant.kind,
                   label: variant.label ?? null,
                   createdAt: variant.createdAt,
+                  shopToken: variant.shopToken ?? null,
                 });
               }
             } catch (err) {
@@ -536,6 +537,22 @@ export default function DesignsScreen() {
         variant={compareVariant}
         beforeSource={beforeSource}
         afterSource={afterSource}
+        onShop={
+          compareVariant?.shopToken && compareVariant.storageKey.startsWith('/objects/')
+            ? () => {
+                const v = compareVariant;
+                setCompareVariant(null);
+                router.push({
+                  pathname: '/shop-look',
+                  params: {
+                    storageKey: v.storageKey,
+                    shopToken: v.shopToken!,
+                    label: v.label ?? '',
+                  },
+                });
+              }
+            : undefined
+        }
       />
 
       {/* Crop/adjust modal — shown after picking a swap photo on native */}

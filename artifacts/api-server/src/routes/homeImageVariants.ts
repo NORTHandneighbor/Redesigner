@@ -13,6 +13,20 @@ import {
   STYLE_ADDITIONS,
   type RoomDimensions,
 } from "../lib/interiorRestyle.js";
+import { shopTokenFor } from "../lib/shopToken.js";
+
+/**
+ * Attach a shop-the-look token to a variant record when its storage key is a
+ * real generated object (mock/placeholder keys can't be analyzed).
+ */
+function withShopToken<T extends { storageKey: string }>(variant: T): T & { shopToken?: string } {
+  if (variant.storageKey.startsWith("mock/")) return variant;
+  try {
+    return { ...variant, shopToken: shopTokenFor(variant.storageKey) };
+  } catch {
+    return variant;
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Prompt helpers
@@ -177,7 +191,7 @@ router.post(
         .returning();
 
       req.log.info({ variantId: variant.id, storageKey }, "Restyle variant created");
-      res.status(201).json(variant);
+      res.status(201).json(withShopToken(variant));
     } catch (error) {
       req.log.error({ err: error }, "Error generating restyle variant");
       res.status(500).json({ error: "Failed to generate restyle" });
@@ -308,7 +322,7 @@ router.get(
         .where(eq(homeImageVariantsTable.parentId, parentId))
         .orderBy(homeImageVariantsTable.createdAt);
 
-      res.json(variants);
+      res.json(variants.map(withShopToken));
     } catch (error) {
       req.log.error({ err: error }, "Error listing home image variants");
       res.status(500).json({ error: "Failed to list variants" });

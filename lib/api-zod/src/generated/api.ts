@@ -196,7 +196,7 @@ export const RestyleRoomResponse = zod.object({
  */
 export const ShopTheLookBody = zod.object({
   "storageKey": zod.string().describe('Storage key of the AI-generated room image to analyze'),
-  "token": zod.string().describe('Authorization token returned by the restyle endpoint for this image')
+  "token": zod.string().optional().describe('Short-lived authorization token issued alongside the generated image (restyle endpoint or variant records). Authenticated owners of the image may omit it.')
 })
 
 export const ShopTheLookResponse = zod.object({
@@ -325,7 +325,8 @@ export const RenameHomeImageVariantResponse = zod.object({
   "storageKey": zod.string(),
   "kind": zod.string(),
   "label": zod.string().nullish(),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "shopToken": zod.string().optional().describe('Token authorizing shop-the-look analysis of this variant\'s generated image. Absent for mock\/placeholder variants.')
 })
 
 
@@ -362,7 +363,8 @@ export const CreateHomeImageVariantResponse = zod.object({
   "storageKey": zod.string(),
   "kind": zod.string(),
   "label": zod.string().nullish(),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "shopToken": zod.string().optional().describe('Token authorizing shop-the-look analysis of this variant\'s generated image. Absent for mock\/placeholder variants.')
 })
 
 
@@ -379,7 +381,8 @@ export const ListHomeImageVariantsResponseItem = zod.object({
   "storageKey": zod.string(),
   "kind": zod.string(),
   "label": zod.string().nullish(),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "shopToken": zod.string().optional().describe('Token authorizing shop-the-look analysis of this variant\'s generated image. Absent for mock\/placeholder variants.')
 })
 export const ListHomeImageVariantsResponse = zod.array(ListHomeImageVariantsResponseItem)
 

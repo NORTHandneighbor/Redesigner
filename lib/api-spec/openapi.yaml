@@ -987,6 +987,9 @@ components:
         createdAt:
           type: string
           format: date-time
+        shopToken:
+          type: string
+          description: Token authorizing shop-the-look analysis of this variant's generated image. Absent for mock/placeholder variants.
       required:
         - id
         - parentId
@@ -1034,10 +1037,9 @@ components:
           description: Storage key of the AI-generated room image to analyze
         token:
           type: string
-          description: Authorization token returned by the restyle endpoint for this image
+          description: Short-lived authorization token issued alongside the generated image (restyle endpoint or variant records). Authenticated owners of the image may omit it.
       required:
         - storageKey
-        - token
 
     ShopTheLookItem:
       type: object

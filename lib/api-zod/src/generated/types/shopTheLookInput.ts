@@ -9,6 +9,6 @@
 export interface ShopTheLookInput {
   /** Storage key of the AI-generated room image to analyze */
   storageKey: string;
-  /** Authorization token returned by the restyle endpoint for this image */
-  token: string;
+  /** Short-lived authorization token issued alongside the generated image (restyle endpoint or variant records). Authenticated owners of the image may omit it. */
+  token?: string;
 }

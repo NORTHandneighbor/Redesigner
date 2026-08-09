@@ -14,4 +14,6 @@ export interface HomeImageVariant {
   kind: string;
   label?: string | null;
   createdAt: Date;
+  /** Token authorizing shop-the-look analysis of this variant's generated image. Absent for mock/placeholder variants. */
+  shopToken?: string;
 }

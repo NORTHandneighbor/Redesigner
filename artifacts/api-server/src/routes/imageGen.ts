@@ -1,6 +1,8 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { createHmac, timingSafeEqual } from "crypto";
 import multer from "multer";
+import { shopTokenFor, isValidShopToken } from "../lib/shopToken.js";
+import { canAccessObject, ObjectPermission } from "../lib/objectAcl.js";
+import { verifyToken } from "../lib/auth.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { ProcessImageBody } from "@workspace/api-zod";
 import {
@@ -119,22 +121,38 @@ async function callControlNet(
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
 
-/**
- * HMAC token binding a shop-the-look request to a storage key this server
- * actually generated — prevents arbitrary private objects from being signed
- * and sent to the vision model.
- */
-function shopTokenFor(storageKey: string): string {
-  const secret = process.env.SESSION_SECRET;
-  if (!secret) throw new Error("SESSION_SECRET is not set");
-  return createHmac("sha256", secret).update(`shop-the-look:${storageKey}`).digest("hex");
+/** Best-effort bearer-token check — returns the user id or null (no 401). */
+function getAuthenticatedUserId(req: Request): string | null {
+  const header = req.headers.authorization;
+  if (!header?.startsWith("Bearer ")) return null;
+  try {
+    return verifyToken(header.slice(7)).sub ?? null;
+  } catch {
+    return null;
+  }
 }
 
-function isValidShopToken(storageKey: string, token: string): boolean {
-  const expected = shopTokenFor(storageKey);
-  const a = Buffer.from(expected, "hex");
-  const b = Buffer.from(token, "hex");
-  return a.length === b.length && timingSafeEqual(a, b);
+// Simple in-memory sliding-window rate limiter for the paid vision analysis.
+const SHOP_RATE_LIMIT = 5; // requests
+const SHOP_RATE_WINDOW_MS = 60_000; // per minute
+const shopRateBuckets = new Map<string, number[]>();
+
+function checkShopRateLimit(key: string): boolean {
+  const now = Date.now();
+  const hits = (shopRateBuckets.get(key) ?? []).filter(t => now - t < SHOP_RATE_WINDOW_MS);
+  if (hits.length >= SHOP_RATE_LIMIT) {
+    shopRateBuckets.set(key, hits);
+    return false;
+  }
+  hits.push(now);
+  shopRateBuckets.set(key, hits);
+  // Opportunistic cleanup so the map can't grow unbounded.
+  if (shopRateBuckets.size > 10_000) {
+    for (const [k, v] of shopRateBuckets) {
+      if (v.every(t => now - t >= SHOP_RATE_WINDOW_MS)) shopRateBuckets.delete(k);
+    }
+  }
+  return true;
 }
 
 // multer — keep files in memory, limit to 20 MB
@@ -212,13 +230,43 @@ router.post(
   "/image-gen/shop-the-look",
   async (req: Request, res: Response) => {
     const { storageKey, token } = req.body as { storageKey?: string; token?: string };
-    if (!storageKey || typeof storageKey !== "string" || !token || typeof token !== "string") {
-      res.status(400).json({ error: "storageKey and token are required" });
+    if (!storageKey || typeof storageKey !== "string") {
+      res.status(400).json({ error: "storageKey is required" });
       return;
     }
 
-    if (!/^[0-9a-f]{64}$/.test(token) || !isValidShopToken(storageKey, token)) {
-      res.status(403).json({ error: "Invalid token for this image" });
+    // Two authorization paths:
+    // 1. Authenticated user (mobile app) — verify the object's ACL says this
+    //    user owns the image.
+    // 2. Short-lived HMAC shop token (web studio, which has no accounts) —
+    //    issued only alongside images this server generated; expires so it
+    //    cannot be replayed indefinitely.
+    let authorized = false;
+    const userId = getAuthenticatedUserId(req);
+    if (userId && storageKey.startsWith("/objects/")) {
+      try {
+        const objectFile = await objectStorageService.getObjectEntityFile(storageKey);
+        authorized = await canAccessObject({
+          userId,
+          objectFile,
+          requestedPermission: ObjectPermission.READ,
+        });
+      } catch {
+        authorized = false;
+      }
+    }
+    if (!authorized) {
+      if (!token || typeof token !== "string" || !isValidShopToken(storageKey, token)) {
+        res.status(403).json({ error: "Invalid or expired token for this image" });
+        return;
+      }
+      authorized = true;
+    }
+
+    // Rate-limit the paid vision analysis per caller.
+    const limiterKey = userId ?? req.ip ?? "anonymous";
+    if (!checkShopRateLimit(limiterKey)) {
+      res.status(429).json({ error: "Too many analysis requests — please wait a minute and try again" });
       return;
     }
 

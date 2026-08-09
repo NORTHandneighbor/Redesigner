@@ -136,6 +136,8 @@ export interface HomeImageVariant {
   kind: string;
   label?: string | null;
   createdAt: string;
+  /** Token authorizing shop-the-look analysis of this variant's generated image. Absent for mock/placeholder variants. */
+  shopToken?: string;
 }
 
 /**
@@ -195,8 +197,8 @@ export interface ImageRestyleInput {
 export interface ShopTheLookInput {
   /** Storage key of the AI-generated room image to analyze */
   storageKey: string;
-  /** Authorization token returned by the restyle endpoint for this image */
-  token: string;
+  /** Short-lived authorization token issued alongside the generated image (restyle endpoint or variant records). Authenticated owners of the image may omit it. */
+  token?: string;
 }
 
 export interface ShopTheLookItem {

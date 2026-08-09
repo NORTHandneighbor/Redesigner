@@ -32,6 +32,8 @@ interface VariantCompareModalProps {
   beforeSource: ImageSourcePropType;
   /** Image source for the "after" (restyled variant) side. */
   afterSource: ImageSourcePropType;
+  /** Called when the user taps "Shop This Look". Only rendered when provided. */
+  onShop?: () => void;
 }
 
 function formatDate(iso: string): string {
@@ -49,6 +51,7 @@ export function VariantCompareModal({
   variant,
   beforeSource,
   afterSource,
+  onShop,
 }: VariantCompareModalProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -259,6 +262,16 @@ export function VariantCompareModal({
 
         {/* Footer */}
         <View style={[ss.footer, { paddingBottom: insets.bottom + 24 }]}>
+          {onShop && (
+            <Pressable
+              onPress={onShop}
+              style={[ss.shopBtn, { backgroundColor: colors.primary }]}
+              hitSlop={6}
+            >
+              <Ionicons name="bag-handle-outline" size={18} color="#fff" />
+              <Text style={ss.shopBtnText}>Shop This Look</Text>
+            </Pressable>
+          )}
           <View style={ss.footerRow}>
             <View style={ss.footerItem}>
               <Ionicons name="image-outline" size={16} color="rgba(255,255,255,0.5)" />
@@ -402,6 +415,21 @@ const ss = StyleSheet.create({
     fontSize: 10,
     fontFamily: 'Inter_600SemiBold',
     letterSpacing: 1.6,
+  },
+  shopBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    height: 48,
+    borderRadius: 24,
+    marginBottom: 16,
+  },
+  shopBtnText: {
+    color: '#fff',
+    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
+    letterSpacing: 0.5,
   },
   footer: {
     flex: 1,
