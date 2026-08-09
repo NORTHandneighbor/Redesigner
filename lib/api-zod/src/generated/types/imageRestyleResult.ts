@@ -13,4 +13,6 @@ export interface ImageRestyleResult {
   outputStorageKey: string;
   /** The style that was applied */
   styleId: string;
+  /** Token authorizing shop-the-look analysis of this generated image */
+  shopToken?: string;
 }

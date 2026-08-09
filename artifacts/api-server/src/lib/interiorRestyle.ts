@@ -1,4 +1,6 @@
 import sharp from "sharp";
+import fs from "fs";
+import path from "path";
 
 /**
  * Shared interior-restyle pipeline used by both the web app (imageGen routes)
@@ -404,16 +406,96 @@ export function describeDimensions(dims?: RoomDimensions): string {
   return `The room measures ${parts.join(" ")}; all furniture is realistically sized and proportioned for a room of these dimensions. `;
 }
 
+// ---------------------------------------------------------------------------
+// Room_Rules.md — brand guidelines loaded fresh on every redesign request
+// ---------------------------------------------------------------------------
+
+/** Find Room_Rules.md by climbing from cwd (works in dev and deployment). */
+function findRoomRulesFile(): string | null {
+  let dir = process.cwd();
+  for (let i = 0; i < 5; i++) {
+    const candidate = path.join(dir, "Room_Rules.md");
+    if (fs.existsSync(candidate)) return candidate;
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return null;
+}
+
+/** Extract the fenced code block that follows a given markdown heading. */
+function extractCodeBlockAfter(markdown: string, headingPattern: RegExp): string | null {
+  const headingMatch = headingPattern.exec(markdown);
+  if (!headingMatch) return null;
+  const rest = markdown.slice(headingMatch.index + headingMatch[0].length);
+  const blockMatch = /```\n?([\s\S]*?)```/.exec(rest);
+  if (!blockMatch) return null;
+  return blockMatch[1].replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Read Room_Rules.md and distill it into prompt guidance:
+ *  - the Section 2 architecture-preservation clause
+ *  - the brand style summary
+ *  - the Section 4 negative list, phrased as "avoid" guidance (FLUX Fill has
+ *    no separate negative-prompt input)
+ * Returns "" when the file is missing so restyles never break because of it.
+ */
+export function loadRoomRulesGuidance(): string {
+  try {
+    const file = findRoomRulesFile();
+    if (!file) return "";
+    const md = fs.readFileSync(file, "utf-8");
+
+    const parts: string[] = [];
+
+    const architectureClause = extractCodeBlockAfter(md, /##\s*2\.[^\n]*\n/);
+    if (architectureClause) {
+      parts.push(
+        architectureClause.replace(
+          "Change only: [the specific requested elements].",
+          "Change only the furniture, soft furnishings, and decor.",
+        ),
+      );
+    }
+
+    parts.push(
+      "Brand style: warm American traditional, organic texture, restrained modern simplicity, " +
+        "collected-over-time character, layered warm lighting (lamps and sconces, never blasted overhead light), " +
+        "intentional sparing greenery, negative space. " +
+        "Echo: something old-looking + something natural + something soft + something living + negative space.",
+    );
+
+    const negative = extractCodeBlockAfter(md, /##\s*4\.[^\n]*\n/);
+    if (negative) {
+      // Keep the avoid-list compact so it cannot crowd out the style content
+      // within FLUX Fill's ~512-token prompt budget.
+      const negItems = negative.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 12);
+      parts.push(`Strictly avoid: ${negItems.join(", ")}.`);
+    }
+
+    // Hard cap the total guidance so the style/room/dimensions text always fits.
+    const guidance = parts.join(" ");
+    const MAX_GUIDANCE_CHARS = 1100;
+    return (guidance.length > MAX_GUIDANCE_CHARS ? guidance.slice(0, MAX_GUIDANCE_CHARS) : guidance) + " ";
+  } catch {
+    return ""; // never let missing/broken rules take down the pipeline
+  }
+}
+
 export function buildRestylePrompt(styleId: string, roomType: string, dimensions?: RoomDimensions): string {
   const room = ROOM_LABELS[roomType] ?? roomType.replace(/-/g, " ");
   const style = STYLE_ADDITIONS[styleId];
   const name = style?.name ?? styleId.replace(/-/g, " ");
   const furnishings = style?.furnishings ?? `${name} style furniture, rug, and decor`;
+  // Style/room/dimensions first so the task-specific content is never the part
+  // that gets truncated; brand guidance from Room_Rules.md follows.
   return (
     `A ${room} fully furnished in ${name} interior design style: ${furnishings}. ` +
     `All furniture and decor strictly follow the ${name} aesthetic. ` +
     describeDimensions(dimensions) +
-    `Photorealistic professional interior photography, natural lighting, sharp focus.`
+    `Photorealistic professional interior photography, natural lighting, sharp focus. ` +
+    loadRoomRulesGuidance()
   );
 }
 

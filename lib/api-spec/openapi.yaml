@@ -328,6 +328,38 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /image-gen/shop-the-look:
+    post:
+      operationId: shopTheLook
+      tags: [imageGen]
+      summary: Identify furniture and decor items in a generated room image
+      description: Analyzes an AI-generated room image (by storage key) with a vision model and returns a list of furniture/decor items with shopping search queries.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShopTheLookInput"
+      responses:
+        "200":
+          description: Identified items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopTheLookResult"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Analysis failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /image-gen/process:
     post:
       operationId: processImage
@@ -994,6 +1026,46 @@ components:
         - styleId
         - roomType
 
+    ShopTheLookInput:
+      type: object
+      properties:
+        storageKey:
+          type: string
+          description: Storage key of the AI-generated room image to analyze
+        token:
+          type: string
+          description: Authorization token returned by the restyle endpoint for this image
+      required:
+        - storageKey
+        - token
+
+    ShopTheLookItem:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Short item name, e.g. "White slipcovered loveseat"
+        description:
+          type: string
+          description: One-sentence description of the item as seen in the image
+        searchQuery:
+          type: string
+          description: A shopping search query for finding similar items online
+      required:
+        - name
+        - description
+        - searchQuery
+
+    ShopTheLookResult:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShopTheLookItem"
+      required:
+        - items
+
     ImageRestyleResult:
       type: object
       properties:
@@ -1006,6 +1078,9 @@ components:
         styleId:
           type: string
           description: The style that was applied
+        shopToken:
+          type: string
+          description: Token authorizing shop-the-look analysis of this generated image
       required:
         - outputUrl
         - outputStorageKey

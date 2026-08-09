@@ -185,7 +185,26 @@ export const RestyleRoomBody = zod.object({
 export const RestyleRoomResponse = zod.object({
   "outputUrl": zod.string().describe('Signed URL for the restyled image'),
   "outputStorageKey": zod.string().describe('Storage key of the generated image'),
-  "styleId": zod.string().describe('The style that was applied')
+  "styleId": zod.string().describe('The style that was applied'),
+  "shopToken": zod.string().optional().describe('Token authorizing shop-the-look analysis of this generated image')
+})
+
+
+/**
+ * Analyzes an AI-generated room image (by storage key) with a vision model and returns a list of furniture/decor items with shopping search queries.
+ * @summary Identify furniture and decor items in a generated room image
+ */
+export const ShopTheLookBody = zod.object({
+  "storageKey": zod.string().describe('Storage key of the AI-generated room image to analyze'),
+  "token": zod.string().describe('Authorization token returned by the restyle endpoint for this image')
+})
+
+export const ShopTheLookResponse = zod.object({
+  "items": zod.array(zod.object({
+  "name": zod.string().describe('Short item name, e.g. \"White slipcovered loveseat\"'),
+  "description": zod.string().describe('One-sentence description of the item as seen in the image'),
+  "searchQuery": zod.string().describe('A shopping search query for finding similar items online')
+}))
 })
 
 

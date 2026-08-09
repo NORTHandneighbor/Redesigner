@@ -36,6 +36,8 @@ import type {
   LogInRequest,
   RenameHomeImageVariantRequest,
   SetProfilePhotoRequest,
+  ShopTheLookInput,
+  ShopTheLookResult,
   SignUpRequest,
   UpdateMeRequest,
   UploadUrlRequest,
@@ -878,6 +880,77 @@ export const useRestyleRoom = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getRestyleRoomMutationOptions(options));
+    }
+
+export const getShopTheLookUrl = () => {
+
+
+
+
+  return `/api/image-gen/shop-the-look`
+}
+
+/**
+ * Analyzes an AI-generated room image (by storage key) with a vision model and returns a list of furniture/decor items with shopping search queries.
+ * @summary Identify furniture and decor items in a generated room image
+ */
+export const shopTheLook = async (shopTheLookInput: ShopTheLookInput, options?: RequestInit): Promise<ShopTheLookResult> => {
+
+  return customFetch<ShopTheLookResult>(getShopTheLookUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(shopTheLookInput)
+  }
+);}
+
+
+
+
+export const getShopTheLookMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof shopTheLook>>, TError,{data: BodyType<ShopTheLookInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof shopTheLook>>, TError,{data: BodyType<ShopTheLookInput>}, TContext> => {
+
+const mutationKey = ['shopTheLook'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof shopTheLook>>, {data: BodyType<ShopTheLookInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  shopTheLook(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ShopTheLookMutationResult = NonNullable<Awaited<ReturnType<typeof shopTheLook>>>
+    export type ShopTheLookMutationBody = BodyType<ShopTheLookInput>
+    export type ShopTheLookMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Identify furniture and decor items in a generated room image
+ */
+export const useShopTheLook = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof shopTheLook>>, TError,{data: BodyType<ShopTheLookInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof shopTheLook>>,
+        TError,
+        {data: BodyType<ShopTheLookInput>},
+        TContext
+      > => {
+      return useMutation(getShopTheLookMutationOptions(options));
     }
 
 export const getProcessImageUrl = () => {

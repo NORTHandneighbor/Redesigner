@@ -1,4 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
+import { createHmac, timingSafeEqual } from "crypto";
 import multer from "multer";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { ProcessImageBody } from "@workspace/api-zod";
@@ -117,6 +118,24 @@ async function callControlNet(
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
 
+/**
+ * HMAC token binding a shop-the-look request to a storage key this server
+ * actually generated — prevents arbitrary private objects from being signed
+ * and sent to the vision model.
+ */
+function shopTokenFor(storageKey: string): string {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret) throw new Error("SESSION_SECRET is not set");
+  return createHmac("sha256", secret).update(`shop-the-look:${storageKey}`).digest("hex");
+}
+
+function isValidShopToken(storageKey: string, token: string): boolean {
+  const expected = shopTokenFor(storageKey);
+  const a = Buffer.from(expected, "hex");
+  const b = Buffer.from(token, "hex");
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 // multer — keep files in memory, limit to 20 MB
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -175,10 +194,105 @@ router.post(
       const signedOutputUrl = await objectStorageService.getSignedDownloadUrl(outputStorageKey);
 
       req.log.info({ outputStorageKey, styleId }, "Inpainting restyle complete");
-      res.json({ outputUrl: signedOutputUrl, outputStorageKey, styleId });
+      res.json({ outputUrl: signedOutputUrl, outputStorageKey, styleId, shopToken: shopTokenFor(outputStorageKey) });
     } catch (err) {
       req.log.error({ err }, "Error during inpainting restyle");
       res.status(500).json({ error: err instanceof Error ? err.message : "Restyle failed" });
+    }
+  },
+);
+
+/**
+ * POST /image-gen/shop-the-look
+ * Analyze a generated room image with a vision model and return the list of
+ * furniture/decor items with shopping search queries.
+ */
+router.post(
+  "/image-gen/shop-the-look",
+  async (req: Request, res: Response) => {
+    const { storageKey, token } = req.body as { storageKey?: string; token?: string };
+    if (!storageKey || typeof storageKey !== "string" || !token || typeof token !== "string") {
+      res.status(400).json({ error: "storageKey and token are required" });
+      return;
+    }
+
+    if (!/^[0-9a-f]{64}$/.test(token) || !isValidShopToken(storageKey, token)) {
+      res.status(403).json({ error: "Invalid token for this image" });
+      return;
+    }
+
+    const apiKey = process.env.OPENAI_API_KEY;
+    if (!apiKey) {
+      res.status(500).json({ error: "OPENAI_API_KEY is not configured" });
+      return;
+    }
+
+    try {
+      const imageUrl = await objectStorageService.getSignedDownloadUrl(storageKey);
+
+      req.log.info({ storageKey }, "Analyzing generated image for shop-the-look");
+
+      const aiRes = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "gpt-4o",
+          max_tokens: 1500,
+          response_format: { type: "json_object" },
+          messages: [
+            {
+              role: "system",
+              content:
+                'You identify furniture and decor in interior design photos. Respond with JSON: {"items": [{"name": string, "description": string, "searchQuery": string}]}. ' +
+                "List each distinct furniture piece and notable decor item (rugs, lamps, plants, art, pillows, etc.). " +
+                "name: short product-style name. description: one sentence describing the item as seen. " +
+                "searchQuery: a concise shopping search phrase someone could use to buy a similar item (include color, material, style). " +
+                "List 5-12 items. Skip structural elements (walls, floors, windows, doors).",
+            },
+            {
+              role: "user",
+              content: [
+                { type: "text", text: "List the furniture and decor items in this room so I can shop for similar pieces." },
+                { type: "image_url", image_url: { url: imageUrl, detail: "high" } },
+              ],
+            },
+          ],
+        }),
+        signal: AbortSignal.timeout(90_000),
+      });
+
+      if (!aiRes.ok) {
+        const body = await aiRes.text();
+        req.log.error({ status: aiRes.status, body: body.slice(0, 500) }, "OpenAI vision call failed");
+        res.status(500).json({ error: `Item analysis failed (${aiRes.status})` });
+        return;
+      }
+
+      const completion = (await aiRes.json()) as { choices?: { message?: { content?: string } }[] };
+      const content = completion.choices?.[0]?.message?.content;
+      if (!content) throw new Error("Empty response from vision model");
+
+      const parsed = JSON.parse(content) as { items?: unknown };
+      const rawItems = Array.isArray(parsed.items) ? parsed.items : [];
+      const items = rawItems
+        .filter((it): it is { name: string; description: string; searchQuery: string } =>
+          typeof it === "object" && it !== null &&
+          typeof (it as Record<string, unknown>).name === "string" &&
+          typeof (it as Record<string, unknown>).description === "string" &&
+          typeof (it as Record<string, unknown>).searchQuery === "string",
+        )
+        .slice(0, 20);
+
+      if (items.length === 0) throw new Error("No items identified in the image");
+
+      req.log.info({ count: items.length }, "Shop-the-look analysis complete");
+      res.json({ items });
+    } catch (err) {
+      req.log.error({ err }, "Error during shop-the-look analysis");
+      res.status(500).json({ error: err instanceof Error ? err.message : "Analysis failed" });
     }
   },
 );

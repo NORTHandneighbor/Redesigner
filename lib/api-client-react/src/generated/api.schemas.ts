@@ -192,6 +192,26 @@ export interface ImageRestyleInput {
   dimensions?: ImageRestyleInputDimensions;
 }
 
+export interface ShopTheLookInput {
+  /** Storage key of the AI-generated room image to analyze */
+  storageKey: string;
+  /** Authorization token returned by the restyle endpoint for this image */
+  token: string;
+}
+
+export interface ShopTheLookItem {
+  /** Short item name, e.g. "White slipcovered loveseat" */
+  name: string;
+  /** One-sentence description of the item as seen in the image */
+  description: string;
+  /** A shopping search query for finding similar items online */
+  searchQuery: string;
+}
+
+export interface ShopTheLookResult {
+  items: ShopTheLookItem[];
+}
+
 export interface ImageRestyleResult {
   /** Signed URL for the restyled image */
   outputUrl: string;
@@ -199,6 +219,8 @@ export interface ImageRestyleResult {
   outputStorageKey: string;
   /** The style that was applied */
   styleId: string;
+  /** Token authorizing shop-the-look analysis of this generated image */
+  shopToken?: string;
 }
 
 export interface SourceImageResult {

@@ -1,8 +1,8 @@
 import React, { useState, useRef } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster, toast } from 'sonner';
-import { Upload, Loader2, Download, Image as ImageIcon, Check } from 'lucide-react';
-import { useRestyleRoom } from '@workspace/api-client-react';
+import { Upload, Loader2, Download, Image as ImageIcon, Check, ShoppingBag, ArrowLeft, ExternalLink } from 'lucide-react';
+import { useRestyleRoom, useShopTheLook } from '@workspace/api-client-react';
 import { cn, Button } from './components/ui';
 
 const queryClient = new QueryClient();
@@ -12,8 +12,9 @@ type StyleId = 'classic' | 'coastal' | 'modern' | 'transitional' | 'warm-minimal
 type RoomTypeId = 'living-room' | 'kitchen' | 'dining-room' | 'bedroom' | 'bathroom' | 'play-room' | 'home-office';
 type SourceImage = { storageKey: string; previewUrl: string };
 type RoomDimensions = { widthFt?: number; lengthFt?: number; ceilingHeightFt?: number };
-type RestyleResult = { outputUrl: string; outputStorageKey: string; styleId: StyleId };
+type RestyleResult = { outputUrl: string; outputStorageKey: string; styleId: StyleId; shopToken: string };
 type HistoryEntry = { id: string; sourcePreviewUrl: string; result: RestyleResult; styleLabel: string };
+type ShopItem = { name: string; description: string; searchQuery: string };
 
 const STYLES = [
   { id: "classic", label: "Classic", description: "Timeless & refined", color: "bg-[#333B44]", textColor: "text-white" },
@@ -116,6 +117,107 @@ function CompareSlider({ before, after }: { before: string, after: string }) {
   );
 }
 
+const RETAILERS = [
+  { name: 'Google Shopping', url: (q: string) => `https://www.google.com/search?tbm=shop&q=${encodeURIComponent(q)}` },
+  { name: 'Amazon', url: (q: string) => `https://www.amazon.com/s?k=${encodeURIComponent(q)}` },
+  { name: 'Wayfair', url: (q: string) => `https://www.wayfair.com/keyword.php?keyword=${encodeURIComponent(q)}` },
+] as const;
+
+function ShopTheLookPage({ entry, onBack }: { entry: HistoryEntry; onBack: () => void }) {
+  const shopMutation = useShopTheLook();
+  const [items, setItems] = useState<ShopItem[] | null>(null);
+  const analyzedEntryRef = useRef<string | null>(null);
+
+  const analyze = () => {
+    shopMutation.mutate(
+      { data: { storageKey: entry.result.outputStorageKey, token: entry.result.shopToken } },
+      {
+        onSuccess: (res) => setItems((res as { items: ShopItem[] }).items),
+        onError: (err: any) => toast.error(err.error?.error || 'Could not identify items. Please try again.'),
+      }
+    );
+  };
+
+  React.useEffect(() => {
+    // Guard against StrictMode double-mount so we don't run two paid analyses.
+    if (analyzedEntryRef.current === entry.id) return;
+    analyzedEntryRef.current = entry.id;
+    analyze();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entry.id]);
+
+  return (
+    <div className="min-h-[100dvh] w-full bg-background text-foreground font-sans">
+      <header className="sticky top-0 z-30 bg-card/90 backdrop-blur border-b border-border px-6 lg:px-12 py-5 flex items-center gap-4">
+        <Button variant="outline" size="sm" className="uppercase tracking-widest text-[10px] font-bold h-9 px-4" onClick={onBack}>
+          <ArrowLeft className="w-4 h-4 mr-2" /> Back to Studio
+        </Button>
+        <div>
+          <h1 className="font-serif text-2xl tracking-tight">Shop This Look</h1>
+          <p className="text-[10px] text-muted-foreground tracking-widest uppercase font-semibold">{entry.styleLabel} design</p>
+        </div>
+      </header>
+
+      <div className="max-w-6xl mx-auto p-6 lg:p-12 grid lg:grid-cols-[1fr_1.2fr] gap-8 lg:gap-12 items-start">
+        {/* Generated image */}
+        <div className="lg:sticky lg:top-28 rounded-2xl overflow-hidden border border-border shadow-2xl bg-card">
+          <img src={entry.result.outputUrl} alt="Generated design" className="w-full h-auto" />
+        </div>
+
+        {/* Items */}
+        <div className="space-y-4">
+          {shopMutation.isPending ? (
+            <div className="flex flex-col items-center justify-center py-24 space-y-5 text-center">
+              <Loader2 className="w-6 h-6 text-primary animate-spin" />
+              <div>
+                <p className="text-sm font-semibold text-foreground">Identifying furniture &amp; decor</p>
+                <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-semibold mt-1.5">This takes a few seconds</p>
+              </div>
+            </div>
+          ) : shopMutation.isError ? (
+            <div className="flex flex-col items-center justify-center py-24 space-y-5 text-center">
+              <p className="text-sm text-muted-foreground">We couldn't identify the items in this image.</p>
+              <Button variant="outline" size="sm" className="uppercase tracking-widest text-[10px] font-bold" onClick={analyze}>
+                Try Again
+              </Button>
+            </div>
+          ) : items && (
+            <>
+              <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">{items.length} items found — links open retailer searches for similar pieces</p>
+              {items.map((item, i) => (
+                <div key={i} className="rounded-xl border border-border bg-card p-5 shadow-sm space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <h3 className="font-serif text-lg text-foreground leading-tight">{item.name}</h3>
+                      <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">{item.description}</p>
+                    </div>
+                    <div className="w-8 h-8 shrink-0 rounded-full bg-muted flex items-center justify-center">
+                      <ShoppingBag className="w-4 h-4 text-foreground/60" strokeWidth={1.5} />
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {RETAILERS.map(r => (
+                      <a
+                        key={r.name}
+                        href={r.url(item.searchQuery)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-border bg-background text-[10px] font-bold uppercase tracking-widest text-foreground/80 hover:border-primary/50 hover:text-primary transition-colors"
+                      >
+                        {r.name} <ExternalLink className="w-3 h-3" />
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function MainStudio() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [sourceImage, setSourceImage] = useState<SourceImage | null>(null);
@@ -127,6 +229,7 @@ function MainStudio() {
 
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [currentEntryId, setCurrentEntryId] = useState<string | null>(null);
+  const [shopEntryId, setShopEntryId] = useState<string | null>(null);
 
   const restyleMutation = useRestyleRoom();
   const mainViewerRef = useRef<HTMLDivElement>(null);
@@ -218,6 +321,11 @@ function MainStudio() {
   };
 
   const isGenerating = restyleMutation.isPending;
+
+  const shopEntry = shopEntryId ? history.find(e => e.id === shopEntryId) : null;
+  if (shopEntry) {
+    return <ShopTheLookPage entry={shopEntry} onBack={() => setShopEntryId(null)} />;
+  }
 
   return (
     <div className="min-h-[100dvh] w-full flex flex-col lg:flex-row bg-background text-foreground font-sans relative selection:bg-primary/30">
@@ -446,6 +554,9 @@ function MainStudio() {
                      <a href={entry.result.outputUrl} download target="_blank" rel="noreferrer">
                        <Download className="w-4 h-4 mr-2" /> Download Image
                      </a>
+                   </Button>
+                   <Button size="sm" className="uppercase tracking-widest text-[10px] font-bold shadow-sm h-9 px-4" onClick={() => setShopEntryId(entry.id)}>
+                     <ShoppingBag className="w-4 h-4 mr-2" /> Shop This Look
                    </Button>
                  </div>
                  <div className="flex-1 flex items-center justify-center w-full mt-14 lg:mt-0">
