@@ -16,6 +16,35 @@ import path from "path";
 export const REPLICATE_BASE = "https://api.replicate.com/v1";
 
 /**
+ * A Replicate provider failure that has been mapped to a user-safe message.
+ * Routes should catch this and respond with 502 + userMessage so no raw
+ * provider text reaches the client.
+ */
+export class ProviderError extends Error {
+  readonly userMessage: string;
+  constructor(userMessage: string, internalDetail?: string) {
+    super(internalDetail ?? userMessage);
+    this.name = "ProviderError";
+    this.userMessage = userMessage;
+  }
+}
+
+/** Classify a raw Replicate failure message into a user-safe ProviderError. */
+function classifyProviderFailure(raw: string): ProviderError {
+  const lower = raw.toLowerCase();
+  if (lower.includes("nsfw") || lower.includes("safety") || lower.includes("content policy") || lower.includes("inappropriate")) {
+    return new ProviderError(
+      "Your photo couldn't be processed — the AI flagged it for content safety. Try a different image.",
+      raw,
+    );
+  }
+  return new ProviderError(
+    "The AI couldn't complete the redesign. Please try again.",
+    raw,
+  );
+}
+
+/**
  * Poll a Replicate prediction until it succeeds and return its complete output
  * (which may be a single URL or an array of URLs). Transient poll failures
  * (429/5xx/network) are retried a bounded number of times.
@@ -33,7 +62,8 @@ export async function pollReplicateOutput(predictionId: string, getUrl: string):
   for (let i = 0; i < maxAttempts; i++) {
     if (prediction.status === "succeeded") break;
     if (prediction.status === "failed" || prediction.status === "canceled") {
-      throw new Error(`Replicate prediction ${prediction.status}: ${prediction.error ?? "unknown error"}`);
+      const raw = prediction.error ?? "unknown error";
+      throw classifyProviderFailure(raw);
     }
     await new Promise((r) => setTimeout(r, 2000));
     const pollUrl = prediction.urls?.get ?? `${REPLICATE_BASE}/predictions/${prediction.id}`;
@@ -60,8 +90,18 @@ export async function pollReplicateOutput(predictionId: string, getUrl: string):
     }
   }
 
-  if (prediction.status !== "succeeded") throw new Error("Replicate prediction timed out");
-  if (!prediction.output) throw new Error("Replicate returned no output");
+  if (prediction.status !== "succeeded") {
+    throw new ProviderError(
+      "The AI took too long to respond. Please try again.",
+      "Replicate prediction timed out",
+    );
+  }
+  if (!prediction.output) {
+    throw new ProviderError(
+      "The AI couldn't complete the redesign. Please try again.",
+      "Replicate returned no output",
+    );
+  }
   return prediction.output;
 }
 
@@ -201,8 +241,15 @@ async function callFluxKontext(imageUrl: string, prompt: string): Promise<string
   }
 
   if (!createRes || !createRes.ok) {
+    const status = createRes?.status ?? 0;
     const body = createRes ? await createRes.text() : "no response";
-    throw new Error(`FLUX Kontext create failed (${createRes?.status ?? "?"}): ${body}`);
+    if (status === 402) {
+      throw new ProviderError(
+        "The AI service is temporarily unavailable — quota limit reached. Please try again in a few minutes.",
+        `FLUX Kontext 402: ${body}`,
+      );
+    }
+    throw classifyProviderFailure(`FLUX Kontext create failed (${status}): ${body}`);
   }
 
   const prediction = (await createRes.json()) as {
@@ -279,8 +326,15 @@ async function callNanoBanana(imageUrls: string[], prompt: string): Promise<stri
   }
 
   if (!createRes || !createRes.ok) {
+    const status = createRes?.status ?? 0;
     const body = createRes ? await createRes.text() : "no response";
-    throw new Error(`Nano Banana create failed (${createRes?.status ?? "?"}): ${body}`);
+    if (status === 402) {
+      throw new ProviderError(
+        "The AI service is temporarily unavailable — quota limit reached. Please try again in a few minutes.",
+        `Nano Banana 402: ${body}`,
+      );
+    }
+    throw classifyProviderFailure(`Nano Banana create failed (${status}): ${body}`);
   }
 
   const prediction = (await createRes.json()) as {

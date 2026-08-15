@@ -16,6 +16,7 @@ import {
   STYLE_ADDITIONS,
   ROOM_LABELS,
   designDirectionForStyle,
+  ProviderError,
 } from "../lib/interiorRestyle.js";
 import { matchCatalogItems, CatalogUnavailableError } from "../lib/catalogMatch.js";
 import { createRateLimiter, createRateLimitMiddleware, sendRateLimited } from "../lib/rateLimit.js";
@@ -287,7 +288,11 @@ router.post(
       res.json({ outputUrl: signedOutputUrl, outputStorageKey, styleId, shopToken: shopTokenFor(outputStorageKey) });
     } catch (err) {
       req.log.error({ err }, "Error during Kontext restyle");
-      res.status(500).json({ error: err instanceof Error ? err.message : "Restyle failed" });
+      if (err instanceof ProviderError) {
+        res.status(502).json({ error: err.userMessage });
+        return;
+      }
+      res.status(500).json({ error: "Restyle failed — please try again." });
     }
   },
 );

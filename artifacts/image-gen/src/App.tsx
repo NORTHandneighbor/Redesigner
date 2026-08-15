@@ -490,7 +490,9 @@ function MainStudio() {
           toast.success('Space transformed successfully');
         },
         onError: (err: any) => {
-          toast.error(err.error?.error || 'Transformation failed. Please try again.');
+          // err is an ApiError; its parsed response body is in .data
+          const serverMessage: string | undefined = err?.data?.error;
+          toast.error(serverMessage || 'Transformation failed. Please try again.');
         }
       }
     );

@@ -67,6 +67,10 @@ export default function DesignsScreen() {
   // Guest mode: surfaced generation error (e.g. rate limit) + retry support
   const [guestGenError, setGuestGenError] = useState<string | null>(null);
   const [isRetryingGuest, setIsRetryingGuest] = useState(false);
+  // Authenticated mode: restyle error + retry support
+  const [authRestyleError, setAuthRestyleError] = useState<string | null>(null);
+  const [isRetryingAuth, setIsRetryingAuth] = useState(false);
+  const failedAuthDesignIds = useRef<string[]>([]);
   const guestGenMeta = useRef<{
     roomStorageKey: string;
     sourceToken: string;
@@ -145,6 +149,8 @@ export default function DesignsScreen() {
         // Generate both AI concepts in parallel via Replicate (~1–3 min each:
         // structural segmentation + inpainting, plus rate-limit retries).
         // Results are stored as auto-saved variants so they appear immediately.
+        const failed: string[] = [];
+        let firstErrorMessage: string | null = null;
         await Promise.allSettled(
           newDesigns.map(async (design) => {
             try {
@@ -169,10 +175,19 @@ export default function DesignsScreen() {
               }
             } catch (err) {
               console.error(`[NN] Replicate restyle failed for ${design.imageKey}:`, err);
-              // Card will fall back to the static placeholder on error
+              failed.push(design.id);
+              // Prefer the server's user-safe message (comes from the 502 body)
+              if (!firstErrorMessage) {
+                const serverMsg = (err as { data?: { error?: string } })?.data?.error;
+                firstErrorMessage = serverMsg ?? 'AI styling failed. Tap Retry to try again.';
+              }
             }
           })
         );
+        if (!cancelled && failed.length > 0) {
+          failedAuthDesignIds.current = failed;
+          setAuthRestyleError(firstErrorMessage);
+        }
       }
 
       if (cancelled) return;
@@ -242,6 +257,64 @@ export default function DesignsScreen() {
       if (anySucceeded) setShowSignupPrompt(true);
     } finally {
       setIsRetryingGuest(false);
+    }
+  };
+
+  const handleRetryAuthGeneration = async () => {
+    if (isRetryingAuth || !projectId) return;
+    const failedIds = failedAuthDesignIds.current;
+    const targets = designs.filter(d => failedIds.includes(d.id));
+    if (targets.length === 0) {
+      setAuthRestyleError(null);
+      return;
+    }
+    const activeProj = projects.find(p => p.id === projectId);
+    const roomImageId = activeProj?.roomImageId;
+    if (!roomImageId) return;
+
+    setIsRetryingAuth(true);
+    setAuthRestyleError(null);
+    const stillFailed: string[] = [];
+    let firstErrMsg: string | null = null;
+    try {
+      await Promise.allSettled(
+        targets.map(async (design) => {
+          try {
+            const variant = await restyleHomeImage(roomImageId, {
+              imageKey: design.imageKey,
+              styleLabel: activeProj?.selectedStyle?.label,
+              styleId: activeProj?.selectedStyle?.id,
+              roomType: activeProj?.roomType ?? undefined,
+              label: design.name,
+              dimensions: activeProj?.roomDimensions ?? undefined,
+            });
+            addGeneratedVariant(projectId, design.id, {
+              id: variant.id,
+              parentId: variant.parentId,
+              storageKey: variant.storageKey,
+              kind: variant.kind,
+              label: variant.label ?? null,
+              createdAt: variant.createdAt,
+              shopToken: variant.shopToken ?? null,
+            });
+          } catch (err) {
+            console.error(`[NN] Auth restyle retry failed for ${design.imageKey}:`, err);
+            stillFailed.push(design.id);
+            if (!firstErrMsg) {
+              const serverMsg = (err as { data?: { error?: string } })?.data?.error;
+              firstErrMsg = serverMsg ?? 'AI styling failed. Tap Retry to try again.';
+            }
+          }
+        })
+      );
+    } finally {
+      setIsRetryingAuth(false);
+      if (stillFailed.length > 0) {
+        failedAuthDesignIds.current = stillFailed;
+        setAuthRestyleError(firstErrMsg);
+      } else {
+        failedAuthDesignIds.current = [];
+      }
     }
   };
 
@@ -569,6 +642,25 @@ export default function DesignsScreen() {
                   style={[ss.genErrorRetryBtn, { backgroundColor: colors.primary, opacity: isRetryingGuest ? 0.6 : 1 }]}
                 >
                   {isRetryingGuest ? (
+                    <ActivityIndicator size="small" color="#fff" />
+                  ) : (
+                    <Text style={ss.genErrorRetryText}>Retry</Text>
+                  )}
+                </Pressable>
+              </View>
+            )}
+
+            {/* Authenticated restyle error with retry */}
+            {user && authRestyleError && (
+              <View style={[ss.genErrorBanner, { backgroundColor: colors.secondary }]}>
+                <Ionicons name="alert-circle-outline" size={20} color={colors.destructive} />
+                <Text style={[ss.genErrorText, { color: colors.foreground }]}>{authRestyleError}</Text>
+                <Pressable
+                  onPress={handleRetryAuthGeneration}
+                  disabled={isRetryingAuth}
+                  style={[ss.genErrorRetryBtn, { backgroundColor: colors.primary, opacity: isRetryingAuth ? 0.6 : 1 }]}
+                >
+                  {isRetryingAuth ? (
                     <ActivityIndicator size="small" color="#fff" />
                   ) : (
                     <Text style={ss.genErrorRetryText}>Retry</Text>

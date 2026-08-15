@@ -13,6 +13,7 @@ import {
   STYLE_ADDITIONS,
   type RoomDimensions,
   designDirectionForStyle,
+  ProviderError,
 } from "../lib/interiorRestyle.js";
 import { shopTokenFor } from "../lib/shopToken.js";
 import { matchCatalogItems, CatalogUnavailableError } from "../lib/catalogMatch.js";
@@ -232,7 +233,11 @@ router.post(
       res.status(201).json(withShopToken(variant));
     } catch (error) {
       req.log.error({ err: error }, "Error generating restyle variant");
-      res.status(500).json({ error: "Failed to generate restyle" });
+      if (error instanceof ProviderError) {
+        res.status(502).json({ error: error.userMessage });
+        return;
+      }
+      res.status(500).json({ error: "Failed to generate restyle — please try again." });
     }
   }
 );
