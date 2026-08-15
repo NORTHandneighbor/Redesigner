@@ -893,8 +893,8 @@ export const getShopTheLookUrl = () => {
 }
 
 /**
- * Analyzes an AI-generated room image (by storage key) with a vision model and returns a list of furniture/decor items with shopping search queries.
- * @summary Identify furniture and decor items in a generated room image
+ * Returns the product catalog items that furnished the generated image (recorded at generation time), each with its real shop link. No vision analysis or guessing.
+ * @summary List the actual catalog products used in a generated room image
  */
 export const shopTheLook = async (shopTheLookInput: ShopTheLookInput, options?: RequestInit): Promise<ShopTheLookResult> => {
 
@@ -942,7 +942,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ShopTheLookMutationError = ErrorType<ErrorResponse>
 
     /**
- * @summary Identify furniture and decor items in a generated room image
+ * @summary List the actual catalog products used in a generated room image
  */
 export const useShopTheLook = <TError = ErrorType<ErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof shopTheLook>>, TError,{data: BodyType<ShopTheLookInput>}, TContext>, request?: SecondParameter<typeof customFetch>}

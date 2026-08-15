@@ -198,20 +198,23 @@ export const RestyleRoomResponse = zod.object({
 
 
 /**
- * Analyzes an AI-generated room image (by storage key) with a vision model and returns a list of furniture/decor items with shopping search queries.
- * @summary Identify furniture and decor items in a generated room image
+ * Returns the product catalog items that furnished the generated image (recorded at generation time), each with its real shop link. No vision analysis or guessing.
+ * @summary List the actual catalog products used in a generated room image
  */
 export const ShopTheLookBody = zod.object({
   "storageKey": zod.string().describe('Storage key of the AI-generated room image to analyze'),
   "token": zod.string().optional().describe('Short-lived authorization token issued alongside the generated image (restyle endpoint or variant records). Authenticated owners of the image may omit it.'),
-  "refresh": zod.boolean().optional().describe('When true, bypass the server-side cache and re-run the paid vision analysis.')
+  "refresh": zod.boolean().optional().describe('Deprecated — the product list is recorded at generation time and never changes; this flag is ignored.')
 })
 
 export const ShopTheLookResponse = zod.object({
   "items": zod.array(zod.object({
-  "name": zod.string().describe('Short item name, e.g. \"White slipcovered loveseat\"'),
-  "description": zod.string().describe('One-sentence description of the item as seen in the image'),
-  "searchQuery": zod.string().describe('A shopping search query for finding similar items online')
+  "name": zod.string().describe('Catalog product name'),
+  "category": zod.string().describe('Product category (sofa, rug, lamp, ...)'),
+  "description": zod.string().describe('Catalog notes for the product (may be empty)'),
+  "price": zod.number().nullish().describe('Product price in USD, when known'),
+  "shopUrl": zod.string().describe('Direct link to the actual purchasable product page'),
+  "imageUrl": zod.string().nullish().describe('Product photo URL, when available')
 }))
 })
 

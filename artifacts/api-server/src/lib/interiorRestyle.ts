@@ -574,6 +574,8 @@ export function designDirectionForStyle(styleId?: string): string {
 
 /** A real catalog product to render into the room at true scale. */
 export interface CatalogPromptItem {
+  /** Catalog item UUID — used to record which products furnished a generated image. */
+  id?: string;
   name: string;
   category: string;
   widthIn?: number | null;

@@ -19,6 +19,7 @@ import {
   ProviderError,
 } from "../lib/interiorRestyle.js";
 import { matchCatalogItems, CatalogUnavailableError } from "../lib/catalogMatch.js";
+import { recordGeneratedImageProducts, getShopTheLookItems } from "../lib/generatedImageProducts.js";
 import { createRateLimiter, createRateLimitMiddleware, sendRateLimited } from "../lib/rateLimit.js";
 
 async function callFlux(
@@ -138,26 +139,6 @@ function getAuthenticatedUserId(req: Request): string | null {
   }
 }
 
-// Cache of shop-the-look results keyed by storageKey. Generated images are
-// immutable, so the identified item list never changes for a given key — a
-// cache hit avoids re-running the paid vision analysis.
-type ShopItem = { name: string; description: string; searchQuery: string };
-const SHOP_CACHE_MAX = 500;
-const shopLookCache = new Map<string, ShopItem[]>();
-
-function cacheShopLookResult(storageKey: string, items: ShopItem[]) {
-  // Refresh insertion order so eviction is LRU-ish.
-  shopLookCache.delete(storageKey);
-  shopLookCache.set(storageKey, items);
-  if (shopLookCache.size > SHOP_CACHE_MAX) {
-    const oldest = shopLookCache.keys().next().value;
-    if (oldest !== undefined) shopLookCache.delete(oldest);
-  }
-}
-
-// Postgres-backed sliding-window rate limiter for the paid vision analysis,
-// so the limit survives restarts and is shared across instances.
-const shopLookLimiter = createRateLimiter({ scope: "shop-look", limit: 5, windowMs: 60_000 });
 
 // Rate limits for the public endpoints, keyed by authenticated user id when
 // present, otherwise client IP. Guards against anonymous callers running up
@@ -284,6 +265,15 @@ router.post(
       const outputStorageKey = await objectStorageService.uploadBuffer(imageBuffer, contentType);
       const signedOutputUrl = await objectStorageService.getSignedDownloadUrl(outputStorageKey);
 
+      // Record which catalog products furnished this image so Shop This Look
+      // can link to the actual items. Best effort — a failed insert only
+      // degrades the shop list, not the redesign itself.
+      try {
+        await recordGeneratedImageProducts(outputStorageKey, matchedItems);
+      } catch (err) {
+        req.log.warn({ err, outputStorageKey }, "Could not record generated-image products");
+      }
+
       req.log.info({ outputStorageKey, styleId }, "Kontext restyle complete");
       res.json({ outputUrl: signedOutputUrl, outputStorageKey, styleId, shopToken: shopTokenFor(outputStorageKey) });
     } catch (err) {
@@ -299,16 +289,16 @@ router.post(
 
 /**
  * POST /image-gen/shop-the-look
- * Analyze a generated room image with a vision model and return the list of
- * furniture/decor items with shopping search queries.
+ * Return the actual catalog products that furnished a generated room image,
+ * with their real shop links. Redesigns are catalog-only, so the product list
+ * is recorded at generation time — no vision analysis or guessing.
  */
 router.post(
   "/image-gen/shop-the-look",
   async (req: Request, res: Response) => {
-    const { storageKey, token, refresh } = req.body as {
+    const { storageKey, token } = req.body as {
       storageKey?: string;
       token?: string;
-      refresh?: boolean;
     };
     if (!storageKey || typeof storageKey !== "string") {
       res.status(400).json({ error: "storageKey is required" });
@@ -343,103 +333,19 @@ router.post(
       authorized = true;
     }
 
-    // Serve a cached result when possible — the item list for a generated
-    // image never changes, so there's no need to re-run the paid analysis.
-    if (!refresh) {
-      const cached = shopLookCache.get(storageKey);
-      if (cached) {
-        req.log.info({ storageKey }, "Shop-the-look cache hit");
-        res.json({ items: cached });
-        return;
-      }
-    }
-
-    // Rate-limit the paid vision analysis per caller.
-    const limiterKey = userId ?? req.ip ?? "anonymous";
-    const shopLimit = await shopLookLimiter.check(limiterKey);
-    if (!shopLimit.ok) {
-      sendRateLimited(res, "Too many analysis requests — please wait a minute and try again", shopLimit.retryAfterSec);
-      return;
-    }
-
-    const replicateToken = process.env.REPLICATE_API_TOKEN;
-    if (!replicateToken) {
-      res.status(500).json({ error: "REPLICATE_API_TOKEN is not configured" });
-      return;
-    }
-
     try {
-      const imageUrl = await objectStorageService.getSignedDownloadUrl(storageKey);
-
-      req.log.info({ storageKey }, "Analyzing generated image for shop-the-look");
-
-      // Vision analysis via Replicate-hosted gpt-4o-mini (billed to the
-      // user's Replicate account — no OpenAI key needed).
-      const createRes = await fetch(`${REPLICATE_BASE}/models/openai/gpt-4o-mini/predictions`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${replicateToken}`,
-          "Content-Type": "application/json",
-          Prefer: "wait=60",
-        },
-        body: JSON.stringify({
-          input: {
-            system_prompt:
-              'You identify furniture and decor in interior design photos. Respond with ONLY valid JSON, no markdown fences: {"items": [{"name": string, "description": string, "searchQuery": string}]}. ' +
-              "List each distinct furniture piece and notable decor item (rugs, lamps, plants, art, pillows, etc.). " +
-              "name: short product-style name. description: one sentence describing the item as seen. " +
-              "searchQuery: a concise shopping search phrase someone could use to buy a similar item (include color, material, style). " +
-              "List 5-12 items. Skip structural elements (walls, floors, windows, doors).",
-            prompt: "List the furniture and decor items in this room so I can shop for similar pieces.",
-            image_input: [imageUrl],
-            max_completion_tokens: 1500,
-          },
-        }),
-        signal: AbortSignal.timeout(90_000),
-      });
-
-      if (!createRes.ok) {
-        const body = await createRes.text();
-        req.log.error({ status: createRes.status, body: body.slice(0, 500) }, "Replicate vision call failed");
-        res.status(500).json({ error: `Item analysis failed (${createRes.status})` });
+      const items = await getShopTheLookItems(storageKey);
+      if (items === null) {
+        // Generated before product tracking existed — we can't know which
+        // products it used, and we won't guess.
+        res.status(404).json({ error: "No product list is available for this design. Generate a new redesign to shop its products." });
         return;
       }
-
-      const prediction = (await createRes.json()) as {
-        id: string; status: string; output?: string | string[]; error?: string; urls?: { get: string };
-      };
-
-      let output: string | string[] | undefined = prediction.output;
-      if (prediction.status !== "succeeded") {
-        output = await pollReplicateOutput(prediction.id, prediction.urls?.get ?? `${REPLICATE_BASE}/predictions/${prediction.id}`);
-      }
-
-      // Language models on Replicate stream output as an array of text chunks.
-      let content = (Array.isArray(output) ? output.join("") : output ?? "").trim();
-      if (!content) throw new Error("Empty response from vision model");
-
-      // Strip markdown code fences if the model added them anyway.
-      content = content.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
-
-      const parsed = JSON.parse(content) as { items?: unknown };
-      const rawItems = Array.isArray(parsed.items) ? parsed.items : [];
-      const items = rawItems
-        .filter((it): it is { name: string; description: string; searchQuery: string } =>
-          typeof it === "object" && it !== null &&
-          typeof (it as Record<string, unknown>).name === "string" &&
-          typeof (it as Record<string, unknown>).description === "string" &&
-          typeof (it as Record<string, unknown>).searchQuery === "string",
-        )
-        .slice(0, 20);
-
-      if (items.length === 0) throw new Error("No items identified in the image");
-
-      req.log.info({ count: items.length }, "Shop-the-look analysis complete");
-      cacheShopLookResult(storageKey, items);
+      req.log.info({ storageKey, count: items.length }, "Shop-the-look catalog lookup complete");
       res.json({ items });
     } catch (err) {
-      req.log.error({ err }, "Error during shop-the-look analysis");
-      res.status(500).json({ error: err instanceof Error ? err.message : "Analysis failed" });
+      req.log.error({ err }, "Error during shop-the-look lookup");
+      res.status(500).json({ error: "Could not load the product list — please try again." });
     }
   },
 );

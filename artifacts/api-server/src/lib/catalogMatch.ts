@@ -110,6 +110,7 @@ export async function matchCatalogItems(
         )
       ).filter((u): u is string => u !== null);
       return {
+        id: r.id,
         name: r.name,
         category: r.category,
         widthIn: r.widthIn,

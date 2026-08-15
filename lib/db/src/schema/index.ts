@@ -22,4 +22,4 @@ export * from "./home-images";
 export * from "./home-image-variants";
 export * from "./catalog-items";
 export * from "./rate-limit-hits";
-export * from "./rate-limit-hits";
+export * from "./generated-image-products";

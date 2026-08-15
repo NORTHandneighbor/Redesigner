@@ -19,15 +19,11 @@ import { buildStorageUrl } from '@/hooks/useStorageUrl';
 import { useShopTheLook } from '@workspace/api-client-react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-type ShopItem = { name: string; description: string; searchQuery: string };
+type ShopItem = { name: string; category: string; description: string; price?: number | null; shopUrl: string; imageUrl?: string | null };
 
-const cacheKeyFor = (storageKey: string) => `shopLook:${storageKey}`;
-
-const RETAILERS = [
-  { name: 'Google Shopping', url: (q: string) => `https://www.google.com/search?tbm=shop&q=${encodeURIComponent(q)}` },
-  { name: 'Amazon', url: (q: string) => `https://www.amazon.com/s?k=${encodeURIComponent(q)}` },
-  { name: 'Wayfair', url: (q: string) => `https://www.wayfair.com/keyword.php?keyword=${encodeURIComponent(q)}` },
-] as const;
+// v2: catalog products with real shop links (old cached entries used AI
+// search queries and lack shopUrl, so they must not be reused).
+const cacheKeyFor = (storageKey: string) => `shopLook2:${storageKey}`;
 
 export default function ShopLookScreen() {
   const colors = useColors();
@@ -132,10 +128,10 @@ export default function ShopLookScreen() {
           <View style={ss.centered}>
             <ActivityIndicator color={colors.primary} />
             <Text style={[ss.pendingTitle, { color: colors.foreground }]}>
-              Identifying furniture & decor
+              Loading the products in this design
             </Text>
             <Text style={[ss.pendingHint, { color: colors.mutedForeground }]}>
-              This takes a few seconds
+              Just a moment
             </Text>
           </View>
         )}
@@ -144,7 +140,7 @@ export default function ShopLookScreen() {
           <View style={ss.centered}>
             <Ionicons name="alert-circle-outline" size={28} color={colors.mutedForeground} />
             <Text style={[ss.errorText, { color: colors.mutedForeground }]}>
-              We couldn't identify the items in this image.
+              We couldn't load the product list for this design.
             </Text>
             <Pressable
               onPress={() => analyze()}
@@ -159,7 +155,7 @@ export default function ShopLookScreen() {
         {items && (
           <>
             <Text style={[ss.countText, { color: colors.mutedForeground }]}>
-              {items.length} items found — links open retailer searches for similar pieces
+              {items.length} {items.length === 1 ? 'product' : 'products'} from this design — links go to the actual items
             </Text>
             {items.map((item, i) => (
               <View
@@ -167,28 +163,39 @@ export default function ShopLookScreen() {
                 style={[ss.itemCard, { backgroundColor: colors.card, borderColor: colors.border }]}
               >
                 <View style={ss.itemHeader}>
+                  {item.imageUrl ? (
+                    <Image
+                      source={{ uri: item.imageUrl }}
+                      style={[ss.itemImage, { backgroundColor: colors.secondary }]}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <View style={[ss.itemImage, ss.itemImageFallback, { backgroundColor: colors.secondary }]}>
+                      <Ionicons name="bag-handle-outline" size={18} color={colors.foreground} />
+                    </View>
+                  )}
                   <View style={ss.itemMeta}>
                     <Text style={[ss.itemName, { color: colors.foreground }]}>{item.name}</Text>
-                    <Text style={[ss.itemDesc, { color: colors.mutedForeground }]}>
-                      {item.description}
+                    <Text style={[ss.itemCategory, { color: colors.mutedForeground }]}>
+                      {item.category}
+                      {typeof item.price === 'number' ? ` — $${item.price.toLocaleString()}` : ''}
                     </Text>
-                  </View>
-                  <View style={[ss.itemIcon, { backgroundColor: colors.secondary }]}>
-                    <Ionicons name="bag-handle-outline" size={16} color={colors.foreground} />
+                    {!!item.description && (
+                      <Text style={[ss.itemDesc, { color: colors.mutedForeground }]}>
+                        {item.description}
+                      </Text>
+                    )}
                   </View>
                 </View>
                 <View style={ss.retailerRow}>
-                  {RETAILERS.map(r => (
-                    <Pressable
-                      key={r.name}
-                      onPress={() => openLink(r.url(item.searchQuery))}
-                      style={[ss.retailerBtn, { borderColor: colors.border, backgroundColor: colors.background }]}
-                      hitSlop={4}
-                    >
-                      <Text style={[ss.retailerText, { color: colors.foreground }]}>{r.name}</Text>
-                      <Ionicons name="open-outline" size={12} color={colors.mutedForeground} />
-                    </Pressable>
-                  ))}
+                  <Pressable
+                    onPress={() => openLink(item.shopUrl)}
+                    style={[ss.retailerBtn, { borderColor: colors.border, backgroundColor: colors.background }]}
+                    hitSlop={4}
+                  >
+                    <Text style={[ss.retailerText, { color: colors.foreground }]}>Shop This Item</Text>
+                    <Ionicons name="open-outline" size={12} color={colors.mutedForeground} />
+                  </Pressable>
                 </View>
               </View>
             ))}
@@ -306,12 +313,20 @@ const ss = StyleSheet.create({
     fontFamily: 'Inter_400Regular',
     lineHeight: 18,
   },
-  itemIcon: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+  itemImage: {
+    width: 56,
+    height: 56,
+    borderRadius: 10,
+  },
+  itemImageFallback: {
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  itemCategory: {
+    fontSize: 10,
+    fontFamily: 'Inter_600SemiBold',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
   },
   retailerRow: {
     flexDirection: 'row',

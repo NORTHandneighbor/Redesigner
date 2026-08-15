@@ -11,6 +11,6 @@ export interface ShopTheLookInput {
   storageKey: string;
   /** Short-lived authorization token issued alongside the generated image (restyle endpoint or variant records). Authenticated owners of the image may omit it. */
   token?: string;
-  /** When true, bypass the server-side cache and re-run the paid vision analysis. */
+  /** Deprecated — the product list is recorded at generation time and never changes; this flag is ignored. */
   refresh?: boolean;
 }

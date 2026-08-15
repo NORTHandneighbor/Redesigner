@@ -332,8 +332,8 @@ paths:
     post:
       operationId: shopTheLook
       tags: [imageGen]
-      summary: Identify furniture and decor items in a generated room image
-      description: Analyzes an AI-generated room image (by storage key) with a vision model and returns a list of furniture/decor items with shopping search queries.
+      summary: List the actual catalog products used in a generated room image
+      description: Returns the product catalog items that furnished the generated image (recorded at generation time), each with its real shop link. No vision analysis or guessing.
       requestBody:
         required: true
         content:
@@ -1112,7 +1112,7 @@ components:
           description: Short-lived authorization token issued alongside the generated image (restyle endpoint or variant records). Authenticated owners of the image may omit it.
         refresh:
           type: boolean
-          description: When true, bypass the server-side cache and re-run the paid vision analysis.
+          description: Deprecated — the product list is recorded at generation time and never changes; this flag is ignored.
       required:
         - storageKey
 
@@ -1121,17 +1121,29 @@ components:
       properties:
         name:
           type: string
-          description: Short item name, e.g. "White slipcovered loveseat"
+          description: Catalog product name
+        category:
+          type: string
+          description: Product category (sofa, rug, lamp, ...)
         description:
           type: string
-          description: One-sentence description of the item as seen in the image
-        searchQuery:
+          description: Catalog notes for the product (may be empty)
+        price:
+          type: number
+          nullable: true
+          description: Product price in USD, when known
+        shopUrl:
           type: string
-          description: A shopping search query for finding similar items online
+          description: Direct link to the actual purchasable product page
+        imageUrl:
+          type: string
+          nullable: true
+          description: Product photo URL, when available
       required:
         - name
+        - category
         - description
-        - searchQuery
+        - shopUrl
 
     ShopTheLookResult:
       type: object

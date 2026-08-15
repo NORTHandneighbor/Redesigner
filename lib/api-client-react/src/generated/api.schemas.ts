@@ -205,17 +205,23 @@ export interface ShopTheLookInput {
   storageKey: string;
   /** Short-lived authorization token issued alongside the generated image (restyle endpoint or variant records). Authenticated owners of the image may omit it. */
   token?: string;
-  /** When true, bypass the server-side cache and re-run the paid vision analysis. */
+  /** Deprecated — the product list is recorded at generation time and never changes; this flag is ignored. */
   refresh?: boolean;
 }
 
 export interface ShopTheLookItem {
-  /** Short item name, e.g. "White slipcovered loveseat" */
+  /** Catalog product name */
   name: string;
-  /** One-sentence description of the item as seen in the image */
+  /** Product category (sofa, rug, lamp, ...) */
+  category: string;
+  /** Catalog notes for the product (may be empty) */
   description: string;
-  /** A shopping search query for finding similar items online */
-  searchQuery: string;
+  /** Product price in USD, when known */
+  price?: number | null;
+  /** Direct link to the actual purchasable product page */
+  shopUrl: string;
+  /** Product photo URL, when available */
+  imageUrl?: string | null;
 }
 
 export interface ShopTheLookResult {

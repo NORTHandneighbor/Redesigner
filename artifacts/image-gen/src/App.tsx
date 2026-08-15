@@ -28,7 +28,7 @@ type PersistedEntry = {
 };
 
 const HISTORY_STORAGE_KEY = 'atelier-history-v1';
-type ShopItem = { name: string; description: string; searchQuery: string };
+type ShopItem = { name: string; category: string; description: string; price?: number | null; shopUrl: string; imageUrl?: string | null };
 
 const STYLES = [
   { id: "classic", label: "Classic", description: "Timeless & refined", color: "bg-[#333B44]", textColor: "text-white" },
@@ -165,12 +165,6 @@ function CompareSlider({ before, after }: { before: string, after: string }) {
   );
 }
 
-const RETAILERS = [
-  { name: 'Google Shopping', url: (q: string) => `https://www.google.com/search?tbm=shop&q=${encodeURIComponent(q)}` },
-  { name: 'Amazon', url: (q: string) => `https://www.amazon.com/s?k=${encodeURIComponent(q)}` },
-  { name: 'Wayfair', url: (q: string) => `https://www.wayfair.com/keyword.php?keyword=${encodeURIComponent(q)}` },
-] as const;
-
 function ShopTheLookPage({ entry, onBack }: { entry: HistoryEntry; onBack: () => void }) {
   const shopMutation = useShopTheLook();
   const [items, setItems] = useState<ShopItem[] | null>(null);
@@ -181,7 +175,7 @@ function ShopTheLookPage({ entry, onBack }: { entry: HistoryEntry; onBack: () =>
       { data: { storageKey: entry.result.outputStorageKey, token: entry.result.shopToken } },
       {
         onSuccess: (res) => setItems((res as { items: ShopItem[] }).items),
-        onError: (err: any) => toast.error(err.error?.error || 'Could not identify items. Please try again.'),
+        onError: (err: any) => toast.error(err.error?.error || 'Could not load the product list. Please try again.'),
       }
     );
   };
@@ -218,43 +212,47 @@ function ShopTheLookPage({ entry, onBack }: { entry: HistoryEntry; onBack: () =>
             <div className="flex flex-col items-center justify-center py-24 space-y-5 text-center">
               <Loader2 className="w-6 h-6 text-primary animate-spin" />
               <div>
-                <p className="text-sm font-semibold text-foreground">Identifying furniture &amp; decor</p>
-                <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-semibold mt-1.5">This takes a few seconds</p>
+                <p className="text-sm font-semibold text-foreground">Loading the products in this design</p>
+                <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-semibold mt-1.5">Just a moment</p>
               </div>
             </div>
           ) : shopMutation.isError ? (
             <div className="flex flex-col items-center justify-center py-24 space-y-5 text-center">
-              <p className="text-sm text-muted-foreground">We couldn't identify the items in this image.</p>
+              <p className="text-sm text-muted-foreground">We couldn't load the product list for this design.</p>
               <Button variant="outline" size="sm" className="uppercase tracking-widest text-[10px] font-bold" onClick={analyze}>
                 Try Again
               </Button>
             </div>
           ) : items && (
             <>
-              <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">{items.length} items found — links open retailer searches for similar pieces</p>
+              <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">{items.length} {items.length === 1 ? 'product' : 'products'} from this design — links go to the actual items</p>
               {items.map((item, i) => (
                 <div key={i} className="rounded-xl border border-border bg-card p-5 shadow-sm space-y-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
+                  <div className="flex items-start gap-4">
+                    {item.imageUrl ? (
+                      <img src={item.imageUrl} alt={item.name} className="w-16 h-16 shrink-0 rounded-lg object-cover border border-border bg-muted" />
+                    ) : (
+                      <div className="w-16 h-16 shrink-0 rounded-lg bg-muted flex items-center justify-center">
+                        <ShoppingBag className="w-5 h-5 text-foreground/60" strokeWidth={1.5} />
+                      </div>
+                    )}
+                    <div className="min-w-0">
                       <h3 className="font-serif text-lg text-foreground leading-tight">{item.name}</h3>
-                      <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">{item.description}</p>
-                    </div>
-                    <div className="w-8 h-8 shrink-0 rounded-full bg-muted flex items-center justify-center">
-                      <ShoppingBag className="w-4 h-4 text-foreground/60" strokeWidth={1.5} />
+                      <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-semibold mt-1">
+                        {item.category}{typeof item.price === 'number' ? ` — $${item.price.toLocaleString()}` : ''}
+                      </p>
+                      {item.description && <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">{item.description}</p>}
                     </div>
                   </div>
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    {RETAILERS.map(r => (
-                      <a
-                        key={r.name}
-                        href={r.url(item.searchQuery)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-border bg-background text-[10px] font-bold uppercase tracking-widest text-foreground/80 hover:border-primary/50 hover:text-primary transition-colors"
-                      >
-                        {r.name} <ExternalLink className="w-3 h-3" />
-                      </a>
-                    ))}
+                  <div className="pt-1">
+                    <a
+                      href={item.shopUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-border bg-background text-[10px] font-bold uppercase tracking-widest text-foreground/80 hover:border-primary/50 hover:text-primary transition-colors"
+                    >
+                      Shop This Item <ExternalLink className="w-3 h-3" />
+                    </a>
                   </div>
                 </div>
               ))}

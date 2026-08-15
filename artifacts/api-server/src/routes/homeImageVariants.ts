@@ -12,11 +12,13 @@ import {
   ROOM_LABELS,
   STYLE_ADDITIONS,
   type RoomDimensions,
+  type CatalogPromptItem,
   designDirectionForStyle,
   ProviderError,
 } from "../lib/interiorRestyle.js";
 import { shopTokenFor } from "../lib/shopToken.js";
 import { matchCatalogItems, CatalogUnavailableError } from "../lib/catalogMatch.js";
+import { recordGeneratedImageProducts } from "../lib/generatedImageProducts.js";
 
 /**
  * Attach a shop-the-look token to a variant record when its storage key is a
@@ -54,7 +56,7 @@ async function buildMobileRestylePrompt(
   styleId?: string,
   roomType?: string,
   dimensions?: RoomDimensions,
-): Promise<{ prompt: string; referenceImageUrls: string[] }> {
+): Promise<{ prompt: string; referenceImageUrls: string[]; matchedItems: CatalogPromptItem[] }> {
   const resolvedStyleId = (styleId && STYLE_ADDITIONS[styleId] ? styleId : undefined)
     ?? styleIdFromLabel(styleLabel);
 
@@ -77,6 +79,7 @@ async function buildMobileRestylePrompt(
   return {
     prompt: buildRestylePrompt(resolvedStyleId, roomType ?? "room", dimensions, matchedItems) + variation,
     referenceImageUrls: selectReferenceImages(matchedItems),
+    matchedItems,
   };
 }
 
@@ -177,8 +180,9 @@ router.post(
 
       let prompt;
       let referenceImageUrls: string[];
+      let matchedItems: CatalogPromptItem[];
       try {
-        ({ prompt, referenceImageUrls } = await buildMobileRestylePrompt(imageKey, styleLabel, styleId, roomType, parsedDims.dims));
+        ({ prompt, referenceImageUrls, matchedItems } = await buildMobileRestylePrompt(imageKey, styleLabel, styleId, roomType, parsedDims.dims));
       } catch (err) {
         if (err instanceof UnknownStyleError) {
           res.status(400).json({ error: err.message });
@@ -216,6 +220,14 @@ router.post(
         });
       } catch (err) {
         req.log.warn({ err }, "Could not set ACL on restyle object");
+      }
+
+      // Record which catalog products furnished this image so Shop This Look
+      // can link to the actual items. Best effort.
+      try {
+        await recordGeneratedImageProducts(storageKey, matchedItems);
+      } catch (err) {
+        req.log.warn({ err, storageKey }, "Could not record generated-image products");
       }
 
       // Persist variant record
