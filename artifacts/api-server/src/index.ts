@@ -1,6 +1,7 @@
 import app from "./app";
 import { logger } from "./lib/logger";
 import { startGuestObjectCleanup } from "./lib/guestCleanup";
+import { probeGraderHealth } from "./lib/interiorRestyle";
 
 const rawPort = process.env["PORT"];
 
@@ -16,6 +17,8 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
+const pipelineLog = { info: (obj: unknown, msg: string) => logger.info(obj as object, msg) };
+
 app.listen(port, (err) => {
   if (err) {
     logger.error({ err }, "Error listening on port");
@@ -24,4 +27,9 @@ app.listen(port, (err) => {
 
   logger.info({ port }, "Server listening");
   startGuestObjectCleanup();
+
+  // Non-blocking grader health check — logs a warning if the structural
+  // fidelity grader model is unreachable so silent skip is visible before
+  // any restyle request arrives.
+  probeGraderHealth(pipelineLog).catch(() => {/* never throws, but satisfy no-unhandled-rejection */});
 });

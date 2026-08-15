@@ -932,12 +932,69 @@ export function buildNarrowedArchitecturePrompt(
 }
 
 /**
+ * Probe the structural grader model at server startup.
+ *
+ * Sends a lightweight GET request to confirm that the Replicate
+ * `meta/llama-4-scout-instruct` model endpoint is accessible and that the
+ * API token is valid.  Logs a WARN-level message when the probe fails so that
+ * a silent grader outage is visible in log queries before any restyle request
+ * arrives.
+ *
+ * Designed to be called once after the HTTP server begins listening.
+ * Never throws — grading is best-effort and a startup probe failure must not
+ * prevent the server from accepting requests.
+ */
+export async function probeGraderHealth(log: PipelineLogger): Promise<void> {
+  const token = process.env.REPLICATE_API_TOKEN;
+  if (!token) {
+    log.info(
+      { grader_event: "startup_probe_skipped", reason: "no_token" },
+      "Structural grader startup probe skipped — REPLICATE_API_TOKEN not set",
+    );
+    return;
+  }
+  try {
+    const res = await fetch(
+      `${REPLICATE_BASE}/models/meta/llama-4-scout-instruct`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(15_000),
+      },
+    );
+    if (res.ok) {
+      log.info(
+        { grader_event: "startup_probe_ok", status: res.status },
+        "Structural grader startup probe passed — meta/llama-4-scout-instruct is reachable",
+      );
+    } else {
+      log.info(
+        { grader_event: "startup_probe_failed", status: res.status },
+        `WARN: Structural grader startup probe failed (HTTP ${res.status}) — grading will be silently skipped until model is reachable`,
+      );
+    }
+  } catch (err) {
+    log.info(
+      { grader_event: "startup_probe_error", err: String(err) },
+      "WARN: Structural grader startup probe error — grading will be silently skipped until model is reachable",
+    );
+  }
+}
+
+/**
  * Call a cheap vision-capable model on Replicate to compare the generated
  * image against the original room photograph and score structural fidelity
  * per the Room_Rules.md §11–12 rubric.
  *
  * Returns null on any failure — grading is best-effort and must never block
  * the pipeline or surface an error to the caller.
+ *
+ * All log events include a `grader_outcome` field so log queries can
+ * distinguish "grader skipped (unavailable)" from "grader ran and scored":
+ *   - "skipped_no_token"    — REPLICATE_API_TOKEN absent
+ *   - "skipped_unavailable" — model returned non-2xx HTTP
+ *   - "skipped_non_json"    — model output contained no parseable JSON object
+ *   - "skipped_error"       — unexpected exception
+ *   - "ran"                 — grader completed and returned a valid score
  */
 export async function gradeStructuralFidelity(
   originalUrl: string,
@@ -945,7 +1002,13 @@ export async function gradeStructuralFidelity(
   log: PipelineLogger,
 ): Promise<StructuralGradeResult | null> {
   const token = process.env.REPLICATE_API_TOKEN;
-  if (!token) return null;
+  if (!token) {
+    log.info(
+      { grader_outcome: "skipped_no_token" },
+      "Structural grader skipped — REPLICATE_API_TOKEN not set",
+    );
+    return null;
+  }
 
   const systemPrompt =
     "You are a professional interior-design quality-control grader. " +
@@ -1014,7 +1077,7 @@ export async function gradeStructuralFidelity(
 
     if (!createRes.ok) {
       log.info(
-        { status: createRes.status },
+        { grader_outcome: "skipped_unavailable", status: createRes.status },
         "Structural grader model unavailable — skipping grade check",
       );
       return null;
@@ -1042,14 +1105,32 @@ export async function gradeStructuralFidelity(
     // Extract JSON object from the response (model may prepend/append prose)
     const jsonMatch = /\{[\s\S]*\}/.exec(rawText);
     if (!jsonMatch) {
-      log.info({ rawPreview: rawText.slice(0, 300) }, "Structural grader returned non-JSON — skipping");
+      log.info(
+        { grader_outcome: "skipped_non_json", rawPreview: rawText.slice(0, 300) },
+        "Structural grader returned non-JSON — skipping",
+      );
       return null;
     }
 
     const parsed = JSON.parse(jsonMatch[0]) as unknown;
-    return normaliseGrade(parsed);
+    const grade = normaliseGrade(parsed);
+    if (grade !== null) {
+      log.info(
+        { grader_outcome: "ran", total: grade.total, architecture_camera: grade.scores.architecture_camera },
+        "Structural grader ran successfully",
+      );
+    } else {
+      log.info(
+        { grader_outcome: "skipped_non_json", rawPreview: rawText.slice(0, 300) },
+        "Structural grader returned invalid schema — skipping",
+      );
+    }
+    return grade;
   } catch (err) {
-    log.info({ err: String(err) }, "Structural grader failed — skipping grade check");
+    log.info(
+      { grader_outcome: "skipped_error", err: String(err) },
+      "Structural grader failed — skipping grade check",
+    );
     return null;
   }
 }

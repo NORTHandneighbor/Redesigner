@@ -22,6 +22,8 @@ import {
   normaliseGrade,
   buildNarrowedArchitecturePrompt,
   runWithGradeCheck,
+  gradeStructuralFidelity,
+  probeGraderHealth,
   ProviderError,
   type CatalogPromptItem,
   type StructuralGradeResult,
@@ -660,5 +662,205 @@ describe("runWithGradeCheck — real function, mocked fetch", () => {
     expect(imageItems[0].image_url?.url).toBe("original-url");
     // Image 2 = generated output
     expect(imageItems[1].image_url?.url).toBe("generated-url");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// gradeStructuralFidelity — JSON extraction and grader_outcome log labels
+// ---------------------------------------------------------------------------
+
+describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model output", () => {
+  beforeEach(() => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "test-token");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  /** Build a valid StructuralGradeResult to embed in test model responses. */
+  function makeValidGrade(): StructuralGradeResult {
+    return {
+      hard_fail: false,
+      hard_fail_reasons: [],
+      scores: {
+        architecture_camera: 28,
+        function_must_keep: 14,
+        style_legibility: 18,
+        style_separation: 9,
+        scale_layout: 9,
+        buildability: 4,
+        photorealism: 4,
+        brand_quality: 4,
+      },
+      total: 90,
+      detected_style: "coastal",
+      regeneration_instruction: "",
+    };
+  }
+
+  /** Build a succeeded Replicate prediction response whose output is a single text item. */
+  function graderResponseWithOutput(outputText: string): Response {
+    return new Response(
+      JSON.stringify({
+        id: "pred-abc",
+        status: "succeeded",
+        output: [outputText],
+        urls: { get: "https://api.replicate.com/v1/predictions/pred-abc" },
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
+  }
+
+  it("extracts JSON when the model output is bare JSON", async () => {
+    const grade = makeValidGrade();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(graderResponseWithOutput(JSON.stringify(grade))));
+    const result = await gradeStructuralFidelity("orig-url", "gen-url", silentLog);
+    expect(result).not.toBeNull();
+    expect(result!.total).toBe(90);
+    expect(result!.detected_style).toBe("coastal");
+  });
+
+  it("extracts JSON when the model wraps it in prose (common LLM behaviour)", async () => {
+    const grade = makeValidGrade();
+    const proseWrapped =
+      "Here is my evaluation of the two images:\n\n" +
+      JSON.stringify(grade) +
+      "\n\nI hope this helps!";
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(graderResponseWithOutput(proseWrapped)));
+    const result = await gradeStructuralFidelity("orig-url", "gen-url", silentLog);
+    expect(result).not.toBeNull();
+    expect(result!.scores.architecture_camera).toBe(28);
+  });
+
+  it("extracts JSON when the model wraps it in a markdown code fence", async () => {
+    const grade = makeValidGrade();
+    const fenced = "```json\n" + JSON.stringify(grade) + "\n```";
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(graderResponseWithOutput(fenced)));
+    const result = await gradeStructuralFidelity("orig-url", "gen-url", silentLog);
+    expect(result).not.toBeNull();
+    expect(result!.hard_fail).toBe(false);
+  });
+
+  it("returns null and logs grader_outcome=skipped_non_json when output has no JSON object", async () => {
+    const logEntries: Array<{ obj: unknown; msg: string }> = [];
+    const capLog: PipelineLogger = { info: (obj, msg) => logEntries.push({ obj, msg }) };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(graderResponseWithOutput("No JSON here at all.")));
+    const result = await gradeStructuralFidelity("orig-url", "gen-url", capLog);
+    expect(result).toBeNull();
+    const skipEntry = logEntries.find(
+      (e) => (e.obj as Record<string, unknown>).grader_outcome === "skipped_non_json",
+    );
+    expect(skipEntry).toBeDefined();
+  });
+
+  it("returns null and logs grader_outcome=skipped_unavailable on non-OK HTTP", async () => {
+    const logEntries: Array<{ obj: unknown; msg: string }> = [];
+    const capLog: PipelineLogger = { info: (obj, msg) => logEntries.push({ obj, msg }) };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: "model unavailable" }), { status: 503 })),
+    );
+    const result = await gradeStructuralFidelity("orig-url", "gen-url", capLog);
+    expect(result).toBeNull();
+    const skipEntry = logEntries.find(
+      (e) => (e.obj as Record<string, unknown>).grader_outcome === "skipped_unavailable",
+    );
+    expect(skipEntry).toBeDefined();
+    expect((skipEntry!.obj as Record<string, unknown>).status).toBe(503);
+  });
+
+  it("returns null and logs grader_outcome=skipped_error on fetch exception", async () => {
+    const logEntries: Array<{ obj: unknown; msg: string }> = [];
+    const capLog: PipelineLogger = { info: (obj, msg) => logEntries.push({ obj, msg }) };
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network failure")));
+    const result = await gradeStructuralFidelity("orig-url", "gen-url", capLog);
+    expect(result).toBeNull();
+    const errEntry = logEntries.find(
+      (e) => (e.obj as Record<string, unknown>).grader_outcome === "skipped_error",
+    );
+    expect(errEntry).toBeDefined();
+  });
+
+  it("logs grader_outcome=ran when grader succeeds and returns valid JSON", async () => {
+    const logEntries: Array<{ obj: unknown; msg: string }> = [];
+    const capLog: PipelineLogger = { info: (obj, msg) => logEntries.push({ obj, msg }) };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(graderResponseWithOutput(JSON.stringify(makeValidGrade()))),
+    );
+    const result = await gradeStructuralFidelity("orig-url", "gen-url", capLog);
+    expect(result).not.toBeNull();
+    const ranEntry = logEntries.find(
+      (e) => (e.obj as Record<string, unknown>).grader_outcome === "ran",
+    );
+    expect(ranEntry).toBeDefined();
+    expect((ranEntry!.obj as Record<string, unknown>).total).toBe(90);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// probeGraderHealth — startup probe logs the right grader_event
+// ---------------------------------------------------------------------------
+
+describe("probeGraderHealth", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it("logs grader_event=startup_probe_skipped when REPLICATE_API_TOKEN is absent", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "");
+    const logEntries: Array<{ obj: unknown; msg: string }> = [];
+    const capLog: PipelineLogger = { info: (obj, msg) => logEntries.push({ obj, msg }) };
+    await probeGraderHealth(capLog);
+    const entry = logEntries.find(
+      (e) => (e.obj as Record<string, unknown>).grader_event === "startup_probe_skipped",
+    );
+    expect(entry).toBeDefined();
+  });
+
+  it("logs grader_event=startup_probe_ok when model endpoint returns 200", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "test-token");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: "meta/llama-4-scout-instruct" }), { status: 200 })),
+    );
+    const logEntries: Array<{ obj: unknown; msg: string }> = [];
+    const capLog: PipelineLogger = { info: (obj, msg) => logEntries.push({ obj, msg }) };
+    await probeGraderHealth(capLog);
+    const entry = logEntries.find(
+      (e) => (e.obj as Record<string, unknown>).grader_event === "startup_probe_ok",
+    );
+    expect(entry).toBeDefined();
+  });
+
+  it("logs grader_event=startup_probe_failed when model endpoint returns non-2xx", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "test-token");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: "not found" }), { status: 404 })),
+    );
+    const logEntries: Array<{ obj: unknown; msg: string }> = [];
+    const capLog: PipelineLogger = { info: (obj, msg) => logEntries.push({ obj, msg }) };
+    await probeGraderHealth(capLog);
+    const entry = logEntries.find(
+      (e) => (e.obj as Record<string, unknown>).grader_event === "startup_probe_failed",
+    );
+    expect(entry).toBeDefined();
+    expect((entry!.obj as Record<string, unknown>).status).toBe(404);
+  });
+
+  it("logs grader_event=startup_probe_error on fetch exception (never throws)", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "test-token");
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("timeout")));
+    const logEntries: Array<{ obj: unknown; msg: string }> = [];
+    const capLog: PipelineLogger = { info: (obj, msg) => logEntries.push({ obj, msg }) };
+    await expect(probeGraderHealth(capLog)).resolves.toBeUndefined(); // never throws
+    const entry = logEntries.find(
+      (e) => (e.obj as Record<string, unknown>).grader_event === "startup_probe_error",
+    );
+    expect(entry).toBeDefined();
   });
 });
