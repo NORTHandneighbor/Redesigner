@@ -23,3 +23,8 @@ Rule: generated redesigns may only feature catalog products — the model must n
 ## Multi-direction items (Aug 2026)
 - catalog_items stores design_directions + styles as JSON text arrays; an item can belong to several directions. Styles must map (STYLE_DESIGN_DIRECTIONS) to one of the item's directions; [] = any style within its directions.
 - Schema changes go via drizzle push (post-merge script) + Replit publish-time diff — there is NO migration runner; the lib/db/drizzle SQL files are legacy. Data backfills (e.g. old design_direction → array) must be done with one-off SQL before push.
+
+## Product reference photos (Aug 2026)
+- Catalog items carry a primary photo + up to 6 extra_image_keys (JSON text array of storage keys) so the AI sees real angles.
+- Pipeline decision: when matched products have photos, restyle runs google/nano-banana (multi-image edit: room photo first, then up to 9 product refs, selected round-robin one per product first via selectReferenceImages) instead of flux-kontext-pro (single image). Nano-banana IS available on the user's Replicate account despite no payment method.
+- API contract: extraImageStorageKeys and extraImageUrls must stay positionally paired — drop failed signatures from both arrays; the web UI zips them by index.

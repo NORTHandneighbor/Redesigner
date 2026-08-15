@@ -77,9 +77,10 @@ const CATALOG_ROW = {
   name: "Test Chair",
   shopUrl: "https://example.com/chair",
   category: "chair",
-  designDirection: "warm-collected",
+  designDirections: '["warm-collected"]',
   roomTypes: "[]",
   styles: "[]",
+  extraImageKeys: "[]",
   price: null,
   widthIn: null,
   depthIn: null,
@@ -135,7 +136,7 @@ const VALID_BODY = {
   name: "Test Chair",
   shopUrl: "https://example.com/chair",
   category: "chair",
-  designDirection: "warm-collected",
+  designDirections: ["warm-collected"],
 };
 
 const AUTH_HEADER = { Authorization: "Bearer mock-token" };

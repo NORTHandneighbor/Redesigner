@@ -221,6 +221,84 @@ async function callFluxKontext(imageUrl: string, prompt: string): Promise<string
   );
 }
 
+/**
+ * Pick reference photos fairly across products: every product contributes its
+ * primary photo first (round 1), then extra angles round-robin, so one
+ * photo-heavy product cannot starve the others of visual reference.
+ */
+export function selectReferenceImages(items: CatalogPromptItem[], cap = 9): string[] {
+  const queues = items.map((i) => [...(i.imageUrls ?? [])]);
+  const picked: string[] = [];
+  while (picked.length < cap && queues.some((q) => q.length > 0)) {
+    for (const q of queues) {
+      if (picked.length >= cap) break;
+      const url = q.shift();
+      if (url) picked.push(url);
+    }
+  }
+  return picked;
+}
+
+/**
+ * Multi-image photo edit via Google Nano Banana (Gemini image editing on
+ * Replicate). Used when catalog products have reference photos: the room
+ * photo goes first, followed by product photos (other angles / details) so
+ * the model can render the actual pieces faithfully.
+ */
+async function callNanoBanana(imageUrls: string[], prompt: string): Promise<string> {
+  const token = process.env.REPLICATE_API_TOKEN;
+  if (!token) throw new Error("REPLICATE_API_TOKEN is not set");
+
+  const maxAttempts = 6;
+  let createRes: globalThis.Response | undefined;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    createRes = await fetch(`${REPLICATE_BASE}/models/google/nano-banana/predictions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        Prefer: "wait=30",
+      },
+      body: JSON.stringify({
+        input: {
+          prompt,
+          image_input: imageUrls,
+          output_format: "jpg",
+        },
+      }),
+      signal: AbortSignal.timeout(60_000),
+    });
+
+    if (createRes.status !== 429) break;
+
+    const body = await createRes.text();
+    if (attempt === maxAttempts) {
+      throw new Error(`Nano Banana create failed (429) after ${maxAttempts} attempts: ${body}`);
+    }
+    await new Promise((r) => setTimeout(r, rateLimitWaitMs(body)));
+  }
+
+  if (!createRes || !createRes.ok) {
+    const body = createRes ? await createRes.text() : "no response";
+    throw new Error(`Nano Banana create failed (${createRes?.status ?? "?"}): ${body}`);
+  }
+
+  const prediction = (await createRes.json()) as {
+    id: string; status: string; output?: string | string[]; error?: string; urls?: { get: string };
+  };
+
+  if (prediction.status === "succeeded") {
+    const output = prediction.output;
+    const url = Array.isArray(output) ? output[0] : output;
+    if (url) return url as string;
+  }
+
+  return pollReplicate(
+    prediction.id,
+    prediction.urls?.get ?? `${REPLICATE_BASE}/predictions/${prediction.id}`,
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Style-based restyle prompt helpers
 // ---------------------------------------------------------------------------
@@ -448,6 +526,8 @@ export interface CatalogPromptItem {
   depthIn?: number | null;
   heightIn?: number | null;
   notes?: string | null;
+  /** Signed URLs of product photos (primary + extra angles) fed to the model as visual reference. */
+  imageUrls?: string[];
 }
 
 function describeItemSize(item: CatalogPromptItem): string {
@@ -525,9 +605,23 @@ export async function callInteriorDesign(
   sourceUrl: string,
   prompt: string,
   log: PipelineLogger,
+  referenceImageUrls: string[] = [],
 ): Promise<Buffer> {
-  log.info({}, "Running FLUX Kontext Pro photo edit");
-  const editedUrl = await callFluxKontext(sourceUrl, prompt);
+  let editedUrl: string;
+  if (referenceImageUrls.length > 0) {
+    // Product reference photos available — use the multi-image editor so the
+    // model can see the actual catalog pieces (Nano Banana caps at 10 inputs;
+    // slot 1 is the room photo).
+    const refs = referenceImageUrls.slice(0, 9);
+    log.info({ referenceCount: refs.length }, "Running Nano Banana multi-image photo edit with catalog product references");
+    editedUrl = await callNanoBanana(
+      [sourceUrl, ...refs],
+      `${prompt} The first input image is the room photograph to edit; every other input image is a reference photo of a specific catalog product (some show different angles of the same piece) — render those exact products faithfully.`,
+    );
+  } else {
+    log.info({}, "Running FLUX Kontext Pro photo edit");
+    editedUrl = await callFluxKontext(sourceUrl, prompt);
+  }
 
   log.info({}, "Upscaling output for photo-level clarity");
   const outputUrl = await upscaleImage(editedUrl, log);

@@ -1156,6 +1156,12 @@ components:
           type: string
           nullable: true
           description: Storage key of the product image (from /image-gen/upload)
+        extraImageStorageKeys:
+          type: array
+          maxItems: 6
+          items:
+            type: string
+          description: Storage keys of additional product photos (other angles / details) used as AI reference
         category:
           type: string
           description: "Item category (sofa, rug, lamp, art, ...)"
@@ -1213,6 +1219,11 @@ components:
               type: string
               nullable: true
               description: Signed URL for the product image
+            extraImageUrls:
+              type: array
+              items:
+                type: string
+              description: Signed URLs for the additional product photos
             createdAt:
               type: string
           required:

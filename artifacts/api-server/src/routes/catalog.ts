@@ -75,6 +75,25 @@ async function toApi(row: CatalogRow) {
     designDirections: parseStringArray(row.designDirections),
     roomTypes: parseStringArray(row.roomTypes),
     styles: parseStringArray(row.styles),
+    // Keys and URLs must stay positionally paired (the web UI zips them by
+    // index), so a photo whose signing fails is dropped from BOTH arrays.
+    ...(await (async () => {
+      const pairs = (
+        await Promise.all(
+          parseStringArray(row.extraImageKeys).map(async (key) => {
+            try {
+              return { key, url: await objectStorageService.getSignedDownloadUrl(key) };
+            } catch {
+              return null;
+            }
+          }),
+        )
+      ).filter((p): p is { key: string; url: string } => p !== null);
+      return {
+        extraImageStorageKeys: pairs.map((p) => p.key),
+        extraImageUrls: pairs.map((p) => p.url),
+      };
+    })()),
     price: row.price,
     widthIn: row.widthIn,
     depthIn: row.depthIn,
@@ -137,6 +156,16 @@ function parseBody(body: unknown): { ok: true; values: Record<string, unknown> }
   if (b.imageStorageKey !== undefined && b.imageStorageKey !== null && typeof b.imageStorageKey !== "string") {
     return { ok: false, error: "imageStorageKey must be a string" };
   }
+  let extraImageKeys: string[] = [];
+  if (b.extraImageStorageKeys !== undefined) {
+    if (!Array.isArray(b.extraImageStorageKeys) || b.extraImageStorageKeys.some((k) => typeof k !== "string")) {
+      return { ok: false, error: "extraImageStorageKeys must be an array of strings" };
+    }
+    if (b.extraImageStorageKeys.length > 6) {
+      return { ok: false, error: "At most 6 additional images per product" };
+    }
+    extraImageKeys = b.extraImageStorageKeys as string[];
+  }
   return {
     ok: true,
     values: {
@@ -147,6 +176,7 @@ function parseBody(body: unknown): { ok: true; values: Record<string, unknown> }
       roomTypes: JSON.stringify(roomTypes),
       styles: JSON.stringify(styles),
       imageStorageKey: (b.imageStorageKey as string | null | undefined) ?? null,
+      extraImageKeys: JSON.stringify(extraImageKeys),
       price: numbers.price,
       widthIn: numbers.widthIn,
       depthIn: numbers.depthIn,

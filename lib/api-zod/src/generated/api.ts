@@ -219,6 +219,8 @@ export const ShopTheLookResponse = zod.object({
 /**
  * @summary List all product catalog items
  */
+export const listCatalogItemsResponseOneExtraImageStorageKeysMax = 6;
+
 
 
 
@@ -226,6 +228,7 @@ export const ListCatalogItemsResponseItem = zod.object({
   "name": zod.string().describe('Product name'),
   "shopUrl": zod.string().describe('Link to the purchasable product page'),
   "imageStorageKey": zod.string().nullish().describe('Storage key of the product image (from \/image-gen\/upload)'),
+  "extraImageStorageKeys": zod.array(zod.string()).max(listCatalogItemsResponseOneExtraImageStorageKeysMax).optional().describe('Storage keys of additional product photos (other angles \/ details) used as AI reference'),
   "category": zod.string().describe('Item category (sofa, rug, lamp, art, ...)'),
   "designDirections": zod.array(zod.enum(['light-timeless', 'warm-collected', 'moody-cozy'])).min(1).describe('Brand design directions this item belongs to (one or more)'),
   "roomTypes": zod.array(zod.string()).optional().describe('Room type ids this item suits; empty = any room'),
@@ -238,6 +241,7 @@ export const ListCatalogItemsResponseItem = zod.object({
 }).and(zod.object({
   "id": zod.string(),
   "imageUrl": zod.string().nullish().describe('Signed URL for the product image'),
+  "extraImageUrls": zod.array(zod.string()).optional().describe('Signed URLs for the additional product photos'),
   "createdAt": zod.string()
 }))
 export const ListCatalogItemsResponse = zod.array(ListCatalogItemsResponseItem)
@@ -246,6 +250,8 @@ export const ListCatalogItemsResponse = zod.array(ListCatalogItemsResponseItem)
 /**
  * @summary Add a product to the catalog
  */
+export const createCatalogItemBodyExtraImageStorageKeysMax = 6;
+
 
 
 
@@ -253,6 +259,7 @@ export const CreateCatalogItemBody = zod.object({
   "name": zod.string().describe('Product name'),
   "shopUrl": zod.string().describe('Link to the purchasable product page'),
   "imageStorageKey": zod.string().nullish().describe('Storage key of the product image (from \/image-gen\/upload)'),
+  "extraImageStorageKeys": zod.array(zod.string()).max(createCatalogItemBodyExtraImageStorageKeysMax).optional().describe('Storage keys of additional product photos (other angles \/ details) used as AI reference'),
   "category": zod.string().describe('Item category (sofa, rug, lamp, art, ...)'),
   "designDirections": zod.array(zod.enum(['light-timeless', 'warm-collected', 'moody-cozy'])).min(1).describe('Brand design directions this item belongs to (one or more)'),
   "roomTypes": zod.array(zod.string()).optional().describe('Room type ids this item suits; empty = any room'),
@@ -264,6 +271,8 @@ export const CreateCatalogItemBody = zod.object({
   "price": zod.number().nullish().describe('Price in USD')
 })
 
+export const createCatalogItemResponseOneExtraImageStorageKeysMax = 6;
+
 
 
 
@@ -271,6 +280,7 @@ export const CreateCatalogItemResponse = zod.object({
   "name": zod.string().describe('Product name'),
   "shopUrl": zod.string().describe('Link to the purchasable product page'),
   "imageStorageKey": zod.string().nullish().describe('Storage key of the product image (from \/image-gen\/upload)'),
+  "extraImageStorageKeys": zod.array(zod.string()).max(createCatalogItemResponseOneExtraImageStorageKeysMax).optional().describe('Storage keys of additional product photos (other angles \/ details) used as AI reference'),
   "category": zod.string().describe('Item category (sofa, rug, lamp, art, ...)'),
   "designDirections": zod.array(zod.enum(['light-timeless', 'warm-collected', 'moody-cozy'])).min(1).describe('Brand design directions this item belongs to (one or more)'),
   "roomTypes": zod.array(zod.string()).optional().describe('Room type ids this item suits; empty = any room'),
@@ -283,6 +293,7 @@ export const CreateCatalogItemResponse = zod.object({
 }).and(zod.object({
   "id": zod.string(),
   "imageUrl": zod.string().nullish().describe('Signed URL for the product image'),
+  "extraImageUrls": zod.array(zod.string()).optional().describe('Signed URLs for the additional product photos'),
   "createdAt": zod.string()
 }))
 
@@ -294,6 +305,8 @@ export const UpdateCatalogItemParams = zod.object({
   "id": zod.coerce.string()
 })
 
+export const updateCatalogItemBodyExtraImageStorageKeysMax = 6;
+
 
 
 
@@ -301,6 +314,7 @@ export const UpdateCatalogItemBody = zod.object({
   "name": zod.string().describe('Product name'),
   "shopUrl": zod.string().describe('Link to the purchasable product page'),
   "imageStorageKey": zod.string().nullish().describe('Storage key of the product image (from \/image-gen\/upload)'),
+  "extraImageStorageKeys": zod.array(zod.string()).max(updateCatalogItemBodyExtraImageStorageKeysMax).optional().describe('Storage keys of additional product photos (other angles \/ details) used as AI reference'),
   "category": zod.string().describe('Item category (sofa, rug, lamp, art, ...)'),
   "designDirections": zod.array(zod.enum(['light-timeless', 'warm-collected', 'moody-cozy'])).min(1).describe('Brand design directions this item belongs to (one or more)'),
   "roomTypes": zod.array(zod.string()).optional().describe('Room type ids this item suits; empty = any room'),
@@ -312,6 +326,8 @@ export const UpdateCatalogItemBody = zod.object({
   "price": zod.number().nullish().describe('Price in USD')
 })
 
+export const updateCatalogItemResponseOneExtraImageStorageKeysMax = 6;
+
 
 
 
@@ -319,6 +335,7 @@ export const UpdateCatalogItemResponse = zod.object({
   "name": zod.string().describe('Product name'),
   "shopUrl": zod.string().describe('Link to the purchasable product page'),
   "imageStorageKey": zod.string().nullish().describe('Storage key of the product image (from \/image-gen\/upload)'),
+  "extraImageStorageKeys": zod.array(zod.string()).max(updateCatalogItemResponseOneExtraImageStorageKeysMax).optional().describe('Storage keys of additional product photos (other angles \/ details) used as AI reference'),
   "category": zod.string().describe('Item category (sofa, rug, lamp, art, ...)'),
   "designDirections": zod.array(zod.enum(['light-timeless', 'warm-collected', 'moody-cozy'])).min(1).describe('Brand design directions this item belongs to (one or more)'),
   "roomTypes": zod.array(zod.string()).optional().describe('Room type ids this item suits; empty = any room'),
@@ -331,6 +348,7 @@ export const UpdateCatalogItemResponse = zod.object({
 }).and(zod.object({
   "id": zod.string(),
   "imageUrl": zod.string().nullish().describe('Signed URL for the product image'),
+  "extraImageUrls": zod.array(zod.string()).optional().describe('Signed URLs for the additional product photos'),
   "createdAt": zod.string()
 }))
 

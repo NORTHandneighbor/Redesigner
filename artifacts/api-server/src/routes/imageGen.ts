@@ -10,6 +10,7 @@ import {
   pollReplicate,
   pollReplicateOutput,
   callInteriorDesign,
+  selectReferenceImages,
   buildRestylePrompt,
   parseRoomDimensions,
   STYLE_ADDITIONS,
@@ -275,7 +276,8 @@ router.post(
 
       req.log.info({ styleId, storageKey }, "Starting Kontext-based interior-design restyle");
 
-      const imageBuffer = await callInteriorDesign(sourceUrl, prompt, req.log);
+      const referenceImageUrls = selectReferenceImages(matchedItems);
+      const imageBuffer = await callInteriorDesign(sourceUrl, prompt, req.log, referenceImageUrls);
       const contentType = "image/jpeg";
 
       const outputStorageKey = await objectStorageService.uploadBuffer(imageBuffer, contentType);

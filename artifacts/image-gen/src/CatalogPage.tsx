@@ -91,6 +91,8 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
   const [heightIn, setHeightIn] = useState('');
   const [notes, setNotes] = useState('');
   const [imageStorageKey, setImageStorageKey] = useState<string | null>(null);
+  const [extraImages, setExtraImages] = useState<{ key: string; url: string }[]>([]);
+  const [isUploadingExtras, setIsUploadingExtras] = useState(false);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
 
@@ -154,6 +156,9 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
     setHeightIn(item.heightIn != null ? String(item.heightIn) : '');
     setNotes(item.notes ?? '');
     setImageStorageKey(item.imageStorageKey ?? null);
+    setExtraImages(
+      (item.extraImageStorageKeys ?? []).map((key, i) => ({ key, url: item.extraImageUrls?.[i] ?? '' })),
+    );
     setImagePreview(item.imageUrl ?? null);
     setShowForm(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -179,6 +184,24 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
     }
   };
 
+  const handleExtraImagesChange = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    const remaining = 6 - extraImages.length;
+    const selected = Array.from(files).slice(0, remaining);
+    if (selected.length === 0) return;
+    setIsUploadingExtras(true);
+    try {
+      for (const file of selected) {
+        const key = await uploadProductImage(file);
+        setExtraImages((prev) => [...prev, { key, url: URL.createObjectURL(file) }]);
+      }
+    } catch {
+      toast.error('Image upload failed. Please try again.');
+    } finally {
+      setIsUploadingExtras(false);
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) { toast.error('Please enter a product name.'); return; }
@@ -191,6 +214,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
       roomTypes,
       styles: styles as ('classic' | 'coastal' | 'modern' | 'transitional' | 'warm-minimal' | 'organic')[],
       imageStorageKey: imageStorageKey ?? undefined,
+      extraImageStorageKeys: extraImages.map((i) => i.key),
       price: parseNum(price),
       widthIn: parseNum(widthIn),
       depthIn: parseNum(depthIn),
@@ -460,6 +484,45 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                 </label>
               </div>
               <div>
+                <label className={labelCls}>Additional Photos (other angles / details for the AI, up to 6)</label>
+                <div className="flex flex-wrap items-center gap-2">
+                  {extraImages.map((img, idx) => (
+                    <div key={img.key + idx} className="relative">
+                      <img src={img.url} alt="" className="w-12 h-12 rounded object-cover border border-border" />
+                      <button
+                        type="button"
+                        onClick={() => setExtraImages((prev) => prev.filter((_, i) => i !== idx))}
+                        className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-foreground text-background text-[10px] leading-none flex items-center justify-center"
+                        title="Remove"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                  {extraImages.length < 6 && (
+                    <label
+                      className={cn(
+                        'w-12 h-12 border border-dashed border-border rounded flex items-center justify-center cursor-pointer hover:border-foreground/40 transition-colors',
+                        isUploadingExtras && 'opacity-60 pointer-events-none',
+                      )}
+                    >
+                      {isUploadingExtras ? (
+                        <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+                      ) : (
+                        <Upload className="w-4 h-4 text-muted-foreground" />
+                      )}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        className="hidden"
+                        onChange={(e) => handleExtraImagesChange(e.target.files)}
+                      />
+                    </label>
+                  )}
+                </div>
+              </div>
+              <div className="md:col-span-2">
                 <label className={labelCls}>Notes for the AI (color, material, style)</label>
                 <input className={inputCls} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="cream boucle fabric, low profile, rounded arms" />
               </div>

@@ -250,6 +250,11 @@ export interface CatalogItemInput {
   shopUrl: string;
   /** Storage key of the product image (from /image-gen/upload) */
   imageStorageKey?: string | null;
+  /**
+     * Storage keys of additional product photos (other angles / details) used as AI reference
+     * @maxItems 6
+     */
+  extraImageStorageKeys?: string[];
   /** Item category (sofa, rug, lamp, art, ...) */
   category: string;
   /**
@@ -276,6 +281,8 @@ export type CatalogItem = CatalogItemInput & ({
   id: string;
   /** Signed URL for the product image */
   imageUrl?: string | null;
+  /** Signed URLs for the additional product photos */
+  extraImageUrls?: string[];
   createdAt: string;
 });
 

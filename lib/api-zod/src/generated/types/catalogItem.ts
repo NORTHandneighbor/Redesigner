@@ -11,5 +11,7 @@ export type CatalogItem = CatalogItemInput & ({
   id: string;
   /** Signed URL for the product image */
   imageUrl?: string | null;
+  /** Signed URLs for the additional product photos */
+  extraImageUrls?: string[];
   createdAt: string;
 });

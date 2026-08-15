@@ -1,6 +1,9 @@
 import { db, catalogItems } from "@workspace/db";
 import { desc } from "drizzle-orm";
 import type { CatalogPromptItem } from "./interiorRestyle.js";
+import { ObjectStorageService } from "./objectStorage.js";
+
+const objectStorageService = new ObjectStorageService();
 
 /** Thrown when the catalog cannot be read (DB failure) — distinct from an empty catalog. */
 export class CatalogUnavailableError extends Error {
@@ -83,14 +86,38 @@ export async function matchCatalogItems(
     matched = rows;
   }
 
-  return matched
-    .slice(0, limit)
-    .map((r) => ({
-      name: r.name,
-      category: r.category,
-      widthIn: r.widthIn,
-      depthIn: r.depthIn,
-      heightIn: r.heightIn,
-      notes: r.notes,
-    }));
+  return Promise.all(
+    matched.slice(0, limit).map(async (r) => {
+      // Sign product photos (primary + extra angles) so the model can see the
+      // real pieces. A failed signature just drops that photo from reference.
+      const keys: string[] = [];
+      if (r.imageStorageKey) keys.push(r.imageStorageKey);
+      try {
+        const extras = JSON.parse(r.extraImageKeys || "[]");
+        if (Array.isArray(extras)) keys.push(...extras.filter((k): k is string => typeof k === "string"));
+      } catch {
+        // ignore malformed extras
+      }
+      const imageUrls = (
+        await Promise.all(
+          keys.map(async (key) => {
+            try {
+              return await objectStorageService.getSignedDownloadUrl(key);
+            } catch {
+              return null;
+            }
+          }),
+        )
+      ).filter((u): u is string => u !== null);
+      return {
+        name: r.name,
+        category: r.category,
+        widthIn: r.widthIn,
+        depthIn: r.depthIn,
+        heightIn: r.heightIn,
+        notes: r.notes,
+        imageUrls,
+      };
+    }),
+  );
 }

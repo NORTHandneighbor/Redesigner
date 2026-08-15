@@ -17,7 +17,8 @@ export const catalogItems = pgTable("catalog_items", {
   category: text("category").notNull(), // sofa, rug, lamp, art, ...
   designDirections: text("design_directions").notNull().default("[]"), // JSON array of design direction ids; item can belong to several // light-timeless | warm-collected | moody-cozy
   roomTypes: text("room_types").notNull().default("[]"), // JSON array of room type ids; [] = any room
-  styles: text("styles").notNull().default("[]"), // JSON array of app style ids (classic, coastal, ...); [] = any style within the direction
+  styles: text("styles").notNull().default("[]"),
+  extraImageKeys: text("extra_image_keys").notNull().default("[]"), // JSON array of storage keys — additional angles/detail photos for AI reference // JSON array of app style ids (classic, coastal, ...); [] = any style within the direction
   price: real("price"),
   widthIn: real("width_in"),
   depthIn: real("depth_in"),

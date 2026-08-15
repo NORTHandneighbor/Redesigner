@@ -6,6 +6,7 @@ import { ObjectStorageService } from "../lib/objectStorage.js";
 import { CreateHomeImageVariantBody, RenameHomeImageVariantBody, SetHomeImageVariantOrderBody } from "@workspace/api-zod";
 import {
   callInteriorDesign,
+  selectReferenceImages,
   buildRestylePrompt,
   parseRoomDimensions,
   ROOM_LABELS,
@@ -52,7 +53,7 @@ async function buildMobileRestylePrompt(
   styleId?: string,
   roomType?: string,
   dimensions?: RoomDimensions,
-): Promise<string> {
+): Promise<{ prompt: string; referenceImageUrls: string[] }> {
   const resolvedStyleId = (styleId && STYLE_ADDITIONS[styleId] ? styleId : undefined)
     ?? styleIdFromLabel(styleLabel);
 
@@ -72,7 +73,10 @@ async function buildMobileRestylePrompt(
   if (matchedItems.length === 0) {
     throw new EmptyCatalogError();
   }
-  return buildRestylePrompt(resolvedStyleId, roomType ?? "room", dimensions, matchedItems) + variation;
+  return {
+    prompt: buildRestylePrompt(resolvedStyleId, roomType ?? "room", dimensions, matchedItems) + variation,
+    referenceImageUrls: selectReferenceImages(matchedItems),
+  };
 }
 
 class UnknownStyleError extends Error {
@@ -171,8 +175,9 @@ router.post(
       }
 
       let prompt;
+      let referenceImageUrls: string[];
       try {
-        prompt = await buildMobileRestylePrompt(imageKey, styleLabel, styleId, roomType, parsedDims.dims);
+        ({ prompt, referenceImageUrls } = await buildMobileRestylePrompt(imageKey, styleLabel, styleId, roomType, parsedDims.dims));
       } catch (err) {
         if (err instanceof UnknownStyleError) {
           res.status(400).json({ error: err.message });
@@ -196,7 +201,7 @@ router.post(
 
       // Run the shared Kontext photo-edit pipeline. Walls, floors,
       // ceilings, and windows keep the original photo's pixels.
-      const imageBuffer = await callInteriorDesign(sourceUrl, prompt, req.log);
+      const imageBuffer = await callInteriorDesign(sourceUrl, prompt, req.log, referenceImageUrls);
       const contentType = "image/jpeg";
 
       // Upload to our object storage
