@@ -311,6 +311,10 @@ async function callNanoBanana(imageUrls: string[], prompt: string): Promise<stri
           prompt,
           image_input: imageUrls,
           output_format: "jpg",
+          // Keep the output canvas identical to the room photo — any other
+          // ratio forces the model to outpaint, i.e. invent walls, doors,
+          // and wider windows to fill the new frame.
+          aspect_ratio: "match_input_image",
         },
       }),
       signal: AbortSignal.timeout(60_000),
