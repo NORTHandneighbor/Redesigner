@@ -348,10 +348,25 @@ async function callNanoBanana(imageUrls: string[], prompt: string): Promise<stri
   );
 }
 
-// ---------------------------------------------------------------------------
-// Style-based restyle prompt helpers
-// ---------------------------------------------------------------------------
-
+/** Per-category scores from Room_Rules.md §12 vision-grader response schema. */
+export interface StructuralGradeScores {
+  /** Camera, perspective, walls, windows, doors, openings — /30 */
+  architecture_camera: number;
+  /** Room function and required circulation — /15 */
+  function_must_keep: number;
+  /** Design style clearly recognizable — /20 */
+  style_legibility: number;
+  /** Distinct from generic neutral room — /10 */
+  style_separation: number;
+  /** Furniture scale and layout believable — /10 */
+  scale_layout: number;
+  /** Materials and construction realistic — /5 */
+  buildability: number;
+  /** Looks like a real photograph — /5 */
+  photorealism: number;
+  /** Warm, restrained, timeless quality — /5 */
+  brand_quality: number;
+}
 export const ROOM_LABELS: Record<string, string> = {
   "living-room": "living room",
   kitchen: "kitchen",
@@ -672,6 +687,12 @@ const KEEP_EVERYTHING_ELSE =
  * always dominates and the architecture survives every step.
  *
  * Without products, a single FLUX Kontext Pro instruction edit is used.
+ *
+ * After generation, a cheap vision grader (Room_Rules.md §11–12) checks the
+ * output for structural drift. On architectural failure the pipeline retries
+ * once with a narrowed FLUX Kontext prompt (§13 Architecture failure path).
+ * Both attempts are logged so drift can be tracked over time.
+ * Per §13, repeated failure throws a ProviderError.
  */
 export async function callInteriorDesign(
   sourceUrl: string,
@@ -680,6 +701,7 @@ export async function callInteriorDesign(
   options: { products?: CatalogPromptItem[]; styleId?: string; roomType?: string } = {},
 ): Promise<Buffer> {
   const products = selectInsertionProducts(options.products ?? []);
+
   // One transient model failure must not discard the whole (paid) chain —
   // retry each pass once before giving up.
   const editWithRetry = async (images: string[], editPrompt: string): Promise<string> => {
@@ -690,7 +712,11 @@ export async function callInteriorDesign(
       return callNanoBanana(images, editPrompt);
     }
   };
-  let editedUrl: string;
+
+  // -------------------------------------------------------------------------
+  // First attempt
+  // -------------------------------------------------------------------------
+  let firstEditedUrl: string;
   if (products.length > 0) {
     const style = options.styleId ? STYLE_ADDITIONS[options.styleId] : undefined;
     const styleName = style?.name ?? options.styleId?.replace(/-/g, " ") ?? "the chosen";
@@ -701,7 +727,7 @@ export async function callInteriorDesign(
 
     // Pass 1 — empty the room so leftover furnishings never mix with the
     // catalog pieces (redesigns are catalog-only by product decision).
-    editedUrl = await editWithRetry(
+    firstEditedUrl = await editWithRetry(
       [sourceUrl],
       `Edit this photograph of a ${room}: remove all movable furniture, area rugs, floor and table lamps, wall art, ` +
         `plants, and decorative objects, leaving the room empty. ` +
@@ -714,8 +740,8 @@ export async function callInteriorDesign(
       const photo = (item.imageUrls ?? [])[0];
       if (!photo) continue;
       log.info({ product: item.name }, "Inserting catalog product");
-      editedUrl = await editWithRetry(
-        [editedUrl, photo],
+      firstEditedUrl = await editWithRetry(
+        [firstEditedUrl, photo],
         `Edit the first image: add the exact ${item.category} shown in the second image — "${clip(item.name, 60)}"` +
           `${describeItemSize(item)} — copying its design, shape, color, material, fabric, and finish precisely from ` +
           `the product photo. Adjust only its viewing angle, scale, placement, and lighting so it sits naturally in ` +
@@ -727,9 +753,24 @@ export async function callInteriorDesign(
     }
   } else {
     log.info({}, "Running FLUX Kontext Pro photo edit");
-    editedUrl = await callFluxKontext(sourceUrl, prompt);
+    firstEditedUrl = await callFluxKontext(sourceUrl, prompt);
   }
 
+  // -------------------------------------------------------------------------
+  // Structural-fidelity grade + optional retry (Room_Rules.md §11–13)
+  // Retry always uses FLUX Kontext (single image, no style references) per §13.
+  // -------------------------------------------------------------------------
+  const editedUrl = await runWithGradeCheck(
+    firstEditedUrl,
+    sourceUrl,
+    prompt,
+    log,
+    (narrowedPrompt) => callFluxKontext(sourceUrl, narrowedPrompt),
+  );
+
+  // -------------------------------------------------------------------------
+  // Upscale → download → re-encode
+  // -------------------------------------------------------------------------
   log.info({}, "Upscaling output for photo-level clarity");
   const outputUrl = await upscaleImage(editedUrl, log);
 
@@ -740,4 +781,373 @@ export async function callInteriorDesign(
   // Re-encode so the stored image/jpeg content type is always accurate
   // regardless of what the model returns.
   return sharp(outputBuffer).jpeg({ quality: 92 }).toBuffer();
+}
+
+/**
+ * Maximum allowed value for each score field (Room_Rules.md §11 rubric).
+ * Used by normaliseGrade to validate bounds. Total is the sum of all maxes.
+ * Exported for unit-testing.
+ */
+export const SCORE_BOUNDS: Readonly<Record<keyof StructuralGradeScores, number>> = {
+  architecture_camera: 30,
+  function_must_keep: 15,
+  style_legibility: 20,
+  style_separation: 10,
+  scale_layout: 10,
+  buildability: 5,
+  photorealism: 5,
+  brand_quality: 5,
+};
+
+/** Acceptance thresholds from Room_Rules.md §11. */
+export const GRADE_TOTAL_PASS = 85;
+export const GRADE_ARCH_PASS = 27; // out of 30
+
+/** Grading result matching Room_Rules.md §12 vision-grader response schema. */
+export interface StructuralGradeResult {
+  hard_fail: boolean;
+  hard_fail_reasons: string[];
+  scores: StructuralGradeScores;
+  total: number;
+  detected_style: string;
+  regeneration_instruction: string;
+}
+
+/**
+ * Strict validator: every score field must be a finite number within its
+ * stated bound.  Returns null if any field is missing, non-finite, negative,
+ * or above its maximum — fail-closed so a malformed grader response never
+ * triggers a spurious retry.
+ *
+ * `total` is accepted from the model when it is a finite number in [0, 100];
+ * otherwise it is recomputed from the validated score fields.
+ *
+ * Exported for unit-testing.
+ */
+export function normaliseGrade(raw: unknown): StructuralGradeResult | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const g = raw as Record<string, unknown>;
+
+  const scoresRaw = g.scores;
+  if (!scoresRaw || typeof scoresRaw !== "object" || Array.isArray(scoresRaw)) return null;
+  const s = scoresRaw as Record<string, unknown>;
+
+  // Validate every score field — any missing, non-finite, or out-of-range
+  // value means the grader returned unusable output; fail closed to null.
+  const parsedScores = {} as StructuralGradeScores;
+  for (const [key, maxVal] of Object.entries(SCORE_BOUNDS) as [keyof StructuralGradeScores, number][]) {
+    const v = s[key];
+    if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > maxVal) return null;
+    parsedScores[key] = v;
+  }
+
+  // Total: accept from model only when it is a finite number in [0, 100].
+  const sumFromScores = (Object.values(parsedScores) as number[]).reduce((a, b) => a + b, 0);
+  const rawTotal = g.total;
+  const total =
+    typeof rawTotal === "number" && Number.isFinite(rawTotal) && rawTotal >= 0 && rawTotal <= 100
+      ? rawTotal
+      : sumFromScores;
+
+  return {
+    hard_fail: typeof g.hard_fail === "boolean" ? g.hard_fail : false,
+    hard_fail_reasons: Array.isArray(g.hard_fail_reasons)
+      ? (g.hard_fail_reasons as unknown[]).filter((r): r is string => typeof r === "string")
+      : [],
+    scores: parsedScores,
+    total,
+    detected_style: typeof g.detected_style === "string" ? g.detected_style : "",
+    regeneration_instruction:
+      typeof g.regeneration_instruction === "string" ? g.regeneration_instruction : "",
+  };
+}
+
+/**
+ * Returns true when the overall quality is acceptable (no hard fail, total
+ * score ≥ 85, architecture score ≥ 27). Distinct from isGradeFailing so
+ * callers can report partial-pass outcomes separately.
+ */
+export function isGradePassing(grade: StructuralGradeResult): boolean {
+  return (
+    !grade.hard_fail &&
+    grade.total >= GRADE_TOTAL_PASS &&
+    grade.scores.architecture_camera >= GRADE_ARCH_PASS
+  );
+}
+
+/**
+ * Returns true when the grade indicates structural drift that warrants a retry:
+ * any hard-fail trigger OR architecture/camera score below the passing threshold.
+ */
+export function isGradeFailing(grade: StructuralGradeResult): boolean {
+  return grade.hard_fail || grade.scores.architecture_camera < GRADE_ARCH_PASS;
+}
+
+/**
+ * Build a narrowed re-generation prompt for the architecture-failure retry path.
+ *
+ * Per Room_Rules.md §13 Architecture failure: remove style references, resend
+ * the original, repeat the architecture lock, narrow the authorized-change list,
+ * and incorporate the grader's specific regeneration_instruction.
+ *
+ * The function extracts the furnishing intent from the original prompt
+ * (everything from "Replace…" or "Furnish…" onward) so the retry keeps the
+ * same catalog/style intent while adding a harder structural constraint.
+ */
+export function buildNarrowedArchitecturePrompt(
+  originalPrompt: string,
+  regenerationInstruction: string,
+): string {
+  const rules = loadRoomRulesGuidance();
+
+  // Identify where the furnishing/catalog intent begins in the original prompt
+  // so we can preserve it while prefixing a stronger architecture clause.
+  const replaceIdx = originalPrompt.indexOf("Replace");
+  const furnishIdx = originalPrompt.indexOf("Furnish");
+  const intentStart =
+    replaceIdx === -1 && furnishIdx === -1
+      ? -1
+      : replaceIdx === -1
+      ? furnishIdx
+      : furnishIdx === -1
+      ? replaceIdx
+      : Math.min(replaceIdx, furnishIdx);
+
+  const furnishingIntent =
+    intentStart !== -1 ? originalPrompt.slice(intentStart) : originalPrompt;
+
+  const correctionPrefix = regenerationInstruction
+    ? `ARCHITECTURE CORRECTION RETRY — previous attempt failed: ${regenerationInstruction} `
+    : "ARCHITECTURE CORRECTION RETRY. ";
+
+  return (
+    correctionPrefix +
+    `CRITICAL REQUIREMENT: ${rules.architectureClause} ` +
+    "Every window, door, wall, ceiling, fireplace, and permanent fixture MUST appear in exactly " +
+    "the same position, size, shape, and proportion as the original photograph — no exceptions. " +
+    "Do not change the camera angle, crop logic, or perspective under any circumstances. " +
+    "Do not include style reference images; rely on the original photograph alone. " +
+    furnishingIntent
+  );
+}
+
+/**
+ * Call a cheap vision-capable model on Replicate to compare the generated
+ * image against the original room photograph and score structural fidelity
+ * per the Room_Rules.md §11–12 rubric.
+ *
+ * Returns null on any failure — grading is best-effort and must never block
+ * the pipeline or surface an error to the caller.
+ */
+export async function gradeStructuralFidelity(
+  originalUrl: string,
+  generatedUrl: string,
+  log: PipelineLogger,
+): Promise<StructuralGradeResult | null> {
+  const token = process.env.REPLICATE_API_TOKEN;
+  if (!token) return null;
+
+  const systemPrompt =
+    "You are a professional interior-design quality-control grader. " +
+    "Compare the original room photograph (Image 1) to the AI-redesigned output (Image 2) " +
+    "and return ONLY valid JSON matching this exact schema — no markdown fence, no preamble:\n" +
+    '{"hard_fail":bool,"hard_fail_reasons":[str],"scores":{"architecture_camera":int,"function_must_keep":int,' +
+    '"style_legibility":int,"style_separation":int,"scale_layout":int,"buildability":int,' +
+    '"photorealism":int,"brand_quality":int},"total":int,"detected_style":str,"regeneration_instruction":str}\n\n' +
+    "Score ranges: architecture_camera 0-30, function_must_keep 0-15, style_legibility 0-20, " +
+    "style_separation 0-10, scale_layout 0-10, buildability 0-5, photorealism 0-5, brand_quality 0-5.\n\n" +
+    "Hard-fail triggers (set hard_fail:true and list reasons):\n" +
+    "- Any window, door, wall, opening, or fireplace moved, added, removed, or duplicated\n" +
+    "- Camera angle, crop logic, or perspective materially changed\n" +
+    "- Room became a different type or lost required function\n" +
+    "- Image is a collage, split image, watermarked, or contains labels/text\n" +
+    "- Room proportions or ceiling height materially changed\n\n" +
+    "Acceptance thresholds: total>=85, architecture_camera>=27.\n" +
+    "If the image passes, set regeneration_instruction to empty string.\n" +
+    "If it fails, regeneration_instruction must be a single short directive for the retry prompt.";
+
+  try {
+    // meta/llama-4-scout-instruct is a fast multimodal model on Replicate.
+    // Images MUST be passed as image_url content items in the messages array —
+    // placing URLs in plain text does not trigger vision processing.
+    // Image 1 = originalUrl (authoritative room photo) must come first in the
+    // content array so it maps to "Image 1" in the system prompt.
+    const createRes = await fetch(
+      `${REPLICATE_BASE}/models/meta/llama-4-scout-instruct/predictions`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          Prefer: "wait=30",
+        },
+        body: JSON.stringify({
+          input: {
+            messages: [
+              {
+                role: "system",
+                content: systemPrompt,
+              },
+              {
+                role: "user",
+                content: [
+                  { type: "image_url", image_url: { url: originalUrl } },
+                  { type: "image_url", image_url: { url: generatedUrl } },
+                  {
+                    type: "text",
+                    text:
+                      "Image 1 (first above) is the original room photograph. " +
+                      "Image 2 (second above) is the AI redesigned output.\n\n" +
+                      "Evaluate Image 2 against Image 1. Architecture, camera, and permanent " +
+                      "structure must be identical. Only furniture, soft furnishings, and decor " +
+                      "should have changed. Return strict JSON only.",
+                  },
+                ],
+              },
+            ],
+            max_tokens: 600,
+          },
+        }),
+        signal: AbortSignal.timeout(45_000),
+      },
+    );
+
+    if (!createRes.ok) {
+      log.info(
+        { status: createRes.status },
+        "Structural grader model unavailable — skipping grade check",
+      );
+      return null;
+    }
+
+    const prediction = (await createRes.json()) as {
+      id: string;
+      status: string;
+      output?: string | string[];
+      urls?: { get: string };
+    };
+
+    let rawText: string;
+    if (prediction.status === "succeeded") {
+      const o = prediction.output;
+      rawText = Array.isArray(o) ? o.join("") : (o ?? "");
+    } else {
+      const polled = await pollReplicateOutput(
+        prediction.id,
+        prediction.urls?.get ?? `${REPLICATE_BASE}/predictions/${prediction.id}`,
+      );
+      rawText = Array.isArray(polled) ? polled.join("") : polled;
+    }
+
+    // Extract JSON object from the response (model may prepend/append prose)
+    const jsonMatch = /\{[\s\S]*\}/.exec(rawText);
+    if (!jsonMatch) {
+      log.info({ rawPreview: rawText.slice(0, 300) }, "Structural grader returned non-JSON — skipping");
+      return null;
+    }
+
+    const parsed = JSON.parse(jsonMatch[0]) as unknown;
+    return normaliseGrade(parsed);
+  } catch (err) {
+    log.info({ err: String(err) }, "Structural grader failed — skipping grade check");
+    return null;
+  }
+}
+
+/**
+ * Grade-check and optional single retry, extracted from callInteriorDesign for
+ * testability.  Returns the URL that should be upscaled and served.
+ *
+ * On architectural failure (hard_fail or architecture_camera < 27/30) the function
+ * calls `regenFn` once with a narrowed prompt (§13 Architecture failure path),
+ * then re-grades the retry.  If the retry grade is also failing the function
+ * throws a ProviderError — per Room_Rules.md §13 "return a clear retry message
+ * instead of silently serving an unrelated room."
+ *
+ * @param firstUrl  URL returned by the first generation attempt
+ * @param sourceUrl Original room photo URL (Image 1 for the grader)
+ * @param prompt    Original restyle prompt (used to build the narrowed retry prompt)
+ * @param log       Pipeline logger
+ * @param regenFn   Called once on architectural failure; returns a URL for the
+ *                  retry image given the narrowed prompt
+ */
+export async function runWithGradeCheck(
+  firstUrl: string,
+  sourceUrl: string,
+  prompt: string,
+  log: PipelineLogger,
+  regenFn: (narrowedPrompt: string) => Promise<string>,
+): Promise<string> {
+  const grade = await gradeStructuralFidelity(sourceUrl, firstUrl, log);
+
+  if (grade === null) {
+    log.info({}, "Structural grader unavailable — serving first-attempt result without grade check");
+    return firstUrl;
+  }
+
+  log.info(
+    {
+      hard_fail: grade.hard_fail,
+      hard_fail_reasons: grade.hard_fail_reasons,
+      scores: grade.scores,
+      total: grade.total,
+      detected_style: grade.detected_style,
+      structural_drift: isGradeFailing(grade),
+      attempt: 1,
+    },
+    isGradePassing(grade)
+      ? "Structural grade passed"
+      : `Structural grade failed (arch=${grade.scores.architecture_camera}/30, total=${grade.total}/100, hard_fail=${grade.hard_fail})`,
+  );
+
+  if (!isGradeFailing(grade)) {
+    return firstUrl;
+  }
+
+  // -------------------------------------------------------------------------
+  // Retry once on architectural failure (Room_Rules.md §13):
+  // remove style references, resend the original, repeat the architecture
+  // lock, narrow the authorized-change list.
+  // -------------------------------------------------------------------------
+  const narrowedPrompt = buildNarrowedArchitecturePrompt(prompt, grade.regeneration_instruction);
+  log.info(
+    { regeneration_instruction: grade.regeneration_instruction },
+    "Architectural drift detected — retrying with narrowed architecture-lock prompt (no style references)",
+  );
+
+  const retryUrl = await regenFn(narrowedPrompt);
+  const retryGrade = await gradeStructuralFidelity(sourceUrl, retryUrl, log);
+
+  if (retryGrade !== null) {
+    log.info(
+      {
+        hard_fail: retryGrade.hard_fail,
+        hard_fail_reasons: retryGrade.hard_fail_reasons,
+        scores: retryGrade.scores,
+        total: retryGrade.total,
+        detected_style: retryGrade.detected_style,
+        structural_drift: isGradeFailing(retryGrade),
+        attempt: 2,
+      },
+      isGradePassing(retryGrade)
+        ? "Retry structural grade passed"
+        : `Retry structural grade still failing (arch=${retryGrade.scores.architecture_camera}/30, total=${retryGrade.total}/100)`,
+    );
+
+    // Per Room_Rules.md §13: "After repeated failure, return a clear retry
+    // message instead of silently serving an unrelated room."
+    if (isGradeFailing(retryGrade)) {
+      throw new ProviderError(
+        "The AI redesign could not preserve your room's structure after two attempts. Please try again.",
+        `Repeated structural failure: attempt 1 arch=${grade.scores.architecture_camera}/30, ` +
+        `attempt 2 arch=${retryGrade.scores.architecture_camera}/30`,
+      );
+    }
+  } else {
+    // Grader unavailable on the retry — serve the retry result regardless.
+    // The narrowed prompt applies the correction even without grade confirmation.
+    log.info({ attempt: 2 }, "Retry structural grade unavailable — serving retry result");
+  }
+
+  return retryUrl;
 }

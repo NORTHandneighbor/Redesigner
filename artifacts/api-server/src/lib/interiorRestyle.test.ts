@@ -1,5 +1,6 @@
 /**
- * Unit tests for buildRestylePrompt — the FLUX Kontext prompt builder.
+ * Unit tests for buildRestylePrompt, structural-fidelity grading helpers,
+ * and buildNarrowedArchitecturePrompt.
  *
  * Verifies:
  *  - When catalog items are supplied, the prompt contains the catalog-only
@@ -8,12 +9,23 @@
  *    text is NOT used as the furnishing instruction.
  *  - When no catalog items are supplied, the generic style furnishings text IS
  *    used (so the test confirms the catalog path is distinct).
+ *  - isGradeFailing / isGradePassing honour the Room_Rules.md §11 thresholds.
+ *  - buildNarrowedArchitecturePrompt injects correction prefix and architecture
+ *    clause while preserving the furnishing intent.
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   buildRestylePrompt,
   describeCatalogItems,
+  isGradeFailing,
+  isGradePassing,
+  normaliseGrade,
+  buildNarrowedArchitecturePrompt,
+  runWithGradeCheck,
+  ProviderError,
   type CatalogPromptItem,
+  type StructuralGradeResult,
+  type PipelineLogger,
 } from "./interiorRestyle.js";
 
 // ---------------------------------------------------------------------------
@@ -129,5 +141,524 @@ describe("buildRestylePrompt — room dimensions", () => {
       makeCatalogItem("Side Chair"),
     ]);
     expect(prompt).not.toContain("The room measures");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Structural-fidelity grading helpers (Room_Rules.md §11–13)
+// ---------------------------------------------------------------------------
+
+/** Build a minimal StructuralGradeResult for testing. */
+function makeGrade(overrides: Partial<StructuralGradeResult> = {}): StructuralGradeResult {
+  return {
+    hard_fail: false,
+    hard_fail_reasons: [],
+    scores: {
+      architecture_camera: 28,
+      function_must_keep: 14,
+      style_legibility: 18,
+      style_separation: 9,
+      scale_layout: 9,
+      buildability: 4,
+      photorealism: 4,
+      brand_quality: 4,
+    },
+    total: 90,
+    detected_style: "warm-minimal",
+    regeneration_instruction: "",
+    ...overrides,
+  };
+}
+
+describe("isGradeFailing", () => {
+  it("returns false for a passing grade (arch>=27, no hard_fail)", () => {
+    expect(isGradeFailing(makeGrade())).toBe(false);
+  });
+
+  it("returns true when hard_fail is true", () => {
+    expect(isGradeFailing(makeGrade({ hard_fail: true }))).toBe(true);
+  });
+
+  it("returns true when architecture_camera score is below 27", () => {
+    const g = makeGrade();
+    g.scores.architecture_camera = 26;
+    expect(isGradeFailing(g)).toBe(true);
+  });
+
+  it("returns false when architecture_camera is exactly 27", () => {
+    const g = makeGrade();
+    g.scores.architecture_camera = 27;
+    expect(isGradeFailing(g)).toBe(false);
+  });
+
+  it("returns true when both hard_fail and low arch score are present", () => {
+    const g = makeGrade({ hard_fail: true });
+    g.scores.architecture_camera = 20;
+    expect(isGradeFailing(g)).toBe(true);
+  });
+});
+
+describe("isGradePassing", () => {
+  it("returns true for a fully passing grade", () => {
+    expect(isGradePassing(makeGrade())).toBe(true);
+  });
+
+  it("returns false when total is below 85", () => {
+    expect(isGradePassing(makeGrade({ total: 84 }))).toBe(false);
+  });
+
+  it("returns false when hard_fail is true even with high scores", () => {
+    expect(isGradePassing(makeGrade({ hard_fail: true, total: 92 }))).toBe(false);
+  });
+
+  it("returns false when architecture_camera is below 27", () => {
+    const g = makeGrade({ total: 90 });
+    g.scores.architecture_camera = 25;
+    expect(isGradePassing(g)).toBe(false);
+  });
+
+  it("returns true when total=85 and arch=27 exactly (boundary)", () => {
+    const g = makeGrade({ total: 85 });
+    g.scores.architecture_camera = 27;
+    expect(isGradePassing(g)).toBe(true);
+  });
+});
+
+describe("buildNarrowedArchitecturePrompt", () => {
+  const basePrompt =
+    "Edit this photograph of a living room. Preserve the exact camera position. " +
+    "Replace the furniture, soft furnishings, and decor with warm minimalist japandi pieces.";
+
+  it("includes the correction retry prefix", () => {
+    const result = buildNarrowedArchitecturePrompt(basePrompt, "");
+    expect(result).toMatch(/ARCHITECTURE CORRECTION RETRY/i);
+  });
+
+  it("embeds the grader's regeneration_instruction when provided", () => {
+    const result = buildNarrowedArchitecturePrompt(
+      basePrompt,
+      "Preserve the window on the left wall.",
+    );
+    expect(result).toContain("Preserve the window on the left wall.");
+  });
+
+  it("preserves the furnishing intent from the original prompt", () => {
+    const result = buildNarrowedArchitecturePrompt(basePrompt, "");
+    // The 'Replace...' segment from the original prompt should survive
+    expect(result).toMatch(/Replace the furniture/i);
+  });
+
+  it("adds a strict architecture-lock clause", () => {
+    const result = buildNarrowedArchitecturePrompt(basePrompt, "");
+    // Must include strong structural language (from loadRoomRulesGuidance fallback
+    // or Room_Rules.md) and the added explicit instruction
+    expect(result).toMatch(/window|wall|ceiling|camera/i);
+    expect(result).toMatch(/CRITICAL REQUIREMENT/i);
+  });
+
+  it("instructs the model not to use style reference images", () => {
+    const result = buildNarrowedArchitecturePrompt(basePrompt, "");
+    expect(result).toMatch(/no style references|Do not include style reference/i);
+  });
+
+  it("handles a prompt with 'Furnish' instead of 'Replace'", () => {
+    const furnishPrompt =
+      "Edit this photograph. Preserve the exact room. " +
+      "Furnish the room with these specific real products: Oak Sofa.";
+    const result = buildNarrowedArchitecturePrompt(furnishPrompt, "");
+    expect(result).toContain("Furnish the room with these specific real products: Oak Sofa.");
+  });
+
+  it("handles a prompt with no recognizable furnishing keyword gracefully", () => {
+    const minimalPrompt = "Apply a coastal style to this room.";
+    const result = buildNarrowedArchitecturePrompt(minimalPrompt, "");
+    // Falls back to the full original prompt
+    expect(result).toContain("Apply a coastal style to this room.");
+    expect(result).toMatch(/ARCHITECTURE CORRECTION RETRY/i);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// normaliseGrade — strict schema validation
+// ---------------------------------------------------------------------------
+
+/** A valid raw grader response with all required fields within bounds. */
+function makeRawGrade(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    hard_fail: false,
+    hard_fail_reasons: [],
+    scores: {
+      architecture_camera: 28,
+      function_must_keep: 14,
+      style_legibility: 18,
+      style_separation: 9,
+      scale_layout: 9,
+      buildability: 4,
+      photorealism: 4,
+      brand_quality: 4,
+    },
+    total: 90,
+    detected_style: "warm-minimal",
+    regeneration_instruction: "",
+    ...overrides,
+  };
+}
+
+describe("normaliseGrade — valid responses", () => {
+  it("returns a StructuralGradeResult for a fully valid raw object", () => {
+    const result = normaliseGrade(makeRawGrade());
+    expect(result).not.toBeNull();
+    expect(result!.scores.architecture_camera).toBe(28);
+    expect(result!.total).toBe(90);
+    expect(result!.detected_style).toBe("warm-minimal");
+  });
+
+  it("recomputes total from scores when model total is out of [0,100]", () => {
+    const result = normaliseGrade(makeRawGrade({ total: 999 }));
+    expect(result).not.toBeNull();
+    // sum of scores = 28+14+18+9+9+4+4+4 = 90
+    expect(result!.total).toBe(90);
+  });
+
+  it("recomputes total from scores when model total is negative", () => {
+    const result = normaliseGrade(makeRawGrade({ total: -1 }));
+    expect(result).not.toBeNull();
+    expect(result!.total).toBe(90);
+  });
+
+  it("accepts total=0 from the model when all scores are zero", () => {
+    const zeroScores = {
+      architecture_camera: 0, function_must_keep: 0, style_legibility: 0,
+      style_separation: 0, scale_layout: 0, buildability: 0, photorealism: 0, brand_quality: 0,
+    };
+    const result = normaliseGrade({ ...makeRawGrade(), scores: zeroScores, total: 0 });
+    expect(result).not.toBeNull();
+    expect(result!.total).toBe(0);
+  });
+
+  it("defaults hard_fail to false when not present", () => {
+    const raw = makeRawGrade();
+    delete raw.hard_fail;
+    const result = normaliseGrade(raw);
+    expect(result).not.toBeNull();
+    expect(result!.hard_fail).toBe(false);
+  });
+
+  it("defaults hard_fail_reasons to [] when not an array", () => {
+    const result = normaliseGrade(makeRawGrade({ hard_fail_reasons: "not an array" }));
+    expect(result).not.toBeNull();
+    expect(result!.hard_fail_reasons).toEqual([]);
+  });
+});
+
+describe("normaliseGrade — rejects invalid schemas", () => {
+  it("returns null for null input", () => {
+    expect(normaliseGrade(null)).toBeNull();
+  });
+
+  it("returns null for non-object input", () => {
+    expect(normaliseGrade("string")).toBeNull();
+    expect(normaliseGrade(42)).toBeNull();
+    expect(normaliseGrade([])).toBeNull();
+  });
+
+  it("returns null when scores field is missing entirely", () => {
+    const raw = makeRawGrade();
+    delete raw.scores;
+    expect(normaliseGrade(raw)).toBeNull();
+  });
+
+  it("returns null when scores is not an object", () => {
+    expect(normaliseGrade(makeRawGrade({ scores: "bad" }))).toBeNull();
+    expect(normaliseGrade(makeRawGrade({ scores: 42 }))).toBeNull();
+    expect(normaliseGrade(makeRawGrade({ scores: null }))).toBeNull();
+  });
+
+  it("returns null when a score field is missing", () => {
+    const raw = makeRawGrade();
+    delete (raw.scores as Record<string, unknown>).architecture_camera;
+    expect(normaliseGrade(raw)).toBeNull();
+  });
+
+  it("returns null when a score is non-finite (NaN)", () => {
+    const raw = makeRawGrade();
+    (raw.scores as Record<string, unknown>).architecture_camera = NaN;
+    expect(normaliseGrade(raw)).toBeNull();
+  });
+
+  it("returns null when a score is non-finite (Infinity)", () => {
+    const raw = makeRawGrade();
+    (raw.scores as Record<string, unknown>).function_must_keep = Infinity;
+    expect(normaliseGrade(raw)).toBeNull();
+  });
+
+  it("returns null when architecture_camera exceeds its max of 30", () => {
+    const raw = makeRawGrade();
+    (raw.scores as Record<string, unknown>).architecture_camera = 31;
+    expect(normaliseGrade(raw)).toBeNull();
+  });
+
+  it("returns null when style_legibility exceeds its max of 20", () => {
+    const raw = makeRawGrade();
+    (raw.scores as Record<string, unknown>).style_legibility = 21;
+    expect(normaliseGrade(raw)).toBeNull();
+  });
+
+  it("returns null when any score is negative", () => {
+    const raw = makeRawGrade();
+    (raw.scores as Record<string, unknown>).buildability = -1;
+    expect(normaliseGrade(raw)).toBeNull();
+  });
+
+  it("returns null when a score is a non-number type (string)", () => {
+    const raw = makeRawGrade();
+    (raw.scores as Record<string, unknown>).photorealism = "5";
+    expect(normaliseGrade(raw)).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// runWithGradeCheck — orchestration
+// ---------------------------------------------------------------------------
+
+/** A silent no-op logger for use in orchestration tests. */
+const silentLog: PipelineLogger = { info: () => {} };
+
+/** Build a passing StructuralGradeResult. */
+function passingGrade(): StructuralGradeResult {
+  return {
+    hard_fail: false,
+    hard_fail_reasons: [],
+    scores: {
+      architecture_camera: 28, function_must_keep: 14, style_legibility: 18,
+      style_separation: 9, scale_layout: 9, buildability: 4, photorealism: 4, brand_quality: 4,
+    },
+    total: 90,
+    detected_style: "warm-minimal",
+    regeneration_instruction: "",
+  };
+}
+
+/** Build a failing StructuralGradeResult (architecture drift). */
+function failingGrade(arch = 20, regen = "Preserve the window on the left wall."): StructuralGradeResult {
+  return {
+    hard_fail: true,
+    hard_fail_reasons: ["Window moved"],
+    scores: {
+      architecture_camera: arch, function_must_keep: 12, style_legibility: 16,
+      style_separation: 8, scale_layout: 8, buildability: 3, photorealism: 3, brand_quality: 3,
+    },
+    total: arch + 12 + 16 + 8 + 8 + 3 + 3 + 3,
+    detected_style: "coastal",
+    regeneration_instruction: regen,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// runWithGradeCheck — real function, mocked fetch
+// ---------------------------------------------------------------------------
+
+describe("runWithGradeCheck — real function, mocked fetch", () => {
+  const prompt = "Edit this room. Replace furniture with coastal style.";
+
+  beforeEach(() => {
+    // gradeStructuralFidelity returns null early when REPLICATE_API_TOKEN is absent
+    vi.stubEnv("REPLICATE_API_TOKEN", "test-token");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  /** Build a 200 OK grader Response whose output wraps a StructuralGradeResult. */
+  function graderOkResponse(grade: StructuralGradeResult): Response {
+    return new Response(
+      JSON.stringify({
+        id: "pred-test",
+        status: "succeeded",
+        output: [JSON.stringify(grade)],
+        urls: { get: "https://api.replicate.com/v1/predictions/pred-test" },
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
+  }
+
+  /** Build a grader Response that simulates an HTTP error (model unavailable). */
+  function graderErrorResponse(status = 503): Response {
+    return new Response(JSON.stringify({ error: "unavailable" }), { status });
+  }
+
+  /**
+   * Stub globalThis.fetch so successive calls consume the next response
+   * in the queue (fail-fast if the queue runs dry).
+   */
+  function stubFetchQueue(responses: Response[]) {
+    let idx = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(() => {
+        const resp = responses[idx++];
+        if (!resp) throw new Error(`Unexpected extra fetch call (#${idx})`);
+        return Promise.resolve(resp.clone());
+      }),
+    );
+  }
+
+  it("returns firstUrl without calling regenFn when grade passes", async () => {
+    stubFetchQueue([graderOkResponse(passingGrade())]);
+    const regenFn = vi.fn();
+    const result = await runWithGradeCheck(
+      "first-url", "source-url", prompt, silentLog, regenFn,
+    );
+    expect(result).toBe("first-url");
+    expect(regenFn).not.toHaveBeenCalled();
+  });
+
+  it("calls regenFn once and returns retryUrl when first grade fails and retry passes", async () => {
+    stubFetchQueue([graderOkResponse(failingGrade()), graderOkResponse(passingGrade())]);
+    const regenFn = vi.fn().mockResolvedValue("retry-url");
+    const result = await runWithGradeCheck(
+      "first-url", "source-url", prompt, silentLog, regenFn,
+    );
+    expect(regenFn).toHaveBeenCalledTimes(1);
+    expect(result).toBe("retry-url");
+  });
+
+  it("regenFn receives a narrowed prompt that embeds the regeneration_instruction", async () => {
+    const instruction = "Keep the bay window on the north wall.";
+    stubFetchQueue([graderOkResponse(failingGrade(20, instruction)), graderOkResponse(passingGrade())]);
+    const regenFn = vi.fn().mockResolvedValue("retry-url");
+    await runWithGradeCheck("first-url", "source-url", prompt, silentLog, regenFn);
+    expect(regenFn.mock.calls[0][0]).toContain(instruction);
+    expect(regenFn.mock.calls[0][0]).toMatch(/ARCHITECTURE CORRECTION RETRY/i);
+  });
+
+  it("throws ProviderError when retry also fails (repeated structural failure)", async () => {
+    stubFetchQueue([graderOkResponse(failingGrade(20)), graderOkResponse(failingGrade(18))]);
+    const regenFn = vi.fn().mockResolvedValue("retry-url");
+    await expect(
+      runWithGradeCheck("first-url", "source-url", prompt, silentLog, regenFn),
+    ).rejects.toThrow(ProviderError);
+  });
+
+  it("ProviderError.userMessage is user-friendly on repeated failure", async () => {
+    stubFetchQueue([graderOkResponse(failingGrade(20)), graderOkResponse(failingGrade(18))]);
+    const regenFn = vi.fn().mockResolvedValue("retry-url");
+    try {
+      await runWithGradeCheck("first-url", "source-url", prompt, silentLog, regenFn);
+      expect.fail("should have thrown");
+    } catch (err) {
+      expect(err).toBeInstanceOf(ProviderError);
+      expect((err as ProviderError).userMessage).toMatch(/structure|try again/i);
+    }
+  });
+
+  it("returns firstUrl when grader returns a non-OK HTTP response (model unavailable)", async () => {
+    stubFetchQueue([graderErrorResponse(503)]);
+    const regenFn = vi.fn();
+    const result = await runWithGradeCheck(
+      "first-url", "source-url", prompt, silentLog, regenFn,
+    );
+    expect(result).toBe("first-url");
+    expect(regenFn).not.toHaveBeenCalled();
+  });
+
+  it("returns firstUrl when grader output is not JSON (non-parseable text)", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          id: "pred",
+          status: "succeeded",
+          output: ["This is not JSON, just explanatory text."],
+          urls: {},
+        }),
+        { status: 200 },
+      ),
+    ));
+    const regenFn = vi.fn();
+    const result = await runWithGradeCheck(
+      "first-url", "source-url", prompt, silentLog, regenFn,
+    );
+    expect(result).toBe("first-url");
+    expect(regenFn).not.toHaveBeenCalled();
+  });
+
+  it("returns retryUrl when retry grader returns a non-OK response (serves retry anyway)", async () => {
+    stubFetchQueue([graderOkResponse(failingGrade(20)), graderErrorResponse(503)]);
+    const regenFn = vi.fn().mockResolvedValue("retry-url");
+    const result = await runWithGradeCheck(
+      "first-url", "source-url", prompt, silentLog, regenFn,
+    );
+    expect(result).toBe("retry-url");
+  });
+
+  it("attempt-2 log entry includes detected_style", async () => {
+    const logEntries: Array<{ obj: unknown; msg: string }> = [];
+    const capLog: PipelineLogger = { info: (obj, msg) => logEntries.push({ obj, msg }) };
+    stubFetchQueue([graderOkResponse(failingGrade()), graderOkResponse(passingGrade())]);
+    await runWithGradeCheck(
+      "first-url", "source-url", prompt, capLog,
+      vi.fn().mockResolvedValue("retry-url"),
+    );
+    const attempt2 = logEntries.find((e) => (e.obj as Record<string, unknown>).attempt === 2);
+    expect(attempt2).toBeDefined();
+    expect((attempt2!.obj as Record<string, unknown>).detected_style).toBeDefined();
+  });
+
+  it("attempt-2 log structural_drift=false when retry passes", async () => {
+    const logEntries: Array<{ obj: unknown; msg: string }> = [];
+    const capLog: PipelineLogger = { info: (obj, msg) => logEntries.push({ obj, msg }) };
+    stubFetchQueue([graderOkResponse(failingGrade()), graderOkResponse(passingGrade())]);
+    await runWithGradeCheck(
+      "first-url", "source-url", prompt, capLog,
+      vi.fn().mockResolvedValue("retry-url"),
+    );
+    const attempt2 = logEntries.find((e) => (e.obj as Record<string, unknown>).attempt === 2);
+    expect((attempt2!.obj as Record<string, unknown>).structural_drift).toBe(false);
+  });
+
+  it("attempt-2 log structural_drift=true when retry fails (logged before ProviderError is thrown)", async () => {
+    const logEntries: Array<{ obj: unknown; msg: string }> = [];
+    const capLog: PipelineLogger = { info: (obj, msg) => logEntries.push({ obj, msg }) };
+    stubFetchQueue([graderOkResponse(failingGrade(20)), graderOkResponse(failingGrade(18))]);
+    try {
+      await runWithGradeCheck(
+        "first-url", "source-url", prompt, capLog,
+        vi.fn().mockResolvedValue("retry-url"),
+      );
+    } catch { /* expected ProviderError */ }
+    const attempt2 = logEntries.find((e) => (e.obj as Record<string, unknown>).attempt === 2);
+    expect(attempt2).toBeDefined();
+    expect((attempt2!.obj as Record<string, unknown>).structural_drift).toBe(true);
+  });
+
+  it("grader request body sends both images as image_url content items (original first)", async () => {
+    const calls: Array<{ url: string; body: unknown }> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation((url: string, init: RequestInit) => {
+        calls.push({ url, body: JSON.parse(init.body as string) });
+        return Promise.resolve(graderOkResponse(passingGrade()));
+      }),
+    );
+    await runWithGradeCheck("generated-url", "original-url", prompt, silentLog, vi.fn());
+
+    const graderCall = calls.find((c) => c.url.includes("llama-4-scout"));
+    expect(graderCall).toBeDefined();
+
+    const body = graderCall!.body as {
+      input: { messages: Array<{ role: string; content: unknown }> };
+    };
+    const userMsg = body.input.messages.find((m) => m.role === "user");
+    expect(userMsg).toBeDefined();
+
+    const content = userMsg!.content as Array<{ type: string; image_url?: { url: string } }>;
+    const imageItems = content.filter((c) => c.type === "image_url");
+    expect(imageItems).toHaveLength(2);
+    // Image 1 = original (source URL) must be first in the content array
+    expect(imageItems[0].image_url?.url).toBe("original-url");
+    // Image 2 = generated output
+    expect(imageItems[1].image_url?.url).toBe("generated-url");
   });
 });
