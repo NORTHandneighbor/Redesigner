@@ -7,3 +7,4 @@
 - [Typecheck contract](stale-dist-declarations.md) — always build referenced composite packages (tsc -b) before typechecking a dependent package, or stale dist .d.ts cause phantom errors.
 - [Product catalog](product-catalog.md) — redesigns are catalog-ONLY by product decision: tiered matching, fail closed (409 empty / 503 unavailable), never invent furniture; mutations restricted to a 3-email allowlist.
 - [Room_Rules extraction](restyle-prompt-rules.md) — Room_Rules.md sections get renumbered; extract prompt guidance by named template sections, never by section number, and keep fallbacks.
+- [Nano Banana structure](nano-banana-structure.md) — multi-image calls with several product photos make it invent a new room; redesigns must chain single-reference edits (clear room, then one product per call).

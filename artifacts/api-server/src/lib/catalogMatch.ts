@@ -102,7 +102,7 @@ export async function matchCatalogItems(
         await Promise.all(
           keys.map(async (key) => {
             try {
-              return await objectStorageService.getSignedDownloadUrl(key);
+              return await objectStorageService.getSignedDownloadUrl(key, 3600);
             } catch {
               return null;
             }

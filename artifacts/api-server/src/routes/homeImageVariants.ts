@@ -6,7 +6,7 @@ import { ObjectStorageService } from "../lib/objectStorage.js";
 import { CreateHomeImageVariantBody, RenameHomeImageVariantBody, SetHomeImageVariantOrderBody } from "@workspace/api-zod";
 import {
   callInteriorDesign,
-  selectReferenceImages,
+  selectInsertionProducts,
   buildRestylePrompt,
   parseRoomDimensions,
   ROOM_LABELS,
@@ -56,7 +56,7 @@ async function buildMobileRestylePrompt(
   styleId?: string,
   roomType?: string,
   dimensions?: RoomDimensions,
-): Promise<{ prompt: string; referenceImageUrls: string[]; matchedItems: CatalogPromptItem[] }> {
+): Promise<{ prompt: string; resolvedStyleId: string; matchedItems: CatalogPromptItem[] }> {
   const resolvedStyleId = (styleId && STYLE_ADDITIONS[styleId] ? styleId : undefined)
     ?? styleIdFromLabel(styleLabel);
 
@@ -78,7 +78,7 @@ async function buildMobileRestylePrompt(
   }
   return {
     prompt: buildRestylePrompt(resolvedStyleId, roomType ?? "room", dimensions, matchedItems) + variation,
-    referenceImageUrls: selectReferenceImages(matchedItems),
+    resolvedStyleId,
     matchedItems,
   };
 }
@@ -169,7 +169,8 @@ router.post(
       }
 
       // Get a signed download URL so Replicate can fetch the source image
-      const sourceUrl = await objectStorageService.getSignedDownloadUrl(parent.storageKey);
+      // Long TTL: the sequential product-insertion chain can run for several minutes.
+      const sourceUrl = await objectStorageService.getSignedDownloadUrl(parent.storageKey, 3600);
 
       // Validate optional roomType against the known room list; reject typos
       // rather than silently generating against a generic "room".
@@ -179,10 +180,10 @@ router.post(
       }
 
       let prompt;
-      let referenceImageUrls: string[];
+      let resolvedStyleId: string;
       let matchedItems: CatalogPromptItem[];
       try {
-        ({ prompt, referenceImageUrls, matchedItems } = await buildMobileRestylePrompt(imageKey, styleLabel, styleId, roomType, parsedDims.dims));
+        ({ prompt, resolvedStyleId, matchedItems } = await buildMobileRestylePrompt(imageKey, styleLabel, styleId, roomType, parsedDims.dims));
       } catch (err) {
         if (err instanceof UnknownStyleError) {
           res.status(400).json({ error: err.message });
@@ -206,7 +207,7 @@ router.post(
 
       // Run the shared Kontext photo-edit pipeline. Walls, floors,
       // ceilings, and windows keep the original photo's pixels.
-      const imageBuffer = await callInteriorDesign(sourceUrl, prompt, req.log, referenceImageUrls);
+      const imageBuffer = await callInteriorDesign(sourceUrl, prompt, req.log, { products: matchedItems, styleId: resolvedStyleId, roomType });
       const contentType = "image/jpeg";
 
       // Upload to our object storage
@@ -225,7 +226,9 @@ router.post(
       // Record which catalog products furnished this image so Shop This Look
       // can link to the actual items. Best effort.
       try {
-        await recordGeneratedImageProducts(storageKey, matchedItems);
+        // Record only the products actually inserted on the photo-guided path.
+        const inserted = selectInsertionProducts(matchedItems);
+        await recordGeneratedImageProducts(storageKey, inserted.length > 0 ? inserted : matchedItems);
       } catch (err) {
         req.log.warn({ err, storageKey }, "Could not record generated-image products");
       }

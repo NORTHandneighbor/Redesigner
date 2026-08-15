@@ -235,7 +235,7 @@ async function callFluxKontext(imageUrl: string, prompt: string): Promise<string
 
     const body = await createRes.text();
     if (attempt === maxAttempts) {
-      throw new Error(`FLUX Kontext create failed (429) after ${maxAttempts} attempts: ${body}`);
+      throw new ProviderError("The AI image service is busy right now. Please try again in a minute.", `FLUX Kontext create failed (429) after ${maxAttempts} attempts: ${body}`);
     }
     await new Promise((r) => setTimeout(r, rateLimitWaitMs(body)));
   }
@@ -269,21 +269,12 @@ async function callFluxKontext(imageUrl: string, prompt: string): Promise<string
 }
 
 /**
- * Pick reference photos fairly across products: every product contributes its
- * primary photo first (round 1), then extra angles round-robin, so one
- * photo-heavy product cannot starve the others of visual reference.
+ * Pick the products that get a photo-guided insertion pass, in catalog-match
+ * order, keeping only products that actually have a photo. Capped because
+ * each product costs one model call.
  */
-export function selectReferenceImages(items: CatalogPromptItem[], cap = 9): string[] {
-  const queues = items.map((i) => [...(i.imageUrls ?? [])]);
-  const picked: string[] = [];
-  while (picked.length < cap && queues.some((q) => q.length > 0)) {
-    for (const q of queues) {
-      if (picked.length >= cap) break;
-      const url = q.shift();
-      if (url) picked.push(url);
-    }
-  }
-  return picked;
+export function selectInsertionProducts(items: CatalogPromptItem[], cap = 6): CatalogPromptItem[] {
+  return items.filter((i) => (i.imageUrls ?? []).length > 0).slice(0, cap);
 }
 
 /**
@@ -324,7 +315,7 @@ async function callNanoBanana(imageUrls: string[], prompt: string): Promise<stri
 
     const body = await createRes.text();
     if (attempt === maxAttempts) {
-      throw new Error(`Nano Banana create failed (429) after ${maxAttempts} attempts: ${body}`);
+      throw new ProviderError("The AI image service is busy right now. Please try again in a minute.", `Nano Banana create failed (429) after ${maxAttempts} attempts: ${body}`);
     }
     await new Promise((r) => setTimeout(r, rateLimitWaitMs(body)));
   }
@@ -660,38 +651,80 @@ export function buildRestylePrompt(
   );
 }
 
+/** The instruction every sequential edit ends with — keeps the room fixed. */
+const KEEP_EVERYTHING_ELSE =
+  "Keep absolutely everything else in the first image unchanged: walls, windows, window treatments, doors, " +
+  "artwork, flooring, ceiling, trim, built-ins, other furniture, plants, camera position, perspective, and crop. " +
+  "Same room, same viewpoint. The result must look like a sharp, unedited real-camera photograph.";
+
 /**
- * Run the restyle pipeline: a single FLUX Kontext Pro instruction-based
- * photo edit (no mask, no compositing) so the result is one cohesive render
- * that keeps the room's structure very
- * close to the original while the whole image shares consistent lighting.
+ * Run the restyle pipeline.
+ *
+ * With catalog products (photo-guided path), the redesign runs as a CHAIN of
+ * small Nano Banana edits instead of one big multi-image call:
+ *   1. empty the room of movable furnishings (architecture untouched), then
+ *   2. insert each product one call at a time (current room + ONE product
+ *      photo per call).
+ * Tested empirically (Aug 2026): giving Nano Banana the room plus several
+ * white-background product photos at once makes it discard the room and
+ * invent a showroom around the products — regardless of prompt wording or
+ * ordering. With at most one product photo per call, the room photograph
+ * always dominates and the architecture survives every step.
+ *
+ * Without products, a single FLUX Kontext Pro instruction edit is used.
  */
 export async function callInteriorDesign(
   sourceUrl: string,
   prompt: string,
   log: PipelineLogger,
-  referenceImageUrls: string[] = [],
+  options: { products?: CatalogPromptItem[]; styleId?: string; roomType?: string } = {},
 ): Promise<Buffer> {
+  const products = selectInsertionProducts(options.products ?? []);
+  // One transient model failure must not discard the whole (paid) chain —
+  // retry each pass once before giving up.
+  const editWithRetry = async (images: string[], editPrompt: string): Promise<string> => {
+    try {
+      return await callNanoBanana(images, editPrompt);
+    } catch (err) {
+      log.info({ err }, "Nano Banana pass failed — retrying once");
+      return callNanoBanana(images, editPrompt);
+    }
+  };
   let editedUrl: string;
-  if (referenceImageUrls.length > 0) {
-    // Product reference photos available — use the multi-image editor so the
-    // model can see the actual catalog pieces (Nano Banana caps at 10 inputs;
-    // slot 1 is the room photo).
-    const refs = referenceImageUrls.slice(0, 9);
-    log.info({ referenceCount: refs.length }, "Running Nano Banana multi-image photo edit with catalog product references");
-    editedUrl = await callNanoBanana(
-      [sourceUrl, ...refs],
-      `${prompt} The first input image is the room photograph to edit; every other input image is a product photo of a specific catalog item (some show different angles of the same piece). ` +
-      `Place those exact products into the room by copying each one's design, silhouette, proportions, color, material, fabric texture, and finish directly from its product photo — ` +
-      `the only permitted changes are viewing angle, perspective, scale, placement, and lighting so each piece sits naturally in the room. ` +
-      `Do not redesign, restyle, recolor, or reinterpret any product; a person comparing the result to the product photos must recognize every piece as identical. ` +
-      `STRUCTURAL LOCK — this overrides everything else: the first image is the authoritative source for the room's structure. ` +
-      `Keep its walls, wall positions, windows, window sizes and placement, doors, doorways, flooring material and pattern, ceiling, trim, moldings, fireplaces, built-ins, ` +
-      `radiators, vents, camera position, perspective, and crop pixel-faithful to the original photograph. ` +
-      `Never borrow architecture, windows, flooring, or room shape from the product photos — they describe products only. ` +
-      `Only furniture, soft furnishings, decor, and lighting fixtures that are not built-in may change. ` +
-      `The result must read as the same room, from the same spot, after only the furnishings were swapped.`,
+  if (products.length > 0) {
+    const style = options.styleId ? STYLE_ADDITIONS[options.styleId] : undefined;
+    const styleName = style?.name ?? options.styleId?.replace(/-/g, " ") ?? "the chosen";
+    const room = options.roomType ? (ROOM_LABELS[options.roomType] ?? options.roomType.replace(/-/g, " ")) : "room";
+    const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
+
+    log.info({ productCount: products.length }, "Running sequential Nano Banana redesign: clear room, then insert catalog products one at a time");
+
+    // Pass 1 — empty the room so leftover furnishings never mix with the
+    // catalog pieces (redesigns are catalog-only by product decision).
+    editedUrl = await editWithRetry(
+      [sourceUrl],
+      `Edit this photograph of a ${room}: remove all movable furniture, area rugs, floor and table lamps, wall art, ` +
+        `plants, and decorative objects, leaving the room empty. ` +
+        KEEP_EVERYTHING_ELSE,
     );
+
+    // Passes 2..N — insert each product with its own photo as the only
+    // reference image so the room photo stays authoritative.
+    for (const item of products) {
+      const photo = (item.imageUrls ?? [])[0];
+      if (!photo) continue;
+      log.info({ product: item.name }, "Inserting catalog product");
+      editedUrl = await editWithRetry(
+        [editedUrl, photo],
+        `Edit the first image: add the exact ${item.category} shown in the second image — "${clip(item.name, 60)}"` +
+          `${describeItemSize(item)} — copying its design, shape, color, material, fabric, and finish precisely from ` +
+          `the product photo. Adjust only its viewing angle, scale, placement, and lighting so it sits naturally in ` +
+          `the room, arranged as a designer would for a ${styleName} ${room}. Do not redesign, recolor, or ` +
+          `reinterpret the product, and do not copy anything else from the product photo — no backgrounds, walls, ` +
+          `windows, or flooring. ` +
+          KEEP_EVERYTHING_ELSE,
+      );
+    }
   } else {
     log.info({}, "Running FLUX Kontext Pro photo edit");
     editedUrl = await callFluxKontext(sourceUrl, prompt);

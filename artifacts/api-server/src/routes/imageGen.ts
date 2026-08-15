@@ -10,7 +10,7 @@ import {
   pollReplicate,
   pollReplicateOutput,
   callInteriorDesign,
-  selectReferenceImages,
+  selectInsertionProducts,
   buildRestylePrompt,
   parseRoomDimensions,
   STYLE_ADDITIONS,
@@ -254,12 +254,17 @@ router.post(
     req.log.info({ count: matchedItems.length }, "Including catalog products in restyle prompt");
 
     try {
-      const sourceUrl = await objectStorageService.getSignedDownloadUrl(storageKey);
+      // Long TTL: the sequential product-insertion chain can run for several
+      // minutes and Replicate fetches this URL on every pass.
+      const sourceUrl = await objectStorageService.getSignedDownloadUrl(storageKey, 3600);
 
       req.log.info({ styleId, storageKey }, "Starting Kontext-based interior-design restyle");
 
-      const referenceImageUrls = selectReferenceImages(matchedItems);
-      const imageBuffer = await callInteriorDesign(sourceUrl, prompt, req.log, referenceImageUrls);
+      const imageBuffer = await callInteriorDesign(sourceUrl, prompt, req.log, {
+        products: matchedItems,
+        styleId,
+        roomType,
+      });
       const contentType = "image/jpeg";
 
       const outputStorageKey = await objectStorageService.uploadBuffer(imageBuffer, contentType);
@@ -269,7 +274,11 @@ router.post(
       // can link to the actual items. Best effort — a failed insert only
       // degrades the shop list, not the redesign itself.
       try {
-        await recordGeneratedImageProducts(outputStorageKey, matchedItems);
+        // On the photo-guided path only the photo-bearing products were
+        // inserted; record exactly those so Shop This Look never lists a
+        // product that is not in the image.
+        const inserted = selectInsertionProducts(matchedItems);
+        await recordGeneratedImageProducts(outputStorageKey, inserted.length > 0 ? inserted : matchedItems);
       } catch (err) {
         req.log.warn({ err, outputStorageKey }, "Could not record generated-image products");
       }
