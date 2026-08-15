@@ -29,7 +29,7 @@ import { matchCatalogItems, CatalogUnavailableError } from "./catalogMatch.js";
 // ---------------------------------------------------------------------------
 
 function makeRow(overrides: {
-  designDirection?: string;
+  designDirections?: string[];
   roomTypes?: string[];
   styles?: string[];
   name?: string;
@@ -38,7 +38,8 @@ function makeRow(overrides: {
     id: "1",
     name: overrides.name ?? "Test Item",
     category: "sofa",
-    designDirection: overrides.designDirection ?? "warm-collected",
+    designDirections: JSON.stringify(overrides.designDirections ?? ["warm-collected"]),
+    extraImageKeys: "[]",
     roomTypes: JSON.stringify(overrides.roomTypes ?? []),
     styles: JSON.stringify(overrides.styles ?? []),
     widthIn: 80,
@@ -81,13 +82,13 @@ describe("matchCatalogItems", () => {
     // so fitsStyle returns false at tier 1 — it must be excluded.
     const rightStyle = makeRow({
       name: "Right",
-      designDirection: "warm-collected",
+      designDirections: ["warm-collected"],
       roomTypes: ["living-room"],
       styles: ["warm-minimal"],
     });
     const wrongStyle = makeRow({
       name: "WrongStyle",
-      designDirection: "warm-collected",
+      designDirections: ["warm-collected"],
       roomTypes: ["living-room"],
       styles: ["coastal"], // explicit mismatch
     });
@@ -105,7 +106,7 @@ describe("matchCatalogItems", () => {
     // no style filter) should include it.
     const mismatchStyle = makeRow({
       name: "DirRoom",
-      designDirection: "warm-collected",
+      designDirections: ["warm-collected"],
       roomTypes: ["living-room"],
       styles: ["coastal"], // wrong style — only reachable via tier 2
     });
@@ -118,7 +119,7 @@ describe("matchCatalogItems", () => {
   it("tier 3: falls back to direction only when no room match", async () => {
     const dirItem = makeRow({
       name: "AnyRoom",
-      designDirection: "warm-collected",
+      designDirections: ["warm-collected"],
       roomTypes: ["bedroom"], // doesn't include living-room
       styles: [],
     });
@@ -132,7 +133,7 @@ describe("matchCatalogItems", () => {
   it("tier 4: falls back to room match when no direction match", async () => {
     const roomItem = makeRow({
       name: "RoomItem",
-      designDirection: "light-timeless", // different direction
+      designDirections: ["light-timeless"], // different direction
       roomTypes: ["living-room"],
       styles: [],
     });
@@ -146,7 +147,7 @@ describe("matchCatalogItems", () => {
   it("tier 5: returns all items when nothing else matches", async () => {
     const anyItem = makeRow({
       name: "Fallback",
-      designDirection: "moody-cozy",
+      designDirections: ["moody-cozy"],
       roomTypes: ["bathroom"],
       styles: [],
     });

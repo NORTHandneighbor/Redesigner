@@ -609,7 +609,9 @@ export function describeCatalogItems(items: CatalogPromptItem[]): string {
   return (
     `Furnish the room with these specific real products, each rendered accurately at its ` +
     `true dimensions and correct scale relative to the room: ${lines}. ` +
-    `Depict each product faithfully; do not substitute look-alikes. `
+    `Reproduce each product exactly as it appears in its product photo — same design, color, material, ` +
+    `and finish — adjusted only to match the room's camera angle, perspective, and lighting. ` +
+    `Do not substitute look-alikes or variations. `
   );
 }
 
@@ -672,7 +674,10 @@ export async function callInteriorDesign(
     log.info({ referenceCount: refs.length }, "Running Nano Banana multi-image photo edit with catalog product references");
     editedUrl = await callNanoBanana(
       [sourceUrl, ...refs],
-      `${prompt} The first input image is the room photograph to edit; every other input image is a reference photo of a specific catalog product (some show different angles of the same piece) — render those exact products faithfully.`,
+      `${prompt} The first input image is the room photograph to edit; every other input image is a product photo of a specific catalog item (some show different angles of the same piece). ` +
+      `Place those exact products into the room by copying each one's design, silhouette, proportions, color, material, fabric texture, and finish directly from its product photo — ` +
+      `the only permitted changes are viewing angle, perspective, scale, placement, and lighting so each piece sits naturally in the room. ` +
+      `Do not redesign, restyle, recolor, or reinterpret any product; a person comparing the result to the product photos must recognize every piece as identical.`,
     );
   } else {
     log.info({}, "Running FLUX Kontext Pro photo edit");
