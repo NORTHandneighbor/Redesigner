@@ -50,6 +50,13 @@
       "when": 1786303110798,
       "tag": "0006_lush_longshot",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1786812859300,
+      "tag": "0007_catalog_styles",
+      "breakpoints": true
     }
   ]
 }
