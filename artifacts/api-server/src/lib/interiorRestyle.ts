@@ -649,7 +649,10 @@ export function buildRestylePrompt(
     `Style notes: this must look like a clear, sharp, unedited photograph taken with a real camera — ` +
     `photorealistic materials, correct scale, believable natural shadows, crisp focus, high resolution, ` +
     `real-world lived-in warmth, not a catalog showroom and not a digital rendering. ` +
-    rules.avoidList
+    rules.avoidList +
+    ` Final rule, highest priority: the room's structure is locked — identical walls, windows, doors, ` +
+    `flooring, ceiling, trim, built-ins, camera angle, and proportions as the original photo. ` +
+    `If any instruction seems to conflict with preserving the structure, preserve the structure.`
   );
 }
 
@@ -677,7 +680,13 @@ export async function callInteriorDesign(
       `${prompt} The first input image is the room photograph to edit; every other input image is a product photo of a specific catalog item (some show different angles of the same piece). ` +
       `Place those exact products into the room by copying each one's design, silhouette, proportions, color, material, fabric texture, and finish directly from its product photo — ` +
       `the only permitted changes are viewing angle, perspective, scale, placement, and lighting so each piece sits naturally in the room. ` +
-      `Do not redesign, restyle, recolor, or reinterpret any product; a person comparing the result to the product photos must recognize every piece as identical.`,
+      `Do not redesign, restyle, recolor, or reinterpret any product; a person comparing the result to the product photos must recognize every piece as identical. ` +
+      `STRUCTURAL LOCK — this overrides everything else: the first image is the authoritative source for the room's structure. ` +
+      `Keep its walls, wall positions, windows, window sizes and placement, doors, doorways, flooring material and pattern, ceiling, trim, moldings, fireplaces, built-ins, ` +
+      `radiators, vents, camera position, perspective, and crop pixel-faithful to the original photograph. ` +
+      `Never borrow architecture, windows, flooring, or room shape from the product photos — they describe products only. ` +
+      `Only furniture, soft furnishings, decor, and lighting fixtures that are not built-in may change. ` +
+      `The result must read as the same room, from the same spot, after only the furnishings were swapped.`,
     );
   } else {
     log.info({}, "Running FLUX Kontext Pro photo edit");
