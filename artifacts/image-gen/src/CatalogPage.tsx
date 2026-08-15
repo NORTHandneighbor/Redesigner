@@ -233,6 +233,9 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
     );
   };
 
+  // Filter state — null means "show all"
+  const [filterStyle, setFilterStyle] = useState<string | null>(null);
+
   const inputCls =
     'w-full bg-background border border-border rounded-md px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-primary';
   const labelCls = 'block text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5';
@@ -480,8 +483,39 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
           </form>
         )}
 
+        {/* Style filter bar */}
+        {!isLoading && items && items.length > 0 && (
+          <div className="mt-8 flex flex-wrap gap-2">
+            <button
+              onClick={() => setFilterStyle(null)}
+              className={cn(
+                'border rounded-full px-3 py-1 text-[11px] font-semibold transition-all',
+                filterStyle === null
+                  ? 'border-primary bg-primary/10 text-foreground'
+                  : 'border-border text-muted-foreground hover:border-foreground/30',
+              )}
+            >
+              All styles
+            </button>
+            {STYLE_OPTIONS.map((s) => (
+              <button
+                key={s.id}
+                onClick={() => setFilterStyle((prev) => (prev === s.id ? null : s.id))}
+                className={cn(
+                  'border rounded-full px-3 py-1 text-[11px] font-semibold transition-all',
+                  filterStyle === s.id
+                    ? 'border-primary bg-primary/10 text-foreground'
+                    : 'border-border text-muted-foreground hover:border-foreground/30',
+                )}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* List */}
-        <div className="mt-8">
+        <div className="mt-4">
           {isLoading ? (
             <div className="flex items-center justify-center py-20 text-muted-foreground">
               <Loader2 className="w-6 h-6 animate-spin" />
@@ -490,9 +524,19 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
             <div className="text-center py-20 text-muted-foreground text-sm">
               No products yet. Add your first item to start furnishing redesigns with real products.
             </div>
-          ) : (
+          ) : (() => {
+            const filtered = filterStyle
+              ? items.filter((item) =>
+                  !item.styles || item.styles.length === 0 || item.styles.includes(filterStyle as any),
+                )
+              : items;
+            return filtered.length === 0 ? (
+              <div className="text-center py-20 text-muted-foreground text-sm">
+                No products tagged with this style yet.
+              </div>
+            ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {items.map((item) => (
+              {filtered.map((item) => (
                 <div key={item.id} className="border border-border rounded-lg bg-card overflow-hidden group">
                   <div className="aspect-[4/3] bg-secondary/50 relative">
                     {item.imageUrl ? (
@@ -550,7 +594,8 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                 </div>
               ))}
             </div>
-          )}
+            );
+          })()}
         </div>
       </div>
     </div>
