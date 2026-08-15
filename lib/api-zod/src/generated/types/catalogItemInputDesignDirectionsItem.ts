@@ -6,13 +6,10 @@
  * OpenAPI spec version: 0.1.0
  */
 
-/**
- * Brand design direction this item belongs to
- */
-export type CatalogItemInputDesignDirection = typeof CatalogItemInputDesignDirection[keyof typeof CatalogItemInputDesignDirection];
+export type CatalogItemInputDesignDirectionsItem = typeof CatalogItemInputDesignDirectionsItem[keyof typeof CatalogItemInputDesignDirectionsItem];
 
 
-export const CatalogItemInputDesignDirection = {
+export const CatalogItemInputDesignDirectionsItem = {
   'light-timeless': 'light-timeless',
   'warm-collected': 'warm-collected',
   'moody-cozy': 'moody-cozy',

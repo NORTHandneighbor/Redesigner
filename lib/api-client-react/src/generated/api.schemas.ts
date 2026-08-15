@@ -222,13 +222,10 @@ export interface ShopTheLookResult {
   items: ShopTheLookItem[];
 }
 
-/**
- * Brand design direction this item belongs to
- */
-export type CatalogItemInputDesignDirection = typeof CatalogItemInputDesignDirection[keyof typeof CatalogItemInputDesignDirection];
+export type CatalogItemInputDesignDirectionsItem = typeof CatalogItemInputDesignDirectionsItem[keyof typeof CatalogItemInputDesignDirectionsItem];
 
 
-export const CatalogItemInputDesignDirection = {
+export const CatalogItemInputDesignDirectionsItem = {
   'light-timeless': 'light-timeless',
   'warm-collected': 'warm-collected',
   'moody-cozy': 'moody-cozy',
@@ -255,11 +252,14 @@ export interface CatalogItemInput {
   imageStorageKey?: string | null;
   /** Item category (sofa, rug, lamp, art, ...) */
   category: string;
-  /** Brand design direction this item belongs to */
-  designDirection: CatalogItemInputDesignDirection;
+  /**
+     * Brand design directions this item belongs to (one or more)
+     * @minItems 1
+     */
+  designDirections: CatalogItemInputDesignDirectionsItem[];
   /** Room type ids this item suits; empty = any room */
   roomTypes?: string[];
-  /** App style ids this item aligns with (must belong to the item's design direction); empty = any style within the direction */
+  /** App style ids this item aligns with (each must belong to one of the item's design directions); empty = any style within its directions */
   styles?: CatalogItemInputStylesItem[];
   /** Width in inches */
   widthIn?: number | null;

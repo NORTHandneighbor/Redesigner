@@ -82,7 +82,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
   const [name, setName] = useState('');
   const [shopUrl, setShopUrl] = useState('');
   const [category, setCategory] = useState<string>('sofa');
-  const [direction, setDirection] = useState<string>('warm-collected');
+  const [directions, setDirections] = useState<string[]>(['warm-collected']);
   const [roomTypes, setRoomTypes] = useState<string[]>([]);
   const [styles, setStyles] = useState<string[]>([]);
   const [price, setPrice] = useState('');
@@ -95,7 +95,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
   const [isUploadingImage, setIsUploadingImage] = useState(false);
 
   const resetForm = () => {
-    setName(''); setShopUrl(''); setCategory('sofa'); setDirection('warm-collected');
+    setName(''); setShopUrl(''); setCategory('sofa'); setDirections(['warm-collected']);
     setRoomTypes([]); setStyles([]); setPrice(''); setWidthIn(''); setDepthIn(''); setHeightIn('');
     setNotes(''); setImageStorageKey(null); setImagePreview(null); setEditingId(null);
   };
@@ -145,7 +145,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
     setName(item.name);
     setShopUrl(item.shopUrl);
     setCategory(item.category);
-    setDirection(item.designDirection);
+    setDirections(item.designDirections?.length ? item.designDirections : ['warm-collected']);
     setRoomTypes(item.roomTypes ?? []);
     setStyles(item.styles ?? []);
     setPrice(item.price != null ? String(item.price) : '');
@@ -187,7 +187,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
       name: name.trim(),
       shopUrl,
       category,
-      designDirection: direction as 'light-timeless' | 'warm-collected' | 'moody-cozy',
+      designDirections: directions as ('light-timeless' | 'warm-collected' | 'moody-cozy')[],
       roomTypes,
       styles: styles as ('classic' | 'coastal' | 'modern' | 'transitional' | 'warm-minimal' | 'organic')[],
       imageStorageKey: imageStorageKey ?? undefined,
@@ -342,13 +342,20 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                       key={d.id}
                       type="button"
                       onClick={() => {
-                        setDirection(d.id);
+                        const active = directions.includes(d.id);
+                        // Keep at least one direction selected.
+                        const next = active ? directions.filter((x) => x !== d.id) : [...directions, d.id];
+                        if (next.length === 0) return;
+                        setDirections(next);
                         // Styles belong to a direction — drop any that no longer align.
-                        setStyles((prev) => prev.filter((s) => STYLE_OPTIONS.find((o) => o.id === s)?.direction === d.id));
+                        setStyles((prev) => prev.filter((s) => {
+                          const dir = STYLE_OPTIONS.find((o) => o.id === s)?.direction;
+                          return dir !== undefined && next.includes(dir);
+                        }));
                       }}
                       className={cn(
                         'flex-1 border rounded-md px-2 py-2 text-[11px] font-semibold transition-all',
-                        direction === d.id ? 'border-primary ring-1 ring-primary' : 'border-border hover:border-foreground/30',
+                        directions.includes(d.id) ? 'border-primary ring-1 ring-primary' : 'border-border hover:border-foreground/30',
                       )}
                     >
                       <span className={cn('inline-block w-2.5 h-2.5 rounded-full mr-1.5 align-middle', d.swatch)} />
@@ -360,9 +367,9 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
             </div>
 
             <div>
-              <label className={labelCls}>Styles (leave empty for any style in this direction)</label>
+              <label className={labelCls}>Styles (leave empty for any style in the selected directions)</label>
               <div className="flex flex-wrap gap-2">
-                {STYLE_OPTIONS.filter((s) => s.direction === direction).map((s) => {
+                {STYLE_OPTIONS.filter((s) => directions.includes(s.direction)).map((s) => {
                   const active = styles.includes(s.id);
                   return (
                     <button
@@ -518,7 +525,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                       {item.price != null && <span className="text-sm text-muted-foreground shrink-0">${item.price.toLocaleString()}</span>}
                     </div>
                     <div className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">
-                      {item.category} · {directionLabel(item.designDirection)}
+                      {item.category} · {(item.designDirections ?? []).map((d) => directionLabel(d)).join(', ')}
                     </div>
                     {formatDims(item) && <div className="text-xs text-muted-foreground">{formatDims(item)}</div>}
                     {item.roomTypes && item.roomTypes.length > 0 && (

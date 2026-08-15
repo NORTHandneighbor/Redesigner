@@ -54,6 +54,16 @@ async function resolveImageUrl(row: CatalogRow): Promise<string | null> {
   return row.externalImageUrl ?? null;
 }
 
+/** Parse a JSON text column into a string array; malformed/legacy values become []. */
+function parseStringArray(raw: string | null | undefined): string[] {
+  try {
+    const v = JSON.parse(raw || "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
 async function toApi(row: CatalogRow) {
   return {
     id: row.id,
@@ -62,9 +72,9 @@ async function toApi(row: CatalogRow) {
     imageStorageKey: row.imageStorageKey,
     imageUrl: await resolveImageUrl(row),
     category: row.category,
-    designDirection: row.designDirection,
-    roomTypes: JSON.parse(row.roomTypes || "[]") as string[],
-    styles: JSON.parse(row.styles || "[]") as string[],
+    designDirections: parseStringArray(row.designDirections),
+    roomTypes: parseStringArray(row.roomTypes),
+    styles: parseStringArray(row.styles),
     price: row.price,
     widthIn: row.widthIn,
     depthIn: row.depthIn,
@@ -85,9 +95,14 @@ function parseBody(body: unknown): { ok: true; values: Record<string, unknown> }
   if (!b.category || typeof b.category !== "string") {
     return { ok: false, error: "category is required" };
   }
-  if (typeof b.designDirection !== "string" || !DESIGN_DIRECTIONS.includes(b.designDirection as never)) {
-    return { ok: false, error: `designDirection must be one of: ${DESIGN_DIRECTIONS.join(", ")}` };
+  if (
+    !Array.isArray(b.designDirections) ||
+    b.designDirections.length === 0 ||
+    b.designDirections.some((d) => typeof d !== "string" || !DESIGN_DIRECTIONS.includes(d as never))
+  ) {
+    return { ok: false, error: `designDirections must be a non-empty array of: ${DESIGN_DIRECTIONS.join(", ")}` };
   }
+  const designDirections = [...new Set(b.designDirections as string[])];
   let roomTypes: string[] = [];
   if (b.roomTypes !== undefined) {
     if (!Array.isArray(b.roomTypes) || b.roomTypes.some((r) => typeof r !== "string")) {
@@ -105,9 +120,9 @@ function parseBody(body: unknown): { ok: true; values: Record<string, unknown> }
     if (unknown.length > 0) {
       return { ok: false, error: `Unknown styles: ${unknown.join(", ")}. Valid styles: ${Object.keys(STYLE_DESIGN_DIRECTIONS).join(", ")}` };
     }
-    const misaligned = styles.filter((s) => STYLE_DESIGN_DIRECTIONS[s] !== b.designDirection);
+    const misaligned = styles.filter((s) => !designDirections.includes(STYLE_DESIGN_DIRECTIONS[s]));
     if (misaligned.length > 0) {
-      return { ok: false, error: `Styles must belong to the selected design direction (${b.designDirection}); these don't: ${misaligned.join(", ")}` };
+      return { ok: false, error: `Styles must belong to one of the selected design directions (${designDirections.join(", ")}); these don't: ${misaligned.join(", ")}` };
     }
   }
   const numbers: Record<string, number | null> = {};
@@ -128,7 +143,7 @@ function parseBody(body: unknown): { ok: true; values: Record<string, unknown> }
       name: (b.name as string).trim(),
       shopUrl: b.shopUrl,
       category: b.category,
-      designDirection: b.designDirection,
+      designDirections: JSON.stringify(designDirections),
       roomTypes: JSON.stringify(roomTypes),
       styles: JSON.stringify(styles),
       imageStorageKey: (b.imageStorageKey as string | null | undefined) ?? null,

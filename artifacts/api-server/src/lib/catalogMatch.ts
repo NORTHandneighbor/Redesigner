@@ -36,7 +36,8 @@ export async function matchCatalogItems(
 
   const fitsRoom = (r: (typeof rows)[number]) => {
     try {
-      const rooms = JSON.parse(r.roomTypes || "[]") as string[];
+      const rooms = JSON.parse(r.roomTypes || "[]");
+      if (!Array.isArray(rooms)) return true;
       return rooms.length === 0 || rooms.includes(roomType);
     } catch {
       return true;
@@ -48,7 +49,8 @@ export async function matchCatalogItems(
   const fitsStyle = (r: (typeof rows)[number]) => {
     if (!styleId) return true;
     try {
-      const styles = JSON.parse(r.styles || "[]") as string[];
+      const styles = JSON.parse(r.styles || "[]");
+      if (!Array.isArray(styles)) return true;
       return styles.length === 0 || styles.includes(styleId);
     } catch {
       return true;
@@ -58,12 +60,21 @@ export async function matchCatalogItems(
   // Redesigns furnish exclusively from the catalog, so widen the match in
   // tiers rather than returning nothing: style+direction+room first, then
   // drop the style tag, then the room, then the direction.
-  let matched = rows.filter((r) => r.designDirection === designDirection && fitsRoom(r) && fitsStyle(r));
+  const fitsDirection = (r: (typeof rows)[number]) => {
+    try {
+      const dirs = JSON.parse(r.designDirections || "[]");
+      return Array.isArray(dirs) && dirs.includes(designDirection);
+    } catch {
+      return false;
+    }
+  };
+
+  let matched = rows.filter((r) => fitsDirection(r) && fitsRoom(r) && fitsStyle(r));
   if (matched.length === 0) {
-    matched = rows.filter((r) => r.designDirection === designDirection && fitsRoom(r));
+    matched = rows.filter((r) => fitsDirection(r) && fitsRoom(r));
   }
   if (matched.length === 0) {
-    matched = rows.filter((r) => r.designDirection === designDirection);
+    matched = rows.filter((r) => fitsDirection(r));
   }
   if (matched.length === 0) {
     matched = rows.filter(fitsRoom);

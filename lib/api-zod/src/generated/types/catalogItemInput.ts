@@ -5,7 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { CatalogItemInputDesignDirection } from './catalogItemInputDesignDirection';
+import type { CatalogItemInputDesignDirectionsItem } from './catalogItemInputDesignDirectionsItem';
 import type { CatalogItemInputStylesItem } from './catalogItemInputStylesItem';
 
 export interface CatalogItemInput {
@@ -17,11 +17,14 @@ export interface CatalogItemInput {
   imageStorageKey?: string | null;
   /** Item category (sofa, rug, lamp, art, ...) */
   category: string;
-  /** Brand design direction this item belongs to */
-  designDirection: CatalogItemInputDesignDirection;
+  /**
+     * Brand design directions this item belongs to (one or more)
+     * @minItems 1
+     */
+  designDirections: CatalogItemInputDesignDirectionsItem[];
   /** Room type ids this item suits; empty = any room */
   roomTypes?: string[];
-  /** App style ids this item aligns with (must belong to the item's design direction); empty = any style within the direction */
+  /** App style ids this item aligns with (each must belong to one of the item's design directions); empty = any style within its directions */
   styles?: CatalogItemInputStylesItem[];
   /** Width in inches */
   widthIn?: number | null;

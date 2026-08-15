@@ -15,7 +15,7 @@ export const catalogItems = pgTable("catalog_items", {
   imageStorageKey: text("image_storage_key"),
   externalImageUrl: text("external_image_url"),
   category: text("category").notNull(), // sofa, rug, lamp, art, ...
-  designDirection: text("design_direction").notNull(), // light-timeless | warm-collected | moody-cozy
+  designDirections: text("design_directions").notNull().default("[]"), // JSON array of design direction ids; item can belong to several // light-timeless | warm-collected | moody-cozy
   roomTypes: text("room_types").notNull().default("[]"), // JSON array of room type ids; [] = any room
   styles: text("styles").notNull().default("[]"), // JSON array of app style ids (classic, coastal, ...); [] = any style within the direction
   price: real("price"),

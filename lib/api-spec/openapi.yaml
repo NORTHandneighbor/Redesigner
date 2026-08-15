@@ -1159,10 +1159,13 @@ components:
         category:
           type: string
           description: "Item category (sofa, rug, lamp, art, ...)"
-        designDirection:
-          type: string
-          enum: [light-timeless, warm-collected, moody-cozy]
-          description: Brand design direction this item belongs to
+        designDirections:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum: [light-timeless, warm-collected, moody-cozy]
+          description: Brand design directions this item belongs to (one or more)
         roomTypes:
           type: array
           items:
@@ -1173,7 +1176,7 @@ components:
           items:
             type: string
             enum: [classic, coastal, modern, transitional, warm-minimal, organic]
-          description: App style ids this item aligns with (must belong to the item's design direction); empty = any style within the direction
+          description: App style ids this item aligns with (each must belong to one of the item's design directions); empty = any style within its directions
         widthIn:
           type: number
           nullable: true
@@ -1197,7 +1200,7 @@ components:
         - name
         - shopUrl
         - category
-        - designDirection
+        - designDirections
 
     CatalogItem:
       allOf:

@@ -219,14 +219,17 @@ export const ShopTheLookResponse = zod.object({
 /**
  * @summary List all product catalog items
  */
+
+
+
 export const ListCatalogItemsResponseItem = zod.object({
   "name": zod.string().describe('Product name'),
   "shopUrl": zod.string().describe('Link to the purchasable product page'),
   "imageStorageKey": zod.string().nullish().describe('Storage key of the product image (from \/image-gen\/upload)'),
   "category": zod.string().describe('Item category (sofa, rug, lamp, art, ...)'),
-  "designDirection": zod.enum(['light-timeless', 'warm-collected', 'moody-cozy']).describe('Brand design direction this item belongs to'),
+  "designDirections": zod.array(zod.enum(['light-timeless', 'warm-collected', 'moody-cozy'])).min(1).describe('Brand design directions this item belongs to (one or more)'),
   "roomTypes": zod.array(zod.string()).optional().describe('Room type ids this item suits; empty = any room'),
-  "styles": zod.array(zod.enum(['classic', 'coastal', 'modern', 'transitional', 'warm-minimal', 'organic'])).optional().describe('App style ids this item aligns with (must belong to the item\'s design direction); empty = any style within the direction'),
+  "styles": zod.array(zod.enum(['classic', 'coastal', 'modern', 'transitional', 'warm-minimal', 'organic'])).optional().describe('App style ids this item aligns with (each must belong to one of the item\'s design directions); empty = any style within its directions'),
   "widthIn": zod.number().nullish().describe('Width in inches'),
   "depthIn": zod.number().nullish().describe('Depth in inches'),
   "heightIn": zod.number().nullish().describe('Height in inches'),
@@ -243,14 +246,17 @@ export const ListCatalogItemsResponse = zod.array(ListCatalogItemsResponseItem)
 /**
  * @summary Add a product to the catalog
  */
+
+
+
 export const CreateCatalogItemBody = zod.object({
   "name": zod.string().describe('Product name'),
   "shopUrl": zod.string().describe('Link to the purchasable product page'),
   "imageStorageKey": zod.string().nullish().describe('Storage key of the product image (from \/image-gen\/upload)'),
   "category": zod.string().describe('Item category (sofa, rug, lamp, art, ...)'),
-  "designDirection": zod.enum(['light-timeless', 'warm-collected', 'moody-cozy']).describe('Brand design direction this item belongs to'),
+  "designDirections": zod.array(zod.enum(['light-timeless', 'warm-collected', 'moody-cozy'])).min(1).describe('Brand design directions this item belongs to (one or more)'),
   "roomTypes": zod.array(zod.string()).optional().describe('Room type ids this item suits; empty = any room'),
-  "styles": zod.array(zod.enum(['classic', 'coastal', 'modern', 'transitional', 'warm-minimal', 'organic'])).optional().describe('App style ids this item aligns with (must belong to the item\'s design direction); empty = any style within the direction'),
+  "styles": zod.array(zod.enum(['classic', 'coastal', 'modern', 'transitional', 'warm-minimal', 'organic'])).optional().describe('App style ids this item aligns with (each must belong to one of the item\'s design directions); empty = any style within its directions'),
   "widthIn": zod.number().nullish().describe('Width in inches'),
   "depthIn": zod.number().nullish().describe('Depth in inches'),
   "heightIn": zod.number().nullish().describe('Height in inches'),
@@ -258,14 +264,17 @@ export const CreateCatalogItemBody = zod.object({
   "price": zod.number().nullish().describe('Price in USD')
 })
 
+
+
+
 export const CreateCatalogItemResponse = zod.object({
   "name": zod.string().describe('Product name'),
   "shopUrl": zod.string().describe('Link to the purchasable product page'),
   "imageStorageKey": zod.string().nullish().describe('Storage key of the product image (from \/image-gen\/upload)'),
   "category": zod.string().describe('Item category (sofa, rug, lamp, art, ...)'),
-  "designDirection": zod.enum(['light-timeless', 'warm-collected', 'moody-cozy']).describe('Brand design direction this item belongs to'),
+  "designDirections": zod.array(zod.enum(['light-timeless', 'warm-collected', 'moody-cozy'])).min(1).describe('Brand design directions this item belongs to (one or more)'),
   "roomTypes": zod.array(zod.string()).optional().describe('Room type ids this item suits; empty = any room'),
-  "styles": zod.array(zod.enum(['classic', 'coastal', 'modern', 'transitional', 'warm-minimal', 'organic'])).optional().describe('App style ids this item aligns with (must belong to the item\'s design direction); empty = any style within the direction'),
+  "styles": zod.array(zod.enum(['classic', 'coastal', 'modern', 'transitional', 'warm-minimal', 'organic'])).optional().describe('App style ids this item aligns with (each must belong to one of the item\'s design directions); empty = any style within its directions'),
   "widthIn": zod.number().nullish().describe('Width in inches'),
   "depthIn": zod.number().nullish().describe('Depth in inches'),
   "heightIn": zod.number().nullish().describe('Height in inches'),
@@ -285,14 +294,17 @@ export const UpdateCatalogItemParams = zod.object({
   "id": zod.coerce.string()
 })
 
+
+
+
 export const UpdateCatalogItemBody = zod.object({
   "name": zod.string().describe('Product name'),
   "shopUrl": zod.string().describe('Link to the purchasable product page'),
   "imageStorageKey": zod.string().nullish().describe('Storage key of the product image (from \/image-gen\/upload)'),
   "category": zod.string().describe('Item category (sofa, rug, lamp, art, ...)'),
-  "designDirection": zod.enum(['light-timeless', 'warm-collected', 'moody-cozy']).describe('Brand design direction this item belongs to'),
+  "designDirections": zod.array(zod.enum(['light-timeless', 'warm-collected', 'moody-cozy'])).min(1).describe('Brand design directions this item belongs to (one or more)'),
   "roomTypes": zod.array(zod.string()).optional().describe('Room type ids this item suits; empty = any room'),
-  "styles": zod.array(zod.enum(['classic', 'coastal', 'modern', 'transitional', 'warm-minimal', 'organic'])).optional().describe('App style ids this item aligns with (must belong to the item\'s design direction); empty = any style within the direction'),
+  "styles": zod.array(zod.enum(['classic', 'coastal', 'modern', 'transitional', 'warm-minimal', 'organic'])).optional().describe('App style ids this item aligns with (each must belong to one of the item\'s design directions); empty = any style within its directions'),
   "widthIn": zod.number().nullish().describe('Width in inches'),
   "depthIn": zod.number().nullish().describe('Depth in inches'),
   "heightIn": zod.number().nullish().describe('Height in inches'),
@@ -300,14 +312,17 @@ export const UpdateCatalogItemBody = zod.object({
   "price": zod.number().nullish().describe('Price in USD')
 })
 
+
+
+
 export const UpdateCatalogItemResponse = zod.object({
   "name": zod.string().describe('Product name'),
   "shopUrl": zod.string().describe('Link to the purchasable product page'),
   "imageStorageKey": zod.string().nullish().describe('Storage key of the product image (from \/image-gen\/upload)'),
   "category": zod.string().describe('Item category (sofa, rug, lamp, art, ...)'),
-  "designDirection": zod.enum(['light-timeless', 'warm-collected', 'moody-cozy']).describe('Brand design direction this item belongs to'),
+  "designDirections": zod.array(zod.enum(['light-timeless', 'warm-collected', 'moody-cozy'])).min(1).describe('Brand design directions this item belongs to (one or more)'),
   "roomTypes": zod.array(zod.string()).optional().describe('Room type ids this item suits; empty = any room'),
-  "styles": zod.array(zod.enum(['classic', 'coastal', 'modern', 'transitional', 'warm-minimal', 'organic'])).optional().describe('App style ids this item aligns with (must belong to the item\'s design direction); empty = any style within the direction'),
+  "styles": zod.array(zod.enum(['classic', 'coastal', 'modern', 'transitional', 'warm-minimal', 'organic'])).optional().describe('App style ids this item aligns with (each must belong to one of the item\'s design directions); empty = any style within its directions'),
   "widthIn": zod.number().nullish().describe('Width in inches'),
   "depthIn": zod.number().nullish().describe('Depth in inches'),
   "heightIn": zod.number().nullish().describe('Height in inches'),
