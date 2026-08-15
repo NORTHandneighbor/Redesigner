@@ -203,6 +203,19 @@ router.post("/catalog", requireCatalogAdmin, async (req: Request, res: Response)
   res.status(200).json(await toApi(row));
 });
 
+/** DELETE storage objects for a catalog item; failures are logged but not fatal. */
+async function deleteCatalogStorageObjects(keys: string[]): Promise<void> {
+  await Promise.all(
+    keys.map(async (key) => {
+      try {
+        await objectStorageService.deleteObjectEntity(key);
+      } catch (err) {
+        console.error(`[catalog] Failed to delete storage object ${key}:`, err);
+      }
+    }),
+  );
+}
+
 /** PUT /catalog/:id — update a product. */
 router.put("/catalog/:id", requireCatalogAdmin, async (req: Request, res: Response) => {
   const parsed = parseBody(req.body);
@@ -210,6 +223,18 @@ router.put("/catalog/:id", requireCatalogAdmin, async (req: Request, res: Respon
     res.status(400).json({ error: parsed.error });
     return;
   }
+
+  // Fetch the existing row so we can identify photos being removed.
+  const [existing] = await db
+    .select()
+    .from(catalogItems)
+    .where(eq(catalogItems.id, String(req.params.id)))
+    .limit(1);
+  if (!existing) {
+    res.status(404).json({ error: "Catalog item not found" });
+    return;
+  }
+
   const [row] = await db
     .update(catalogItems)
     .set(parsed.values as Partial<typeof catalogItems.$inferInsert>)
@@ -219,6 +244,24 @@ router.put("/catalog/:id", requireCatalogAdmin, async (req: Request, res: Respon
     res.status(404).json({ error: "Catalog item not found" });
     return;
   }
+
+  // Delete storage objects that are no longer referenced by the updated item.
+  // Use a set-difference over ALL old keys vs ALL new keys so that a key
+  // moving between the primary and extra-image roles is not mistakenly deleted.
+  const oldAllKeys = new Set<string>();
+  if (existing.imageStorageKey) oldAllKeys.add(existing.imageStorageKey);
+  for (const key of parseStringArray(existing.extraImageKeys)) oldAllKeys.add(key);
+
+  const newAllKeys = new Set<string>();
+  const newImageKey = (parsed.values.imageStorageKey as string | null) ?? null;
+  if (newImageKey) newAllKeys.add(newImageKey);
+  for (const key of parseStringArray(parsed.values.extraImageKeys as string)) newAllKeys.add(key);
+
+  const keysToDelete = [...oldAllKeys].filter((k) => !newAllKeys.has(k));
+  if (keysToDelete.length > 0) {
+    await deleteCatalogStorageObjects(keysToDelete);
+  }
+
   res.status(200).json(await toApi(row));
 });
 
@@ -229,6 +272,15 @@ router.delete("/catalog/:id", requireCatalogAdmin, async (req: Request, res: Res
     res.status(404).json({ error: "Catalog item not found" });
     return;
   }
+
+  // Clean up all storage objects associated with this item (best effort).
+  const keysToDelete: string[] = [];
+  if (row.imageStorageKey) keysToDelete.push(row.imageStorageKey);
+  keysToDelete.push(...parseStringArray(row.extraImageKeys));
+  if (keysToDelete.length > 0) {
+    await deleteCatalogStorageObjects(keysToDelete);
+  }
+
   res.status(200).json({ ok: true });
 });
 

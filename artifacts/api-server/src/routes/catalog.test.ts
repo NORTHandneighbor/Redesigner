@@ -42,10 +42,12 @@ vi.mock("drizzle-orm", () => ({
   desc: vi.fn(),
 }));
 
-// Stub object storage.
+// Stub object storage — expose deleteObjectEntity so tests can assert on it.
+const mockDeleteObjectEntity = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 vi.mock("../lib/objectStorage.js", () => {
   class ObjectStorageService {
     getSignedDownloadUrl() { return Promise.resolve("https://storage.example.com/img.jpg"); }
+    deleteObjectEntity = mockDeleteObjectEntity;
   }
   return { ObjectStorageService };
 });
@@ -72,7 +74,24 @@ function buildApp() {
 // DB helpers
 // ---------------------------------------------------------------------------
 
-const CATALOG_ROW = {
+const CATALOG_ROW: {
+  id: string;
+  name: string;
+  shopUrl: string;
+  category: string;
+  designDirections: string;
+  roomTypes: string;
+  styles: string;
+  extraImageKeys: string;
+  price: number | null;
+  widthIn: number | null;
+  depthIn: number | null;
+  heightIn: number | null;
+  notes: string | null;
+  imageStorageKey: string | null;
+  externalImageUrl: string | null;
+  createdAt: Date;
+} = {
   id: "cat-1",
   name: "Test Chair",
   shopUrl: "https://example.com/chair",
@@ -120,6 +139,31 @@ function setupDbForUpdate() {
   });
 }
 
+/**
+ * PUT /catalog/:id now calls db.select() TWICE:
+ *  1. Admin allowlist check  → returns { email }
+ *  2. Existing row pre-fetch → returns the catalog row
+ * Wire both in sequence so PUT tests work correctly.
+ */
+function setupDbForUserAndExistingRow(email: string, existingRow = CATALOG_ROW) {
+  // First call: admin email lookup
+  mockDbSelect.mockReturnValueOnce({
+    from: vi.fn().mockReturnValue({
+      where: vi.fn().mockReturnValue({
+        limit: vi.fn().mockResolvedValue([{ email }]),
+      }),
+    }),
+  });
+  // Second call: existing catalog row fetch
+  mockDbSelect.mockReturnValueOnce({
+    from: vi.fn().mockReturnValue({
+      where: vi.fn().mockReturnValue({
+        limit: vi.fn().mockResolvedValue([existingRow]),
+      }),
+    }),
+  });
+}
+
 function setupDbForDelete() {
   mockDbDelete.mockReturnValue({
     where: vi.fn().mockReturnValue({
@@ -155,6 +199,8 @@ describe("Catalog mutations — allowlist enforcement", () => {
     mockDbInsert.mockReset();
     mockDbUpdate.mockReset();
     mockDbDelete.mockReset();
+    mockDeleteObjectEntity.mockReset();
+    mockDeleteObjectEntity.mockResolvedValue(undefined);
   });
 
   // --- POST /catalog ---
@@ -230,7 +276,7 @@ describe("Catalog mutations — allowlist enforcement", () => {
 
     it("returns 200 for an admin user", async () => {
       mockVerifyToken.mockReturnValue({ sub: "admin-user" });
-      setupDbForUser("jaioee11@gmail.com");
+      setupDbForUserAndExistingRow("jaioee11@gmail.com");
       setupDbForUpdate();
 
       const res = await request(app).put("/catalog/cat-1").set(AUTH_HEADER).send(VALID_BODY);
@@ -262,6 +308,173 @@ describe("Catalog mutations — allowlist enforcement", () => {
       const res = await request(app).delete("/catalog/cat-1").set(AUTH_HEADER);
       expect(res.status).toBe(200);
       expect(res.body.ok).toBe(true);
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Storage cleanup tests
+// ---------------------------------------------------------------------------
+
+describe("Catalog mutations — storage cleanup", () => {
+  let app: ReturnType<typeof buildApp>;
+
+  beforeEach(() => {
+    app = buildApp();
+    mockVerifyToken.mockReturnValue({ sub: "admin-user" });
+    mockDbSelect.mockReset();
+    mockDbInsert.mockReset();
+    mockDbUpdate.mockReset();
+    mockDbDelete.mockReset();
+    mockDeleteObjectEntity.mockReset();
+    mockDeleteObjectEntity.mockResolvedValue(undefined);
+  });
+
+  // --- DELETE ---
+
+  describe("DELETE /catalog/:id — storage cleanup", () => {
+    it("deletes the primary imageStorageKey when the item is removed", async () => {
+      const row = { ...CATALOG_ROW, imageStorageKey: "/objects/uploads/primary-key" };
+      setupDbForUser("jaioee11@gmail.com");
+      mockDbDelete.mockReturnValue({
+        where: vi.fn().mockReturnValue({ returning: vi.fn().mockResolvedValue([row]) }),
+      });
+
+      await request(app).delete("/catalog/cat-1").set(AUTH_HEADER);
+
+      expect(mockDeleteObjectEntity).toHaveBeenCalledWith("/objects/uploads/primary-key");
+    });
+
+    it("deletes all extraImageKeys when the item is removed", async () => {
+      const row = {
+        ...CATALOG_ROW,
+        extraImageKeys: JSON.stringify(["/objects/uploads/extra-1", "/objects/uploads/extra-2"]),
+      };
+      setupDbForUser("jaioee11@gmail.com");
+      mockDbDelete.mockReturnValue({
+        where: vi.fn().mockReturnValue({ returning: vi.fn().mockResolvedValue([row]) }),
+      });
+
+      await request(app).delete("/catalog/cat-1").set(AUTH_HEADER);
+
+      expect(mockDeleteObjectEntity).toHaveBeenCalledWith("/objects/uploads/extra-1");
+      expect(mockDeleteObjectEntity).toHaveBeenCalledWith("/objects/uploads/extra-2");
+      expect(mockDeleteObjectEntity).toHaveBeenCalledTimes(2);
+    });
+
+    it("deletes both the primary key and all extra keys", async () => {
+      const row = {
+        ...CATALOG_ROW,
+        imageStorageKey: "/objects/uploads/primary-key",
+        extraImageKeys: JSON.stringify(["/objects/uploads/extra-1"]),
+      };
+      setupDbForUser("jaioee11@gmail.com");
+      mockDbDelete.mockReturnValue({
+        where: vi.fn().mockReturnValue({ returning: vi.fn().mockResolvedValue([row]) }),
+      });
+
+      await request(app).delete("/catalog/cat-1").set(AUTH_HEADER);
+
+      expect(mockDeleteObjectEntity).toHaveBeenCalledTimes(2);
+      expect(mockDeleteObjectEntity).toHaveBeenCalledWith("/objects/uploads/primary-key");
+      expect(mockDeleteObjectEntity).toHaveBeenCalledWith("/objects/uploads/extra-1");
+    });
+
+    it("does not call deleteObjectEntity when the item has no storage keys", async () => {
+      setupDbForUser("jaioee11@gmail.com");
+      setupDbForDelete(); // CATALOG_ROW has imageStorageKey: null, extraImageKeys: "[]"
+
+      await request(app).delete("/catalog/cat-1").set(AUTH_HEADER);
+
+      expect(mockDeleteObjectEntity).not.toHaveBeenCalled();
+    });
+  });
+
+  // --- PUT ---
+
+  describe("PUT /catalog/:id — storage cleanup", () => {
+    function setupUpdate(updatedRow = CATALOG_ROW) {
+      mockDbUpdate.mockReturnValue({
+        set: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            returning: vi.fn().mockResolvedValue([updatedRow]),
+          }),
+        }),
+      });
+    }
+
+    it("deletes an extra key that was removed from the item", async () => {
+      const existing = {
+        ...CATALOG_ROW,
+        extraImageKeys: JSON.stringify(["/objects/uploads/kept", "/objects/uploads/removed"]),
+      };
+      setupDbForUserAndExistingRow("jaioee11@gmail.com", existing);
+      setupUpdate();
+
+      // New body keeps only one extra key
+      await request(app)
+        .put("/catalog/cat-1")
+        .set(AUTH_HEADER)
+        .send({ ...VALID_BODY, extraImageStorageKeys: ["/objects/uploads/kept"] });
+
+      expect(mockDeleteObjectEntity).toHaveBeenCalledWith("/objects/uploads/removed");
+      expect(mockDeleteObjectEntity).not.toHaveBeenCalledWith("/objects/uploads/kept");
+    });
+
+    it("deletes the old primary image when it is replaced with a new one", async () => {
+      const existing = { ...CATALOG_ROW, imageStorageKey: "/objects/uploads/old-primary" };
+      setupDbForUserAndExistingRow("jaioee11@gmail.com", existing);
+      setupUpdate();
+
+      await request(app)
+        .put("/catalog/cat-1")
+        .set(AUTH_HEADER)
+        .send({ ...VALID_BODY, imageStorageKey: "/objects/uploads/new-primary" });
+
+      expect(mockDeleteObjectEntity).toHaveBeenCalledWith("/objects/uploads/old-primary");
+      expect(mockDeleteObjectEntity).not.toHaveBeenCalledWith("/objects/uploads/new-primary");
+    });
+
+    it("does NOT delete a key that moves from primary to extra (role change)", async () => {
+      // The same storage key changes role: was primary, is now in extraImageStorageKeys
+      const key = "/objects/uploads/moving-key";
+      const existing = { ...CATALOG_ROW, imageStorageKey: key, extraImageKeys: "[]" };
+      setupDbForUserAndExistingRow("jaioee11@gmail.com", existing);
+      setupUpdate();
+
+      await request(app)
+        .put("/catalog/cat-1")
+        .set(AUTH_HEADER)
+        .send({ ...VALID_BODY, imageStorageKey: null, extraImageStorageKeys: [key] });
+
+      expect(mockDeleteObjectEntity).not.toHaveBeenCalled();
+    });
+
+    it("does NOT delete a key that moves from extra to primary (role change)", async () => {
+      const key = "/objects/uploads/moving-key";
+      const existing = {
+        ...CATALOG_ROW,
+        imageStorageKey: null,
+        extraImageKeys: JSON.stringify([key]),
+      };
+      setupDbForUserAndExistingRow("jaioee11@gmail.com", existing);
+      setupUpdate();
+
+      await request(app)
+        .put("/catalog/cat-1")
+        .set(AUTH_HEADER)
+        .send({ ...VALID_BODY, imageStorageKey: key, extraImageStorageKeys: [] });
+
+      expect(mockDeleteObjectEntity).not.toHaveBeenCalled();
+    });
+
+    it("does not call deleteObjectEntity when no storage keys changed", async () => {
+      setupDbForUserAndExistingRow("jaioee11@gmail.com"); // existing has no keys
+      setupUpdate();
+
+      await request(app).put("/catalog/cat-1").set(AUTH_HEADER).send(VALID_BODY);
+
+      expect(mockDeleteObjectEntity).not.toHaveBeenCalled();
     });
   });
 });
