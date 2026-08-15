@@ -1168,6 +1168,12 @@ components:
           items:
             type: string
           description: Room type ids this item suits; empty = any room
+        styles:
+          type: array
+          items:
+            type: string
+            enum: [classic, coastal, modern, transitional, warm-minimal, organic]
+          description: App style ids this item aligns with (must belong to the item's design direction); empty = any style within the direction
         widthIn:
           type: number
           nullable: true

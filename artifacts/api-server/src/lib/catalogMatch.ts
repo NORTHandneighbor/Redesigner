@@ -24,6 +24,7 @@ export class CatalogUnavailableError extends Error {
 export async function matchCatalogItems(
   roomType: string,
   designDirection = "warm-collected",
+  styleId?: string,
   limit = 6,
 ): Promise<CatalogPromptItem[]> {
   let rows;
@@ -42,10 +43,25 @@ export async function matchCatalogItems(
     }
   };
 
+  // Items may be tagged with the app styles they align with; an untagged
+  // item ([] styles) suits any style within its design direction.
+  const fitsStyle = (r: (typeof rows)[number]) => {
+    if (!styleId) return true;
+    try {
+      const styles = JSON.parse(r.styles || "[]") as string[];
+      return styles.length === 0 || styles.includes(styleId);
+    } catch {
+      return true;
+    }
+  };
+
   // Redesigns furnish exclusively from the catalog, so widen the match in
-  // tiers rather than returning nothing: exact direction+room match first,
-  // then same direction any room, then anything that fits the room.
-  let matched = rows.filter((r) => r.designDirection === designDirection && fitsRoom(r));
+  // tiers rather than returning nothing: style+direction+room first, then
+  // drop the style tag, then the room, then the direction.
+  let matched = rows.filter((r) => r.designDirection === designDirection && fitsRoom(r) && fitsStyle(r));
+  if (matched.length === 0) {
+    matched = rows.filter((r) => r.designDirection === designDirection && fitsRoom(r));
+  }
   if (matched.length === 0) {
     matched = rows.filter((r) => r.designDirection === designDirection);
   }

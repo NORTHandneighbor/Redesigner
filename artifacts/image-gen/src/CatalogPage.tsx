@@ -23,6 +23,16 @@ const CATEGORIES = ['sofa', 'chair', 'table', 'rug', 'lamp', 'art', 'plant', 'de
 /** UI-side copy of the catalog admin allowlist (server enforces the real one). */
 const ADMIN_EMAILS = ['jaioee11@gmail.com', 'snludwig@gmail.com', 'northandneighbor@gmail.com'];
 
+/** App styles homeowners pick when uploading a room, grouped by the design direction they belong to (mirrors the server's STYLE_DESIGN_DIRECTIONS). */
+const STYLE_OPTIONS = [
+  { id: 'classic', label: 'Classic Traditional', direction: 'moody-cozy' },
+  { id: 'coastal', label: 'Coastal Beach House', direction: 'light-timeless' },
+  { id: 'modern', label: 'Contemporary Modern', direction: 'light-timeless' },
+  { id: 'transitional', label: 'Transitional', direction: 'warm-collected' },
+  { id: 'warm-minimal', label: 'Warm Minimalist Japandi', direction: 'warm-collected' },
+  { id: 'organic', label: 'Organic Natural', direction: 'warm-collected' },
+] as const;
+
 const ROOM_TYPE_OPTIONS = [
   { id: 'living-room', label: 'Living Room' },
   { id: 'kitchen', label: 'Kitchen' },
@@ -74,6 +84,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
   const [category, setCategory] = useState<string>('sofa');
   const [direction, setDirection] = useState<string>('warm-collected');
   const [roomTypes, setRoomTypes] = useState<string[]>([]);
+  const [styles, setStyles] = useState<string[]>([]);
   const [price, setPrice] = useState('');
   const [widthIn, setWidthIn] = useState('');
   const [depthIn, setDepthIn] = useState('');
@@ -85,7 +96,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
 
   const resetForm = () => {
     setName(''); setShopUrl(''); setCategory('sofa'); setDirection('warm-collected');
-    setRoomTypes([]); setPrice(''); setWidthIn(''); setDepthIn(''); setHeightIn('');
+    setRoomTypes([]); setStyles([]); setPrice(''); setWidthIn(''); setDepthIn(''); setHeightIn('');
     setNotes(''); setImageStorageKey(null); setImagePreview(null); setEditingId(null);
   };
 
@@ -136,6 +147,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
     setCategory(item.category);
     setDirection(item.designDirection);
     setRoomTypes(item.roomTypes ?? []);
+    setStyles(item.styles ?? []);
     setPrice(item.price != null ? String(item.price) : '');
     setWidthIn(item.widthIn != null ? String(item.widthIn) : '');
     setDepthIn(item.depthIn != null ? String(item.depthIn) : '');
@@ -177,6 +189,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
       category,
       designDirection: direction as 'light-timeless' | 'warm-collected' | 'moody-cozy',
       roomTypes,
+      styles: styles as ('classic' | 'coastal' | 'modern' | 'transitional' | 'warm-minimal' | 'organic')[],
       imageStorageKey: imageStorageKey ?? undefined,
       price: parseNum(price),
       widthIn: parseNum(widthIn),
@@ -328,7 +341,11 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                     <button
                       key={d.id}
                       type="button"
-                      onClick={() => setDirection(d.id)}
+                      onClick={() => {
+                        setDirection(d.id);
+                        // Styles belong to a direction — drop any that no longer align.
+                        setStyles((prev) => prev.filter((s) => STYLE_OPTIONS.find((o) => o.id === s)?.direction === d.id));
+                      }}
                       className={cn(
                         'flex-1 border rounded-md px-2 py-2 text-[11px] font-semibold transition-all',
                         direction === d.id ? 'border-primary ring-1 ring-primary' : 'border-border hover:border-foreground/30',
@@ -339,6 +356,28 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                     </button>
                   ))}
                 </div>
+              </div>
+            </div>
+
+            <div>
+              <label className={labelCls}>Styles (leave empty for any style in this direction)</label>
+              <div className="flex flex-wrap gap-2">
+                {STYLE_OPTIONS.filter((s) => s.direction === direction).map((s) => {
+                  const active = styles.includes(s.id);
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => setStyles((prev) => (active ? prev.filter((x) => x !== s.id) : [...prev, s.id]))}
+                      className={cn(
+                        'border rounded-full px-3 py-1 text-[11px] font-semibold transition-all',
+                        active ? 'border-primary bg-primary/10 text-foreground' : 'border-border text-muted-foreground hover:border-foreground/30',
+                      )}
+                    >
+                      {s.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 

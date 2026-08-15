@@ -255,7 +255,7 @@ router.post(
     // rather than let the model invent furniture.
     let matchedItems;
     try {
-      matchedItems = await matchCatalogItems(roomType, designDirectionForStyle(styleId));
+      matchedItems = await matchCatalogItems(roomType, designDirectionForStyle(styleId), styleId);
     } catch (err) {
       if (err instanceof CatalogUnavailableError) {
         res.status(503).json({ error: "The product catalog is temporarily unavailable. Please try again in a moment." });

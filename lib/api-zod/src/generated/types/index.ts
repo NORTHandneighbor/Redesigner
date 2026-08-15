@@ -10,6 +10,7 @@ export * from './authResponse';
 export * from './catalogItem';
 export * from './catalogItemInput';
 export * from './catalogItemInputDesignDirection';
+export * from './catalogItemInputStylesItem';
 export * from './confirmEmailChangeParams';
 export * from './createHomeImageRequest';
 export * from './createHomeImageVariantRequest';

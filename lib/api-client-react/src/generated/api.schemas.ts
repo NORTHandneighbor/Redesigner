@@ -234,6 +234,18 @@ export const CatalogItemInputDesignDirection = {
   'moody-cozy': 'moody-cozy',
 } as const;
 
+export type CatalogItemInputStylesItem = typeof CatalogItemInputStylesItem[keyof typeof CatalogItemInputStylesItem];
+
+
+export const CatalogItemInputStylesItem = {
+  classic: 'classic',
+  coastal: 'coastal',
+  modern: 'modern',
+  transitional: 'transitional',
+  'warm-minimal': 'warm-minimal',
+  organic: 'organic',
+} as const;
+
 export interface CatalogItemInput {
   /** Product name */
   name: string;
@@ -247,6 +259,8 @@ export interface CatalogItemInput {
   designDirection: CatalogItemInputDesignDirection;
   /** Room type ids this item suits; empty = any room */
   roomTypes?: string[];
+  /** App style ids this item aligns with (must belong to the item's design direction); empty = any style within the direction */
+  styles?: CatalogItemInputStylesItem[];
   /** Width in inches */
   widthIn?: number | null;
   /** Depth in inches */

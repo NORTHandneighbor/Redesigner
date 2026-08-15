@@ -3,6 +3,7 @@ import { db, catalogItems, usersTable } from "@workspace/db";
 import { eq, desc } from "drizzle-orm";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { requireAuth } from "../middlewares/requireAuth.js";
+import { STYLE_DESIGN_DIRECTIONS } from "../lib/interiorRestyle.js";
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
@@ -63,6 +64,7 @@ async function toApi(row: CatalogRow) {
     category: row.category,
     designDirection: row.designDirection,
     roomTypes: JSON.parse(row.roomTypes || "[]") as string[],
+    styles: JSON.parse(row.styles || "[]") as string[],
     price: row.price,
     widthIn: row.widthIn,
     depthIn: row.depthIn,
@@ -93,6 +95,21 @@ function parseBody(body: unknown): { ok: true; values: Record<string, unknown> }
     }
     roomTypes = b.roomTypes as string[];
   }
+  let styles: string[] = [];
+  if (b.styles !== undefined) {
+    if (!Array.isArray(b.styles) || b.styles.some((s) => typeof s !== "string")) {
+      return { ok: false, error: "styles must be an array of strings" };
+    }
+    styles = b.styles as string[];
+    const unknown = styles.filter((s) => !STYLE_DESIGN_DIRECTIONS[s]);
+    if (unknown.length > 0) {
+      return { ok: false, error: `Unknown styles: ${unknown.join(", ")}. Valid styles: ${Object.keys(STYLE_DESIGN_DIRECTIONS).join(", ")}` };
+    }
+    const misaligned = styles.filter((s) => STYLE_DESIGN_DIRECTIONS[s] !== b.designDirection);
+    if (misaligned.length > 0) {
+      return { ok: false, error: `Styles must belong to the selected design direction (${b.designDirection}); these don't: ${misaligned.join(", ")}` };
+    }
+  }
   const numbers: Record<string, number | null> = {};
   for (const key of ["price", "widthIn", "depthIn", "heightIn"] as const) {
     const v = b[key];
@@ -113,6 +130,7 @@ function parseBody(body: unknown): { ok: true; values: Record<string, unknown> }
       category: b.category,
       designDirection: b.designDirection,
       roomTypes: JSON.stringify(roomTypes),
+      styles: JSON.stringify(styles),
       imageStorageKey: (b.imageStorageKey as string | null | undefined) ?? null,
       price: numbers.price,
       widthIn: numbers.widthIn,

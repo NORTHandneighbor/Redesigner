@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CatalogItemInputDesignDirection } from './catalogItemInputDesignDirection';
+import type { CatalogItemInputStylesItem } from './catalogItemInputStylesItem';
 
 export interface CatalogItemInput {
   /** Product name */
@@ -20,6 +21,8 @@ export interface CatalogItemInput {
   designDirection: CatalogItemInputDesignDirection;
   /** Room type ids this item suits; empty = any room */
   roomTypes?: string[];
+  /** App style ids this item aligns with (must belong to the item's design direction); empty = any style within the direction */
+  styles?: CatalogItemInputStylesItem[];
   /** Width in inches */
   widthIn?: number | null;
   /** Depth in inches */

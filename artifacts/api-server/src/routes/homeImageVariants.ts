@@ -68,7 +68,7 @@ async function buildMobileRestylePrompt(
       ? " Emphasize organic materials, natural textures, an earthy palette, and biophilic touches."
       : " Emphasize clean lines, warm neutrals, a cozy atmosphere, linen and wood.";
 
-  const matchedItems = await matchCatalogItems(roomType ?? "room", designDirectionForStyle(resolvedStyleId));
+  const matchedItems = await matchCatalogItems(roomType ?? "room", designDirectionForStyle(resolvedStyleId), resolvedStyleId);
   if (matchedItems.length === 0) {
     throw new EmptyCatalogError();
   }
