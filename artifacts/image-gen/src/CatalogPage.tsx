@@ -533,6 +533,11 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                         {item.roomTypes.map((r) => ROOM_TYPE_OPTIONS.find((o) => o.id === r)?.label ?? r).join(', ')}
                       </div>
                     )}
+                    <div className="text-xs text-muted-foreground">
+                      {item.styles && item.styles.length > 0
+                        ? item.styles.map((s) => STYLE_OPTIONS.find((o) => o.id === s)?.label ?? s).join(', ')
+                        : 'Any style'}
+                    </div>
                     <a
                       href={item.shopUrl}
                       target="_blank"
