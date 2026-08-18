@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import multer from "multer";
-import { shopTokenFor, isValidShopToken, isShopTokenForKey, generateTokenFor, isValidGenerateToken } from "../lib/shopToken.js";
+import { shopTokenFor, isValidShopToken, isShopTokenForKey, generateTokenFor, isValidGenerateToken, statusTokenFor, isValidStatusToken } from "../lib/shopToken.js";
 import { canAccessObject, ObjectPermission } from "../lib/objectAcl.js";
 import { verifyToken } from "../lib/auth.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
@@ -13,12 +13,16 @@ import {
   selectInsertionProducts,
   buildRestylePrompt,
   parseRoomDimensions,
+  parseMoodId,
   STYLE_ADDITIONS,
   ROOM_LABELS,
   designDirectionForStyle,
   ProviderError,
 } from "../lib/interiorRestyle.js";
 import { matchCatalogItems, CatalogUnavailableError } from "../lib/catalogMatch.js";
+import { db, homeImageVariantsTable, renderReviewsTable, REVIEW_STATUSES, type ReviewStatus } from "@workspace/db";
+import { eq } from "drizzle-orm";
+import { requireAdmin } from "../lib/adminAccess.js";
 import { recordGeneratedImageProducts, getShopTheLookItems } from "../lib/generatedImageProducts.js";
 import { createRateLimiter, createRateLimitMiddleware, sendRateLimited } from "../lib/rateLimit.js";
 
@@ -189,12 +193,13 @@ const upload = multer({
 router.post(
   "/image-gen/restyle",
   async (req: Request, res: Response) => {
-    const { storageKey, styleId, roomType, dimensions, sourceToken } = req.body as {
+    const { storageKey, styleId, roomType, dimensions, sourceToken, moodId } = req.body as {
       storageKey?: string;
       styleId?: string;
       roomType?: string;
       dimensions?: { widthFt?: number; lengthFt?: number; ceilingHeightFt?: number };
       sourceToken?: string;
+      moodId?: unknown;
     };
 
     if (!storageKey || !styleId || !roomType) {
@@ -230,6 +235,12 @@ router.post(
       return;
     }
 
+    const parsedMood = parseMoodId(moodId);
+    if (!parsedMood.ok) {
+      res.status(400).json({ error: parsedMood.error });
+      return;
+    }
+
     // Rate-limit only valid, authorized requests so invalid ones can't
     // exhaust a shared IP's quota.
     if (!(await checkGenerationLimit(req, res))) return;
@@ -250,7 +261,7 @@ router.post(
       res.status(409).json({ error: "The product catalog is empty, so a redesign can't be generated. Please add products to the catalog first." });
       return;
     }
-    const prompt = buildRestylePrompt(styleId, roomType, parsedDims.dims, matchedItems);
+    const prompt = buildRestylePrompt(styleId, roomType, parsedDims.dims, matchedItems, parsedMood.moodId);
     req.log.info({ count: matchedItems.length }, "Including catalog products in restyle prompt");
 
     try {
@@ -283,8 +294,25 @@ router.post(
         req.log.warn({ err, outputStorageKey }, "Could not record generated-image products");
       }
 
-      req.log.info({ outputStorageKey, styleId }, "Kontext restyle complete");
-      res.json({ outputUrl: signedOutputUrl, outputStorageKey, styleId, shopToken: shopTokenFor(outputStorageKey) });
+      // Human-review gate: every new AI render starts pending and cannot be
+      // shopped or shared until an admin approves it. Guest web renders have
+      // no variant row, so review state is keyed on the storage key itself.
+      // Fail closed: if the review row can't be written, the render is not
+      // returned at all rather than escaping the gate.
+      await db
+        .insert(renderReviewsTable)
+        .values({ storageKey: outputStorageKey, reviewStatus: "pending" });
+
+      req.log.info({ outputStorageKey, styleId }, "Kontext restyle complete (pending review)");
+      // No shopToken until approval — the client uses statusToken to poll
+      // review status and receives the shopToken once approved.
+      res.json({
+        outputUrl: signedOutputUrl,
+        outputStorageKey,
+        styleId,
+        reviewStatus: "pending",
+        statusToken: statusTokenFor(outputStorageKey),
+      });
     } catch (err) {
       req.log.error({ err }, "Error during Kontext restyle");
       if (err instanceof ProviderError) {
@@ -342,6 +370,34 @@ router.post(
       authorized = true;
     }
 
+    // Review gate: Shop the Look stays locked until an admin approves the
+    // render. Account renders are tracked on home_image_variants; guest web
+    // renders on render_reviews (keyed by storage key). Fail closed: if ANY
+    // record for this storage key is non-approved, block — duplicate rows
+    // must not bypass review. Images with no record in either table predate
+    // the gate and stay available (historical behavior).
+    try {
+      const [variantRows, renderRows] = await Promise.all([
+        db
+          .select({ reviewStatus: homeImageVariantsTable.reviewStatus })
+          .from(homeImageVariantsTable)
+          .where(eq(homeImageVariantsTable.storageKey, storageKey)),
+        db
+          .select({ reviewStatus: renderReviewsTable.reviewStatus })
+          .from(renderReviewsTable)
+          .where(eq(renderReviewsTable.storageKey, storageKey)),
+      ]);
+      const statuses = [...variantRows, ...renderRows];
+      if (statuses.some((row) => row.reviewStatus !== "approved")) {
+        res.status(403).json({ error: "This design is awaiting review and can't be shopped yet." });
+        return;
+      }
+    } catch (err) {
+      req.log.error({ err, storageKey }, "Error checking review status for shop-the-look");
+      res.status(500).json({ error: "Could not load the product list — please try again." });
+      return;
+    }
+
     try {
       const items = await getShopTheLookItems(storageKey);
       if (items === null) {
@@ -355,6 +411,90 @@ router.post(
     } catch (err) {
       req.log.error({ err }, "Error during shop-the-look lookup");
       res.status(500).json({ error: "Could not load the product list — please try again." });
+    }
+  },
+);
+
+/**
+ * POST /image-gen/render-status
+ * Let the guest web studio check the human-review status of a render it
+ * generated. Authorized by the statusToken issued alongside the render.
+ * Once the render is approved, this endpoint issues the shopToken that
+ * unlocks Shop the Look — never before.
+ */
+router.post(
+  "/image-gen/render-status",
+  async (req: Request, res: Response) => {
+    const { storageKey, statusToken } = req.body as { storageKey?: string; statusToken?: string };
+    if (!storageKey || typeof storageKey !== "string") {
+      res.status(400).json({ error: "storageKey is required" });
+      return;
+    }
+    if (!statusToken || typeof statusToken !== "string" || !isValidStatusToken(storageKey, statusToken)) {
+      res.status(403).json({ error: "Invalid or expired status token for this image" });
+      return;
+    }
+    try {
+      const [row] = await db
+        .select({ reviewStatus: renderReviewsTable.reviewStatus })
+        .from(renderReviewsTable)
+        .where(eq(renderReviewsTable.storageKey, storageKey))
+        .limit(1);
+      // No row = generated before the review gate existed = approved.
+      const reviewStatus = row?.reviewStatus ?? "approved";
+      // Fresh signed URL so pending renders stay visible to their creator
+      // across page reloads (the statusToken proves this client generated it).
+      let outputUrl: string | undefined;
+      try {
+        outputUrl = await objectStorageService.getSignedDownloadUrl(storageKey);
+      } catch {
+        outputUrl = undefined;
+      }
+      res.json({
+        reviewStatus,
+        ...(outputUrl ? { outputUrl } : {}),
+        ...(reviewStatus === "approved" ? { shopToken: shopTokenFor(storageKey) } : {}),
+      });
+    } catch (err) {
+      req.log.error({ err, storageKey }, "Error checking render review status");
+      res.status(500).json({ error: "Could not check review status — please try again." });
+    }
+  },
+);
+
+/**
+ * PATCH /image-gen/render-reviews
+ * Admin-only: approve or reject a guest web render (keyed by storage key).
+ * Account renders are reviewed via PATCH /variants/:variantId/review.
+ */
+router.patch(
+  "/image-gen/render-reviews",
+  requireAdmin,
+  async (req: Request, res: Response) => {
+    const { storageKey, status } = req.body as { storageKey?: string; status?: string };
+    if (!storageKey || typeof storageKey !== "string") {
+      res.status(400).json({ error: "storageKey is required" });
+      return;
+    }
+    if (!status || !REVIEW_STATUSES.includes(status as ReviewStatus)) {
+      res.status(400).json({ error: `status must be one of: ${REVIEW_STATUSES.join(", ")}` });
+      return;
+    }
+    try {
+      const [updated] = await db
+        .update(renderReviewsTable)
+        .set({ reviewStatus: status })
+        .where(eq(renderReviewsTable.storageKey, storageKey))
+        .returning();
+      if (!updated) {
+        res.status(404).json({ error: "No review record exists for this render" });
+        return;
+      }
+      req.log.info({ storageKey, status }, "Guest render review status updated");
+      res.json(updated);
+    } catch (err) {
+      req.log.error({ err, storageKey }, "Error updating render review status");
+      res.status(500).json({ error: "Could not update review status — please try again." });
     }
   },
 );

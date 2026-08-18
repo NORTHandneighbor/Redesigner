@@ -35,6 +35,13 @@ const STYLE_IMAGES: Record<string, any> = {
   organic: require('../assets/images/style-classic.jpg'),
 };
 
+/** Lighting moods — brightness/contrast only, never override the style. */
+const MOODS: { id: string; label: string; hint: string }[] = [
+  { id: 'light-timeless', label: 'Light + Timeless', hint: 'Bright and airy' },
+  { id: 'warm-collected', label: 'Warm + Collected', hint: 'Balanced warmth' },
+  { id: 'moody-cozy', label: 'Moody + Cozy', hint: 'Deep and intimate' },
+];
+
 /**
  * Bounds for optional room measurements (feet). Mirror the server's
  * validation in parseRoomDimensions so a valid form never gets a 400.
@@ -63,8 +70,9 @@ function parseDimensionField(key: DimensionKey, raw: string): { valid: boolean; 
 export default function ChooseStyleScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { setCurrentStyle, setRoomDimensions } = useAppContext();
+  const { setCurrentStyle, setRoomDimensions, setMoodId } = useAppContext();
   const [selected, setSelected] = useState<string | null>(null);
+  const [selectedMood, setSelectedMood] = useState<string>('warm-collected');
   const [dims, setDims] = useState<Record<DimensionKey, string>>({
     widthFt: '',
     lengthFt: '',
@@ -102,6 +110,7 @@ export default function ChooseStyleScreen() {
       if (f.value !== undefined) entered[f.key] = f.value;
     }
     setRoomDimensions(Object.keys(entered).length > 0 ? entered : null);
+    setMoodId(selectedMood);
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     router.push('/designs');
@@ -148,6 +157,42 @@ export default function ChooseStyleScreen() {
               onPress={() => handleSelect(style.id)}
             />
           ))}
+        </View>
+
+        {/* Lighting mood */}
+        <View style={ss.dimsSection}>
+          <Text style={[ss.dimsTitle, { color: colors.foreground }]}>Lighting mood</Text>
+          <Text style={[ss.dimsSubtitle, { color: colors.mutedForeground }]}>
+            Sets the light and atmosphere — your style stays the same
+          </Text>
+          <View style={ss.moodRow}>
+            {MOODS.map(mood => {
+              const active = selectedMood === mood.id;
+              return (
+                <Pressable
+                  key={mood.id}
+                  onPress={() => {
+                    setSelectedMood(mood.id);
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  }}
+                  style={[
+                    ss.moodChip,
+                    {
+                      backgroundColor: active ? colors.primary : colors.card,
+                      borderColor: active ? colors.primary : colors.border,
+                    },
+                  ]}
+                >
+                  <Text style={[ss.moodChipLabel, { color: active ? '#fff' : colors.foreground }]}>
+                    {mood.label}
+                  </Text>
+                  <Text style={[ss.moodChipHint, { color: active ? 'rgba(255,255,255,0.8)' : colors.mutedForeground }]}>
+                    {mood.hint}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
 
         {/* Optional room measurements */}
@@ -279,6 +324,29 @@ const ss = StyleSheet.create({
   dimsRow: {
     flexDirection: 'row',
     gap: 10,
+  },
+  moodRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  moodChip: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+  },
+  moodChipLabel: {
+    fontSize: 12,
+    fontFamily: 'Inter_600SemiBold',
+    textAlign: 'center',
+  },
+  moodChipHint: {
+    fontSize: 10,
+    fontFamily: 'Inter_400Regular',
+    marginTop: 2,
+    textAlign: 'center',
   },
   dimField: {
     flex: 1,

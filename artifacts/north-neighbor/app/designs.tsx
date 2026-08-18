@@ -21,7 +21,7 @@ import { useAppContext, Design, ImageVariant } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
 import { buildStorageUrl } from '@/hooks/useStorageUrl';
 import { requestUploadUrl, createHomeImage, restyleHomeImage, restyleRoom } from '@workspace/api-client-react';
-import type { ImageRestyleInputStyleId, ImageRestyleInputRoomType } from '@workspace/api-client-react';
+import type { ImageRestyleInputStyleId, ImageRestyleInputRoomType, ImageRestyleInputMoodId } from '@workspace/api-client-react';
 import { DesignCard } from '@/components/DesignCard';
 import { VariantStrip } from '@/components/VariantStrip';
 import { VariantCompareModal } from '@/components/VariantCompareModal';
@@ -77,6 +77,7 @@ export default function DesignsScreen() {
     styleId: ImageRestyleInputStyleId;
     roomType: ImageRestyleInputRoomType;
     roomDimensions?: { widthFt?: number; lengthFt?: number; ceilingHeightFt?: number };
+    moodId?: string;
   } | null>(null);
   const [showSignupPrompt, setShowSignupPrompt] = useState(false);
   const [isSwapping, setIsSwapping] = useState(false);
@@ -115,6 +116,7 @@ export default function DesignsScreen() {
     const styleId = currentProject.selectedStyle?.id;
     const roomDimensions = currentProject.roomDimensions ?? undefined;
     const roomType = currentProject.roomType ?? undefined;
+    const moodId = currentProject.moodId ?? undefined;
     const hasRealImage =
       !!(roomImageId && roomStorageKey && !roomStorageKey.startsWith('mock/'));
 
@@ -140,6 +142,7 @@ export default function DesignsScreen() {
           styleId: guestStyleId,
           roomType: (roomType ?? 'living-room') as ImageRestyleInputRoomType,
           roomDimensions,
+          moodId,
         };
         const anySucceeded = await runGuestRestyles(newDesigns, () => cancelled);
         if (!cancelled && anySucceeded) {
@@ -161,6 +164,7 @@ export default function DesignsScreen() {
                 roomType,
                 label: design.name,
                 dimensions: roomDimensions,
+                moodId,
               });
               if (!cancelled) {
                 addGeneratedVariant(newId, design.id, {
@@ -171,6 +175,7 @@ export default function DesignsScreen() {
                   label: variant.label ?? null,
                   createdAt: variant.createdAt,
                   shopToken: variant.shopToken ?? null,
+                  reviewStatus: variant.reviewStatus ?? null,
                 });
               }
             } catch (err) {
@@ -221,6 +226,7 @@ export default function DesignsScreen() {
           roomType: meta.roomType,
           dimensions: meta.roomDimensions,
           sourceToken: meta.sourceToken,
+          ...(meta.moodId ? { moodId: meta.moodId as ImageRestyleInputMoodId } : {}),
         });
         anySucceeded = true;
         if (!isCancelled()) {
@@ -287,6 +293,7 @@ export default function DesignsScreen() {
               roomType: activeProj?.roomType ?? undefined,
               label: design.name,
               dimensions: activeProj?.roomDimensions ?? undefined,
+              moodId: currentProject.moodId ?? undefined,
             });
             addGeneratedVariant(projectId, design.id, {
               id: variant.id,
@@ -296,6 +303,7 @@ export default function DesignsScreen() {
               label: variant.label ?? null,
               createdAt: variant.createdAt,
               shopToken: variant.shopToken ?? null,
+              reviewStatus: variant.reviewStatus ?? null,
             });
           } catch (err) {
             console.error(`[NN] Auth restyle retry failed for ${design.imageKey}:`, err);
@@ -703,6 +711,14 @@ export default function DesignsScreen() {
                       ? () => handleVariantPress(variant)
                       : undefined}
                   />
+                  {variant?.reviewStatus === 'pending' && (
+                    <View style={[ss.pendingBadge, { backgroundColor: colors.secondary }]}>
+                      <Ionicons name="time-outline" size={14} color={colors.mutedForeground} />
+                      <Text style={[ss.pendingBadgeText, { color: colors.mutedForeground }]}>
+                        Awaiting review — you can preview it, but sharing and shopping unlock once it's approved
+                      </Text>
+                    </View>
+                  )}
                   {isSaved && activeProject?.variants[design.id] && (
                     <View style={ss.variantStripWrapper}>
                       <VariantStrip
@@ -921,6 +937,22 @@ const ss = StyleSheet.create({
     color: '#fff',
     fontSize: 13,
     fontWeight: '600',
+  },
+  pendingBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 8,
+    marginHorizontal: 4,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+  },
+  pendingBadgeText: {
+    flex: 1,
+    fontSize: 11,
+    fontFamily: 'Inter_400Regular',
+    lineHeight: 15,
   },
   variantStripWrapper: {
     marginTop: -8,

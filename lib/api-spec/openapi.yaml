@@ -328,6 +328,83 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /image-gen/render-status:
+    post:
+      operationId: getRenderStatus
+      tags: [imageGen]
+      summary: Check the human-review status of a generated render
+      description: Authorized by the statusToken issued alongside the render. When the render is approved, this endpoint also returns the shopToken that unlocks Shop the Look.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RenderStatusInput"
+      responses:
+        "200":
+          description: Current review status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RenderStatusResult"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Invalid or expired status token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /image-gen/render-reviews:
+    patch:
+      operationId: reviewGuestRender
+      tags: [imageGen]
+      summary: Approve or reject a guest web render (admin only)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewGuestRenderRequest"
+      responses:
+        "200":
+          description: Review status updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RenderReview"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden — caller is not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No review record for this render
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /image-gen/shop-the-look:
     post:
       operationId: shopTheLook
@@ -718,6 +795,59 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /variants/{variantId}/review:
+    patch:
+      operationId: reviewHomeImageVariant
+      tags: [homeImages]
+      summary: Approve or reject a generated variant (admin only)
+      description: Sets the human-review status of an AI-generated variant. Restricted to the admin allowlist. Approving a render unlocks sharing and Shop the Look.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: variantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewHomeImageVariantRequest"
+      responses:
+        "200":
+          description: Review status updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomeImageVariant"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden — caller is not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Variant not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /home-images/{id}/variants:
     post:
       operationId: createHomeImageVariant
@@ -1018,6 +1148,16 @@ components:
       required:
         - label
 
+    ReviewHomeImageVariantRequest:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [pending, approved, rejected]
+          description: New human-review status for the variant
+      required:
+        - status
+
     CreateHomeImageVariantRequest:
       type: object
       properties:
@@ -1057,7 +1197,11 @@ components:
           format: date-time
         shopToken:
           type: string
-          description: Token authorizing shop-the-look analysis of this variant's generated image. Absent for mock/placeholder variants.
+          description: Token authorizing shop-the-look analysis of this variant's generated image. Absent for mock/placeholder variants and for renders still awaiting review.
+        reviewStatus:
+          type: string
+          enum: [pending, approved, rejected]
+          description: Human-review status of this render. Only approved renders can be shared, shown to clients, or shopped.
       required:
         - id
         - parentId
@@ -1095,6 +1239,10 @@ components:
         sourceToken:
           type: string
           description: Expiry-enforced generation token (generateToken) issued by the upload endpoint for this exact storageKey; required to authorize paid restyling
+        moodId:
+          type: string
+          enum: [light-timeless, warm-collected, moody-cozy]
+          description: Optional lighting/atmosphere mood. Affects brightness and contrast only, never the style. Defaults to warm-collected (historical behavior).
       required:
         - storageKey
         - styleId
@@ -1256,11 +1404,74 @@ components:
           description: The style that was applied
         shopToken:
           type: string
-          description: Token authorizing shop-the-look analysis of this generated image
+          description: Token authorizing shop-the-look analysis of this generated image. Only present once the render is approved — new renders are pending human review and get a statusToken instead.
+        reviewStatus:
+          type: string
+          enum: [pending, approved, rejected]
+          description: Human-review status of the render. New renders start pending and cannot be shopped or shared until approved.
+        statusToken:
+          type: string
+          description: Capability for polling /image-gen/render-status; when the render is approved, that endpoint returns the shopToken.
       required:
         - outputUrl
         - outputStorageKey
         - styleId
+
+    RenderStatusInput:
+      type: object
+      properties:
+        storageKey:
+          type: string
+          description: Storage key of the generated render
+        statusToken:
+          type: string
+          description: Status capability issued alongside the render
+      required:
+        - storageKey
+        - statusToken
+
+    RenderStatusResult:
+      type: object
+      properties:
+        reviewStatus:
+          type: string
+          enum: [pending, approved, rejected]
+        outputUrl:
+          type: string
+          description: Fresh signed URL for the render, so creators can keep seeing their pending design
+        shopToken:
+          type: string
+          description: Present only when the render is approved
+      required:
+        - reviewStatus
+
+    ReviewGuestRenderRequest:
+      type: object
+      properties:
+        storageKey:
+          type: string
+        status:
+          type: string
+          enum: [pending, approved, rejected]
+      required:
+        - storageKey
+        - status
+
+    RenderReview:
+      type: object
+      properties:
+        storageKey:
+          type: string
+        reviewStatus:
+          type: string
+          enum: [pending, approved, rejected]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - storageKey
+        - reviewStatus
+        - createdAt
 
     SourceImageResult:
       type: object

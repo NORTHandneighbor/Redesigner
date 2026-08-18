@@ -37,6 +37,11 @@ import type {
   ImageRestyleResult,
   LogInRequest,
   RenameHomeImageVariantRequest,
+  RenderReview,
+  RenderStatusInput,
+  RenderStatusResult,
+  ReviewGuestRenderRequest,
+  ReviewHomeImageVariantRequest,
   SetProfilePhotoRequest,
   ShopTheLookInput,
   ShopTheLookResult,
@@ -882,6 +887,147 @@ export const useRestyleRoom = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getRestyleRoomMutationOptions(options));
+    }
+
+export const getGetRenderStatusUrl = () => {
+
+
+
+
+  return `/api/image-gen/render-status`
+}
+
+/**
+ * Authorized by the statusToken issued alongside the render. When the render is approved, this endpoint also returns the shopToken that unlocks Shop the Look.
+ * @summary Check the human-review status of a generated render
+ */
+export const getRenderStatus = async (renderStatusInput: RenderStatusInput, options?: RequestInit): Promise<RenderStatusResult> => {
+
+  return customFetch<RenderStatusResult>(getGetRenderStatusUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(renderStatusInput)
+  }
+);}
+
+
+
+
+export const getGetRenderStatusMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getRenderStatus>>, TError,{data: BodyType<RenderStatusInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof getRenderStatus>>, TError,{data: BodyType<RenderStatusInput>}, TContext> => {
+
+const mutationKey = ['getRenderStatus'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof getRenderStatus>>, {data: BodyType<RenderStatusInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  getRenderStatus(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GetRenderStatusMutationResult = NonNullable<Awaited<ReturnType<typeof getRenderStatus>>>
+    export type GetRenderStatusMutationBody = BodyType<RenderStatusInput>
+    export type GetRenderStatusMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Check the human-review status of a generated render
+ */
+export const useGetRenderStatus = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getRenderStatus>>, TError,{data: BodyType<RenderStatusInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof getRenderStatus>>,
+        TError,
+        {data: BodyType<RenderStatusInput>},
+        TContext
+      > => {
+      return useMutation(getGetRenderStatusMutationOptions(options));
+    }
+
+export const getReviewGuestRenderUrl = () => {
+
+
+
+
+  return `/api/image-gen/render-reviews`
+}
+
+/**
+ * @summary Approve or reject a guest web render (admin only)
+ */
+export const reviewGuestRender = async (reviewGuestRenderRequest: ReviewGuestRenderRequest, options?: RequestInit): Promise<RenderReview> => {
+
+  return customFetch<RenderReview>(getReviewGuestRenderUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(reviewGuestRenderRequest)
+  }
+);}
+
+
+
+
+export const getReviewGuestRenderMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewGuestRender>>, TError,{data: BodyType<ReviewGuestRenderRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reviewGuestRender>>, TError,{data: BodyType<ReviewGuestRenderRequest>}, TContext> => {
+
+const mutationKey = ['reviewGuestRender'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reviewGuestRender>>, {data: BodyType<ReviewGuestRenderRequest>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  reviewGuestRender(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReviewGuestRenderMutationResult = NonNullable<Awaited<ReturnType<typeof reviewGuestRender>>>
+    export type ReviewGuestRenderMutationBody = BodyType<ReviewGuestRenderRequest>
+    export type ReviewGuestRenderMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Approve or reject a guest web render (admin only)
+ */
+export const useReviewGuestRender = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewGuestRender>>, TError,{data: BodyType<ReviewGuestRenderRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof reviewGuestRender>>,
+        TError,
+        {data: BodyType<ReviewGuestRenderRequest>},
+        TContext
+      > => {
+      return useMutation(getReviewGuestRenderMutationOptions(options));
     }
 
 export const getShopTheLookUrl = () => {
@@ -1751,6 +1897,78 @@ export const useDeleteHomeImageVariant = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getDeleteHomeImageVariantMutationOptions(options));
+    }
+
+export const getReviewHomeImageVariantUrl = (variantId: string,) => {
+
+
+
+
+  return `/api/variants/${variantId}/review`
+}
+
+/**
+ * Sets the human-review status of an AI-generated variant. Restricted to the admin allowlist. Approving a render unlocks sharing and Shop the Look.
+ * @summary Approve or reject a generated variant (admin only)
+ */
+export const reviewHomeImageVariant = async (variantId: string,
+    reviewHomeImageVariantRequest: ReviewHomeImageVariantRequest, options?: RequestInit): Promise<HomeImageVariant> => {
+
+  return customFetch<HomeImageVariant>(getReviewHomeImageVariantUrl(variantId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(reviewHomeImageVariantRequest)
+  }
+);}
+
+
+
+
+export const getReviewHomeImageVariantMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewHomeImageVariant>>, TError,{variantId: string;data: BodyType<ReviewHomeImageVariantRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reviewHomeImageVariant>>, TError,{variantId: string;data: BodyType<ReviewHomeImageVariantRequest>}, TContext> => {
+
+const mutationKey = ['reviewHomeImageVariant'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reviewHomeImageVariant>>, {variantId: string;data: BodyType<ReviewHomeImageVariantRequest>}> = (props) => {
+          const {variantId,data} = props ?? {};
+
+          return  reviewHomeImageVariant(variantId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReviewHomeImageVariantMutationResult = NonNullable<Awaited<ReturnType<typeof reviewHomeImageVariant>>>
+    export type ReviewHomeImageVariantMutationBody = BodyType<ReviewHomeImageVariantRequest>
+    export type ReviewHomeImageVariantMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Approve or reject a generated variant (admin only)
+ */
+export const useReviewHomeImageVariant = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewHomeImageVariant>>, TError,{variantId: string;data: BodyType<ReviewHomeImageVariantRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof reviewHomeImageVariant>>,
+        TError,
+        {variantId: string;data: BodyType<ReviewHomeImageVariantRequest>},
+        TContext
+      > => {
+      return useMutation(getReviewHomeImageVariantMutationOptions(options));
     }
 
 export const getCreateHomeImageVariantUrl = (id: string,) => {

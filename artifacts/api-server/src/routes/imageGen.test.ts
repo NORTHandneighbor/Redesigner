@@ -59,11 +59,54 @@ vi.mock("../lib/shopToken.js", () => ({
   isShopTokenForKey: vi.fn().mockReturnValue(true),
   shopTokenFor: vi.fn().mockReturnValue("mock-shop-token"),
   generateTokenFor: vi.fn().mockReturnValue("mock-generate-token"),
+  statusTokenFor: vi.fn().mockReturnValue("mock-status-token"),
+  isValidStatusToken: vi.fn((_key: string, token: string) => token === "mock-status-token"),
 }));
 
 // Optional auth — most restyle tests don't need a real user.
 vi.mock("../lib/auth.js", () => ({
   verifyToken: vi.fn().mockReturnValue({ sub: "user-1" }),
+}));
+
+// Mock DB — used by the shop-the-look review gate, the restyle pending
+// insert, render-status lookups, and the admin render-review update.
+// mockDbLookup drives all select chains (awaitable at .where or .limit).
+const mockDbLookup = vi.hoisted(() => vi.fn());
+const mockDbInsert = vi.hoisted(() => vi.fn());
+const mockDbUpdate = vi.hoisted(() => vi.fn());
+vi.mock("@workspace/db", () => ({
+  db: {
+    select: vi.fn(() => ({
+      from: vi.fn(() => {
+        // Thenable at .where() (shop gate fetches all rows) AND supports
+        // .limit() (render-status / admin email lookups).
+        const whereResult = {
+          limit: vi.fn(() => mockDbLookup()),
+          then: (resolve: (v: unknown) => void, reject: (e: unknown) => void) =>
+            mockDbLookup().then(resolve, reject),
+        };
+        return { where: vi.fn(() => whereResult) };
+      }),
+    })),
+    insert: mockDbInsert,
+    update: mockDbUpdate,
+  },
+  homeImageVariantsTable: { storageKey: "storageKey", reviewStatus: "reviewStatus" },
+  renderReviewsTable: { storageKey: "storageKey", reviewStatus: "reviewStatus" },
+  usersTable: { id: "id", email: "email" },
+  REVIEW_STATUSES: ["pending", "approved", "rejected"],
+}));
+
+vi.mock("drizzle-orm", () => ({
+  eq: vi.fn((_col: unknown, val: unknown) => val),
+  desc: vi.fn(),
+}));
+
+// Mock the recorded product list for shop-the-look.
+const mockGetShopTheLookItems = vi.hoisted(() => vi.fn());
+vi.mock("../lib/generatedImageProducts.js", () => ({
+  recordGeneratedImageProducts: vi.fn().mockResolvedValue(undefined),
+  getShopTheLookItems: mockGetShopTheLookItems,
 }));
 
 // Rate limiter — always allow in tests.
@@ -126,8 +169,10 @@ describe("POST /image-gen/restyle", () => {
   beforeEach(() => {
     app = buildApp();
     mockMatchCatalogItems.mockReset();
-    // Default: catalog has one item (success path).
+    mockDbInsert.mockReset();
+    // Default: catalog has one item (success path); pending-review insert succeeds.
     mockMatchCatalogItems.mockResolvedValue([CATALOG_ITEM]);
+    mockDbInsert.mockReturnValue({ values: vi.fn().mockResolvedValue(undefined) });
   });
 
   it("returns 400 when storageKey is missing", async () => {
@@ -200,5 +245,172 @@ describe("POST /image-gen/restyle", () => {
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty("outputStorageKey");
     expect(res.body).toHaveProperty("outputUrl");
+  });
+
+  it("new renders are pending review: no shopToken, statusToken issued, review row inserted", async () => {
+    const valuesSpy = vi.fn().mockResolvedValue(undefined);
+    mockDbInsert.mockReturnValue({ values: valuesSpy });
+    const res = await request(app).post("/image-gen/restyle").send(BASE_BODY);
+    expect(res.status).toBe(200);
+    expect(res.body.reviewStatus).toBe("pending");
+    expect(res.body.shopToken).toBeUndefined();
+    expect(typeof res.body.statusToken).toBe("string");
+    expect(valuesSpy).toHaveBeenCalledWith(expect.objectContaining({ reviewStatus: "pending" }));
+  });
+
+  it("fails closed when the pending-review row cannot be written", async () => {
+    mockDbInsert.mockReturnValue({ values: vi.fn().mockRejectedValue(new Error("db down")) });
+    const res = await request(app).post("/image-gen/restyle").send(BASE_BODY);
+    expect(res.status).toBe(500);
+  });
+
+  it("returns 400 for an unknown moodId", async () => {
+    const res = await request(app)
+      .post("/image-gen/restyle")
+      .send({ ...BASE_BODY, moodId: "neon-disco" });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/moodId must be one of/i);
+  });
+
+  it("accepts a valid moodId", async () => {
+    const res = await request(app)
+      .post("/image-gen/restyle")
+      .send({ ...BASE_BODY, moodId: "light-timeless" });
+    expect(res.status).toBe(200);
+  });
+
+  it("succeeds with no moodId (default mood, historical behavior)", async () => {
+    const res = await request(app).post("/image-gen/restyle").send(BASE_BODY);
+    expect(res.status).toBe(200);
+  });
+});
+
+describe("POST /image-gen/shop-the-look review gate", () => {
+  let app: ReturnType<typeof buildApp>;
+
+  const SHOP_BODY = { storageKey: "/objects/generated/render.jpg", token: "valid-shop-token" };
+  const ITEMS = [{ name: "Sofa", category: "sofa", description: "", price: 999, shopUrl: "https://example.com", imageUrl: null }];
+
+  beforeEach(() => {
+    app = buildApp();
+    mockDbLookup.mockReset();
+    mockGetShopTheLookItems.mockReset();
+    mockGetShopTheLookItems.mockResolvedValue(ITEMS);
+  });
+
+  it("allows shopping when no variant row exists (guest web images, auto-approved)", async () => {
+    mockDbLookup.mockResolvedValue([]);
+    const res = await request(app).post("/image-gen/shop-the-look").send(SHOP_BODY);
+    expect(res.status).toBe(200);
+    expect(res.body.items).toHaveLength(1);
+  });
+
+  it("allows shopping an approved variant", async () => {
+    mockDbLookup.mockResolvedValue([{ reviewStatus: "approved" }]);
+    const res = await request(app).post("/image-gen/shop-the-look").send(SHOP_BODY);
+    expect(res.status).toBe(200);
+  });
+
+  it("blocks shopping a pending variant", async () => {
+    mockDbLookup.mockResolvedValue([{ reviewStatus: "pending" }]);
+    const res = await request(app).post("/image-gen/shop-the-look").send(SHOP_BODY);
+    expect(res.status).toBe(403);
+    expect(res.body.error).toMatch(/awaiting review/i);
+  });
+
+  it("blocks shopping a rejected variant", async () => {
+    mockDbLookup.mockResolvedValue([{ reviewStatus: "rejected" }]);
+    const res = await request(app).post("/image-gen/shop-the-look").send(SHOP_BODY);
+    expect(res.status).toBe(403);
+  });
+});
+
+describe("POST /image-gen/render-status", () => {
+  let app: ReturnType<typeof buildApp>;
+
+  beforeEach(() => {
+    app = buildApp();
+    mockDbLookup.mockReset();
+  });
+
+  it("returns 403 for an invalid status token", async () => {
+    const res = await request(app)
+      .post("/image-gen/render-status")
+      .send({ storageKey: "/objects/generated/x.jpg", statusToken: "wrong" });
+    expect(res.status).toBe(403);
+  });
+
+  it("returns pending without a shopToken", async () => {
+    mockDbLookup.mockResolvedValue([{ reviewStatus: "pending" }]);
+    const res = await request(app)
+      .post("/image-gen/render-status")
+      .send({ storageKey: "/objects/generated/x.jpg", statusToken: "mock-status-token" });
+    expect(res.status).toBe(200);
+    expect(res.body.reviewStatus).toBe("pending");
+    expect(res.body.shopToken).toBeUndefined();
+  });
+
+  it("returns approved WITH a shopToken", async () => {
+    mockDbLookup.mockResolvedValue([{ reviewStatus: "approved" }]);
+    const res = await request(app)
+      .post("/image-gen/render-status")
+      .send({ storageKey: "/objects/generated/x.jpg", statusToken: "mock-status-token" });
+    expect(res.status).toBe(200);
+    expect(res.body.reviewStatus).toBe("approved");
+    expect(res.body.shopToken).toBe("mock-shop-token");
+  });
+
+  it("treats a render with no review row as approved (pre-gate historical render)", async () => {
+    mockDbLookup.mockResolvedValue([]);
+    const res = await request(app)
+      .post("/image-gen/render-status")
+      .send({ storageKey: "/objects/generated/old.jpg", statusToken: "mock-status-token" });
+    expect(res.status).toBe(200);
+    expect(res.body.reviewStatus).toBe("approved");
+  });
+});
+
+describe("PATCH /image-gen/render-reviews (admin)", () => {
+  let app: ReturnType<typeof buildApp>;
+
+  beforeEach(() => {
+    app = buildApp();
+    mockDbLookup.mockReset();
+    mockDbUpdate.mockReset();
+    mockDbUpdate.mockReturnValue({
+      set: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          returning: vi.fn().mockResolvedValue([
+            { storageKey: "/objects/generated/x.jpg", reviewStatus: "approved", createdAt: new Date() },
+          ]),
+        }),
+      }),
+    });
+  });
+
+  it("returns 401 without auth", async () => {
+    const res = await request(app)
+      .patch("/image-gen/render-reviews")
+      .send({ storageKey: "/objects/generated/x.jpg", status: "approved" });
+    expect(res.status).toBe(401);
+  });
+
+  it("returns 403 for a non-admin user", async () => {
+    mockDbLookup.mockResolvedValue([{ email: "random@example.com" }]);
+    const res = await request(app)
+      .patch("/image-gen/render-reviews")
+      .set({ Authorization: "Bearer mock-token" })
+      .send({ storageKey: "/objects/generated/x.jpg", status: "approved" });
+    expect(res.status).toBe(403);
+  });
+
+  it("lets an admin approve a guest render", async () => {
+    mockDbLookup.mockResolvedValue([{ email: "jaioee11@gmail.com" }]);
+    const res = await request(app)
+      .patch("/image-gen/render-reviews")
+      .set({ Authorization: "Bearer mock-token" })
+      .send({ storageKey: "/objects/generated/x.jpg", status: "approved" });
+    expect(res.status).toBe(200);
+    expect(res.body.reviewStatus).toBe("approved");
   });
 });

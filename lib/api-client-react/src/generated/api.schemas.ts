@@ -123,6 +123,23 @@ export interface RenameHomeImageVariantRequest {
   label: string;
 }
 
+/**
+ * New human-review status for the variant
+ */
+export type ReviewHomeImageVariantRequestStatus = typeof ReviewHomeImageVariantRequestStatus[keyof typeof ReviewHomeImageVariantRequestStatus];
+
+
+export const ReviewHomeImageVariantRequestStatus = {
+  pending: 'pending',
+  approved: 'approved',
+  rejected: 'rejected',
+} as const;
+
+export interface ReviewHomeImageVariantRequest {
+  /** New human-review status for the variant */
+  status: ReviewHomeImageVariantRequestStatus;
+}
+
 export interface CreateHomeImageVariantRequest {
   /** The objectPath of the modified image (already uploaded to object storage) */
   storageKey: string;
@@ -132,6 +149,18 @@ export interface CreateHomeImageVariantRequest {
   label?: string | null;
 }
 
+/**
+ * Human-review status of this render. Only approved renders can be shared, shown to clients, or shopped.
+ */
+export type HomeImageVariantReviewStatus = typeof HomeImageVariantReviewStatus[keyof typeof HomeImageVariantReviewStatus];
+
+
+export const HomeImageVariantReviewStatus = {
+  pending: 'pending',
+  approved: 'approved',
+  rejected: 'rejected',
+} as const;
+
 export interface HomeImageVariant {
   id: string;
   /** The ID of the original home image */
@@ -140,8 +169,10 @@ export interface HomeImageVariant {
   kind: string;
   label?: string | null;
   createdAt: string;
-  /** Token authorizing shop-the-look analysis of this variant's generated image. Absent for mock/placeholder variants. */
+  /** Token authorizing shop-the-look analysis of this variant's generated image. Absent for mock/placeholder variants and for renders still awaiting review. */
   shopToken?: string;
+  /** Human-review status of this render. Only approved renders can be shared, shown to clients, or shopped. */
+  reviewStatus?: HomeImageVariantReviewStatus;
 }
 
 /**
@@ -187,6 +218,18 @@ export type ImageRestyleInputDimensions = {
   ceilingHeightFt?: number;
 };
 
+/**
+ * Optional lighting/atmosphere mood. Affects brightness and contrast only, never the style. Defaults to warm-collected (historical behavior).
+ */
+export type ImageRestyleInputMoodId = typeof ImageRestyleInputMoodId[keyof typeof ImageRestyleInputMoodId];
+
+
+export const ImageRestyleInputMoodId = {
+  'light-timeless': 'light-timeless',
+  'warm-collected': 'warm-collected',
+  'moody-cozy': 'moody-cozy',
+} as const;
+
 export interface ImageRestyleInput {
   /** Storage key of the uploaded room photo */
   storageKey: string;
@@ -198,6 +241,8 @@ export interface ImageRestyleInput {
   dimensions?: ImageRestyleInputDimensions;
   /** Expiry-enforced generation token (generateToken) issued by the upload endpoint for this exact storageKey; required to authorize paid restyling */
   sourceToken: string;
+  /** Optional lighting/atmosphere mood. Affects brightness and contrast only, never the style. Defaults to warm-collected (historical behavior). */
+  moodId?: ImageRestyleInputMoodId;
 }
 
 export interface ShopTheLookInput {
@@ -292,6 +337,18 @@ export type CatalogItem = CatalogItemInput & ({
   createdAt: string;
 });
 
+/**
+ * Human-review status of the render. New renders start pending and cannot be shopped or shared until approved.
+ */
+export type ImageRestyleResultReviewStatus = typeof ImageRestyleResultReviewStatus[keyof typeof ImageRestyleResultReviewStatus];
+
+
+export const ImageRestyleResultReviewStatus = {
+  pending: 'pending',
+  approved: 'approved',
+  rejected: 'rejected',
+} as const;
+
 export interface ImageRestyleResult {
   /** Signed URL for the restyled image */
   outputUrl: string;
@@ -299,8 +356,63 @@ export interface ImageRestyleResult {
   outputStorageKey: string;
   /** The style that was applied */
   styleId: string;
-  /** Token authorizing shop-the-look analysis of this generated image */
+  /** Token authorizing shop-the-look analysis of this generated image. Only present once the render is approved — new renders are pending human review and get a statusToken instead. */
   shopToken?: string;
+  /** Human-review status of the render. New renders start pending and cannot be shopped or shared until approved. */
+  reviewStatus?: ImageRestyleResultReviewStatus;
+  /** Capability for polling /image-gen/render-status; when the render is approved, that endpoint returns the shopToken. */
+  statusToken?: string;
+}
+
+export interface RenderStatusInput {
+  /** Storage key of the generated render */
+  storageKey: string;
+  /** Status capability issued alongside the render */
+  statusToken: string;
+}
+
+export type RenderStatusResultReviewStatus = typeof RenderStatusResultReviewStatus[keyof typeof RenderStatusResultReviewStatus];
+
+
+export const RenderStatusResultReviewStatus = {
+  pending: 'pending',
+  approved: 'approved',
+  rejected: 'rejected',
+} as const;
+
+export interface RenderStatusResult {
+  reviewStatus: RenderStatusResultReviewStatus;
+  /** Present only when the render is approved */
+  shopToken?: string;
+}
+
+export type ReviewGuestRenderRequestStatus = typeof ReviewGuestRenderRequestStatus[keyof typeof ReviewGuestRenderRequestStatus];
+
+
+export const ReviewGuestRenderRequestStatus = {
+  pending: 'pending',
+  approved: 'approved',
+  rejected: 'rejected',
+} as const;
+
+export interface ReviewGuestRenderRequest {
+  storageKey: string;
+  status: ReviewGuestRenderRequestStatus;
+}
+
+export type RenderReviewReviewStatus = typeof RenderReviewReviewStatus[keyof typeof RenderReviewReviewStatus];
+
+
+export const RenderReviewReviewStatus = {
+  pending: 'pending',
+  approved: 'approved',
+  rejected: 'rejected',
+} as const;
+
+export interface RenderReview {
+  storageKey: string;
+  reviewStatus: RenderReviewReviewStatus;
+  createdAt: string;
 }
 
 export interface SourceImageResult {

@@ -78,6 +78,42 @@ export function isValidGenerateToken(storageKey: string, token: string): boolean
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+// ---------------------------------------------------------------------------
+// Status tokens — a narrow capability that lets the guest web studio check the
+// human-review status of a render it generated, and receive a shop token once
+// (and only once) the render is approved. Issued by the restyle endpoint;
+// grants no shop access by itself.
+// ---------------------------------------------------------------------------
+
+function signStatusToken(storageKey: string, expiresAt: number): string {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret) throw new Error("SESSION_SECRET is not set");
+  return createHmac("sha256", secret)
+    .update(`render-status:${storageKey}:${expiresAt}`)
+    .digest("hex");
+}
+
+const STATUS_TTL_SECONDS = 30 * 24 * 60 * 60; // 30 days — reviews may take a while
+
+export function statusTokenFor(storageKey: string, ttlSeconds: number = STATUS_TTL_SECONDS): string {
+  const expiresAt = Math.floor(Date.now() / 1000) + ttlSeconds;
+  return `${expiresAt}.${signStatusToken(storageKey, expiresAt)}`;
+}
+
+/** Verify a status token: correct scope, correct key, and NOT expired. */
+export function isValidStatusToken(storageKey: string, token: string): boolean {
+  const match = /^(\d{1,12})\.([0-9a-f]{64})$/.exec(token);
+  if (!match) return false;
+  const expiresAt = Number(match[1]);
+  if (!Number.isFinite(expiresAt) || expiresAt < Math.floor(Date.now() / 1000)) {
+    return false;
+  }
+  const expected = signStatusToken(storageKey, expiresAt);
+  const a = Buffer.from(expected, "hex");
+  const b = Buffer.from(match[2], "hex");
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 export function isValidShopToken(storageKey: string, token: string): boolean {
   const match = /^(\d{1,12})\.([0-9a-f]{64})$/.exec(token);
   if (!match) return false;

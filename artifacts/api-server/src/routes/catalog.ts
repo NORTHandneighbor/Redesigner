@@ -1,42 +1,13 @@
-import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
-import { db, catalogItems, usersTable } from "@workspace/db";
+import { Router, type IRouter, type Request, type Response } from "express";
+import { db, catalogItems } from "@workspace/db";
 import { eq, desc } from "drizzle-orm";
 import { ObjectStorageService } from "../lib/objectStorage.js";
-import { requireAuth } from "../middlewares/requireAuth.js";
 import { STYLE_DESIGN_DIRECTIONS } from "../lib/interiorRestyle.js";
+// Shared admin allowlist (also gates render review) — see lib/adminAccess.ts.
+import { requireAdmin as requireCatalogAdmin } from "../lib/adminAccess.js";
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
-
-/**
- * Only these accounts may add, edit, or delete catalog items. Compared
- * against the user's CURRENT email from the database (not the JWT claim,
- * which can go stale after an email change).
- */
-const CATALOG_ADMIN_EMAILS = new Set([
-  "jaioee11@gmail.com",
-  "snludwig@gmail.com",
-  "northandneighbor@gmail.com",
-]);
-
-async function requireCatalogAdmin(req: Request, res: Response, next: NextFunction) {
-  requireAuth(req, res, async () => {
-    try {
-      const [row] = await db
-        .select({ email: usersTable.email })
-        .from(usersTable)
-        .where(eq(usersTable.id, req.user!.sub))
-        .limit(1);
-      if (!row || !CATALOG_ADMIN_EMAILS.has(row.email.toLowerCase())) {
-        res.status(403).json({ error: "You don't have permission to manage the catalog" });
-        return;
-      }
-      next();
-    } catch (err) {
-      next(err);
-    }
-  });
-}
 
 export const DESIGN_DIRECTIONS = ["light-timeless", "warm-collected", "moody-cozy"] as const;
 

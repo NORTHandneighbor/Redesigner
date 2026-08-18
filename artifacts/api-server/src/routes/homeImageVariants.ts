@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { eq } from "drizzle-orm";
-import { db, homeImagesTable, homeImageVariantsTable } from "@workspace/db";
+import { db, homeImagesTable, homeImageVariantsTable, renderReviewsTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { CreateHomeImageVariantBody, RenameHomeImageVariantBody, SetHomeImageVariantOrderBody } from "@workspace/api-zod";
@@ -9,6 +9,7 @@ import {
   selectInsertionProducts,
   buildRestylePrompt,
   parseRoomDimensions,
+  parseMoodId,
   ROOM_LABELS,
   STYLE_ADDITIONS,
   type RoomDimensions,
@@ -19,13 +20,20 @@ import {
 import { shopTokenFor } from "../lib/shopToken.js";
 import { matchCatalogItems, CatalogUnavailableError } from "../lib/catalogMatch.js";
 import { recordGeneratedImageProducts } from "../lib/generatedImageProducts.js";
+import { requireAdmin } from "../lib/adminAccess.js";
+import { REVIEW_STATUSES, type ReviewStatus } from "@workspace/db";
 
 /**
  * Attach a shop-the-look token to a variant record when its storage key is a
  * real generated object (mock/placeholder keys can't be analyzed).
+ * Renders awaiting human review never get a token — Shop the Look, sharing,
+ * and client-facing surfaces unlock only once a reviewer approves.
  */
-function withShopToken<T extends { storageKey: string }>(variant: T): T & { shopToken?: string } {
+function withShopToken<T extends { storageKey: string; reviewStatus?: string | null }>(
+  variant: T,
+): T & { shopToken?: string } {
   if (variant.storageKey.startsWith("mock/")) return variant;
+  if (variant.reviewStatus && variant.reviewStatus !== "approved") return variant;
   try {
     return { ...variant, shopToken: shopTokenFor(variant.storageKey) };
   } catch {
@@ -56,6 +64,7 @@ async function buildMobileRestylePrompt(
   styleId?: string,
   roomType?: string,
   dimensions?: RoomDimensions,
+  moodId?: string,
 ): Promise<{ prompt: string; resolvedStyleId: string; matchedItems: CatalogPromptItem[] }> {
   const resolvedStyleId = (styleId && STYLE_ADDITIONS[styleId] ? styleId : undefined)
     ?? styleIdFromLabel(styleLabel);
@@ -77,7 +86,7 @@ async function buildMobileRestylePrompt(
     throw new EmptyCatalogError();
   }
   return {
-    prompt: buildRestylePrompt(resolvedStyleId, roomType ?? "room", dimensions, matchedItems) + variation,
+    prompt: buildRestylePrompt(resolvedStyleId, roomType ?? "room", dimensions, matchedItems, moodId) + variation,
     resolvedStyleId,
     matchedItems,
   };
@@ -139,13 +148,14 @@ router.post(
     const userId = req.user!.sub;
     const parentId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 
-    const { imageKey, styleLabel, styleId, roomType, label, dimensions } = req.body as {
+    const { imageKey, styleLabel, styleId, roomType, label, dimensions, moodId } = req.body as {
       imageKey?: string;
       styleLabel?: string;
       styleId?: string;
       roomType?: string;
       label?: string;
       dimensions?: unknown;
+      moodId?: unknown;
     };
 
     if (!imageKey) {
@@ -156,6 +166,12 @@ router.post(
     const parsedDims = parseRoomDimensions(dimensions);
     if (!parsedDims.ok) {
       res.status(400).json({ error: parsedDims.error });
+      return;
+    }
+
+    const parsedMood = parseMoodId(moodId);
+    if (!parsedMood.ok) {
+      res.status(400).json({ error: parsedMood.error });
       return;
     }
 
@@ -183,7 +199,7 @@ router.post(
       let resolvedStyleId: string;
       let matchedItems: CatalogPromptItem[];
       try {
-        ({ prompt, resolvedStyleId, matchedItems } = await buildMobileRestylePrompt(imageKey, styleLabel, styleId, roomType, parsedDims.dims));
+        ({ prompt, resolvedStyleId, matchedItems } = await buildMobileRestylePrompt(imageKey, styleLabel, styleId, roomType, parsedDims.dims, parsedMood.moodId));
       } catch (err) {
         if (err instanceof UnknownStyleError) {
           res.status(400).json({ error: err.message });
@@ -233,6 +249,13 @@ router.post(
         req.log.warn({ err, storageKey }, "Could not record generated-image products");
       }
 
+      // Durable review provenance, keyed on the storage key itself. This
+      // record outlives the variant row, so deleting the variant and
+      // re-saving the same storage key cannot mint an approved duplicate.
+      await db
+        .insert(renderReviewsTable)
+        .values({ storageKey, reviewStatus: "pending" });
+
       // Persist variant record
       const [variant] = await db
         .insert(homeImageVariantsTable)
@@ -241,6 +264,9 @@ router.post(
           storageKey,
           kind: "restyle",
           label: label ?? null,
+          // New AI renders wait for human review; the creator still sees the
+          // result immediately (labeled as pending in the client).
+          reviewStatus: "pending",
         })
         .returning();
 
@@ -280,6 +306,33 @@ router.post(
     try {
       const parent = await getOwnedParent(parentId, userId, res);
       if (!parent) return;
+
+      // A storage key belongs to exactly one variant. Reusing the key of an
+      // existing variant would create an 'approved'-by-default duplicate that
+      // bypasses the human-review gate on the original render.
+      const [existingForKey] = await db
+        .select({ id: homeImageVariantsTable.id })
+        .from(homeImageVariantsTable)
+        .where(eq(homeImageVariantsTable.storageKey, storageKey))
+        .limit(1);
+      if (existingForKey) {
+        res.status(409).json({ error: "A variant already exists for this image" });
+        return;
+      }
+
+      // Durable review check: generated renders keep a review record keyed
+      // on the storage key even after their variant row is deleted. A
+      // non-approved record blocks recreation — otherwise delete-then-resave
+      // would mint an approved-by-default duplicate around the review gate.
+      const [reviewRecord] = await db
+        .select({ reviewStatus: renderReviewsTable.reviewStatus })
+        .from(renderReviewsTable)
+        .where(eq(renderReviewsTable.storageKey, storageKey))
+        .limit(1);
+      if (reviewRecord && reviewRecord.reviewStatus !== "approved") {
+        res.status(409).json({ error: "This image is awaiting review and can't be saved as a variant yet." });
+        return;
+      }
 
       // Set ACL on the variant object — scoped to the same owner as the parent
       try {
@@ -452,6 +505,56 @@ router.get(
     } catch (error) {
       req.log.error({ err: error }, "Error fetching variant order");
       res.status(500).json({ error: "Failed to fetch variant order" });
+    }
+  }
+);
+
+/**
+ * PATCH /variants/:variantId/review
+ * Approve or reject a generated render. Admin allowlist only — approval
+ * unlocks sharing, gallery, client-final use, and Shop the Look.
+ * Body: { status: "approved" | "rejected" | "pending" }
+ */
+router.patch(
+  "/variants/:variantId/review",
+  requireAdmin,
+  async (req: Request, res: Response) => {
+    const variantId = Array.isArray(req.params.variantId)
+      ? req.params.variantId[0]
+      : req.params.variantId;
+    const { status } = req.body as { status?: string };
+
+    if (!status || !REVIEW_STATUSES.includes(status as ReviewStatus)) {
+      res.status(400).json({ error: `status must be one of: ${REVIEW_STATUSES.join(", ")}` });
+      return;
+    }
+
+    try {
+      const [updated] = await db
+        .update(homeImageVariantsTable)
+        .set({ reviewStatus: status as ReviewStatus })
+        .where(eq(homeImageVariantsTable.id, variantId))
+        .returning();
+
+      if (!updated) {
+        res.status(404).json({ error: "Variant not found" });
+        return;
+      }
+      // Keep the durable per-storage-key review record in sync so the
+      // decision survives variant deletion (upsert covers older variants
+      // that predate the record).
+      await db
+        .insert(renderReviewsTable)
+        .values({ storageKey: updated.storageKey, reviewStatus: status as ReviewStatus })
+        .onConflictDoUpdate({
+          target: renderReviewsTable.storageKey,
+          set: { reviewStatus: status as ReviewStatus },
+        });
+      req.log.info({ variantId, status }, "Variant review status updated");
+      res.json(withShopToken(updated));
+    } catch (error) {
+      req.log.error({ err: error }, "Error updating variant review status");
+      res.status(500).json({ error: "Failed to update review status" });
     }
   }
 );

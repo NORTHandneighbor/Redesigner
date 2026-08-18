@@ -2,7 +2,7 @@ import React, { useState, useRef } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster, toast } from 'sonner';
 import { Upload, Loader2, Download, Image as ImageIcon, Check, ShoppingBag, ArrowLeft, ExternalLink, X } from 'lucide-react';
-import { useRestyleRoom, useShopTheLook } from '@workspace/api-client-react';
+import { useRestyleRoom, useShopTheLook, type ImageRestyleInputMoodId } from '@workspace/api-client-react';
 import { cn, Button } from './components/ui';
 import { CatalogPage } from './CatalogPage';
 
@@ -13,7 +13,17 @@ type StyleId = 'classic' | 'coastal' | 'modern' | 'transitional' | 'warm-minimal
 type RoomTypeId = 'living-room' | 'kitchen' | 'dining-room' | 'bedroom' | 'bathroom' | 'play-room' | 'home-office';
 type SourceImage = { storageKey: string; previewUrl: string; token: string; generateToken: string };
 type RoomDimensions = { widthFt?: number; lengthFt?: number; ceilingHeightFt?: number };
-type RestyleResult = { outputUrl: string; outputStorageKey: string; styleId: StyleId; shopToken: string };
+type ReviewStatus = 'pending' | 'approved' | 'rejected';
+type RestyleResult = {
+  outputUrl: string;
+  outputStorageKey: string;
+  styleId: StyleId;
+  /** Present only once the render is approved by human review. */
+  shopToken?: string;
+  reviewStatus?: ReviewStatus;
+  /** Capability for polling review status; issued for new (pending) renders. */
+  statusToken?: string;
+};
 type HistoryEntry = { id: string; sourceStorageKey: string; sourceToken: string; sourcePreviewUrl: string; result: RestyleResult; styleLabel: string };
 // Minimal fields persisted to localStorage — URLs and tokens are short-lived,
 // so they're re-issued via /rehydrate on load rather than trusted from storage.
@@ -24,11 +34,19 @@ type PersistedEntry = {
   sourceStorageKey: string;
   sourceToken: string;
   outputStorageKey: string;
-  shopToken: string;
+  shopToken?: string;
+  reviewStatus?: ReviewStatus;
+  statusToken?: string;
 };
 
 const HISTORY_STORAGE_KEY = 'atelier-history-v1';
 type ShopItem = { name: string; category: string; description: string; price?: number | null; shopUrl: string; imageUrl?: string | null };
+
+const MOOD_OPTIONS = [
+  { id: 'light-timeless', label: 'Light + Timeless', hint: 'Bright & airy' },
+  { id: 'warm-collected', label: 'Warm + Collected', hint: 'Balanced warmth' },
+  { id: 'moody-cozy', label: 'Moody + Cozy', hint: 'Deep & intimate' },
+] as const;
 
 const STYLES = [
   { id: "classic", label: "Classic", description: "Timeless & refined", color: "bg-[#333B44]", textColor: "text-white" },
@@ -76,6 +94,21 @@ async function rehydrateAssets(
   return data.results;
 }
 
+// Check the human-review status of a render awaiting approval. Returns a
+// fresh output URL, and the shopToken once (and only once) approved.
+async function fetchRenderStatus(
+  storageKey: string,
+  statusToken: string,
+): Promise<{ reviewStatus: ReviewStatus; outputUrl?: string; shopToken?: string } | null> {
+  const res = await fetch(`/api/image-gen/render-status`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ storageKey, statusToken }),
+  });
+  if (!res.ok) return null;
+  return res.json();
+}
+
 function loadPersistedHistory(): PersistedEntry[] {
   try {
     const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
@@ -85,7 +118,8 @@ function loadPersistedHistory(): PersistedEntry[] {
     return parsed.filter((e): e is PersistedEntry =>
       e && typeof e.id === 'string' &&
       typeof e.sourceStorageKey === 'string' && typeof e.sourceToken === 'string' &&
-      typeof e.outputStorageKey === 'string' && typeof e.shopToken === 'string'
+      typeof e.outputStorageKey === 'string' &&
+      (typeof e.shopToken === 'string' || typeof e.statusToken === 'string')
     );
   } catch {
     return [];
@@ -172,7 +206,7 @@ function ShopTheLookPage({ entry, onBack }: { entry: HistoryEntry; onBack: () =>
 
   const analyze = () => {
     shopMutation.mutate(
-      { data: { storageKey: entry.result.outputStorageKey, token: entry.result.shopToken } },
+      { data: { storageKey: entry.result.outputStorageKey, token: entry.result.shopToken ?? '' } },
       {
         onSuccess: (res) => setItems((res as { items: ShopItem[] }).items),
         onError: (err: any) => toast.error(err.error?.error || 'Could not load the product list. Please try again.'),
@@ -268,6 +302,7 @@ function MainStudio() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [sourceImage, setSourceImage] = useState<SourceImage | null>(null);
   const [selectedStyle, setSelectedStyle] = useState<StyleId | null>(null);
+  const [selectedMood, setSelectedMood] = useState<string>('warm-collected');
   const [selectedRoomType, setSelectedRoomType] = useState<RoomTypeId | null>(null);
   const [dimensions, setDimensions] = useState<{ widthFt: string; lengthFt: string; ceilingHeightFt: string }>({ widthFt: '', lengthFt: '', ceilingHeightFt: '' });
   const [isUploading, setIsUploading] = useState(false);
@@ -313,7 +348,12 @@ function MainStudio() {
       const seen = new Set<string>();
       const keys: { storageKey: string; token: string }[] = [];
       for (const e of persisted) {
-        for (const [storageKey, token] of [[e.sourceStorageKey, e.sourceToken], [e.outputStorageKey, e.shopToken]] as const) {
+        const pairs: (readonly [string, string])[] = [[e.sourceStorageKey, e.sourceToken]];
+        // Approved renders re-issue via /rehydrate (needs a shop token
+        // signature). Pending renders never got one — they refresh via
+        // /render-status below using their statusToken instead.
+        if (e.shopToken) pairs.push([e.outputStorageKey, e.shopToken]);
+        for (const [storageKey, token] of pairs) {
           if (!seen.has(storageKey)) {
             seen.add(storageKey);
             keys.push({ storageKey, token });
@@ -325,10 +365,33 @@ function MainStudio() {
       const expired: PersistedEntry[] = [];
       for (const e of persisted) {
         const src = results[e.sourceStorageKey];
-        const out = results[e.outputStorageKey];
-        if (!src || !out) {
+        if (!src) {
           // Dropped by the server — guest images are deleted from storage
           // 48h after upload unless attached to an account.
+          expired.push(e);
+          continue;
+        }
+        let result: RestyleResult | null = null;
+        if (e.shopToken) {
+          const out = results[e.outputStorageKey];
+          if (out) {
+            result = { outputUrl: out.url, outputStorageKey: e.outputStorageKey, styleId: e.styleId, shopToken: out.token, reviewStatus: 'approved' };
+          }
+        } else if (e.statusToken) {
+          // Pending render: refresh URL + check whether it's been approved.
+          const status = await fetchRenderStatus(e.outputStorageKey, e.statusToken);
+          if (status?.outputUrl) {
+            result = {
+              outputUrl: status.outputUrl,
+              outputStorageKey: e.outputStorageKey,
+              styleId: e.styleId,
+              reviewStatus: status.reviewStatus,
+              statusToken: e.statusToken,
+              ...(status.shopToken ? { shopToken: status.shopToken } : {}),
+            };
+          }
+        }
+        if (!result) {
           expired.push(e);
           continue;
         }
@@ -338,7 +401,7 @@ function MainStudio() {
           sourceToken: src.token,
           sourcePreviewUrl: src.url,
           styleLabel: e.styleLabel,
-          result: { outputUrl: out.url, outputStorageKey: e.outputStorageKey, styleId: e.styleId, shopToken: out.token },
+          result,
         });
       }
       if (restored.length > 0) {
@@ -398,12 +461,34 @@ function MainStudio() {
         sourceToken: e.sourceToken,
         outputStorageKey: e.result.outputStorageKey,
         shopToken: e.result.shopToken,
+        reviewStatus: e.result.reviewStatus,
+        statusToken: e.result.statusToken,
       }));
       localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(persisted));
     } catch {
       // localStorage unavailable/full — history still works for this session.
     }
   }, [history]);
+
+  // When a pending render is opened, re-check its review status so an
+  // admin approval unlocks Shop This Look without a page reload.
+  React.useEffect(() => {
+    if (!currentEntryId) return;
+    const entry = history.find(e => e.id === currentEntryId);
+    if (!entry || entry.result.shopToken || !entry.result.statusToken) return;
+    let cancelled = false;
+    fetchRenderStatus(entry.result.outputStorageKey, entry.result.statusToken).then(status => {
+      if (cancelled || !status) return;
+      if (status.reviewStatus !== entry.result.reviewStatus || status.shopToken) {
+        setHistory(prev => prev.map(e => e.id === entry.id
+          ? { ...e, result: { ...e.result, reviewStatus: status.reviewStatus, ...(status.shopToken ? { shopToken: status.shopToken } : {}) } }
+          : e));
+        if (status.shopToken) toast.success('Your design was approved — Shop This Look is now available');
+      }
+    });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentEntryId]);
 
   const handleFileUpload = async (file: File) => {
     if (file.size > 20 * 1024 * 1024) {
@@ -470,6 +555,7 @@ function MainStudio() {
           styleId: selectedStyle,
           roomType: selectedRoomType,
           sourceToken: sourceImage.generateToken,
+          moodId: selectedMood as ImageRestyleInputMoodId,
           ...(hasDims ? { dimensions: parsedDims } : {})
         }
       },
@@ -687,6 +773,37 @@ function MainStudio() {
               ))}
             </div>
           </section>
+
+          {/* Step 4: Lighting Mood */}
+          <section className="space-y-5">
+            <div className="flex items-center gap-3">
+              <div className="flex items-center justify-center w-5 h-5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold shadow-sm">4</div>
+              <h2 className="text-xs font-bold uppercase tracking-widest text-foreground/80">Lighting Mood</h2>
+            </div>
+            <p className="text-[10px] text-muted-foreground leading-relaxed">Sets the light and atmosphere — your chosen style stays the same.</p>
+            <div className="grid grid-cols-3 gap-2">
+              {MOOD_OPTIONS.map(mood => (
+                <button
+                  key={mood.id}
+                  onClick={() => setSelectedMood(mood.id)}
+                  className={cn(
+                    "relative flex flex-col items-center text-center rounded-xl border p-3 transition-all duration-200 outline-none bg-card",
+                    selectedMood === mood.id
+                      ? "ring-2 ring-primary border-transparent shadow-md bg-primary/5"
+                      : "border-border shadow-sm hover:shadow-md hover:border-muted-foreground/30"
+                  )}
+                >
+                  <div className="font-serif text-sm text-foreground leading-tight">{mood.label}</div>
+                  <div className="text-[9px] text-muted-foreground mt-1 uppercase tracking-widest font-semibold">{mood.hint}</div>
+                  {selectedMood === mood.id && (
+                    <div className="absolute top-2 right-2 text-primary">
+                      <Check className="w-3 h-3" strokeWidth={3} />
+                    </div>
+                  )}
+                </button>
+              ))}
+            </div>
+          </section>
         </div>
 
         {/* Action Bottom Bar */}
@@ -748,14 +865,25 @@ function MainStudio() {
              return (
                <div className="w-full h-full flex flex-col relative z-10 animate-in fade-in zoom-in-[0.98] duration-700">
                  <div className="absolute top-0 right-0 z-20 flex gap-3">
-                   <Button variant="outline" size="sm" className="uppercase tracking-widest text-[10px] font-bold bg-background/80 backdrop-blur border-border/50 shadow-sm hover:bg-background h-9 px-4" asChild>
-                     <a href={entry.result.outputUrl} download target="_blank" rel="noreferrer">
-                       <Download className="w-4 h-4 mr-2" /> Download Image
-                     </a>
-                   </Button>
-                   <Button size="sm" className="uppercase tracking-widest text-[10px] font-bold shadow-sm h-9 px-4" onClick={() => setShopEntryId(entry.id)}>
-                     <ShoppingBag className="w-4 h-4 mr-2" /> Shop This Look
-                   </Button>
+                   {entry.result.shopToken ? (
+                     <>
+                       <Button variant="outline" size="sm" className="uppercase tracking-widest text-[10px] font-bold bg-background/80 backdrop-blur border-border/50 shadow-sm hover:bg-background h-9 px-4" asChild>
+                         <a href={entry.result.outputUrl} download target="_blank" rel="noreferrer">
+                           <Download className="w-4 h-4 mr-2" /> Download Image
+                         </a>
+                       </Button>
+                       <Button size="sm" className="uppercase tracking-widest text-[10px] font-bold shadow-sm h-9 px-4" onClick={() => setShopEntryId(entry.id)}>
+                         <ShoppingBag className="w-4 h-4 mr-2" /> Shop This Look
+                       </Button>
+                     </>
+                   ) : (
+                     // Pending human review: no download, no shopping — the
+                     // creator can preview the design but can't export it
+                     // until an admin approves it.
+                     <div className="flex items-center gap-2 h-9 px-4 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold uppercase tracking-widest">
+                       <Loader2 className="w-3.5 h-3.5 animate-spin" /> Awaiting Review — Download &amp; Shop Unlock On Approval
+                     </div>
+                   )}
                  </div>
                  <div className="flex-1 flex items-center justify-center w-full mt-14 lg:mt-0">
                    <div className="w-full max-w-6xl aspect-[4/3] lg:aspect-[16/9] mx-auto shadow-2xl rounded-xl ring-1 ring-border/50 bg-card">

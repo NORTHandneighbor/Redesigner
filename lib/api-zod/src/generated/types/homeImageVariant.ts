@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { HomeImageVariantReviewStatus } from './homeImageVariantReviewStatus';
 
 export interface HomeImageVariant {
   id: string;
@@ -14,6 +15,8 @@ export interface HomeImageVariant {
   kind: string;
   label?: string | null;
   createdAt: Date;
-  /** Token authorizing shop-the-look analysis of this variant's generated image. Absent for mock/placeholder variants. */
+  /** Token authorizing shop-the-look analysis of this variant's generated image. Absent for mock/placeholder variants and for renders still awaiting review. */
   shopToken?: string;
+  /** Human-review status of this render. Only approved renders can be shared, shown to clients, or shopped. */
+  reviewStatus?: HomeImageVariantReviewStatus;
 }

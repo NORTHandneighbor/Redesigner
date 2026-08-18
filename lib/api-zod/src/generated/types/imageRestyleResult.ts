@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ImageRestyleResultReviewStatus } from './imageRestyleResultReviewStatus';
 
 export interface ImageRestyleResult {
   /** Signed URL for the restyled image */
@@ -13,6 +14,10 @@ export interface ImageRestyleResult {
   outputStorageKey: string;
   /** The style that was applied */
   styleId: string;
-  /** Token authorizing shop-the-look analysis of this generated image */
+  /** Token authorizing shop-the-look analysis of this generated image. Only present once the render is approved — new renders are pending human review and get a statusToken instead. */
   shopToken?: string;
+  /** Human-review status of the render. New renders start pending and cannot be shopped or shared until approved. */
+  reviewStatus?: ImageRestyleResultReviewStatus;
+  /** Capability for polling /image-gen/render-status; when the render is approved, that endpoint returns the shopToken. */
+  statusToken?: string;
 }

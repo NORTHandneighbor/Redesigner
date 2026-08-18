@@ -186,14 +186,47 @@ export const RestyleRoomBody = zod.object({
   "lengthFt": zod.number().optional().describe('Room length in feet'),
   "ceilingHeightFt": zod.number().optional().describe('Ceiling height in feet')
 }).optional().describe('Optional room measurements used to keep generated furniture realistically scaled'),
-  "sourceToken": zod.string().describe('Expiry-enforced generation token (generateToken) issued by the upload endpoint for this exact storageKey; required to authorize paid restyling')
+  "sourceToken": zod.string().describe('Expiry-enforced generation token (generateToken) issued by the upload endpoint for this exact storageKey; required to authorize paid restyling'),
+  "moodId": zod.enum(['light-timeless', 'warm-collected', 'moody-cozy']).optional().describe('Optional lighting\/atmosphere mood. Affects brightness and contrast only, never the style. Defaults to warm-collected (historical behavior).')
 })
 
 export const RestyleRoomResponse = zod.object({
   "outputUrl": zod.string().describe('Signed URL for the restyled image'),
   "outputStorageKey": zod.string().describe('Storage key of the generated image'),
   "styleId": zod.string().describe('The style that was applied'),
-  "shopToken": zod.string().optional().describe('Token authorizing shop-the-look analysis of this generated image')
+  "shopToken": zod.string().optional().describe('Token authorizing shop-the-look analysis of this generated image. Only present once the render is approved — new renders are pending human review and get a statusToken instead.'),
+  "reviewStatus": zod.enum(['pending', 'approved', 'rejected']).optional().describe('Human-review status of the render. New renders start pending and cannot be shopped or shared until approved.'),
+  "statusToken": zod.string().optional().describe('Capability for polling \/image-gen\/render-status; when the render is approved, that endpoint returns the shopToken.')
+})
+
+
+/**
+ * Authorized by the statusToken issued alongside the render. When the render is approved, this endpoint also returns the shopToken that unlocks Shop the Look.
+ * @summary Check the human-review status of a generated render
+ */
+export const GetRenderStatusBody = zod.object({
+  "storageKey": zod.string().describe('Storage key of the generated render'),
+  "statusToken": zod.string().describe('Status capability issued alongside the render')
+})
+
+export const GetRenderStatusResponse = zod.object({
+  "reviewStatus": zod.enum(['pending', 'approved', 'rejected']),
+  "shopToken": zod.string().optional().describe('Present only when the render is approved')
+})
+
+
+/**
+ * @summary Approve or reject a guest web render (admin only)
+ */
+export const ReviewGuestRenderBody = zod.object({
+  "storageKey": zod.string(),
+  "status": zod.enum(['pending', 'approved', 'rejected'])
+})
+
+export const ReviewGuestRenderResponse = zod.object({
+  "storageKey": zod.string(),
+  "reviewStatus": zod.enum(['pending', 'approved', 'rejected']),
+  "createdAt": zod.coerce.date()
 })
 
 
@@ -472,7 +505,8 @@ export const RenameHomeImageVariantResponse = zod.object({
   "kind": zod.string(),
   "label": zod.string().nullish(),
   "createdAt": zod.coerce.date(),
-  "shopToken": zod.string().optional().describe('Token authorizing shop-the-look analysis of this variant\'s generated image. Absent for mock\/placeholder variants.')
+  "shopToken": zod.string().optional().describe('Token authorizing shop-the-look analysis of this variant\'s generated image. Absent for mock\/placeholder variants and for renders still awaiting review.'),
+  "reviewStatus": zod.enum(['pending', 'approved', 'rejected']).optional().describe('Human-review status of this render. Only approved renders can be shared, shown to clients, or shopped.')
 })
 
 
@@ -485,6 +519,30 @@ export const DeleteHomeImageVariantParams = zod.object({
 })
 
 export const DeleteHomeImageVariantResponse = zod.void()
+
+
+/**
+ * Sets the human-review status of an AI-generated variant. Restricted to the admin allowlist. Approving a render unlocks sharing and Shop the Look.
+ * @summary Approve or reject a generated variant (admin only)
+ */
+export const ReviewHomeImageVariantParams = zod.object({
+  "variantId": zod.coerce.string().uuid()
+})
+
+export const ReviewHomeImageVariantBody = zod.object({
+  "status": zod.enum(['pending', 'approved', 'rejected']).describe('New human-review status for the variant')
+})
+
+export const ReviewHomeImageVariantResponse = zod.object({
+  "id": zod.string().uuid(),
+  "parentId": zod.string().uuid().describe('The ID of the original home image'),
+  "storageKey": zod.string(),
+  "kind": zod.string(),
+  "label": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "shopToken": zod.string().optional().describe('Token authorizing shop-the-look analysis of this variant\'s generated image. Absent for mock\/placeholder variants and for renders still awaiting review.'),
+  "reviewStatus": zod.enum(['pending', 'approved', 'rejected']).optional().describe('Human-review status of this render. Only approved renders can be shared, shown to clients, or shopped.')
+})
 
 
 /**
@@ -510,7 +568,8 @@ export const CreateHomeImageVariantResponse = zod.object({
   "kind": zod.string(),
   "label": zod.string().nullish(),
   "createdAt": zod.coerce.date(),
-  "shopToken": zod.string().optional().describe('Token authorizing shop-the-look analysis of this variant\'s generated image. Absent for mock\/placeholder variants.')
+  "shopToken": zod.string().optional().describe('Token authorizing shop-the-look analysis of this variant\'s generated image. Absent for mock\/placeholder variants and for renders still awaiting review.'),
+  "reviewStatus": zod.enum(['pending', 'approved', 'rejected']).optional().describe('Human-review status of this render. Only approved renders can be shared, shown to clients, or shopped.')
 })
 
 
@@ -528,7 +587,8 @@ export const ListHomeImageVariantsResponseItem = zod.object({
   "kind": zod.string(),
   "label": zod.string().nullish(),
   "createdAt": zod.coerce.date(),
-  "shopToken": zod.string().optional().describe('Token authorizing shop-the-look analysis of this variant\'s generated image. Absent for mock\/placeholder variants.')
+  "shopToken": zod.string().optional().describe('Token authorizing shop-the-look analysis of this variant\'s generated image. Absent for mock\/placeholder variants and for renders still awaiting review.'),
+  "reviewStatus": zod.enum(['pending', 'approved', 'rejected']).optional().describe('Human-review status of this render. Only approved renders can be shared, shown to clients, or shopped.')
 })
 export const ListHomeImageVariantsResponse = zod.array(ListHomeImageVariantsResponseItem)
 

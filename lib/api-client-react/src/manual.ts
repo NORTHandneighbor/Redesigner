@@ -23,6 +23,8 @@ export interface RestyleHomeImageRequest {
     lengthFt?: number;
     ceilingHeightFt?: number;
   };
+  /** Optional lighting mood ('light-timeless' | 'warm-collected' | 'moody-cozy'). Defaults to warm-collected. */
+  moodId?: string;
 }
 
 /**

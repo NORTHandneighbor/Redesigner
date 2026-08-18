@@ -381,39 +381,334 @@ export const ROOM_LABELS: Record<string, string> = {
  * Style-specific additions describing only the SOFT FURNISHINGS and DECOR
  * the photo edit swaps in. Wall paint, flooring, and windows are excluded —
  * the architecture clause preserves those.
+ *
+ * Each style also carries an editorial layer (thesis, requiredSignals,
+ * paletteMaterials, forms, avoid) adapted from the RoomLock design system.
+ * Style IDs are unchanged — only the prompt content is richer.
  */
-export const STYLE_ADDITIONS: Record<string, { name: string; furnishings: string }> = {
+export interface StyleAddition {
+  name: string;
+  furnishings: string;
+  thesis: string;
+  requiredSignals: string[];
+  paletteMaterials: string[];
+  forms: string[];
+  avoid: string[];
+}
+
+export const STYLE_ADDITIONS: Record<string, StyleAddition> = {
   classic: {
-    name: "classic traditional",
+    name: "Collected Classic",
     furnishings:
-      "ornate dark mahogany furniture with deep button-tufted upholstery in burgundy and gold velvet, a richly patterned red-and-gold Persian area rug, gilded mirrors, antique brass table lamps, and floor-length burgundy velvet drapes",
+      "tailored traditional furniture in warm walnut and aged oak with cream, tobacco, and deep-blue upholstery in wool, linen, and leather, one restrained pattern family, a collected mix of art and objects, brass and bronze accents, and classic casegoods with turned or tapered legs",
+    thesis:
+      "Timeless American tradition that feels gathered over time, tailored rather than ornate.",
+    requiredSignals: [
+      "traditional proportions",
+      "tailored upholstery",
+      "warm wood",
+      "one restrained pattern family",
+      "warm or aged metal",
+      "collected art or objects",
+    ],
+    paletteMaterials: [
+      "cream",
+      "parchment",
+      "putty",
+      "tobacco",
+      "deep blue",
+      "muted green",
+      "walnut",
+      "aged oak",
+      "wool",
+      "linen",
+      "leather",
+      "marble",
+      "brass",
+      "bronze",
+    ],
+    forms: [
+      "turned or tapered legs",
+      "framed cabinetry",
+      "classic casegoods",
+      "graceful curves",
+      "balanced symmetry with slight looseness",
+    ],
+    avoid: [
+      "Victorian theatricality",
+      "excessive tufting",
+      "carved furniture overload",
+      "heavy burgundy drapes",
+      "matching furniture sets",
+      "theme-room historicism",
+    ],
   },
   coastal: {
-    name: "coastal beach house",
+    name: "Relaxed Coastal",
     furnishings:
-      "white slipcovered sofas, light wicker and rattan furniture, a chunky natural jute area rug, sky-blue and sandy-beige throw pillows, driftwood decor, white sheer linen curtains, and nautical accents",
+      "slipcovered or softly tailored seating in relaxed linen, pale sun-washed oak and driftwood-toned furniture, cane and seagrass woven accents, soft fog-blue and sea-glass green textiles over chalk and sand neutrals, and light open silhouettes",
+    thesis:
+      "Airy, tailored ease shaped by light, natural fibers, and quiet coastal color, never beach themed.",
+    requiredSignals: [
+      "pale or sun-washed wood",
+      "relaxed linen",
+      "woven fiber",
+      "soft blue-green or mineral accents",
+      "light visual weight",
+      "casual but tailored furniture",
+    ],
+    paletteMaterials: [
+      "chalk",
+      "oyster",
+      "sand",
+      "fog blue",
+      "sea-glass green",
+      "driftwood",
+      "pale oak",
+      "limestone",
+      "linen",
+      "cotton",
+      "cane",
+      "seagrass",
+    ],
+    forms: [
+      "slipcovered or softly tailored seating",
+      "simple cabinetry",
+      "light frames",
+      "woven accents",
+      "open silhouettes",
+    ],
+    avoid: [
+      "anchors",
+      "shells",
+      "coral displays",
+      "navy-and-white stripe overload",
+      "rope decor",
+      "turquoise themes",
+      "generic vacation-rental styling",
+    ],
   },
   modern: {
-    name: "sleek contemporary modern",
+    name: "Refined Modern",
     furnishings:
-      "low-profile minimalist furniture in charcoal grey and black leather with polished chrome legs, a bold geometric black-and-white area rug, glass and matte-black side tables, and abstract sculptural decor",
+      "clean-lined low-profile seating in warm white, camel, and charcoal, walnut and oak casegoods with slab fronts, honed stone and glass surfaces, blackened-steel accents, strong negative space, and one or two sculptural focal points such as graphic lighting or art",
+    thesis:
+      "Clean architectural clarity softened by natural materials and a few sculptural moments.",
+    requiredSignals: [
+      "crisp geometry",
+      "low visual clutter",
+      "controlled contrast",
+      "flat or minimal profiles",
+      "one or two sculptural focal points",
+      "graphic lighting or art",
+    ],
+    paletteMaterials: [
+      "warm white",
+      "camel",
+      "espresso",
+      "charcoal",
+      "muted earth",
+      "walnut",
+      "oak",
+      "honed stone",
+      "glass",
+      "plaster",
+      "blackened steel",
+    ],
+    forms: [
+      "clean-lined seating",
+      "slab or flat-front cabinetry",
+      "simple planes",
+      "strong negative space",
+      "precise proportions",
+    ],
+    avoid: [
+      "cold glossy minimalism",
+      "all-black rooms",
+      "sterile white boxes",
+      "chrome overload",
+      "random curves",
+      "ultra-trendy blob furniture",
+      "generic luxury-hotel styling",
+    ],
   },
   transitional: {
-    name: "transitional",
+    name: "Warm Transitional",
     furnishings:
-      "furniture blending classic silhouettes with crisp contemporary greige upholstery, a subtly patterned area rug in warm taupe, mixed-metal accents in brushed nickel and brass, and layered taupe fabric window panels",
+      "seating with clean-track or softly rolled arms in creamy neutral and warm taupe linen and wool, a balanced mix of clean and classic silhouettes in walnut and natural wood, restrained curves, quiet contrast, limited pattern, dusty blue or green accents, and warm metals",
+    thesis:
+      "Traditional comfort simplified with cleaner lines and a balanced mix of old and new.",
+    requiredSignals: [
+      "familiar proportions",
+      "simplified millwork",
+      "tailored comfort",
+      "mixed clean and classic silhouettes",
+      "quiet contrast",
+      "limited pattern",
+    ],
+    paletteMaterials: [
+      "creamy neutral",
+      "mushroom",
+      "warm taupe",
+      "walnut",
+      "soft charcoal",
+      "dusty blue or green",
+      "linen",
+      "wool",
+      "natural wood",
+      "understated stone",
+      "warm metals",
+    ],
+    forms: [
+      "clean-track or softly rolled arms",
+      "simple framed cabinetry",
+      "restrained curves",
+      "classic layout with edited details",
+    ],
+    avoid: [
+      "builder-beige sameness",
+      "catalog coordination",
+      "gray-on-gray",
+      "excessive farmhouse cues",
+      "modern pieces unrelated to the architecture",
+    ],
   },
   "warm-minimal": {
-    name: "warm minimalist japandi",
+    name: "Quiet Minimal",
     furnishings:
-      "low warm-oak furniture with clean organic lines, cream boucle upholstery, a chunky ivory wool area rug, unglazed ceramic vases, pale linen Roman shades, and very few carefully chosen objects with generous empty space",
+      "low-profile furniture in pale and medium warm wood with simple volumes and subtle curves, bone, oat, and clay tonal layers in linen and wool, sparing boucle, travertine and plaster-like tactile surfaces, disciplined storage, and a low object count with generous breathing room",
+    thesis:
+      "Calm, warm restraint where every object earns its place and texture carries the room.",
+    requiredSignals: [
+      "generous visual breathing room",
+      "low object count",
+      "tonal depth",
+      "soft light",
+      "gentle geometry",
+      "tactile surfaces",
+      "concealed or disciplined storage",
+    ],
+    paletteMaterials: [
+      "bone",
+      "chalk",
+      "oat",
+      "clay",
+      "mushroom",
+      "pale or medium warm wood",
+      "limewash or plaster-like surfaces",
+      "linen",
+      "boucle used sparingly",
+      "wool",
+      "travertine",
+    ],
+    forms: [
+      "simple volumes",
+      "subtle curves",
+      "low-profile furniture",
+      "quiet asymmetry",
+      "uninterrupted surfaces",
+    ],
+    avoid: [
+      "empty beige boxes",
+      "monastic coldness",
+      "tiny scattered decor",
+      "stark black accents everywhere",
+      "trend-driven arches",
+      "boucle on every piece",
+      "artlessness",
+    ],
   },
   organic: {
-    name: "organic natural",
+    name: "Organic Modern",
     furnishings:
-      "curved natural wood furniture, cane and rattan pieces, an earthy textured wool rug in terracotta and moss tones, several large lush potted plants, woven bamboo blinds, and handmade clay and stone decor",
+      "substantial but simple modern furniture in walnut and expressive oak, irregular sculptural tables and objects in stone and ceramics, clay, flax, and moss textiles in linen and wool, rounded edges balanced by clean lines, sculptural lighting, hand-forged metal, and living or handcrafted elements",
+    thesis:
+      "Grounded modern structure animated by tactile natural materials and sculptural irregularity.",
+    requiredSignals: [
+      "modern foundation",
+      "pronounced material texture",
+      "natural stone or wood grain",
+      "sculptural forms",
+      "earthy contrast",
+      "asymmetry",
+      "living or handcrafted elements",
+    ],
+    paletteMaterials: [
+      "clay",
+      "flax",
+      "bark",
+      "moss",
+      "charcoal",
+      "warm cream",
+      "walnut",
+      "expressive oak",
+      "stone",
+      "linen",
+      "wool",
+      "ceramics",
+      "hand-forged metal",
+    ],
+    forms: [
+      "substantial but simple furniture",
+      "irregular tables or objects",
+      "rounded edges balanced by clean architecture",
+      "sculptural lighting",
+    ],
+    avoid: [
+      "plants as the only organic cue",
+      "boho clutter",
+      "rattan overload",
+      "beige-on-beige",
+      "raw-edge wood on every surface",
+      "spa-catalog sameness",
+    ],
   },
 };
+
+/**
+ * Lighting/atmosphere moods (RoomLock). Mood affects brightness and contrast
+ * only and must never override the chosen style. `warm-collected` is the
+ * default and matches the app's historical Room_Rules mood behavior.
+ */
+export const MOODS: Record<string, { label: string; direction: string }> = {
+  "light-timeless": {
+    label: "Light + Timeless",
+    direction:
+      "Brighter daylight, lighter values, soft contrast, airy but not washed out. Mood affects brightness and contrast only and must not override style.",
+  },
+  "warm-collected": {
+    label: "Warm + Collected",
+    direction:
+      "Warm balanced exposure, layered tonal depth, gentle shadow, and inviting evening-ready warmth. Mood affects brightness and contrast only and must not override style.",
+  },
+  "moody-cozy": {
+    label: "Moody + Cozy",
+    direction:
+      "Deeper values, richer contrast, focused pools of warm light, and intimate atmosphere. Moody does not mean every wall or cabinet is dark. Mood must not override style.",
+  },
+};
+
+export const DEFAULT_MOOD_ID = "warm-collected";
+
+/**
+ * Validate an optional client-supplied moodId. Missing/empty ⇒ default mood
+ * (historical behavior). Unknown values are rejected so a typo never silently
+ * changes the render.
+ */
+export function parseMoodId(
+  raw: unknown,
+): { ok: true; moodId: string } | { ok: false; error: string } {
+  if (raw === undefined || raw === null || raw === "") {
+    return { ok: true, moodId: DEFAULT_MOOD_ID };
+  }
+  if (typeof raw !== "string" || !MOODS[raw]) {
+    return {
+      ok: false,
+      error: `moodId must be one of: ${Object.keys(MOODS).join(", ")}`,
+    };
+  }
+  return { ok: true, moodId: raw };
+}
 
 export interface RoomDimensions {
   widthFt?: number;
@@ -637,6 +932,7 @@ export function buildRestylePrompt(
   roomType: string,
   dimensions?: RoomDimensions,
   catalogItems: CatalogPromptItem[] = [],
+  moodId?: string,
 ): string {
   const room = ROOM_LABELS[roomType] ?? roomType.replace(/-/g, " ");
   const style = STYLE_ADDITIONS[styleId];
@@ -644,6 +940,15 @@ export function buildRestylePrompt(
   const furnishings = style?.furnishings ?? `${name} style furniture, rug, and decor`;
   const rules = loadRoomRulesGuidance();
   const catalogText = describeCatalogItems(catalogItems);
+  // Editorial layer: thesis + required signals + style-specific avoid list.
+  const styleEditorial = style
+    ? `The ${name} direction: ${style.thesis} The result must clearly show: ${style.requiredSignals.join(", ")}. ` +
+      `Strictly avoid: ${style.avoid.join(", ")}. `
+    : "";
+  // Mood: default keeps the historical Room_Rules mood fragment untouched;
+  // an explicit non-default mood swaps in its lighting direction instead.
+  const mood = moodId && moodId !== DEFAULT_MOOD_ID ? MOODS[moodId] : undefined;
+  const moodText = mood ? mood.direction : rules.moodFragment;
   const furnishingText = catalogText
     ? catalogText +
       `Use ONLY the products listed above — do not add, invent, or substitute any other furniture, ` +
@@ -654,7 +959,8 @@ export function buildRestylePrompt(
   return (
     `Edit this photograph of a ${room}. ${rules.architectureClause} ` +
     furnishingText +
-    `Apply this direction: ${rules.moodFragment} ` +
+    styleEditorial +
+    `Apply this direction: ${moodText} ` +
     describeDimensions(dimensions) +
     `Style notes: this must look like a clear, sharp, unedited photograph taken with a real camera — ` +
     `photorealistic materials, correct scale, believable natural shadows, crisp focus, high resolution, ` +

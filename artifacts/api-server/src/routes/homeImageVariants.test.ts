@@ -39,19 +39,24 @@ vi.mock("../lib/auth.js", () => ({
 const mockDbSelect = vi.hoisted(() => vi.fn());
 const mockDbInsert = vi.hoisted(() => vi.fn());
 
+const mockDbUpdate = vi.hoisted(() => vi.fn());
+
 vi.mock("@workspace/db", () => {
   const homeImagesTable = { id: "id", ownerId: "ownerId" };
-  const homeImageVariantsTable = {};
+  const homeImageVariantsTable = { id: "id", storageKey: "storageKey", reviewStatus: "reviewStatus" };
 
   return {
     db: {
       select: mockDbSelect,
       insert: mockDbInsert,
+      update: mockDbUpdate,
     },
     homeImagesTable,
     homeImageVariantsTable,
+    renderReviewsTable: { storageKey: "storageKey", reviewStatus: "reviewStatus" },
     usersTable: {},
     catalogItems: {},
+    REVIEW_STATUSES: ["pending", "approved", "rejected"],
   };
 });
 
@@ -122,6 +127,7 @@ const VARIANT_RECORD = {
   storageKey: "/objects/generated/restyle.jpg",
   kind: "restyle",
   label: null,
+  reviewStatus: "pending",
   createdAt: new Date(),
   updatedAt: new Date(),
 };
@@ -241,5 +247,201 @@ describe("POST /home-images/:id/restyle", () => {
     expect(res.status).toBe(201);
     expect(res.body).toHaveProperty("id");
     expect(res.body).toHaveProperty("storageKey");
+  });
+
+  it("returns 400 for an unknown moodId", async () => {
+    const res = await request(app)
+      .post("/home-images/img-1/restyle")
+      .set(AUTH_HEADER)
+      .send({ imageKey: "concept1", styleId: "warm-minimal", moodId: "neon-disco" });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/moodId must be one of/i);
+  });
+
+  it("accepts a valid moodId", async () => {
+    const res = await request(app)
+      .post("/home-images/img-1/restyle")
+      .set(AUTH_HEADER)
+      .send({ imageKey: "concept1", styleId: "warm-minimal", moodId: "moody-cozy" });
+    expect(res.status).toBe(201);
+  });
+
+  it("inserts new AI renders with reviewStatus 'pending'", async () => {
+    const valuesSpy = vi.fn().mockReturnValue({
+      returning: vi.fn().mockResolvedValue([VARIANT_RECORD]),
+    });
+    mockDbInsert.mockReturnValue({ values: valuesSpy });
+    const res = await request(app)
+      .post("/home-images/img-1/restyle")
+      .set(AUTH_HEADER)
+      .send({ imageKey: "concept1", styleId: "warm-minimal" });
+    expect(res.status).toBe(201);
+    expect(valuesSpy).toHaveBeenCalledWith(expect.objectContaining({ reviewStatus: "pending" }));
+  });
+
+  it("does NOT attach a shopToken to a pending render", async () => {
+    const res = await request(app)
+      .post("/home-images/img-1/restyle")
+      .set(AUTH_HEADER)
+      .send({ imageKey: "concept1", styleId: "warm-minimal" });
+    expect(res.status).toBe(201);
+    expect(res.body.reviewStatus).toBe("pending");
+    expect(res.body.shopToken).toBeUndefined();
+  });
+});
+
+describe("POST /home-images/:id/variants — storage key reuse guard", () => {
+  let app: ReturnType<typeof buildApp>;
+
+  /** Queue select results: 1st = parent lookup, 2nd = duplicate-key lookup, 3rd = render-review lookup. */
+  function queueSelects(results: unknown[][]) {
+    let call = 0;
+    mockDbSelect.mockImplementation(() => ({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          limit: vi.fn().mockImplementation(() => Promise.resolve(results[call++] ?? [])),
+        }),
+      }),
+    }));
+  }
+
+  beforeEach(() => {
+    app = buildApp();
+    mockDbSelect.mockReset();
+    mockDbInsert.mockReset();
+    mockDbInsert.mockReturnValue({
+      values: vi.fn().mockReturnValue({
+        returning: vi.fn().mockResolvedValue([{ ...VARIANT_RECORD, reviewStatus: "approved" }]),
+      }),
+    });
+  });
+
+  it("returns 409 when the storageKey already belongs to another variant", async () => {
+    queueSelects([[PARENT_IMAGE], [{ id: "var-existing" }]]);
+    const res = await request(app)
+      .post("/home-images/img-1/variants")
+      .set(AUTH_HEADER)
+      .send({ storageKey: "/objects/generated/restyle.jpg", kind: "restyle" });
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/already exists/i);
+  });
+
+  it("creates the variant when the storageKey is unused", async () => {
+    queueSelects([[PARENT_IMAGE], [], []]);
+    const res = await request(app)
+      .post("/home-images/img-1/variants")
+      .set(AUTH_HEADER)
+      .send({ storageKey: "mock/variants/img-1/concept1", kind: "restyle" });
+    expect(res.status).toBe(201);
+  });
+
+  it("returns 409 when the storageKey has a pending review record (delete-then-recreate bypass)", async () => {
+    // No variant row (it was deleted) but the durable render review is pending.
+    queueSelects([[PARENT_IMAGE], [], [{ reviewStatus: "pending" }]]);
+    const res = await request(app)
+      .post("/home-images/img-1/variants")
+      .set(AUTH_HEADER)
+      .send({ storageKey: "/objects/generated/restyle.jpg", kind: "restyle" });
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/awaiting review/i);
+  });
+
+  it("returns 409 when the storageKey has a rejected review record", async () => {
+    queueSelects([[PARENT_IMAGE], [], [{ reviewStatus: "rejected" }]]);
+    const res = await request(app)
+      .post("/home-images/img-1/variants")
+      .set(AUTH_HEADER)
+      .send({ storageKey: "/objects/generated/restyle.jpg", kind: "restyle" });
+    expect(res.status).toBe(409);
+  });
+
+  it("allows recreation when the review record is approved", async () => {
+    queueSelects([[PARENT_IMAGE], [], [{ reviewStatus: "approved" }]]);
+    const res = await request(app)
+      .post("/home-images/img-1/variants")
+      .set(AUTH_HEADER)
+      .send({ storageKey: "/objects/generated/restyle.jpg", kind: "restyle" });
+    expect(res.status).toBe(201);
+  });
+});
+
+describe("PATCH /variants/:variantId/review", () => {
+  let app: ReturnType<typeof buildApp>;
+
+  /** Configure db.select() (admin email lookup) and db.update() (status write). */
+  function setupReview(email: string, updated: unknown[] = [{ ...VARIANT_RECORD, reviewStatus: "approved" }]) {
+    mockDbSelect.mockReturnValue({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          limit: vi.fn().mockResolvedValue([{ email }]),
+        }),
+      }),
+    });
+    mockDbUpdate.mockReturnValue({
+      set: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          returning: vi.fn().mockResolvedValue(updated),
+        }),
+      }),
+    });
+  }
+
+  beforeEach(() => {
+    app = buildApp();
+    mockDbSelect.mockReset();
+    mockDbUpdate.mockReset();
+    mockDbInsert.mockReset();
+    // Durable render-review sync (upsert) after the variant status update.
+    mockDbInsert.mockReturnValue({
+      values: vi.fn().mockReturnValue({
+        onConflictDoUpdate: vi.fn().mockResolvedValue(undefined),
+      }),
+    });
+  });
+
+  it("returns 401 without auth", async () => {
+    const res = await request(app)
+      .patch("/variants/var-1/review")
+      .send({ status: "approved" });
+    expect(res.status).toBe(401);
+  });
+
+  it("returns 403 for a non-admin user", async () => {
+    setupReview("random-user@example.com");
+    const res = await request(app)
+      .patch("/variants/var-1/review")
+      .set(AUTH_HEADER)
+      .send({ status: "approved" });
+    expect(res.status).toBe(403);
+  });
+
+  it("returns 400 for an invalid status", async () => {
+    setupReview("jaioee11@gmail.com");
+    const res = await request(app)
+      .patch("/variants/var-1/review")
+      .set(AUTH_HEADER)
+      .send({ status: "maybe" });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/status must be one of/i);
+  });
+
+  it("lets an admin approve a variant — approved renders get a shopToken", async () => {
+    setupReview("jaioee11@gmail.com");
+    const res = await request(app)
+      .patch("/variants/var-1/review")
+      .set(AUTH_HEADER)
+      .send({ status: "approved" });
+    expect(res.status).toBe(200);
+    expect(res.body.reviewStatus).toBe("approved");
+    expect(res.body.shopToken).toBe("mock-shop-token");
+  });
+
+  it("returns 404 for a missing variant", async () => {
+    setupReview("jaioee11@gmail.com", []);
+    const res = await request(app)
+      .patch("/variants/var-1/review")
+      .set(AUTH_HEADER)
+      .send({ status: "rejected" });
+    expect(res.status).toBe(404);
   });
 });

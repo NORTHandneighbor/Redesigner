@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ImageRestyleInputDimensions } from './imageRestyleInputDimensions';
+import type { ImageRestyleInputMoodId } from './imageRestyleInputMoodId';
 import type { ImageRestyleInputRoomType } from './imageRestyleInputRoomType';
 import type { ImageRestyleInputStyleId } from './imageRestyleInputStyleId';
 
@@ -20,4 +21,6 @@ export interface ImageRestyleInput {
   dimensions?: ImageRestyleInputDimensions;
   /** Expiry-enforced generation token (generateToken) issued by the upload endpoint for this exact storageKey; required to authorize paid restyling */
   sourceToken: string;
+  /** Optional lighting/atmosphere mood. Affects brightness and contrast only, never the style. Defaults to warm-collected (historical behavior). */
+  moodId?: ImageRestyleInputMoodId;
 }

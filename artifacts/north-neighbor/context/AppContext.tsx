@@ -31,6 +31,8 @@ export interface ImageVariant {
   createdAt: string;
   /** Token authorizing shop-the-look analysis of this variant's generated image. */
   shopToken?: string | null;
+  /** Human-review status ('pending' | 'approved' | 'rejected'). Missing = approved (legacy). */
+  reviewStatus?: string | null;
 }
 
 export interface Product {
@@ -62,6 +64,8 @@ export interface Project {
   roomDimensions?: RoomDimensions | null;
   /** Kind of room in the photo (living-room, kitchen, ...); absent on legacy projects. */
   roomType?: string | null;
+  /** Lighting mood chosen when generating (light-timeless | warm-collected | moody-cozy); absent on legacy projects. */
+  moodId?: string | null;
   createdAt: string;
 }
 
@@ -81,6 +85,8 @@ export interface CurrentProject {
   selectedCatalogItems: Product[] | null;
   /** Optional room measurements entered by the user (feet). */
   roomDimensions: RoomDimensions | null;
+  /** Lighting mood id ('light-timeless' | 'warm-collected' | 'moody-cozy'). null = server default. */
+  moodId: string | null;
 }
 
 interface AppContextValue {
@@ -95,6 +101,8 @@ interface AppContextValue {
   setRoomType: (roomType: string | null) => void;
   /** Store optional room measurements (feet) for the current project. */
   setRoomDimensions: (dims: RoomDimensions | null) => void;
+  /** Store the chosen lighting mood for the current project (null = default). */
+  setMoodId: (moodId: string | null) => void;
   /** Store catalog items selected by the user before restyling. */
   setSelectedCatalogItems: (items: { id: string; name: string; price?: number | null; category: string; imageUrl?: string | null; shopUrl: string }[]) => void;
   saveProject: (designs: Design[]) => Promise<string>;
@@ -201,6 +209,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     selectedStyle: null,
     selectedCatalogItems: null,
     roomDimensions: null,
+    moodId: null,
   });
 
   useEffect(() => {
@@ -258,6 +267,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setCurrentProject(prev => ({ ...prev, roomDimensions: dims }));
   }, []);
 
+  const setMoodId = useCallback((moodId: string | null) => {
+    setCurrentProject(prev => ({ ...prev, moodId }));
+  }, []);
+
   const setSelectedCatalogItems = useCallback(
     (items: { id: string; name: string; price?: number | null; category: string; imageUrl?: string | null; shopUrl: string }[]) => {
       const products = items.map(item => catalogItemToProduct(item));
@@ -285,6 +298,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           : generateProducts(),
         roomDimensions: currentProject.roomDimensions,
         roomType: currentProject.roomType,
+        moodId: currentProject.moodId,
         createdAt: new Date().toISOString(),
       };
       setProjects(prev => {
@@ -337,6 +351,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       selectedStyle: null,
       selectedCatalogItems: null,
       roomDimensions: null,
+      moodId: null,
     });
   }, []);
 
@@ -382,6 +397,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               label: remote.label ?? null,
               createdAt: remote.createdAt,
               shopToken: remote.shopToken ?? null,
+              reviewStatus: remote.reviewStatus,
             };
           } else {
             // No real upload yet — fall back to creating a variant record with a
@@ -638,6 +654,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               label: r.label ?? null,
               createdAt: r.createdAt,
               shopToken: r.shopToken ?? null,
+              reviewStatus: r.reviewStatus,
             };
             variantIdToDesignId[r.id] = matchingDesign.id;
           }
@@ -718,6 +735,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setCurrentStyle,
         setRoomType,
         setRoomDimensions,
+        setMoodId,
         setSelectedCatalogItems,
         saveProject,
         toggleFavoriteDesign,
