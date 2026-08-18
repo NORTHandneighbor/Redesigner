@@ -507,24 +507,26 @@ describe("runWithGradeCheck — real function, mocked fetch", () => {
     );
   }
 
-  it("returns firstUrl without calling regenFn when grade passes", async () => {
+  it("returns firstUrl with graded=true when grade passes", async () => {
     stubFetchQueue([graderOkResponse(passingGrade())]);
     const regenFn = vi.fn();
     const result = await runWithGradeCheck(
       "first-url", "source-url", prompt, silentLog, regenFn,
     );
-    expect(result).toBe("first-url");
+    expect(result.url).toBe("first-url");
+    expect(result.graded).toBe(true);
     expect(regenFn).not.toHaveBeenCalled();
   });
 
-  it("calls regenFn once and returns retryUrl when first grade fails and retry passes", async () => {
+  it("calls regenFn once and returns retryUrl with graded=true when first grade fails and retry passes", async () => {
     stubFetchQueue([graderOkResponse(failingGrade()), graderOkResponse(passingGrade())]);
     const regenFn = vi.fn().mockResolvedValue("retry-url");
     const result = await runWithGradeCheck(
       "first-url", "source-url", prompt, silentLog, regenFn,
     );
     expect(regenFn).toHaveBeenCalledTimes(1);
-    expect(result).toBe("retry-url");
+    expect(result.url).toBe("retry-url");
+    expect(result.graded).toBe(true);
   });
 
   it("regenFn receives a narrowed prompt that embeds the regeneration_instruction", async () => {
@@ -556,23 +558,25 @@ describe("runWithGradeCheck — real function, mocked fetch", () => {
     }
   });
 
-  it("returns firstUrl when grader returns a non-OK HTTP response (model unavailable)", async () => {
+  it("returns firstUrl with graded=false when grader returns a non-OK HTTP response (model unavailable)", async () => {
     stubFetchQueue([graderErrorResponse(503)]);
     const regenFn = vi.fn();
     const result = await runWithGradeCheck(
       "first-url", "source-url", prompt, silentLog, regenFn,
     );
-    expect(result).toBe("first-url");
+    expect(result.url).toBe("first-url");
+    expect(result.graded).toBe(false);
     expect(regenFn).not.toHaveBeenCalled();
   });
 
-  it("returns firstUrl when grader output is not JSON (non-parseable text)", async () => {
+  it("returns firstUrl with graded=false when all grader attempts return non-JSON (e.g. conversational reply)", async () => {
+    // Same bad response returned for all GRADER_MAX_ATTEMPTS retries.
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
           id: "pred",
           status: "succeeded",
-          output: ["This is not JSON, just explanatory text."],
+          output: ["My name is Meta AI. Think of me like an assistant…"],
           urls: {},
         }),
         { status: 200 },
@@ -582,17 +586,34 @@ describe("runWithGradeCheck — real function, mocked fetch", () => {
     const result = await runWithGradeCheck(
       "first-url", "source-url", prompt, silentLog, regenFn,
     );
-    expect(result).toBe("first-url");
+    expect(result.url).toBe("first-url");
+    expect(result.graded).toBe(false);
     expect(regenFn).not.toHaveBeenCalled();
   });
 
-  it("returns retryUrl when retry grader returns a non-OK response (serves retry anyway)", async () => {
+  it("returns retryUrl with graded=false when retry grader is unavailable — the final render has no QC score", async () => {
+    // First grade: usable failing grade → regeneration triggered.
+    // Retry grade: HTTP error → grader unavailable for the final URL.
+    // The retry result is served (narrowed prompt is applied), but the final
+    // URL is ungraded because we never got a usable score for it.
     stubFetchQueue([graderOkResponse(failingGrade(20)), graderErrorResponse(503)]);
     const regenFn = vi.fn().mockResolvedValue("retry-url");
     const result = await runWithGradeCheck(
       "first-url", "source-url", prompt, silentLog, regenFn,
     );
-    expect(result).toBe("retry-url");
+    expect(result.url).toBe("retry-url");
+    // The *stored* URL (retryUrl) never received a usable grade.
+    expect(result.graded).toBe(false);
+  });
+
+  it("returns retryUrl with graded=true when retry grader produces a usable passing score", async () => {
+    stubFetchQueue([graderOkResponse(failingGrade(20)), graderOkResponse(passingGrade())]);
+    const regenFn = vi.fn().mockResolvedValue("retry-url");
+    const result = await runWithGradeCheck(
+      "first-url", "source-url", prompt, silentLog, regenFn,
+    );
+    expect(result.url).toBe("retry-url");
+    expect(result.graded).toBe(true);
   });
 
   it("attempt-2 log entry includes detected_style", async () => {
@@ -743,44 +764,91 @@ describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model o
     expect(result!.hard_fail).toBe(false);
   });
 
-  it("returns null and logs grader_outcome=skipped_non_json when output has no JSON object", async () => {
+  it("returns null and logs skipped_all_unusable when all attempts return no JSON object", async () => {
     const logEntries: Array<{ obj: unknown; msg: string }> = [];
     const capLog: PipelineLogger = { info: (obj, msg) => logEntries.push({ obj, msg }) };
+    // Same non-JSON response returned for all 3 attempts (GRADER_MAX_ATTEMPTS).
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(graderResponseWithOutput("No JSON here at all.")));
     const result = await gradeStructuralFidelity("orig-url", "gen-url", capLog);
     expect(result).toBeNull();
-    const skipEntry = logEntries.find(
-      (e) => (e.obj as Record<string, unknown>).grader_outcome === "skipped_non_json",
+    // Each attempt logs bad_reply_non_json; final state logs skipped_all_unusable.
+    const perAttemptEntries = logEntries.filter(
+      (e) => (e.obj as Record<string, unknown>).grader_outcome === "bad_reply_non_json",
     );
-    expect(skipEntry).toBeDefined();
+    expect(perAttemptEntries.length).toBeGreaterThanOrEqual(1);
+    const finalEntry = logEntries.find(
+      (e) => (e.obj as Record<string, unknown>).grader_outcome === "skipped_all_unusable",
+    );
+    expect(finalEntry).toBeDefined();
   });
 
-  it("returns null and logs grader_outcome=skipped_unavailable on non-OK HTTP", async () => {
+  it("retries and returns a grade when the second attempt succeeds after a bad first reply", async () => {
     const logEntries: Array<{ obj: unknown; msg: string }> = [];
     const capLog: PipelineLogger = { info: (obj, msg) => logEntries.push({ obj, msg }) };
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: "model unavailable" }), { status: 503 })),
-    );
+    const grade = makeValidGrade();
+    let callCount = 0;
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(() => {
+      callCount++;
+      // Attempt 1: non-JSON conversational reply (like the Aug 2026 incident).
+      // Attempt 2+: valid grade.
+      return Promise.resolve(
+        callCount === 1
+          ? graderResponseWithOutput("My name is Meta AI. Think of me like an assistant…")
+          : graderResponseWithOutput(JSON.stringify(grade)),
+      );
+    }));
     const result = await gradeStructuralFidelity("orig-url", "gen-url", capLog);
-    expect(result).toBeNull();
-    const skipEntry = logEntries.find(
-      (e) => (e.obj as Record<string, unknown>).grader_outcome === "skipped_unavailable",
+    expect(result).not.toBeNull();
+    expect(result!.total).toBe(90);
+    // Should have logged the per-attempt retry note and then "ran"
+    const retryEntry = logEntries.find(
+      (e) => (e.obj as Record<string, unknown>).grader_outcome === "retrying",
     );
-    expect(skipEntry).toBeDefined();
-    expect((skipEntry!.obj as Record<string, unknown>).status).toBe(503);
+    expect(retryEntry).toBeDefined();
+    const ranEntry = logEntries.find(
+      (e) => (e.obj as Record<string, unknown>).grader_outcome === "ran",
+    );
+    expect(ranEntry).toBeDefined();
+    expect((ranEntry!.obj as Record<string, unknown>).attempt).toBe(2);
+    // Should NOT log skipped_all_unusable
+    const skippedEntry = logEntries.find(
+      (e) => (e.obj as Record<string, unknown>).grader_outcome === "skipped_all_unusable",
+    );
+    expect(skippedEntry).toBeUndefined();
   });
 
-  it("returns null and logs grader_outcome=skipped_error on fetch exception", async () => {
+  it("returns null and logs skipped_all_unusable on repeated fetch exceptions", async () => {
     const logEntries: Array<{ obj: unknown; msg: string }> = [];
     const capLog: PipelineLogger = { info: (obj, msg) => logEntries.push({ obj, msg }) };
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network failure")));
     const result = await gradeStructuralFidelity("orig-url", "gen-url", capLog);
     expect(result).toBeNull();
-    const errEntry = logEntries.find(
-      (e) => (e.obj as Record<string, unknown>).grader_outcome === "skipped_error",
+    const errEntries = logEntries.filter(
+      (e) => (e.obj as Record<string, unknown>).grader_outcome === "bad_reply_error",
     );
-    expect(errEntry).toBeDefined();
+    expect(errEntries.length).toBeGreaterThanOrEqual(1);
+    const finalEntry = logEntries.find(
+      (e) => (e.obj as Record<string, unknown>).grader_outcome === "skipped_all_unusable",
+    );
+    expect(finalEntry).toBeDefined();
+  });
+
+  it("returns null immediately (no retry) and logs skipped_unavailable on non-OK HTTP", async () => {
+    const logEntries: Array<{ obj: unknown; msg: string }> = [];
+    const capLog: PipelineLogger = { info: (obj, msg) => logEntries.push({ obj, msg }) };
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ error: "model unavailable" }), { status: 503 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await gradeStructuralFidelity("orig-url", "gen-url", capLog);
+    expect(result).toBeNull();
+    // HTTP errors bail immediately — only 1 call, no retries.
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const skipEntry = logEntries.find(
+      (e) => (e.obj as Record<string, unknown>).grader_outcome === "skipped_unavailable",
+    );
+    expect(skipEntry).toBeDefined();
+    expect((skipEntry!.obj as Record<string, unknown>).status).toBe(503);
   });
 
   it("logs grader_outcome=ran when grader succeeds and returns valid JSON", async () => {
@@ -797,6 +865,8 @@ describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model o
     );
     expect(ranEntry).toBeDefined();
     expect((ranEntry!.obj as Record<string, unknown>).total).toBe(90);
+    // On first-attempt success, attempt=1 is logged.
+    expect((ranEntry!.obj as Record<string, unknown>).attempt).toBe(1);
   });
 });
 

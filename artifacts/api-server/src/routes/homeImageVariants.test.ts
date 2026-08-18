@@ -80,7 +80,7 @@ vi.mock("../lib/interiorRestyle.js", async (importOriginal) => {
   const original = await importOriginal<typeof import("../lib/interiorRestyle.js")>();
   return {
     ...original,
-    callInteriorDesign: vi.fn().mockResolvedValue(Buffer.from("fake-jpeg")),
+    callInteriorDesign: vi.fn().mockResolvedValue({ buffer: Buffer.from("fake-jpeg"), graded: true }),
   };
 });
 
@@ -287,6 +287,39 @@ describe("POST /home-images/:id/restyle", () => {
     expect(res.status).toBe(201);
     expect(res.body.reviewStatus).toBe("pending");
     expect(res.body.shopToken).toBeUndefined();
+  });
+
+  it("records gradingStatus='graded' on the review row when callInteriorDesign reports graded=true", async () => {
+    // The render_reviews insert is the first db.insert call in the restyle path.
+    const reviewValuesSpy = vi.fn().mockReturnValue({ returning: vi.fn().mockResolvedValue([VARIANT_RECORD]) });
+    let insertCallIndex = 0;
+    mockDbInsert.mockImplementation(() => {
+      insertCallIndex++;
+      if (insertCallIndex === 1) return { values: reviewValuesSpy }; // render_reviews insert
+      return { values: vi.fn().mockReturnValue({ returning: vi.fn().mockResolvedValue([VARIANT_RECORD]) }) };
+    });
+    await request(app)
+      .post("/home-images/img-1/restyle")
+      .set(AUTH_HEADER)
+      .send({ imageKey: "concept1", styleId: "warm-minimal" });
+    expect(reviewValuesSpy).toHaveBeenCalledWith(expect.objectContaining({ gradingStatus: "graded" }));
+  });
+
+  it("records gradingStatus='ungraded' on the review row when callInteriorDesign reports graded=false", async () => {
+    const { callInteriorDesign: mockCID } = await import("../lib/interiorRestyle.js") as any;
+    mockCID.mockResolvedValueOnce({ buffer: Buffer.from("fake-jpeg"), graded: false });
+    const reviewValuesSpy = vi.fn().mockReturnValue({ returning: vi.fn().mockResolvedValue([VARIANT_RECORD]) });
+    let insertCallIndex = 0;
+    mockDbInsert.mockImplementation(() => {
+      insertCallIndex++;
+      if (insertCallIndex === 1) return { values: reviewValuesSpy };
+      return { values: vi.fn().mockReturnValue({ returning: vi.fn().mockResolvedValue([VARIANT_RECORD]) }) };
+    });
+    await request(app)
+      .post("/home-images/img-1/restyle")
+      .set(AUTH_HEADER)
+      .send({ imageKey: "concept1", styleId: "warm-minimal" });
+    expect(reviewValuesSpy).toHaveBeenCalledWith(expect.objectContaining({ gradingStatus: "ungraded" }));
   });
 });
 

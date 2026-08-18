@@ -48,7 +48,7 @@ vi.mock("../lib/interiorRestyle.js", async (importOriginal) => {
   const original = await importOriginal<typeof import("../lib/interiorRestyle.js")>();
   return {
     ...original,
-    callInteriorDesign: vi.fn().mockResolvedValue(Buffer.from("fake-jpeg")),
+    callInteriorDesign: vi.fn().mockResolvedValue({ buffer: Buffer.from("fake-jpeg"), graded: true }),
   };
 });
 
@@ -262,6 +262,24 @@ describe("POST /image-gen/restyle", () => {
     mockDbInsert.mockReturnValue({ values: vi.fn().mockRejectedValue(new Error("db down")) });
     const res = await request(app).post("/image-gen/restyle").send(BASE_BODY);
     expect(res.status).toBe(500);
+  });
+
+  it("records gradingStatus='graded' when callInteriorDesign reports graded=true", async () => {
+    const valuesSpy = vi.fn().mockResolvedValue(undefined);
+    mockDbInsert.mockReturnValue({ values: valuesSpy });
+    const res = await request(app).post("/image-gen/restyle").send(BASE_BODY);
+    expect(res.status).toBe(200);
+    expect(valuesSpy).toHaveBeenCalledWith(expect.objectContaining({ gradingStatus: "graded" }));
+  });
+
+  it("records gradingStatus='ungraded' when callInteriorDesign reports graded=false (QC skipped)", async () => {
+    const { callInteriorDesign: mockCID } = await import("../lib/interiorRestyle.js") as any;
+    mockCID.mockResolvedValueOnce({ buffer: Buffer.from("fake-jpeg"), graded: false });
+    const valuesSpy = vi.fn().mockResolvedValue(undefined);
+    mockDbInsert.mockReturnValue({ values: valuesSpy });
+    const res = await request(app).post("/image-gen/restyle").send(BASE_BODY);
+    expect(res.status).toBe(200);
+    expect(valuesSpy).toHaveBeenCalledWith(expect.objectContaining({ gradingStatus: "ungraded" }));
   });
 
   it("returns 400 for an unknown moodId", async () => {

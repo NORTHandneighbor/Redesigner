@@ -11,9 +11,21 @@ import { z } from "zod/v4";
  * Rows generated before this table existed have no record and are treated as
  * approved (historical behavior). New guest renders insert "pending".
  */
+/**
+ * Grading status records whether the structural-fidelity QC grader ran
+ * successfully before the render was admitted to pending review.
+ *   'graded'   — grader ran and produced a usable scorecard (may have passed
+ *               or triggered an architectural retry; either way, QC ran).
+ *   'ungraded' — all grader attempts returned unusable output; the render
+ *               still reaches review but this flag alerts the admin that
+ *               automated QC was skipped.
+ *   null       — pre-existing row written before this column existed; grading
+ *               status is unknown.
+ */
 export const renderReviewsTable = pgTable("render_reviews", {
   storageKey: text("storage_key").primaryKey(),
   reviewStatus: text("review_status").notNull().default("pending"),
+  gradingStatus: text("grading_status"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

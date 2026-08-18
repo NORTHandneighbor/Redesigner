@@ -223,7 +223,7 @@ router.post(
 
       // Run the shared Kontext photo-edit pipeline. Walls, floors,
       // ceilings, and windows keep the original photo's pixels.
-      const imageBuffer = await callInteriorDesign(sourceUrl, prompt, req.log, { products: matchedItems, styleId: resolvedStyleId, roomType });
+      const { buffer: imageBuffer, graded } = await callInteriorDesign(sourceUrl, prompt, req.log, { products: matchedItems, styleId: resolvedStyleId, roomType });
       const contentType = "image/jpeg";
 
       // Upload to our object storage
@@ -252,9 +252,11 @@ router.post(
       // Durable review provenance, keyed on the storage key itself. This
       // record outlives the variant row, so deleting the variant and
       // re-saving the same storage key cannot mint an approved duplicate.
+      // gradingStatus flags whether automated QC ran — 'ungraded' alerts
+      // the human reviewer that the grader was skipped for this render.
       await db
         .insert(renderReviewsTable)
-        .values({ storageKey, reviewStatus: "pending" });
+        .values({ storageKey, reviewStatus: "pending", gradingStatus: graded ? "graded" : "ungraded" });
 
       // Persist variant record
       const [variant] = await db

@@ -271,7 +271,7 @@ router.post(
 
       req.log.info({ styleId, storageKey }, "Starting Kontext-based interior-design restyle");
 
-      const imageBuffer = await callInteriorDesign(sourceUrl, prompt, req.log, {
+      const { buffer: imageBuffer, graded } = await callInteriorDesign(sourceUrl, prompt, req.log, {
         products: matchedItems,
         styleId,
         roomType,
@@ -299,9 +299,16 @@ router.post(
       // no variant row, so review state is keyed on the storage key itself.
       // Fail closed: if the review row can't be written, the render is not
       // returned at all rather than escaping the gate.
+      // gradingStatus records whether the structural QC grader ran. 'ungraded'
+      // renders are flagged for the human reviewer so they know automated QC
+      // was skipped and must examine the render more carefully.
       await db
         .insert(renderReviewsTable)
-        .values({ storageKey: outputStorageKey, reviewStatus: "pending" });
+        .values({
+          storageKey: outputStorageKey,
+          reviewStatus: "pending",
+          gradingStatus: graded ? "graded" : "ungraded",
+        });
 
       req.log.info({ outputStorageKey, styleId }, "Kontext restyle complete (pending review)");
       // No shopToken until approval — the client uses statusToken to poll

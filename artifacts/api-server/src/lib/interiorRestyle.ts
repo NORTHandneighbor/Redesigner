@@ -1005,7 +1005,7 @@ export async function callInteriorDesign(
   prompt: string,
   log: PipelineLogger,
   options: { products?: CatalogPromptItem[]; styleId?: string; roomType?: string } = {},
-): Promise<Buffer> {
+): Promise<{ buffer: Buffer; graded: boolean }> {
   const products = selectInsertionProducts(options.products ?? []);
 
   // One transient model failure must not discard the whole (paid) chain —
@@ -1066,7 +1066,7 @@ export async function callInteriorDesign(
   // Structural-fidelity grade + optional retry (Room_Rules.md §11–13)
   // Retry always uses FLUX Kontext (single image, no style references) per §13.
   // -------------------------------------------------------------------------
-  const editedUrl = await runWithGradeCheck(
+  const { url: editedUrl, graded } = await runWithGradeCheck(
     firstEditedUrl,
     sourceUrl,
     prompt,
@@ -1086,7 +1086,8 @@ export async function callInteriorDesign(
 
   // Re-encode so the stored image/jpeg content type is always accurate
   // regardless of what the model returns.
-  return sharp(outputBuffer).jpeg({ quality: 92 }).toBuffer();
+  const buffer = await sharp(outputBuffer).jpeg({ quality: 92 }).toBuffer();
+  return { buffer, graded };
 }
 
 /**
@@ -1302,6 +1303,126 @@ export async function probeGraderHealth(log: PipelineLogger): Promise<void> {
  *   - "skipped_error"       — unexpected exception
  *   - "ran"                 — grader completed and returned a valid score
  */
+/**
+ * Invoke the grader model once and return the raw text output, or null if the
+ * HTTP request failed (model unavailable). Non-JSON or invalid schema replies
+ * return the raw text so the caller can decide whether to retry.
+ *
+ * HTTP errors return null immediately — retrying a model-level outage won't
+ * help and wastes time. Non-JSON / schema-invalid replies are worth retrying
+ * because they are usually transient model hallucinations (like the
+ * "My name is Meta AI" incident in Aug 2026).
+ */
+async function invokeGraderOnce(
+  originalUrl: string,
+  generatedUrl: string,
+  token: string,
+  systemPrompt: string,
+  attempt: number,
+  log: PipelineLogger,
+): Promise<{ grade: StructuralGradeResult } | { unusable: string } | null> {
+  try {
+    const createRes = await fetch(
+      `${REPLICATE_BASE}/models/meta/llama-4-scout-instruct/predictions`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          Prefer: "wait=30",
+        },
+        body: JSON.stringify({
+          input: {
+            messages: [
+              { role: "system", content: systemPrompt },
+              {
+                role: "user",
+                content: [
+                  { type: "image_url", image_url: { url: originalUrl } },
+                  { type: "image_url", image_url: { url: generatedUrl } },
+                  {
+                    type: "text",
+                    text:
+                      "Image 1 (first above) is the original room photograph. " +
+                      "Image 2 (second above) is the AI redesigned output.\n\n" +
+                      "Evaluate Image 2 against Image 1. Architecture, camera, and permanent " +
+                      "structure must be identical. Only furniture, soft furnishings, and decor " +
+                      "should have changed. Return strict JSON only.",
+                  },
+                ],
+              },
+            ],
+            max_tokens: 600,
+          },
+        }),
+        signal: AbortSignal.timeout(45_000),
+      },
+    );
+
+    if (!createRes.ok) {
+      log.info(
+        { grader_outcome: "skipped_unavailable", status: createRes.status, attempt },
+        "Structural grader model unavailable — skipping grade check",
+      );
+      return null; // HTTP error → bail immediately, no retry
+    }
+
+    const prediction = (await createRes.json()) as {
+      id: string;
+      status: string;
+      output?: string | string[];
+      urls?: { get: string };
+    };
+
+    let rawText: string;
+    if (prediction.status === "succeeded") {
+      const o = prediction.output;
+      rawText = Array.isArray(o) ? o.join("") : (o ?? "");
+    } else {
+      const polled = await pollReplicateOutput(
+        prediction.id,
+        prediction.urls?.get ?? `${REPLICATE_BASE}/predictions/${prediction.id}`,
+      );
+      rawText = Array.isArray(polled) ? polled.join("") : polled;
+    }
+
+    // Extract JSON object from the response (model may prepend/append prose)
+    const jsonMatch = /\{[\s\S]*\}/.exec(rawText);
+    if (!jsonMatch) {
+      log.info(
+        { grader_outcome: "bad_reply_non_json", rawPreview: rawText.slice(0, 300), attempt },
+        `Structural grader attempt ${attempt}: non-JSON reply`,
+      );
+      return { unusable: `non_json:${rawText.slice(0, 60)}` };
+    }
+
+    const parsed = JSON.parse(jsonMatch[0]) as unknown;
+    const grade = normaliseGrade(parsed);
+    if (grade === null) {
+      log.info(
+        { grader_outcome: "bad_reply_invalid_schema", rawPreview: rawText.slice(0, 300), attempt },
+        `Structural grader attempt ${attempt}: valid JSON but invalid schema`,
+      );
+      return { unusable: "invalid_schema" };
+    }
+
+    return { grade };
+  } catch (err) {
+    log.info(
+      { grader_outcome: "bad_reply_error", err: String(err), attempt },
+      `Structural grader attempt ${attempt}: request error`,
+    );
+    return { unusable: `error:${String(err).slice(0, 60)}` };
+  }
+}
+
+/**
+ * Maximum number of times to ask the grader for a usable scorecard. One
+ * additional attempt beyond this is not made — the render proceeds ungraded
+ * (fail-open) rather than blocking generation when the model is misbehaving.
+ */
+const GRADER_MAX_ATTEMPTS = 3;
+
 export async function gradeStructuralFidelity(
   originalUrl: string,
   generatedUrl: string,
@@ -1335,110 +1456,50 @@ export async function gradeStructuralFidelity(
     "If the image passes, set regeneration_instruction to empty string.\n" +
     "If it fails, regeneration_instruction must be a single short directive for the retry prompt.";
 
-  try {
-    // meta/llama-4-scout-instruct is a fast multimodal model on Replicate.
-    // Images MUST be passed as image_url content items in the messages array —
-    // placing URLs in plain text does not trigger vision processing.
-    // Image 1 = originalUrl (authoritative room photo) must come first in the
-    // content array so it maps to "Image 1" in the system prompt.
-    const createRes = await fetch(
-      `${REPLICATE_BASE}/models/meta/llama-4-scout-instruct/predictions`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-          Prefer: "wait=30",
+  // ---------------------------------------------------------------------------
+  // Bounded re-ask loop: retry on unusable replies (non-JSON, invalid schema,
+  // or transient errors). HTTP-level failures bail immediately — retrying a
+  // genuine model outage wastes time and still won't produce a scorecard.
+  // ---------------------------------------------------------------------------
+  for (let attempt = 1; attempt <= GRADER_MAX_ATTEMPTS; attempt++) {
+    const result = await invokeGraderOnce(originalUrl, generatedUrl, token, systemPrompt, attempt, log);
+
+    if (result === null) {
+      // HTTP-level failure — model is unavailable, stop immediately.
+      return null;
+    }
+
+    if ("grade" in result) {
+      // Got a valid scorecard.
+      const { grade } = result;
+      log.info(
+        {
+          grader_outcome: "ran",
+          attempt,
+          total: grade.total,
+          architecture_camera: grade.scores.architecture_camera,
         },
-        body: JSON.stringify({
-          input: {
-            messages: [
-              {
-                role: "system",
-                content: systemPrompt,
-              },
-              {
-                role: "user",
-                content: [
-                  { type: "image_url", image_url: { url: originalUrl } },
-                  { type: "image_url", image_url: { url: generatedUrl } },
-                  {
-                    type: "text",
-                    text:
-                      "Image 1 (first above) is the original room photograph. " +
-                      "Image 2 (second above) is the AI redesigned output.\n\n" +
-                      "Evaluate Image 2 against Image 1. Architecture, camera, and permanent " +
-                      "structure must be identical. Only furniture, soft furnishings, and decor " +
-                      "should have changed. Return strict JSON only.",
-                  },
-                ],
-              },
-            ],
-            max_tokens: 600,
-          },
-        }),
-        signal: AbortSignal.timeout(45_000),
-      },
-    );
-
-    if (!createRes.ok) {
-      log.info(
-        { grader_outcome: "skipped_unavailable", status: createRes.status },
-        "Structural grader model unavailable — skipping grade check",
+        attempt === 1
+          ? "Structural grader ran successfully"
+          : `Structural grader ran successfully on attempt ${attempt} (after ${attempt - 1} bad reply(s))`,
       );
-      return null;
+      return grade;
     }
 
-    const prediction = (await createRes.json()) as {
-      id: string;
-      status: string;
-      output?: string | string[];
-      urls?: { get: string };
-    };
-
-    let rawText: string;
-    if (prediction.status === "succeeded") {
-      const o = prediction.output;
-      rawText = Array.isArray(o) ? o.join("") : (o ?? "");
-    } else {
-      const polled = await pollReplicateOutput(
-        prediction.id,
-        prediction.urls?.get ?? `${REPLICATE_BASE}/predictions/${prediction.id}`,
-      );
-      rawText = Array.isArray(polled) ? polled.join("") : polled;
-    }
-
-    // Extract JSON object from the response (model may prepend/append prose)
-    const jsonMatch = /\{[\s\S]*\}/.exec(rawText);
-    if (!jsonMatch) {
+    // Unusable reply — retry if attempts remain.
+    if (attempt < GRADER_MAX_ATTEMPTS) {
       log.info(
-        { grader_outcome: "skipped_non_json", rawPreview: rawText.slice(0, 300) },
-        "Structural grader returned non-JSON — skipping",
-      );
-      return null;
-    }
-
-    const parsed = JSON.parse(jsonMatch[0]) as unknown;
-    const grade = normaliseGrade(parsed);
-    if (grade !== null) {
-      log.info(
-        { grader_outcome: "ran", total: grade.total, architecture_camera: grade.scores.architecture_camera },
-        "Structural grader ran successfully",
-      );
-    } else {
-      log.info(
-        { grader_outcome: "skipped_non_json", rawPreview: rawText.slice(0, 300) },
-        "Structural grader returned invalid schema — skipping",
+        { grader_outcome: "retrying", attempt, nextAttempt: attempt + 1, reason: result.unusable },
+        `Structural grader attempt ${attempt} unusable — retrying (attempt ${attempt + 1}/${GRADER_MAX_ATTEMPTS})`,
       );
     }
-    return grade;
-  } catch (err) {
-    log.info(
-      { grader_outcome: "skipped_error", err: String(err) },
-      "Structural grader failed — skipping grade check",
-    );
-    return null;
   }
+
+  log.info(
+    { grader_outcome: "skipped_all_unusable", attempts: GRADER_MAX_ATTEMPTS },
+    `Structural grader returned unusable output on all ${GRADER_MAX_ATTEMPTS} attempts — skipping grade check`,
+  );
+  return null;
 }
 
 /**
@@ -1457,6 +1518,9 @@ export async function gradeStructuralFidelity(
  * @param log       Pipeline logger
  * @param regenFn   Called once on architectural failure; returns a URL for the
  *                  retry image given the narrowed prompt
+ * @returns         Object with the URL to serve AND whether QC grading ran.
+ *                  `graded: false` means all grader attempts were unusable —
+ *                  callers should flag the render as ungraded for human review.
  */
 export async function runWithGradeCheck(
   firstUrl: string,
@@ -1464,12 +1528,12 @@ export async function runWithGradeCheck(
   prompt: string,
   log: PipelineLogger,
   regenFn: (narrowedPrompt: string) => Promise<string>,
-): Promise<string> {
+): Promise<{ url: string; graded: boolean }> {
   const grade = await gradeStructuralFidelity(sourceUrl, firstUrl, log);
 
   if (grade === null) {
     log.info({}, "Structural grader unavailable — serving first-attempt result without grade check");
-    return firstUrl;
+    return { url: firstUrl, graded: false };
   }
 
   log.info(
@@ -1488,7 +1552,7 @@ export async function runWithGradeCheck(
   );
 
   if (!isGradeFailing(grade)) {
-    return firstUrl;
+    return { url: firstUrl, graded: true };
   }
 
   // -------------------------------------------------------------------------
@@ -1530,11 +1594,14 @@ export async function runWithGradeCheck(
         `attempt 2 arch=${retryGrade.scores.architecture_camera}/30`,
       );
     }
+    // The retry URL has a usable, passing grade.
+    return { url: retryUrl, graded: true };
   } else {
     // Grader unavailable on the retry — serve the retry result regardless.
-    // The narrowed prompt applies the correction even without grade confirmation.
-    log.info({ attempt: 2 }, "Retry structural grade unavailable — serving retry result");
+    // The narrowed prompt applies correction even without grade confirmation,
+    // but since we couldn't score the final URL, flag it as ungraded so
+    // the human reviewer knows automated QC did not cover this render.
+    log.info({ attempt: 2 }, "Retry structural grade unavailable — serving retry result (ungraded)");
+    return { url: retryUrl, graded: false };
   }
-
-  return retryUrl;
 }
