@@ -140,13 +140,22 @@ function setupDbForUpdate() {
 }
 
 /**
- * PUT /catalog/:id now calls db.select() TWICE:
- *  1. Admin allowlist check  → returns { email }
- *  2. Existing row pre-fetch → returns the catalog row
- * Wire both in sequence so PUT tests work correctly.
+ * PUT /catalog/:id calls db.select() three times:
+ *  1. Credential-version check → returns { authVersion }
+ *  2. Admin allowlist check    → returns { email }
+ *  3. Existing row pre-fetch   → returns the catalog row
+ * Wire all three in sequence so PUT tests work correctly.
  */
 function setupDbForUserAndExistingRow(email: string, existingRow = CATALOG_ROW) {
-  // First call: admin email lookup
+  // First call: credential-version lookup
+  mockDbSelect.mockReturnValueOnce({
+    from: vi.fn().mockReturnValue({
+      where: vi.fn().mockReturnValue({
+        limit: vi.fn().mockResolvedValue([{ authVersion: 0 }]),
+      }),
+    }),
+  });
+  // Second call: admin email lookup
   mockDbSelect.mockReturnValueOnce({
     from: vi.fn().mockReturnValue({
       where: vi.fn().mockReturnValue({
@@ -154,7 +163,7 @@ function setupDbForUserAndExistingRow(email: string, existingRow = CATALOG_ROW) 
       }),
     }),
   });
-  // Second call: existing catalog row fetch
+  // Third call: existing catalog row fetch
   mockDbSelect.mockReturnValueOnce({
     from: vi.fn().mockReturnValue({
       where: vi.fn().mockReturnValue({

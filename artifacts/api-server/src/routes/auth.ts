@@ -51,18 +51,20 @@ router.post("/auth/signup", async (req, res) => {
       id: usersTable.id,
       email: usersTable.email,
       displayName: usersTable.displayName,
+      authVersion: usersTable.authVersion,
       createdAt: usersTable.createdAt,
     });
 
   const token = signToken(user);
-  res.status(201).json({ token, user });
+  const { authVersion: _authVersion, ...publicUser } = user;
+  res.status(201).json({ token, user: publicUser });
 
   // Fire welcome email after responding — failure must not affect signup.
   // Retried up to 3× with exponential back-off; each failure is logged as a
   // structured error so the team can identify and replay missed sends.
   sendEmailWithRetry(
-    () => sendSignupConfirmation({ toEmail: user.email, displayName: user.displayName }),
-    { emailType: "welcome", toEmail: user.email, userId: user.id }
+    () => sendSignupConfirmation({ toEmail: publicUser.email, displayName: publicUser.displayName }),
+    { emailType: "welcome", toEmail: publicUser.email, userId: publicUser.id }
   ).catch(() => {
     // All retries exhausted — already logged inside sendEmailWithRetry.
     // Do not rethrow; the response has already been sent.
@@ -101,7 +103,7 @@ router.post("/auth/login", async (req, res) => {
     displayName: row.displayName,
     createdAt: row.createdAt,
   };
-  const token = signToken(user);
+  const token = signToken({ ...user, authVersion: row.authVersion });
   res.json({ token, user });
 });
 

@@ -33,7 +33,7 @@ export function verifyEmailVerifyToken(token: string): EmailVerifyPayload {
  * a failed send without digging through request traces.
  */
 export interface EmailFailureContext {
-  emailType: "welcome" | "email-verification" | "email-change-notification";
+  emailType: "welcome" | "email-verification" | "email-change-notification" | "password-reset";
   toEmail: string;
   /** The authenticated user id, when available */
   userId?: string;
@@ -177,6 +177,28 @@ function getAppBaseUrl(): string {
     return process.env.APP_BASE_URL;
   }
   return "http://localhost:3000";
+}
+
+function getPasswordResetBaseUrl(): string {
+  const rawBaseUrl =
+    process.env.APP_BASE_URL ??
+    (process.env.REPLIT_DEV_DOMAIN
+      ? `https://${process.env.REPLIT_DEV_DOMAIN}`
+      : "http://localhost:3000");
+  const parsed = new URL(rawBaseUrl);
+  const isLocalDevelopment =
+    parsed.hostname === "localhost" ||
+    parsed.hostname === "127.0.0.1" ||
+    parsed.hostname === "::1";
+
+  if (parsed.protocol !== "https:" && !isLocalDevelopment) {
+    throw new Error("Password reset links require an HTTPS APP_BASE_URL");
+  }
+  if (process.env.NODE_ENV === "production" && parsed.protocol !== "https:") {
+    throw new Error("Password reset links require HTTPS in production");
+  }
+
+  return parsed.origin;
 }
 
 const FROM_ADDRESS = process.env.SMTP_FROM ?? "North + Neighbor <noreply@northneighbor.app>";
@@ -360,6 +382,61 @@ export async function sendEmailChangeNotification(opts: {
   if (isDevTransport(transporter)) {
     console.log("[email] Change notification (dev):", JSON.stringify({ to: opts.oldEmail, newEmail: opts.newEmail }));
     console.log("[email] Mail JSON:", (info as any).message);
+  }
+}
+
+export async function sendPasswordResetEmail(opts: {
+  toEmail: string;
+  token: string;
+}): Promise<void> {
+  const resetUrl = `${getPasswordResetBaseUrl()}/api/auth/reset-password?token=${encodeURIComponent(opts.token)}`;
+  const transporter = createTransporter();
+  const subject = "Reset your password — North + Neighbor";
+  const info = await transporter.sendMail({
+    from: FROM_ADDRESS,
+    to: opts.toEmail,
+    subject,
+    headers: makeDeliverabilityHeaders(opts.toEmail, subject),
+    text: [
+      "Hi there,",
+      "",
+      "We received a request to reset your North + Neighbor password.",
+      "",
+      "Use the secure link below within 60 minutes to choose a new password:",
+      "",
+      resetUrl,
+      "",
+      "This link can only be used once. If you didn't request a password reset, you can safely ignore this email.",
+      "",
+      "— The North + Neighbor team",
+    ].join("\n"),
+    html: emailHtml("Reset your password — North + Neighbor", `
+      <h2 style="margin:0 0 12px;font-size:20px;font-weight:600;color:#1a1a1a;">Reset your password</h2>
+      <p style="margin:0 0 16px;color:#555;line-height:1.6;">
+        We received a request to reset your <strong>North + Neighbor</strong> password.
+        Use the button below to choose a new one.
+      </p>
+      <table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0;">
+        <tr>
+          <td style="border-radius:8px;background:#1a1a1a;">
+            <a href="${resetUrl}"
+               style="display:inline-block;padding:12px 24px;color:#ffffff;font-size:15px;font-weight:600;text-decoration:none;border-radius:8px;">
+              Choose a new password
+            </a>
+          </td>
+        </tr>
+      </table>
+      <p style="margin:0;color:#888;font-size:13px;line-height:1.5;">
+        This one-time link expires in 60 minutes. If you didn't request a password reset,
+        you can safely ignore this email and your password will stay the same.
+      </p>
+    `),
+  });
+
+  if (isDevTransport(transporter)) {
+    // Do not print the mail body or reset URL: both contain the raw credential.
+    console.log("[email] Password reset email generated (dev):", JSON.stringify({ to: opts.toEmail }));
+    void info;
   }
 }
 

@@ -10,3 +10,4 @@
 - [Review gating](review-gating.md) — AI renders are pending until admin approval; shop gate must fail closed across ALL rows per storage key and block storage-key reuse.
 - [Nano Banana structure](nano-banana-structure.md) — multi-image calls with several product photos make it invent a new room; redesigns must chain single-reference edits (clear room, then one product per call).
 - [Mobile redesign count](mobile-redesign-count.md) — new mobile projects intentionally generate one rules-led design; do not add stochastic duplicate concepts without an explicit variation policy.
+- [Schema migration dual path](schema-migration-dual-path.md) — push dev schema, keep numbered SQL + journal for review, and let Publish apply production diffs.

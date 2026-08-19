@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
 import authRouter from "./auth";
+import passwordResetRouter from "./passwordReset";
 import storageRouter from "./storage";
 import homeImagesRouter from "./homeImages";
 import homeImageVariantsRouter from "./homeImageVariants";
@@ -12,6 +13,7 @@ const router: IRouter = Router();
 
 router.use(healthRouter);
 router.use(authRouter);
+router.use(passwordResetRouter);
 router.use(storageRouter);
 router.use(homeImagesRouter);
 router.use(homeImageVariantsRouter);

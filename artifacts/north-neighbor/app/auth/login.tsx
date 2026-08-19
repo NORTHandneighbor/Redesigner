@@ -112,6 +112,14 @@ export default function LoginScreen() {
                 returnKeyType="done"
                 onSubmitEditing={handleSubmit}
               />
+              <Pressable
+                style={ss.forgotPassword}
+                onPress={() => (router as any).push('/auth/forgot-password')}
+              >
+                <Text style={[ss.forgotPasswordText, { color: colors.primary }]}>
+                  Forgot password?
+                </Text>
+              </Pressable>
             </View>
 
             {formError ? (
@@ -154,6 +162,8 @@ const ss = StyleSheet.create({
   subtitle: { fontSize: 14, fontFamily: 'Inter_400Regular', marginBottom: 36, lineHeight: 20 },
   form: { gap: 20 },
   fieldWrap: { gap: 6 },
+  forgotPassword: { alignSelf: 'flex-end', paddingVertical: 4 },
+  forgotPasswordText: { fontSize: 13, fontFamily: 'Inter_600SemiBold' },
   label: { fontSize: 11, fontFamily: 'Inter_600SemiBold', letterSpacing: 2 },
   input: {
     height: 50,

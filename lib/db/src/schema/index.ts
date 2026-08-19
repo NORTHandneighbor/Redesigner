@@ -18,6 +18,7 @@
 //   export type Post = typeof postsTable.$inferSelect;
 
 export * from "./users";
+export * from "./password-reset-tokens";
 export * from "./home-images";
 export * from "./home-image-variants";
 export * from "./catalog-items";

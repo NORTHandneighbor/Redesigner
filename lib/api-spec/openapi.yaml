@@ -92,6 +92,90 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /auth/password-reset/request:
+    post:
+      operationId: requestPasswordReset
+      tags: [auth]
+      summary: Request a password reset email
+      description: Always returns the same acceptance response for valid email input, whether or not an account exists.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordResetRequest"
+      responses:
+        "202":
+          description: Request accepted without disclosing account existence
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordResetRequestResponse"
+        "422":
+          description: Invalid email input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Too many reset requests
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/reset-password:
+    get:
+      operationId: showPasswordResetForm
+      tags: [auth]
+      summary: Open the password reset form
+      parameters:
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+          description: One-time password reset credential from the email
+      responses:
+        "200":
+          description: HTML password reset form
+          content:
+            text/html:
+              schema:
+                type: string
+        "400":
+          description: Invalid, expired, or previously used credential
+          content:
+            text/html:
+              schema:
+                type: string
+    post:
+      operationId: resetPassword
+      tags: [auth]
+      summary: Replace an account password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordRequest"
+      responses:
+        "200":
+          description: Password updated HTML confirmation
+          content:
+            text/html:
+              schema:
+                type: string
+        "400":
+          description: Invalid form input or invalid, expired, or used credential
+          content:
+            text/html:
+              schema:
+                type: string
+
   /auth/logout:
     post:
       operationId: logOut
@@ -1056,6 +1140,44 @@ components:
       required:
         - email
         - password
+
+    PasswordResetRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+      required:
+        - email
+
+    PasswordResetRequestResponse:
+      type: object
+      properties:
+        message:
+          type: string
+      required:
+        - message
+
+    ResetPasswordRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 43
+          maxLength: 43
+          pattern: "^[A-Za-z0-9_-]+$"
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+        confirmPassword:
+          type: string
+          minLength: 8
+          maxLength: 128
+      required:
+        - token
+        - password
+        - confirmPassword
 
     ErrorResponse:
       type: object

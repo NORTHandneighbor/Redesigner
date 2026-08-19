@@ -82,6 +82,33 @@ export interface LogInRequest {
   password: string;
 }
 
+export interface PasswordResetRequest {
+  email: string;
+}
+
+export interface PasswordResetRequestResponse {
+  message: string;
+}
+
+export interface ResetPasswordRequest {
+  /**
+     * @minLength 43
+     * @maxLength 43
+     * @pattern ^[A-Za-z0-9_-]+$
+     */
+  token: string;
+  /**
+     * @minLength 8
+     * @maxLength 128
+     */
+  password: string;
+  /**
+     * @minLength 8
+     * @maxLength 128
+     */
+  confirmPassword: string;
+}
+
 export interface ErrorResponse {
   error: string;
 }
@@ -470,6 +497,13 @@ export interface ImageProcessResult {
   /** The prompt that was used */
   prompt: string;
 }
+
+export type ShowPasswordResetFormParams = {
+/**
+ * One-time password reset credential from the email
+ */
+token: string;
+};
 
 export type ConfirmEmailChangeParams = {
 /**

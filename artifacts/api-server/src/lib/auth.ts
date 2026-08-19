@@ -8,10 +8,16 @@ if (!SECRET) {
 export interface JwtPayload {
   sub: string; // user id
   email: string;
+  /** Missing only on legacy tokens issued before credential revocation existed. */
+  authVersion?: number;
 }
 
-export function signToken(user: { id: string; email: string }): string {
-  const payload: JwtPayload = { sub: user.id, email: user.email };
+export function signToken(user: { id: string; email: string; authVersion: number }): string {
+  const payload: JwtPayload = {
+    sub: user.id,
+    email: user.email,
+    authVersion: user.authVersion,
+  };
   return jwt.sign(payload, SECRET!, { expiresIn: "30d" });
 }
 

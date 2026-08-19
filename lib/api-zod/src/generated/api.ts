@@ -69,6 +69,54 @@ export const LogInResponse = zod.object({
 
 
 /**
+ * Always returns the same acceptance response for valid email input, whether or not an account exists.
+ * @summary Request a password reset email
+ */
+export const RequestPasswordResetBody = zod.object({
+  "email": zod.string().email()
+})
+
+export const RequestPasswordResetResponse = zod.object({
+  "message": zod.string()
+})
+
+
+/**
+ * @summary Open the password reset form
+ */
+export const ShowPasswordResetFormQueryParams = zod.object({
+  "token": zod.coerce.string().describe('One-time password reset credential from the email')
+})
+
+export const ShowPasswordResetFormResponse = zod.unknown()
+
+
+/**
+ * @summary Replace an account password
+ */
+export const resetPasswordBodyTokenMin = 43;
+export const resetPasswordBodyTokenMax = 43;
+
+
+export const resetPasswordBodyTokenRegExp = new RegExp('^[A-Za-z0-9_-]+$');
+export const resetPasswordBodyPasswordMin = 8;
+export const resetPasswordBodyPasswordMax = 128;
+
+export const resetPasswordBodyConfirmPasswordMin = 8;
+export const resetPasswordBodyConfirmPasswordMax = 128;
+
+
+
+export const ResetPasswordBody = zod.object({
+  "token": zod.string().min(resetPasswordBodyTokenMin).max(resetPasswordBodyTokenMax).regex(resetPasswordBodyTokenRegExp),
+  "password": zod.string().min(resetPasswordBodyPasswordMin).max(resetPasswordBodyPasswordMax),
+  "confirmPassword": zod.string().min(resetPasswordBodyConfirmPasswordMin).max(resetPasswordBodyConfirmPasswordMax)
+})
+
+export const ResetPasswordResponse = zod.unknown()
+
+
+/**
  * @summary Log out
  */
 export const LogOutResponse = zod.void()

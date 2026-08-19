@@ -335,13 +335,14 @@ describe("POST /home-images/:id/restyle", () => {
 describe("POST /home-images/:id/variants — storage key reuse guard", () => {
   let app: ReturnType<typeof buildApp>;
 
-  /** Queue select results: 1st = parent lookup, 2nd = duplicate-key lookup, 3rd = render-review lookup. */
+  /** Queue select results after the credential-version lookup. */
   function queueSelects(results: unknown[][]) {
     let call = 0;
+    const allResults = [[{ authVersion: 0 }], ...results];
     mockDbSelect.mockImplementation(() => ({
       from: vi.fn().mockReturnValue({
         where: vi.fn().mockReturnValue({
-          limit: vi.fn().mockImplementation(() => Promise.resolve(results[call++] ?? [])),
+          limit: vi.fn().mockImplementation(() => Promise.resolve(allResults[call++] ?? [])),
         }),
       }),
     }));
