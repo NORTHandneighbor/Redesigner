@@ -44,10 +44,12 @@ function designAfterSource(storageKey: string) {
   return variantImageSource(storageKey);
 }
 
-const GENERATED_DESIGNS: Design[] = [
-  { id: 'g1', name: 'North + Neighbor Design 1', imageKey: 'concept1', isFavorite: false },
-  { id: 'g2', name: 'North + Neighbor Design 2', imageKey: 'concept2', isFavorite: false },
-];
+const GENERATED_DESIGN: Design = {
+  id: 'g1',
+  name: 'North + Neighbor Design',
+  imageKey: 'concept1',
+  isFavorite: false,
+};
 
 export default function DesignsScreen() {
   const colors = useColors();
@@ -70,7 +72,7 @@ export default function DesignsScreen() {
   // Authenticated mode: restyle error + retry support
   const [authRestyleError, setAuthRestyleError] = useState<string | null>(null);
   const [isRetryingAuth, setIsRetryingAuth] = useState(false);
-  const failedAuthDesignIds = useRef<string[]>([]);
+  const failedAuthDesignId = useRef<string | null>(null);
   const guestGenMeta = useRef<{
     roomStorageKey: string;
     sourceToken: string;
@@ -116,67 +118,55 @@ export default function DesignsScreen() {
     let cancelled = false;
 
     (async () => {
-      const newDesigns = GENERATED_DESIGNS.map(d => ({ ...d }));
+      const design = { ...GENERATED_DESIGN };
+      const newDesigns = [design];
       if (!cancelled) setDesigns(newDesigns);
       const newId = await saveProject(newDesigns);
       if (cancelled) return;
       setProjectId(newId);
 
       if (!user && roomStorageKey && sourceToken && !roomStorageKey.startsWith('mock/')) {
-        // Guest flow: generate through the public studio endpoint. Results are
-        // signed URLs only — nothing is stored against an account, so we
-        // invite the guest to create one afterwards. Requests run serially:
-        // the Replicate account's burst limit is 1, so parallel calls would
-        // just contend and retry.
+        // Guest flow: generate one rules-led design through the public studio
+        // endpoint. The result is a signed URL only — nothing is stored
+        // against an account, so we invite the guest to create one afterwards.
         guestGenMeta.current = {
           roomStorageKey,
           sourceToken,
           roomType: (roomType ?? 'living-room') as ImageRestyleInputRoomType,
         };
-        const anySucceeded = await runGuestRestyles(newDesigns, () => cancelled);
-        if (!cancelled && anySucceeded) {
+        const succeeded = await runGuestRestyle(design, () => cancelled);
+        if (!cancelled && succeeded) {
           setShowSignupPrompt(true);
         }
       } else if (hasRealImage) {
-        // Generate both AI concepts in parallel via Replicate (~1–3 min each:
-        // structural segmentation + inpainting, plus rate-limit retries).
-        // Results are stored as auto-saved variants so they appear immediately.
-        const failed: string[] = [];
-        let firstErrorMessage: string | null = null;
-        await Promise.allSettled(
-          newDesigns.map(async (design) => {
-            try {
-              const variant = await restyleHomeImage(roomImageId!, {
-                imageKey: design.imageKey,
-                roomType,
-                label: design.name,
-              });
-              if (!cancelled) {
-                addGeneratedVariant(newId, design.id, {
-                  id: variant.id,
-                  parentId: variant.parentId,
-                  storageKey: variant.storageKey,
-                  kind: variant.kind,
-                  label: variant.label ?? null,
-                  createdAt: variant.createdAt,
-                  shopToken: variant.shopToken ?? null,
-                  reviewStatus: variant.reviewStatus ?? null,
-                });
-              }
-            } catch (err) {
-              console.error(`[NN] Replicate restyle failed for ${design.imageKey}:`, err);
-              failed.push(design.id);
-              // Prefer the server's user-safe message (comes from the 502 body)
-              if (!firstErrorMessage) {
-                const serverMsg = (err as { data?: { error?: string } })?.data?.error;
-                firstErrorMessage = serverMsg ?? 'AI styling failed. Tap Retry to try again.';
-              }
-            }
-          })
-        );
-        if (!cancelled && failed.length > 0) {
-          failedAuthDesignIds.current = failed;
-          setAuthRestyleError(firstErrorMessage);
+        // Generate one rules-led AI design via Replicate (~1–3 min: structural
+        // segmentation + inpainting, plus rate-limit retries). The result is
+        // stored as an auto-saved variant so it appears immediately.
+        try {
+          const variant = await restyleHomeImage(roomImageId!, {
+            imageKey: design.imageKey,
+            roomType,
+            label: design.name,
+          });
+          if (!cancelled) {
+            addGeneratedVariant(newId, design.id, {
+              id: variant.id,
+              parentId: variant.parentId,
+              storageKey: variant.storageKey,
+              kind: variant.kind,
+              label: variant.label ?? null,
+              createdAt: variant.createdAt,
+              shopToken: variant.shopToken ?? null,
+              reviewStatus: variant.reviewStatus ?? null,
+            });
+          }
+        } catch (err) {
+          console.error(`[NN] Replicate restyle failed for ${design.imageKey}:`, err);
+          if (!cancelled) {
+            failedAuthDesignId.current = design.id;
+            const serverMsg = (err as { data?: { error?: string } })?.data?.error;
+            setAuthRestyleError(serverMsg ?? 'AI styling failed. Tap Retry to try again.');
+          }
         }
       }
 
@@ -190,59 +180,54 @@ export default function DesignsScreen() {
   }, []);
 
   /**
-   * Run guest restyles serially for the given designs. Surfaces rate-limit
-   * (429) and other failures via guestGenError so the user can retry.
-   * Returns true when at least one design succeeded.
+   * Run guest restyles for the requested design. Surfaces rate-limit (429)
+   * and other failures via guestGenError so the user can retry.
+   * Returns true when the design succeeds.
    */
-  const runGuestRestyles = async (
-    targets: Design[],
+  const runGuestRestyle = async (
+    design: Design,
     isCancelled: () => boolean = () => false,
   ): Promise<boolean> => {
     const meta = guestGenMeta.current;
     if (!meta) return false;
     setGuestGenError(null);
-    let anySucceeded = false;
-    for (const design of targets) {
-      if (isCancelled()) break;
-      try {
-        const result = await restyleRoom({
-          storageKey: meta.roomStorageKey,
-          roomType: meta.roomType,
-          sourceToken: meta.sourceToken,
-        });
-        anySucceeded = true;
-        if (!isCancelled()) {
-          setGuestResults(prev => ({ ...prev, [design.id]: { outputUrl: result.outputUrl } }));
-        }
-      } catch (err) {
-        console.error('[NN] Guest restyle failed:', err);
-        if (isCancelled()) break;
-        const status = (err as { status?: number })?.status;
-        const serverMessage = (err as { data?: { error?: string } })?.data?.error;
-        if (status === 429) {
-          setGuestGenError(
-            serverMessage ??
-              'Generation limit reached — please wait a few minutes, then tap Retry.',
-          );
-          break; // further requests would also be rejected
-        }
-        setGuestGenError(serverMessage ?? 'AI styling failed for some designs. Tap Retry to try again.');
+    if (isCancelled()) return false;
+    try {
+      const result = await restyleRoom({
+        storageKey: meta.roomStorageKey,
+        roomType: meta.roomType,
+        sourceToken: meta.sourceToken,
+      });
+      if (!isCancelled()) {
+        setGuestResults(prev => ({ ...prev, [design.id]: { outputUrl: result.outputUrl } }));
       }
+      return true;
+    } catch (err) {
+      console.error('[NN] Guest restyle failed:', err);
+      if (isCancelled()) return false;
+      const status = (err as { status?: number })?.status;
+      const serverMessage = (err as { data?: { error?: string } })?.data?.error;
+      setGuestGenError(
+        status === 429
+          ? serverMessage ??
+              'Generation limit reached — please wait a few minutes, then tap Retry.'
+          : serverMessage ?? 'AI styling failed. Tap Retry to try again.',
+      );
+      return false;
     }
-    return anySucceeded;
   };
 
   const handleRetryGuestGeneration = async () => {
     if (isRetryingGuest) return;
-    const missing = designs.filter(d => !guestResults[d.id]);
-    if (missing.length === 0) {
+    const missing = designs.find(d => !guestResults[d.id]);
+    if (!missing) {
       setGuestGenError(null);
       return;
     }
     setIsRetryingGuest(true);
     try {
-      const anySucceeded = await runGuestRestyles(missing);
-      if (anySucceeded) setShowSignupPrompt(true);
+      const succeeded = await runGuestRestyle(missing);
+      if (succeeded) setShowSignupPrompt(true);
     } finally {
       setIsRetryingGuest(false);
     }
@@ -250,9 +235,9 @@ export default function DesignsScreen() {
 
   const handleRetryAuthGeneration = async () => {
     if (isRetryingAuth || !projectId) return;
-    const failedIds = failedAuthDesignIds.current;
-    const targets = designs.filter(d => failedIds.includes(d.id));
-    if (targets.length === 0) {
+    const failedId = failedAuthDesignId.current;
+    const target = designs.find(d => d.id === failedId);
+    if (!target) {
       setAuthRestyleError(null);
       return;
     }
@@ -262,44 +247,32 @@ export default function DesignsScreen() {
 
     setIsRetryingAuth(true);
     setAuthRestyleError(null);
-    const stillFailed: string[] = [];
     let firstErrMsg: string | null = null;
     try {
-      await Promise.allSettled(
-        targets.map(async (design) => {
-          try {
-            const variant = await restyleHomeImage(roomImageId, {
-              imageKey: design.imageKey,
-              roomType: activeProj?.roomType ?? undefined,
-              label: design.name,
-            });
-            addGeneratedVariant(projectId, design.id, {
-              id: variant.id,
-              parentId: variant.parentId,
-              storageKey: variant.storageKey,
-              kind: variant.kind,
-              label: variant.label ?? null,
-              createdAt: variant.createdAt,
-              shopToken: variant.shopToken ?? null,
-              reviewStatus: variant.reviewStatus ?? null,
-            });
-          } catch (err) {
-            console.error(`[NN] Auth restyle retry failed for ${design.imageKey}:`, err);
-            stillFailed.push(design.id);
-            if (!firstErrMsg) {
-              const serverMsg = (err as { data?: { error?: string } })?.data?.error;
-              firstErrMsg = serverMsg ?? 'AI styling failed. Tap Retry to try again.';
-            }
-          }
-        })
-      );
+      const variant = await restyleHomeImage(roomImageId, {
+        imageKey: target.imageKey,
+        roomType: activeProj?.roomType ?? undefined,
+        label: target.name,
+      });
+      addGeneratedVariant(projectId, target.id, {
+        id: variant.id,
+        parentId: variant.parentId,
+        storageKey: variant.storageKey,
+        kind: variant.kind,
+        label: variant.label ?? null,
+        createdAt: variant.createdAt,
+        shopToken: variant.shopToken ?? null,
+        reviewStatus: variant.reviewStatus ?? null,
+      });
+      failedAuthDesignId.current = null;
+    } catch (err) {
+      console.error(`[NN] Auth restyle retry failed for ${target.imageKey}:`, err);
+      const serverMsg = (err as { data?: { error?: string } })?.data?.error;
+      firstErrMsg = serverMsg ?? 'AI styling failed. Tap Retry to try again.';
     } finally {
       setIsRetryingAuth(false);
-      if (stillFailed.length > 0) {
-        failedAuthDesignIds.current = stillFailed;
+      if (firstErrMsg) {
         setAuthRestyleError(firstErrMsg);
-      } else {
-        failedAuthDesignIds.current = [];
       }
     }
   };
@@ -543,7 +516,7 @@ export default function DesignsScreen() {
           <Animated.View style={{ transform: [{ rotate }] }}>
             <Ionicons name="sparkles-outline" size={40} color={colors.primary} />
           </Animated.View>
-          <Text style={[ss.loadingTitle, { color: colors.foreground }]}>Generating your designs</Text>
+          <Text style={[ss.loadingTitle, { color: colors.foreground }]}>Generating your design</Text>
           <Text style={[ss.loadingText, { color: colors.mutedForeground }]}>
             Our AI is following the North + Neighbor design rules for your room.{'\n'}This usually takes about a minute…
           </Text>
@@ -606,7 +579,7 @@ export default function DesignsScreen() {
 
             <View style={ss.heroContent}>
             <Text style={[ss.subtitle, { color: colors.mutedForeground }]}>
-              Here are your AI concepts
+              Here is your AI design
             </Text>
             {/* Guest generation error (e.g. rate limit) with retry */}
             {!user && guestGenError && (
@@ -754,7 +727,7 @@ export default function DesignsScreen() {
         }
       />
 
-      {/* Guest signup prompt — shown after AI designs are generated without an account */}
+      {/* Guest signup prompt — shown after an AI design is generated without an account */}
       {showSignupPrompt && (
         <View style={ss.promptOverlay}>
           <View style={[ss.promptCard, { backgroundColor: colors.card, borderRadius: colors.radius }]}>
@@ -762,10 +735,10 @@ export default function DesignsScreen() {
               <Ionicons name="bookmark-outline" size={26} color={colors.primary} />
             </View>
             <Text style={[ss.promptTitle, { color: colors.foreground }]}>
-              Want to store your designs?
+              Want to store your design?
             </Text>
             <Text style={[ss.promptText, { color: colors.mutedForeground }]}>
-              Create an account here to save your redesigns and come back to them anytime.
+              Create an account here to save your redesign and come back to it anytime.
             </Text>
             <Pressable
               onPress={() => {
