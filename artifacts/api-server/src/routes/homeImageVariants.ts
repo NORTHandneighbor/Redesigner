@@ -54,9 +54,8 @@ function styleIdFromLabel(styleLabel?: string): string | undefined {
 
 /**
  * Build the photo-edit prompt for a mobile restyle.
- * Uses the same style vocabulary as the web pipeline, adds the per-concept
- * variation flavor, and reflects the actual room type when provided
- * (falling back to a neutral "room" instead of hardcoding "living room").
+ * New requests omit style and are directed by Room_Rules.md. Legacy style
+ * values remain accepted so existing clients and saved projects keep working.
  */
 async function buildMobileRestylePrompt(
   imageKey: string,
@@ -65,28 +64,21 @@ async function buildMobileRestylePrompt(
   roomType?: string,
   dimensions?: RoomDimensions,
   moodId?: string,
-): Promise<{ prompt: string; resolvedStyleId: string; matchedItems: CatalogPromptItem[] }> {
-  const resolvedStyleId = (styleId && STYLE_ADDITIONS[styleId] ? styleId : undefined)
-    ?? styleIdFromLabel(styleLabel);
+): Promise<{ prompt: string; resolvedStyleId?: string; matchedItems: CatalogPromptItem[] }> {
+  const resolvedStyleId = styleId !== undefined
+    ? (STYLE_ADDITIONS[styleId] ? styleId : undefined)
+    : styleIdFromLabel(styleLabel);
 
-  // Redesigns furnish exclusively from the product catalog, and catalog
-  // matching needs a recognized style — reject unknown styles rather than
-  // fall back to a generic invented-furniture prompt.
-  if (!resolvedStyleId) {
+  if ((styleId !== undefined || styleLabel !== undefined) && !resolvedStyleId) {
     throw new UnknownStyleError(styleId ?? styleLabel);
   }
-
-  const variation =
-    imageKey === "concept2"
-      ? " Emphasize organic materials, natural textures, an earthy palette, and biophilic touches."
-      : " Emphasize clean lines, warm neutrals, a cozy atmosphere, linen and wood.";
 
   const matchedItems = await matchCatalogItems(roomType ?? "room", designDirectionForStyle(resolvedStyleId), resolvedStyleId);
   if (matchedItems.length === 0) {
     throw new EmptyCatalogError();
   }
   return {
-    prompt: buildRestylePrompt(resolvedStyleId, roomType ?? "room", dimensions, matchedItems, moodId) + variation,
+    prompt: buildRestylePrompt(resolvedStyleId, roomType ?? "room", dimensions, matchedItems, moodId),
     resolvedStyleId,
     matchedItems,
   };
@@ -196,7 +188,7 @@ router.post(
       }
 
       let prompt;
-      let resolvedStyleId: string;
+      let resolvedStyleId: string | undefined;
       let matchedItems: CatalogPromptItem[];
       try {
         ({ prompt, resolvedStyleId, matchedItems } = await buildMobileRestylePrompt(imageKey, styleLabel, styleId, roomType, parsedDims.dims, parsedMood.moodId));

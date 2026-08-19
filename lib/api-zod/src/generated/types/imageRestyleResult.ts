@@ -12,8 +12,8 @@ export interface ImageRestyleResult {
   outputUrl: string;
   /** Storage key of the generated image */
   outputStorageKey: string;
-  /** The style that was applied */
-  styleId: string;
+  /** Legacy style that was applied. Omitted for rules-led redesigns. */
+  styleId?: string;
   /** Token authorizing shop-the-look analysis of this generated image. Only present once the render is approved — new renders are pending human review and get a statusToken instead. */
   shopToken?: string;
   /** Human-review status of the render. New renders start pending and cannot be shopped or shared until approved. */

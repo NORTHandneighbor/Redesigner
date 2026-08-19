@@ -21,7 +21,7 @@ import { useAppContext, Design, ImageVariant } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
 import { buildStorageUrl } from '@/hooks/useStorageUrl';
 import { requestUploadUrl, createHomeImage, restyleHomeImage, restyleRoom } from '@workspace/api-client-react';
-import type { ImageRestyleInputStyleId, ImageRestyleInputRoomType, ImageRestyleInputMoodId } from '@workspace/api-client-react';
+import type { ImageRestyleInputRoomType } from '@workspace/api-client-react';
 import { DesignCard } from '@/components/DesignCard';
 import { VariantStrip } from '@/components/VariantStrip';
 import { VariantCompareModal } from '@/components/VariantCompareModal';
@@ -45,8 +45,8 @@ function designAfterSource(storageKey: string) {
 }
 
 const GENERATED_DESIGNS: Design[] = [
-  { id: 'g1', name: 'Concept 1 — Warm Neutrals', imageKey: 'concept1', isFavorite: false },
-  { id: 'g2', name: 'Concept 2 — Organic Warmth', imageKey: 'concept2', isFavorite: false },
+  { id: 'g1', name: 'North + Neighbor Design 1', imageKey: 'concept1', isFavorite: false },
+  { id: 'g2', name: 'North + Neighbor Design 2', imageKey: 'concept2', isFavorite: false },
 ];
 
 export default function DesignsScreen() {
@@ -74,10 +74,7 @@ export default function DesignsScreen() {
   const guestGenMeta = useRef<{
     roomStorageKey: string;
     sourceToken: string;
-    styleId: ImageRestyleInputStyleId;
     roomType: ImageRestyleInputRoomType;
-    roomDimensions?: { widthFt?: number; lengthFt?: number; ceilingHeightFt?: number };
-    moodId?: string;
   } | null>(null);
   const [showSignupPrompt, setShowSignupPrompt] = useState(false);
   const [isSwapping, setIsSwapping] = useState(false);
@@ -112,11 +109,7 @@ export default function DesignsScreen() {
     const roomImageId = currentProject.roomImageId;
     const roomStorageKey = currentProject.roomStorageKey;
     const sourceToken = currentProject.roomSourceToken;
-    const styleLabel = currentProject.selectedStyle?.label;
-    const styleId = currentProject.selectedStyle?.id;
-    const roomDimensions = currentProject.roomDimensions ?? undefined;
     const roomType = currentProject.roomType ?? undefined;
-    const moodId = currentProject.moodId ?? undefined;
     const hasRealImage =
       !!(roomImageId && roomStorageKey && !roomStorageKey.startsWith('mock/'));
 
@@ -135,14 +128,10 @@ export default function DesignsScreen() {
         // invite the guest to create one afterwards. Requests run serially:
         // the Replicate account's burst limit is 1, so parallel calls would
         // just contend and retry.
-        const guestStyleId = (styleId ?? 'modern') as ImageRestyleInputStyleId;
         guestGenMeta.current = {
           roomStorageKey,
           sourceToken,
-          styleId: guestStyleId,
           roomType: (roomType ?? 'living-room') as ImageRestyleInputRoomType,
-          roomDimensions,
-          moodId,
         };
         const anySucceeded = await runGuestRestyles(newDesigns, () => cancelled);
         if (!cancelled && anySucceeded) {
@@ -159,12 +148,8 @@ export default function DesignsScreen() {
             try {
               const variant = await restyleHomeImage(roomImageId!, {
                 imageKey: design.imageKey,
-                styleLabel,
-                styleId,
                 roomType,
                 label: design.name,
-                dimensions: roomDimensions,
-                moodId,
               });
               if (!cancelled) {
                 addGeneratedVariant(newId, design.id, {
@@ -222,11 +207,8 @@ export default function DesignsScreen() {
       try {
         const result = await restyleRoom({
           storageKey: meta.roomStorageKey,
-          styleId: meta.styleId,
           roomType: meta.roomType,
-          dimensions: meta.roomDimensions,
           sourceToken: meta.sourceToken,
-          ...(meta.moodId ? { moodId: meta.moodId as ImageRestyleInputMoodId } : {}),
         });
         anySucceeded = true;
         if (!isCancelled()) {
@@ -288,12 +270,8 @@ export default function DesignsScreen() {
           try {
             const variant = await restyleHomeImage(roomImageId, {
               imageKey: design.imageKey,
-              styleLabel: activeProj?.selectedStyle?.label,
-              styleId: activeProj?.selectedStyle?.id,
               roomType: activeProj?.roomType ?? undefined,
               label: design.name,
-              dimensions: activeProj?.roomDimensions ?? undefined,
-              moodId: currentProject.moodId ?? undefined,
             });
             addGeneratedVariant(projectId, design.id, {
               id: variant.id,
@@ -567,8 +545,7 @@ export default function DesignsScreen() {
           </Animated.View>
           <Text style={[ss.loadingTitle, { color: colors.foreground }]}>Generating your designs</Text>
           <Text style={[ss.loadingText, { color: colors.mutedForeground }]}>
-            Our AI is reimagining your space in the{' '}
-            {currentProject.selectedStyle?.label ?? 'chosen'} style.{'\n'}This usually takes about a minute…
+            Our AI is following the North + Neighbor design rules for your room.{'\n'}This usually takes about a minute…
           </Text>
         </View>
       ) : (
@@ -631,14 +608,6 @@ export default function DesignsScreen() {
             <Text style={[ss.subtitle, { color: colors.mutedForeground }]}>
               Here are your AI concepts
             </Text>
-            {activeProject?.selectedStyle && (
-              <View style={[ss.styleBadge, { backgroundColor: colors.secondary }]}>
-                <Text style={[ss.styleBadgeText, { color: colors.accent }]}>
-                  {activeProject.selectedStyle.label.toUpperCase()}
-                </Text>
-              </View>
-            )}
-
             {/* Guest generation error (e.g. rate limit) with retry */}
             {!user && guestGenError && (
               <View style={[ss.genErrorBanner, { backgroundColor: colors.secondary }]}>

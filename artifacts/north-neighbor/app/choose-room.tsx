@@ -42,7 +42,7 @@ export default function ChooseRoomScreen() {
     if (!selected) return;
     setRoomType(selected);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    router.push('/choose-style');
+    router.push('/designs');
   };
 
   return (
@@ -63,7 +63,7 @@ export default function ChooseRoomScreen() {
 
         {/* Progress dots */}
         <View style={ss.progressRow}>
-          {[0, 1, 2, 3].map(i => (
+          {[0, 1, 2].map(i => (
             <View
               key={i}
               style={[ss.dot, { backgroundColor: i <= 1 ? colors.primary : colors.border }]}

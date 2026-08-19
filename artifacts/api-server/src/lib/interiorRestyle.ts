@@ -784,6 +784,8 @@ function findRoomRulesFile(): string | null {
 /** Extract the fenced code block that follows a given markdown heading. */
 export interface RoomRulesGuidance {
   architectureClause: string;
+  designDirection: string;
+  defaultMoodId: string;
   moodFragment: string;
   avoidList: string;
 }
@@ -805,6 +807,11 @@ export function loadRoomRulesGuidance(): RoomRulesGuidance {
       "or doors. Do not alter walls, ceiling height, room dimensions, flooring, trim, fireplaces, or " +
       "built-ins. Change only the furniture, soft furnishings, and decor. The result should look like " +
       "the same room after a designer made only that change — not a different room.",
+    designDirection:
+      "North + Neighbor is warm American traditional with organic texture, restrained modern simplicity, " +
+      "and intentional mood. Create a timeless, warm, collected, cozy, elevated, approachable, layered, " +
+      "livable, photorealistic, and physically buildable room using fewer, better choices instead of clutter.",
+    defaultMoodId: DEFAULT_MOOD_ID,
     moodFragment:
       "Warm and collected mood: cream, mushroom, walnut, aged oak, olive and moss accents, " +
       "linen textiles, warm metals, layered warm lighting, a room that feels gathered over time.",
@@ -837,11 +844,27 @@ export function loadRoomRulesGuidance(): RoomRulesGuidance {
         `should look like the same room after a designer made only that change, not a different room.`
       : null;
 
-    // Default mood is "Warm + Collected" — read its direction from the mood
-    // scale table.
-    const moodRow = /\|\s*2\s*\|\s*Warm \+ Collected\s*\|\s*([^|\n]+)\|/.exec(md);
+    // The shared brand layer is the automatic design authority when a request
+    // does not name a legacy style. Read it fresh rather than substituting a
+    // hidden style in code.
+    const sharedSection = /##\s+(?:\d+\.\s+)?Shared North \+ Neighbor design DNA\s*\n([\s\S]*?)(?=\n##\s|\s*$)/i.exec(md)?.[1];
+    const designDirection = sharedSection
+      ? sharedSection
+          .replace(/###\s+Important anti-sameness rule[\s\S]*$/i, "")
+          .replace(/^[-*]\s*/gm, "")
+          .replace(/\s+/g, " ")
+          .trim()
+      : null;
+
+    // Read the default mood from the rules table. Catalog matching uses the
+    // same slug, so changing the rules file changes the rules-led direction.
+    const defaultMoodRow = /\|\s*\d+\s*\|\s*([^|\n]+)\|\s*([^|\n]*\bDefault\b[^|\n]*)\|/i.exec(md);
+    const defaultMoodId = defaultMoodRow
+      ? defaultMoodRow[1].trim().toLowerCase().replace(/\s*\+\s*/g, "-").replace(/\s+/g, "-")
+      : DEFAULT_MOOD_ID;
+    const moodRow = defaultMoodRow ?? /\|\s*2\s*\|\s*Warm \+ Collected\s*\|\s*([^|\n]+)\|/.exec(md);
     const moodFragment = moodRow
-      ? `Warm and collected mood: ${moodRow[1].replace(/\s+/g, " ").trim()}`
+      ? `${defaultMoodRow?.[1]?.trim() ?? "Warm + Collected"} mood: ${(defaultMoodRow?.[2] ?? moodRow[1]).replace(/\s+/g, " ").trim()}`
       : null;
 
     // The negative constraints are full imperative sentences; keep them
@@ -852,6 +875,8 @@ export function loadRoomRulesGuidance(): RoomRulesGuidance {
 
     return {
       architectureClause: architectureClause ?? fallback.architectureClause,
+      designDirection: designDirection ?? fallback.designDirection,
+      defaultMoodId: MOODS[defaultMoodId] ? defaultMoodId : fallback.defaultMoodId,
       moodFragment: moodFragment ?? fallback.moodFragment,
       avoidList: avoidList ?? fallback.avoidList,
     };
@@ -874,7 +899,7 @@ export const STYLE_DESIGN_DIRECTIONS: Record<string, string> = {
 };
 
 export function designDirectionForStyle(styleId?: string): string {
-  return (styleId && STYLE_DESIGN_DIRECTIONS[styleId]) || "warm-collected";
+  return (styleId && STYLE_DESIGN_DIRECTIONS[styleId]) || loadRoomRulesGuidance().defaultMoodId;
 }
 
 /** A real catalog product to render into the room at true scale. */
@@ -928,34 +953,34 @@ export function describeCatalogItems(items: CatalogPromptItem[]): string {
  * generic style furnishings.
  */
 export function buildRestylePrompt(
-  styleId: string,
+  styleId: string | undefined,
   roomType: string,
   dimensions?: RoomDimensions,
   catalogItems: CatalogPromptItem[] = [],
   moodId?: string,
 ): string {
   const room = ROOM_LABELS[roomType] ?? roomType.replace(/-/g, " ");
-  const style = STYLE_ADDITIONS[styleId];
-  const name = style?.name ?? styleId.replace(/-/g, " ");
-  const furnishings = style?.furnishings ?? `${name} style furniture, rug, and decor`;
+  const style = styleId ? STYLE_ADDITIONS[styleId] : undefined;
   const rules = loadRoomRulesGuidance();
+  const name = style?.name ?? "North + Neighbor";
+  const furnishings = style?.furnishings ?? "room-appropriate furniture, rugs, lighting, art, and decor";
   const catalogText = describeCatalogItems(catalogItems);
   // Editorial layer: thesis + required signals + style-specific avoid list.
   const styleEditorial = style
     ? `The ${name} direction: ${style.thesis} The result must clearly show: ${style.requiredSignals.join(", ")}. ` +
       `Strictly avoid: ${style.avoid.join(", ")}. `
-    : "";
+    : `Follow the current North + Neighbor design rules rather than a customer-selected style: ${rules.designDirection} `;
   // Mood: default keeps the historical Room_Rules mood fragment untouched;
   // an explicit non-default mood swaps in its lighting direction instead.
-  const mood = moodId && moodId !== DEFAULT_MOOD_ID ? MOODS[moodId] : undefined;
+  const mood = moodId && moodId !== rules.defaultMoodId ? MOODS[moodId] : undefined;
   const moodText = mood ? mood.direction : rules.moodFragment;
   const furnishingText = catalogText
     ? catalogText +
       `Use ONLY the products listed above — do not add, invent, or substitute any other furniture, ` +
       `rugs, lamps, art, plants, or decor pieces. If the room feels sparse, leave it sparse and ` +
-      `let the ${name} palette, wall treatment, and lighting carry the mood instead of extra objects. ` +
+      `let the ${name} design direction, existing architecture, and lighting carry the mood instead of extra objects. ` +
       `Remove existing furniture and decor that the listed products replace. `
-    : `Replace the furniture, soft furnishings, and decor with ${name} interior design style pieces: ${furnishings}. `;
+    : `Replace the furniture, soft furnishings, and decor with ${furnishings} that follow the ${name} design direction. `;
   return (
     `Edit this photograph of a ${room}. ${rules.architectureClause} ` +
     furnishingText +
@@ -1025,7 +1050,9 @@ export async function callInteriorDesign(
   let firstEditedUrl: string;
   if (products.length > 0) {
     const style = options.styleId ? STYLE_ADDITIONS[options.styleId] : undefined;
-    const styleName = style?.name ?? options.styleId?.replace(/-/g, " ") ?? "the chosen";
+    const rules = loadRoomRulesGuidance();
+    const styleName = style?.name ?? options.styleId?.replace(/-/g, " ") ?? "North + Neighbor rules-led";
+    const rulesDirection = style ? "" : ` Follow this design direction from Room_Rules.md: ${rules.designDirection}`;
     const room = options.roomType ? (ROOM_LABELS[options.roomType] ?? options.roomType.replace(/-/g, " ")) : "room";
     const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
 
@@ -1051,7 +1078,7 @@ export async function callInteriorDesign(
         `Edit the first image: add the exact ${item.category} shown in the second image — "${clip(item.name, 60)}"` +
           `${describeItemSize(item)} — copying its design, shape, color, material, fabric, and finish precisely from ` +
           `the product photo. Adjust only its viewing angle, scale, placement, and lighting so it sits naturally in ` +
-          `the room, arranged as a designer would for a ${styleName} ${room}. Do not redesign, recolor, or ` +
+          `the room, arranged as a designer would for a ${styleName} ${room}.${rulesDirection} Do not redesign, recolor, or ` +
           `reinterpret the product, and do not copy anything else from the product photo — no backgrounds, walls, ` +
           `windows, or flooring. ` +
           KEEP_EVERYTHING_ELSE,

@@ -11,6 +11,14 @@ Room_Rules.md (repo root) is the user's brand prompt playbook. `loadRoomRulesGui
 
 **How to apply:** if the user edits Room_Rules.md, no code change is needed — it's read per request and fails soft (empty string) when missing. Any new prompt inputs should also be placed before the rules guidance.
 
+## Rules-led customer flow
+
+New redesigns must not ask customers to choose a style, mood, or room dimensions. The customer supplies only a room photo and room type; the server reads the shared North + Neighbor design DNA and default mood from the current Room_Rules.md. Legacy saved records may retain and display their old style/mood/dimension metadata, but clients must not silently reapply those values to a new upload.
+
+**Why:** The user explicitly rejected a hidden Warm Minimal (or any other fixed client/server style) fallback. Automatic direction must remain editable through Room_Rules.md rather than being presented as a customer choice or embedded in client code.
+
+**How to apply:** Keep style optional at API boundaries for legacy compatibility, reject invalid styles only when explicitly supplied, and use the live rules-file direction for catalog matching and generation whenever style is absent.
+
 Related: shop-the-look authorization is either an authenticated owner (object ACL) or a short-lived HMAC token (SESSION_SECRET over storage key + expiry) issued alongside generated images — never accept arbitrary private storage keys for vision analysis, and rate-limit it (paid per call).
 
 Vision analysis runs on Replicate-hosted `openai/gpt-4o-mini` (user chose their Replicate account over an OpenAI key). Replicate LLMs take `prompt`/`system_prompt`/`image_input` and stream output as an array of text chunks — join before JSON-parsing, and strip markdown fences.

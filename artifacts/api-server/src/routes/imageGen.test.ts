@@ -182,11 +182,13 @@ describe("POST /image-gen/restyle", () => {
     expect(res.status).toBe(400);
   });
 
-  it("returns 400 when styleId is missing", async () => {
+  it("accepts a missing styleId and uses the rules-led path", async () => {
     const res = await request(app)
       .post("/image-gen/restyle")
       .send({ ...BASE_BODY, styleId: undefined });
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(200);
+    expect(mockMatchCatalogItems).toHaveBeenCalledWith("living-room", "warm-collected", undefined);
+    expect(res.body.styleId).toBeUndefined();
   });
 
   it("returns 400 when roomType is missing", async () => {

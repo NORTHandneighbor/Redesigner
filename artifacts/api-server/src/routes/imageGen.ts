@@ -202,8 +202,8 @@ router.post(
       moodId?: unknown;
     };
 
-    if (!storageKey || !styleId || !roomType) {
-      res.status(400).json({ error: "storageKey, styleId, and roomType are required" });
+    if (!storageKey || !roomType) {
+      res.status(400).json({ error: "storageKey and roomType are required" });
       return;
     }
 
@@ -217,7 +217,7 @@ router.post(
       return;
     }
 
-    if (!STYLE_ADDITIONS[styleId]) {
+    if (styleId !== undefined && !STYLE_ADDITIONS[styleId]) {
       res.status(400).json({ error: `Unknown styleId "${styleId}". Valid values: ${Object.keys(STYLE_ADDITIONS).join(", ")}` });
       return;
     }
@@ -316,7 +316,7 @@ router.post(
       res.json({
         outputUrl: signedOutputUrl,
         outputStorageKey,
-        styleId,
+        ...(styleId ? { styleId } : {}),
         reviewStatus: "pending",
         statusToken: statusTokenFor(outputStorageKey),
       });

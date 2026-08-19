@@ -113,6 +113,13 @@ describe("buildRestylePrompt — catalog items present", () => {
     const prompt = buildRestylePrompt("warm-minimal", "living-room", undefined, items);
     expect(prompt).toContain("photorealistic");
   });
+
+  it("uses the shared Room_Rules design DNA when no legacy style is supplied", () => {
+    const prompt = buildRestylePrompt(undefined, "living-room", undefined, items);
+    expect(prompt).toContain("Follow the current North + Neighbor design rules");
+    expect(prompt).toMatch(/warm American traditional|organic texture|restrained modern simplicity/i);
+    expect(prompt).not.toContain("Warm Minimal");
+  });
 });
 
 describe("buildRestylePrompt — empty catalog list (generic fallback)", () => {

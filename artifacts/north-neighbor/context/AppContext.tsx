@@ -250,6 +250,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         roomStorageKey: storageKey,
         roomImageId: imageId,
         roomSourceToken: sourceToken,
+        roomType: null,
+        selectedStyle: null,
+        selectedCatalogItems: null,
+        roomDimensions: null,
+        moodId: null,
       }));
     },
     []
@@ -286,7 +291,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         id,
         name: currentProject.selectedStyle
           ? `${currentProject.selectedStyle.label} Design`
-          : 'New Design',
+          : 'North + Neighbor Design',
         roomImageUri: currentProject.roomImageUri,
         roomStorageKey: currentProject.roomStorageKey,
         roomImageId: currentProject.roomImageId,

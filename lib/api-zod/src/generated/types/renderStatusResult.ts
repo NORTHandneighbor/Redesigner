@@ -9,6 +9,8 @@ import type { RenderStatusResultReviewStatus } from './renderStatusResultReviewS
 
 export interface RenderStatusResult {
   reviewStatus: RenderStatusResultReviewStatus;
+  /** Fresh signed URL for the render, so creators can keep seeing their pending design */
+  outputUrl?: string;
   /** Present only when the render is approved */
   shopToken?: string;
 }

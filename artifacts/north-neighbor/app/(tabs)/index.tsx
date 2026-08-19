@@ -39,7 +39,7 @@ function ProjectMiniCard({ project }: { project: { id: string; name: string; sel
         {project.name}
       </Text>
       <Text style={[ss.miniCardSub, { color: colors.mutedForeground }]}>
-        {project.selectedStyle?.label ?? 'No style'} · {project.designs.length} concept{project.designs.length !== 1 ? 's' : ''}
+        {project.selectedStyle?.label ?? 'North + Neighbor'} · {project.designs.length} concept{project.designs.length !== 1 ? 's' : ''}
       </Text>
     </Pressable>
   );

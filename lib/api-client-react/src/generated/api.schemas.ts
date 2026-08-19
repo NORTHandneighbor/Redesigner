@@ -176,7 +176,7 @@ export interface HomeImageVariant {
 }
 
 /**
- * Interior design style to apply
+ * Legacy interior design style. New redesigns omit this so Room_Rules.md directs the design automatically.
  */
 export type ImageRestyleInputStyleId = typeof ImageRestyleInputStyleId[keyof typeof ImageRestyleInputStyleId];
 
@@ -233,8 +233,8 @@ export const ImageRestyleInputMoodId = {
 export interface ImageRestyleInput {
   /** Storage key of the uploaded room photo */
   storageKey: string;
-  /** Interior design style to apply */
-  styleId: ImageRestyleInputStyleId;
+  /** Legacy interior design style. New redesigns omit this so Room_Rules.md directs the design automatically. */
+  styleId?: ImageRestyleInputStyleId;
   /** Type of room in the photo — used to keep the generated image in the correct room context */
   roomType: ImageRestyleInputRoomType;
   /** Optional room measurements used to keep generated furniture realistically scaled */
@@ -354,8 +354,8 @@ export interface ImageRestyleResult {
   outputUrl: string;
   /** Storage key of the generated image */
   outputStorageKey: string;
-  /** The style that was applied */
-  styleId: string;
+  /** Legacy style that was applied. Omitted for rules-led redesigns. */
+  styleId?: string;
   /** Token authorizing shop-the-look analysis of this generated image. Only present once the render is approved — new renders are pending human review and get a statusToken instead. */
   shopToken?: string;
   /** Human-review status of the render. New renders start pending and cannot be shopped or shared until approved. */
@@ -382,6 +382,8 @@ export const RenderStatusResultReviewStatus = {
 
 export interface RenderStatusResult {
   reviewStatus: RenderStatusResultReviewStatus;
+  /** Fresh signed URL for the render, so creators can keep seeing their pending design */
+  outputUrl?: string;
   /** Present only when the render is approved */
   shopToken?: string;
 }

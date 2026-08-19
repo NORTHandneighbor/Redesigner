@@ -300,8 +300,8 @@ paths:
     post:
       operationId: restyleRoom
       tags: [imageGen]
-      summary: Redesign a room photo in a chosen interior design style
-      description: Takes a previously uploaded room photo (by storage key) and a style ID, builds a rich interior-design prompt, and runs the adirik/interior-design Replicate model. Returns a signed output URL.
+      summary: Redesign a room photo using the North + Neighbor rules
+      description: Takes a previously uploaded room photo and room type, applies the current Room_Rules.md guidance with catalog-only furnishings, and returns a signed output URL. Legacy clients may still supply a recognized style ID.
       requestBody:
         required: true
         content:
@@ -1218,7 +1218,7 @@ components:
         styleId:
           type: string
           enum: [classic, coastal, modern, transitional, warm-minimal, organic]
-          description: Interior design style to apply
+          description: Legacy interior design style. New redesigns omit this so Room_Rules.md directs the design automatically.
         roomType:
           type: string
           enum: [living-room, kitchen, dining-room, bedroom, bathroom, play-room, home-office]
@@ -1245,7 +1245,6 @@ components:
           description: Optional lighting/atmosphere mood. Affects brightness and contrast only, never the style. Defaults to warm-collected (historical behavior).
       required:
         - storageKey
-        - styleId
         - roomType
         - sourceToken
 
@@ -1401,7 +1400,7 @@ components:
           description: Storage key of the generated image
         styleId:
           type: string
-          description: The style that was applied
+          description: Legacy style that was applied. Omitted for rules-led redesigns.
         shopToken:
           type: string
           description: Token authorizing shop-the-look analysis of this generated image. Only present once the render is approved — new renders are pending human review and get a statusToken instead.
@@ -1415,7 +1414,6 @@ components:
       required:
         - outputUrl
         - outputStorageKey
-        - styleId
 
     RenderStatusInput:
       type: object

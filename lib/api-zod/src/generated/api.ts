@@ -174,12 +174,12 @@ export const GetStorageObjectResponse = zod.unknown()
 
 
 /**
- * Takes a previously uploaded room photo (by storage key) and a style ID, builds a rich interior-design prompt, and runs the adirik/interior-design Replicate model. Returns a signed output URL.
- * @summary Redesign a room photo in a chosen interior design style
+ * Takes a previously uploaded room photo and room type, applies the current Room_Rules.md guidance with catalog-only furnishings, and returns a signed output URL. Legacy clients may still supply a recognized style ID.
+ * @summary Redesign a room photo using the North + Neighbor rules
  */
 export const RestyleRoomBody = zod.object({
   "storageKey": zod.string().describe('Storage key of the uploaded room photo'),
-  "styleId": zod.enum(['classic', 'coastal', 'modern', 'transitional', 'warm-minimal', 'organic']).describe('Interior design style to apply'),
+  "styleId": zod.enum(['classic', 'coastal', 'modern', 'transitional', 'warm-minimal', 'organic']).optional().describe('Legacy interior design style. New redesigns omit this so Room_Rules.md directs the design automatically.'),
   "roomType": zod.enum(['living-room', 'kitchen', 'dining-room', 'bedroom', 'bathroom', 'play-room', 'home-office']).describe('Type of room in the photo — used to keep the generated image in the correct room context'),
   "dimensions": zod.object({
   "widthFt": zod.number().optional().describe('Room width in feet'),
@@ -193,7 +193,7 @@ export const RestyleRoomBody = zod.object({
 export const RestyleRoomResponse = zod.object({
   "outputUrl": zod.string().describe('Signed URL for the restyled image'),
   "outputStorageKey": zod.string().describe('Storage key of the generated image'),
-  "styleId": zod.string().describe('The style that was applied'),
+  "styleId": zod.string().optional().describe('Legacy style that was applied. Omitted for rules-led redesigns.'),
   "shopToken": zod.string().optional().describe('Token authorizing shop-the-look analysis of this generated image. Only present once the render is approved — new renders are pending human review and get a statusToken instead.'),
   "reviewStatus": zod.enum(['pending', 'approved', 'rejected']).optional().describe('Human-review status of the render. New renders start pending and cannot be shopped or shared until approved.'),
   "statusToken": zod.string().optional().describe('Capability for polling \/image-gen\/render-status; when the render is approved, that endpoint returns the shopToken.')
@@ -211,6 +211,7 @@ export const GetRenderStatusBody = zod.object({
 
 export const GetRenderStatusResponse = zod.object({
   "reviewStatus": zod.enum(['pending', 'approved', 'rejected']),
+  "outputUrl": zod.string().optional().describe('Fresh signed URL for the render, so creators can keep seeing their pending design'),
   "shopToken": zod.string().optional().describe('Present only when the render is approved')
 })
 

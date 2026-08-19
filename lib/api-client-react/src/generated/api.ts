@@ -827,8 +827,8 @@ export const getRestyleRoomUrl = () => {
 }
 
 /**
- * Takes a previously uploaded room photo (by storage key) and a style ID, builds a rich interior-design prompt, and runs the adirik/interior-design Replicate model. Returns a signed output URL.
- * @summary Redesign a room photo in a chosen interior design style
+ * Takes a previously uploaded room photo and room type, applies the current Room_Rules.md guidance with catalog-only furnishings, and returns a signed output URL. Legacy clients may still supply a recognized style ID.
+ * @summary Redesign a room photo using the North + Neighbor rules
  */
 export const restyleRoom = async (imageRestyleInput: ImageRestyleInput, options?: RequestInit): Promise<ImageRestyleResult> => {
 
@@ -876,7 +876,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RestyleRoomMutationError = ErrorType<ErrorResponse>
 
     /**
- * @summary Redesign a room photo in a chosen interior design style
+ * @summary Redesign a room photo using the North + Neighbor rules
  */
 export const useRestyleRoom = <TError = ErrorType<ErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restyleRoom>>, TError,{data: BodyType<ImageRestyleInput>}, TContext>, request?: SecondParameter<typeof customFetch>}

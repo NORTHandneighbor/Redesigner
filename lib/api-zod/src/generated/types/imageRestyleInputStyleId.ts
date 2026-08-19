@@ -7,7 +7,7 @@
  */
 
 /**
- * Interior design style to apply
+ * Legacy interior design style. New redesigns omit this so Room_Rules.md directs the design automatically.
  */
 export type ImageRestyleInputStyleId = typeof ImageRestyleInputStyleId[keyof typeof ImageRestyleInputStyleId];
 

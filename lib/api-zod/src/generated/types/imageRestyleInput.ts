@@ -13,8 +13,8 @@ import type { ImageRestyleInputStyleId } from './imageRestyleInputStyleId';
 export interface ImageRestyleInput {
   /** Storage key of the uploaded room photo */
   storageKey: string;
-  /** Interior design style to apply */
-  styleId: ImageRestyleInputStyleId;
+  /** Legacy interior design style. New redesigns omit this so Room_Rules.md directs the design automatically. */
+  styleId?: ImageRestyleInputStyleId;
   /** Type of room in the photo — used to keep the generated image in the correct room context */
   roomType: ImageRestyleInputRoomType;
   /** Optional room measurements used to keep generated furniture realistically scaled */

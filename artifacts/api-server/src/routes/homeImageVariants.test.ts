@@ -210,6 +210,15 @@ describe("POST /home-images/:id/restyle", () => {
     expect(res.body.error).toMatch(/unknown style/i);
   });
 
+  it("accepts a missing style and uses the rules-led path", async () => {
+    const res = await request(app)
+      .post("/home-images/img-1/restyle")
+      .set(AUTH_HEADER)
+      .send({ imageKey: "concept1", roomType: "living-room" });
+    expect(res.status).toBe(201);
+    expect(mockMatchCatalogItems).toHaveBeenCalledWith("living-room", "warm-collected", undefined);
+  });
+
   it("returns 400 for an unknown roomType", async () => {
     const res = await request(app)
       .post("/home-images/img-1/restyle")

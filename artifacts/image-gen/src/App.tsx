@@ -2,7 +2,7 @@ import React, { useState, useRef } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster, toast } from 'sonner';
 import { Upload, Loader2, Download, Image as ImageIcon, Check, ShoppingBag, ArrowLeft, ExternalLink, X } from 'lucide-react';
-import { useRestyleRoom, useShopTheLook, type ImageRestyleInputMoodId } from '@workspace/api-client-react';
+import { useRestyleRoom, useShopTheLook } from '@workspace/api-client-react';
 import { cn, Button } from './components/ui';
 import { CatalogPage } from './CatalogPage';
 
@@ -12,12 +12,11 @@ const queryClient = new QueryClient();
 type StyleId = 'classic' | 'coastal' | 'modern' | 'transitional' | 'warm-minimal' | 'organic';
 type RoomTypeId = 'living-room' | 'kitchen' | 'dining-room' | 'bedroom' | 'bathroom' | 'play-room' | 'home-office';
 type SourceImage = { storageKey: string; previewUrl: string; token: string; generateToken: string };
-type RoomDimensions = { widthFt?: number; lengthFt?: number; ceilingHeightFt?: number };
 type ReviewStatus = 'pending' | 'approved' | 'rejected';
 type RestyleResult = {
   outputUrl: string;
   outputStorageKey: string;
-  styleId: StyleId;
+  styleId?: StyleId;
   /** Present only once the render is approved by human review. */
   shopToken?: string;
   reviewStatus?: ReviewStatus;
@@ -30,7 +29,7 @@ type HistoryEntry = { id: string; sourceStorageKey: string; sourceToken: string;
 type PersistedEntry = {
   id: string;
   styleLabel: string;
-  styleId: StyleId;
+  styleId?: StyleId;
   sourceStorageKey: string;
   sourceToken: string;
   outputStorageKey: string;
@@ -41,21 +40,6 @@ type PersistedEntry = {
 
 const HISTORY_STORAGE_KEY = 'atelier-history-v1';
 type ShopItem = { name: string; category: string; description: string; price?: number | null; shopUrl: string; imageUrl?: string | null };
-
-const MOOD_OPTIONS = [
-  { id: 'light-timeless', label: 'Light + Timeless', hint: 'Bright & airy' },
-  { id: 'warm-collected', label: 'Warm + Collected', hint: 'Balanced warmth' },
-  { id: 'moody-cozy', label: 'Moody + Cozy', hint: 'Deep & intimate' },
-] as const;
-
-const STYLES = [
-  { id: "classic", label: "Classic", description: "Timeless & refined", color: "bg-[#333B44]", textColor: "text-white" },
-  { id: "coastal", label: "Coastal", description: "Breezy & light", color: "bg-[#D6E3E9]", textColor: "text-[#2A3744]" },
-  { id: "modern", label: "Modern", description: "Clean lines", color: "bg-[#EAEAEA]", textColor: "text-[#111111]" },
-  { id: "transitional", label: "Transitional", description: "Classic contemporary", color: "bg-[#D0C9C0]", textColor: "text-[#2B2723]" },
-  { id: "warm-minimal", label: "Warm Minimal", description: "Cozy & serene", color: "bg-[#D9BFA9]", textColor: "text-[#3A2D23]" },
-  { id: "organic", label: "Organic", description: "Natural & earthy", color: "bg-[#8A9380]", textColor: "text-white" }
-] as const;
 
 const ROOM_TYPES = [
   { id: "living-room", label: "Living Room" },
@@ -301,10 +285,7 @@ function ShopTheLookPage({ entry, onBack }: { entry: HistoryEntry; onBack: () =>
 function MainStudio() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [sourceImage, setSourceImage] = useState<SourceImage | null>(null);
-  const [selectedStyle, setSelectedStyle] = useState<StyleId | null>(null);
-  const [selectedMood, setSelectedMood] = useState<string>('warm-collected');
   const [selectedRoomType, setSelectedRoomType] = useState<RoomTypeId | null>(null);
-  const [dimensions, setDimensions] = useState<{ widthFt: string; lengthFt: string; ceilingHeightFt: string }>({ widthFt: '', lengthFt: '', ceilingHeightFt: '' });
   const [isUploading, setIsUploading] = useState(false);
   const [isDragActive, setIsDragActive] = useState(false);
 
@@ -533,30 +514,18 @@ function MainStudio() {
   };
 
   const handleGenerate = () => {
-    if (!sourceImage || !selectedStyle || !selectedRoomType) return;
+    if (!sourceImage || !selectedRoomType) return;
 
     if (window.innerWidth < 1024) {
       mainViewerRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
 
-    const parsedDims: RoomDimensions = {};
-    const w = parseFloat(dimensions.widthFt);
-    const l = parseFloat(dimensions.lengthFt);
-    const h = parseFloat(dimensions.ceilingHeightFt);
-    if (w > 0) parsedDims.widthFt = w;
-    if (l > 0) parsedDims.lengthFt = l;
-    if (h > 0) parsedDims.ceilingHeightFt = h;
-    const hasDims = Object.keys(parsedDims).length > 0;
-
     restyleMutation.mutate(
       {
         data: {
           storageKey: sourceImage.storageKey,
-          styleId: selectedStyle,
           roomType: selectedRoomType,
-          sourceToken: sourceImage.generateToken,
-          moodId: selectedMood as ImageRestyleInputMoodId,
-          ...(hasDims ? { dimensions: parsedDims } : {})
+          sourceToken: sourceImage.generateToken
         }
       },
       {
@@ -567,7 +536,7 @@ function MainStudio() {
             sourceToken: sourceImage.token,
             sourcePreviewUrl: sourceImage.previewUrl,
             result: res as RestyleResult,
-            styleLabel: STYLES.find(s => s.id === selectedStyle)?.label || selectedStyle
+            styleLabel: 'North + Neighbor Design'
           };
           setHistory(prev => [entry, ...prev]);
           setCurrentEntryId(entry.id);
@@ -677,37 +646,6 @@ function MainStudio() {
                 />
               </div>
             )}
-            {sourceImage && (
-              <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-[10px] font-bold uppercase tracking-widest text-foreground/70">Room Measurements</h3>
-                  <span className="text-[9px] uppercase tracking-widest text-muted-foreground font-semibold bg-background border border-border rounded px-1.5 py-0.5">Optional</span>
-                </div>
-                <p className="text-[10px] text-muted-foreground leading-relaxed">Helps the AI scale furniture realistically to your space.</p>
-                <div className="grid grid-cols-3 gap-2">
-                  {([
-                    { key: 'widthFt', label: 'Width' },
-                    { key: 'lengthFt', label: 'Length' },
-                    { key: 'ceilingHeightFt', label: 'Ceiling' },
-                  ] as const).map(({ key, label }) => (
-                    <div key={key} className="space-y-1">
-                      <label htmlFor={`dim-${key}`} className="block text-[9px] font-bold uppercase tracking-widest text-muted-foreground">{label} (ft)</label>
-                      <input
-                        id={`dim-${key}`}
-                        type="number"
-                        min="1"
-                        step="0.5"
-                        inputMode="decimal"
-                        placeholder="—"
-                        value={dimensions[key]}
-                        onChange={e => setDimensions(prev => ({ ...prev, [key]: e.target.value }))}
-                        className="w-full h-9 rounded-lg border border-border bg-background px-2.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-shadow"
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
           </section>
 
           {/* Step 2: Room Type */}
@@ -739,71 +677,6 @@ function MainStudio() {
             </div>
           </section>
 
-          {/* Step 3: Design Direction */}
-          <section className="space-y-5">
-            <div className="flex items-center gap-3">
-              <div className="flex items-center justify-center w-5 h-5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold shadow-sm">3</div>
-              <h2 className="text-xs font-bold uppercase tracking-widest text-foreground/80">Design Direction</h2>
-            </div>
-            <div className="grid grid-cols-2 gap-3 lg:gap-4">
-              {STYLES.map(style => (
-                <button
-                  key={style.id}
-                  onClick={() => setSelectedStyle(style.id)}
-                  className={cn(
-                    "group relative flex flex-col text-left transition-all duration-300 ease-out outline-none overflow-hidden rounded-xl border border-border bg-card",
-                    selectedStyle === style.id
-                      ? "ring-2 ring-primary shadow-lg scale-[1.02] border-transparent"
-                      : "shadow-sm hover:shadow-md hover:border-muted-foreground/30"
-                  )}
-                >
-                  <div className={cn("w-full h-20 p-4 relative overflow-hidden", style.color, style.textColor)}>
-                    <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-black/10 mix-blend-overlay" />
-                    {selectedStyle === style.id && (
-                      <div className="absolute top-3 right-3 w-5 h-5 rounded-full bg-background/30 backdrop-blur-md flex items-center justify-center text-current shadow-sm z-10 border border-white/20">
-                        <Check className="w-3 h-3" strokeWidth={3} />
-                      </div>
-                    )}
-                  </div>
-                  <div className="p-3 lg:p-4 flex-1">
-                    <div className="font-serif text-lg text-foreground leading-tight">{style.label}</div>
-                    <div className="text-[10px] text-muted-foreground mt-1.5 uppercase tracking-widest font-semibold">{style.description}</div>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          {/* Step 4: Lighting Mood */}
-          <section className="space-y-5">
-            <div className="flex items-center gap-3">
-              <div className="flex items-center justify-center w-5 h-5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold shadow-sm">4</div>
-              <h2 className="text-xs font-bold uppercase tracking-widest text-foreground/80">Lighting Mood</h2>
-            </div>
-            <p className="text-[10px] text-muted-foreground leading-relaxed">Sets the light and atmosphere — your chosen style stays the same.</p>
-            <div className="grid grid-cols-3 gap-2">
-              {MOOD_OPTIONS.map(mood => (
-                <button
-                  key={mood.id}
-                  onClick={() => setSelectedMood(mood.id)}
-                  className={cn(
-                    "relative flex flex-col items-center text-center rounded-xl border p-3 transition-all duration-200 outline-none bg-card",
-                    selectedMood === mood.id
-                      ? "ring-2 ring-primary border-transparent shadow-md bg-primary/5"
-                      : "border-border shadow-sm hover:shadow-md hover:border-muted-foreground/30"
-                  )}
-                >
-                  <div className="font-serif text-sm text-foreground leading-tight">{mood.label}</div>
-                  <div className="text-[9px] text-muted-foreground mt-1 uppercase tracking-widest font-semibold">{mood.hint}</div>
-                  {selectedMood === mood.id && (
-                    <div className="absolute top-2 right-2 text-primary">
-                      <Check className="w-3 h-3" strokeWidth={3} />
-                    </div>
-                  )}
-                </button>
-              ))}
-            </div>
-          </section>
         </div>
 
         {/* Action Bottom Bar */}
@@ -812,7 +685,7 @@ function MainStudio() {
             className="w-full h-14 text-sm font-bold tracking-widest uppercase shadow-[0_8px_20px_-8px_rgba(var(--primary),0.6)] hover:shadow-[0_8px_24px_-4px_rgba(var(--primary),0.8)] transition-all"
             size="lg"
             onClick={handleGenerate}
-            disabled={!sourceImage || !selectedStyle || !selectedRoomType || isGenerating}
+            disabled={!sourceImage || !selectedRoomType || isGenerating}
           >
             {isGenerating ? (
               <span className="flex items-center gap-3">
@@ -854,7 +727,7 @@ function MainStudio() {
                <div className="space-y-3 max-w-sm mx-auto">
                  <h3 className="text-3xl font-serif tracking-tight text-foreground">Synthesizing Design</h3>
                  <p className="text-[11px] text-muted-foreground leading-relaxed uppercase tracking-widest font-semibold">
-                   Applying the {STYLES.find(s => s.id === selectedStyle)?.label} aesthetic.<br />
+                    Applying the North + Neighbor design rules.<br />
                    Segmenting structure, then inpainting — 60–120s.
                  </p>
                </div>
@@ -913,7 +786,7 @@ function MainStudio() {
                  <div className="space-y-3">
                     <h3 className="font-serif text-3xl lg:text-4xl text-foreground">Awaiting Canvas</h3>
                     <p className="text-sm text-muted-foreground leading-relaxed">
-                      Begin by uploading a photo of your space, then select a design direction from the atelier to synthesize a new aesthetic.
+                      Begin by uploading a photo of your space and choosing the room type. North + Neighbor&apos;s design rules direct the redesign automatically.
                     </p>
                  </div>
                </div>
