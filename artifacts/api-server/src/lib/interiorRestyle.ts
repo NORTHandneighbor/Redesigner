@@ -906,7 +906,12 @@ export async function callInteriorDesign(
   sourceUrl: string,
   prompt: string,
   log: PipelineLogger,
-  options: { products?: CatalogPromptItem[]; styleId?: string; roomType?: string } = {},
+  options: {
+    products?: CatalogPromptItem[];
+    styleId?: string;
+    roomType?: string;
+    onProgress?: (progress: string) => void | Promise<void>;
+  } = {},
 ): Promise<{ buffer: Buffer; graded: boolean }> {
   const products = selectInsertionProducts(options.products ?? []);
 
@@ -932,6 +937,7 @@ export async function callInteriorDesign(
       const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
 
       log.info({ productCount: products.length }, "Running sequential GPT Image 2 redesign: clear room, then insert catalog products one at a time");
+      await options.onProgress?.("Clearing the room");
       firstEditedImage = await editWithRetry(
         [sourceUrl],
         `Edit this photograph of a ${room}: remove all movable furniture, area rugs, floor and table lamps, wall art, ` +
@@ -939,10 +945,11 @@ export async function callInteriorDesign(
           KEEP_EVERYTHING_ELSE,
       );
 
-      for (const item of products) {
+      for (const [index, item] of products.entries()) {
         const photo = (item.imageUrls ?? [])[0];
         if (!photo) continue;
         log.info({ product: item.name }, "Inserting catalog product with GPT Image 2");
+        await options.onProgress?.(`Adding furnishings (${index + 1} of ${products.length})`);
         firstEditedImage = await editWithRetry(
           [firstEditedImage, photo],
           `Edit the first image: add the exact ${item.category} shown in the second image — "${clip(item.name, 60)}"` +
@@ -956,9 +963,11 @@ export async function callInteriorDesign(
       }
     } else {
       log.info({}, "Running GPT Image 2 photo edit");
+      await options.onProgress?.("Transforming your room");
       firstEditedImage = await editWithRetry([sourceUrl], prompt);
     }
 
+    await options.onProgress?.("Checking room fidelity");
     const { image, graded } = await runGeneratedImageWithGradeCheck(
       firstEditedImage,
       sourceUrl,

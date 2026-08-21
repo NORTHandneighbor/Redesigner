@@ -270,6 +270,79 @@ export interface ImageRestyleInput {
   sourceToken: string;
   /** Optional lighting/atmosphere mood. Affects brightness and contrast only, never the style. Defaults to warm-collected (historical behavior). */
   moodId?: ImageRestyleInputMoodId;
+  /** Client-generated idempotency key. Persist before the first request and reuse after any interrupted connection so the same durable job is returned. */
+  requestId: string;
+}
+
+export type ImageRestyleJobStatus = typeof ImageRestyleJobStatus[keyof typeof ImageRestyleJobStatus];
+
+
+export const ImageRestyleJobStatus = {
+  queued: 'queued',
+  running: 'running',
+  completed: 'completed',
+  failed: 'failed',
+} as const;
+
+export interface ImageRestyleJob {
+  /** Durable identifier for this redesign */
+  jobId: string;
+  /** Capability required to check this job after reload or reconnect */
+  jobToken: string;
+  status: ImageRestyleJobStatus;
+  /** Human-readable generation progress */
+  progress: string;
+}
+
+export interface RestyleJobStatusInput {
+  jobId: string;
+  jobToken: string;
+}
+
+export type RestyleJobStatusResultStatus = typeof RestyleJobStatusResultStatus[keyof typeof RestyleJobStatusResultStatus];
+
+
+export const RestyleJobStatusResultStatus = {
+  queued: 'queued',
+  running: 'running',
+  completed: 'completed',
+  failed: 'failed',
+} as const;
+
+/**
+ * Human-review status of the render. New renders start pending and cannot be shopped or shared until approved.
+ */
+export type ImageRestyleResultReviewStatus = typeof ImageRestyleResultReviewStatus[keyof typeof ImageRestyleResultReviewStatus];
+
+
+export const ImageRestyleResultReviewStatus = {
+  pending: 'pending',
+  approved: 'approved',
+  rejected: 'rejected',
+} as const;
+
+export interface ImageRestyleResult {
+  /** Signed URL for the restyled image */
+  outputUrl: string;
+  /** Storage key of the generated image */
+  outputStorageKey: string;
+  /** Legacy style that was applied. Omitted for rules-led redesigns. */
+  styleId?: string;
+  /** Token authorizing shop-the-look analysis of this generated image. Only present once the render is approved — new renders are pending human review and get a statusToken instead. */
+  shopToken?: string;
+  /** Human-review status of the render. New renders start pending and cannot be shopped or shared until approved. */
+  reviewStatus?: ImageRestyleResultReviewStatus;
+  /** Capability for polling /image-gen/render-status; when the render is approved, that endpoint returns the shopToken. */
+  statusToken?: string;
+}
+
+export interface RestyleJobStatusResult {
+  jobId: string;
+  status: RestyleJobStatusResultStatus;
+  progress: string;
+  result?: ImageRestyleResult;
+  /** User-safe failure message, present only for failed jobs */
+  error?: string;
 }
 
 export interface ShopTheLookInput {
@@ -360,33 +433,6 @@ export type CatalogItem = CatalogItemInput & ({
   extraImageUrls?: string[];
   createdAt: string;
 });
-
-/**
- * Human-review status of the render. New renders start pending and cannot be shopped or shared until approved.
- */
-export type ImageRestyleResultReviewStatus = typeof ImageRestyleResultReviewStatus[keyof typeof ImageRestyleResultReviewStatus];
-
-
-export const ImageRestyleResultReviewStatus = {
-  pending: 'pending',
-  approved: 'approved',
-  rejected: 'rejected',
-} as const;
-
-export interface ImageRestyleResult {
-  /** Signed URL for the restyled image */
-  outputUrl: string;
-  /** Storage key of the generated image */
-  outputStorageKey: string;
-  /** Legacy style that was applied. Omitted for rules-led redesigns. */
-  styleId?: string;
-  /** Token authorizing shop-the-look analysis of this generated image. Only present once the render is approved — new renders are pending human review and get a statusToken instead. */
-  shopToken?: string;
-  /** Human-review status of the render. New renders start pending and cannot be shopped or shared until approved. */
-  reviewStatus?: ImageRestyleResultReviewStatus;
-  /** Capability for polling /image-gen/render-status; when the render is approved, that endpoint returns the shopToken. */
-  statusToken?: string;
-}
 
 export interface RenderStatusInput {
   /** Storage key of the generated render */

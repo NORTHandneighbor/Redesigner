@@ -76,6 +76,11 @@ vi.mock("../lib/shopToken.js", () => ({
   isValidStatusToken: vi.fn((_key: string, token: string) => token === "mock-status-token"),
 }));
 
+const mockStartRestyleJob = vi.hoisted(() => vi.fn());
+vi.mock("../lib/restyleJobs.js", () => ({
+  startRestyleJob: mockStartRestyleJob,
+}));
+
 // Optional auth — most restyle tests don't need a real user.
 vi.mock("../lib/auth.js", () => ({
   verifyToken: vi.fn().mockReturnValue({ sub: "user-1" }),
@@ -106,6 +111,7 @@ vi.mock("@workspace/db", () => ({
   },
   homeImageVariantsTable: { storageKey: "storageKey", reviewStatus: "reviewStatus" },
   renderReviewsTable: { storageKey: "storageKey", reviewStatus: "reviewStatus" },
+  restyleJobsTable: { id: "id", accessToken: "accessToken", status: "status" },
   usersTable: { id: "id", email: "email" },
   REVIEW_STATUSES: ["pending", "approved", "rejected"],
 }));
@@ -161,7 +167,9 @@ const BASE_BODY = {
   styleId: "warm-minimal",
   roomType: "living-room",
   sourceToken: "valid-token",
+  requestId: "11111111-1111-4111-8111-111111111111",
 };
+const JOB_ID = "22222222-2222-4222-8222-222222222222";
 
 const CATALOG_ITEM = {
   name: "Test Sofa",
@@ -183,11 +191,25 @@ describe("POST /image-gen/restyle", () => {
     app = buildApp();
     mockMatchCatalogItems.mockReset();
     mockDbInsert.mockReset();
+    mockDbLookup.mockReset();
     mockEditWithGptImage.mockReset();
     mockCallInteriorDesign.mockReset();
-    // Default: catalog has one item (success path); pending-review insert succeeds.
+    mockStartRestyleJob.mockReset();
+    // Default: catalog has one item and durable job creation succeeds.
     mockMatchCatalogItems.mockResolvedValue([CATALOG_ITEM]);
-    mockDbInsert.mockReturnValue({ values: vi.fn().mockResolvedValue(undefined) });
+    mockDbLookup.mockResolvedValue([]);
+    mockDbInsert.mockReturnValue({
+      values: vi.fn().mockReturnValue({
+        onConflictDoNothing: vi.fn().mockReturnValue({
+          returning: vi.fn().mockResolvedValue([{
+            id: JOB_ID,
+            accessToken: "job-capability",
+            status: "queued",
+            progress: "Preparing your redesign",
+          }]),
+        }),
+      }),
+    });
     mockEditWithGptImage.mockResolvedValue({
       buffer: Buffer.from("generated-image"),
       contentType: "image/png",
@@ -206,9 +228,9 @@ describe("POST /image-gen/restyle", () => {
     const res = await request(app)
       .post("/image-gen/restyle")
       .send({ ...BASE_BODY, styleId: undefined });
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(202);
     expect(mockMatchCatalogItems).toHaveBeenCalledWith("living-room", "warm-collected", undefined);
-    expect(res.body.styleId).toBeUndefined();
+    expect(res.body).toMatchObject({ jobId: JOB_ID, status: "queued" });
   });
 
   it("returns 400 when roomType is missing", async () => {
@@ -262,11 +284,31 @@ describe("POST /image-gen/restyle", () => {
     expect(res.body.error).toMatch(/temporarily unavailable/i);
   });
 
-  it("returns 200 and an outputStorageKey when catalog has items", async () => {
+  it("returns a durable job capability promptly when catalog has items", async () => {
     const res = await request(app).post("/image-gen/restyle").send(BASE_BODY);
-    expect(res.status).toBe(200);
-    expect(res.body).toHaveProperty("outputStorageKey");
-    expect(res.body).toHaveProperty("outputUrl");
+    expect(res.status).toBe(202);
+    expect(res.body).toMatchObject({ jobId: JOB_ID, status: "queued" });
+    expect(typeof res.body.jobToken).toBe("string");
+    expect(mockStartRestyleJob).toHaveBeenCalledWith(JOB_ID, expect.anything());
+  });
+
+  it("reuses an existing requestId without creating another paid generation", async () => {
+    mockDbLookup.mockResolvedValue([{
+      id: JOB_ID,
+      accessToken: "existing-capability",
+      status: "running",
+      progress: "Adding furnishings (1 of 3)",
+    }]);
+    const res = await request(app).post("/image-gen/restyle").send(BASE_BODY);
+
+    expect(res.status).toBe(202);
+    expect(res.body).toMatchObject({
+      jobId: JOB_ID,
+      jobToken: "existing-capability",
+      status: "running",
+    });
+    expect(mockDbInsert).not.toHaveBeenCalled();
+    expect(mockStartRestyleJob).not.toHaveBeenCalled();
   });
 
   it("passes complete optional room dimensions into the restyle prompt", async () => {
@@ -277,19 +319,10 @@ describe("POST /image-gen/restyle", () => {
         dimensions: { widthFt: 14, lengthFt: 20, ceilingHeightFt: 9 },
       });
 
-    expect(res.status).toBe(200);
-    expect(mockCallInteriorDesign).toHaveBeenCalledWith(
-      "https://storage.example.com/photo.jpg",
-      expect.stringContaining("14 by 20 feet"),
-      expect.anything(),
-      expect.anything(),
-    );
-    expect(mockCallInteriorDesign).toHaveBeenCalledWith(
-      "https://storage.example.com/photo.jpg",
-      expect.stringContaining("9-foot ceilings"),
-      expect.anything(),
-      expect.anything(),
-    );
+    expect(res.status).toBe(202);
+    const values = mockDbInsert.mock.results[0]?.value.values.mock.calls[0]?.[0];
+    expect(values.prompt).toContain("14 by 20 feet");
+    expect(values.prompt).toContain("9-foot ceilings");
   });
 
   it("routes legacy image processing through fixed GPT Image 2, not the caller's old model field", async () => {
@@ -312,39 +345,34 @@ describe("POST /image-gen/restyle", () => {
     expect(res.body.model).toBe("openai/gpt-image-2");
   });
 
-  it("new renders are pending review: no shopToken, statusToken issued, review row inserted", async () => {
-    const valuesSpy = vi.fn().mockResolvedValue(undefined);
+  it("persists the prompt and catalog snapshot before launching the worker", async () => {
+    const valuesSpy = vi.fn().mockReturnValue({
+      onConflictDoNothing: vi.fn().mockReturnValue({
+        returning: vi.fn().mockResolvedValue([{
+          id: JOB_ID,
+          accessToken: "job-capability",
+          status: "queued",
+          progress: "Preparing your redesign",
+        }]),
+      }),
+    });
     mockDbInsert.mockReturnValue({ values: valuesSpy });
     const res = await request(app).post("/image-gen/restyle").send(BASE_BODY);
-    expect(res.status).toBe(200);
-    expect(res.body.reviewStatus).toBe("pending");
-    expect(res.body.shopToken).toBeUndefined();
-    expect(typeof res.body.statusToken).toBe("string");
-    expect(valuesSpy).toHaveBeenCalledWith(expect.objectContaining({ reviewStatus: "pending" }));
+    expect(res.status).toBe(202);
+    expect(valuesSpy).toHaveBeenCalledWith(expect.objectContaining({
+      sourceStorageKey: BASE_BODY.storageKey,
+      roomType: BASE_BODY.roomType,
+      products: [CATALOG_ITEM],
+      prompt: expect.any(String),
+    }));
+    expect(mockStartRestyleJob).toHaveBeenCalledWith(JOB_ID, expect.anything());
   });
 
-  it("fails closed when the pending-review row cannot be written", async () => {
+  it("does not launch a generation when the job record cannot be written", async () => {
     mockDbInsert.mockReturnValue({ values: vi.fn().mockRejectedValue(new Error("db down")) });
     const res = await request(app).post("/image-gen/restyle").send(BASE_BODY);
     expect(res.status).toBe(500);
-  });
-
-  it("records gradingStatus='graded' when callInteriorDesign reports graded=true", async () => {
-    const valuesSpy = vi.fn().mockResolvedValue(undefined);
-    mockDbInsert.mockReturnValue({ values: valuesSpy });
-    const res = await request(app).post("/image-gen/restyle").send(BASE_BODY);
-    expect(res.status).toBe(200);
-    expect(valuesSpy).toHaveBeenCalledWith(expect.objectContaining({ gradingStatus: "graded" }));
-  });
-
-  it("records gradingStatus='ungraded' when callInteriorDesign reports graded=false (QC skipped)", async () => {
-    const { callInteriorDesign: mockCID } = await import("../lib/interiorRestyle.js") as any;
-    mockCID.mockResolvedValueOnce({ buffer: Buffer.from("fake-jpeg"), graded: false });
-    const valuesSpy = vi.fn().mockResolvedValue(undefined);
-    mockDbInsert.mockReturnValue({ values: valuesSpy });
-    const res = await request(app).post("/image-gen/restyle").send(BASE_BODY);
-    expect(res.status).toBe(200);
-    expect(valuesSpy).toHaveBeenCalledWith(expect.objectContaining({ gradingStatus: "ungraded" }));
+    expect(mockStartRestyleJob).not.toHaveBeenCalled();
   });
 
   it("returns 400 for an unknown moodId", async () => {
@@ -359,12 +387,68 @@ describe("POST /image-gen/restyle", () => {
     const res = await request(app)
       .post("/image-gen/restyle")
       .send({ ...BASE_BODY, moodId: "light-timeless" });
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(202);
   });
 
   it("succeeds with no moodId (default mood, historical behavior)", async () => {
     const res = await request(app).post("/image-gen/restyle").send(BASE_BODY);
+    expect(res.status).toBe(202);
+  });
+});
+
+describe("POST /image-gen/restyle-status", () => {
+  let app: ReturnType<typeof buildApp>;
+
+  beforeEach(() => {
+    app = buildApp();
+    mockDbLookup.mockReset();
+    mockStartRestyleJob.mockReset();
+  });
+
+  it("does not disclose a job without its persisted capability", async () => {
+    mockDbLookup.mockResolvedValue([{
+      id: JOB_ID,
+      accessToken: "capability",
+      status: "running",
+      progress: "Adding furnishings",
+    }]);
+    const res = await request(app)
+      .post("/image-gen/restyle-status")
+      .send({ jobId: JOB_ID, jobToken: "wrong-capability" });
+    expect(res.status).toBe(404);
+  });
+
+  it("rejects malformed job IDs before querying the database", async () => {
+    const res = await request(app)
+      .post("/image-gen/restyle-status")
+      .send({ jobId: "not-a-uuid", jobToken: "capability" });
+    expect(res.status).toBe(400);
+    expect(mockDbLookup).not.toHaveBeenCalled();
+  });
+
+  it("returns completed work through the existing pending-review render shape", async () => {
+    mockDbLookup.mockResolvedValue([{
+      id: JOB_ID,
+      accessToken: "capability",
+      status: "completed",
+      progress: "Redesign complete",
+      outputStorageKey: "/objects/generated/render.jpg",
+      styleId: "warm-minimal",
+    }]);
+    const res = await request(app)
+      .post("/image-gen/restyle-status")
+      .send({ jobId: JOB_ID, jobToken: "capability" });
+
     expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      jobId: JOB_ID,
+      status: "completed",
+      result: {
+        outputStorageKey: "/objects/generated/render.jpg",
+        reviewStatus: "pending",
+        statusToken: "mock-status-token",
+      },
+    });
   });
 });
 

@@ -85,6 +85,20 @@
       "when": 1787181600000,
       "tag": "0011_password_reset",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1787185200000,
+      "tag": "0012_restyle_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1787188800000,
+      "tag": "0013_restyle_jobs_request_key",
+      "breakpoints": true
     }
   ]
 }

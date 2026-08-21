@@ -2,7 +2,7 @@ import React, { useState, useRef } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster, toast } from 'sonner';
 import { Upload, Loader2, Download, Image as ImageIcon, Check, ShoppingBag, ArrowLeft, ExternalLink, X } from 'lucide-react';
-import { useRestyleRoom, useShopTheLook, type ImageRestyleInput } from '@workspace/api-client-react';
+import { getRestyleJobStatus, useRestyleRoom, useShopTheLook, type ImageRestyleInput } from '@workspace/api-client-react';
 import { cn, Button } from './components/ui';
 import { CatalogPage } from './CatalogPage';
 import { getRestyleErrorState } from './restyleError';
@@ -49,6 +49,24 @@ type PersistedEntry = {
 };
 
 const HISTORY_STORAGE_KEY = 'atelier-history-v1';
+const ACTIVE_RESTYLE_JOB_STORAGE_KEY = 'atelier-active-restyle-job-v1';
+const PENDING_RESTYLE_SUBMISSION_STORAGE_KEY = 'atelier-pending-restyle-submission-v1';
+type ActiveRestyleJob = {
+  jobId: string;
+  jobToken: string;
+  status: 'queued' | 'running';
+  progress: string;
+  input: ImageRestyleInput;
+  sourceStorageKey: string;
+  sourceToken: string;
+  sourcePreviewUrl?: string;
+  styleLabel: string;
+};
+type PersistedRestyleJob = Omit<ActiveRestyleJob, 'sourcePreviewUrl'>;
+type PendingRestyleSubmission = {
+  input: ImageRestyleInput;
+  sourceImage: SourceImage;
+};
 type ShopItem = { name: string; category: string; description: string; price?: number | null; shopUrl: string; imageUrl?: string | null };
 
 const ROOM_TYPES = [
@@ -165,6 +183,73 @@ function loadPersistedHistory(): PersistedEntry[] {
     );
   } catch {
     return [];
+  }
+}
+
+function loadActiveRestyleJob(): ActiveRestyleJob | null {
+  try {
+    const raw = localStorage.getItem(ACTIVE_RESTYLE_JOB_STORAGE_KEY);
+    if (!raw) return null;
+    const job = JSON.parse(raw) as PersistedRestyleJob;
+    if (
+      !job ||
+      typeof job.jobId !== 'string' ||
+      typeof job.jobToken !== 'string' ||
+      (job.status !== 'queued' && job.status !== 'running') ||
+      typeof job.progress !== 'string' ||
+      !job.input ||
+      typeof job.sourceStorageKey !== 'string' ||
+      typeof job.sourceToken !== 'string' ||
+      typeof job.styleLabel !== 'string'
+    ) return null;
+    return job;
+  } catch {
+    return null;
+  }
+}
+
+function loadPendingRestyleSubmission(): PendingRestyleSubmission | null {
+  try {
+    const raw = localStorage.getItem(PENDING_RESTYLE_SUBMISSION_STORAGE_KEY);
+    if (!raw) return null;
+    const pending = JSON.parse(raw) as PendingRestyleSubmission;
+    if (
+      !pending ||
+      !pending.input ||
+      typeof pending.input.requestId !== 'string' ||
+      !pending.sourceImage ||
+      typeof pending.sourceImage.storageKey !== 'string' ||
+      typeof pending.sourceImage.token !== 'string' ||
+      typeof pending.sourceImage.generateToken !== 'string'
+    ) return null;
+    return pending;
+  } catch {
+    return null;
+  }
+}
+
+function persistPendingRestyleSubmission(pending: PendingRestyleSubmission | null): void {
+  try {
+    if (pending) {
+      localStorage.setItem(PENDING_RESTYLE_SUBMISSION_STORAGE_KEY, JSON.stringify(pending));
+    } else {
+      localStorage.removeItem(PENDING_RESTYLE_SUBMISSION_STORAGE_KEY);
+    }
+  } catch {
+    // The current tab can still recover a returned job when storage is blocked.
+  }
+}
+
+function persistActiveRestyleJob(job: ActiveRestyleJob | null): void {
+  try {
+    if (!job) {
+      localStorage.removeItem(ACTIVE_RESTYLE_JOB_STORAGE_KEY);
+      return;
+    }
+    const { sourcePreviewUrl: _sourcePreviewUrl, ...persisted } = job;
+    localStorage.setItem(ACTIVE_RESTYLE_JOB_STORAGE_KEY, JSON.stringify(persisted satisfies PersistedRestyleJob));
+  } catch {
+    // The pending request stays recoverable until this job record is stored.
   }
 }
 
@@ -356,6 +441,10 @@ function MainStudio() {
   const [currentEntryId, setCurrentEntryId] = useState<string | null>(null);
   const [shopEntryId, setShopEntryId] = useState<string | null>(null);
   const [showCatalog, setShowCatalog] = useState(false);
+  const [activeRestyleJob, setActiveRestyleJob] = useState<ActiveRestyleJob | null>(() => loadActiveRestyleJob());
+  const [pendingRestyleSubmission, setPendingRestyleSubmission] = useState<PendingRestyleSubmission | null>(
+    () => loadPendingRestyleSubmission(),
+  );
 
   const restyleMutation = useRestyleRoom();
   const mainViewerRef = useRef<HTMLDivElement>(null);
@@ -371,7 +460,7 @@ function MainStudio() {
   // 'restoring' while the rehydrate request is in flight, 'error' when it
   // failed (shows the Retry state in the history strip), 'done' on success.
   const [restoreStatus, setRestoreStatus] = useState<'restoring' | 'error' | 'done'>(
-    () => (loadPersistedHistory().length > 0 ? 'restoring' : 'done'),
+    () => (loadPersistedHistory().length > 0 || loadActiveRestyleJob() || loadPendingRestyleSubmission() ? 'restoring' : 'done'),
   );
   const restoreInFlightRef = useRef(false);
 
@@ -380,7 +469,9 @@ function MainStudio() {
     restoreInFlightRef.current = true;
 
     const persisted = loadPersistedHistory();
-    if (persisted.length === 0) {
+    const activeJob = loadActiveRestyleJob();
+    const pendingSubmission = loadPendingRestyleSubmission();
+    if (persisted.length === 0 && !activeJob && !pendingSubmission) {
       setRestoreStatus('done');
       setIsHydrated(true);
       restoreInFlightRef.current = false;
@@ -404,7 +495,48 @@ function MainStudio() {
           }
         }
       }
+      if (activeJob && !seen.has(activeJob.sourceStorageKey)) {
+        seen.add(activeJob.sourceStorageKey);
+        keys.push({ storageKey: activeJob.sourceStorageKey, token: activeJob.sourceToken });
+      }
+      if (pendingSubmission && !seen.has(pendingSubmission.sourceImage.storageKey)) {
+        seen.add(pendingSubmission.sourceImage.storageKey);
+        keys.push({
+          storageKey: pendingSubmission.sourceImage.storageKey,
+          token: pendingSubmission.sourceImage.token,
+        });
+      }
       const results = await rehydrateAssets(keys);
+      if (activeJob) {
+        const source = results[activeJob.sourceStorageKey];
+        if (source) {
+          setActiveRestyleJob(current => current?.jobId === activeJob.jobId
+            ? { ...current, sourcePreviewUrl: source.url, sourceToken: source.token }
+            : current);
+          setSourceImage({
+            storageKey: activeJob.sourceStorageKey,
+            previewUrl: source.url,
+            token: source.token,
+            generateToken: activeJob.input.sourceToken,
+          });
+        }
+      }
+      if (pendingSubmission) {
+        const source = results[pendingSubmission.sourceImage.storageKey];
+        if (source) {
+          setPendingRestyleSubmission(current => current?.input.requestId === pendingSubmission.input.requestId
+            ? {
+                ...current,
+                sourceImage: { ...current.sourceImage, previewUrl: source.url, token: source.token },
+              }
+            : current);
+          setSourceImage({
+            ...pendingSubmission.sourceImage,
+            previewUrl: source.url,
+            token: source.token,
+          });
+        }
+      }
       const restored: HistoryEntry[] = [];
       const expired: PersistedEntry[] = [];
       for (const e of persisted) {
@@ -514,6 +646,114 @@ function MainStudio() {
     }
   }, [history]);
 
+  // Keep an accepted generation separate from completed history. A reload only
+  // needs the job capability and source reference to resume polling; it must
+  // never submit another paid redesign.
+  React.useEffect(() => {
+    persistActiveRestyleJob(activeRestyleJob);
+  }, [activeRestyleJob]);
+
+  React.useEffect(() => {
+    persistPendingRestyleSubmission(pendingRestyleSubmission);
+  }, [pendingRestyleSubmission]);
+
+  React.useEffect(() => {
+    if (!activeRestyleJob) return;
+    let cancelled = false;
+
+    const poll = async () => {
+      try {
+        const status = await getRestyleJobStatus({
+          jobId: activeRestyleJob.jobId,
+          jobToken: activeRestyleJob.jobToken,
+        });
+        if (cancelled) return;
+
+        if (status.status === 'completed' && status.result) {
+          let sourcePreviewUrl = activeRestyleJob.sourcePreviewUrl;
+          if (!sourcePreviewUrl) {
+            // Rehydration can fail during a short connection loss. Keep the
+            // job and retry the source lookup on the next poll instead of
+            // discarding a completed paid redesign.
+            const sources = await rehydrateAssets([{
+              storageKey: activeRestyleJob.sourceStorageKey,
+              token: activeRestyleJob.sourceToken,
+            }]);
+            sourcePreviewUrl = sources[activeRestyleJob.sourceStorageKey]?.url;
+            if (!sourcePreviewUrl || cancelled) return;
+            setSourceImage({
+              storageKey: activeRestyleJob.sourceStorageKey,
+              previewUrl: sourcePreviewUrl,
+              token: sources[activeRestyleJob.sourceStorageKey].token,
+              generateToken: activeRestyleJob.input.sourceToken,
+            });
+          }
+          const entry: HistoryEntry = {
+            id: `job-${activeRestyleJob.jobId}`,
+            sourceStorageKey: activeRestyleJob.sourceStorageKey,
+            sourceToken: activeRestyleJob.sourceToken,
+            sourcePreviewUrl,
+            result: status.result as RestyleResult,
+            styleLabel: activeRestyleJob.styleLabel,
+          };
+          setHistory(prev => prev.some(item => item.id === entry.id) ? prev : [entry, ...prev]);
+          setCurrentEntryId(entry.id);
+          setGenerationCooldown(null);
+          setFailedRestyle(null);
+          setActiveRestyleJob(null);
+          toast.success('Space transformed successfully');
+          return;
+        }
+
+        if (status.status === 'failed') {
+          const source: SourceImage = {
+            storageKey: activeRestyleJob.sourceStorageKey,
+            previewUrl: activeRestyleJob.sourcePreviewUrl ?? '',
+            token: activeRestyleJob.sourceToken,
+            generateToken: activeRestyleJob.input.sourceToken,
+          };
+          setFailedRestyle({
+            input: activeRestyleJob.input,
+            sourceImage: source,
+            message: status.error ?? 'Restyle failed — please try again.',
+            isRateLimited: false,
+          });
+          setActiveRestyleJob(null);
+          toast.error(status.error ?? 'Restyle failed — please try again.');
+          return;
+        }
+
+        if (status.status === 'queued' || status.status === 'running') {
+          setActiveRestyleJob(current => current?.jobId === activeRestyleJob.jobId
+            ? { ...current, status: status.status as 'queued' | 'running', progress: status.progress }
+            : current);
+        }
+      } catch {
+        // Temporary network loss is expected here. Leave the durable job
+        // untouched and retry on the next interval (or after a page reload).
+      }
+    };
+
+    void poll();
+    const intervalId = window.setInterval(() => void poll(), 2500);
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, [activeRestyleJob?.jobId, activeRestyleJob?.jobToken, activeRestyleJob?.sourcePreviewUrl]);
+
+  // A lost 202 is the one moment when the browser does not yet know a jobId.
+  // Reuse the pre-persisted requestId until the API returns that original job.
+  React.useEffect(() => {
+    if (!pendingRestyleSubmission || activeRestyleJob || restyleMutation.isPending) return;
+    const retryId = window.setTimeout(() => {
+      runRestyle(pendingRestyleSubmission.input, pendingRestyleSubmission.sourceImage, true);
+    }, 1200);
+    return () => window.clearTimeout(retryId);
+    // runRestyle intentionally reads the current mutation and state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingRestyleSubmission?.input.requestId, activeRestyleJob, restyleMutation.isPending]);
+
   // When a pending render is opened, re-check its review status so an
   // admin approval unlocks Shop This Look without a page reload.
   React.useEffect(() => {
@@ -579,30 +819,56 @@ function MainStudio() {
     handleFileUpload(file);
   };
 
-  const runRestyle = (input: ImageRestyleInput, source: SourceImage) => {
+  const runRestyle = (input: ImageRestyleInput, source: SourceImage, isRecovery = false) => {
     if (
       restyleMutation.isPending ||
+      activeRestyleJob ||
       (generationCooldown !== null && generationCooldown.availableAt > Date.now())
     ) return;
+    if (!isRecovery) {
+      const pending = { input, sourceImage: source };
+      // State updates are asynchronous. Write before sending so a closed tab
+      // with a lost 202 can retry this exact idempotency key after reload.
+      persistPendingRestyleSubmission(pending);
+      setPendingRestyleSubmission(pending);
+    }
     setFailedRestyle(null);
     restyleMutation.mutate(
       { data: input },
       {
         onSuccess: (res) => {
-          const entry: HistoryEntry = {
-            id: crypto.randomUUID(),
+          const activeJob: ActiveRestyleJob = {
+            jobId: res.jobId,
+            jobToken: res.jobToken,
+            status: res.status as 'queued' | 'running',
+            progress: res.progress,
+            input,
             sourceStorageKey: source.storageKey,
             sourceToken: source.token,
             sourcePreviewUrl: source.previewUrl,
-            result: res as RestyleResult,
-            styleLabel: 'North + Neighbor Design'
+            styleLabel: 'North + Neighbor Design',
           };
-          setHistory(prev => [entry, ...prev]);
-          setCurrentEntryId(entry.id);
+          // Preserve the returned capability before removing the request key.
+          // A reload during this handoff can then recover either record, never
+          // lose both, and never start a second paid redesign.
+          persistActiveRestyleJob(activeJob);
+          persistPendingRestyleSubmission(null);
+          setPendingRestyleSubmission(null);
+          setActiveRestyleJob(activeJob);
           setGenerationCooldown(null);
-          toast.success('Space transformed successfully');
+          toast.success('Your redesign is underway');
         },
         onError: (error: unknown) => {
+          const status = (error as { status?: unknown } | null)?.status;
+          if (typeof status !== 'number') {
+            // Leave the request record alone. The retry effect sends the
+            // same requestId and the API returns the already-created job if
+            // the first response was merely lost.
+            toast.info('Connection interrupted — safely reconnecting to your redesign');
+            return;
+          }
+          persistPendingRestyleSubmission(null);
+          setPendingRestyleSubmission(null);
           const errorState = getRestyleErrorState(error);
           const failedAt = Date.now();
           setRetryClockMs(failedAt);
@@ -624,7 +890,7 @@ function MainStudio() {
   };
 
   const handleGenerate = () => {
-    if (!sourceImage || !selectedRoomType || restyleMutation.isPending) return;
+    if (!sourceImage || !selectedRoomType || restyleMutation.isPending || activeRestyleJob) return;
     const parsedDimensions = parseRoomDimensionsForm(roomDimensions);
     if (parsedDimensions.error) {
       setRoomDimensionsError(parsedDimensions.error);
@@ -640,6 +906,7 @@ function MainStudio() {
       storageKey: sourceImage.storageKey,
       roomType: selectedRoomType,
       sourceToken: sourceImage.generateToken,
+      requestId: crypto.randomUUID(),
       ...(parsedDimensions.dimensions ? { dimensions: parsedDimensions.dimensions } : {}),
     };
     runRestyle(input, sourceImage);
@@ -649,9 +916,13 @@ function MainStudio() {
     if (
       !failedRestyle ||
       restyleMutation.isPending ||
+      activeRestyleJob ||
       (generationCooldown !== null && generationCooldown.availableAt > Date.now())
     ) return;
-    runRestyle(failedRestyle.input, failedRestyle.sourceImage);
+    runRestyle(
+      { ...failedRestyle.input, requestId: crypto.randomUUID() },
+      failedRestyle.sourceImage,
+    );
   };
 
   const handleDeleteEntry = (id: string) => {
@@ -661,7 +932,7 @@ function MainStudio() {
     if (shopEntryId === id) setShopEntryId(null);
   };
 
-  const isGenerating = restyleMutation.isPending;
+  const isGenerating = restyleMutation.isPending || Boolean(activeRestyleJob) || Boolean(pendingRestyleSubmission);
   const retrySecondsRemaining = generationCooldown
     ? Math.max(0, Math.ceil((generationCooldown.availableAt - retryClockMs) / 1000))
     : 0;
@@ -866,7 +1137,7 @@ function MainStudio() {
           >
             {isGenerating ? (
               <span className="flex items-center gap-3">
-                <Loader2 className="w-4 h-4 animate-spin" /> Processing...
+                <Loader2 className="w-4 h-4 animate-spin" /> {activeRestyleJob?.progress ?? (pendingRestyleSubmission ? 'Reconnecting to redesign...' : 'Starting redesign...')}
               </span>
             ) : retrySecondsRemaining > 0 ? (
               `Retry in ${formatRetryWait(retrySecondsRemaining)}`
@@ -906,8 +1177,8 @@ function MainStudio() {
                <div className="space-y-3 max-w-sm mx-auto">
                  <h3 className="text-3xl font-serif tracking-tight text-foreground">Synthesizing Design</h3>
                  <p className="text-[11px] text-muted-foreground leading-relaxed uppercase tracking-widest font-semibold">
-                    Applying the North + Neighbor design rules.<br />
-                   Segmenting structure, then inpainting — 60–120s.
+                    {activeRestyleJob?.progress ?? (pendingRestyleSubmission ? 'Reconnecting to your saved redesign request.' : 'Applying the North + Neighbor design rules.')}<br />
+                   You can safely close this page — your redesign will resume here when you return.
                  </p>
                </div>
              </div>

@@ -23,4 +23,6 @@ export interface ImageRestyleInput {
   sourceToken: string;
   /** Optional lighting/atmosphere mood. Affects brightness and contrast only, never the style. Defaults to warm-collected (historical behavior). */
   moodId?: ImageRestyleInputMoodId;
+  /** Client-generated idempotency key. Persist before the first request and reuse after any interrupted connection so the same durable job is returned. */
+  requestId: string;
 }

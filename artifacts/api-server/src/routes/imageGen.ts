@@ -1,28 +1,27 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import multer from "multer";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { shopTokenFor, isValidShopToken, isShopTokenForKey, generateTokenFor, isValidGenerateToken, statusTokenFor, isValidStatusToken } from "../lib/shopToken.js";
 import { canAccessObject, ObjectPermission } from "../lib/objectAcl.js";
 import { verifyToken } from "../lib/auth.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { ProcessImageBody } from "@workspace/api-zod";
 import {
-  callInteriorDesign,
-  selectInsertionProducts,
   buildRestylePrompt,
   parseRoomDimensions,
   parseMoodId,
   STYLE_ADDITIONS,
   ROOM_LABELS,
   designDirectionForStyle,
-  ProviderError,
 } from "../lib/interiorRestyle.js";
 import { editWithGptImage, OpenAiImageError, OPENAI_IMAGE_MODEL } from "../lib/openaiImage.js";
 import { matchCatalogItems, CatalogUnavailableError } from "../lib/catalogMatch.js";
-import { db, homeImageVariantsTable, renderReviewsTable, REVIEW_STATUSES, type ReviewStatus } from "@workspace/db";
+import { db, homeImageVariantsTable, renderReviewsTable, restyleJobsTable, REVIEW_STATUSES, type ReviewStatus } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { requireAdmin } from "../lib/adminAccess.js";
-import { recordGeneratedImageProducts, getShopTheLookItems } from "../lib/generatedImageProducts.js";
+import { getShopTheLookItems } from "../lib/generatedImageProducts.js";
 import { createRateLimiter, createRateLimitMiddleware, sendRateLimited } from "../lib/rateLimit.js";
+import { startRestyleJob } from "../lib/restyleJobs.js";
 
 // ---------------------------------------------------------------------------
 // Router
@@ -30,6 +29,28 @@ import { createRateLimiter, createRateLimitMiddleware, sendRateLimited } from ".
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
+
+function tokensMatch(expected: string, received: string): boolean {
+  const expectedBytes = Buffer.from(expected);
+  const receivedBytes = Buffer.from(received);
+  return expectedBytes.length === receivedBytes.length && timingSafeEqual(expectedBytes, receivedBytes);
+}
+
+function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
+function sendExistingRestyleJob(
+  res: Response,
+  job: { id: string; accessToken: string; status: string; progress: string },
+): void {
+  res.status(202).json({
+    jobId: job.id,
+    jobToken: job.accessToken,
+    status: job.status,
+    progress: job.progress,
+  });
+}
 
 /** Best-effort bearer-token check — returns the user id or null (no 401). */
 function getAuthenticatedUserId(req: Request): string | null {
@@ -92,17 +113,42 @@ const upload = multer({
 router.post(
   "/image-gen/restyle",
   async (req: Request, res: Response) => {
-    const { storageKey, styleId, roomType, dimensions, sourceToken, moodId } = req.body as {
+    const { storageKey, styleId, roomType, dimensions, sourceToken, moodId, requestId } = req.body as {
       storageKey?: string;
       styleId?: string;
       roomType?: string;
       dimensions?: { widthFt?: number; lengthFt?: number; ceilingHeightFt?: number };
       sourceToken?: string;
       moodId?: unknown;
+      requestId?: string;
     };
 
     if (!storageKey || !roomType) {
       res.status(400).json({ error: "storageKey and roomType are required" });
+      return;
+    }
+    if (!requestId || !isUuid(requestId)) {
+      res.status(400).json({ error: "requestId must be a UUID" });
+      return;
+    }
+
+    // A client writes requestId to localStorage before its first POST. If the
+    // response is lost, the retry returns this original capability instead of
+    // buying another provider chain. Check before source-token expiry and rate
+    // limiting, because this path never starts a generation.
+    const [existingJob] = await db
+      .select({
+        id: restyleJobsTable.id,
+        accessToken: restyleJobsTable.accessToken,
+        status: restyleJobsTable.status,
+        progress: restyleJobsTable.progress,
+      })
+      .from(restyleJobsTable)
+      .where(eq(restyleJobsTable.requestKey, requestId))
+      .limit(1);
+    if (existingJob) {
+      sendExistingRestyleJob(res, existingJob);
+      if (existingJob.status === "queued") startRestyleJob(existingJob.id, req.log);
       return;
     }
 
@@ -164,68 +210,117 @@ router.post(
     req.log.info({ count: matchedItems.length }, "Including catalog products in restyle prompt");
 
     try {
-      // Long TTL: the sequential product-insertion chain can run for several
-      // minutes and Replicate fetches this URL on every pass.
-      const sourceUrl = await objectStorageService.getSignedDownloadUrl(storageKey, 3600);
-
-      req.log.info({ styleId, storageKey }, "Starting GPT Image 2 interior-design restyle");
-
-      const { buffer: imageBuffer, graded } = await callInteriorDesign(sourceUrl, prompt, req.log, {
-        products: matchedItems,
-        styleId,
-        roomType,
-      });
-      const contentType = "image/jpeg";
-
-      const outputStorageKey = await objectStorageService.uploadBuffer(imageBuffer, contentType);
-      const signedOutputUrl = await objectStorageService.getSignedDownloadUrl(outputStorageKey);
-
-      // Record which catalog products furnished this image so Shop This Look
-      // can link to the actual items. Best effort — a failed insert only
-      // degrades the shop list, not the redesign itself.
-      try {
-        // On the photo-guided path only the photo-bearing products were
-        // inserted; record exactly those so Shop This Look never lists a
-        // product that is not in the image.
-        const inserted = selectInsertionProducts(matchedItems);
-        await recordGeneratedImageProducts(outputStorageKey, inserted.length > 0 ? inserted : matchedItems);
-      } catch (err) {
-        req.log.warn({ err, outputStorageKey }, "Could not record generated-image products");
-      }
-
-      // Human-review gate: every new AI render starts pending and cannot be
-      // shopped or shared until an admin approves it. Guest web renders have
-      // no variant row, so review state is keyed on the storage key itself.
-      // Fail closed: if the review row can't be written, the render is not
-      // returned at all rather than escaping the gate.
-      // gradingStatus records whether the structural QC grader ran. 'ungraded'
-      // renders are flagged for the human reviewer so they know automated QC
-      // was skipped and must examine the render more carefully.
-      await db
-        .insert(renderReviewsTable)
+      // Persist the final prompt and catalog snapshot before any provider
+      // work begins. The response is deliberately quick so a proxy/browser
+      // timeout cannot make the client retry and pay for a second redesign.
+      const accessToken = randomBytes(32).toString("base64url");
+      const [job] = await db
+        .insert(restyleJobsTable)
         .values({
-          storageKey: outputStorageKey,
-          reviewStatus: "pending",
-          gradingStatus: graded ? "graded" : "ungraded",
+          requestKey: requestId,
+          accessToken,
+          status: "queued",
+          progress: "Preparing your redesign",
+          sourceStorageKey: storageKey,
+          prompt,
+          products: matchedItems,
+          ...(styleId ? { styleId } : {}),
+          roomType,
+        })
+        .onConflictDoNothing({ target: restyleJobsTable.requestKey })
+        .returning({
+          id: restyleJobsTable.id,
+          accessToken: restyleJobsTable.accessToken,
+          status: restyleJobsTable.status,
+          progress: restyleJobsTable.progress,
         });
 
-      req.log.info({ outputStorageKey, styleId }, "GPT Image 2 restyle complete (pending review)");
-      // No shopToken until approval — the client uses statusToken to poll
-      // review status and receives the shopToken once approved.
-      res.json({
-        outputUrl: signedOutputUrl,
-        outputStorageKey,
-        ...(styleId ? { styleId } : {}),
-        reviewStatus: "pending",
-        statusToken: statusTokenFor(outputStorageKey),
-      });
-    } catch (err) {
-      req.log.error({ err }, "Error during GPT Image 2 restyle");
-      if (err instanceof ProviderError) {
-        res.status(502).json({ error: err.userMessage });
+      if (!job) {
+        const [racingJob] = await db
+          .select({
+            id: restyleJobsTable.id,
+            accessToken: restyleJobsTable.accessToken,
+            status: restyleJobsTable.status,
+            progress: restyleJobsTable.progress,
+          })
+          .from(restyleJobsTable)
+          .where(eq(restyleJobsTable.requestKey, requestId))
+          .limit(1);
+        if (!racingJob) throw new Error("Restyle job was not created");
+        sendExistingRestyleJob(res, racingJob);
+        if (racingJob.status === "queued") startRestyleJob(racingJob.id, req.log);
         return;
       }
-      res.status(500).json({ error: "Restyle failed — please try again." });
+      req.log.info({ jobId: job.id, styleId, storageKey }, "Queued durable room redesign");
+      sendExistingRestyleJob(res, job);
+      startRestyleJob(job.id, req.log);
+    } catch (err) {
+      req.log.error({ err }, "Could not queue GPT Image 2 restyle");
+      res.status(500).json({ error: "Couldn't start the redesign. Please try again." });
+    }
+  },
+);
+
+/**
+ * POST /image-gen/restyle-status
+ * Check a durable web redesign. The job capability is persisted by the studio
+ * so a reload or brief connection loss simply resumes polling this same job.
+ */
+router.post(
+  "/image-gen/restyle-status",
+  async (req: Request, res: Response) => {
+    const { jobId, jobToken } = req.body as { jobId?: string; jobToken?: string };
+    if (!jobId || typeof jobId !== "string" || !isUuid(jobId) || !jobToken || typeof jobToken !== "string") {
+      res.status(400).json({ error: "jobId must be a UUID and jobToken is required" });
+      return;
+    }
+
+    try {
+      const [job] = await db
+        .select()
+        .from(restyleJobsTable)
+        .where(eq(restyleJobsTable.id, jobId))
+        .limit(1);
+      if (!job || !tokensMatch(job.accessToken, jobToken)) {
+        res.status(404).json({ error: "Restyle job not found" });
+        return;
+      }
+
+      if (job.status === "queued") startRestyleJob(job.id, req.log);
+
+      if (job.status === "completed" && job.outputStorageKey) {
+        let outputUrl: string;
+        try {
+          outputUrl = await objectStorageService.getSignedDownloadUrl(job.outputStorageKey);
+        } catch (err) {
+          req.log.error({ err, jobId }, "Could not create completed restyle URL");
+          res.status(500).json({ error: "Could not load the completed redesign. Please try again." });
+          return;
+        }
+        res.json({
+          jobId: job.id,
+          status: "completed",
+          progress: job.progress,
+          result: {
+            outputUrl,
+            outputStorageKey: job.outputStorageKey,
+            ...(job.styleId ? { styleId: job.styleId } : {}),
+            reviewStatus: "pending",
+            statusToken: statusTokenFor(job.outputStorageKey),
+          },
+        });
+        return;
+      }
+
+      res.json({
+        jobId: job.id,
+        status: job.status,
+        progress: job.progress,
+        ...(job.status === "failed" && job.errorMessage ? { error: job.errorMessage } : {}),
+      });
+    } catch (err) {
+      req.log.error({ err, jobId }, "Error checking durable restyle status");
+      res.status(500).json({ error: "Could not check the redesign status. Please try again." });
     }
   },
 );

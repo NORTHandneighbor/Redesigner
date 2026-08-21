@@ -1,0 +1,198 @@
+import { and, eq } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import {
+  db,
+  renderReviewsTable,
+  restyleJobsTable,
+  type RestyleJob,
+} from "@workspace/db";
+import {
+  callInteriorDesign,
+  selectInsertionProducts,
+  type CatalogPromptItem,
+  type PipelineLogger,
+  ProviderError,
+} from "./interiorRestyle.js";
+import { ObjectStorageService } from "./objectStorage.js";
+import { recordGeneratedImageProducts } from "./generatedImageProducts.js";
+
+const objectStorageService = new ObjectStorageService();
+const activeJobIds = new Set<string>();
+
+function asCatalogItems(value: unknown): CatalogPromptItem[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is CatalogPromptItem =>
+    Boolean(item) && typeof item === "object" &&
+    typeof (item as CatalogPromptItem).name === "string" &&
+    typeof (item as CatalogPromptItem).category === "string",
+  );
+}
+
+async function setProgress(id: string, progress: string): Promise<void> {
+  await db
+    .update(restyleJobsTable)
+    .set({ progress, updatedAt: new Date() })
+    .where(eq(restyleJobsTable.id, id));
+}
+
+async function ensurePendingReview(
+  outputStorageKey: string,
+  gradingStatus: string | null,
+): Promise<void> {
+  await db
+    .insert(renderReviewsTable)
+    .values({
+      storageKey: outputStorageKey,
+      reviewStatus: "pending",
+      gradingStatus: gradingStatus ?? "ungraded",
+    })
+    .onConflictDoNothing({ target: renderReviewsTable.storageKey });
+}
+
+/**
+ * Start the runner without holding the HTTP request open. A process-local
+ * guard complements the database claim so a polling request cannot launch
+ * the same paid generation twice.
+ */
+export function startRestyleJob(jobId: string, log: PipelineLogger): void {
+  if (activeJobIds.has(jobId)) return;
+  activeJobIds.add(jobId);
+  void runRestyleJob(jobId, log).finally(() => activeJobIds.delete(jobId));
+}
+
+async function claimQueuedJob(jobId: string): Promise<RestyleJob | undefined> {
+  const [job] = await db
+    .update(restyleJobsTable)
+    .set({ status: "running", progress: "Preparing your redesign", updatedAt: new Date() })
+    .where(and(eq(restyleJobsTable.id, jobId), eq(restyleJobsTable.status, "queued")))
+    .returning();
+  return job;
+}
+
+async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> {
+  let job: RestyleJob | undefined;
+  try {
+    job = await claimQueuedJob(jobId);
+    if (!job) return;
+
+    const sourceUrl = await objectStorageService.getSignedDownloadUrl(job.sourceStorageKey, 3600);
+    const products = asCatalogItems(job.products);
+    log.info({ jobId, productCount: products.length }, "Starting durable room redesign");
+
+    const { buffer, graded } = await callInteriorDesign(sourceUrl, job.prompt, log, {
+      products,
+      styleId: job.styleId ?? undefined,
+      roomType: job.roomType,
+      onProgress: (progress) => setProgress(jobId, progress),
+    });
+
+    await setProgress(jobId, "Saving your redesign");
+    // Reserve the output key before upload. If the process stops after the
+    // object write, startup recovery can find this checkpoint, verify the
+    // object, and complete the review gate without repeating a paid edit.
+    const outputObjectId = randomUUID();
+    const outputStorageKey = `/objects/uploads/${outputObjectId}`;
+    const gradingStatus = graded ? "graded" : "ungraded";
+    await db
+      .update(restyleJobsTable)
+      .set({
+        progress: "Saving your redesign",
+        outputStorageKey,
+        gradingStatus,
+        updatedAt: new Date(),
+      })
+      .where(eq(restyleJobsTable.id, jobId));
+    await objectStorageService.uploadBuffer(buffer, "image/jpeg", outputObjectId);
+
+    try {
+      const inserted = selectInsertionProducts(products);
+      await recordGeneratedImageProducts(outputStorageKey, inserted.length > 0 ? inserted : products);
+    } catch (err) {
+      log.info({ err, outputStorageKey }, "Could not record generated-image products");
+    }
+
+    // Do not report a completed job until the existing human-review gate is
+    // persisted. This keeps async web renders on exactly the same safe path
+    // as the former synchronous endpoint.
+    await setProgress(jobId, "Finalizing review");
+    await ensurePendingReview(outputStorageKey, gradingStatus);
+
+    await db
+      .update(restyleJobsTable)
+      .set({
+        status: "completed",
+        progress: "Redesign complete",
+        outputStorageKey,
+        gradingStatus,
+        updatedAt: new Date(),
+      })
+      .where(eq(restyleJobsTable.id, jobId));
+    log.info({ jobId, outputStorageKey }, "Durable room redesign complete (pending review)");
+  } catch (err) {
+    const errorMessage = err instanceof ProviderError
+      ? err.userMessage
+      : "Restyle failed — please try again.";
+    log.info({ err, jobId }, "Durable room redesign failed");
+    try {
+      await db
+        .update(restyleJobsTable)
+        .set({
+          status: "failed",
+          progress: "Couldn’t complete redesign",
+          errorMessage,
+          updatedAt: new Date(),
+        })
+        .where(eq(restyleJobsTable.id, jobId));
+    } catch (updateError) {
+      log.info({ err: updateError, jobId }, "Could not record durable redesign failure");
+    }
+  }
+}
+
+/** Resume rows that were accepted just before a server restart. */
+export async function resumeRestyleJobs(log: PipelineLogger): Promise<void> {
+  try {
+    // An in-process GPT chain cannot safely be resumed at its exact paid
+    // provider step. Reconcile completed checkpoints; otherwise fail clearly
+    // so the browser never polls "running" forever or triggers a duplicate.
+    const runningJobs = await db
+      .select()
+      .from(restyleJobsTable)
+      .where(eq(restyleJobsTable.status, "running"));
+    for (const job of runningJobs) {
+      let completed = false;
+      if (job.outputStorageKey) {
+        try {
+          // A storage object is the durable checkpoint. The review insert is
+          // idempotent, so recovery safely repairs a crash between upload and
+          // review-row creation without ever starting the provider again.
+          await objectStorageService.getObjectEntityFile(job.outputStorageKey);
+          await ensurePendingReview(job.outputStorageKey, job.gradingStatus);
+          completed = true;
+        } catch (err) {
+          log.info({ err, jobId: job.id, outputStorageKey: job.outputStorageKey },
+            "Could not recover durable redesign output checkpoint");
+        }
+      }
+      await db
+        .update(restyleJobsTable)
+        .set(completed
+          ? { status: "completed", progress: "Redesign complete", updatedAt: new Date() }
+          : {
+              status: "failed",
+              progress: "Couldn’t complete redesign",
+              errorMessage: "The redesign was interrupted while the server restarted. Please try again.",
+              updatedAt: new Date(),
+            })
+        .where(eq(restyleJobsTable.id, job.id));
+    }
+
+    const jobs = await db
+      .select({ id: restyleJobsTable.id })
+      .from(restyleJobsTable)
+      .where(eq(restyleJobsTable.status, "queued"));
+    for (const job of jobs) startRestyleJob(job.id, log);
+  } catch (err) {
+    log.info({ err }, "Could not resume queued room redesigns");
+  }
+}

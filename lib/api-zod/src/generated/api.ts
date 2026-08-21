@@ -222,7 +222,7 @@ export const GetStorageObjectResponse = zod.unknown()
 
 
 /**
- * Takes a previously uploaded room photo and room type, applies the current Room_Rules.md guidance with catalog-only furnishings, and returns a signed output URL. Legacy clients may still supply a recognized style ID.
+ * Queues a durable room redesign using the current Room_Rules.md guidance and catalog-only furnishings. Persist the returned job capability and poll restyle status; do not retry this request after a connection interruption.
  * @summary Redesign a room photo using the North + Neighbor rules
  */
 export const RestyleRoomBody = zod.object({
@@ -235,16 +235,40 @@ export const RestyleRoomBody = zod.object({
   "ceilingHeightFt": zod.number().optional().describe('Ceiling height in feet')
 }).optional().describe('Optional room measurements used to keep generated furniture realistically scaled'),
   "sourceToken": zod.string().describe('Expiry-enforced generation token (generateToken) issued by the upload endpoint for this exact storageKey; required to authorize paid restyling'),
-  "moodId": zod.enum(['light-timeless', 'warm-collected', 'moody-cozy']).optional().describe('Optional lighting\/atmosphere mood. Affects brightness and contrast only, never the style. Defaults to warm-collected (historical behavior).')
+  "moodId": zod.enum(['light-timeless', 'warm-collected', 'moody-cozy']).optional().describe('Optional lighting\/atmosphere mood. Affects brightness and contrast only, never the style. Defaults to warm-collected (historical behavior).'),
+  "requestId": zod.string().uuid().describe('Client-generated idempotency key. Persist before the first request and reuse after any interrupted connection so the same durable job is returned.')
 })
 
 export const RestyleRoomResponse = zod.object({
+  "jobId": zod.string().uuid().describe('Durable identifier for this redesign'),
+  "jobToken": zod.string().describe('Capability required to check this job after reload or reconnect'),
+  "status": zod.enum(['queued', 'running', 'completed', 'failed']),
+  "progress": zod.string().describe('Human-readable generation progress')
+})
+
+
+/**
+ * Authorized by the jobToken issued when a redesign was queued. Completed jobs return the same pending-review render data formerly returned by the redesign request.
+ * @summary Check a durable room redesign
+ */
+export const GetRestyleJobStatusBody = zod.object({
+  "jobId": zod.string().uuid(),
+  "jobToken": zod.string()
+})
+
+export const GetRestyleJobStatusResponse = zod.object({
+  "jobId": zod.string().uuid(),
+  "status": zod.enum(['queued', 'running', 'completed', 'failed']),
+  "progress": zod.string(),
+  "result": zod.object({
   "outputUrl": zod.string().describe('Signed URL for the restyled image'),
   "outputStorageKey": zod.string().describe('Storage key of the generated image'),
   "styleId": zod.string().optional().describe('Legacy style that was applied. Omitted for rules-led redesigns.'),
   "shopToken": zod.string().optional().describe('Token authorizing shop-the-look analysis of this generated image. Only present once the render is approved — new renders are pending human review and get a statusToken instead.'),
   "reviewStatus": zod.enum(['pending', 'approved', 'rejected']).optional().describe('Human-review status of the render. New renders start pending and cannot be shopped or shared until approved.'),
   "statusToken": zod.string().optional().describe('Capability for polling \/image-gen\/render-status; when the render is approved, that endpoint returns the shopToken.')
+}).optional(),
+  "error": zod.string().optional().describe('User-safe failure message, present only for failed jobs')
 })
 
 

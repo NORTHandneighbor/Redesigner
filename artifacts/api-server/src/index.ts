@@ -2,6 +2,7 @@ import app from "./app";
 import { logger } from "./lib/logger";
 import { startGuestObjectCleanup } from "./lib/guestCleanup";
 import { probeGraderHealth } from "./lib/interiorRestyle";
+import { resumeRestyleJobs } from "./lib/restyleJobs";
 
 const rawPort = process.env["PORT"];
 
@@ -27,6 +28,7 @@ app.listen(port, (err) => {
 
   logger.info({ port }, "Server listening");
   startGuestObjectCleanup();
+  void resumeRestyleJobs(pipelineLog);
 
   // Non-blocking grader health check — logs a warning if the structural
   // fidelity grader model is unreachable so silent skip is visible before

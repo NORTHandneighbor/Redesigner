@@ -385,7 +385,7 @@ paths:
       operationId: restyleRoom
       tags: [imageGen]
       summary: Redesign a room photo using the North + Neighbor rules
-      description: Takes a previously uploaded room photo and room type, applies the current Room_Rules.md guidance with catalog-only furnishings, and returns a signed output URL. Legacy clients may still supply a recognized style ID.
+      description: Queues a durable room redesign using the current Room_Rules.md guidance and catalog-only furnishings. Persist the returned job capability and poll restyle status; do not retry this request after a connection interruption.
       requestBody:
         required: true
         content:
@@ -393,12 +393,12 @@ paths:
             schema:
               $ref: "#/components/schemas/ImageRestyleInput"
       responses:
-        "200":
-          description: Restyled image
+        "202":
+          description: Durable redesign job accepted
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ImageRestyleResult"
+                $ref: "#/components/schemas/ImageRestyleJob"
         "400":
           description: Validation error
           content:
@@ -406,7 +406,39 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
-          description: Generation failed
+          description: Could not start generation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /image-gen/restyle-status:
+    post:
+      operationId: getRestyleJobStatus
+      tags: [imageGen]
+      summary: Check a durable room redesign
+      description: Authorized by the jobToken issued when a redesign was queued. Completed jobs return the same pending-review render data formerly returned by the redesign request.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RestyleJobStatusInput"
+      responses:
+        "200":
+          description: Current durable redesign status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestyleJobStatusResult"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Job not found or capability is invalid
           content:
             application/json:
               schema:
@@ -1365,10 +1397,70 @@ components:
           type: string
           enum: [light-timeless, warm-collected, moody-cozy]
           description: Optional lighting/atmosphere mood. Affects brightness and contrast only, never the style. Defaults to warm-collected (historical behavior).
+        requestId:
+          type: string
+          format: uuid
+          description: Client-generated idempotency key. Persist before the first request and reuse after any interrupted connection so the same durable job is returned.
       required:
         - storageKey
         - roomType
         - sourceToken
+        - requestId
+
+    ImageRestyleJob:
+      type: object
+      properties:
+        jobId:
+          type: string
+          format: uuid
+          description: Durable identifier for this redesign
+        jobToken:
+          type: string
+          description: Capability required to check this job after reload or reconnect
+        status:
+          type: string
+          enum: [queued, running, completed, failed]
+        progress:
+          type: string
+          description: Human-readable generation progress
+      required:
+        - jobId
+        - jobToken
+        - status
+        - progress
+
+    RestyleJobStatusInput:
+      type: object
+      properties:
+        jobId:
+          type: string
+          format: uuid
+        jobToken:
+          type: string
+      required:
+        - jobId
+        - jobToken
+
+    RestyleJobStatusResult:
+      type: object
+      properties:
+        jobId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [queued, running, completed, failed]
+        progress:
+          type: string
+        result:
+          $ref: "#/components/schemas/ImageRestyleResult"
+        error:
+          type: string
+          description: User-safe failure message, present only for failed jobs
+      required:
+        - jobId
+        - status
+        - progress
 
     ShopTheLookInput:
       type: object

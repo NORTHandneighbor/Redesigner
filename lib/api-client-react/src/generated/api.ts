@@ -34,7 +34,7 @@ import type {
   ImageProcessInput,
   ImageProcessResult,
   ImageRestyleInput,
-  ImageRestyleResult,
+  ImageRestyleJob,
   LogInRequest,
   PasswordResetRequest,
   PasswordResetRequestResponse,
@@ -43,6 +43,8 @@ import type {
   RenderStatusInput,
   RenderStatusResult,
   ResetPasswordRequest,
+  RestyleJobStatusInput,
+  RestyleJobStatusResult,
   ReviewGuestRenderRequest,
   ReviewHomeImageVariantRequest,
   SetProfilePhotoRequest,
@@ -1056,12 +1058,12 @@ export const getRestyleRoomUrl = () => {
 }
 
 /**
- * Takes a previously uploaded room photo and room type, applies the current Room_Rules.md guidance with catalog-only furnishings, and returns a signed output URL. Legacy clients may still supply a recognized style ID.
+ * Queues a durable room redesign using the current Room_Rules.md guidance and catalog-only furnishings. Persist the returned job capability and poll restyle status; do not retry this request after a connection interruption.
  * @summary Redesign a room photo using the North + Neighbor rules
  */
-export const restyleRoom = async (imageRestyleInput: ImageRestyleInput, options?: RequestInit): Promise<ImageRestyleResult> => {
+export const restyleRoom = async (imageRestyleInput: ImageRestyleInput, options?: RequestInit): Promise<ImageRestyleJob> => {
 
-  return customFetch<ImageRestyleResult>(getRestyleRoomUrl(),
+  return customFetch<ImageRestyleJob>(getRestyleRoomUrl(),
   {
     ...options,
     method: 'POST',
@@ -1116,6 +1118,77 @@ export const useRestyleRoom = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getRestyleRoomMutationOptions(options));
+    }
+
+export const getGetRestyleJobStatusUrl = () => {
+
+
+
+
+  return `/api/image-gen/restyle-status`
+}
+
+/**
+ * Authorized by the jobToken issued when a redesign was queued. Completed jobs return the same pending-review render data formerly returned by the redesign request.
+ * @summary Check a durable room redesign
+ */
+export const getRestyleJobStatus = async (restyleJobStatusInput: RestyleJobStatusInput, options?: RequestInit): Promise<RestyleJobStatusResult> => {
+
+  return customFetch<RestyleJobStatusResult>(getGetRestyleJobStatusUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(restyleJobStatusInput)
+  }
+);}
+
+
+
+
+export const getGetRestyleJobStatusMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getRestyleJobStatus>>, TError,{data: BodyType<RestyleJobStatusInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof getRestyleJobStatus>>, TError,{data: BodyType<RestyleJobStatusInput>}, TContext> => {
+
+const mutationKey = ['getRestyleJobStatus'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof getRestyleJobStatus>>, {data: BodyType<RestyleJobStatusInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  getRestyleJobStatus(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GetRestyleJobStatusMutationResult = NonNullable<Awaited<ReturnType<typeof getRestyleJobStatus>>>
+    export type GetRestyleJobStatusMutationBody = BodyType<RestyleJobStatusInput>
+    export type GetRestyleJobStatusMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Check a durable room redesign
+ */
+export const useGetRestyleJobStatus = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getRestyleJobStatus>>, TError,{data: BodyType<RestyleJobStatusInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof getRestyleJobStatus>>,
+        TError,
+        {data: BodyType<RestyleJobStatusInput>},
+        TContext
+      > => {
+      return useMutation(getGetRestyleJobStatusMutationOptions(options));
     }
 
 export const getGetRenderStatusUrl = () => {

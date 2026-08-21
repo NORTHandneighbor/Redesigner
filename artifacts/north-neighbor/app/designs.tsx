@@ -15,12 +15,13 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
 import { useAppContext, Design, ImageVariant } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
 import { buildStorageUrl } from '@/hooks/useStorageUrl';
-import { requestUploadUrl, createHomeImage, restyleHomeImage, restyleRoom } from '@workspace/api-client-react';
+import { requestUploadUrl, createHomeImage, getRestyleJobStatus, restyleHomeImage, restyleRoom } from '@workspace/api-client-react';
 import type { ImageRestyleInputRoomType } from '@workspace/api-client-react';
 import { DesignCard } from '@/components/DesignCard';
 import { VariantStrip } from '@/components/VariantStrip';
@@ -50,6 +51,32 @@ const GENERATED_DESIGN: Design = {
   imageKey: 'concept1',
   isFavorite: false,
 };
+
+const GUEST_RESTYLE_JOB_STORAGE_PREFIX = '@north_neighbor/guest-restyle-job:';
+
+type PersistedGuestRestyleJob = {
+  requestId: string;
+  jobId?: string;
+  jobToken?: string;
+  outputUrl?: string;
+};
+
+function createRequestId(): string {
+  const bytes = new Uint8Array(16);
+  if (globalThis.crypto?.getRandomValues) {
+    globalThis.crypto.getRandomValues(bytes);
+  } else {
+    for (let index = 0; index < bytes.length; index += 1) {
+      bytes[index] = Math.floor(Math.random() * 256);
+    }
+  }
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+const pause = (milliseconds: number) => new Promise<void>(resolve => setTimeout(resolve, milliseconds));
 
 export default function DesignsScreen() {
   const colors = useColors();
@@ -191,21 +218,70 @@ export default function DesignsScreen() {
     if (!meta) return false;
     setGuestGenError(null);
     if (isCancelled()) return false;
+    const storageKey = `${GUEST_RESTYLE_JOB_STORAGE_PREFIX}${encodeURIComponent(`${meta.roomStorageKey}:${design.id}`)}`;
     try {
-      const result = await restyleRoom({
-        storageKey: meta.roomStorageKey,
-        roomType: meta.roomType,
-        sourceToken: meta.sourceToken,
-      });
-      if (!isCancelled()) {
-        setGuestResults(prev => ({ ...prev, [design.id]: { outputUrl: result.outputUrl } }));
+      const existing = await AsyncStorage.getItem(storageKey);
+      let job: PersistedGuestRestyleJob = existing
+        ? JSON.parse(existing) as PersistedGuestRestyleJob
+        : { requestId: createRequestId() };
+
+      // Persist before the first POST. If mobile networking loses the 202, a
+      // retry uses this same key and the API returns the already queued job.
+      if (!existing) await AsyncStorage.setItem(storageKey, JSON.stringify(job));
+
+      if (!job.jobId || !job.jobToken) {
+        const queued = await restyleRoom({
+          storageKey: meta.roomStorageKey,
+          roomType: meta.roomType,
+          sourceToken: meta.sourceToken,
+          requestId: job.requestId,
+        });
+        job = { ...job, jobId: queued.jobId, jobToken: queued.jobToken };
+        // Store the capability before polling so a remounted screen resumes
+        // status checks rather than submitting another paid transformation.
+        await AsyncStorage.setItem(storageKey, JSON.stringify(job));
       }
-      return true;
+      const { jobId, jobToken } = job;
+      if (!jobId || !jobToken) {
+        throw new Error('Redesign job did not return a polling capability.');
+      }
+
+      // Do not trust outputUrl persisted across app sessions: it is a
+      // short-lived signed URL. Even a previously completed job is polled to
+      // obtain a fresh URL from the durable server-side result.
+      while (!isCancelled()) {
+        const status = await getRestyleJobStatus({ jobId, jobToken });
+        // Navigation must not consume a terminal response that arrives after
+        // unmount. Leave the capability in storage so the next screen can
+        // poll this exact job rather than submit another one.
+        if (isCancelled()) return false;
+        if (status.status === 'completed' && status.result) {
+          const outputUrl = status.result.outputUrl;
+          job = { ...job, outputUrl };
+          // Persist completion before state. The screen can be closed at any
+          // point after this response and still recover the finished design.
+          await AsyncStorage.setItem(storageKey, JSON.stringify(job));
+          if (isCancelled()) return false;
+          setGuestResults(prev => ({ ...prev, [design.id]: { outputUrl } }));
+          return true;
+        }
+        if (status.status === 'failed') {
+          await AsyncStorage.removeItem(storageKey);
+          throw Object.assign(new Error(status.error ?? 'AI styling failed. Tap Retry to try again.'), { jobFailed: true });
+        }
+        await pause(2500);
+      }
+
+      // Component navigation cancels polling, not the durable server job.
+      return false;
     } catch (err) {
       console.error('[NN] Guest restyle failed:', err);
       if (isCancelled()) return false;
       const status = (err as { status?: number })?.status;
       const serverMessage = (err as { data?: { error?: string } })?.data?.error;
+      if ((err as { jobFailed?: boolean })?.jobFailed) {
+        await AsyncStorage.removeItem(storageKey);
+      }
       setGuestGenError(
         status === 429
           ? serverMessage ??
