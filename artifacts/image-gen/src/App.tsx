@@ -2,9 +2,10 @@ import React, { useState, useRef } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster, toast } from 'sonner';
 import { Upload, Loader2, Download, Image as ImageIcon, Check, ShoppingBag, ArrowLeft, ExternalLink, X } from 'lucide-react';
-import { useRestyleRoom, useShopTheLook } from '@workspace/api-client-react';
+import { useRestyleRoom, useShopTheLook, type ImageRestyleInput } from '@workspace/api-client-react';
 import { cn, Button } from './components/ui';
 import { CatalogPage } from './CatalogPage';
+import { getRestyleErrorState } from './restyleError';
 
 const queryClient = new QueryClient();
 
@@ -14,6 +15,13 @@ type RoomTypeId = 'living-room' | 'kitchen' | 'dining-room' | 'bedroom' | 'bathr
 type SourceImage = { storageKey: string; previewUrl: string; token: string; generateToken: string };
 type RoomDimensionsForm = { widthFt: string; lengthFt: string; ceilingHeightFt: string };
 type RoomDimensions = { widthFt: number; lengthFt: number; ceilingHeightFt: number };
+type FailedRestyle = {
+  input: ImageRestyleInput;
+  sourceImage: SourceImage;
+  message: string;
+  isRateLimited: boolean;
+};
+type GenerationCooldown = { availableAt: number; message: string };
 type ReviewStatus = 'pending' | 'approved' | 'rejected';
 type RestyleResult = {
   outputUrl: string;
@@ -69,6 +77,13 @@ const ROOM_DIMENSION_FIELDS: {
   { key: 'lengthFt', label: 'Length', min: 1, max: 200 },
   { key: 'ceilingHeightFt', label: 'Ceiling height', min: 4, max: 50 },
 ];
+
+function formatRetryWait(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = seconds % 60;
+  if (minutes === 0) return `${remainingSeconds}s`;
+  return remainingSeconds === 0 ? `${minutes}m` : `${minutes}m ${remainingSeconds}s`;
+}
 
 /**
  * Dimensions stay completely optional, but once a user supplies one value we
@@ -331,6 +346,9 @@ function MainStudio() {
   const [selectedRoomType, setSelectedRoomType] = useState<RoomTypeId | null>(null);
   const [roomDimensions, setRoomDimensions] = useState<RoomDimensionsForm>(EMPTY_ROOM_DIMENSIONS);
   const [roomDimensionsError, setRoomDimensionsError] = useState<string | null>(null);
+  const [failedRestyle, setFailedRestyle] = useState<FailedRestyle | null>(null);
+  const [generationCooldown, setGenerationCooldown] = useState<GenerationCooldown | null>(null);
+  const [retryClockMs, setRetryClockMs] = useState(() => Date.now());
   const [isUploading, setIsUploading] = useState(false);
   const [isDragActive, setIsDragActive] = useState(false);
 
@@ -527,6 +545,7 @@ function MainStudio() {
       setSourceImage(result);
       setRoomDimensions(EMPTY_ROOM_DIMENSIONS);
       setRoomDimensionsError(null);
+      setFailedRestyle(null);
       setCurrentEntryId(null);
     } catch (err) {
       toast.error('Failed to upload image');
@@ -560,8 +579,52 @@ function MainStudio() {
     handleFileUpload(file);
   };
 
+  const runRestyle = (input: ImageRestyleInput, source: SourceImage) => {
+    if (
+      restyleMutation.isPending ||
+      (generationCooldown !== null && generationCooldown.availableAt > Date.now())
+    ) return;
+    setFailedRestyle(null);
+    restyleMutation.mutate(
+      { data: input },
+      {
+        onSuccess: (res) => {
+          const entry: HistoryEntry = {
+            id: crypto.randomUUID(),
+            sourceStorageKey: source.storageKey,
+            sourceToken: source.token,
+            sourcePreviewUrl: source.previewUrl,
+            result: res as RestyleResult,
+            styleLabel: 'North + Neighbor Design'
+          };
+          setHistory(prev => [entry, ...prev]);
+          setCurrentEntryId(entry.id);
+          setGenerationCooldown(null);
+          toast.success('Space transformed successfully');
+        },
+        onError: (error: unknown) => {
+          const errorState = getRestyleErrorState(error);
+          const failedAt = Date.now();
+          setRetryClockMs(failedAt);
+          if (errorState.retryAfterSec) {
+            setGenerationCooldown({
+              message: errorState.message,
+              availableAt: failedAt + errorState.retryAfterSec * 1000,
+            });
+          }
+          setFailedRestyle({
+            input,
+            sourceImage: source,
+            ...errorState,
+          });
+          toast.error(errorState.message);
+        }
+      }
+    );
+  };
+
   const handleGenerate = () => {
-    if (!sourceImage || !selectedRoomType) return;
+    if (!sourceImage || !selectedRoomType || restyleMutation.isPending) return;
     const parsedDimensions = parseRoomDimensionsForm(roomDimensions);
     if (parsedDimensions.error) {
       setRoomDimensionsError(parsedDimensions.error);
@@ -573,36 +636,22 @@ function MainStudio() {
       mainViewerRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
 
-    restyleMutation.mutate(
-      {
-        data: {
-          storageKey: sourceImage.storageKey,
-          roomType: selectedRoomType,
-          sourceToken: sourceImage.generateToken,
-          ...(parsedDimensions.dimensions ? { dimensions: parsedDimensions.dimensions } : {}),
-        }
-      },
-      {
-        onSuccess: (res) => {
-          const entry: HistoryEntry = {
-            id: crypto.randomUUID(),
-            sourceStorageKey: sourceImage.storageKey,
-            sourceToken: sourceImage.token,
-            sourcePreviewUrl: sourceImage.previewUrl,
-            result: res as RestyleResult,
-            styleLabel: 'North + Neighbor Design'
-          };
-          setHistory(prev => [entry, ...prev]);
-          setCurrentEntryId(entry.id);
-          toast.success('Space transformed successfully');
-        },
-        onError: (err: any) => {
-          // err is an ApiError; its parsed response body is in .data
-          const serverMessage: string | undefined = err?.data?.error;
-          toast.error(serverMessage || 'Transformation failed. Please try again.');
-        }
-      }
-    );
+    const input: ImageRestyleInput = {
+      storageKey: sourceImage.storageKey,
+      roomType: selectedRoomType,
+      sourceToken: sourceImage.generateToken,
+      ...(parsedDimensions.dimensions ? { dimensions: parsedDimensions.dimensions } : {}),
+    };
+    runRestyle(input, sourceImage);
+  };
+
+  const handleRetryRestyle = () => {
+    if (
+      !failedRestyle ||
+      restyleMutation.isPending ||
+      (generationCooldown !== null && generationCooldown.availableAt > Date.now())
+    ) return;
+    runRestyle(failedRestyle.input, failedRestyle.sourceImage);
   };
 
   const handleDeleteEntry = (id: string) => {
@@ -613,6 +662,24 @@ function MainStudio() {
   };
 
   const isGenerating = restyleMutation.isPending;
+  const retrySecondsRemaining = generationCooldown
+    ? Math.max(0, Math.ceil((generationCooldown.availableAt - retryClockMs) / 1000))
+    : 0;
+
+  React.useEffect(() => {
+    if (!generationCooldown) return;
+
+    const tick = () => {
+      const now = Date.now();
+      setRetryClockMs(now);
+      if (now >= generationCooldown.availableAt) {
+        setGenerationCooldown(null);
+      }
+    };
+    tick();
+    const intervalId = window.setInterval(tick, 1000);
+    return () => window.clearInterval(intervalId);
+  }, [generationCooldown?.availableAt]);
 
   const shopEntry = shopEntryId ? history.find(e => e.id === shopEntryId) : null;
   if (shopEntry) {
@@ -660,7 +727,7 @@ function MainStudio() {
               <div className="relative group rounded-xl overflow-hidden border border-border bg-muted/30 aspect-[4/3] flex items-center justify-center shadow-inner">
                 <img src={sourceImage.previewUrl} alt="Source" className="w-full h-full object-cover" />
                 <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                  <Button variant="secondary" className="shadow-lg uppercase tracking-widest text-[10px] font-bold h-9 px-6" onClick={() => { setSourceImage(null); setRoomDimensions(EMPTY_ROOM_DIMENSIONS); setRoomDimensionsError(null); setCurrentEntryId(null); }}>
+                  <Button variant="secondary" className="shadow-lg uppercase tracking-widest text-[10px] font-bold h-9 px-6" onClick={() => { setSourceImage(null); setRoomDimensions(EMPTY_ROOM_DIMENSIONS); setRoomDimensionsError(null); setFailedRestyle(null); setCurrentEntryId(null); }}>
                     Replace Photo
                   </Button>
                 </div>
@@ -730,6 +797,7 @@ function MainStudio() {
                         onChange={(event) => {
                           setRoomDimensions(current => ({ ...current, [key]: event.target.value }));
                           setRoomDimensionsError(null);
+                          setFailedRestyle(null);
                         }}
                         aria-describedby="room-dimensions-help"
                         aria-invalid={roomDimensionsError ? true : undefined}
@@ -762,7 +830,7 @@ function MainStudio() {
               {ROOM_TYPES.map(roomType => (
                 <button
                   key={roomType.id}
-                  onClick={() => setSelectedRoomType(roomType.id)}
+                  onClick={() => { setSelectedRoomType(roomType.id); setFailedRestyle(null); }}
                   className={cn(
                     "group relative flex flex-col text-left transition-all duration-300 ease-out outline-none overflow-hidden rounded-xl border bg-card p-4",
                     selectedRoomType === roomType.id
@@ -785,16 +853,23 @@ function MainStudio() {
 
         {/* Action Bottom Bar */}
         <div className="fixed lg:sticky bottom-0 inset-x-0 lg:inset-auto p-6 border-t border-border bg-card/90 backdrop-blur-md z-30">
+          {generationCooldown && retrySecondsRemaining > 0 && !failedRestyle && (
+            <p role="status" className="mb-3 text-center text-[10px] font-bold uppercase tracking-widest text-amber-700">
+              {generationCooldown.message} Retry available in {formatRetryWait(retrySecondsRemaining)}.
+            </p>
+          )}
           <Button
             className="w-full h-14 text-sm font-bold tracking-widest uppercase shadow-[0_8px_20px_-8px_rgba(var(--primary),0.6)] hover:shadow-[0_8px_24px_-4px_rgba(var(--primary),0.8)] transition-all"
             size="lg"
             onClick={handleGenerate}
-            disabled={!sourceImage || !selectedRoomType || isGenerating}
+            disabled={!sourceImage || !selectedRoomType || isGenerating || retrySecondsRemaining > 0}
           >
             {isGenerating ? (
               <span className="flex items-center gap-3">
                 <Loader2 className="w-4 h-4 animate-spin" /> Processing...
               </span>
+            ) : retrySecondsRemaining > 0 ? (
+              `Retry in ${formatRetryWait(retrySecondsRemaining)}`
             ) : (
               "Redesign My Room"
             )}
@@ -836,7 +911,34 @@ function MainStudio() {
                  </p>
                </div>
              </div>
-           ) : currentEntryId ? (() => {
+            ) : failedRestyle ? (
+              <div className="relative z-10 w-full max-w-lg rounded-2xl border border-amber-200 bg-card p-7 text-center shadow-2xl animate-in fade-in zoom-in-95 duration-300">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-amber-50 text-amber-700">
+                  <ImageIcon className="h-6 w-6" strokeWidth={1.5} />
+                </div>
+                <h3 className="mt-5 font-serif text-3xl text-foreground">Transformation Paused</h3>
+                <p role="alert" className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-muted-foreground">
+                  {failedRestyle.message}
+                </p>
+                {failedRestyle.isRateLimited && (
+                  <p className="mt-3 text-[10px] font-bold uppercase tracking-widest text-amber-700">
+                    {retrySecondsRemaining > 0
+                      ? `Your room details are saved. Retry available in ${formatRetryWait(retrySecondsRemaining)}.`
+                      : 'Your room details are saved and ready to retry.'}
+                  </p>
+                )}
+                <Button
+                  className="mt-6 h-11 min-w-48 uppercase tracking-widest text-[10px] font-bold"
+                  onClick={handleRetryRestyle}
+                  disabled={isGenerating || retrySecondsRemaining > 0}
+                >
+                  {isGenerating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                  {retrySecondsRemaining > 0
+                    ? `Retry in ${formatRetryWait(retrySecondsRemaining)}`
+                    : 'Retry Transformation'}
+                </Button>
+              </div>
+            ) : currentEntryId ? (() => {
              const entry = history.find(e => e.id === currentEntryId);
              if (!entry) return null;
              return (
