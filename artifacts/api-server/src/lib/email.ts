@@ -171,11 +171,14 @@ function getPasswordResetBaseUrl(): string {
   return parsed.origin;
 }
 
-const FROM_ADDRESS = process.env.SMTP_FROM ?? "North + Neighbor <noreply@northneighbor.app>";
+// Resend accepts only sender domains verified in its connected account.
+// Keep this separate from the former SMTP configuration so an old SMTP_FROM
+// value cannot silently override the verified Resend sender.
+const FROM_ADDRESS = process.env.RESEND_FROM ?? "North + Neighbor <noreply@northandneighbor.com>";
 
-// Optional reply-to address (e.g. support@northneighbor.app).
+// Optional reply-to address (e.g. support@northandneighbor.com).
 // When set, replies from users land somewhere monitored rather than a no-reply box.
-const REPLY_TO = process.env.SMTP_REPLY_TO ?? undefined;
+const REPLY_TO = process.env.RESEND_REPLY_TO ?? undefined;
 
 interface TransactionalEmail {
   to: string;

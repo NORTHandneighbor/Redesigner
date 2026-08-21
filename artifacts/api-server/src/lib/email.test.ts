@@ -45,7 +45,7 @@ describe("sendPasswordResetEmail", () => {
       expect.objectContaining({
         method: "POST",
         body: expect.objectContaining({
-          from: "North + Neighbor <noreply@northneighbor.app>",
+          from: "North + Neighbor <noreply@northandneighbor.com>",
           to: ["person@example.com"],
           text: expect.stringContaining(
             `https://accounts.example.com/api/auth/reset-password?token=${token}`,
