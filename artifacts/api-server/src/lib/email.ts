@@ -207,9 +207,23 @@ async function sendTransactionalEmail(message: TransactionalEmail): Promise<void
   });
 
   if (!response.ok) {
-    // Provider error bodies can contain request metadata. Keep logs useful
-    // without duplicating recipient or reset-link details from the request.
-    throw new Error(`Resend rejected email delivery (HTTP ${response.status})`);
+    // Preserve only Resend's concise provider message. This is useful for
+    // sender-domain configuration errors, without logging our request payload
+    // (which contains the recipient and a reset link).
+    let providerMessage = "";
+    try {
+      const body = await response.json() as { message?: unknown };
+      if (typeof body.message === "string") {
+        providerMessage = body.message.slice(0, 300);
+      }
+    } catch {
+      // An empty or non-JSON response should still surface its status.
+    }
+
+    throw new Error(
+      `Resend rejected email delivery (HTTP ${response.status})` +
+      (providerMessage ? `: ${providerMessage}` : ""),
+    );
   }
 }
 

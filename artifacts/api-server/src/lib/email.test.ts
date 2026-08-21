@@ -60,10 +60,12 @@ describe("sendPasswordResetEmail", () => {
 
   it("surfaces a Resend delivery failure instead of logging a fake message", async () => {
     process.env.APP_BASE_URL = "https://accounts.example.com/";
-    mockProxy.mockResolvedValue(new Response(null, { status: 403 }));
+    mockProxy.mockResolvedValue(
+      new Response(JSON.stringify({ message: "The sender domain is not verified." }), { status: 403 }),
+    );
 
     await expect(
       sendPasswordResetEmail({ toEmail: "person@example.com", token: "A".repeat(43) }),
-    ).rejects.toThrow("Resend rejected email delivery (HTTP 403)");
+    ).rejects.toThrow("Resend rejected email delivery (HTTP 403): The sender domain is not verified.");
   });
 });
