@@ -1,12 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mockSendMail = vi.hoisted(() => vi.fn());
+const mockProxy = vi.hoisted(() => vi.fn());
 
-vi.mock("nodemailer", () => ({
-  default: {
-    createTransport: vi.fn(() => ({
-      sendMail: mockSendMail,
-    })),
+vi.mock("@replit/connectors-sdk", () => ({
+  ReplitConnectors: class {
+    proxy = mockProxy;
   },
 }));
 
@@ -16,8 +14,8 @@ describe("sendPasswordResetEmail", () => {
   const originalEnv = { ...process.env };
 
   beforeEach(() => {
-    mockSendMail.mockReset();
-    mockSendMail.mockResolvedValue({ messageId: "test-message" });
+    mockProxy.mockReset();
+    mockProxy.mockResolvedValue(new Response(JSON.stringify({ id: "test-message" }), { status: 200 }));
     delete process.env.REPLIT_DEV_DOMAIN;
     process.env.NODE_ENV = "production";
   });
@@ -32,7 +30,7 @@ describe("sendPasswordResetEmail", () => {
     await expect(
       sendPasswordResetEmail({ toEmail: "person@example.com", token: "A".repeat(43) }),
     ).rejects.toThrow("require an HTTPS APP_BASE_URL");
-    expect(mockSendMail).not.toHaveBeenCalled();
+    expect(mockProxy).not.toHaveBeenCalled();
   });
 
   it("puts the one-time token only in an HTTPS reset URL", async () => {
@@ -41,16 +39,31 @@ describe("sendPasswordResetEmail", () => {
 
     await sendPasswordResetEmail({ toEmail: "person@example.com", token });
 
-    expect(mockSendMail).toHaveBeenCalledWith(
+    expect(mockProxy).toHaveBeenCalledWith(
+      "resend",
+      "/emails",
       expect.objectContaining({
-        to: "person@example.com",
-        text: expect.stringContaining(
-          `https://accounts.example.com/api/auth/reset-password?token=${token}`,
-        ),
-        html: expect.stringContaining(
-          `https://accounts.example.com/api/auth/reset-password?token=${token}`,
-        ),
+        method: "POST",
+        body: expect.objectContaining({
+          from: "North + Neighbor <noreply@northneighbor.app>",
+          to: ["person@example.com"],
+          text: expect.stringContaining(
+            `https://accounts.example.com/api/auth/reset-password?token=${token}`,
+          ),
+          html: expect.stringContaining(
+            `https://accounts.example.com/api/auth/reset-password?token=${token}`,
+          ),
+        }),
       }),
     );
+  });
+
+  it("surfaces a Resend delivery failure instead of logging a fake message", async () => {
+    process.env.APP_BASE_URL = "https://accounts.example.com/";
+    mockProxy.mockResolvedValue(new Response(null, { status: 403 }));
+
+    await expect(
+      sendPasswordResetEmail({ toEmail: "person@example.com", token: "A".repeat(43) }),
+    ).rejects.toThrow("Resend rejected email delivery (HTTP 403)");
   });
 });

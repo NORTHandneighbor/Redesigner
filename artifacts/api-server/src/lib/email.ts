@@ -1,6 +1,6 @@
-import nodemailer from "nodemailer";
 import jwt from "jsonwebtoken";
 import { createHash } from "crypto";
+import { ReplitConnectors } from "@replit/connectors-sdk";
 
 const SECRET = process.env.SESSION_SECRET!;
 const EMAIL_VERIFY_EXPIRY = "24h";
@@ -139,36 +139,6 @@ export async function sendEmailWithRetry(
   );
 }
 
-// ── Transporter ───────────────────────────────────────────────────────────────
-
-function createTransporter() {
-  const host = process.env.SMTP_HOST;
-  const port = Number(process.env.SMTP_PORT ?? 587);
-  const user = process.env.SMTP_USER;
-  const pass = process.env.SMTP_PASS;
-
-  if (host && user && pass) {
-    return nodemailer.createTransport({
-      host,
-      port,
-      secure: port === 465,
-      auth: { user, pass },
-    });
-  }
-
-  // Development fallback: log to console
-  return nodemailer.createTransport({ jsonTransport: true });
-}
-
-function isDevTransport(transporter: ReturnType<typeof createTransporter>): boolean {
-  // nodemailer wraps jsonTransport inside a base transport layer
-  const t = transporter as any;
-  return (
-    t.transporter?.name === "JSONTransport" ||
-    t.options?.jsonTransport === true
-  );
-}
-
 function getAppBaseUrl(): string {
   if (process.env.REPLIT_DEV_DOMAIN) {
     return `https://${process.env.REPLIT_DEV_DOMAIN}`;
@@ -206,6 +176,42 @@ const FROM_ADDRESS = process.env.SMTP_FROM ?? "North + Neighbor <noreply@northne
 // Optional reply-to address (e.g. support@northneighbor.app).
 // When set, replies from users land somewhere monitored rather than a no-reply box.
 const REPLY_TO = process.env.SMTP_REPLY_TO ?? undefined;
+
+interface TransactionalEmail {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+  headers: Record<string, string>;
+}
+
+/**
+ * Delivers mail through the Replit-managed Resend connection. Do not fall back
+ * to a JSON/dev transport: a successful reset request must result in an actual
+ * delivery attempt, and any provider failure should be retried and surfaced to
+ * operations by sendEmailWithRetry.
+ */
+async function sendTransactionalEmail(message: TransactionalEmail): Promise<void> {
+  const connectors = new ReplitConnectors();
+  const response = await connectors.proxy("resend", "/emails", {
+    method: "POST",
+    body: {
+      from: FROM_ADDRESS,
+      to: [message.to],
+      subject: message.subject,
+      text: message.text,
+      html: message.html,
+      headers: message.headers,
+      ...(REPLY_TO ? { reply_to: REPLY_TO } : {}),
+    },
+  });
+
+  if (!response.ok) {
+    // Provider error bodies can contain request metadata. Keep logs useful
+    // without duplicating recipient or reset-link details from the request.
+    throw new Error(`Resend rejected email delivery (HTTP ${response.status})`);
+  }
+}
 
 // ── Deliverability headers ────────────────────────────────────────────────────
 // These are attached to every outgoing message to reduce spam-scoring and
@@ -294,10 +300,8 @@ export async function sendEmailVerification(opts: {
   const token = signEmailVerifyToken(opts.userId, opts.newEmail);
   const confirmUrl = `${getAppBaseUrl()}/api/auth/confirm-email?token=${encodeURIComponent(token)}`;
 
-  const transporter = createTransporter();
   const subject = "Confirm your new email address — North + Neighbor";
-  const info = await transporter.sendMail({
-    from: FROM_ADDRESS,
+  await sendTransactionalEmail({
     to: opts.newEmail,
     subject,
     headers: makeDeliverabilityHeaders(opts.newEmail, subject),
@@ -336,21 +340,14 @@ export async function sendEmailVerification(opts: {
       </p>
     `),
   });
-
-  if (isDevTransport(transporter)) {
-    console.log("[email] Email verification link (dev):", confirmUrl);
-    console.log("[email] Mail JSON:", (info as any).message);
-  }
 }
 
 export async function sendEmailChangeNotification(opts: {
   oldEmail: string;
   newEmail: string;
 }): Promise<void> {
-  const transporter = createTransporter();
   const subject = "Your email address was changed — North + Neighbor";
-  const info = await transporter.sendMail({
-    from: FROM_ADDRESS,
+  await sendTransactionalEmail({
     to: opts.oldEmail,
     subject,
     headers: makeDeliverabilityHeaders(opts.oldEmail, subject),
@@ -378,11 +375,6 @@ export async function sendEmailChangeNotification(opts: {
       </p>
     `),
   });
-
-  if (isDevTransport(transporter)) {
-    console.log("[email] Change notification (dev):", JSON.stringify({ to: opts.oldEmail, newEmail: opts.newEmail }));
-    console.log("[email] Mail JSON:", (info as any).message);
-  }
 }
 
 export async function sendPasswordResetEmail(opts: {
@@ -390,10 +382,8 @@ export async function sendPasswordResetEmail(opts: {
   token: string;
 }): Promise<void> {
   const resetUrl = `${getPasswordResetBaseUrl()}/api/auth/reset-password?token=${encodeURIComponent(opts.token)}`;
-  const transporter = createTransporter();
   const subject = "Reset your password — North + Neighbor";
-  const info = await transporter.sendMail({
-    from: FROM_ADDRESS,
+  await sendTransactionalEmail({
     to: opts.toEmail,
     subject,
     headers: makeDeliverabilityHeaders(opts.toEmail, subject),
@@ -432,20 +422,12 @@ export async function sendPasswordResetEmail(opts: {
       </p>
     `),
   });
-
-  if (isDevTransport(transporter)) {
-    // Do not print the mail body or reset URL: both contain the raw credential.
-    console.log("[email] Password reset email generated (dev):", JSON.stringify({ to: opts.toEmail }));
-    void info;
-  }
 }
 
 export async function sendSignupConfirmation(opts: {
   toEmail: string;
   displayName: string;
 }): Promise<void> {
-  const transporter = createTransporter();
-
   // Escape display name to prevent HTML injection in the email body
   const safeName = opts.displayName
     .replace(/&/g, "&amp;")
@@ -454,8 +436,7 @@ export async function sendSignupConfirmation(opts: {
     .replace(/"/g, "&quot;");
 
   const subject = "Welcome to North + Neighbor!";
-  const info = await transporter.sendMail({
-    from: FROM_ADDRESS,
+  await sendTransactionalEmail({
     to: opts.toEmail,
     subject,
     headers: makeDeliverabilityHeaders(opts.toEmail, subject),
@@ -485,9 +466,4 @@ export async function sendSignupConfirmation(opts: {
       </p>
     `),
   });
-
-  if (isDevTransport(transporter)) {
-    console.log("[email] Welcome email (dev):", JSON.stringify({ to: opts.toEmail, displayName: opts.displayName }));
-    console.log("[email] Mail JSON:", (info as any).message);
-  }
 }
