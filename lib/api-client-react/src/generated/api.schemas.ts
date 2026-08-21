@@ -335,14 +335,11 @@ export interface CatalogItemInput {
   extraImageStorageKeys?: string[];
   /** Item category (sofa, rug, lamp, art, ...) */
   category: string;
-  /**
-     * Brand design directions this item belongs to (one or more)
-     * @minItems 1
-     */
-  designDirections: CatalogItemInputDesignDirectionsItem[];
+  /** Brand design directions this item belongs to. Omit for a new item to make it available in every direction. */
+  designDirections?: CatalogItemInputDesignDirectionsItem[];
   /** Room type ids this item suits; empty = any room */
   roomTypes?: string[];
-  /** App style ids this item aligns with (each must belong to one of the item's design directions); empty = any style within its directions */
+  /** App style ids this item aligns with (each must belong to one of the item's design directions); omit or leave empty for any style within its directions */
   styles?: CatalogItemInputStylesItem[];
   /** Width in inches */
   widthIn?: number | null;

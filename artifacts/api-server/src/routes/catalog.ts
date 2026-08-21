@@ -12,6 +12,7 @@ const objectStorageService = new ObjectStorageService();
 export const DESIGN_DIRECTIONS = ["light-timeless", "warm-collected", "moody-cozy"] as const;
 
 type CatalogRow = typeof catalogItems.$inferSelect;
+type CatalogMetadata = Pick<CatalogRow, "designDirections" | "styles">;
 
 /** Resolve the display image URL: signed uploaded object or external URL. */
 async function resolveImageUrl(row: CatalogRow): Promise<string | null> {
@@ -74,7 +75,10 @@ async function toApi(row: CatalogRow) {
   };
 }
 
-function parseBody(body: unknown): { ok: true; values: Record<string, unknown> } | { ok: false; error: string } {
+function parseBody(
+  body: unknown,
+  existingMetadata?: CatalogMetadata,
+): { ok: true; values: Record<string, unknown> } | { ok: false; error: string } {
   const b = (body ?? {}) as Record<string, unknown>;
   if (!b.name || typeof b.name !== "string" || b.name.trim().length === 0) {
     return { ok: false, error: "name is required" };
@@ -85,14 +89,22 @@ function parseBody(body: unknown): { ok: true; values: Record<string, unknown> }
   if (!b.category || typeof b.category !== "string") {
     return { ok: false, error: "category is required" };
   }
-  if (
-    !Array.isArray(b.designDirections) ||
-    b.designDirections.length === 0 ||
-    b.designDirections.some((d) => typeof d !== "string" || !DESIGN_DIRECTIONS.includes(d as never))
-  ) {
-    return { ok: false, error: `designDirections must be a non-empty array of: ${DESIGN_DIRECTIONS.join(", ")}` };
+  let designDirections: string[];
+  if (b.designDirections === undefined) {
+    designDirections = existingMetadata
+      ? parseStringArray(existingMetadata.designDirections)
+      : [...DESIGN_DIRECTIONS];
+  } else {
+    if (
+      !Array.isArray(b.designDirections) ||
+      b.designDirections.length === 0 ||
+      b.designDirections.some((d) => typeof d !== "string" || !DESIGN_DIRECTIONS.includes(d as never))
+    ) {
+      return { ok: false, error: `designDirections must be a non-empty array of: ${DESIGN_DIRECTIONS.join(", ")}` };
+    }
+    designDirections = [...new Set(b.designDirections as string[])];
   }
-  const designDirections = [...new Set(b.designDirections as string[])];
+
   let roomTypes: string[] = [];
   if (b.roomTypes !== undefined) {
     if (!Array.isArray(b.roomTypes) || b.roomTypes.some((r) => typeof r !== "string")) {
@@ -100,12 +112,17 @@ function parseBody(body: unknown): { ok: true; values: Record<string, unknown> }
     }
     roomTypes = b.roomTypes as string[];
   }
-  let styles: string[] = [];
+  let styles = existingMetadata ? parseStringArray(existingMetadata.styles) : [];
   if (b.styles !== undefined) {
     if (!Array.isArray(b.styles) || b.styles.some((s) => typeof s !== "string")) {
       return { ok: false, error: "styles must be an array of strings" };
     }
     styles = b.styles as string[];
+  }
+
+  // Existing metadata can be preserved as-is. Validate style alignment only
+  // when this request explicitly changes styles or directions.
+  if (b.styles !== undefined || b.designDirections !== undefined) {
     const unknown = styles.filter((s) => !STYLE_DESIGN_DIRECTIONS[s]);
     if (unknown.length > 0) {
       return { ok: false, error: `Unknown styles: ${unknown.join(", ")}. Valid styles: ${Object.keys(STYLE_DESIGN_DIRECTIONS).join(", ")}` };
@@ -189,12 +206,6 @@ async function deleteCatalogStorageObjects(keys: string[]): Promise<void> {
 
 /** PUT /catalog/:id — update a product. */
 router.put("/catalog/:id", requireCatalogAdmin, async (req: Request, res: Response) => {
-  const parsed = parseBody(req.body);
-  if (!parsed.ok) {
-    res.status(400).json({ error: parsed.error });
-    return;
-  }
-
   // Fetch the existing row so we can identify photos being removed.
   const [existing] = await db
     .select()
@@ -203,6 +214,12 @@ router.put("/catalog/:id", requireCatalogAdmin, async (req: Request, res: Respon
     .limit(1);
   if (!existing) {
     res.status(404).json({ error: "Catalog item not found" });
+    return;
+  }
+
+  const parsed = parseBody(req.body, existing);
+  if (!parsed.ok) {
+    res.status(400).json({ error: parsed.error });
     return;
   }
 

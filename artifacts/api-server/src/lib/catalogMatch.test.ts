@@ -130,6 +130,21 @@ describe("matchCatalogItems", () => {
     expect(result.map((r) => r.name)).toContain("AnyRoom");
   });
 
+  it("matches an unrestricted new item in every supported direction", async () => {
+    const unrestricted = makeRow({
+      name: "Unrestricted",
+      designDirections: ["light-timeless", "warm-collected", "moody-cozy"],
+      roomTypes: ["living-room"],
+      styles: [],
+    });
+    mockOrderBy.mockResolvedValue([unrestricted]);
+
+    for (const direction of ["light-timeless", "warm-collected", "moody-cozy"]) {
+      const result = await matchCatalogItems("living-room", direction);
+      expect(result.map((r) => r.name)).toContain("Unrestricted");
+    }
+  });
+
   it("tier 4: falls back to room match when no direction match", async () => {
     const roomItem = makeRow({
       name: "RoomItem",

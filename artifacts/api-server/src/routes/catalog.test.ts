@@ -122,21 +122,25 @@ function setupDbForUser(email: string) {
 }
 
 function setupDbForInsert() {
-  mockDbInsert.mockReturnValue({
-    values: vi.fn().mockReturnValue({
-      returning: vi.fn().mockResolvedValue([CATALOG_ROW]),
-    }),
+  const values = vi.fn().mockReturnValue({
+    returning: vi.fn().mockResolvedValue([CATALOG_ROW]),
   });
+  mockDbInsert.mockReturnValue({
+    values,
+  });
+  return values;
 }
 
 function setupDbForUpdate() {
-  mockDbUpdate.mockReturnValue({
-    set: vi.fn().mockReturnValue({
-      where: vi.fn().mockReturnValue({
-        returning: vi.fn().mockResolvedValue([CATALOG_ROW]),
-      }),
+  const set = vi.fn().mockReturnValue({
+    where: vi.fn().mockReturnValue({
+      returning: vi.fn().mockResolvedValue([CATALOG_ROW]),
     }),
   });
+  mockDbUpdate.mockReturnValue({
+    set,
+  });
+  return set;
 }
 
 /**
@@ -239,6 +243,23 @@ describe("Catalog mutations — allowlist enforcement", () => {
       expect(res.body).toHaveProperty("id");
     });
 
+    it("defaults omitted direction and style metadata to all directions", async () => {
+      mockVerifyToken.mockReturnValue({ sub: "admin-user" });
+      setupDbForUser("jaioee11@gmail.com");
+      const insertValues = setupDbForInsert();
+      const { designDirections: _directions, ...bodyWithoutMetadata } = VALID_BODY;
+
+      const res = await request(app).post("/catalog").set(AUTH_HEADER).send(bodyWithoutMetadata);
+
+      expect(res.status).toBe(200);
+      expect(insertValues).toHaveBeenCalledWith(
+        expect.objectContaining({
+          designDirections: JSON.stringify(["light-timeless", "warm-collected", "moody-cozy"]),
+          styles: "[]",
+        }),
+      );
+    });
+
     it("returns 200 for an admin user (snludwig@gmail.com)", async () => {
       mockVerifyToken.mockReturnValue({ sub: "admin-user-2" });
       setupDbForUser("snludwig@gmail.com");
@@ -290,6 +311,31 @@ describe("Catalog mutations — allowlist enforcement", () => {
 
       const res = await request(app).put("/catalog/cat-1").set(AUTH_HEADER).send(VALID_BODY);
       expect(res.status).toBe(200);
+    });
+
+    it("preserves existing direction and style metadata when an edit omits them", async () => {
+      mockVerifyToken.mockReturnValue({ sub: "admin-user" });
+      const existing = {
+        ...CATALOG_ROW,
+        designDirections: JSON.stringify(["moody-cozy"]),
+        styles: JSON.stringify(["classic"]),
+      };
+      setupDbForUserAndExistingRow("jaioee11@gmail.com", existing);
+      const updateSet = setupDbForUpdate();
+      const { designDirections: _directions, ...bodyWithoutMetadata } = VALID_BODY;
+
+      const res = await request(app)
+        .put("/catalog/cat-1")
+        .set(AUTH_HEADER)
+        .send(bodyWithoutMetadata);
+
+      expect(res.status).toBe(200);
+      expect(updateSet).toHaveBeenCalledWith(
+        expect.objectContaining({
+          designDirections: existing.designDirections,
+          styles: existing.styles,
+        }),
+      );
     });
   });
 

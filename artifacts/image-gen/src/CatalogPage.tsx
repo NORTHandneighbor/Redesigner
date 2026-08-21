@@ -82,7 +82,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
   const [name, setName] = useState('');
   const [shopUrl, setShopUrl] = useState('');
   const [category, setCategory] = useState<string>('sofa');
-  const [directions, setDirections] = useState<string[]>(['warm-collected']);
+  const [directions, setDirections] = useState<string[]>([]);
   const [roomTypes, setRoomTypes] = useState<string[]>([]);
   const [styles, setStyles] = useState<string[]>([]);
   const [price, setPrice] = useState('');
@@ -97,7 +97,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
   const [isUploadingImage, setIsUploadingImage] = useState(false);
 
   const resetForm = () => {
-    setName(''); setShopUrl(''); setCategory('sofa'); setDirections(['warm-collected']);
+    setName(''); setShopUrl(''); setCategory('sofa'); setDirections([]);
     setRoomTypes([]); setStyles([]); setPrice(''); setWidthIn(''); setDepthIn(''); setHeightIn('');
     setNotes(''); setImageStorageKey(null); setImagePreview(null); setEditingId(null);
   };
@@ -147,7 +147,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
     setName(item.name);
     setShopUrl(item.shopUrl);
     setCategory(item.category);
-    setDirections(item.designDirections?.length ? item.designDirections : ['warm-collected']);
+    setDirections(item.designDirections ?? []);
     setRoomTypes(item.roomTypes ?? []);
     setStyles(item.styles ?? []);
     setPrice(item.price != null ? String(item.price) : '');
@@ -206,13 +206,11 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
     e.preventDefault();
     if (!name.trim()) { toast.error('Please enter a product name.'); return; }
     if (!/^https?:\/\//i.test(shopUrl)) { toast.error('Please enter a valid product link (starting with http).'); return; }
-    const data = {
+    const sharedData = {
       name: name.trim(),
       shopUrl,
       category,
-      designDirections: directions as ('light-timeless' | 'warm-collected' | 'moody-cozy')[],
       roomTypes,
-      styles: styles as ('classic' | 'coastal' | 'modern' | 'transitional' | 'warm-minimal' | 'organic')[],
       imageStorageKey: imageStorageKey ?? undefined,
       extraImageStorageKeys: extraImages.map((i) => i.key),
       price: parseNum(price),
@@ -221,6 +219,13 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
       heightIn: parseNum(heightIn),
       notes: notes.trim() || undefined,
     };
+    const data = editingId
+      ? {
+          ...sharedData,
+          designDirections: directions as ('light-timeless' | 'warm-collected' | 'moody-cozy')[],
+          styles: styles as ('classic' | 'coastal' | 'modern' | 'transitional' | 'warm-minimal' | 'organic')[],
+        }
+      : sharedData;
     const callbacks = {
       onSuccess: () => {
         toast.success(editingId ? 'Product updated' : 'Product added to catalog');
@@ -361,59 +366,63 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                   ))}
                 </select>
               </div>
-              <div>
-                <label className={labelCls}>Design Direction *</label>
-                <div className="flex gap-2">
-                  {DIRECTIONS.map((d) => (
-                    <button
-                      key={d.id}
-                      type="button"
-                      onClick={() => {
-                        const active = directions.includes(d.id);
-                        // Keep at least one direction selected.
-                        const next = active ? directions.filter((x) => x !== d.id) : [...directions, d.id];
-                        if (next.length === 0) return;
-                        setDirections(next);
-                        // Styles belong to a direction — drop any that no longer align.
-                        setStyles((prev) => prev.filter((s) => {
-                          const dir = STYLE_OPTIONS.find((o) => o.id === s)?.direction;
-                          return dir !== undefined && next.includes(dir);
-                        }));
-                      }}
-                      className={cn(
-                        'flex-1 border rounded-md px-2 py-2 text-[11px] font-semibold transition-all',
-                        directions.includes(d.id) ? 'border-primary ring-1 ring-primary' : 'border-border hover:border-foreground/30',
-                      )}
-                    >
-                      <span className={cn('inline-block w-2.5 h-2.5 rounded-full mr-1.5 align-middle', d.swatch)} />
-                      {d.label}
-                    </button>
-                  ))}
+              {editingId && (
+                <div>
+                  <label className={labelCls}>Design Direction *</label>
+                  <div className="flex gap-2">
+                    {DIRECTIONS.map((d) => (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() => {
+                          const active = directions.includes(d.id);
+                          // Keep at least one direction selected.
+                          const next = active ? directions.filter((x) => x !== d.id) : [...directions, d.id];
+                          if (next.length === 0) return;
+                          setDirections(next);
+                          // Styles belong to a direction — drop any that no longer align.
+                          setStyles((prev) => prev.filter((s) => {
+                            const dir = STYLE_OPTIONS.find((o) => o.id === s)?.direction;
+                            return dir !== undefined && next.includes(dir);
+                          }));
+                        }}
+                        className={cn(
+                          'flex-1 border rounded-md px-2 py-2 text-[11px] font-semibold transition-all',
+                          directions.includes(d.id) ? 'border-primary ring-1 ring-primary' : 'border-border hover:border-foreground/30',
+                        )}
+                      >
+                        <span className={cn('inline-block w-2.5 h-2.5 rounded-full mr-1.5 align-middle', d.swatch)} />
+                        {d.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
-            <div>
-              <label className={labelCls}>Styles (leave empty for any style in the selected directions)</label>
-              <div className="flex flex-wrap gap-2">
-                {STYLE_OPTIONS.filter((s) => directions.includes(s.direction)).map((s) => {
-                  const active = styles.includes(s.id);
-                  return (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => setStyles((prev) => (active ? prev.filter((x) => x !== s.id) : [...prev, s.id]))}
-                      className={cn(
-                        'border rounded-full px-3 py-1 text-[11px] font-semibold transition-all',
-                        active ? 'border-primary bg-primary/10 text-foreground' : 'border-border text-muted-foreground hover:border-foreground/30',
-                      )}
-                    >
-                      {s.label}
-                    </button>
-                  );
-                })}
+            {editingId && (
+              <div>
+                <label className={labelCls}>Styles (leave empty for any style in the selected directions)</label>
+                <div className="flex flex-wrap gap-2">
+                  {STYLE_OPTIONS.filter((s) => directions.includes(s.direction)).map((s) => {
+                    const active = styles.includes(s.id);
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => setStyles((prev) => (active ? prev.filter((x) => x !== s.id) : [...prev, s.id]))}
+                        className={cn(
+                          'border rounded-full px-3 py-1 text-[11px] font-semibold transition-all',
+                          active ? 'border-primary bg-primary/10 text-foreground' : 'border-border text-muted-foreground hover:border-foreground/30',
+                        )}
+                      >
+                        {s.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            )}
 
             <div>
               <label className={labelCls}>Rooms (leave empty for any room)</label>
