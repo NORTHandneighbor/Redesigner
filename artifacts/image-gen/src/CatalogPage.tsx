@@ -11,14 +11,13 @@ import {
 } from '@workspace/api-client-react';
 import { cn, Button } from './components/ui';
 import { getAdminEmail, setAdminSession, clearAdminSession } from './adminAuth';
+import { CATEGORIES, ROOM_TYPE_OPTIONS, matchesRoomFilter } from './catalogOptions';
 
 const DIRECTIONS = [
   { id: 'light-timeless', label: 'Light + Timeless', swatch: 'bg-[#EDE7DC]' },
   { id: 'warm-collected', label: 'Warm + Collected', swatch: 'bg-[#B98E63]' },
   { id: 'moody-cozy', label: 'Moody + Cozy', swatch: 'bg-[#3E4A3D]' },
 ] as const;
-
-const CATEGORIES = ['sofa', 'chair', 'table', 'rug', 'lamp', 'art', 'plant', 'decor', 'storage', 'bed'] as const;
 
 /** UI-side copy of the catalog admin allowlist (server enforces the real one). */
 const ADMIN_EMAILS = ['jaioee11@gmail.com', 'snludwig@gmail.com', 'northandneighbor@gmail.com'];
@@ -31,16 +30,6 @@ const STYLE_OPTIONS = [
   { id: 'transitional', label: 'Transitional', direction: 'warm-collected' },
   { id: 'warm-minimal', label: 'Warm Minimalist Japandi', direction: 'warm-collected' },
   { id: 'organic', label: 'Organic Natural', direction: 'warm-collected' },
-] as const;
-
-const ROOM_TYPE_OPTIONS = [
-  { id: 'living-room', label: 'Living Room' },
-  { id: 'kitchen', label: 'Kitchen' },
-  { id: 'dining-room', label: 'Dining Room' },
-  { id: 'bedroom', label: 'Bedroom' },
-  { id: 'bathroom', label: 'Bathroom' },
-  { id: 'play-room', label: 'Play Room' },
-  { id: 'home-office', label: 'Home Office' },
 ] as const;
 
 function directionLabel(id: string | undefined): string {
@@ -262,8 +251,8 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
     );
   };
 
-  // Filter state — null means "show all"
-  const [filterStyle, setFilterStyle] = useState<string | null>(null);
+  // Filter state — null means "show all rooms"
+  const [filterRoomType, setFilterRoomType] = useState<string | null>(null);
 
   const inputCls =
     'w-full bg-background border border-border rounded-md px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-primary';
@@ -361,8 +350,8 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
               <div>
                 <label className={labelCls}>Category *</label>
                 <select className={inputCls} value={category} onChange={(e) => setCategory(e.target.value)}>
-                  {CATEGORIES.map((c) => (
-                    <option key={c} value={c}>{c.charAt(0).toUpperCase() + c.slice(1)}</option>
+                  {CATEGORIES.map((categoryOption) => (
+                    <option key={categoryOption.id} value={categoryOption.id}>{categoryOption.label}</option>
                   ))}
                 </select>
               </div>
@@ -555,32 +544,32 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
           </form>
         )}
 
-        {/* Style filter bar */}
+        {/* Room filter bar */}
         {!isLoading && items && items.length > 0 && (
           <div className="mt-8 flex flex-wrap gap-2">
             <button
-              onClick={() => setFilterStyle(null)}
+              onClick={() => setFilterRoomType(null)}
               className={cn(
                 'border rounded-full px-3 py-1 text-[11px] font-semibold transition-all',
-                filterStyle === null
+                filterRoomType === null
                   ? 'border-primary bg-primary/10 text-foreground'
                   : 'border-border text-muted-foreground hover:border-foreground/30',
               )}
             >
-              All styles
+              All Rooms
             </button>
-            {STYLE_OPTIONS.map((s) => (
+            {ROOM_TYPE_OPTIONS.map((room) => (
               <button
-                key={s.id}
-                onClick={() => setFilterStyle((prev) => (prev === s.id ? null : s.id))}
+                key={room.id}
+                onClick={() => setFilterRoomType((prev) => (prev === room.id ? null : room.id))}
                 className={cn(
                   'border rounded-full px-3 py-1 text-[11px] font-semibold transition-all',
-                  filterStyle === s.id
+                  filterRoomType === room.id
                     ? 'border-primary bg-primary/10 text-foreground'
                     : 'border-border text-muted-foreground hover:border-foreground/30',
                 )}
               >
-                {s.label}
+                {room.label}
               </button>
             ))}
           </div>
@@ -597,14 +586,10 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
               No products yet. Add your first item to start furnishing redesigns with real products.
             </div>
           ) : (() => {
-            const filtered = filterStyle
-              ? items.filter((item) =>
-                  !item.styles || item.styles.length === 0 || item.styles.includes(filterStyle as any),
-                )
-              : items;
+            const filtered = items.filter((item) => matchesRoomFilter(item.roomTypes, filterRoomType));
             return filtered.length === 0 ? (
               <div className="text-center py-20 text-muted-foreground text-sm">
-                No products tagged with this style yet.
+                No products tagged for this room yet.
               </div>
             ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

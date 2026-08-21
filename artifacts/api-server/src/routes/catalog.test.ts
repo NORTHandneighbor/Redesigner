@@ -243,6 +243,27 @@ describe("Catalog mutations — allowlist enforcement", () => {
       expect(res.body).toHaveProperty("id");
     });
 
+    it.each([
+      "chandelier",
+      "mirror",
+      "wall-art",
+      "table-art",
+      "dresser",
+      "bedside-tables",
+    ])("accepts the %s catalog category", async (category) => {
+      mockVerifyToken.mockReturnValue({ sub: "admin-user" });
+      setupDbForUser("jaioee11@gmail.com");
+      const insertValues = setupDbForInsert();
+
+      const res = await request(app)
+        .post("/catalog")
+        .set(AUTH_HEADER)
+        .send({ ...VALID_BODY, category });
+
+      expect(res.status).toBe(200);
+      expect(insertValues).toHaveBeenCalledWith(expect.objectContaining({ category }));
+    });
+
     it("defaults omitted direction and style metadata to all directions", async () => {
       mockVerifyToken.mockReturnValue({ sub: "admin-user" });
       setupDbForUser("jaioee11@gmail.com");
