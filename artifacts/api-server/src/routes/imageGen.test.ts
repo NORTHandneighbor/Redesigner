@@ -17,6 +17,7 @@ import request from "supertest";
 // ---------------------------------------------------------------------------
 
 const mockMatchCatalogItems = vi.hoisted(() => vi.fn());
+const mockCallInteriorDesign = vi.hoisted(() => vi.fn());
 const mockCatalogUnavailableError = vi.hoisted(() => {
   class CatalogUnavailableError extends Error {
     constructor() {
@@ -48,7 +49,7 @@ vi.mock("../lib/interiorRestyle.js", async (importOriginal) => {
   const original = await importOriginal<typeof import("../lib/interiorRestyle.js")>();
   return {
     ...original,
-    callInteriorDesign: vi.fn().mockResolvedValue({ buffer: Buffer.from("fake-jpeg"), graded: true }),
+    callInteriorDesign: mockCallInteriorDesign,
   };
 });
 
@@ -183,6 +184,7 @@ describe("POST /image-gen/restyle", () => {
     mockMatchCatalogItems.mockReset();
     mockDbInsert.mockReset();
     mockEditWithGptImage.mockReset();
+    mockCallInteriorDesign.mockReset();
     // Default: catalog has one item (success path); pending-review insert succeeds.
     mockMatchCatalogItems.mockResolvedValue([CATALOG_ITEM]);
     mockDbInsert.mockReturnValue({ values: vi.fn().mockResolvedValue(undefined) });
@@ -190,6 +192,7 @@ describe("POST /image-gen/restyle", () => {
       buffer: Buffer.from("generated-image"),
       contentType: "image/png",
     });
+    mockCallInteriorDesign.mockResolvedValue({ buffer: Buffer.from("fake-jpeg"), graded: true });
   });
 
   it("returns 400 when storageKey is missing", async () => {
@@ -264,6 +267,29 @@ describe("POST /image-gen/restyle", () => {
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty("outputStorageKey");
     expect(res.body).toHaveProperty("outputUrl");
+  });
+
+  it("passes complete optional room dimensions into the restyle prompt", async () => {
+    const res = await request(app)
+      .post("/image-gen/restyle")
+      .send({
+        ...BASE_BODY,
+        dimensions: { widthFt: 14, lengthFt: 20, ceilingHeightFt: 9 },
+      });
+
+    expect(res.status).toBe(200);
+    expect(mockCallInteriorDesign).toHaveBeenCalledWith(
+      "https://storage.example.com/photo.jpg",
+      expect.stringContaining("14 by 20 feet"),
+      expect.anything(),
+      expect.anything(),
+    );
+    expect(mockCallInteriorDesign).toHaveBeenCalledWith(
+      "https://storage.example.com/photo.jpg",
+      expect.stringContaining("9-foot ceilings"),
+      expect.anything(),
+      expect.anything(),
+    );
   });
 
   it("routes legacy image processing through fixed GPT Image 2, not the caller's old model field", async () => {

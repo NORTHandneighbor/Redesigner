@@ -12,6 +12,8 @@ const queryClient = new QueryClient();
 type StyleId = 'classic' | 'coastal' | 'modern' | 'transitional' | 'warm-minimal' | 'organic';
 type RoomTypeId = 'living-room' | 'kitchen' | 'dining-room' | 'bedroom' | 'bathroom' | 'play-room' | 'home-office';
 type SourceImage = { storageKey: string; previewUrl: string; token: string; generateToken: string };
+type RoomDimensionsForm = { widthFt: string; lengthFt: string; ceilingHeightFt: string };
+type RoomDimensions = { widthFt: number; lengthFt: number; ceilingHeightFt: number };
 type ReviewStatus = 'pending' | 'approved' | 'rejected';
 type RestyleResult = {
   outputUrl: string;
@@ -50,6 +52,47 @@ const ROOM_TYPES = [
   { id: "play-room", label: "Play Room" },
   { id: "home-office", label: "Home Office" }
 ] as const;
+
+const EMPTY_ROOM_DIMENSIONS: RoomDimensionsForm = {
+  widthFt: '',
+  lengthFt: '',
+  ceilingHeightFt: '',
+};
+
+const ROOM_DIMENSION_FIELDS: {
+  key: keyof RoomDimensionsForm;
+  label: string;
+  min: number;
+  max: number;
+}[] = [
+  { key: 'widthFt', label: 'Width', min: 1, max: 200 },
+  { key: 'lengthFt', label: 'Length', min: 1, max: 200 },
+  { key: 'ceilingHeightFt', label: 'Ceiling height', min: 4, max: 50 },
+];
+
+/**
+ * Dimensions stay completely optional, but once a user supplies one value we
+ * require the full set so the model gets unambiguous scale guidance.
+ */
+export function parseRoomDimensionsForm(
+  values: RoomDimensionsForm,
+): { dimensions?: RoomDimensions; error?: string } {
+  const populatedFields = ROOM_DIMENSION_FIELDS.filter(({ key }) => values[key].trim() !== '');
+  if (populatedFields.length === 0) return {};
+  if (populatedFields.length !== ROOM_DIMENSION_FIELDS.length) {
+    return { error: 'Enter width, length, and ceiling height, or leave all measurements blank.' };
+  }
+
+  const dimensions = {} as RoomDimensions;
+  for (const { key, label, min, max } of ROOM_DIMENSION_FIELDS) {
+    const value = Number(values[key]);
+    if (!Number.isFinite(value) || value < min || value > max) {
+      return { error: `${label} must be between ${min} and ${max} feet.` };
+    }
+    dimensions[key] = value;
+  }
+  return { dimensions };
+}
 
 // --- API Function ---
 async function uploadImage(file: File): Promise<SourceImage> {
@@ -286,6 +329,8 @@ function MainStudio() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [sourceImage, setSourceImage] = useState<SourceImage | null>(null);
   const [selectedRoomType, setSelectedRoomType] = useState<RoomTypeId | null>(null);
+  const [roomDimensions, setRoomDimensions] = useState<RoomDimensionsForm>(EMPTY_ROOM_DIMENSIONS);
+  const [roomDimensionsError, setRoomDimensionsError] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [isDragActive, setIsDragActive] = useState(false);
 
@@ -480,6 +525,8 @@ function MainStudio() {
     try {
       const result = await uploadImage(file);
       setSourceImage(result);
+      setRoomDimensions(EMPTY_ROOM_DIMENSIONS);
+      setRoomDimensionsError(null);
       setCurrentEntryId(null);
     } catch (err) {
       toast.error('Failed to upload image');
@@ -515,6 +562,12 @@ function MainStudio() {
 
   const handleGenerate = () => {
     if (!sourceImage || !selectedRoomType) return;
+    const parsedDimensions = parseRoomDimensionsForm(roomDimensions);
+    if (parsedDimensions.error) {
+      setRoomDimensionsError(parsedDimensions.error);
+      toast.error(parsedDimensions.error);
+      return;
+    }
 
     if (window.innerWidth < 1024) {
       mainViewerRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -525,7 +578,8 @@ function MainStudio() {
         data: {
           storageKey: sourceImage.storageKey,
           roomType: selectedRoomType,
-          sourceToken: sourceImage.generateToken
+          sourceToken: sourceImage.generateToken,
+          ...(parsedDimensions.dimensions ? { dimensions: parsedDimensions.dimensions } : {}),
         }
       },
       {
@@ -606,7 +660,7 @@ function MainStudio() {
               <div className="relative group rounded-xl overflow-hidden border border-border bg-muted/30 aspect-[4/3] flex items-center justify-center shadow-inner">
                 <img src={sourceImage.previewUrl} alt="Source" className="w-full h-full object-cover" />
                 <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                  <Button variant="secondary" className="shadow-lg uppercase tracking-widest text-[10px] font-bold h-9 px-6" onClick={() => { setSourceImage(null); setCurrentEntryId(null); }}>
+                  <Button variant="secondary" className="shadow-lg uppercase tracking-widest text-[10px] font-bold h-9 px-6" onClick={() => { setSourceImage(null); setRoomDimensions(EMPTY_ROOM_DIMENSIONS); setRoomDimensionsError(null); setCurrentEntryId(null); }}>
                     Replace Photo
                   </Button>
                 </div>
@@ -647,6 +701,56 @@ function MainStudio() {
               </div>
             )}
           </section>
+
+          {sourceImage && (
+            <section className="space-y-4 rounded-xl border border-border bg-muted/20 p-4 sm:p-5">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h2 className="text-xs font-bold uppercase tracking-widest text-foreground/80">Room measurements</h2>
+                  <p id="room-dimensions-help" className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                    Optional — add all three measurements in feet for more realistic furniture scale.
+                  </p>
+                </div>
+                <span className="shrink-0 rounded-full border border-border bg-card px-2.5 py-1 text-[9px] font-bold uppercase tracking-widest text-muted-foreground">
+                  Optional
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {ROOM_DIMENSION_FIELDS.map(({ key, label, min, max }) => (
+                  <label key={key} className="grid gap-1.5 text-xs font-semibold text-foreground">
+                    {label}
+                    <div className="relative">
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        min={min}
+                        max={max}
+                        step="0.1"
+                        value={roomDimensions[key]}
+                        onChange={(event) => {
+                          setRoomDimensions(current => ({ ...current, [key]: event.target.value }));
+                          setRoomDimensionsError(null);
+                        }}
+                        aria-describedby="room-dimensions-help"
+                        aria-invalid={roomDimensionsError ? true : undefined}
+                        className={cn(
+                          "h-10 w-full rounded-lg border bg-card px-3 pr-8 text-sm font-normal text-foreground outline-none transition-colors placeholder:text-muted-foreground",
+                          roomDimensionsError ? "border-destructive focus:ring-2 focus:ring-destructive/20" : "border-border focus:border-primary focus:ring-2 focus:ring-primary/20",
+                        )}
+                        placeholder="—"
+                      />
+                      <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+                        ft
+                      </span>
+                    </div>
+                  </label>
+                ))}
+              </div>
+              {roomDimensionsError && (
+                <p role="alert" className="text-xs font-medium text-destructive">{roomDimensionsError}</p>
+              )}
+            </section>
+          )}
 
           {/* Step 2: Room Type */}
           <section className="space-y-5">
