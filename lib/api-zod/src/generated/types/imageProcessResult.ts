@@ -5,14 +5,15 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ImageProcessResultModel } from './imageProcessResultModel';
 
 export interface ImageProcessResult {
   /** Signed URL to view/download the generated image */
   outputUrl: string;
   /** Storage key of the generated image in App Storage */
   outputStorageKey: string;
-  /** Which model was used */
-  model: string;
+  /** The fixed OpenAI image model used for every generation */
+  model: ImageProcessResultModel;
   /** The prompt that was used */
   prompt: string;
 }

@@ -1,14 +1,20 @@
 import sharp from "sharp";
 import fs from "fs";
 import path from "path";
+import {
+  editWithGptImage,
+  OpenAiImageError,
+  type GeneratedImage,
+  type ImageEditSource,
+} from "./openaiImage.js";
 
 /**
  * Shared interior-restyle pipeline used by both the web app (imageGen routes)
  * and the mobile app (homeImageVariants restyle route):
  *
- *   FLUX Kontext Pro instruction-based photo edit (Photo-Lock Mode per Room_Rules.md)
+ *   GPT Image 2 instruction-based photo edit (Photo-Lock Mode per Room_Rules.md)
  *
- * The FLUX output is returned as one cohesive render: the edit instruction keeps the
+ * The GPT Image 2 output is returned as one cohesive render: the edit instruction keeps the
  * room's structure very close to the original while the whole image shares
  * consistent lighting.
  */
@@ -16,7 +22,7 @@ import path from "path";
 export const REPLICATE_BASE = "https://api.replicate.com/v1";
 
 /**
- * A Replicate provider failure that has been mapped to a user-safe message.
+ * An image provider failure that has been mapped to a user-safe message.
  * Routes should catch this and respond with 502 + userMessage so no raw
  * provider text reaches the client.
  */
@@ -29,7 +35,7 @@ export class ProviderError extends Error {
   }
 }
 
-/** Classify a raw Replicate failure message into a user-safe ProviderError. */
+/** Classify a raw image-provider failure message into a user-safe ProviderError. */
 function classifyProviderFailure(raw: string): ProviderError {
   const lower = raw.toLowerCase();
   if (lower.includes("nsfw") || lower.includes("safety") || lower.includes("content policy") || lower.includes("inappropriate")) {
@@ -117,156 +123,7 @@ export async function pollReplicate(predictionId: string, getUrl: string): Promi
 // Photo-edit pipeline helpers
 // ---------------------------------------------------------------------------
 
-/**
- * Compute a wait time (ms) for a Replicate 429 response body.
- * Honors `retry_after` when it's a finite non-negative number, caps it at 60s,
- * and adds random jitter so concurrent retries don't collide.
- */
-function rateLimitWaitMs(body: string): number {
-  let waitSec = 12;
-  try {
-    const parsed = JSON.parse(body) as { retry_after?: number };
-    if (
-      typeof parsed.retry_after === "number" &&
-      Number.isFinite(parsed.retry_after) &&
-      parsed.retry_after >= 0
-    ) {
-      waitSec = Math.min(parsed.retry_after, 60) + 2;
-    }
-  } catch { /* use default wait */ }
-  return waitSec * 1000 + Math.random() * 2000;
-}
-
 export type PipelineLogger = { info: (obj: unknown, msg: string) => void };
-
-/** Pinned version of nightmareai/real-esrgan (community models require /predictions + version). */
-const REAL_ESRGAN_VERSION =
-  "b3ef194191d13140337468c916c2c5b96dd0cb06dffc032a022a31807f6a5ea8";
-
-/**
- * Upscale the Kontext output 2x with Real-ESRGAN. Kontext returns ~1.2 MP
- * images that look soft next to a real photo; upscaling restores the crisp,
- * clear-photograph quality. Failure falls back to the original URL so an
- * upscaler outage never breaks restyles.
- */
-async function upscaleImage(imageUrl: string, log: PipelineLogger): Promise<string> {
-  const token = process.env.REPLICATE_API_TOKEN;
-  if (!token) throw new Error("REPLICATE_API_TOKEN is not set");
-  try {
-    const maxAttempts = 4;
-    let createRes: globalThis.Response | undefined;
-    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-      createRes = await fetch(`${REPLICATE_BASE}/predictions`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-          Prefer: "wait=30",
-        },
-        body: JSON.stringify({
-          version: REAL_ESRGAN_VERSION,
-          input: { image: imageUrl, scale: 2, face_enhance: false },
-        }),
-        signal: AbortSignal.timeout(60_000),
-      });
-      if (createRes.status !== 429) break;
-      const body = await createRes.text();
-      if (attempt === maxAttempts) throw new Error(`Real-ESRGAN create failed (429): ${body}`);
-      await new Promise((r) => setTimeout(r, rateLimitWaitMs(body)));
-    }
-    if (!createRes || !createRes.ok) {
-      throw new Error(`Real-ESRGAN create failed (${createRes?.status ?? "?"})`);
-    }
-    const prediction = (await createRes.json()) as {
-      id: string; status: string; output?: string | string[]; urls?: { get: string };
-    };
-    if (prediction.status === "succeeded") {
-      const url = Array.isArray(prediction.output) ? prediction.output[0] : prediction.output;
-      if (url) return url;
-    }
-    return await pollReplicate(
-      prediction.id,
-      prediction.urls?.get ?? `${REPLICATE_BASE}/predictions/${prediction.id}`,
-    );
-  } catch (err) {
-    log.info({ err: String(err) }, "Upscale failed; using original resolution");
-    return imageUrl;
-  }
-}
-
-/**
- * Call FLUX Kontext Pro — instruction-based photo editing that preserves
- * camera angle, walls, windows, and proportions while changing only what the
- * prompt asks for. This is the model Room_Rules.md Section 1 mandates for
- * editing a real room photo (Photo-Lock Mode); it produces one cohesive
- * photorealistic render with no mask seams.
- */
-async function callFluxKontext(imageUrl: string, prompt: string): Promise<string> {
-  const token = process.env.REPLICATE_API_TOKEN;
-  if (!token) throw new Error("REPLICATE_API_TOKEN is not set");
-
-  // 429 retry — protects against burst rate limits on the user's account.
-  const maxAttempts = 6;
-  let createRes: globalThis.Response | undefined;
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    createRes = await fetch(
-      `${REPLICATE_BASE}/models/black-forest-labs/flux-kontext-pro/predictions`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-          Prefer: "wait=30",
-        },
-        body: JSON.stringify({
-          input: {
-            input_image: imageUrl,
-            prompt,
-            aspect_ratio: "match_input_image",
-            output_format: "jpg",
-            safety_tolerance: 2,
-          },
-        }),
-        signal: AbortSignal.timeout(60_000),
-      },
-    );
-
-    if (createRes.status !== 429) break;
-
-    const body = await createRes.text();
-    if (attempt === maxAttempts) {
-      throw new ProviderError("The AI image service is busy right now. Please try again in a minute.", `FLUX Kontext create failed (429) after ${maxAttempts} attempts: ${body}`);
-    }
-    await new Promise((r) => setTimeout(r, rateLimitWaitMs(body)));
-  }
-
-  if (!createRes || !createRes.ok) {
-    const status = createRes?.status ?? 0;
-    const body = createRes ? await createRes.text() : "no response";
-    if (status === 402) {
-      throw new ProviderError(
-        "The AI service is temporarily unavailable — quota limit reached. Please try again in a few minutes.",
-        `FLUX Kontext 402: ${body}`,
-      );
-    }
-    throw classifyProviderFailure(`FLUX Kontext create failed (${status}): ${body}`);
-  }
-
-  const prediction = (await createRes.json()) as {
-    id: string; status: string; output?: string | string[]; error?: string; urls?: { get: string };
-  };
-
-  if (prediction.status === "succeeded") {
-    const output = prediction.output;
-    const url = Array.isArray(output) ? output[0] : output;
-    if (url) return url as string;
-  }
-
-  return pollReplicate(
-    prediction.id,
-    prediction.urls?.get ?? `${REPLICATE_BASE}/predictions/${prediction.id}`,
-  );
-}
 
 /**
  * Pick the products that get a photo-guided insertion pass, in catalog-match
@@ -275,77 +132,6 @@ async function callFluxKontext(imageUrl: string, prompt: string): Promise<string
  */
 export function selectInsertionProducts(items: CatalogPromptItem[], cap = 6): CatalogPromptItem[] {
   return items.filter((i) => (i.imageUrls ?? []).length > 0).slice(0, cap);
-}
-
-/**
- * Multi-image photo edit via Google Nano Banana (Gemini image editing on
- * Replicate). Used when catalog products have reference photos: the room
- * photo goes first, followed by product photos (other angles / details) so
- * the model can render the actual pieces faithfully.
- */
-async function callNanoBanana(imageUrls: string[], prompt: string): Promise<string> {
-  const token = process.env.REPLICATE_API_TOKEN;
-  if (!token) throw new Error("REPLICATE_API_TOKEN is not set");
-
-  const maxAttempts = 6;
-  let createRes: globalThis.Response | undefined;
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    createRes = await fetch(`${REPLICATE_BASE}/models/google/nano-banana/predictions`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-        Prefer: "wait=30",
-      },
-      body: JSON.stringify({
-        input: {
-          prompt,
-          image_input: imageUrls,
-          output_format: "jpg",
-          // Keep the output canvas identical to the room photo — any other
-          // ratio forces the model to outpaint, i.e. invent walls, doors,
-          // and wider windows to fill the new frame.
-          aspect_ratio: "match_input_image",
-        },
-      }),
-      signal: AbortSignal.timeout(60_000),
-    });
-
-    if (createRes.status !== 429) break;
-
-    const body = await createRes.text();
-    if (attempt === maxAttempts) {
-      throw new ProviderError("The AI image service is busy right now. Please try again in a minute.", `Nano Banana create failed (429) after ${maxAttempts} attempts: ${body}`);
-    }
-    await new Promise((r) => setTimeout(r, rateLimitWaitMs(body)));
-  }
-
-  if (!createRes || !createRes.ok) {
-    const status = createRes?.status ?? 0;
-    const body = createRes ? await createRes.text() : "no response";
-    if (status === 402) {
-      throw new ProviderError(
-        "The AI service is temporarily unavailable — quota limit reached. Please try again in a few minutes.",
-        `Nano Banana 402: ${body}`,
-      );
-    }
-    throw classifyProviderFailure(`Nano Banana create failed (${status}): ${body}`);
-  }
-
-  const prediction = (await createRes.json()) as {
-    id: string; status: string; output?: string | string[]; error?: string; urls?: { get: string };
-  };
-
-  if (prediction.status === "succeeded") {
-    const output = prediction.output;
-    const url = Array.isArray(output) ? output[0] : output;
-    if (url) return url as string;
-  }
-
-  return pollReplicate(
-    prediction.id,
-    prediction.urls?.get ?? `${REPLICATE_BASE}/predictions/${prediction.id}`,
-  );
 }
 
 /** Per-category scores from Room_Rules.md §12 vision-grader response schema. */
@@ -946,7 +732,7 @@ export function describeCatalogItems(items: CatalogPromptItem[]): string {
 }
 
 /**
- * Build an instruction-style edit prompt for FLUX Kontext following the
+ * Build an instruction-style edit prompt for GPT Image 2 following the
  * Room_Rules.md Section 6 master template: edit instruction + architecture
  * clause, mood direction, requested changes, style notes, avoid list.
  * When catalog items are supplied (Client Mode), they take priority over the
@@ -1007,24 +793,106 @@ const KEEP_EVERYTHING_ELSE =
  * Run the restyle pipeline.
  *
  * With catalog products (photo-guided path), the redesign runs as a CHAIN of
- * small Nano Banana edits instead of one big multi-image call:
+ * small GPT Image 2 edits instead of one big multi-product edit:
  *   1. empty the room of movable furnishings (architecture untouched), then
  *   2. insert each product one call at a time (current room + ONE product
  *      photo per call).
- * Tested empirically (Aug 2026): giving Nano Banana the room plus several
+ * Tested empirically (Aug 2026): giving an image model the room plus several
  * white-background product photos at once makes it discard the room and
  * invent a showroom around the products — regardless of prompt wording or
  * ordering. With at most one product photo per call, the room photograph
  * always dominates and the architecture survives every step.
  *
- * Without products, a single FLUX Kontext Pro instruction edit is used.
+ * Without products, one GPT Image 2 instruction edit is used.
  *
  * After generation, a cheap vision grader (Room_Rules.md §11–12) checks the
  * output for structural drift. On architectural failure the pipeline retries
- * once with a narrowed FLUX Kontext prompt (§13 Architecture failure path).
+ * once with a narrowed GPT Image 2 prompt (§13 Architecture failure path).
  * Both attempts are logged so drift can be tracked over time.
  * Per §13, repeated failure throws a ProviderError.
  */
+function imageAsDataUrl(image: GeneratedImage): string {
+  return `data:${image.contentType};base64,${image.buffer.toString("base64")}`;
+}
+
+async function normaliseGeneratedImage(image: GeneratedImage): Promise<GeneratedImage> {
+  return {
+    buffer: await sharp(image.buffer).jpeg({ quality: 92 }).toBuffer(),
+    contentType: "image/jpeg",
+  };
+}
+
+/**
+ * The structural grader is intentionally provider-independent: it evaluates
+ * the completed GPT Image result and can request one narrowed retry without
+ * ever creating an image itself.
+ */
+async function runGeneratedImageWithGradeCheck(
+  firstImage: GeneratedImage,
+  sourceUrl: string,
+  prompt: string,
+  log: PipelineLogger,
+  regenerate: (narrowedPrompt: string) => Promise<GeneratedImage>,
+): Promise<{ image: GeneratedImage; graded: boolean }> {
+  const grade = await gradeStructuralFidelity(sourceUrl, imageAsDataUrl(firstImage), log);
+  if (grade === null) {
+    log.info({}, "Structural grader unavailable — serving first GPT Image result without grade check");
+    return { image: firstImage, graded: false };
+  }
+
+  log.info(
+    {
+      hard_fail: grade.hard_fail,
+      hard_fail_reasons: grade.hard_fail_reasons,
+      scores: grade.scores,
+      total: grade.total,
+      detected_style: grade.detected_style,
+      structural_drift: isGradeFailing(grade),
+      attempt: 1,
+    },
+    isGradePassing(grade)
+      ? "Structural grade passed"
+      : `Structural grade failed (arch=${grade.scores.architecture_camera}/30, total=${grade.total}/100, hard_fail=${grade.hard_fail})`,
+  );
+  if (!isGradeFailing(grade)) return { image: firstImage, graded: true };
+
+  const narrowedPrompt = buildNarrowedArchitecturePrompt(prompt, grade.regeneration_instruction);
+  log.info(
+    { regeneration_instruction: grade.regeneration_instruction },
+    "Architectural drift detected — retrying GPT Image 2 with narrowed architecture-lock prompt",
+  );
+  const retryImage = await regenerate(narrowedPrompt);
+  const retryGrade = await gradeStructuralFidelity(sourceUrl, imageAsDataUrl(retryImage), log);
+
+  if (retryGrade === null) {
+    log.info({ attempt: 2 }, "Retry structural grade unavailable — serving retry result (ungraded)");
+    return { image: retryImage, graded: false };
+  }
+
+  log.info(
+    {
+      hard_fail: retryGrade.hard_fail,
+      hard_fail_reasons: retryGrade.hard_fail_reasons,
+      scores: retryGrade.scores,
+      total: retryGrade.total,
+      detected_style: retryGrade.detected_style,
+      structural_drift: isGradeFailing(retryGrade),
+      attempt: 2,
+    },
+    isGradePassing(retryGrade)
+      ? "Retry structural grade passed"
+      : `Retry structural grade still failing (arch=${retryGrade.scores.architecture_camera}/30, total=${retryGrade.total}/100)`,
+  );
+  if (isGradeFailing(retryGrade)) {
+    throw new ProviderError(
+      "The AI redesign could not preserve your room's structure after two attempts. Please try again.",
+      `Repeated structural failure: attempt 1 arch=${grade.scores.architecture_camera}/30, ` +
+        `attempt 2 arch=${retryGrade.scores.architecture_camera}/30`,
+    );
+  }
+  return { image: retryImage, graded: true };
+}
+
 export async function callInteriorDesign(
   sourceUrl: string,
   prompt: string,
@@ -1033,88 +901,69 @@ export async function callInteriorDesign(
 ): Promise<{ buffer: Buffer; graded: boolean }> {
   const products = selectInsertionProducts(options.products ?? []);
 
-  // One transient model failure must not discard the whole (paid) chain —
-  // retry each pass once before giving up.
-  const editWithRetry = async (images: string[], editPrompt: string): Promise<string> => {
+  // One transient model failure must not discard the whole paid chain — retry
+  // each GPT Image 2 pass once before giving up.
+  const editWithRetry = async (images: ImageEditSource[], editPrompt: string): Promise<GeneratedImage> => {
     try {
-      return await callNanoBanana(images, editPrompt);
+      return await normaliseGeneratedImage(await editWithGptImage(images, editPrompt));
     } catch (err) {
-      log.info({ err }, "Nano Banana pass failed — retrying once");
-      return callNanoBanana(images, editPrompt);
+      log.info({ err }, "GPT Image 2 pass failed — retrying once");
+      return normaliseGeneratedImage(await editWithGptImage(images, editPrompt));
     }
   };
 
-  // -------------------------------------------------------------------------
-  // First attempt
-  // -------------------------------------------------------------------------
-  let firstEditedUrl: string;
-  if (products.length > 0) {
-    const style = options.styleId ? STYLE_ADDITIONS[options.styleId] : undefined;
-    const rules = loadRoomRulesGuidance();
-    const styleName = style?.name ?? options.styleId?.replace(/-/g, " ") ?? "North + Neighbor rules-led";
-    const rulesDirection = style ? "" : ` Follow this design direction from Room_Rules.md: ${rules.designDirection}`;
-    const room = options.roomType ? (ROOM_LABELS[options.roomType] ?? options.roomType.replace(/-/g, " ")) : "room";
-    const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
+  try {
+    let firstEditedImage: GeneratedImage;
+    if (products.length > 0) {
+      const style = options.styleId ? STYLE_ADDITIONS[options.styleId] : undefined;
+      const rules = loadRoomRulesGuidance();
+      const styleName = style?.name ?? options.styleId?.replace(/-/g, " ") ?? "North + Neighbor rules-led";
+      const rulesDirection = style ? "" : ` Follow this design direction from Room_Rules.md: ${rules.designDirection}`;
+      const room = options.roomType ? (ROOM_LABELS[options.roomType] ?? options.roomType.replace(/-/g, " ")) : "room";
+      const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
 
-    log.info({ productCount: products.length }, "Running sequential Nano Banana redesign: clear room, then insert catalog products one at a time");
-
-    // Pass 1 — empty the room so leftover furnishings never mix with the
-    // catalog pieces (redesigns are catalog-only by product decision).
-    firstEditedUrl = await editWithRetry(
-      [sourceUrl],
-      `Edit this photograph of a ${room}: remove all movable furniture, area rugs, floor and table lamps, wall art, ` +
-        `plants, and decorative objects, leaving the room empty. ` +
-        KEEP_EVERYTHING_ELSE,
-    );
-
-    // Passes 2..N — insert each product with its own photo as the only
-    // reference image so the room photo stays authoritative.
-    for (const item of products) {
-      const photo = (item.imageUrls ?? [])[0];
-      if (!photo) continue;
-      log.info({ product: item.name }, "Inserting catalog product");
-      firstEditedUrl = await editWithRetry(
-        [firstEditedUrl, photo],
-        `Edit the first image: add the exact ${item.category} shown in the second image — "${clip(item.name, 60)}"` +
-          `${describeItemSize(item)} — copying its design, shape, color, material, fabric, and finish precisely from ` +
-          `the product photo. Adjust only its viewing angle, scale, placement, and lighting so it sits naturally in ` +
-          `the room, arranged as a designer would for a ${styleName} ${room}.${rulesDirection} Do not redesign, recolor, or ` +
-          `reinterpret the product, and do not copy anything else from the product photo — no backgrounds, walls, ` +
-          `windows, or flooring. ` +
+      log.info({ productCount: products.length }, "Running sequential GPT Image 2 redesign: clear room, then insert catalog products one at a time");
+      firstEditedImage = await editWithRetry(
+        [sourceUrl],
+        `Edit this photograph of a ${room}: remove all movable furniture, area rugs, floor and table lamps, wall art, ` +
+          `plants, and decorative objects, leaving the room empty. ` +
           KEEP_EVERYTHING_ELSE,
       );
+
+      for (const item of products) {
+        const photo = (item.imageUrls ?? [])[0];
+        if (!photo) continue;
+        log.info({ product: item.name }, "Inserting catalog product with GPT Image 2");
+        firstEditedImage = await editWithRetry(
+          [firstEditedImage, photo],
+          `Edit the first image: add the exact ${item.category} shown in the second image — "${clip(item.name, 60)}"` +
+            `${describeItemSize(item)} — copying its design, shape, color, material, fabric, and finish precisely from ` +
+            `the product photo. Adjust only its viewing angle, scale, placement, and lighting so it sits naturally in ` +
+            `the room, arranged as a designer would for a ${styleName} ${room}.${rulesDirection} Do not redesign, recolor, or ` +
+            `reinterpret the product, and do not copy anything else from the product photo — no backgrounds, walls, ` +
+            `windows, or flooring. ` +
+            KEEP_EVERYTHING_ELSE,
+        );
+      }
+    } else {
+      log.info({}, "Running GPT Image 2 photo edit");
+      firstEditedImage = await editWithRetry([sourceUrl], prompt);
     }
-  } else {
-    log.info({}, "Running FLUX Kontext Pro photo edit");
-    firstEditedUrl = await callFluxKontext(sourceUrl, prompt);
+
+    const { image, graded } = await runGeneratedImageWithGradeCheck(
+      firstEditedImage,
+      sourceUrl,
+      prompt,
+      log,
+      (narrowedPrompt) => editWithRetry([sourceUrl], narrowedPrompt),
+    );
+    return { buffer: image.buffer, graded };
+  } catch (error) {
+    if (error instanceof OpenAiImageError) {
+      throw new ProviderError(error.userMessage, error.message);
+    }
+    throw error;
   }
-
-  // -------------------------------------------------------------------------
-  // Structural-fidelity grade + optional retry (Room_Rules.md §11–13)
-  // Retry always uses FLUX Kontext (single image, no style references) per §13.
-  // -------------------------------------------------------------------------
-  const { url: editedUrl, graded } = await runWithGradeCheck(
-    firstEditedUrl,
-    sourceUrl,
-    prompt,
-    log,
-    (narrowedPrompt) => callFluxKontext(sourceUrl, narrowedPrompt),
-  );
-
-  // -------------------------------------------------------------------------
-  // Upscale → download → re-encode
-  // -------------------------------------------------------------------------
-  log.info({}, "Upscaling output for photo-level clarity");
-  const outputUrl = await upscaleImage(editedUrl, log);
-
-  const outputRes = await fetch(outputUrl, { signal: AbortSignal.timeout(60_000) });
-  if (!outputRes.ok) throw new Error(`Failed to download Replicate output: ${outputRes.status}`);
-  const outputBuffer = Buffer.from(await outputRes.arrayBuffer());
-
-  // Re-encode so the stored image/jpeg content type is always accurate
-  // regardless of what the model returns.
-  const buffer = await sharp(outputBuffer).jpeg({ quality: 92 }).toBuffer();
-  return { buffer, graded };
 }
 
 /**

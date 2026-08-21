@@ -139,8 +139,7 @@ export default function DesignsScreen() {
           setShowSignupPrompt(true);
         }
       } else if (hasRealImage) {
-        // Generate one rules-led AI design via Replicate (~1–3 min: structural
-        // segmentation + inpainting, plus rate-limit retries). The result is
+        // Generate one rules-led AI design via GPT Image 2. The result is
         // stored as an auto-saved variant so it appears immediately.
         try {
           const variant = await restyleHomeImage(roomImageId!, {
@@ -161,7 +160,7 @@ export default function DesignsScreen() {
             });
           }
         } catch (err) {
-          console.error(`[NN] Replicate restyle failed for ${design.imageKey}:`, err);
+          console.error(`[NN] GPT Image 2 restyle failed for ${design.imageKey}:`, err);
           if (!cancelled) {
             failedAuthDesignId.current = design.id;
             const serverMsg = (err as { data?: { error?: string } })?.data?.error;

@@ -6,9 +6,6 @@ import { verifyToken } from "../lib/auth.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { ProcessImageBody } from "@workspace/api-zod";
 import {
-  REPLICATE_BASE,
-  pollReplicate,
-  pollReplicateOutput,
   callInteriorDesign,
   selectInsertionProducts,
   buildRestylePrompt,
@@ -19,111 +16,13 @@ import {
   designDirectionForStyle,
   ProviderError,
 } from "../lib/interiorRestyle.js";
+import { editWithGptImage, OpenAiImageError, OPENAI_IMAGE_MODEL } from "../lib/openaiImage.js";
 import { matchCatalogItems, CatalogUnavailableError } from "../lib/catalogMatch.js";
 import { db, homeImageVariantsTable, renderReviewsTable, REVIEW_STATUSES, type ReviewStatus } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { requireAdmin } from "../lib/adminAccess.js";
 import { recordGeneratedImageProducts, getShopTheLookItems } from "../lib/generatedImageProducts.js";
 import { createRateLimiter, createRateLimitMiddleware, sendRateLimited } from "../lib/rateLimit.js";
-
-async function callFlux(
-  sourceUrl: string,
-  prompt: string,
-  strength: number,
-  steps: number,
-): Promise<string> {
-  const token = process.env.REPLICATE_API_TOKEN;
-  if (!token) throw new Error("REPLICATE_API_TOKEN is not set");
-
-  const createRes = await fetch(`${REPLICATE_BASE}/models/black-forest-labs/flux-dev/predictions`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-      Prefer: "wait=30",
-    },
-    body: JSON.stringify({
-      input: {
-        image: sourceUrl,
-        prompt,
-        strength,
-        num_inference_steps: steps,
-        guidance: 3.5,
-        output_format: "webp",
-        output_quality: 90,
-      },
-    }),
-    signal: AbortSignal.timeout(60_000),
-  });
-
-  if (!createRes.ok) {
-    const body = await createRes.text();
-    throw new Error(`Replicate FLUX create failed (${createRes.status}): ${body}`);
-  }
-
-  const prediction = (await createRes.json()) as {
-    id: string; status: string; output?: string | string[]; error?: string; urls?: { get: string };
-  };
-
-  if (prediction.status === "succeeded") {
-    const output = prediction.output;
-    const url = Array.isArray(output) ? output[0] : output;
-    if (url) return url;
-  }
-
-  return pollReplicate(prediction.id, prediction.urls?.get ?? `${REPLICATE_BASE}/predictions/${prediction.id}`);
-}
-
-async function callControlNet(
-  sourceUrl: string,
-  prompt: string,
-  negativePrompt: string,
-  steps: number,
-): Promise<string> {
-  const token = process.env.REPLICATE_API_TOKEN;
-  if (!token) throw new Error("REPLICATE_API_TOKEN is not set");
-
-  const createRes = await fetch(`${REPLICATE_BASE}/models/jagilley/controlnet-canny/predictions`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-      Prefer: "wait=30",
-    },
-    body: JSON.stringify({
-      input: {
-        image: sourceUrl,
-        prompt,
-        a_prompt: "best quality, extremely detailed, sharp focus, professional",
-        n_prompt: negativePrompt || "longbody, lowres, bad anatomy, bad hands, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, blurry, watermark",
-        num_samples: "1",
-        image_resolution: "512",
-        ddim_steps: steps,
-        scale: 9,
-        low_threshold: 100,
-        high_threshold: 200,
-      },
-    }),
-    signal: AbortSignal.timeout(60_000),
-  });
-
-  if (!createRes.ok) {
-    const body = await createRes.text();
-    throw new Error(`Replicate ControlNet create failed (${createRes.status}): ${body}`);
-  }
-
-  const prediction = (await createRes.json()) as {
-    id: string; status: string; output?: string | string[]; error?: string; urls?: { get: string };
-  };
-
-  if (prediction.status === "succeeded") {
-    const output = prediction.output;
-    const url = Array.isArray(output) ? output[0] : output;
-    if (url) return url;
-  }
-
-  return pollReplicate(prediction.id, prediction.urls?.get ?? `${REPLICATE_BASE}/predictions/${prediction.id}`);
-}
 
 // ---------------------------------------------------------------------------
 // Router
@@ -146,7 +45,7 @@ function getAuthenticatedUserId(req: Request): string | null {
 
 // Rate limits for the public endpoints, keyed by authenticated user id when
 // present, otherwise client IP. Guards against anonymous callers running up
-// storage (upload) and Replicate (restyle/process) costs.
+// storage (upload) and GPT Image 2 (restyle/process) costs.
 const rateLimitKey = (req: Request) => getAuthenticatedUserId(req) ?? req.ip ?? "anonymous";
 
 const uploadRateLimit = createRateLimitMiddleware({
@@ -187,7 +86,7 @@ const upload = multer({
 /**
  * POST /image-gen/restyle
  * Redesign a room photo in one of the six supported interior design styles.
- * Uses a FLUX Kontext Pro instruction-based photo edit so that walls,
+ * Uses a GPT Image 2 instruction-based photo edit so that walls,
  * floors, and windows are pixel-identical to the source.
  */
 router.post(
@@ -269,7 +168,7 @@ router.post(
       // minutes and Replicate fetches this URL on every pass.
       const sourceUrl = await objectStorageService.getSignedDownloadUrl(storageKey, 3600);
 
-      req.log.info({ styleId, storageKey }, "Starting Kontext-based interior-design restyle");
+      req.log.info({ styleId, storageKey }, "Starting GPT Image 2 interior-design restyle");
 
       const { buffer: imageBuffer, graded } = await callInteriorDesign(sourceUrl, prompt, req.log, {
         products: matchedItems,
@@ -310,7 +209,7 @@ router.post(
           gradingStatus: graded ? "graded" : "ungraded",
         });
 
-      req.log.info({ outputStorageKey, styleId }, "Kontext restyle complete (pending review)");
+      req.log.info({ outputStorageKey, styleId }, "GPT Image 2 restyle complete (pending review)");
       // No shopToken until approval — the client uses statusToken to poll
       // review status and receives the shopToken once approved.
       res.json({
@@ -321,7 +220,7 @@ router.post(
         statusToken: statusTokenFor(outputStorageKey),
       });
     } catch (err) {
-      req.log.error({ err }, "Error during Kontext restyle");
+      req.log.error({ err }, "Error during GPT Image 2 restyle");
       if (err instanceof ProviderError) {
         res.status(502).json({ error: err.userMessage });
         return;
@@ -586,7 +485,8 @@ router.post(
 
 /**
  * POST /image-gen/process
- * Run AI image-to-image generation via Replicate.
+ * Run AI image-to-image generation through the same GPT Image 2 adapter used
+ * by room redesigns. The request never accepts a caller-selectable model.
  */
 router.post(
   "/image-gen/process",
@@ -610,41 +510,22 @@ router.post(
     // Rate-limit only valid, authorized requests (see restyle above).
     if (!(await checkGenerationLimit(req, res))) return;
 
-    const {
-      storageKey,
-      model,
-      prompt,
-      strength = 0.75,
-      negativePrompt = "",
-      steps = model === "flux" ? 28 : 20,
-    } = parsed.data;
+    const { storageKey, prompt } = parsed.data;
 
     try {
       const sourceUrl = await objectStorageService.getSignedDownloadUrl(storageKey);
 
-      req.log.info({ model, prompt, storageKey }, "Starting Replicate generation");
-
-      let outputUrl: string;
-      if (model === "flux") {
-        outputUrl = await callFlux(sourceUrl, prompt, strength, steps);
-      } else {
-        outputUrl = await callControlNet(sourceUrl, prompt, negativePrompt, steps);
-      }
-
-      const imageRes = await fetch(outputUrl, { signal: AbortSignal.timeout(60_000) });
-      if (!imageRes.ok) throw new Error(`Failed to download Replicate output: ${imageRes.status}`);
-      const imageBuffer = Buffer.from(await imageRes.arrayBuffer());
-      const contentType = imageRes.headers.get("content-type") ?? "image/webp";
-
-      const outputStorageKey = await objectStorageService.uploadBuffer(imageBuffer, contentType);
+      req.log.info({ model: OPENAI_IMAGE_MODEL, storageKey }, "Starting GPT Image 2 generation");
+      const image = await editWithGptImage([sourceUrl], prompt);
+      const outputStorageKey = await objectStorageService.uploadBuffer(image.buffer, image.contentType);
       const signedOutputUrl = await objectStorageService.getSignedDownloadUrl(outputStorageKey);
 
-      req.log.info({ outputStorageKey, model }, "Replicate generation complete");
-      res.json({ outputUrl: signedOutputUrl, outputStorageKey, model, prompt });
+      req.log.info({ outputStorageKey, model: OPENAI_IMAGE_MODEL }, "GPT Image 2 generation complete");
+      res.json({ outputUrl: signedOutputUrl, outputStorageKey, model: OPENAI_IMAGE_MODEL, prompt });
     } catch (err) {
-      req.log.error({ err }, "Error during Replicate generation");
+      req.log.error({ err }, "Error during GPT Image 2 generation");
       res.status(500).json({
-        error: err instanceof Error ? err.message : "Generation failed",
+        error: err instanceof OpenAiImageError ? err.userMessage : "Generation failed",
       });
     }
   },

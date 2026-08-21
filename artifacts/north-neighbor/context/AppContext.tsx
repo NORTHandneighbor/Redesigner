@@ -385,7 +385,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           const styleId = project.selectedStyle?.id;
 
           if (project.roomStorageKey && !project.roomStorageKey.startsWith('mock/')) {
-            // Real uploaded image → trigger full AI restyle via Replicate.
+            // Real uploaded image → trigger the shared GPT Image 2 restyle.
             const remote = await restyleHomeImage(project.roomImageId, {
               imageKey: design.imageKey,
               styleLabel,

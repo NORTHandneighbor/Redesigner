@@ -75,7 +75,7 @@ vi.mock("../lib/objectStorage.js", () => {
   return { ObjectStorageService };
 });
 
-// Mock the AI pipeline — avoid real Replicate calls.
+// Mock the shared GPT Image 2 pipeline — avoid real provider calls.
 vi.mock("../lib/interiorRestyle.js", async (importOriginal) => {
   const original = await importOriginal<typeof import("../lib/interiorRestyle.js")>();
   return {

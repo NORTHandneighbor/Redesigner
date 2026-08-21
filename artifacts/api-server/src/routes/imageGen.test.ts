@@ -43,12 +43,24 @@ vi.mock("../lib/objectStorage.js", () => {
   return { ObjectStorageService };
 });
 
-// Stub the Replicate pipeline — no actual HTTP calls.
+// Stub the shared GPT Image 2 restyle pipeline — no actual HTTP calls.
 vi.mock("../lib/interiorRestyle.js", async (importOriginal) => {
   const original = await importOriginal<typeof import("../lib/interiorRestyle.js")>();
   return {
     ...original,
     callInteriorDesign: vi.fn().mockResolvedValue({ buffer: Buffer.from("fake-jpeg"), graded: true }),
+  };
+});
+
+const mockEditWithGptImage = vi.hoisted(() => vi.fn());
+vi.mock("../lib/openaiImage.js", () => {
+  class OpenAiImageError extends Error {
+    userMessage = this.message;
+  }
+  return {
+    editWithGptImage: mockEditWithGptImage,
+    OpenAiImageError,
+    OPENAI_IMAGE_MODEL: "gpt-image-2",
   };
 });
 
@@ -170,9 +182,14 @@ describe("POST /image-gen/restyle", () => {
     app = buildApp();
     mockMatchCatalogItems.mockReset();
     mockDbInsert.mockReset();
+    mockEditWithGptImage.mockReset();
     // Default: catalog has one item (success path); pending-review insert succeeds.
     mockMatchCatalogItems.mockResolvedValue([CATALOG_ITEM]);
     mockDbInsert.mockReturnValue({ values: vi.fn().mockResolvedValue(undefined) });
+    mockEditWithGptImage.mockResolvedValue({
+      buffer: Buffer.from("generated-image"),
+      contentType: "image/png",
+    });
   });
 
   it("returns 400 when storageKey is missing", async () => {
@@ -247,6 +264,26 @@ describe("POST /image-gen/restyle", () => {
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty("outputStorageKey");
     expect(res.body).toHaveProperty("outputUrl");
+  });
+
+  it("routes legacy image processing through fixed GPT Image 2, not the caller's old model field", async () => {
+    const res = await request(app)
+      .post("/image-gen/process")
+      .send({
+        storageKey: "/objects/uploads/photo.jpg",
+        sourceToken: "valid-token",
+        prompt: "Make the room warmer.",
+        // Old clients may still send this stale field. It must not select a
+        // Replicate model or alter the fixed provider choice.
+        model: "flux",
+      });
+
+    expect(res.status).toBe(200);
+    expect(mockEditWithGptImage).toHaveBeenCalledWith(
+      ["https://storage.example.com/photo.jpg"],
+      "Make the room warmer.",
+    );
+    expect(res.body.model).toBe("gpt-image-2");
   });
 
   it("new renders are pending review: no shopToken, statusToken issued, review row inserted", async () => {

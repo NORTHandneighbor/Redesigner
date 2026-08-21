@@ -130,7 +130,7 @@ async function getOwnedParent(
 
 /**
  * POST /home-images/:id/restyle
- * Generate an AI-restyled image via Replicate, upload to object storage,
+ * Generate an AI-restyled image via GPT Image 2, upload to object storage,
  * create a variant record, and return it. Long-running (~30–90 s).
  */
 router.post(
@@ -176,8 +176,8 @@ router.post(
         return;
       }
 
-      // Get a signed download URL so Replicate can fetch the source image
-      // Long TTL: the sequential product-insertion chain can run for several minutes.
+      // Get a signed download URL so the GPT Image adapter can read the source
+      // image. Long TTL allows the sequential product-insertion chain to finish.
       const sourceUrl = await objectStorageService.getSignedDownloadUrl(parent.storageKey, 3600);
 
       // Validate optional roomType against the known room list; reject typos
@@ -210,10 +210,10 @@ router.post(
 
       req.log.info(
         { parentId, imageKey, styleLabel, styleId, roomType, dimensions: parsedDims.dims },
-        "Starting Kontext-based restyle",
+        "Starting GPT Image 2 restyle",
       );
 
-      // Run the shared Kontext photo-edit pipeline. Walls, floors,
+      // Run the shared GPT Image 2 photo-edit pipeline. Walls, floors,
       // ceilings, and windows keep the original photo's pixels.
       const { buffer: imageBuffer, graded } = await callInteriorDesign(sourceUrl, prompt, req.log, { products: matchedItems, styleId: resolvedStyleId, roomType });
       const contentType = "image/jpeg";

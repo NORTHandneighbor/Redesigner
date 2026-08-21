@@ -19,7 +19,7 @@ tags:
   - name: catalog
     description: Furniture catalog operations
   - name: imageGen
-    description: Replicate AI image generation operations
+    description: GPT Image 2 generation operations
 paths:
   /healthz:
     get:
@@ -625,8 +625,8 @@ paths:
     post:
       operationId: processImage
       tags: [imageGen]
-      summary: Run AI image processing via Replicate
-      description: Accepts a storage key for a previously uploaded image, runs it through the selected Replicate model (FLUX or ControlNet), uploads the result to storage, and returns a signed URL to display the output.
+      summary: Run AI image processing with GPT Image 2
+      description: Accepts a storage key for a previously uploaded image, edits it with the fixed openai/gpt-image-2 model, uploads the result to storage, and returns a signed URL to display the output.
       requestBody:
         required: true
         content:
@@ -1610,32 +1610,14 @@ components:
         storageKey:
           type: string
           description: Storage key of the uploaded source image
-        model:
-          type: string
-          enum: [flux, controlnet]
-          description: "AI model: flux (FLUX Dev img2img) or controlnet (ControlNet Canny)"
         prompt:
           type: string
           description: Text prompt describing the desired output
-        strength:
-          type: number
-          minimum: 0
-          maximum: 1
-          description: How strongly to transform the image (0 = keep original, 1 = fully reimagine)
-        negativePrompt:
-          type: string
-          description: What to avoid in the output (optional)
-        steps:
-          type: integer
-          minimum: 1
-          maximum: 50
-          description: Number of inference steps (higher = more detail, slower)
         sourceToken:
           type: string
           description: Expiry-enforced generation token (generateToken) issued by the upload endpoint for this exact storageKey; required to authorize paid processing of the source image
       required:
         - storageKey
-        - model
         - prompt
         - sourceToken
 
@@ -1650,7 +1632,8 @@ components:
           description: Storage key of the generated image in App Storage
         model:
           type: string
-          description: Which model was used
+          enum: [gpt-image-2]
+          description: The fixed OpenAI image model used for every generation
         prompt:
           type: string
           description: The prompt that was used

@@ -1627,8 +1627,8 @@ export const getProcessImageUrl = () => {
 }
 
 /**
- * Accepts a storage key for a previously uploaded image, runs it through the selected Replicate model (FLUX or ControlNet), uploads the result to storage, and returns a signed URL to display the output.
- * @summary Run AI image processing via Replicate
+ * Accepts a storage key for a previously uploaded image, edits it with the fixed openai/gpt-image-2 model, uploads the result to storage, and returns a signed URL to display the output.
+ * @summary Run AI image processing with GPT Image 2
  */
 export const processImage = async (imageProcessInput: ImageProcessInput, options?: RequestInit): Promise<ImageProcessResult> => {
 
@@ -1676,7 +1676,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ProcessImageMutationError = ErrorType<ErrorResponse>
 
     /**
- * @summary Run AI image processing via Replicate
+ * @summary Run AI image processing with GPT Image 2
  */
 export const useProcessImage = <TError = ErrorType<ErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof processImage>>, TError,{data: BodyType<ImageProcessInput>}, TContext>, request?: SecondParameter<typeof customFetch>}

@@ -448,49 +448,32 @@ export interface SourceImageResult {
   previewUrl: string;
 }
 
-/**
- * AI model: flux (FLUX Dev img2img) or controlnet (ControlNet Canny)
- */
-export type ImageProcessInputModel = typeof ImageProcessInputModel[keyof typeof ImageProcessInputModel];
-
-
-export const ImageProcessInputModel = {
-  flux: 'flux',
-  controlnet: 'controlnet',
-} as const;
-
 export interface ImageProcessInput {
   /** Storage key of the uploaded source image */
   storageKey: string;
-  /** AI model: flux (FLUX Dev img2img) or controlnet (ControlNet Canny) */
-  model: ImageProcessInputModel;
   /** Text prompt describing the desired output */
   prompt: string;
-  /**
-     * How strongly to transform the image (0 = keep original, 1 = fully reimagine)
-     * @minimum 0
-     * @maximum 1
-     */
-  strength?: number;
-  /** What to avoid in the output (optional) */
-  negativePrompt?: string;
-  /**
-     * Number of inference steps (higher = more detail, slower)
-     * @minimum 1
-     * @maximum 50
-     */
-  steps?: number;
   /** Expiry-enforced generation token (generateToken) issued by the upload endpoint for this exact storageKey; required to authorize paid processing of the source image */
   sourceToken: string;
 }
+
+/**
+ * The fixed OpenAI image model used for every generation
+ */
+export type ImageProcessResultModel = typeof ImageProcessResultModel[keyof typeof ImageProcessResultModel];
+
+
+export const ImageProcessResultModel = {
+  'gpt-image-2': 'gpt-image-2',
+} as const;
 
 export interface ImageProcessResult {
   /** Signed URL to view/download the generated image */
   outputUrl: string;
   /** Storage key of the generated image in App Storage */
   outputStorageKey: string;
-  /** Which model was used */
-  model: string;
+  /** The fixed OpenAI image model used for every generation */
+  model: ImageProcessResultModel;
   /** The prompt that was used */
   prompt: string;
 }

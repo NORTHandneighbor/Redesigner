@@ -5,29 +5,12 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { ImageProcessInputModel } from './imageProcessInputModel';
 
 export interface ImageProcessInput {
   /** Storage key of the uploaded source image */
   storageKey: string;
-  /** AI model: flux (FLUX Dev img2img) or controlnet (ControlNet Canny) */
-  model: ImageProcessInputModel;
   /** Text prompt describing the desired output */
   prompt: string;
-  /**
-     * How strongly to transform the image (0 = keep original, 1 = fully reimagine)
-     * @minimum 0
-     * @maximum 1
-     */
-  strength?: number;
-  /** What to avoid in the output (optional) */
-  negativePrompt?: string;
-  /**
-     * Number of inference steps (higher = more detail, slower)
-     * @minimum 1
-     * @maximum 50
-     */
-  steps?: number;
   /** Expiry-enforced generation token (generateToken) issued by the upload endpoint for this exact storageKey; required to authorize paid processing of the source image */
   sourceToken: string;
 }
