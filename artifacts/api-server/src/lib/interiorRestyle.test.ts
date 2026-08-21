@@ -14,8 +14,10 @@
  *    clause while preserving the furnishing intent.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import sharp from "sharp";
 import {
   buildRestylePrompt,
+  callInteriorDesign,
   describeCatalogItems,
   isGradeFailing,
   isGradePassing,
@@ -29,6 +31,17 @@ import {
   type StructuralGradeResult,
   type PipelineLogger,
 } from "./interiorRestyle.js";
+
+const mockEditWithGptImage = vi.hoisted(() => vi.fn());
+vi.mock("./openaiImage.js", () => {
+  class OpenAiImageError extends Error {
+    userMessage = this.message;
+  }
+  return {
+    editWithGptImage: mockEditWithGptImage,
+    OpenAiImageError,
+  };
+});
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -180,7 +193,7 @@ function makeGrade(overrides: Partial<StructuralGradeResult> = {}): StructuralGr
 }
 
 describe("isGradeFailing", () => {
-  it("returns false for a passing grade (arch>=27, no hard_fail)", () => {
+  it("returns false for a fully passing grade", () => {
     expect(isGradeFailing(makeGrade())).toBe(false);
   });
 
@@ -191,6 +204,16 @@ describe("isGradeFailing", () => {
   it("returns true when architecture_camera score is below 27", () => {
     const g = makeGrade();
     g.scores.architecture_camera = 26;
+    expect(isGradeFailing(g)).toBe(true);
+  });
+
+  it("returns true when total is below 85 even with acceptable architecture", () => {
+    expect(isGradeFailing(makeGrade({ total: 84 }))).toBe(true);
+  });
+
+  it("returns true when style legibility is below 16 even with acceptable architecture", () => {
+    const g = makeGrade();
+    g.scores.style_legibility = 15;
     expect(isGradeFailing(g)).toBe(true);
   });
 
@@ -226,9 +249,16 @@ describe("isGradePassing", () => {
     expect(isGradePassing(g)).toBe(false);
   });
 
-  it("returns true when total=85 and arch=27 exactly (boundary)", () => {
+  it("returns false when style legibility is below 16", () => {
+    const g = makeGrade();
+    g.scores.style_legibility = 15;
+    expect(isGradePassing(g)).toBe(false);
+  });
+
+  it("returns true when total=85, arch=27, and style=16 exactly (boundary)", () => {
     const g = makeGrade({ total: 85 });
     g.scores.architecture_camera = 27;
+    g.scores.style_legibility = 16;
     expect(isGradePassing(g)).toBe(true);
   });
 });
@@ -545,6 +575,39 @@ describe("runWithGradeCheck — real function, mocked fetch", () => {
     expect(regenFn.mock.calls[0][0]).toMatch(/ARCHITECTURE CORRECTION RETRY/i);
   });
 
+  it("retries a total=84 result with a quality-only prompt and does not mark the first image graded", async () => {
+    const lowTotal = passingGrade();
+    lowTotal.total = 84;
+    lowTotal.regeneration_instruction = "Improve material realism and lighting.";
+    stubFetchQueue([graderOkResponse(lowTotal), graderOkResponse(passingGrade())]);
+    const regenFn = vi.fn().mockResolvedValue("retry-url");
+
+    const result = await runWithGradeCheck(
+      "first-url", "source-url", prompt, silentLog, regenFn,
+    );
+
+    expect(result).toEqual({ url: "retry-url", graded: true });
+    expect(regenFn).toHaveBeenCalledTimes(1);
+    expect(regenFn.mock.calls[0][0]).toMatch(/QUALITY CORRECTION RETRY/i);
+    expect(regenFn.mock.calls[0][0]).not.toMatch(/ARCHITECTURE CORRECTION RETRY/i);
+  });
+
+  it("retries a style-legibility score of 15 with a style-strengthening quality prompt", async () => {
+    const weakStyle = passingGrade();
+    weakStyle.scores.style_legibility = 15;
+    weakStyle.regeneration_instruction = "Make the selected design direction more recognizable.";
+    stubFetchQueue([graderOkResponse(weakStyle), graderOkResponse(passingGrade())]);
+    const regenFn = vi.fn().mockResolvedValue("retry-url");
+
+    const result = await runWithGradeCheck(
+      "first-url", "source-url", prompt, silentLog, regenFn,
+    );
+
+    expect(result).toEqual({ url: "retry-url", graded: true });
+    expect(regenFn.mock.calls[0][0]).toMatch(/QUALITY CORRECTION RETRY/i);
+    expect(regenFn.mock.calls[0][0]).toMatch(/Strengthen only the selected style/i);
+  });
+
   it("throws ProviderError when retry also fails (repeated structural failure)", async () => {
     stubFetchQueue([graderOkResponse(failingGrade(20)), graderOkResponse(failingGrade(18))]);
     const regenFn = vi.fn().mockResolvedValue("retry-url");
@@ -690,6 +753,96 @@ describe("runWithGradeCheck — real function, mocked fetch", () => {
     expect(imageItems[0].image_url?.url).toBe("original-url");
     // Image 2 = generated output
     expect(imageItems[1].image_url?.url).toBe("generated-url");
+  });
+});
+
+describe("callInteriorDesign — GPT Image 2 pipeline", () => {
+  const log: PipelineLogger = { info: () => {} };
+
+  beforeEach(async () => {
+    mockEditWithGptImage.mockReset();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    vi.stubEnv("REPLICATE_API_TOKEN", "");
+    const onePixelPng = await sharp({
+      create: { width: 1, height: 1, channels: 3, background: { r: 240, g: 235, b: 225 } },
+    }).png().toBuffer();
+    mockEditWithGptImage.mockResolvedValue({
+      buffer: onePixelPng,
+      contentType: "image/png",
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it("uses one GPT Image 2 edit for an ordinary room redesign", async () => {
+    const result = await callInteriorDesign(
+      "https://storage.example.com/source.jpg",
+      "Refresh this living room.",
+      log,
+    );
+
+    expect(mockEditWithGptImage).toHaveBeenCalledTimes(1);
+    expect(mockEditWithGptImage).toHaveBeenCalledWith(
+      ["https://storage.example.com/source.jpg"],
+      "Refresh this living room.",
+    );
+    expect(result.buffer.length).toBeGreaterThan(0);
+    expect(result.graded).toBe(false);
+  });
+
+  it("clears then adds catalog products one at a time through GPT Image 2", async () => {
+    const products: CatalogPromptItem[] = [
+      { ...makeCatalogItem("Oak Chair"), imageUrls: ["https://storage.example.com/chair.jpg"] },
+      { ...makeCatalogItem("Walnut Table"), imageUrls: ["https://storage.example.com/table.jpg"] },
+    ];
+
+    await callInteriorDesign(
+      "https://storage.example.com/source.jpg",
+      "Refresh this living room.",
+      log,
+      { products, roomType: "living-room" },
+    );
+
+    expect(mockEditWithGptImage).toHaveBeenCalledTimes(3);
+    expect(mockEditWithGptImage.mock.calls[0][0]).toEqual(["https://storage.example.com/source.jpg"]);
+    expect(mockEditWithGptImage.mock.calls[1][0]).toHaveLength(2);
+    expect(mockEditWithGptImage.mock.calls[1][0][1]).toBe("https://storage.example.com/chair.jpg");
+    expect(mockEditWithGptImage.mock.calls[2][0]).toHaveLength(2);
+    expect(mockEditWithGptImage.mock.calls[2][0][1]).toBe("https://storage.example.com/table.jpg");
+  });
+
+  it("uses GPT Image 2 again for the narrowed structural retry", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "grader-token");
+    const failing = makeGrade({ hard_fail: true, regeneration_instruction: "Keep the window on the left wall." });
+    failing.scores.architecture_camera = 20;
+    failing.total = 82;
+    const passing = makeGrade();
+    const graderResponse = (grade: StructuralGradeResult) => new Response(JSON.stringify({
+      id: "grader-test",
+      status: "succeeded",
+      output: [JSON.stringify(grade)],
+      urls: { get: "https://api.replicate.com/v1/predictions/grader-test" },
+    }), { status: 200 });
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(graderResponse(failing))
+      .mockResolvedValueOnce(graderResponse(passing));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await callInteriorDesign(
+      "https://storage.example.com/source.jpg",
+      "Refresh this living room.",
+      log,
+    );
+
+    expect(mockEditWithGptImage).toHaveBeenCalledTimes(2);
+    expect(mockEditWithGptImage.mock.calls[1][0]).toEqual(["https://storage.example.com/source.jpg"]);
+    expect(mockEditWithGptImage.mock.calls[1][1]).toMatch(/ARCHITECTURE CORRECTION RETRY/i);
+    expect(result.graded).toBe(true);
+    expect(fetchMock.mock.calls.every(([url]) => String(url).includes("meta/llama-4-scout-instruct"))).toBe(true);
   });
 });
 

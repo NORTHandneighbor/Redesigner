@@ -1,26 +1,46 @@
+import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { editWithGptImage, OPENAI_IMAGE_MODEL } from "./openaiImage.js";
 
+const PREDICTION_URL = "https://api.replicate.com/v1/models/openai/gpt-image-2/predictions";
+const OUTPUT_URL = "https://replicate.delivery/generated-room.webp";
+
+async function imageBuffer(width: number, height: number): Promise<Buffer> {
+  return sharp({
+    create: { width, height, channels: 3, background: { r: 236, g: 230, b: 218 } },
+  }).jpeg().toBuffer();
+}
+
+function succeededPrediction() {
+  return {
+    id: "prediction-123",
+    status: "succeeded",
+    output: [OUTPUT_URL],
+    urls: { get: "https://api.replicate.com/v1/predictions/prediction-123" },
+  };
+}
+
+function outputResponse() {
+  return new Response(Buffer.from("generated-image"), {
+    status: 200,
+    headers: { "content-type": "image/webp" },
+  });
+}
+
 describe("editWithGptImage", () => {
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
 
-  it("uses only gpt-image-2 and sends the room plus one product reference as edit inputs", async () => {
-    vi.stubEnv("OPENAI_API_KEY", "test-key");
+  it("uses the Room Rules' fixed Replicate GPT Image 2 edit contract", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "test-token");
+    const landscape = await imageBuffer(300, 200);
     const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(Buffer.from("room"), {
-        status: 200,
-        headers: { "content-type": "image/jpeg" },
-      }))
-      .mockResolvedValueOnce(new Response(Buffer.from("product"), {
-        status: 200,
-        headers: { "content-type": "image/png" },
-      }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({
-        data: [{ b64_json: Buffer.from("generated-image").toString("base64") }],
-      }), { status: 200 }));
+      .mockResolvedValueOnce(new Response(landscape, { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(succeededPrediction()), { status: 200 }))
+      .mockResolvedValueOnce(outputResponse());
     vi.stubGlobal("fetch", fetchMock);
 
     const result = await editWithGptImage(
@@ -28,33 +48,118 @@ describe("editWithGptImage", () => {
       "Place the product in the room.",
     );
 
-    expect(result.buffer.toString()).toBe("generated-image");
+    expect(result).toEqual({
+      buffer: Buffer.from("generated-image"),
+      contentType: "image/webp",
+    });
     expect(fetchMock).toHaveBeenCalledTimes(3);
-    const request = fetchMock.mock.calls[2][1] as RequestInit;
+    expect(fetchMock.mock.calls[1][0]).toBe(PREDICTION_URL);
+    const request = fetchMock.mock.calls[1][1] as RequestInit;
     expect(request.method).toBe("POST");
-    expect(request.headers).toEqual({ Authorization: "Bearer test-key" });
-    const form = request.body as FormData;
-    expect(form.get("model")).toBe(OPENAI_IMAGE_MODEL);
-    expect(form.get("prompt")).toBe("Place the product in the room.");
-    expect(form.getAll("image")).toHaveLength(2);
+    expect(request.headers).toEqual({
+      Authorization: "Bearer test-token",
+      "Content-Type": "application/json",
+      Prefer: "wait=60",
+    });
+    expect(JSON.parse(String(request.body))).toEqual({
+      input: {
+        prompt: "Place the product in the room.",
+        input_images: [
+          "https://storage.example.com/room.jpg",
+          "https://storage.example.com/product.png",
+        ],
+        aspect_ratio: "3:2",
+        quality: "high",
+        number_of_images: 1,
+        output_format: "webp",
+        background: "opaque",
+      },
+    });
   });
 
-  it("does not use a caller-selectable model", async () => {
-    vi.stubEnv("OPENAI_API_KEY", "test-key");
+  it.each([
+    [300, 200, "3:2"],
+    [200, 200, "1:1"],
+    [200, 300, "2:3"],
+  ])("uses %s for a %ix%i in-memory room image", async (width, height, expectedRatio) => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "test-token");
+    const source = await imageBuffer(width, height);
     const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(Buffer.from("room"), {
-        status: 200,
-        headers: { "content-type": "image/jpeg" },
-      }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({
-        data: [{ b64_json: Buffer.from("generated-image").toString("base64") }],
-      }), { status: 200 }));
+      .mockResolvedValueOnce(new Response(JSON.stringify(succeededPrediction()), { status: 200 }))
+      .mockResolvedValueOnce(outputResponse());
     vi.stubGlobal("fetch", fetchMock);
 
-    await editWithGptImage(["https://storage.example.com/room.jpg"], "Refresh this room.");
+    await editWithGptImage([{ buffer: source, contentType: "image/jpeg" }], "Refresh this room.");
 
-    const form = (fetchMock.mock.calls[1][1] as RequestInit).body as FormData;
-    expect([...form.keys()]).not.toContain("modelOverride");
-    expect(form.get("model")).toBe("gpt-image-2");
+    const input = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body)).input;
+    expect(input.aspect_ratio).toBe(expectedRatio);
+  });
+
+  it("uses the fixed Replicate model identity and encodes in-memory retry images as data URLs", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "test-token");
+    const retryImage = await imageBuffer(300, 200);
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(succeededPrediction()), { status: 200 }))
+      .mockResolvedValueOnce(outputResponse());
+    vi.stubGlobal("fetch", fetchMock);
+
+    await editWithGptImage(
+      [{ buffer: retryImage, contentType: "image/jpeg" }],
+      "Preserve the window.",
+    );
+
+    expect(OPENAI_IMAGE_MODEL).toBe("openai/gpt-image-2");
+    const input = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body)).input;
+    expect(input).not.toHaveProperty("model");
+    expect(input.input_images).toEqual([
+      `data:image/jpeg;base64,${retryImage.toString("base64")}`,
+    ]);
+  });
+
+  it("polls a pending prediction until Replicate returns an output", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "test-token");
+    const pending = {
+      id: "prediction-123",
+      status: "processing",
+      urls: { get: "https://api.replicate.com/v1/predictions/prediction-123" },
+    };
+    const source = await imageBuffer(300, 200);
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(pending), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(succeededPrediction()), { status: 200 }))
+      .mockResolvedValueOnce(outputResponse());
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      editWithGptImage([{ buffer: source, contentType: "image/jpeg" }], "Refresh this room."),
+    ).resolves.toMatchObject({ contentType: "image/webp" });
+    expect(fetchMock.mock.calls[1][0]).toBe(pending.urls.get);
+  });
+
+  it.each([
+    [401, "invalid api token", "not configured correctly"],
+    [402, "quota exceeded", "temporarily unavailable"],
+    [429, "rate limit reached", "busy right now"],
+    [400, "image blocked by safety policy", "content safety"],
+  ])("maps Replicate HTTP %i errors to a safe user message", async (status, body, message) => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "test-token");
+    const source = await imageBuffer(300, 200);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body, { status })));
+
+    await expect(editWithGptImage([{ buffer: source, contentType: "image/jpeg" }], "Refresh this room."))
+      .rejects.toMatchObject({ userMessage: expect.stringContaining(message) });
+  });
+
+  it("rejects a successful prediction without an output URL", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "test-token");
+    const source = await imageBuffer(300, 200);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      id: "prediction-123",
+      status: "succeeded",
+      output: [],
+    }), { status: 200 })));
+
+    await expect(editWithGptImage([{ buffer: source, contentType: "image/jpeg" }], "Refresh this room."))
+      .rejects.toMatchObject({ userMessage: "The AI image service returned no image. Please try again." });
   });
 });

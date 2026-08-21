@@ -847,21 +847,28 @@ async function runGeneratedImageWithGradeCheck(
       scores: grade.scores,
       total: grade.total,
       detected_style: grade.detected_style,
-      structural_drift: isGradeFailing(grade),
+      structural_drift: grade.hard_fail || grade.scores.architecture_camera < GRADE_ARCH_PASS,
+      acceptance_failure: isGradeFailing(grade),
       attempt: 1,
     },
     isGradePassing(grade)
       ? "Structural grade passed"
       : `Structural grade failed (arch=${grade.scores.architecture_camera}/30, total=${grade.total}/100, hard_fail=${grade.hard_fail})`,
   );
-  if (!isGradeFailing(grade)) return { image: firstImage, graded: true };
+  if (isGradePassing(grade)) return { image: firstImage, graded: true };
 
-  const narrowedPrompt = buildNarrowedArchitecturePrompt(prompt, grade.regeneration_instruction);
+  const requiresArchitectureRetry =
+    grade.hard_fail || grade.scores.architecture_camera < GRADE_ARCH_PASS;
+  const retryPrompt = requiresArchitectureRetry
+    ? buildNarrowedArchitecturePrompt(prompt, grade.regeneration_instruction)
+    : buildQualityRetryPrompt(prompt, grade);
   log.info(
     { regeneration_instruction: grade.regeneration_instruction },
-    "Architectural drift detected — retrying GPT Image 2 with narrowed architecture-lock prompt",
+    requiresArchitectureRetry
+      ? "Architecture failed acceptance — retrying GPT Image 2 with a narrowed architecture-lock prompt"
+      : "Quality failed acceptance — retrying GPT Image 2 while preserving successful geometry",
   );
-  const retryImage = await regenerate(narrowedPrompt);
+  const retryImage = await regenerate(retryPrompt);
   const retryGrade = await gradeStructuralFidelity(sourceUrl, imageAsDataUrl(retryImage), log);
 
   if (retryGrade === null) {
@@ -876,18 +883,20 @@ async function runGeneratedImageWithGradeCheck(
       scores: retryGrade.scores,
       total: retryGrade.total,
       detected_style: retryGrade.detected_style,
-      structural_drift: isGradeFailing(retryGrade),
+      structural_drift: retryGrade.hard_fail || retryGrade.scores.architecture_camera < GRADE_ARCH_PASS,
+      acceptance_failure: isGradeFailing(retryGrade),
       attempt: 2,
     },
     isGradePassing(retryGrade)
       ? "Retry structural grade passed"
       : `Retry structural grade still failing (arch=${retryGrade.scores.architecture_camera}/30, total=${retryGrade.total}/100)`,
   );
-  if (isGradeFailing(retryGrade)) {
+  if (!isGradePassing(retryGrade)) {
     throw new ProviderError(
-      "The AI redesign could not preserve your room's structure after two attempts. Please try again.",
-      `Repeated structural failure: attempt 1 arch=${grade.scores.architecture_camera}/30, ` +
-        `attempt 2 arch=${retryGrade.scores.architecture_camera}/30`,
+      "The AI redesign could not meet the required room and style quality after two attempts. Please try again.",
+      `Repeated acceptance failure: attempt 1 total=${grade.total}/100, arch=${grade.scores.architecture_camera}/30, ` +
+        `style=${grade.scores.style_legibility}/20; attempt 2 total=${retryGrade.total}/100, ` +
+        `arch=${retryGrade.scores.architecture_camera}/30, style=${retryGrade.scores.style_legibility}/20`,
     );
   }
   return { image: retryImage, graded: true };
@@ -985,6 +994,7 @@ export const SCORE_BOUNDS: Readonly<Record<keyof StructuralGradeScores, number>>
 /** Acceptance thresholds from Room_Rules.md §11. */
 export const GRADE_TOTAL_PASS = 85;
 export const GRADE_ARCH_PASS = 27; // out of 30
+export const GRADE_STYLE_PASS = 16; // out of 20
 
 /** Grading result matching Room_Rules.md §12 vision-grader response schema. */
 export interface StructuralGradeResult {
@@ -1047,23 +1057,23 @@ export function normaliseGrade(raw: unknown): StructuralGradeResult | null {
 
 /**
  * Returns true when the overall quality is acceptable (no hard fail, total
- * score ≥ 85, architecture score ≥ 27). Distinct from isGradeFailing so
- * callers can report partial-pass outcomes separately.
+ * score ≥ 85, architecture score ≥ 27, and style legibility ≥ 16).
  */
 export function isGradePassing(grade: StructuralGradeResult): boolean {
   return (
     !grade.hard_fail &&
     grade.total >= GRADE_TOTAL_PASS &&
-    grade.scores.architecture_camera >= GRADE_ARCH_PASS
+    grade.scores.architecture_camera >= GRADE_ARCH_PASS &&
+    grade.scores.style_legibility >= GRADE_STYLE_PASS
   );
 }
 
 /**
- * Returns true when the grade indicates structural drift that warrants a retry:
- * any hard-fail trigger OR architecture/camera score below the passing threshold.
+ * Returns true when the grade fails any Room Rules acceptance threshold and
+ * therefore warrants one targeted retry.
  */
 export function isGradeFailing(grade: StructuralGradeResult): boolean {
-  return grade.hard_fail || grade.scores.architecture_camera < GRADE_ARCH_PASS;
+  return !isGradePassing(grade);
 }
 
 /**
@@ -1111,6 +1121,31 @@ export function buildNarrowedArchitecturePrompt(
     "Do not change the camera angle, crop logic, or perspective under any circumstances. " +
     "Do not include style reference images; rely on the original photograph alone. " +
     furnishingIntent
+  );
+}
+
+/**
+ * Build the non-architectural retry path from Room_Rules.md §13. Geometry
+ * already passed, so preserve it while strengthening only the weak style and
+ * finish signals rather than rewriting the room.
+ */
+export function buildQualityRetryPrompt(
+  originalPrompt: string,
+  grade: StructuralGradeResult,
+): string {
+  const styleWeak = grade.scores.style_legibility < GRADE_STYLE_PASS;
+  const instruction = grade.regeneration_instruction
+    ? ` Address this evaluation feedback: ${grade.regeneration_instruction}`
+    : "";
+  const focus = styleWeak
+    ? "Strengthen only the selected style's required signals, materials, forms, and contrast so the style is unmistakable. "
+    : "Improve only the weak photorealism, material realism, scale, layout, and North + Neighbor finish quality. ";
+  return (
+    "QUALITY CORRECTION RETRY — preserve the successful room geometry exactly: identical camera, crop, perspective, walls, windows, doors, floor, ceiling, trim, built-ins, and circulation. " +
+    focus +
+    "Do not redesign the architecture or add random accessories. " +
+    instruction +
+    originalPrompt
   );
 }
 
@@ -1392,8 +1427,8 @@ export async function gradeStructuralFidelity(
  * @param sourceUrl Original room photo URL (Image 1 for the grader)
  * @param prompt    Original restyle prompt (used to build the narrowed retry prompt)
  * @param log       Pipeline logger
- * @param regenFn   Called once on architectural failure; returns a URL for the
- *                  retry image given the narrowed prompt
+ * @param regenFn   Called once on any Room Rules acceptance failure; returns a
+ *                  URL for the targeted retry image
  * @returns         Object with the URL to serve AND whether QC grading ran.
  *                  `graded: false` means all grader attempts were unusable —
  *                  callers should flag the render as ungraded for human review.
@@ -1419,7 +1454,8 @@ export async function runWithGradeCheck(
       scores: grade.scores,
       total: grade.total,
       detected_style: grade.detected_style,
-      structural_drift: isGradeFailing(grade),
+      structural_drift: grade.hard_fail || grade.scores.architecture_camera < GRADE_ARCH_PASS,
+      acceptance_failure: isGradeFailing(grade),
       attempt: 1,
     },
     isGradePassing(grade)
@@ -1427,22 +1463,23 @@ export async function runWithGradeCheck(
       : `Structural grade failed (arch=${grade.scores.architecture_camera}/30, total=${grade.total}/100, hard_fail=${grade.hard_fail})`,
   );
 
-  if (!isGradeFailing(grade)) {
+  if (isGradePassing(grade)) {
     return { url: firstUrl, graded: true };
   }
 
-  // -------------------------------------------------------------------------
-  // Retry once on architectural failure (Room_Rules.md §13):
-  // remove style references, resend the original, repeat the architecture
-  // lock, narrow the authorized-change list.
-  // -------------------------------------------------------------------------
-  const narrowedPrompt = buildNarrowedArchitecturePrompt(prompt, grade.regeneration_instruction);
+  const requiresArchitectureRetry =
+    grade.hard_fail || grade.scores.architecture_camera < GRADE_ARCH_PASS;
+  const retryPrompt = requiresArchitectureRetry
+    ? buildNarrowedArchitecturePrompt(prompt, grade.regeneration_instruction)
+    : buildQualityRetryPrompt(prompt, grade);
   log.info(
     { regeneration_instruction: grade.regeneration_instruction },
-    "Architectural drift detected — retrying with narrowed architecture-lock prompt (no style references)",
+    requiresArchitectureRetry
+      ? "Architecture failed acceptance — retrying with narrowed architecture-lock prompt"
+      : "Quality failed acceptance — retrying while preserving successful geometry",
   );
 
-  const retryUrl = await regenFn(narrowedPrompt);
+  const retryUrl = await regenFn(retryPrompt);
   const retryGrade = await gradeStructuralFidelity(sourceUrl, retryUrl, log);
 
   if (retryGrade !== null) {
@@ -1453,7 +1490,8 @@ export async function runWithGradeCheck(
         scores: retryGrade.scores,
         total: retryGrade.total,
         detected_style: retryGrade.detected_style,
-        structural_drift: isGradeFailing(retryGrade),
+        structural_drift: retryGrade.hard_fail || retryGrade.scores.architecture_camera < GRADE_ARCH_PASS,
+        acceptance_failure: isGradeFailing(retryGrade),
         attempt: 2,
       },
       isGradePassing(retryGrade)
@@ -1463,11 +1501,12 @@ export async function runWithGradeCheck(
 
     // Per Room_Rules.md §13: "After repeated failure, return a clear retry
     // message instead of silently serving an unrelated room."
-    if (isGradeFailing(retryGrade)) {
+    if (!isGradePassing(retryGrade)) {
       throw new ProviderError(
-        "The AI redesign could not preserve your room's structure after two attempts. Please try again.",
-        `Repeated structural failure: attempt 1 arch=${grade.scores.architecture_camera}/30, ` +
-        `attempt 2 arch=${retryGrade.scores.architecture_camera}/30`,
+        "The AI redesign could not meet the required room and style quality after two attempts. Please try again.",
+        `Repeated acceptance failure: attempt 1 total=${grade.total}/100, arch=${grade.scores.architecture_camera}/30, ` +
+          `style=${grade.scores.style_legibility}/20; attempt 2 total=${retryGrade.total}/100, ` +
+          `arch=${retryGrade.scores.architecture_camera}/30, style=${retryGrade.scores.style_legibility}/20`,
       );
     }
     // The retry URL has a usable, passing grade.

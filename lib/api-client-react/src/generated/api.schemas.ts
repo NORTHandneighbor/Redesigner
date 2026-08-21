@@ -458,13 +458,13 @@ export interface ImageProcessInput {
 }
 
 /**
- * The fixed OpenAI image model used for every generation
+ * The fixed Replicate-hosted OpenAI image model used for every generation
  */
 export type ImageProcessResultModel = typeof ImageProcessResultModel[keyof typeof ImageProcessResultModel];
 
 
 export const ImageProcessResultModel = {
-  'gpt-image-2': 'gpt-image-2',
+  'openai/gpt-image-2': 'openai/gpt-image-2',
 } as const;
 
 export interface ImageProcessResult {
@@ -472,7 +472,7 @@ export interface ImageProcessResult {
   outputUrl: string;
   /** Storage key of the generated image in App Storage */
   outputStorageKey: string;
-  /** The fixed OpenAI image model used for every generation */
+  /** The fixed Replicate-hosted OpenAI image model used for every generation */
   model: ImageProcessResultModel;
   /** The prompt that was used */
   prompt: string;

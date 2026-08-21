@@ -7,11 +7,11 @@
  */
 
 /**
- * The fixed OpenAI image model used for every generation
+ * The fixed Replicate-hosted OpenAI image model used for every generation
  */
 export type ImageProcessResultModel = typeof ImageProcessResultModel[keyof typeof ImageProcessResultModel];
 
 
 export const ImageProcessResultModel = {
-  'gpt-image-2': 'gpt-image-2',
+  'openai/gpt-image-2': 'openai/gpt-image-2',
 } as const;

@@ -1632,8 +1632,8 @@ components:
           description: Storage key of the generated image in App Storage
         model:
           type: string
-          enum: [gpt-image-2]
-          description: The fixed OpenAI image model used for every generation
+          enum: [openai/gpt-image-2]
+          description: The fixed Replicate-hosted OpenAI image model used for every generation
         prompt:
           type: string
           description: The prompt that was used

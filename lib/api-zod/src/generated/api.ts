@@ -458,7 +458,7 @@ export const ProcessImageBody = zod.object({
 export const ProcessImageResponse = zod.object({
   "outputUrl": zod.string().describe('Signed URL to view\/download the generated image'),
   "outputStorageKey": zod.string().describe('Storage key of the generated image in App Storage'),
-  "model": zod.enum(['gpt-image-2']).describe('The fixed OpenAI image model used for every generation'),
+  "model": zod.enum(['openai/gpt-image-2']).describe('The fixed Replicate-hosted OpenAI image model used for every generation'),
   "prompt": zod.string().describe('The prompt that was used')
 })
 

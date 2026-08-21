@@ -5,8 +5,16 @@
  * so callers cannot select a different image model.
  */
 
-export const OPENAI_IMAGE_MODEL = "gpt-image-2";
-const OPENAI_IMAGE_EDITS_URL = "https://api.openai.com/v1/images/edits";
+import sharp from "sharp";
+
+export const OPENAI_IMAGE_MODEL = "openai/gpt-image-2";
+const REPLICATE_GPT_IMAGE_URL =
+  "https://api.replicate.com/v1/models/openai/gpt-image-2/predictions";
+const SUPPORTED_ASPECT_RATIOS = [
+  { value: "1:1", ratio: 1 },
+  { value: "3:2", ratio: 3 / 2 },
+  { value: "2:3", ratio: 2 / 3 },
+] as const;
 
 export type ImageEditSource =
   | string
@@ -36,109 +44,172 @@ function classifyOpenAiImageFailure(status: number, body: string): OpenAiImageEr
   if (status === 401 || status === 403) {
     return new OpenAiImageError(
       "The AI image service is not configured correctly. Please try again later.",
-      `OpenAI image request rejected (${status}): ${body}`,
+      `Replicate GPT Image 2 request rejected (${status}): ${body}`,
     );
   }
   if (status === 429) {
     return new OpenAiImageError(
       "The AI image service is busy right now. Please try again in a minute.",
-      `OpenAI image request rate-limited: ${body}`,
+      `Replicate GPT Image 2 request rate-limited: ${body}`,
+    );
+  }
+  if (status === 402) {
+    return new OpenAiImageError(
+      "The AI image service is temporarily unavailable. Please try again later.",
+      `Replicate GPT Image 2 quota response: ${body}`,
     );
   }
   if (lower.includes("safety") || lower.includes("content policy") || lower.includes("moderation")) {
     return new OpenAiImageError(
       "Your photo couldn't be processed — the AI flagged it for content safety. Try a different image.",
-      `OpenAI image safety response (${status}): ${body}`,
+      `Replicate GPT Image 2 safety response (${status}): ${body}`,
     );
   }
   return new OpenAiImageError(
     "The AI couldn't complete the redesign. Please try again.",
-    `OpenAI image request failed (${status}): ${body}`,
+    `Replicate GPT Image 2 request failed (${status}): ${body}`,
   );
 }
 
-async function sourceToBlob(source: ImageEditSource, index: number): Promise<{ blob: Blob; filename: string }> {
-  if (typeof source !== "string") {
-    return {
-      blob: new Blob([Uint8Array.from(source.buffer)], { type: source.contentType || "image/jpeg" }),
-      filename: source.filename ?? `reference-${index + 1}.jpg`,
-    };
-  }
+function sourceToReplicateReference(source: ImageEditSource): string {
+  if (typeof source === "string") return source;
+  return `data:${source.contentType || "image/jpeg"};base64,${source.buffer.toString("base64")}`;
+}
+
+async function sourceBufferForMetadata(source: ImageEditSource): Promise<Buffer> {
+  if (typeof source !== "string") return source.buffer;
 
   const response = await fetch(source, { signal: AbortSignal.timeout(60_000) });
   if (!response.ok) {
     throw new OpenAiImageError(
       "The source photo could not be prepared for AI editing. Please try again.",
-      `Could not fetch image reference (${response.status})`,
+      `Could not download source image metadata (${response.status})`,
     );
   }
-
-  const contentType = response.headers.get("content-type")?.split(";")[0] || "image/jpeg";
-  if (!contentType.startsWith("image/")) {
-    throw new OpenAiImageError(
-      "The source photo could not be prepared for AI editing. Please try another image.",
-      `Unexpected source image content type: ${contentType}`,
-    );
-  }
-
-  return {
-    blob: new Blob([await response.arrayBuffer()], { type: contentType }),
-    filename: `reference-${index + 1}.${contentType.split("/")[1] || "jpg"}`,
-  };
+  return Buffer.from(await response.arrayBuffer());
 }
 
-function decodeImageResult(payload: unknown): { base64?: string; url?: string } | null {
-  if (!payload || typeof payload !== "object") return null;
-  const data = (payload as { data?: unknown }).data;
-  if (!Array.isArray(data) || data.length === 0 || !data[0] || typeof data[0] !== "object") return null;
-  const image = data[0] as { b64_json?: unknown; url?: unknown };
-  return {
-    ...(typeof image.b64_json === "string" ? { base64: image.b64_json } : {}),
-    ...(typeof image.url === "string" ? { url: image.url } : {}),
-  };
+async function aspectRatioForSource(source: ImageEditSource): Promise<(typeof SUPPORTED_ASPECT_RATIOS)[number]["value"]> {
+  try {
+    const metadata = await sharp(await sourceBufferForMetadata(source)).metadata();
+    if (!metadata.width || !metadata.height) throw new Error("image dimensions unavailable");
+    const sourceRatio = metadata.width / metadata.height;
+    return SUPPORTED_ASPECT_RATIOS.reduce((closest, candidate) =>
+      Math.abs(candidate.ratio - sourceRatio) < Math.abs(closest.ratio - sourceRatio)
+        ? candidate
+        : closest,
+    ).value;
+  } catch (error) {
+    if (error instanceof OpenAiImageError) throw error;
+    throw new OpenAiImageError(
+      "The source photo could not be prepared for AI editing. Please try another image.",
+      `Could not determine source image aspect ratio: ${String(error)}`,
+    );
+  }
+}
+
+type ReplicatePrediction = {
+  id: string;
+  status: string;
+  output?: unknown;
+  error?: unknown;
+  urls?: { get?: string };
+};
+
+function outputUrl(prediction: ReplicatePrediction): string | null {
+  const output = Array.isArray(prediction.output) ? prediction.output[0] : prediction.output;
+  if (typeof output === "string") return output;
+  if (output && typeof output === "object" && typeof (output as { url?: unknown }).url === "string") {
+    return (output as { url: string }).url;
+  }
+  return null;
+}
+
+async function waitForOutput(prediction: ReplicatePrediction, token: string): Promise<string> {
+  let current = prediction;
+  for (let attempt = 0; attempt < 150; attempt++) {
+    if (current.status === "succeeded") {
+      const url = outputUrl(current);
+      if (url) return url;
+      throw new OpenAiImageError(
+        "The AI image service returned no image. Please try again.",
+        "Replicate GPT Image 2 succeeded without an output URL",
+      );
+    }
+    if (current.status === "failed" || current.status === "canceled") {
+      throw new OpenAiImageError(
+        "The AI couldn't complete the redesign. Please try again.",
+        `Replicate GPT Image 2 prediction ${current.status}: ${String(current.error ?? "unknown error")}`,
+      );
+    }
+    if (!current.urls?.get) {
+      throw new OpenAiImageError(
+        "The AI image service returned an unusable result. Please try again.",
+        "Replicate GPT Image 2 prediction missing polling URL",
+      );
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+    const response = await fetch(current.urls.get, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(60_000),
+    });
+    if (!response.ok) throw classifyOpenAiImageFailure(response.status, await response.text());
+    current = await response.json() as ReplicatePrediction;
+  }
+  throw new OpenAiImageError(
+    "The AI image service is taking too long. Please try again.",
+    "Replicate GPT Image 2 prediction timed out after 5 minutes",
+  );
 }
 
 /**
- * Edit one room image, optionally with one product reference image. The OpenAI
- * API receives all image references in one request; the restyle pipeline
- * intentionally calls it sequentially so no request supplies multiple product
- * photos alongside the room.
+ * Edit one room image, optionally with one product reference image, using the
+ * Room Rules' fixed Replicate openai/gpt-image-2 request contract. The shared
+ * pipeline intentionally calls this sequentially so no request contains more
+ * than one product reference alongside the room.
  */
 export async function editWithGptImage(
   sources: ImageEditSource[],
   prompt: string,
 ): Promise<GeneratedImage> {
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) {
+  const token = process.env.REPLICATE_API_TOKEN;
+  if (!token) {
     throw new OpenAiImageError(
       "The AI image service is not configured yet. Please try again later.",
-      "OPENAI_API_KEY is not set",
+      "REPLICATE_API_TOKEN is not set",
     );
   }
   if (sources.length === 0) {
     throw new Error("At least one image source is required for an image edit");
   }
 
-  const form = new FormData();
-  form.set("model", OPENAI_IMAGE_MODEL);
-  form.set("prompt", prompt);
-  for (const [index, source] of sources.entries()) {
-    const { blob, filename } = await sourceToBlob(source, index);
-    form.append("image", blob, filename);
-  }
-
+  const aspectRatio = await aspectRatioForSource(sources[0]);
   let response: Response;
   try {
-    response = await fetch(OPENAI_IMAGE_EDITS_URL, {
+    response = await fetch(REPLICATE_GPT_IMAGE_URL, {
       method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}` },
-      body: form,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        Prefer: "wait=60",
+      },
+      body: JSON.stringify({
+        input: {
+          prompt,
+          input_images: sources.map(sourceToReplicateReference),
+          aspect_ratio: aspectRatio,
+          quality: "high",
+          number_of_images: 1,
+          output_format: "webp",
+          background: "opaque",
+        },
+      }),
       signal: AbortSignal.timeout(120_000),
     });
   } catch (error) {
     throw new OpenAiImageError(
       "The AI image service could not be reached. Please try again.",
-      `OpenAI image request failed: ${String(error)}`,
+      `Replicate GPT Image 2 request failed: ${String(error)}`,
     );
   }
 
@@ -146,26 +217,16 @@ export async function editWithGptImage(
     throw classifyOpenAiImageFailure(response.status, await response.text());
   }
 
-  const result = decodeImageResult(await response.json());
-  if (result?.base64) {
-    return { buffer: Buffer.from(result.base64, "base64"), contentType: "image/png" };
+  const generatedUrl = await waitForOutput(await response.json() as ReplicatePrediction, token);
+  const output = await fetch(generatedUrl, { signal: AbortSignal.timeout(60_000) });
+  if (!output.ok) {
+    throw new OpenAiImageError(
+      "The AI image service returned an unusable result. Please try again.",
+      `Replicate GPT Image 2 output download failed (${output.status})`,
+    );
   }
-  if (result?.url) {
-    const output = await fetch(result.url, { signal: AbortSignal.timeout(60_000) });
-    if (!output.ok) {
-      throw new OpenAiImageError(
-        "The AI image service returned an unusable result. Please try again.",
-        `OpenAI image output download failed (${output.status})`,
-      );
-    }
-    return {
-      buffer: Buffer.from(await output.arrayBuffer()),
-      contentType: output.headers.get("content-type")?.split(";")[0] || "image/png",
-    };
-  }
-
-  throw new OpenAiImageError(
-    "The AI image service returned no image. Please try again.",
-    "OpenAI image response did not include b64_json or url",
-  );
+  return {
+    buffer: Buffer.from(await output.arrayBuffer()),
+    contentType: output.headers.get("content-type")?.split(";")[0] || "image/webp",
+  };
 }

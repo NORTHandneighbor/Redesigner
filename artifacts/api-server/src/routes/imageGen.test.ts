@@ -60,7 +60,7 @@ vi.mock("../lib/openaiImage.js", () => {
   return {
     editWithGptImage: mockEditWithGptImage,
     OpenAiImageError,
-    OPENAI_IMAGE_MODEL: "gpt-image-2",
+    OPENAI_IMAGE_MODEL: "openai/gpt-image-2",
   };
 });
 
@@ -283,7 +283,7 @@ describe("POST /image-gen/restyle", () => {
       ["https://storage.example.com/photo.jpg"],
       "Make the room warmer.",
     );
-    expect(res.body.model).toBe("gpt-image-2");
+    expect(res.body.model).toBe("openai/gpt-image-2");
   });
 
   it("new renders are pending review: no shopToken, statusToken issued, review row inserted", async () => {

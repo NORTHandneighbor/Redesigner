@@ -12,7 +12,7 @@ export interface ImageProcessResult {
   outputUrl: string;
   /** Storage key of the generated image in App Storage */
   outputStorageKey: string;
-  /** The fixed OpenAI image model used for every generation */
+  /** The fixed Replicate-hosted OpenAI image model used for every generation */
   model: ImageProcessResultModel;
   /** The prompt that was used */
   prompt: string;
