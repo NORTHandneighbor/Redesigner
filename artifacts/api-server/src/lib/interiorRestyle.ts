@@ -571,6 +571,7 @@ function findRoomRulesFile(): string | null {
 export interface RoomRulesGuidance {
   architectureClause: string;
   designDirection: string;
+  visualQuality: string;
   defaultMoodId: string;
   moodFragment: string;
   avoidList: string;
@@ -597,6 +598,10 @@ export function loadRoomRulesGuidance(): RoomRulesGuidance {
       "North + Neighbor is warm American traditional with organic texture, restrained modern simplicity, " +
       "and intentional mood. Create a timeless, warm, collected, cozy, elevated, approachable, layered, " +
       "livable, photorealistic, and physically buildable room using fewer, better choices instead of clutter.",
+    visualQuality:
+      "Use balanced warm natural daylight, realistic exposure, soft natural shadows, and restrained contrast. " +
+      "Create a tailored, lived-in editorial composition with quiet texture from linen, wool, warm wood, ceramic, " +
+      "and aged warm metals when appropriate to the selected style and real catalog products.",
     defaultMoodId: DEFAULT_MOOD_ID,
     moodFragment:
       "Warm and collected mood: cream, mushroom, walnut, aged oak, olive and moss accents, " +
@@ -636,11 +641,15 @@ export function loadRoomRulesGuidance(): RoomRulesGuidance {
     const sharedSection = /##\s+(?:\d+\.\s+)?Shared North \+ Neighbor design DNA\s*\n([\s\S]*?)(?=\n##\s|\s*$)/i.exec(md)?.[1];
     const designDirection = sharedSection
       ? sharedSection
+          .replace(/###\s+Reference visual standard[\s\S]*?(?=\n###|\n##|\s*$)/i, "")
           .replace(/###\s+Important anti-sameness rule[\s\S]*$/i, "")
           .replace(/^[-*]\s*/gm, "")
           .replace(/\s+/g, " ")
           .trim()
       : null;
+    const visualQuality = /###\s*Reference visual standard\s*\n([\s\S]*?)(?=\n###|\n##|\s*$)/i.exec(
+      sharedSection ?? "",
+    )?.[1]?.replace(/\s+/g, " ").trim() || null;
 
     // Read the default mood from the rules table. Catalog matching uses the
     // same slug, so changing the rules file changes the rules-led direction.
@@ -662,6 +671,7 @@ export function loadRoomRulesGuidance(): RoomRulesGuidance {
     return {
       architectureClause: architectureClause ?? fallback.architectureClause,
       designDirection: designDirection ?? fallback.designDirection,
+      visualQuality: visualQuality ?? fallback.visualQuality,
       defaultMoodId: MOODS[defaultMoodId] ? defaultMoodId : fallback.defaultMoodId,
       moodFragment: moodFragment ?? fallback.moodFragment,
       avoidList: avoidList ?? fallback.avoidList,
@@ -771,6 +781,7 @@ export function buildRestylePrompt(
     `Edit this photograph of a ${room}. ${rules.architectureClause} ` +
     furnishingText +
     styleEditorial +
+    `North + Neighbor visual standard: ${rules.visualQuality} ` +
     `Apply this direction: ${moodText} ` +
     describeDimensions(dimensions) +
     `Style notes: this must look like a clear, sharp, unedited photograph taken with a real camera — ` +

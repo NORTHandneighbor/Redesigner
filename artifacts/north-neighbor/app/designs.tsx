@@ -139,6 +139,7 @@ export default function DesignsScreen() {
     const roomStorageKey = currentProject.roomStorageKey;
     const sourceToken = currentProject.roomSourceToken;
     const roomType = currentProject.roomType ?? undefined;
+    const moodId = currentProject.moodId ?? undefined;
     const hasRealImage =
       !!(roomImageId && roomStorageKey && !roomStorageKey.startsWith('mock/'));
 
@@ -172,6 +173,7 @@ export default function DesignsScreen() {
           const variant = await restyleHomeImage(roomImageId!, {
             imageKey: design.imageKey,
             roomType,
+            moodId,
             label: design.name,
           });
           if (!cancelled) {
@@ -327,6 +329,7 @@ export default function DesignsScreen() {
       const variant = await restyleHomeImage(roomImageId, {
         imageKey: target.imageKey,
         roomType: activeProj?.roomType ?? undefined,
+        moodId: activeProj?.moodId ?? undefined,
         label: target.name,
       });
       addGeneratedVariant(projectId, target.id, {

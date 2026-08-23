@@ -61,6 +61,10 @@ Every result should feel:
 
 Commonly compatible materials include warm woods, linen, wool, natural stone, woven texture, aged or warm metals, ceramic, and restrained black accents. These are a vocabulary, not a checklist.
 
+### Reference visual standard
+
+Use a warm, collected North + Neighbor editorial finish: balanced natural daylight, a subtle practical-lamp glow where the room supports it, realistic exposure, soft natural shadows, and restrained contrast. Compose with quiet visual depth rather than clutter. Favor a tonal base of ivory, parchment, mushroom, and warm taupe, with walnut or other dark warm wood used only when appropriate to the selected style and real catalog products. Let linen, wool, wood grain, ceramic, and aged warm metals add believable texture. The room should feel tailored, lived-in, and ready for daily life—not like a generic beige render, showroom, or copied layout from a reference image.
+
 ### Important anti-sameness rule
 
 The shared brand layer is a quality standard, not a fixed look. Do not force olive accents, greige walls, dark paneling, vintage rugs, landscape art, linen curtains, or brass into every result.

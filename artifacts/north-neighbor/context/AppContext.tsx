@@ -393,6 +393,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               roomType: project.roomType ?? undefined,
               label: label ?? design.name,
               dimensions: project.roomDimensions ?? undefined,
+              moodId: project.moodId ?? undefined,
             });
             variant = {
               id: remote.id,

@@ -17,6 +17,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import sharp from "sharp";
 import {
   buildRestylePrompt,
+  loadRoomRulesGuidance,
   callInteriorDesign,
   describeCatalogItems,
   isGradeFailing,
@@ -132,6 +133,23 @@ describe("buildRestylePrompt — catalog items present", () => {
     expect(prompt).toContain("Follow the current North + Neighbor design rules");
     expect(prompt).toMatch(/warm American traditional|organic texture|restrained modern simplicity/i);
     expect(prompt).not.toContain("Warm Minimal");
+  });
+
+  it("applies the North + Neighbor reference visual standard to rules-led designs", () => {
+    const prompt = buildRestylePrompt(undefined, "living-room", undefined, items);
+    expect(prompt).toContain("North + Neighbor visual standard");
+    expect(prompt).toMatch(/balanced natural daylight|balanced warm natural daylight/i);
+    expect(prompt).toMatch(/tailored, lived-in/i);
+  });
+
+  it("loads the reference visual standard from the live Room_Rules file", () => {
+    expect(loadRoomRulesGuidance().visualQuality).toContain("subtle practical-lamp glow");
+  });
+
+  it("applies the shared visual standard even when a legacy style is selected", () => {
+    const prompt = buildRestylePrompt("transitional", "living-room", undefined, items);
+    expect(prompt).toContain("North + Neighbor visual standard");
+    expect(prompt).toMatch(/realistic exposure/i);
   });
 });
 
