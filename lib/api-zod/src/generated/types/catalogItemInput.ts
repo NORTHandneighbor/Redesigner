@@ -34,6 +34,22 @@ export interface CatalogItemInput {
   depthIn?: number | null;
   /** Height in inches */
   heightIn?: number | null;
+  /** Packaged width in inches */
+  packagedWidthIn?: number | null;
+  /** Packaged depth in inches */
+  packagedDepthIn?: number | null;
+  /** Packaged height in inches */
+  packagedHeightIn?: number | null;
+  /** Required usable space in front of the product, in inches */
+  requiredFrontClearanceIn?: number | null;
+  /** Required usable space at the sides of the product, in inches */
+  requiredSideClearanceIn?: number | null;
+  /** Required usable space behind the product, in inches */
+  requiredBackClearanceIn?: number | null;
+  /** Source used to verify the product dimensions */
+  measurementSource?: string | null;
+  /** Date the product dimensions were last verified */
+  dimensionsVerifiedAt?: Date | null;
   notes?: string | null;
   /** Price in USD */
   price?: number | null;

@@ -26,3 +26,5 @@ export * from "./rate-limit-hits";
 export * from "./generated-image-products";
 export * from "./render-reviews";
 export * from "./restyle-jobs";
+export * from "./room-measurements";
+export * from "./fit-check-overrides";

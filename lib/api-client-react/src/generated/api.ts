@@ -27,7 +27,13 @@ import type {
   CreateHomeImageRequest,
   CreateHomeImageVariantRequest,
   DeleteCatalogItem200,
+  DesignerRoomDetail,
+  DesignerRoomSummary,
   ErrorResponse,
+  FitCheckInput,
+  FitCheckOverride,
+  FitCheckOverrideInput,
+  FitCheckResult,
   HealthStatus,
   HomeImage,
   HomeImageVariant,
@@ -47,6 +53,10 @@ import type {
   RestyleJobStatusResult,
   ReviewGuestRenderRequest,
   ReviewHomeImageVariantRequest,
+  RoomMeasurement,
+  RoomMeasurementInput,
+  RoomMeasurementResponse,
+  RoomMeasurementSubmitResult,
   SetProfilePhotoRequest,
   ShopTheLookInput,
   ShopTheLookResult,
@@ -2055,6 +2065,520 @@ export function useGetHomeImage<TData = Awaited<ReturnType<typeof getHomeImage>>
 
 
 
+
+export const getGetRoomMeasurementUrl = (id: string,) => {
+
+
+
+
+  return `/api/home-images/${id}/measurements`
+}
+
+/**
+ * @summary Get saved room measurements
+ */
+export const getRoomMeasurement = async (id: string, options?: RequestInit): Promise<RoomMeasurementResponse> => {
+
+  return customFetch<RoomMeasurementResponse>(getGetRoomMeasurementUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetRoomMeasurementQueryKey = (id: string,) => {
+    return [
+    `/api/home-images/${id}/measurements`
+    ] as const;
+    }
+
+
+export const getGetRoomMeasurementQueryOptions = <TData = Awaited<ReturnType<typeof getRoomMeasurement>>, TError = ErrorType<ErrorResponse>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRoomMeasurement>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRoomMeasurementQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRoomMeasurement>>> = ({ signal }) => getRoomMeasurement(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRoomMeasurement>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetRoomMeasurementQueryResult = NonNullable<Awaited<ReturnType<typeof getRoomMeasurement>>>
+export type GetRoomMeasurementQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Get saved room measurements
+ */
+
+export function useGetRoomMeasurement<TData = Awaited<ReturnType<typeof getRoomMeasurement>>, TError = ErrorType<ErrorResponse>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRoomMeasurement>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetRoomMeasurementQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSaveRoomMeasurementUrl = (id: string,) => {
+
+
+
+
+  return `/api/home-images/${id}/measurements`
+}
+
+/**
+ * @summary Save a room measurement draft
+ */
+export const saveRoomMeasurement = async (id: string,
+    roomMeasurementInput: RoomMeasurementInput, options?: RequestInit): Promise<RoomMeasurement> => {
+
+  return customFetch<RoomMeasurement>(getSaveRoomMeasurementUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(roomMeasurementInput)
+  }
+);}
+
+
+
+
+export const getSaveRoomMeasurementMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveRoomMeasurement>>, TError,{id: string;data: BodyType<RoomMeasurementInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveRoomMeasurement>>, TError,{id: string;data: BodyType<RoomMeasurementInput>}, TContext> => {
+
+const mutationKey = ['saveRoomMeasurement'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveRoomMeasurement>>, {id: string;data: BodyType<RoomMeasurementInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  saveRoomMeasurement(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveRoomMeasurementMutationResult = NonNullable<Awaited<ReturnType<typeof saveRoomMeasurement>>>
+    export type SaveRoomMeasurementMutationBody = BodyType<RoomMeasurementInput>
+    export type SaveRoomMeasurementMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Save a room measurement draft
+ */
+export const useSaveRoomMeasurement = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveRoomMeasurement>>, TError,{id: string;data: BodyType<RoomMeasurementInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof saveRoomMeasurement>>,
+        TError,
+        {id: string;data: BodyType<RoomMeasurementInput>},
+        TContext
+      > => {
+      return useMutation(getSaveRoomMeasurementMutationOptions(options));
+    }
+
+export const getSubmitRoomMeasurementUrl = (id: string,) => {
+
+
+
+
+  return `/api/home-images/${id}/measurements/submit`
+}
+
+/**
+ * @summary Validate and submit room measurements
+ */
+export const submitRoomMeasurement = async (id: string, options?: RequestInit): Promise<RoomMeasurementSubmitResult> => {
+
+  return customFetch<RoomMeasurementSubmitResult>(getSubmitRoomMeasurementUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getSubmitRoomMeasurementMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitRoomMeasurement>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof submitRoomMeasurement>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['submitRoomMeasurement'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof submitRoomMeasurement>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  submitRoomMeasurement(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SubmitRoomMeasurementMutationResult = NonNullable<Awaited<ReturnType<typeof submitRoomMeasurement>>>
+
+    export type SubmitRoomMeasurementMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Validate and submit room measurements
+ */
+export const useSubmitRoomMeasurement = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitRoomMeasurement>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof submitRoomMeasurement>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getSubmitRoomMeasurementMutationOptions(options));
+    }
+
+export const getCheckRoomProductFitUrl = (id: string,) => {
+
+
+
+
+  return `/api/home-images/${id}/fit-check`
+}
+
+/**
+ * @summary Check a catalog product against saved room measurements
+ */
+export const checkRoomProductFit = async (id: string,
+    fitCheckInput: FitCheckInput, options?: RequestInit): Promise<FitCheckResult> => {
+
+  return customFetch<FitCheckResult>(getCheckRoomProductFitUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(fitCheckInput)
+  }
+);}
+
+
+
+
+export const getCheckRoomProductFitMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkRoomProductFit>>, TError,{id: string;data: BodyType<FitCheckInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkRoomProductFit>>, TError,{id: string;data: BodyType<FitCheckInput>}, TContext> => {
+
+const mutationKey = ['checkRoomProductFit'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkRoomProductFit>>, {id: string;data: BodyType<FitCheckInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  checkRoomProductFit(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckRoomProductFitMutationResult = NonNullable<Awaited<ReturnType<typeof checkRoomProductFit>>>
+    export type CheckRoomProductFitMutationBody = BodyType<FitCheckInput>
+    export type CheckRoomProductFitMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Check a catalog product against saved room measurements
+ */
+export const useCheckRoomProductFit = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkRoomProductFit>>, TError,{id: string;data: BodyType<FitCheckInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof checkRoomProductFit>>,
+        TError,
+        {id: string;data: BodyType<FitCheckInput>},
+        TContext
+      > => {
+      return useMutation(getCheckRoomProductFitMutationOptions(options));
+    }
+
+export const getListDesignerRoomsUrl = () => {
+
+
+
+
+  return `/api/fit-check/designer/rooms`
+}
+
+/**
+ * @summary List rooms with submitted measurements for designers
+ */
+export const listDesignerRooms = async ( options?: RequestInit): Promise<DesignerRoomSummary[]> => {
+
+  return customFetch<DesignerRoomSummary[]>(getListDesignerRoomsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListDesignerRoomsQueryKey = () => {
+    return [
+    `/api/fit-check/designer/rooms`
+    ] as const;
+    }
+
+
+export const getListDesignerRoomsQueryOptions = <TData = Awaited<ReturnType<typeof listDesignerRooms>>, TError = ErrorType<ErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listDesignerRooms>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListDesignerRoomsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listDesignerRooms>>> = ({ signal }) => listDesignerRooms({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listDesignerRooms>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListDesignerRoomsQueryResult = NonNullable<Awaited<ReturnType<typeof listDesignerRooms>>>
+export type ListDesignerRoomsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary List rooms with submitted measurements for designers
+ */
+
+export function useListDesignerRooms<TData = Awaited<ReturnType<typeof listDesignerRooms>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listDesignerRooms>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListDesignerRoomsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetDesignerRoomUrl = (id: string,) => {
+
+
+
+
+  return `/api/fit-check/designer/rooms/${id}`
+}
+
+/**
+ * @summary Get a room measurement review packet
+ */
+export const getDesignerRoom = async (id: string, options?: RequestInit): Promise<DesignerRoomDetail> => {
+
+  return customFetch<DesignerRoomDetail>(getGetDesignerRoomUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDesignerRoomQueryKey = (id: string,) => {
+    return [
+    `/api/fit-check/designer/rooms/${id}`
+    ] as const;
+    }
+
+
+export const getGetDesignerRoomQueryOptions = <TData = Awaited<ReturnType<typeof getDesignerRoom>>, TError = ErrorType<ErrorResponse>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDesignerRoom>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDesignerRoomQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDesignerRoom>>> = ({ signal }) => getDesignerRoom(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDesignerRoom>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetDesignerRoomQueryResult = NonNullable<Awaited<ReturnType<typeof getDesignerRoom>>>
+export type GetDesignerRoomQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Get a room measurement review packet
+ */
+
+export function useGetDesignerRoom<TData = Awaited<ReturnType<typeof getDesignerRoom>>, TError = ErrorType<ErrorResponse>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDesignerRoom>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetDesignerRoomQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateFitCheckOverrideUrl = (id: string,) => {
+
+
+
+
+  return `/api/fit-check/designer/rooms/${id}/overrides`
+}
+
+/**
+ * @summary Record a designer fit-check override
+ */
+export const createFitCheckOverride = async (id: string,
+    fitCheckOverrideInput: FitCheckOverrideInput, options?: RequestInit): Promise<FitCheckOverride> => {
+
+  return customFetch<FitCheckOverride>(getCreateFitCheckOverrideUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(fitCheckOverrideInput)
+  }
+);}
+
+
+
+
+export const getCreateFitCheckOverrideMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFitCheckOverride>>, TError,{id: string;data: BodyType<FitCheckOverrideInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createFitCheckOverride>>, TError,{id: string;data: BodyType<FitCheckOverrideInput>}, TContext> => {
+
+const mutationKey = ['createFitCheckOverride'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createFitCheckOverride>>, {id: string;data: BodyType<FitCheckOverrideInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  createFitCheckOverride(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateFitCheckOverrideMutationResult = NonNullable<Awaited<ReturnType<typeof createFitCheckOverride>>>
+    export type CreateFitCheckOverrideMutationBody = BodyType<FitCheckOverrideInput>
+    export type CreateFitCheckOverrideMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Record a designer fit-check override
+ */
+export const useCreateFitCheckOverride = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFitCheckOverride>>, TError,{id: string;data: BodyType<FitCheckOverrideInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createFitCheckOverride>>,
+        TError,
+        {id: string;data: BodyType<FitCheckOverrideInput>},
+        TContext
+      > => {
+      return useMutation(getCreateFitCheckOverrideMutationOptions(options));
+    }
 
 export const getRenameHomeImageVariantUrl = (id: string,
     variantId: string,) => {

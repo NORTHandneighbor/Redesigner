@@ -8,6 +8,7 @@ import homeImageVariantsRouter from "./homeImageVariants";
 import profilePhotoRouter from "./profilePhoto";
 import catalogRouter from "./catalog";
 import imageGenRouter from "./imageGen";
+import fitCheckRouter from "./fitCheck";
 
 const router: IRouter = Router();
 
@@ -20,5 +21,6 @@ router.use(homeImageVariantsRouter);
 router.use(profilePhotoRouter);
 router.use(catalogRouter);
 router.use(imageGenRouter);
+router.use(fitCheckRouter);
 
 export default router;

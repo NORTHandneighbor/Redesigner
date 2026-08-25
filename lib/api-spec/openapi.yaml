@@ -813,6 +813,309 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /home-images/{id}/measurements:
+    get:
+      operationId: getRoomMeasurement
+      tags: [homeImages]
+      summary: Get saved room measurements
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Saved measurements, or an empty measurement value for a new project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomMeasurementResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Room project not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    put:
+      operationId: saveRoomMeasurement
+      tags: [homeImages]
+      summary: Save a room measurement draft
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomMeasurementInput"
+      responses:
+        "200":
+          description: Saved measurement draft
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomMeasurement"
+        "400":
+          description: Invalid measurement data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Room project not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /home-images/{id}/measurements/submit:
+    post:
+      operationId: submitRoomMeasurement
+      tags: [homeImages]
+      summary: Validate and submit room measurements
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Submitted measurements or validation issues
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomMeasurementSubmitResult"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No saved measurement draft
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /home-images/{id}/fit-check:
+    post:
+      operationId: checkRoomProductFit
+      tags: [homeImages]
+      summary: Check a catalog product against saved room measurements
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FitCheckInput"
+      responses:
+        "200":
+          description: Fit decision
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FitCheckResult"
+        "400":
+          description: Invalid fit-check input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Room project or product not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /fit-check/designer/rooms:
+    get:
+      operationId: listDesignerRooms
+      tags: [fitCheck]
+      summary: List rooms with submitted measurements for designers
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Submitted room measurements
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DesignerRoomSummary"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Designer access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /fit-check/designer/rooms/{id}:
+    get:
+      operationId: getDesignerRoom
+      tags: [fitCheck]
+      summary: Get a room measurement review packet
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Room review packet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesignerRoomDetail"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Designer access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Room not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /fit-check/designer/rooms/{id}/overrides:
+    post:
+      operationId: createFitCheckOverride
+      tags: [fitCheck]
+      summary: Record a designer fit-check override
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FitCheckOverrideInput"
+      responses:
+        "201":
+          description: Recorded override
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FitCheckOverride"
+        "400":
+          description: Invalid override
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Designer access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Room or product not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /home-images/{id}/variants/{variantId}:
     patch:
       operationId: renameHomeImageVariant
@@ -1567,6 +1870,39 @@ components:
           type: number
           nullable: true
           description: Height in inches
+        packagedWidthIn:
+          type: number
+          nullable: true
+          description: Packaged width in inches
+        packagedDepthIn:
+          type: number
+          nullable: true
+          description: Packaged depth in inches
+        packagedHeightIn:
+          type: number
+          nullable: true
+          description: Packaged height in inches
+        requiredFrontClearanceIn:
+          type: number
+          nullable: true
+          description: Required usable space in front of the product, in inches
+        requiredSideClearanceIn:
+          type: number
+          nullable: true
+          description: Required usable space at the sides of the product, in inches
+        requiredBackClearanceIn:
+          type: number
+          nullable: true
+          description: Required usable space behind the product, in inches
+        measurementSource:
+          type: string
+          nullable: true
+          description: Source used to verify the product dimensions
+        dimensionsVerifiedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Date the product dimensions were last verified
         notes:
           type: string
           nullable: true
@@ -1600,6 +1936,349 @@ components:
           required:
             - id
             - createdAt
+
+    MeasurementIssue:
+      type: object
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+        severity:
+          type: string
+          enum: [error, warning]
+      required: [field, message, severity]
+
+    MeasurementWall:
+      type: object
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        lengthIn:
+          type: number
+          nullable: true
+      required: [id, label, lengthIn]
+
+    MeasurementOpening:
+      type: object
+      properties:
+        id:
+          type: string
+        wallId:
+          type: string
+        offsetIn:
+          type: number
+          nullable: true
+        widthIn:
+          type: number
+          nullable: true
+        heightIn:
+          type: number
+          nullable: true
+        sillHeightIn:
+          type: number
+          nullable: true
+        swing:
+          type: string
+          nullable: true
+          enum: [in, out, left, right, none, null]
+      required: [id, wallId, offsetIn, widthIn, heightIn]
+
+    MeasurementObstacle:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+        label:
+          type: string
+        wallId:
+          type: string
+          nullable: true
+        offsetIn:
+          type: number
+          nullable: true
+        xIn:
+          type: number
+          nullable: true
+        yIn:
+          type: number
+          nullable: true
+        widthIn:
+          type: number
+          nullable: true
+        depthIn:
+          type: number
+          nullable: true
+        heightIn:
+          type: number
+          nullable: true
+      required: [id, type, label, widthIn, depthIn]
+
+    DeliveryPath:
+      type: object
+      properties:
+        doorwayWidthIn:
+          type: number
+          nullable: true
+        hallwayWidthIn:
+          type: number
+          nullable: true
+        stairWidthIn:
+          type: number
+          nullable: true
+      required: [doorwayWidthIn, hallwayWidthIn, stairWidthIn]
+
+    RoomMeasurementInput:
+      type: object
+      properties:
+        roomName:
+          type: string
+          nullable: true
+        roomType:
+          type: string
+          nullable: true
+        lengthIn:
+          type: number
+          nullable: true
+        widthIn:
+          type: number
+          nullable: true
+        ceilingHeightIn:
+          type: number
+          nullable: true
+        walls:
+          type: array
+          items:
+            $ref: "#/components/schemas/MeasurementWall"
+        doors:
+          type: array
+          items:
+            $ref: "#/components/schemas/MeasurementOpening"
+        windows:
+          type: array
+          items:
+            $ref: "#/components/schemas/MeasurementOpening"
+        obstacles:
+          type: array
+          items:
+            $ref: "#/components/schemas/MeasurementObstacle"
+        deliveryPath:
+          $ref: "#/components/schemas/DeliveryPath"
+        photoStorageKeys:
+          type: array
+          maxItems: 4
+          items:
+            type: string
+        walkthroughVideoStorageKey:
+          type: string
+          nullable: true
+        confirmed:
+          type: boolean
+      required:
+        - roomName
+        - roomType
+        - lengthIn
+        - widthIn
+        - ceilingHeightIn
+        - walls
+        - doors
+        - windows
+        - obstacles
+        - deliveryPath
+        - photoStorageKeys
+        - walkthroughVideoStorageKey
+        - confirmed
+
+    RoomMeasurement:
+      allOf:
+        - $ref: "#/components/schemas/RoomMeasurementInput"
+        - type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            homeImageId:
+              type: string
+              format: uuid
+            status:
+              type: string
+              enum: [draft, submitted]
+            validationErrors:
+              type: array
+              items:
+                $ref: "#/components/schemas/MeasurementIssue"
+            confirmedAt:
+              type: string
+              format: date-time
+              nullable: true
+            submittedAt:
+              type: string
+              format: date-time
+              nullable: true
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+          required: [id, homeImageId, status, validationErrors, confirmedAt, submittedAt, createdAt, updatedAt]
+
+    RoomMeasurementResponse:
+      type: object
+      properties:
+        measurement:
+          allOf:
+            - $ref: "#/components/schemas/RoomMeasurement"
+          nullable: true
+      required: [measurement]
+
+    RoomMeasurementSubmitResult:
+      type: object
+      properties:
+        submitted:
+          type: boolean
+        measurement:
+          $ref: "#/components/schemas/RoomMeasurement"
+        issues:
+          type: array
+          items:
+            $ref: "#/components/schemas/MeasurementIssue"
+      required: [submitted, measurement, issues]
+
+    FitCheckPlacement:
+      type: object
+      properties:
+        xIn:
+          type: number
+        yIn:
+          type: number
+        rotationDeg:
+          type: number
+          enum: [0, 90]
+        mainWalkwayIn:
+          type: number
+          nullable: true
+        secondaryWalkwayIn:
+          type: number
+          nullable: true
+        frontClearanceIn:
+          type: number
+          nullable: true
+        sideClearanceIn:
+          type: number
+          nullable: true
+        backClearanceIn:
+          type: number
+          nullable: true
+      required: [xIn, yIn]
+
+    FitCheckInput:
+      type: object
+      properties:
+        productId:
+          type: string
+          format: uuid
+        placement:
+          $ref: "#/components/schemas/FitCheckPlacement"
+      required: [productId, placement]
+
+    FitCheckResult:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [VERIFIED_FIT, COZY_FIT, DOES_NOT_FIT, NOT_VERIFIED, NEEDS_REVIEW]
+        label:
+          type: string
+        reasons:
+          type: array
+          items:
+            type: string
+        productId:
+          type: string
+          format: uuid
+        disclaimer:
+          type: string
+      required: [status, label, reasons, productId, disclaimer]
+
+    DesignerRoomSummary:
+      type: object
+      properties:
+        homeImageId:
+          type: string
+          format: uuid
+        roomName:
+          type: string
+          nullable: true
+        roomType:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [draft, submitted]
+        submittedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required: [homeImageId, roomName, roomType, status, submittedAt]
+
+    DesignerRoomDetail:
+      type: object
+      properties:
+        homeImage:
+          $ref: "#/components/schemas/HomeImage"
+        measurement:
+          $ref: "#/components/schemas/RoomMeasurement"
+        products:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogItem"
+        overrides:
+          type: array
+          items:
+            $ref: "#/components/schemas/FitCheckOverride"
+      required: [homeImage, measurement, products, overrides]
+
+    FitCheckOverrideInput:
+      type: object
+      properties:
+        productId:
+          type: string
+          format: uuid
+        originalStatus:
+          type: string
+          enum: [VERIFIED_FIT, COZY_FIT, DOES_NOT_FIT, NOT_VERIFIED, NEEDS_REVIEW]
+        overrideStatus:
+          type: string
+          enum: [VERIFIED_FIT, COZY_FIT, DOES_NOT_FIT, NOT_VERIFIED, NEEDS_REVIEW]
+        note:
+          type: string
+          minLength: 1
+          maxLength: 1000
+      required: [productId, originalStatus, overrideStatus, note]
+
+    FitCheckOverride:
+      allOf:
+        - $ref: "#/components/schemas/FitCheckOverrideInput"
+        - type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            homeImageId:
+              type: string
+              format: uuid
+            reviewerUserId:
+              type: string
+              format: uuid
+            createdAt:
+              type: string
+              format: date-time
+          required: [id, homeImageId, reviewerUserId, createdAt]
 
     ImageRestyleResult:
       type: object

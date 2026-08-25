@@ -344,6 +344,14 @@ export const ListCatalogItemsResponseItem = zod.object({
   "widthIn": zod.number().nullish().describe('Width in inches'),
   "depthIn": zod.number().nullish().describe('Depth in inches'),
   "heightIn": zod.number().nullish().describe('Height in inches'),
+  "packagedWidthIn": zod.number().nullish().describe('Packaged width in inches'),
+  "packagedDepthIn": zod.number().nullish().describe('Packaged depth in inches'),
+  "packagedHeightIn": zod.number().nullish().describe('Packaged height in inches'),
+  "requiredFrontClearanceIn": zod.number().nullish().describe('Required usable space in front of the product, in inches'),
+  "requiredSideClearanceIn": zod.number().nullish().describe('Required usable space at the sides of the product, in inches'),
+  "requiredBackClearanceIn": zod.number().nullish().describe('Required usable space behind the product, in inches'),
+  "measurementSource": zod.string().nullish().describe('Source used to verify the product dimensions'),
+  "dimensionsVerifiedAt": zod.coerce.date().nullish().describe('Date the product dimensions were last verified'),
   "notes": zod.string().nullish(),
   "price": zod.number().nullish().describe('Price in USD')
 }).and(zod.object({
@@ -374,6 +382,14 @@ export const CreateCatalogItemBody = zod.object({
   "widthIn": zod.number().nullish().describe('Width in inches'),
   "depthIn": zod.number().nullish().describe('Depth in inches'),
   "heightIn": zod.number().nullish().describe('Height in inches'),
+  "packagedWidthIn": zod.number().nullish().describe('Packaged width in inches'),
+  "packagedDepthIn": zod.number().nullish().describe('Packaged depth in inches'),
+  "packagedHeightIn": zod.number().nullish().describe('Packaged height in inches'),
+  "requiredFrontClearanceIn": zod.number().nullish().describe('Required usable space in front of the product, in inches'),
+  "requiredSideClearanceIn": zod.number().nullish().describe('Required usable space at the sides of the product, in inches'),
+  "requiredBackClearanceIn": zod.number().nullish().describe('Required usable space behind the product, in inches'),
+  "measurementSource": zod.string().nullish().describe('Source used to verify the product dimensions'),
+  "dimensionsVerifiedAt": zod.coerce.date().nullish().describe('Date the product dimensions were last verified'),
   "notes": zod.string().nullish(),
   "price": zod.number().nullish().describe('Price in USD')
 })
@@ -394,6 +410,14 @@ export const CreateCatalogItemResponse = zod.object({
   "widthIn": zod.number().nullish().describe('Width in inches'),
   "depthIn": zod.number().nullish().describe('Depth in inches'),
   "heightIn": zod.number().nullish().describe('Height in inches'),
+  "packagedWidthIn": zod.number().nullish().describe('Packaged width in inches'),
+  "packagedDepthIn": zod.number().nullish().describe('Packaged depth in inches'),
+  "packagedHeightIn": zod.number().nullish().describe('Packaged height in inches'),
+  "requiredFrontClearanceIn": zod.number().nullish().describe('Required usable space in front of the product, in inches'),
+  "requiredSideClearanceIn": zod.number().nullish().describe('Required usable space at the sides of the product, in inches'),
+  "requiredBackClearanceIn": zod.number().nullish().describe('Required usable space behind the product, in inches'),
+  "measurementSource": zod.string().nullish().describe('Source used to verify the product dimensions'),
+  "dimensionsVerifiedAt": zod.coerce.date().nullish().describe('Date the product dimensions were last verified'),
   "notes": zod.string().nullish(),
   "price": zod.number().nullish().describe('Price in USD')
 }).and(zod.object({
@@ -427,6 +451,14 @@ export const UpdateCatalogItemBody = zod.object({
   "widthIn": zod.number().nullish().describe('Width in inches'),
   "depthIn": zod.number().nullish().describe('Depth in inches'),
   "heightIn": zod.number().nullish().describe('Height in inches'),
+  "packagedWidthIn": zod.number().nullish().describe('Packaged width in inches'),
+  "packagedDepthIn": zod.number().nullish().describe('Packaged depth in inches'),
+  "packagedHeightIn": zod.number().nullish().describe('Packaged height in inches'),
+  "requiredFrontClearanceIn": zod.number().nullish().describe('Required usable space in front of the product, in inches'),
+  "requiredSideClearanceIn": zod.number().nullish().describe('Required usable space at the sides of the product, in inches'),
+  "requiredBackClearanceIn": zod.number().nullish().describe('Required usable space behind the product, in inches'),
+  "measurementSource": zod.string().nullish().describe('Source used to verify the product dimensions'),
+  "dimensionsVerifiedAt": zod.coerce.date().nullish().describe('Date the product dimensions were last verified'),
   "notes": zod.string().nullish(),
   "price": zod.number().nullish().describe('Price in USD')
 })
@@ -447,6 +479,14 @@ export const UpdateCatalogItemResponse = zod.object({
   "widthIn": zod.number().nullish().describe('Width in inches'),
   "depthIn": zod.number().nullish().describe('Depth in inches'),
   "heightIn": zod.number().nullish().describe('Height in inches'),
+  "packagedWidthIn": zod.number().nullish().describe('Packaged width in inches'),
+  "packagedDepthIn": zod.number().nullish().describe('Packaged depth in inches'),
+  "packagedHeightIn": zod.number().nullish().describe('Packaged height in inches'),
+  "requiredFrontClearanceIn": zod.number().nullish().describe('Required usable space in front of the product, in inches'),
+  "requiredSideClearanceIn": zod.number().nullish().describe('Required usable space at the sides of the product, in inches'),
+  "requiredBackClearanceIn": zod.number().nullish().describe('Required usable space behind the product, in inches'),
+  "measurementSource": zod.string().nullish().describe('Source used to verify the product dimensions'),
+  "dimensionsVerifiedAt": zod.coerce.date().nullish().describe('Date the product dimensions were last verified'),
   "notes": zod.string().nullish(),
   "price": zod.number().nullish().describe('Price in USD')
 }).and(zod.object({
@@ -541,6 +581,505 @@ export const GetHomeImageResponse = zod.object({
   "label": zod.string().nullish(),
   "createdAt": zod.coerce.date()
 })
+
+
+/**
+ * @summary Get saved room measurements
+ */
+export const GetRoomMeasurementParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const getRoomMeasurementResponseMeasurementOneOnePhotoStorageKeysMax = 4;
+
+
+
+export const GetRoomMeasurementResponse = zod.object({
+  "measurement": zod.object({
+  "roomName": zod.string().nullable(),
+  "roomType": zod.string().nullable(),
+  "lengthIn": zod.number().nullable(),
+  "widthIn": zod.number().nullable(),
+  "ceilingHeightIn": zod.number().nullable(),
+  "walls": zod.array(zod.object({
+  "id": zod.string(),
+  "label": zod.string(),
+  "lengthIn": zod.number().nullable()
+})),
+  "doors": zod.array(zod.object({
+  "id": zod.string(),
+  "wallId": zod.string(),
+  "offsetIn": zod.number().nullable(),
+  "widthIn": zod.number().nullable(),
+  "heightIn": zod.number().nullable(),
+  "sillHeightIn": zod.number().nullish(),
+  "swing": zod.union([zod.literal('in'),zod.literal('out'),zod.literal('left'),zod.literal('right'),zod.literal('none'),zod.literal(null)]).nullish()
+})),
+  "windows": zod.array(zod.object({
+  "id": zod.string(),
+  "wallId": zod.string(),
+  "offsetIn": zod.number().nullable(),
+  "widthIn": zod.number().nullable(),
+  "heightIn": zod.number().nullable(),
+  "sillHeightIn": zod.number().nullish(),
+  "swing": zod.union([zod.literal('in'),zod.literal('out'),zod.literal('left'),zod.literal('right'),zod.literal('none'),zod.literal(null)]).nullish()
+})),
+  "obstacles": zod.array(zod.object({
+  "id": zod.string(),
+  "type": zod.string(),
+  "label": zod.string(),
+  "wallId": zod.string().nullish(),
+  "offsetIn": zod.number().nullish(),
+  "xIn": zod.number().nullish(),
+  "yIn": zod.number().nullish(),
+  "widthIn": zod.number().nullable(),
+  "depthIn": zod.number().nullable(),
+  "heightIn": zod.number().nullish()
+})),
+  "deliveryPath": zod.object({
+  "doorwayWidthIn": zod.number().nullable(),
+  "hallwayWidthIn": zod.number().nullable(),
+  "stairWidthIn": zod.number().nullable()
+}),
+  "photoStorageKeys": zod.array(zod.string()).max(getRoomMeasurementResponseMeasurementOneOnePhotoStorageKeysMax),
+  "walkthroughVideoStorageKey": zod.string().nullable(),
+  "confirmed": zod.boolean()
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "homeImageId": zod.string().uuid(),
+  "status": zod.enum(['draft', 'submitted']),
+  "validationErrors": zod.array(zod.object({
+  "field": zod.string(),
+  "message": zod.string(),
+  "severity": zod.enum(['error', 'warning'])
+})),
+  "confirmedAt": zod.coerce.date().nullable(),
+  "submittedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})).nullable()
+})
+
+
+/**
+ * @summary Save a room measurement draft
+ */
+export const SaveRoomMeasurementParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const saveRoomMeasurementBodyPhotoStorageKeysMax = 4;
+
+
+
+export const SaveRoomMeasurementBody = zod.object({
+  "roomName": zod.string().nullable(),
+  "roomType": zod.string().nullable(),
+  "lengthIn": zod.number().nullable(),
+  "widthIn": zod.number().nullable(),
+  "ceilingHeightIn": zod.number().nullable(),
+  "walls": zod.array(zod.object({
+  "id": zod.string(),
+  "label": zod.string(),
+  "lengthIn": zod.number().nullable()
+})),
+  "doors": zod.array(zod.object({
+  "id": zod.string(),
+  "wallId": zod.string(),
+  "offsetIn": zod.number().nullable(),
+  "widthIn": zod.number().nullable(),
+  "heightIn": zod.number().nullable(),
+  "sillHeightIn": zod.number().nullish(),
+  "swing": zod.union([zod.literal('in'),zod.literal('out'),zod.literal('left'),zod.literal('right'),zod.literal('none'),zod.literal(null)]).nullish()
+})),
+  "windows": zod.array(zod.object({
+  "id": zod.string(),
+  "wallId": zod.string(),
+  "offsetIn": zod.number().nullable(),
+  "widthIn": zod.number().nullable(),
+  "heightIn": zod.number().nullable(),
+  "sillHeightIn": zod.number().nullish(),
+  "swing": zod.union([zod.literal('in'),zod.literal('out'),zod.literal('left'),zod.literal('right'),zod.literal('none'),zod.literal(null)]).nullish()
+})),
+  "obstacles": zod.array(zod.object({
+  "id": zod.string(),
+  "type": zod.string(),
+  "label": zod.string(),
+  "wallId": zod.string().nullish(),
+  "offsetIn": zod.number().nullish(),
+  "xIn": zod.number().nullish(),
+  "yIn": zod.number().nullish(),
+  "widthIn": zod.number().nullable(),
+  "depthIn": zod.number().nullable(),
+  "heightIn": zod.number().nullish()
+})),
+  "deliveryPath": zod.object({
+  "doorwayWidthIn": zod.number().nullable(),
+  "hallwayWidthIn": zod.number().nullable(),
+  "stairWidthIn": zod.number().nullable()
+}),
+  "photoStorageKeys": zod.array(zod.string()).max(saveRoomMeasurementBodyPhotoStorageKeysMax),
+  "walkthroughVideoStorageKey": zod.string().nullable(),
+  "confirmed": zod.boolean()
+})
+
+export const saveRoomMeasurementResponseOnePhotoStorageKeysMax = 4;
+
+
+
+export const SaveRoomMeasurementResponse = zod.object({
+  "roomName": zod.string().nullable(),
+  "roomType": zod.string().nullable(),
+  "lengthIn": zod.number().nullable(),
+  "widthIn": zod.number().nullable(),
+  "ceilingHeightIn": zod.number().nullable(),
+  "walls": zod.array(zod.object({
+  "id": zod.string(),
+  "label": zod.string(),
+  "lengthIn": zod.number().nullable()
+})),
+  "doors": zod.array(zod.object({
+  "id": zod.string(),
+  "wallId": zod.string(),
+  "offsetIn": zod.number().nullable(),
+  "widthIn": zod.number().nullable(),
+  "heightIn": zod.number().nullable(),
+  "sillHeightIn": zod.number().nullish(),
+  "swing": zod.union([zod.literal('in'),zod.literal('out'),zod.literal('left'),zod.literal('right'),zod.literal('none'),zod.literal(null)]).nullish()
+})),
+  "windows": zod.array(zod.object({
+  "id": zod.string(),
+  "wallId": zod.string(),
+  "offsetIn": zod.number().nullable(),
+  "widthIn": zod.number().nullable(),
+  "heightIn": zod.number().nullable(),
+  "sillHeightIn": zod.number().nullish(),
+  "swing": zod.union([zod.literal('in'),zod.literal('out'),zod.literal('left'),zod.literal('right'),zod.literal('none'),zod.literal(null)]).nullish()
+})),
+  "obstacles": zod.array(zod.object({
+  "id": zod.string(),
+  "type": zod.string(),
+  "label": zod.string(),
+  "wallId": zod.string().nullish(),
+  "offsetIn": zod.number().nullish(),
+  "xIn": zod.number().nullish(),
+  "yIn": zod.number().nullish(),
+  "widthIn": zod.number().nullable(),
+  "depthIn": zod.number().nullable(),
+  "heightIn": zod.number().nullish()
+})),
+  "deliveryPath": zod.object({
+  "doorwayWidthIn": zod.number().nullable(),
+  "hallwayWidthIn": zod.number().nullable(),
+  "stairWidthIn": zod.number().nullable()
+}),
+  "photoStorageKeys": zod.array(zod.string()).max(saveRoomMeasurementResponseOnePhotoStorageKeysMax),
+  "walkthroughVideoStorageKey": zod.string().nullable(),
+  "confirmed": zod.boolean()
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "homeImageId": zod.string().uuid(),
+  "status": zod.enum(['draft', 'submitted']),
+  "validationErrors": zod.array(zod.object({
+  "field": zod.string(),
+  "message": zod.string(),
+  "severity": zod.enum(['error', 'warning'])
+})),
+  "confirmedAt": zod.coerce.date().nullable(),
+  "submittedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+
+
+/**
+ * @summary Validate and submit room measurements
+ */
+export const SubmitRoomMeasurementParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const submitRoomMeasurementResponseMeasurementOnePhotoStorageKeysMax = 4;
+
+
+
+export const SubmitRoomMeasurementResponse = zod.object({
+  "submitted": zod.boolean(),
+  "measurement": zod.object({
+  "roomName": zod.string().nullable(),
+  "roomType": zod.string().nullable(),
+  "lengthIn": zod.number().nullable(),
+  "widthIn": zod.number().nullable(),
+  "ceilingHeightIn": zod.number().nullable(),
+  "walls": zod.array(zod.object({
+  "id": zod.string(),
+  "label": zod.string(),
+  "lengthIn": zod.number().nullable()
+})),
+  "doors": zod.array(zod.object({
+  "id": zod.string(),
+  "wallId": zod.string(),
+  "offsetIn": zod.number().nullable(),
+  "widthIn": zod.number().nullable(),
+  "heightIn": zod.number().nullable(),
+  "sillHeightIn": zod.number().nullish(),
+  "swing": zod.union([zod.literal('in'),zod.literal('out'),zod.literal('left'),zod.literal('right'),zod.literal('none'),zod.literal(null)]).nullish()
+})),
+  "windows": zod.array(zod.object({
+  "id": zod.string(),
+  "wallId": zod.string(),
+  "offsetIn": zod.number().nullable(),
+  "widthIn": zod.number().nullable(),
+  "heightIn": zod.number().nullable(),
+  "sillHeightIn": zod.number().nullish(),
+  "swing": zod.union([zod.literal('in'),zod.literal('out'),zod.literal('left'),zod.literal('right'),zod.literal('none'),zod.literal(null)]).nullish()
+})),
+  "obstacles": zod.array(zod.object({
+  "id": zod.string(),
+  "type": zod.string(),
+  "label": zod.string(),
+  "wallId": zod.string().nullish(),
+  "offsetIn": zod.number().nullish(),
+  "xIn": zod.number().nullish(),
+  "yIn": zod.number().nullish(),
+  "widthIn": zod.number().nullable(),
+  "depthIn": zod.number().nullable(),
+  "heightIn": zod.number().nullish()
+})),
+  "deliveryPath": zod.object({
+  "doorwayWidthIn": zod.number().nullable(),
+  "hallwayWidthIn": zod.number().nullable(),
+  "stairWidthIn": zod.number().nullable()
+}),
+  "photoStorageKeys": zod.array(zod.string()).max(submitRoomMeasurementResponseMeasurementOnePhotoStorageKeysMax),
+  "walkthroughVideoStorageKey": zod.string().nullable(),
+  "confirmed": zod.boolean()
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "homeImageId": zod.string().uuid(),
+  "status": zod.enum(['draft', 'submitted']),
+  "validationErrors": zod.array(zod.object({
+  "field": zod.string(),
+  "message": zod.string(),
+  "severity": zod.enum(['error', 'warning'])
+})),
+  "confirmedAt": zod.coerce.date().nullable(),
+  "submittedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "issues": zod.array(zod.object({
+  "field": zod.string(),
+  "message": zod.string(),
+  "severity": zod.enum(['error', 'warning'])
+}))
+})
+
+
+/**
+ * @summary Check a catalog product against saved room measurements
+ */
+export const CheckRoomProductFitParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const CheckRoomProductFitBody = zod.object({
+  "productId": zod.string().uuid(),
+  "placement": zod.object({
+  "xIn": zod.number(),
+  "yIn": zod.number(),
+  "rotationDeg": zod.union([zod.literal(0),zod.literal(90)]).optional(),
+  "mainWalkwayIn": zod.number().nullish(),
+  "secondaryWalkwayIn": zod.number().nullish(),
+  "frontClearanceIn": zod.number().nullish(),
+  "sideClearanceIn": zod.number().nullish(),
+  "backClearanceIn": zod.number().nullish()
+})
+})
+
+export const CheckRoomProductFitResponse = zod.object({
+  "status": zod.enum(['VERIFIED_FIT', 'COZY_FIT', 'DOES_NOT_FIT', 'NOT_VERIFIED', 'NEEDS_REVIEW']),
+  "label": zod.string(),
+  "reasons": zod.array(zod.string()),
+  "productId": zod.string().uuid(),
+  "disclaimer": zod.string()
+})
+
+
+/**
+ * @summary List rooms with submitted measurements for designers
+ */
+export const ListDesignerRoomsResponseItem = zod.object({
+  "homeImageId": zod.string().uuid(),
+  "roomName": zod.string().nullable(),
+  "roomType": zod.string().nullable(),
+  "status": zod.enum(['draft', 'submitted']),
+  "submittedAt": zod.coerce.date().nullable()
+})
+export const ListDesignerRoomsResponse = zod.array(ListDesignerRoomsResponseItem)
+
+
+/**
+ * @summary Get a room measurement review packet
+ */
+export const GetDesignerRoomParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const getDesignerRoomResponseMeasurementOnePhotoStorageKeysMax = 4;
+
+export const getDesignerRoomResponseProductsItemOneExtraImageStorageKeysMax = 6;
+
+export const getDesignerRoomResponseOverridesItemOneNoteMax = 1000;
+
+
+
+export const GetDesignerRoomResponse = zod.object({
+  "homeImage": zod.object({
+  "id": zod.string().uuid(),
+  "ownerId": zod.string().uuid(),
+  "storageKey": zod.string(),
+  "label": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+}),
+  "measurement": zod.object({
+  "roomName": zod.string().nullable(),
+  "roomType": zod.string().nullable(),
+  "lengthIn": zod.number().nullable(),
+  "widthIn": zod.number().nullable(),
+  "ceilingHeightIn": zod.number().nullable(),
+  "walls": zod.array(zod.object({
+  "id": zod.string(),
+  "label": zod.string(),
+  "lengthIn": zod.number().nullable()
+})),
+  "doors": zod.array(zod.object({
+  "id": zod.string(),
+  "wallId": zod.string(),
+  "offsetIn": zod.number().nullable(),
+  "widthIn": zod.number().nullable(),
+  "heightIn": zod.number().nullable(),
+  "sillHeightIn": zod.number().nullish(),
+  "swing": zod.union([zod.literal('in'),zod.literal('out'),zod.literal('left'),zod.literal('right'),zod.literal('none'),zod.literal(null)]).nullish()
+})),
+  "windows": zod.array(zod.object({
+  "id": zod.string(),
+  "wallId": zod.string(),
+  "offsetIn": zod.number().nullable(),
+  "widthIn": zod.number().nullable(),
+  "heightIn": zod.number().nullable(),
+  "sillHeightIn": zod.number().nullish(),
+  "swing": zod.union([zod.literal('in'),zod.literal('out'),zod.literal('left'),zod.literal('right'),zod.literal('none'),zod.literal(null)]).nullish()
+})),
+  "obstacles": zod.array(zod.object({
+  "id": zod.string(),
+  "type": zod.string(),
+  "label": zod.string(),
+  "wallId": zod.string().nullish(),
+  "offsetIn": zod.number().nullish(),
+  "xIn": zod.number().nullish(),
+  "yIn": zod.number().nullish(),
+  "widthIn": zod.number().nullable(),
+  "depthIn": zod.number().nullable(),
+  "heightIn": zod.number().nullish()
+})),
+  "deliveryPath": zod.object({
+  "doorwayWidthIn": zod.number().nullable(),
+  "hallwayWidthIn": zod.number().nullable(),
+  "stairWidthIn": zod.number().nullable()
+}),
+  "photoStorageKeys": zod.array(zod.string()).max(getDesignerRoomResponseMeasurementOnePhotoStorageKeysMax),
+  "walkthroughVideoStorageKey": zod.string().nullable(),
+  "confirmed": zod.boolean()
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "homeImageId": zod.string().uuid(),
+  "status": zod.enum(['draft', 'submitted']),
+  "validationErrors": zod.array(zod.object({
+  "field": zod.string(),
+  "message": zod.string(),
+  "severity": zod.enum(['error', 'warning'])
+})),
+  "confirmedAt": zod.coerce.date().nullable(),
+  "submittedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "products": zod.array(zod.object({
+  "name": zod.string().describe('Product name'),
+  "shopUrl": zod.string().describe('Link to the purchasable product page'),
+  "imageStorageKey": zod.string().nullish().describe('Storage key of the product image (from \/image-gen\/upload)'),
+  "extraImageStorageKeys": zod.array(zod.string()).max(getDesignerRoomResponseProductsItemOneExtraImageStorageKeysMax).optional().describe('Storage keys of additional product photos (other angles \/ details) used as AI reference'),
+  "category": zod.string().describe('Item category (sofa, rug, lamp, art, ...)'),
+  "designDirections": zod.array(zod.enum(['light-timeless', 'warm-collected', 'moody-cozy'])).optional().describe('Brand design directions this item belongs to. Omit for a new item to make it available in every direction.'),
+  "roomTypes": zod.array(zod.string()).optional().describe('Room type ids this item suits; empty = any room'),
+  "styles": zod.array(zod.enum(['classic', 'coastal', 'modern', 'transitional', 'warm-minimal', 'organic'])).optional().describe('App style ids this item aligns with (each must belong to one of the item\'s design directions); omit or leave empty for any style within its directions'),
+  "widthIn": zod.number().nullish().describe('Width in inches'),
+  "depthIn": zod.number().nullish().describe('Depth in inches'),
+  "heightIn": zod.number().nullish().describe('Height in inches'),
+  "packagedWidthIn": zod.number().nullish().describe('Packaged width in inches'),
+  "packagedDepthIn": zod.number().nullish().describe('Packaged depth in inches'),
+  "packagedHeightIn": zod.number().nullish().describe('Packaged height in inches'),
+  "requiredFrontClearanceIn": zod.number().nullish().describe('Required usable space in front of the product, in inches'),
+  "requiredSideClearanceIn": zod.number().nullish().describe('Required usable space at the sides of the product, in inches'),
+  "requiredBackClearanceIn": zod.number().nullish().describe('Required usable space behind the product, in inches'),
+  "measurementSource": zod.string().nullish().describe('Source used to verify the product dimensions'),
+  "dimensionsVerifiedAt": zod.coerce.date().nullish().describe('Date the product dimensions were last verified'),
+  "notes": zod.string().nullish(),
+  "price": zod.number().nullish().describe('Price in USD')
+}).and(zod.object({
+  "id": zod.string(),
+  "imageUrl": zod.string().nullish().describe('Signed URL for the product image'),
+  "extraImageUrls": zod.array(zod.string()).optional().describe('Signed URLs for the additional product photos'),
+  "createdAt": zod.string()
+}))),
+  "overrides": zod.array(zod.object({
+  "productId": zod.string().uuid(),
+  "originalStatus": zod.enum(['VERIFIED_FIT', 'COZY_FIT', 'DOES_NOT_FIT', 'NOT_VERIFIED', 'NEEDS_REVIEW']),
+  "overrideStatus": zod.enum(['VERIFIED_FIT', 'COZY_FIT', 'DOES_NOT_FIT', 'NOT_VERIFIED', 'NEEDS_REVIEW']),
+  "note": zod.string().min(1).max(getDesignerRoomResponseOverridesItemOneNoteMax)
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "homeImageId": zod.string().uuid(),
+  "reviewerUserId": zod.string().uuid(),
+  "createdAt": zod.coerce.date()
+})))
+})
+
+
+/**
+ * @summary Record a designer fit-check override
+ */
+export const CreateFitCheckOverrideParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const createFitCheckOverrideBodyNoteMax = 1000;
+
+
+
+export const CreateFitCheckOverrideBody = zod.object({
+  "productId": zod.string().uuid(),
+  "originalStatus": zod.enum(['VERIFIED_FIT', 'COZY_FIT', 'DOES_NOT_FIT', 'NOT_VERIFIED', 'NEEDS_REVIEW']),
+  "overrideStatus": zod.enum(['VERIFIED_FIT', 'COZY_FIT', 'DOES_NOT_FIT', 'NOT_VERIFIED', 'NEEDS_REVIEW']),
+  "note": zod.string().min(1).max(createFitCheckOverrideBodyNoteMax)
+})
+
+export const createFitCheckOverrideResponseOneNoteMax = 1000;
+
+
+
+export const CreateFitCheckOverrideResponse = zod.object({
+  "productId": zod.string().uuid(),
+  "originalStatus": zod.enum(['VERIFIED_FIT', 'COZY_FIT', 'DOES_NOT_FIT', 'NOT_VERIFIED', 'NEEDS_REVIEW']),
+  "overrideStatus": zod.enum(['VERIFIED_FIT', 'COZY_FIT', 'DOES_NOT_FIT', 'NOT_VERIFIED', 'NEEDS_REVIEW']),
+  "note": zod.string().min(1).max(createFitCheckOverrideResponseOneNoteMax)
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "homeImageId": zod.string().uuid(),
+  "reviewerUserId": zod.string().uuid(),
+  "createdAt": zod.coerce.date()
+}))
 
 
 /**

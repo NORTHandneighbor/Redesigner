@@ -420,6 +420,22 @@ export interface CatalogItemInput {
   depthIn?: number | null;
   /** Height in inches */
   heightIn?: number | null;
+  /** Packaged width in inches */
+  packagedWidthIn?: number | null;
+  /** Packaged depth in inches */
+  packagedDepthIn?: number | null;
+  /** Packaged height in inches */
+  packagedHeightIn?: number | null;
+  /** Required usable space in front of the product, in inches */
+  requiredFrontClearanceIn?: number | null;
+  /** Required usable space at the sides of the product, in inches */
+  requiredSideClearanceIn?: number | null;
+  /** Required usable space behind the product, in inches */
+  requiredBackClearanceIn?: number | null;
+  /** Source used to verify the product dimensions */
+  measurementSource?: string | null;
+  /** Date the product dimensions were last verified */
+  dimensionsVerifiedAt?: string | null;
   notes?: string | null;
   /** Price in USD */
   price?: number | null;
@@ -433,6 +449,218 @@ export type CatalogItem = CatalogItemInput & ({
   extraImageUrls?: string[];
   createdAt: string;
 });
+
+export type MeasurementIssueSeverity = typeof MeasurementIssueSeverity[keyof typeof MeasurementIssueSeverity];
+
+
+export const MeasurementIssueSeverity = {
+  error: 'error',
+  warning: 'warning',
+} as const;
+
+export interface MeasurementIssue {
+  field: string;
+  message: string;
+  severity: MeasurementIssueSeverity;
+}
+
+export interface MeasurementWall {
+  id: string;
+  label: string;
+  lengthIn: number | null;
+}
+
+export type MeasurementOpeningSwing = typeof MeasurementOpeningSwing[keyof typeof MeasurementOpeningSwing] | null;
+
+
+export const MeasurementOpeningSwing = {
+  in: 'in',
+  out: 'out',
+  left: 'left',
+  right: 'right',
+  none: 'none',
+} as const;
+
+export interface MeasurementOpening {
+  id: string;
+  wallId: string;
+  offsetIn: number | null;
+  widthIn: number | null;
+  heightIn: number | null;
+  sillHeightIn?: number | null;
+  swing?: MeasurementOpeningSwing;
+}
+
+export interface MeasurementObstacle {
+  id: string;
+  type: string;
+  label: string;
+  wallId?: string | null;
+  offsetIn?: number | null;
+  xIn?: number | null;
+  yIn?: number | null;
+  widthIn: number | null;
+  depthIn: number | null;
+  heightIn?: number | null;
+}
+
+export interface DeliveryPath {
+  doorwayWidthIn: number | null;
+  hallwayWidthIn: number | null;
+  stairWidthIn: number | null;
+}
+
+export interface RoomMeasurementInput {
+  roomName: string | null;
+  roomType: string | null;
+  lengthIn: number | null;
+  widthIn: number | null;
+  ceilingHeightIn: number | null;
+  walls: MeasurementWall[];
+  doors: MeasurementOpening[];
+  windows: MeasurementOpening[];
+  obstacles: MeasurementObstacle[];
+  deliveryPath: DeliveryPath;
+  /** @maxItems 4 */
+  photoStorageKeys: string[];
+  walkthroughVideoStorageKey: string | null;
+  confirmed: boolean;
+}
+
+export type RoomMeasurementStatus = typeof RoomMeasurementStatus[keyof typeof RoomMeasurementStatus];
+
+
+export const RoomMeasurementStatus = {
+  draft: 'draft',
+  submitted: 'submitted',
+} as const;
+
+export type RoomMeasurement = RoomMeasurementInput & ({
+  id: string;
+  homeImageId: string;
+  status: RoomMeasurementStatus;
+  validationErrors: MeasurementIssue[];
+  confirmedAt: string | null;
+  submittedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+});
+
+export interface RoomMeasurementResponse {
+  measurement: RoomMeasurement | null;
+}
+
+export interface RoomMeasurementSubmitResult {
+  submitted: boolean;
+  measurement: RoomMeasurement;
+  issues: MeasurementIssue[];
+}
+
+export type FitCheckPlacementRotationDeg = typeof FitCheckPlacementRotationDeg[keyof typeof FitCheckPlacementRotationDeg];
+
+
+export const FitCheckPlacementRotationDeg = {
+  NUMBER_0: 0,
+  NUMBER_90: 90,
+} as const;
+
+export interface FitCheckPlacement {
+  xIn: number;
+  yIn: number;
+  rotationDeg?: FitCheckPlacementRotationDeg;
+  mainWalkwayIn?: number | null;
+  secondaryWalkwayIn?: number | null;
+  frontClearanceIn?: number | null;
+  sideClearanceIn?: number | null;
+  backClearanceIn?: number | null;
+}
+
+export interface FitCheckInput {
+  productId: string;
+  placement: FitCheckPlacement;
+}
+
+export type FitCheckResultStatus = typeof FitCheckResultStatus[keyof typeof FitCheckResultStatus];
+
+
+export const FitCheckResultStatus = {
+  VERIFIED_FIT: 'VERIFIED_FIT',
+  COZY_FIT: 'COZY_FIT',
+  DOES_NOT_FIT: 'DOES_NOT_FIT',
+  NOT_VERIFIED: 'NOT_VERIFIED',
+  NEEDS_REVIEW: 'NEEDS_REVIEW',
+} as const;
+
+export interface FitCheckResult {
+  status: FitCheckResultStatus;
+  label: string;
+  reasons: string[];
+  productId: string;
+  disclaimer: string;
+}
+
+export type DesignerRoomSummaryStatus = typeof DesignerRoomSummaryStatus[keyof typeof DesignerRoomSummaryStatus];
+
+
+export const DesignerRoomSummaryStatus = {
+  draft: 'draft',
+  submitted: 'submitted',
+} as const;
+
+export interface DesignerRoomSummary {
+  homeImageId: string;
+  roomName: string | null;
+  roomType: string | null;
+  status: DesignerRoomSummaryStatus;
+  submittedAt: string | null;
+}
+
+export type FitCheckOverrideInputOriginalStatus = typeof FitCheckOverrideInputOriginalStatus[keyof typeof FitCheckOverrideInputOriginalStatus];
+
+
+export const FitCheckOverrideInputOriginalStatus = {
+  VERIFIED_FIT: 'VERIFIED_FIT',
+  COZY_FIT: 'COZY_FIT',
+  DOES_NOT_FIT: 'DOES_NOT_FIT',
+  NOT_VERIFIED: 'NOT_VERIFIED',
+  NEEDS_REVIEW: 'NEEDS_REVIEW',
+} as const;
+
+export type FitCheckOverrideInputOverrideStatus = typeof FitCheckOverrideInputOverrideStatus[keyof typeof FitCheckOverrideInputOverrideStatus];
+
+
+export const FitCheckOverrideInputOverrideStatus = {
+  VERIFIED_FIT: 'VERIFIED_FIT',
+  COZY_FIT: 'COZY_FIT',
+  DOES_NOT_FIT: 'DOES_NOT_FIT',
+  NOT_VERIFIED: 'NOT_VERIFIED',
+  NEEDS_REVIEW: 'NEEDS_REVIEW',
+} as const;
+
+export interface FitCheckOverrideInput {
+  productId: string;
+  originalStatus: FitCheckOverrideInputOriginalStatus;
+  overrideStatus: FitCheckOverrideInputOverrideStatus;
+  /**
+     * @minLength 1
+     * @maxLength 1000
+     */
+  note: string;
+}
+
+export type FitCheckOverride = FitCheckOverrideInput & {
+  id: string;
+  homeImageId: string;
+  reviewerUserId: string;
+  createdAt: string;
+};
+
+export interface DesignerRoomDetail {
+  homeImage: HomeImage;
+  measurement: RoomMeasurement;
+  products: CatalogItem[];
+  overrides: FitCheckOverride[];
+}
 
 export interface RenderStatusInput {
   /** Storage key of the generated render */

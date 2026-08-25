@@ -1,5 +1,6 @@
-export * from "./generated/api";
-export * from "./generated/api.schemas";
+// Orval's split mode emits flat files into src/generated.
+export * from "./generated/api.ts";
+export * from "./generated/api.schemas.ts";
 export { setBaseUrl,
   getBaseUrl, setAuthTokenGetter } from "./custom-fetch";
 export type { AuthTokenGetter } from "./custom-fetch";

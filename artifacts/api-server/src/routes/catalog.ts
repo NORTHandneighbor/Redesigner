@@ -70,6 +70,14 @@ async function toApi(row: CatalogRow) {
     widthIn: row.widthIn,
     depthIn: row.depthIn,
     heightIn: row.heightIn,
+    packagedWidthIn: row.packagedWidthIn,
+    packagedDepthIn: row.packagedDepthIn,
+    packagedHeightIn: row.packagedHeightIn,
+    requiredFrontClearanceIn: row.requiredFrontClearanceIn,
+    requiredSideClearanceIn: row.requiredSideClearanceIn,
+    requiredBackClearanceIn: row.requiredBackClearanceIn,
+    measurementSource: row.measurementSource,
+    dimensionsVerifiedAt: row.dimensionsVerifiedAt?.toISOString() ?? null,
     notes: row.notes,
     createdAt: row.createdAt.toISOString(),
   };
@@ -133,7 +141,18 @@ function parseBody(
     }
   }
   const numbers: Record<string, number | null> = {};
-  for (const key of ["price", "widthIn", "depthIn", "heightIn"] as const) {
+  for (const key of [
+    "price",
+    "widthIn",
+    "depthIn",
+    "heightIn",
+    "packagedWidthIn",
+    "packagedDepthIn",
+    "packagedHeightIn",
+    "requiredFrontClearanceIn",
+    "requiredSideClearanceIn",
+    "requiredBackClearanceIn",
+  ] as const) {
     const v = b[key];
     if (v === undefined || v === null) { numbers[key] = null; continue; }
     if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > 100000) {
@@ -169,6 +188,18 @@ function parseBody(
       widthIn: numbers.widthIn,
       depthIn: numbers.depthIn,
       heightIn: numbers.heightIn,
+      packagedWidthIn: numbers.packagedWidthIn,
+      packagedDepthIn: numbers.packagedDepthIn,
+      packagedHeightIn: numbers.packagedHeightIn,
+      requiredFrontClearanceIn: numbers.requiredFrontClearanceIn,
+      requiredSideClearanceIn: numbers.requiredSideClearanceIn,
+      requiredBackClearanceIn: numbers.requiredBackClearanceIn,
+      measurementSource: typeof b.measurementSource === "string" && b.measurementSource.trim()
+        ? b.measurementSource.trim()
+        : null,
+      dimensionsVerifiedAt: typeof b.dimensionsVerifiedAt === "string" && !Number.isNaN(Date.parse(b.dimensionsVerifiedAt))
+        ? new Date(b.dimensionsVerifiedAt)
+        : null,
       notes: typeof b.notes === "string" ? b.notes : null,
     },
   };

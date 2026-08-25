@@ -134,6 +134,25 @@ function ProjectCard({
           />
         </View>
       )}
+      {project.roomImageId && (
+        <Pressable
+          onPress={() => router.push(`/fit-check?projectId=${project.id}&homeImageId=${project.roomImageId}`)}
+          style={({ pressed }) => [
+            ss.fitCheckLink,
+            {
+              backgroundColor: colors.secondary,
+              borderColor: colors.border,
+              borderRadius: colors.radius - 4,
+              opacity: pressed ? 0.76 : 1,
+            },
+          ]}
+          testID={`fit-check-${project.id}`}
+        >
+          <Ionicons name="expand-outline" size={16} color={colors.primary} />
+          <Text style={[ss.fitCheckLinkText, { color: colors.foreground }]}>N+N Fit Check</Text>
+          <Ionicons name="chevron-forward" size={16} color={colors.mutedForeground} />
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -273,6 +292,20 @@ const ss = StyleSheet.create({
   },
   cardGroup: {
     marginBottom: 10,
+  },
+  fitCheckLink: {
+    minHeight: 42,
+    marginTop: 8,
+    paddingHorizontal: 13,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    gap: 8,
+  },
+  fitCheckLinkText: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold',
   },
   card: {
     flexDirection: 'row',
