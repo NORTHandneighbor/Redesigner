@@ -1,0 +1,152 @@
+dd an “N+N Fit Check” system to my existing North + Neighbor app. First inspect the current codebase, database, authentication, room-project workflow and product catalog. Reuse the existing stack and design system. Do not replace working features or create duplicate data models.
+
+GOAL
+Help clients enter accurate room measurements and automatically determine whether recommended furniture fits physically, functionally and through the delivery path.
+
+	1.	ROOM MEASUREMENT FLOW
+
+Add a guided “Measure Your Room” section inside every room project.
+
+Collect:
+
+• Room name and room type
+• Overall length, width and ceiling height
+• Individual wall measurements
+• Doors: width, height, wall position and swing direction
+• Windows: width, height, wall position and sill height
+• Closets, fireplaces, built-ins, vents and other fixed obstacles
+• Narrowest doorway, hallway and stair width along the delivery route
+• Four room photos and one optional walkthrough video
+• Client measurement confirmation checkbox
+
+Use inches as the stored unit, but allow users to enter feet and inches.
+
+Include simple instructions for every measurement. Make the flow mobile-friendly, save progress automatically and allow users to return later.
+
+	2.	DATA VALIDATION
+
+Flag:
+
+• Missing required measurements
+• Impossible or negative values
+• Individual wall measurements that conflict with the room dimensions
+• Doors or windows positioned beyond a wall’s length
+• Missing delivery-path measurements
+• Measurements that appear unusually large or small
+
+Let users correct flagged measurements before submitting.
+
+	3.	FURNITURE DIMENSIONS
+
+Extend the existing product model without duplicating it. Add:
+
+• Width
+• Depth
+• Height
+• Packaged width, depth and height
+• Furniture category
+• Required front clearance
+• Required side clearance
+• Required back clearance
+• Measurement source
+• Dimensions last verified date
+
+Products missing essential dimensions must display “Fit Not Verified.”
+
+	4.	N+N CLEARANCE RULES
+
+Create configurable clearance rules rather than hard-coding them throughout the app.
+
+Default rules:
+
+• Main walkway: 36 inches
+• Secondary walkway: 30 inches
+• Sofa to coffee table: 16–18 inches
+• Dining table to wall: 36 inches
+• Dining table in a main walkway: 42 inches
+• Bedside clearance: 24 inches minimum, 30 inches preferred
+• Behind a desk chair: 36 inches
+• Dresser operating space: dresser depth plus 30 inches
+
+Store these rules in one central configuration file or database table so North + Neighbor can update them later.
+
+	5.	FIT-CHECK ENGINE
+
+Create a reusable server-side fit-check service.
+
+Inputs:
+
+• Room dimensions
+• Fixed obstacles
+• Proposed product dimensions
+• Proposed product placement
+• Clearance rules
+• Packaged dimensions
+• Delivery-path dimensions
+
+Return:
+
+• VERIFIED_FIT — furniture fits with preferred clearances
+• COZY_FIT — physically fits but one or more clearances are below the preferred amount while remaining usable
+• DOES_NOT_FIT — furniture or required operating space exceeds the available area
+• NOT_VERIFIED — information is missing
+• NEEDS_REVIEW — measurements conflict or placement is uncertain
+
+Return human-readable reasons, including the exact failed measurement. Example: “This sofa leaves a 27-inch main walkway; the N+N standard is 36 inches.”
+
+Do not claim a verified fit based only on total room square footage. Check the furniture footprint, placement, obstacles, operating clearance and delivery path.
+
+	6.	USER INTERFACE
+
+On customer-facing product recommendations, show:
+
+• “N+N Verified Fit”
+• “Cozy Fit”
+• “Doesn’t Fit This Room”
+• “Fit Not Verified”
+• “Needs Designer Review”
+
+Allow users to tap the badge to see the explanation.
+
+Add this statement wherever a fit is shown:
+
+“Fit results are based on the room and delivery measurements provided.”
+
+	7.	DESIGNER DASHBOARD
+
+For each room, show:
+
+• Submitted measurements
+• Photos and video
+• A basic room diagram
+• Maximum recommended furniture dimensions
+• Products that passed or failed
+• Exact reasons for warnings
+• Measurements requiring confirmation
+• A manual designer override with a required note and audit history
+
+	8.	TESTING
+
+Add automated tests covering:
+
+• Furniture that clearly fits
+• Furniture that physically fits but fails walkway clearance
+• Furniture that exceeds the wall length
+• A dresser without enough drawer-opening space
+• A product with missing dimensions
+• A product that fits the room but not the delivery doorway
+• Feet-and-inches conversion
+• Invalid or conflicting room measurements
+
+IMPLEMENTATION PROCESS
+
+	1.	Inspect the current app and summarize the existing architecture.
+	2.	Identify which files and database models need modification.
+	3.	Create a short implementation plan.
+	4.	Implement the feature in small, safe steps.
+	5.	Preserve existing data and create database migrations when necessary.
+	6.	Run the existing tests plus the new tests.
+	7.	Fix errors and confirm the app still runs.
+	8.	Explain what was added and show me how to test the complete customer and designer flows.
+
+Begin with the guided manual-measurement version. Do not add LiDAR, AR scanning or paid third-party services yet.
