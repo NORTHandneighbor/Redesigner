@@ -7,4 +7,4 @@ description: How generated variants are gated by review status and the fail-clos
 
 **Why:** human review of AI output is a product requirement; any generation path that skips it (guest web, duplicate rows reusing a storage key, client-side export buttons) is a gate bypass.
 
-**How to apply:** when adding a new generation or export path, wire it into the review model and fail closed — check ALL records for a storage key, reject storage-key reuse across variants, and gate client share/save UI on approved status.
+**How to apply:** when adding a new generation or export path, wire it into the review model and fail closed — check ALL records for a storage key, reject storage-key reuse across variants, and gate client share/save UI on approved status. Do not trust a client-declared variant type to choose the gate: every saved variant needs durable review provenance.

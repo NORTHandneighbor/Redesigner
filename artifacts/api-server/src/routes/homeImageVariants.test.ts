@@ -15,6 +15,7 @@ import request from "supertest";
 // ---------------------------------------------------------------------------
 
 const mockMatchCatalogItems = vi.hoisted(() => vi.fn());
+const mockApplyRedesignWatermark = vi.hoisted(() => vi.fn(async (buffer: Buffer) => buffer));
 const mockCatalogUnavailableError = vi.hoisted(() => {
   class CatalogUnavailableError extends Error {
     constructor() {
@@ -28,6 +29,10 @@ const mockCatalogUnavailableError = vi.hoisted(() => {
 vi.mock("../lib/catalogMatch.js", () => ({
   matchCatalogItems: mockMatchCatalogItems,
   CatalogUnavailableError: mockCatalogUnavailableError,
+}));
+
+vi.mock("../lib/redesignWatermark.js", () => ({
+  applyRedesignWatermark: mockApplyRedesignWatermark,
 }));
 
 // Mock auth — returns an authenticated user with id "user-1".
@@ -162,6 +167,32 @@ const CATALOG_ITEM = {
   heightIn: 34,
   notes: null,
 };
+
+describe("POST /home-images/:id/variants", () => {
+  it.each(["restyle", "manual", "any-client-defined-value"])(
+    "rejects a caller-supplied %s variant that has no durable review record",
+    async (kind) => {
+    const app = buildApp();
+    const resultSets = [[{ authVersion: 0 }], [PARENT_IMAGE], [], []];
+    let call = 0;
+    mockDbSelect.mockImplementation(() => ({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          limit: vi.fn().mockImplementation(() => Promise.resolve(resultSets[call++] ?? [])),
+        }),
+      }),
+    }));
+
+    const res = await request(app)
+      .post("/home-images/img-1/variants")
+      .set(AUTH_HEADER)
+      .send({ storageKey: "/objects/uploads/unreviewed.png", kind });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/secure redesign service/i);
+    },
+  );
+});
 
 describe("POST /home-images/:id/restyle", () => {
   let app: ReturnType<typeof buildApp>;
@@ -370,7 +401,7 @@ describe("POST /home-images/:id/variants — storage key reuse guard", () => {
   });
 
   it("creates the variant when the storageKey is unused", async () => {
-    queueSelects([[PARENT_IMAGE], [], []]);
+    queueSelects([[PARENT_IMAGE], [], [{ reviewStatus: "approved" }]]);
     const res = await request(app)
       .post("/home-images/img-1/variants")
       .set(AUTH_HEADER)

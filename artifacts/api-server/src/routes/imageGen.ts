@@ -22,6 +22,7 @@ import { requireAdmin } from "../lib/adminAccess.js";
 import { getShopTheLookItems } from "../lib/generatedImageProducts.js";
 import { createRateLimiter, createRateLimitMiddleware, sendRateLimited } from "../lib/rateLimit.js";
 import { startRestyleJob } from "../lib/restyleJobs.js";
+import { applyRedesignWatermark } from "../lib/redesignWatermark.js";
 
 // ---------------------------------------------------------------------------
 // Router
@@ -611,12 +612,21 @@ router.post(
       const sourceUrl = await objectStorageService.getSignedDownloadUrl(storageKey);
 
       req.log.info({ model: OPENAI_IMAGE_MODEL, storageKey }, "Starting GPT Image 2 generation");
-      const image = await editWithGptImage([sourceUrl], prompt);
-      const outputStorageKey = await objectStorageService.uploadBuffer(image.buffer, image.contentType);
-      const signedOutputUrl = await objectStorageService.getSignedDownloadUrl(outputStorageKey);
+       const image = await editWithGptImage([sourceUrl], prompt);
+       const watermarkedImage = await applyRedesignWatermark(image.buffer);
+       const outputStorageKey = await objectStorageService.uploadBuffer(watermarkedImage, "image/jpeg");
+       await db
+         .insert(renderReviewsTable)
+         .values({ storageKey: outputStorageKey, reviewStatus: "pending", gradingStatus: "ungraded" });
 
-      req.log.info({ outputStorageKey, model: OPENAI_IMAGE_MODEL }, "GPT Image 2 generation complete");
-      res.json({ outputUrl: signedOutputUrl, outputStorageKey, model: OPENAI_IMAGE_MODEL, prompt });
+      req.log.info({ outputStorageKey, model: OPENAI_IMAGE_MODEL }, "GPT Image 2 generation pending review");
+      res.status(202).json({
+        outputStorageKey,
+        model: OPENAI_IMAGE_MODEL,
+        prompt,
+        reviewStatus: "pending",
+        statusToken: statusTokenFor(outputStorageKey),
+      });
     } catch (err) {
       req.log.error({ err }, "Error during GPT Image 2 generation");
       res.status(500).json({

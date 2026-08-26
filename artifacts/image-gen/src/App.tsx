@@ -154,6 +154,20 @@ async function rehydrateAssets(
   return data.results;
 }
 
+async function downloadJpeg(url: string, filename: string): Promise<void> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Download failed (${response.status})`);
+  const blob = await response.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = objectUrl;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+}
+
 // Check the human-review status of a render awaiting approval. Returns a
 // fresh output URL, and the shopToken once (and only once) approved.
 async function fetchRenderStatus(
@@ -1217,11 +1231,17 @@ function MainStudio() {
                  <div className="absolute top-0 right-0 z-20 flex gap-3">
                    {entry.result.shopToken ? (
                      <>
-                       <Button variant="outline" size="sm" className="uppercase tracking-widest text-[10px] font-bold bg-background/80 backdrop-blur border-border/50 shadow-sm hover:bg-background h-9 px-4" asChild>
-                         <a href={entry.result.outputUrl} download target="_blank" rel="noreferrer">
-                           <Download className="w-4 h-4 mr-2" /> Download Image
-                         </a>
-                       </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="uppercase tracking-widest text-[10px] font-bold bg-background/80 backdrop-blur border-border/50 shadow-sm hover:bg-background h-9 px-4"
+                          onClick={() => {
+                            void downloadJpeg(entry.result.outputUrl, `north-neighbor-redesign-${entry.id}.jpg`)
+                              .catch(() => toast.error('Could not download the redesign. Please try again.'));
+                          }}
+                        >
+                          <Download className="w-4 h-4 mr-2" /> Download JPEG
+                        </Button>
                        <Button size="sm" className="uppercase tracking-widest text-[10px] font-bold shadow-sm h-9 px-4" onClick={() => setShopEntryId(entry.id)}>
                          <ShoppingBag className="w-4 h-4 mr-2" /> Shop This Look
                        </Button>

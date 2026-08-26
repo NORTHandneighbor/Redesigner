@@ -18,6 +18,7 @@ import request from "supertest";
 
 const mockMatchCatalogItems = vi.hoisted(() => vi.fn());
 const mockCallInteriorDesign = vi.hoisted(() => vi.fn());
+const mockApplyRedesignWatermark = vi.hoisted(() => vi.fn(async (buffer: Buffer) => buffer));
 const mockCatalogUnavailableError = vi.hoisted(() => {
   class CatalogUnavailableError extends Error {
     constructor() {
@@ -31,6 +32,10 @@ const mockCatalogUnavailableError = vi.hoisted(() => {
 vi.mock("../lib/catalogMatch.js", () => ({
   matchCatalogItems: mockMatchCatalogItems,
   CatalogUnavailableError: mockCatalogUnavailableError,
+}));
+
+vi.mock("../lib/redesignWatermark.js", () => ({
+  applyRedesignWatermark: mockApplyRedesignWatermark,
 }));
 
 // Stub the storage service — we never want real GCS calls in unit tests.
@@ -325,7 +330,7 @@ describe("POST /image-gen/restyle", () => {
     expect(values.prompt).toContain("9-foot ceilings");
   });
 
-  it("routes legacy image processing through fixed GPT Image 2, not the caller's old model field", async () => {
+  it("routes legacy image processing through fixed GPT Image 2 and holds the output for review", async () => {
     const res = await request(app)
       .post("/image-gen/process")
       .send({
@@ -337,12 +342,14 @@ describe("POST /image-gen/restyle", () => {
         model: "flux",
       });
 
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(202);
     expect(mockEditWithGptImage).toHaveBeenCalledWith(
       ["https://storage.example.com/photo.jpg"],
       "Make the room warmer.",
     );
     expect(res.body.model).toBe("openai/gpt-image-2");
+    expect(res.body).toMatchObject({ reviewStatus: "pending" });
+    expect(res.body.outputUrl).toBeUndefined();
   });
 
   it("persists the prompt and catalog snapshot before launching the worker", async () => {

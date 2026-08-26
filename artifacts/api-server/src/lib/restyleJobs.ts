@@ -15,6 +15,7 @@ import {
 } from "./interiorRestyle.js";
 import { ObjectStorageService } from "./objectStorage.js";
 import { recordGeneratedImageProducts } from "./generatedImageProducts.js";
+import { applyRedesignWatermark } from "./redesignWatermark.js";
 
 const objectStorageService = new ObjectStorageService();
 const activeJobIds = new Set<string>();
@@ -79,12 +80,13 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
     const products = asCatalogItems(job.products);
     log.info({ jobId, productCount: products.length }, "Starting durable room redesign");
 
-    const { buffer, graded } = await callInteriorDesign(sourceUrl, job.prompt, log, {
+    const { buffer: generatedBuffer, graded } = await callInteriorDesign(sourceUrl, job.prompt, log, {
       products,
       styleId: job.styleId ?? undefined,
       roomType: job.roomType,
       onProgress: (progress) => setProgress(jobId, progress),
     });
+    const buffer = await applyRedesignWatermark(generatedBuffer);
 
     await setProgress(jobId, "Saving your redesign");
     // Reserve the output key before upload. If the process stops after the

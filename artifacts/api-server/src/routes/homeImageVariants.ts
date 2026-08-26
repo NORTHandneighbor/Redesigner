@@ -20,6 +20,7 @@ import {
 import { shopTokenFor } from "../lib/shopToken.js";
 import { matchCatalogItems, CatalogUnavailableError } from "../lib/catalogMatch.js";
 import { recordGeneratedImageProducts } from "../lib/generatedImageProducts.js";
+import { applyRedesignWatermark } from "../lib/redesignWatermark.js";
 import { requireAdmin } from "../lib/adminAccess.js";
 import { REVIEW_STATUSES, type ReviewStatus } from "@workspace/db";
 
@@ -215,7 +216,8 @@ router.post(
 
       // Run the shared GPT Image 2 photo-edit pipeline. Walls, floors,
       // ceilings, and windows keep the original photo's pixels.
-      const { buffer: imageBuffer, graded } = await callInteriorDesign(sourceUrl, prompt, req.log, { products: matchedItems, styleId: resolvedStyleId, roomType });
+      const { buffer: generatedBuffer, graded } = await callInteriorDesign(sourceUrl, prompt, req.log, { products: matchedItems, styleId: resolvedStyleId, roomType });
+      const imageBuffer = await applyRedesignWatermark(generatedBuffer);
       const contentType = "image/jpeg";
 
       // Upload to our object storage
@@ -323,7 +325,11 @@ router.post(
         .from(renderReviewsTable)
         .where(eq(renderReviewsTable.storageKey, storageKey))
         .limit(1);
-      if (reviewRecord && reviewRecord.reviewStatus !== "approved") {
+       if (!reviewRecord) {
+         res.status(409).json({ error: "Variants must be created by the secure redesign service." });
+         return;
+       }
+       if (reviewRecord && reviewRecord.reviewStatus !== "approved") {
         res.status(409).json({ error: "This image is awaiting review and can't be saved as a variant yet." });
         return;
       }
@@ -340,7 +346,13 @@ router.post(
 
       const [variant] = await db
         .insert(homeImageVariantsTable)
-        .values({ parentId, storageKey, kind, label: label ?? null })
+        .values({
+          parentId,
+          storageKey,
+          kind,
+          label: label ?? null,
+          ...(reviewRecord ? { reviewStatus: reviewRecord.reviewStatus } : {}),
+        })
         .returning();
 
       res.status(201).json(variant);

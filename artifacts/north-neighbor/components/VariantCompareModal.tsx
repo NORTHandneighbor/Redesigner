@@ -63,6 +63,7 @@ export function VariantCompareModal({
   const [isSharing, setIsSharing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const viewShotRef = useRef<ViewShot>(null);
+  const afterShotRef = useRef<ViewShot>(null);
 
   const panResponder = useRef(
     PanResponder.create({
@@ -120,7 +121,7 @@ export function VariantCompareModal({
   };
 
   const handleSave = async () => {
-    if (!viewShotRef.current || isSaving || Platform.OS === 'web') return;
+    if (!afterShotRef.current || isSaving || Platform.OS === 'web') return;
     try {
       setIsSaving(true);
       // Dynamic import keeps the native module off the web bundle entirely
@@ -133,13 +134,13 @@ export function VariantCompareModal({
         );
         return;
       }
-      const uri = await viewShotRef.current.capture?.();
+      const uri = await afterShotRef.current.capture?.();
       if (!uri) throw new Error('Capture returned no image');
       await MediaLibrary.saveToLibraryAsync(uri);
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err) {
       console.warn('Save failed:', err);
-      Alert.alert('Could not save', 'Something went wrong saving the comparison.');
+      Alert.alert('Could not save', 'Something went wrong saving the redesign JPEG.');
     } finally {
       setIsSaving(false);
     }
@@ -176,6 +177,7 @@ export function VariantCompareModal({
                 hitSlop={14}
                 style={ss.actionBtn}
                 disabled={isSaving || isSharing}
+                accessibilityLabel="Save redesign as JPEG"
               >
                 {isSaving ? (
                   <ActivityIndicator size="small" color="rgba(255,255,255,0.7)" />
@@ -208,13 +210,15 @@ export function VariantCompareModal({
         <ViewShot ref={viewShotRef} options={{ format: 'png', quality: 1 }}>
           <View style={[ss.compareWrapper, { height: IMAGE_H }]}>
             {/* AFTER — full width base */}
-            <Image
-              source={afterSource}
-              style={ss.baseImage}
-              resizeMode="cover"
-              onLoadStart={() => setAfterLoading(true)}
-              onLoadEnd={() => setAfterLoading(false)}
-            />
+            <ViewShot ref={afterShotRef} style={ss.baseImage} options={{ format: 'jpg', quality: 1 }}>
+              <Image
+                source={afterSource}
+                style={ss.baseImage}
+                resizeMode="cover"
+                onLoadStart={() => setAfterLoading(true)}
+                onLoadEnd={() => setAfterLoading(false)}
+              />
+            </ViewShot>
             {afterLoading && (
               <View style={ss.loadingOverlay}>
                 <ActivityIndicator size="small" color="rgba(255,255,255,0.6)" />
