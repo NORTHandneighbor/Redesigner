@@ -488,7 +488,18 @@ export interface CatalogBulkImportPreviewInput {
   urls: string[];
 }
 
+export type CatalogImportDraftReviewStatus = typeof CatalogImportDraftReviewStatus[keyof typeof CatalogImportDraftReviewStatus];
+
+
+export const CatalogImportDraftReviewStatus = {
+  ready: 'ready',
+  needs_review: 'needs_review',
+} as const;
+
 export interface CatalogImportDraft {
+  reviewStatus: CatalogImportDraftReviewStatus;
+  /** @nullable */
+  reviewMessage: string | null;
   sourceUrl: string;
   name: string;
   /** @nullable */

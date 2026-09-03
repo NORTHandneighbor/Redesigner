@@ -512,23 +512,35 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                     </div>
                   )}
                   <div className="min-w-0 flex-1">
-                    <p className="text-[10px] uppercase tracking-widest text-muted-foreground">Draft {index + 1}</p>
-                    <h3 className="font-semibold mt-1">{item.draft?.name ?? 'Could not import product'}</h3>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-[10px] uppercase tracking-widest text-muted-foreground">Draft {index + 1}</p>
+                      {item.draft?.reviewStatus === 'needs_review' && (
+                        <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-widest text-amber-800">
+                          Needs Review
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="font-semibold mt-1">{item.draft?.name || 'Product details needed'}</h3>
                     <p className="text-xs text-muted-foreground mt-1 truncate">{item.url}</p>
                     {item.error ? (
                       <p className="text-xs text-destructive mt-2">{item.error}</p>
                     ) : (
-                      <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-muted-foreground">
-                        {item.draft?.brand && <span>Brand: {item.draft.brand}</span>}
-                        {item.draft?.retailer && <span>Retailer: {item.draft.retailer}</span>}
-                        {item.draft?.price != null && (
-                          <span>{item.draft.currency ?? 'USD'} {item.draft.price}</span>
+                      <>
+                        {item.draft?.reviewMessage && (
+                          <p className="text-xs text-amber-800 mt-2">{item.draft.reviewMessage}</p>
                         )}
-                        {item.draft?.dimensionsNote && <span>Dimensions: {item.draft.dimensionsNote}</span>}
-                        {item.draft && item.draft.imageUrls.length > 1 && (
-                          <span>{item.draft.imageUrls.length} images found</span>
-                        )}
-                      </div>
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-muted-foreground">
+                          {item.draft?.brand && <span>Brand: {item.draft.brand}</span>}
+                          {item.draft?.retailer && <span>Retailer: {item.draft.retailer}</span>}
+                          {item.draft?.price != null && (
+                            <span>{item.draft.currency ?? 'USD'} {item.draft.price}</span>
+                          )}
+                          {item.draft?.dimensionsNote && <span>Dimensions: {item.draft.dimensionsNote}</span>}
+                          {item.draft && item.draft.imageUrls.length > 1 && (
+                            <span>{item.draft.imageUrls.length} images found</span>
+                          )}
+                        </div>
+                      </>
                     )}
                   </div>
                   <div className="flex sm:flex-col gap-2 sm:items-stretch">
@@ -804,6 +816,24 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                     onChange={(e) => handleImageChange(e.target.files?.[0])}
                   />
                 </label>
+              </div>
+              <div className="mt-3">
+                <label className={labelCls}>Product Image URL</label>
+                <input
+                  className={inputCls}
+                  value={externalImageUrl ?? ''}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setExternalImageUrl(value || null);
+                    setImageStorageKey(null);
+                    setImagePreview(value || null);
+                  }}
+                  placeholder="https://retailer.com/images/product.jpg"
+                  inputMode="url"
+                />
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Paste a public image URL, or upload a product photo above.
+                </p>
               </div>
               <div>
                 <label className={labelCls}>Additional Photos (other angles / details for the AI, up to 6)</label>

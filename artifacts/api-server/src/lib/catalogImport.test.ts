@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseCatalogImportHtml } from "./catalogImport.js";
+import { createBlockedCatalogImportDraft, parseCatalogImportHtml } from "./catalogImport.js";
 
 describe("parseCatalogImportHtml", () => {
   it("extracts structured product data without saving or inventing fields", () => {
@@ -29,6 +29,8 @@ describe("parseCatalogImportHtml", () => {
     const draft = parseCatalogImportHtml("https://www.example-retailer.com/products/reading-chair", html);
 
     expect(draft).toMatchObject({
+      reviewStatus: "ready",
+      reviewMessage: null,
       name: "Linen Reading Chair",
       retailer: "Example Retailer",
       brand: "Oak & Loom",
@@ -96,6 +98,42 @@ describe("parseCatalogImportHtml", () => {
     expect(draft.brand).toBeNull();
     expect(draft.widthIn).toBeNull();
     expect(draft.availableVariants).toEqual([]);
+    expect(draft.imageUrls).toEqual([]);
+  });
+
+  it("turns a blocked retailer response into an editable partial draft", () => {
+    const draft = createBlockedCatalogImportDraft(
+      "https://www.blocked-retailer.example/products/oak-console",
+      `<html><head>
+        <meta property="og:title" content="Oak Console Table">
+        <meta property="og:image" content="/images/oak-console.jpg">
+        <meta name="product:brand" content="Northwood">
+      </head></html>`,
+    );
+
+    expect(draft).toMatchObject({
+      reviewStatus: "needs_review",
+      name: "Oak Console Table",
+      retailer: "Blocked Retailer",
+      brand: "Northwood",
+      sourceUrl: "https://www.blocked-retailer.example/products/oak-console",
+    });
+    expect(draft.reviewMessage).toContain("HTTP 403");
+    expect(draft.imageUrls).toEqual([
+      "https://www.blocked-retailer.example/images/oak-console.jpg",
+    ]);
+  });
+
+  it("still returns a blank review draft when a blocked page exposes no metadata", () => {
+    const draft = createBlockedCatalogImportDraft(
+      "https://retailer.example/products/private-product",
+    );
+
+    expect(draft.reviewStatus).toBe("needs_review");
+    expect(draft.name).toBe("");
+    expect(draft.retailer).toBe("Retailer");
+    expect(draft.sourceUrl).toBe("https://retailer.example/products/private-product");
+    expect(draft.price).toBeNull();
     expect(draft.imageUrls).toEqual([]);
   });
 });

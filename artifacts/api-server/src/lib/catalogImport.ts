@@ -8,6 +8,8 @@ const MAX_IMAGES = 7;
 const MAX_VARIANTS = 40;
 
 export interface CatalogImportDraft {
+  reviewStatus: "ready" | "needs_review";
+  reviewMessage: string | null;
   sourceUrl: string;
   name: string;
   retailer: string | null;
@@ -300,7 +302,40 @@ async function validatePublicUrl(rawUrl: string): Promise<URL> {
   return url;
 }
 
-async function fetchRetailerPage(inputUrl: string): Promise<{ url: URL; html: string }> {
+async function readHtmlBody(response: globalThis.Response, requireHtml: boolean): Promise<string> {
+  const contentType = response.headers.get("content-type") ?? "";
+  const isHtml = contentType.includes("text/html") || contentType.includes("application/xhtml");
+  if (!isHtml) {
+    if (requireHtml) throw new ProductImportError("That URL did not return a product page.", 422);
+    return "";
+  }
+  const contentLength = Number(response.headers.get("content-length") ?? 0);
+  if (contentLength > MAX_HTML_BYTES) {
+    if (requireHtml) throw new ProductImportError("That product page is too large to preview.", 422);
+    return "";
+  }
+  const reader = response.body?.getReader();
+  if (!reader) {
+    if (requireHtml) throw new ProductImportError("The retailer page had no readable content.", 502);
+    return "";
+  }
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_HTML_BYTES) {
+      await reader.cancel();
+      if (requireHtml) throw new ProductImportError("That product page is too large to preview.", 422);
+      return "";
+    }
+    chunks.push(value);
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks.map((chunk) => Buffer.from(chunk))));
+}
+
+async function fetchRetailerPage(inputUrl: string): Promise<{ url: URL; html: string; blocked: boolean }> {
   let url = await validatePublicUrl(inputUrl);
   for (let redirect = 0; redirect <= MAX_REDIRECTS; redirect += 1) {
     const response = await fetch(url, {
@@ -319,34 +354,24 @@ async function fetchRetailerPage(inputUrl: string): Promise<{ url: URL; html: st
       url = await validatePublicUrl(new URL(location, url).toString());
       continue;
     }
+    if (response.status === 403) {
+      return {
+        url,
+        html: await readHtmlBody(response, false),
+        blocked: true,
+      };
+    }
     if (!response.ok) throw new ProductImportError(`The retailer page returned HTTP ${response.status}.`, 502);
-    const contentType = response.headers.get("content-type") ?? "";
-    if (!contentType.includes("text/html") && !contentType.includes("application/xhtml")) {
-      throw new ProductImportError("That URL did not return a product page.", 422);
-    }
-    const contentLength = Number(response.headers.get("content-length") ?? 0);
-    if (contentLength > MAX_HTML_BYTES) throw new ProductImportError("That product page is too large to preview.", 422);
-    const reader = response.body?.getReader();
-    if (!reader) throw new ProductImportError("The retailer page had no readable content.", 502);
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > MAX_HTML_BYTES) {
-        await reader.cancel();
-        throw new ProductImportError("That product page is too large to preview.", 422);
-      }
-      chunks.push(value);
-    }
-    const html = new TextDecoder().decode(Buffer.concat(chunks.map((chunk) => Buffer.from(chunk))));
-    return { url, html };
+    return { url, html: await readHtmlBody(response, true), blocked: false };
   }
   throw new ProductImportError("The retailer URL could not be followed safely.", 502);
 }
 
-export function parseCatalogImportHtml(pageUrl: string | URL, html: string): CatalogImportDraft {
+export function parseCatalogImportHtml(
+  pageUrl: string | URL,
+  html: string,
+  options: { allowIncomplete?: boolean } = {},
+): CatalogImportDraft {
   const url = typeof pageUrl === "string" ? new URL(pageUrl) : pageUrl;
   const jsonLd = parseJsonLd(html);
   const product = productObject(jsonLd);
@@ -356,7 +381,7 @@ export function parseCatalogImportHtml(pageUrl: string | URL, html: string): Cat
     metaValue(html, ["og:title", "twitter:title"]),
     titleValue(html),
   );
-  if (!name) throw new ProductImportError("The page did not expose a product name.");
+  if (!name && !options.allowIncomplete) throw new ProductImportError("The page did not expose a product name.");
 
   const brand = firstString(
     product?.brand,
@@ -404,8 +429,10 @@ export function parseCatalogImportHtml(pageUrl: string | URL, html: string): Cat
   ].filter((part): part is string => Boolean(part));
 
   return {
+    reviewStatus: "ready",
+    reviewMessage: null,
     sourceUrl: url.toString(),
-    name,
+    name: name ?? "",
     retailer: retailerName(url.hostname),
     brand,
     price,
@@ -423,7 +450,18 @@ export function parseCatalogImportHtml(pageUrl: string | URL, html: string): Cat
   };
 }
 
+export function createBlockedCatalogImportDraft(
+  pageUrl: string | URL,
+  html = "",
+): CatalogImportDraft {
+  return {
+    ...parseCatalogImportHtml(pageUrl, html, { allowIncomplete: true }),
+    reviewStatus: "needs_review",
+    reviewMessage: "The retailer blocked automatic page access (HTTP 403). Confirm or paste the missing details before saving.",
+  };
+}
+
 export async function inspectProductUrl(inputUrl: string): Promise<CatalogImportDraft> {
-  const { url, html } = await fetchRetailerPage(inputUrl.trim());
-  return parseCatalogImportHtml(url, html);
+  const { url, html, blocked } = await fetchRetailerPage(inputUrl.trim());
+  return blocked ? createBlockedCatalogImportDraft(url, html) : parseCatalogImportHtml(url, html);
 }

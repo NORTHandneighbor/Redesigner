@@ -31,6 +31,8 @@ const catalogListItem = {
 };
 
 const singleDraft = {
+  reviewStatus: 'ready',
+  reviewMessage: null,
   sourceUrl: singleUrl,
   name: 'Previewed Table Lamp',
   retailer: 'Example Home',
@@ -50,6 +52,8 @@ const singleDraft = {
 };
 
 const bulkDraft = {
+  reviewStatus: 'ready',
+  reviewMessage: null,
   sourceUrl: bulkGoodUrl,
   name: 'Imported Lounge Chair',
   retailer: 'Example Home',
@@ -66,6 +70,27 @@ const bulkDraft = {
   imageUrls: ['https://cdn.example/chair.jpg', 'https://cdn.example/chair-side.jpg'],
   description: 'A low profile lounge chair.',
   notes: 'Review the upholstery before saving.',
+};
+
+const blockedDraft = {
+  reviewStatus: 'needs_review',
+  reviewMessage: 'The retailer blocked automatic page access (HTTP 403). Confirm or paste the missing details before saving.',
+  sourceUrl: bulkBrokenUrl,
+  name: '',
+  retailer: 'Retailer',
+  brand: null,
+  price: null,
+  currency: null,
+  category: 'decor',
+  widthIn: null,
+  depthIn: null,
+  heightIn: null,
+  diameterIn: null,
+  dimensionsNote: null,
+  availableVariants: [],
+  imageUrls: [],
+  description: null,
+  notes: null,
 };
 
 async function stubCatalogApi(
@@ -146,7 +171,7 @@ async function stubCatalogApi(
     await route.fulfill({
       json: [
         { url: bulkGoodUrl, draft: bulkDraft, error: null },
-        { url: bulkBrokenUrl, draft: null, error: 'Product page could not be read.' },
+        { url: bulkBrokenUrl, draft: blockedDraft, error: null },
       ],
     });
   });
@@ -178,13 +203,19 @@ test('reviews single and bulk imports before creating a catalog product', async 
   await page.getByRole('button', { name: 'Queue for Review' }).click();
 
   await expect(page.getByText('Imported Lounge Chair')).toBeVisible();
-  await expect(page.getByText('Product page could not be read.')).toBeVisible();
+  await expect(page.getByText('Needs Review')).toBeVisible();
+  await expect(page.getByText(/retailer blocked automatic page access/i)).toBeVisible();
   await expect(page.locator('article')).toHaveCount(3);
   expect(createRequests).toHaveLength(0);
 
   const brokenImport = page.locator('article').filter({ hasText: bulkBrokenUrl });
-  await brokenImport.getByRole('button', { name: 'Discard' }).click();
-  await expect(page.getByText('Product page could not be read.')).toHaveCount(0);
+  await brokenImport.getByRole('button', { name: 'Review & Edit' }).click();
+  await expect(page.locator('input[placeholder="https://..."]')).toHaveValue(bulkBrokenUrl);
+  await expect(page.locator('input[placeholder="Boucle Accent Sofa"]')).toHaveValue('');
+  await expect(page.locator('input[placeholder="Retailer name"]')).toHaveValue('Retailer');
+  await expect(page.locator('input[placeholder*="images/product.jpg"]')).toBeVisible();
+  expect(createRequests).toHaveLength(0);
+  await page.getByRole('button', { name: 'Close' }).click();
   await expect(page.locator('article')).toHaveCount(2);
 
   const goodImport = page.locator('article').filter({ hasText: bulkGoodUrl });

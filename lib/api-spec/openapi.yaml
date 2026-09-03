@@ -2029,6 +2029,10 @@ components:
     CatalogImportDraft:
       type: object
       properties:
+        reviewStatus:
+          type: string
+          enum: [ready, needs_review]
+        reviewMessage: { type: ["string", "null"] }
         sourceUrl: { type: string, format: uri }
         name: { type: string }
         retailer: { type: ["string", "null"] }
@@ -2050,7 +2054,7 @@ components:
         description: { type: ["string", "null"] }
         notes: { type: ["string", "null"] }
       required:
-        [sourceUrl, name, retailer, brand, price, currency, category, widthIn, depthIn, heightIn,
+        [reviewStatus, reviewMessage, sourceUrl, name, retailer, brand, price, currency, category, widthIn, depthIn, heightIn,
          diameterIn, dimensionsNote, availableVariants, imageUrls, description, notes]
 
     CatalogImportPreviewResult:

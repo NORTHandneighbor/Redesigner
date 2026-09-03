@@ -469,6 +469,8 @@ export const PreviewCatalogProductImportBody = zod.object({
 })
 
 export const PreviewCatalogProductImportResponse = zod.object({
+  "reviewStatus": zod.enum(['ready', 'needs_review']),
+  "reviewMessage": zod.string().nullable(),
   "sourceUrl": zod.string().url(),
   "name": zod.string(),
   "retailer": zod.string().nullable(),
@@ -502,6 +504,8 @@ export const PreviewBulkCatalogProductImportBody = zod.object({
 export const PreviewBulkCatalogProductImportResponseItem = zod.object({
   "url": zod.string(),
   "draft": zod.union([zod.object({
+  "reviewStatus": zod.enum(['ready', 'needs_review']),
+  "reviewMessage": zod.string().nullable(),
   "sourceUrl": zod.string().url(),
   "name": zod.string(),
   "retailer": zod.string().nullable(),

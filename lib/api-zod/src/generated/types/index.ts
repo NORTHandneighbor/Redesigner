@@ -9,6 +9,7 @@
 export * from './authResponse';
 export * from './catalogBulkImportPreviewInput';
 export * from './catalogImportDraft';
+export * from './catalogImportDraftReviewStatus';
 export * from './catalogImportPreviewInput';
 export * from './catalogImportPreviewResult';
 export * from './catalogItem';
