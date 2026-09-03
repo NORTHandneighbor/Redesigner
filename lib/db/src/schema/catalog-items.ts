@@ -11,9 +11,12 @@ import { pgTable, text, timestamp, uuid, real } from "drizzle-orm/pg-core";
 export const catalogItems = pgTable("catalog_items", {
   id: uuid("id").defaultRandom().primaryKey(),
   name: text("name").notNull(),
+  retailer: text("retailer"),
+  brand: text("brand"),
   shopUrl: text("shop_url").notNull(),
   imageStorageKey: text("image_storage_key"),
   externalImageUrl: text("external_image_url"),
+  externalImageUrls: text("external_image_urls").notNull().default("[]"),
   category: text("category").notNull(), // sofa, rug, lamp, art, ...
   designDirections: text("design_directions").notNull().default("[]"), // JSON array of design direction ids; item can belong to several // light-timeless | warm-collected | moody-cozy
   roomTypes: text("room_types").notNull().default("[]"), // JSON array of room type ids; [] = any room
@@ -23,6 +26,9 @@ export const catalogItems = pgTable("catalog_items", {
   widthIn: real("width_in"),
   depthIn: real("depth_in"),
   heightIn: real("height_in"),
+  diameterIn: real("diameter_in"),
+  dimensionsNote: text("dimensions_note"),
+  availableVariants: text("available_variants").notNull().default("[]"),
   packagedWidthIn: real("packaged_width_in"),
   packagedDepthIn: real("packaged_depth_in"),
   packagedHeightIn: real("packaged_height_in"),

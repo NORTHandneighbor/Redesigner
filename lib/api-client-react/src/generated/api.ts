@@ -21,6 +21,10 @@ import type {
 
 import type {
   AuthResponse,
+  CatalogBulkImportPreviewInput,
+  CatalogImportDraft,
+  CatalogImportPreviewInput,
+  CatalogImportPreviewResult,
   CatalogItem,
   CatalogItemInput,
   ConfirmEmailChangeParams,
@@ -1558,6 +1562,146 @@ export const useCreateCatalogItem = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getCreateCatalogItemMutationOptions(options));
+    }
+
+export const getPreviewCatalogProductImportUrl = () => {
+
+
+
+
+  return `/api/catalog/import-preview`
+}
+
+/**
+ * @summary Extract a reviewable catalog draft from a public retailer product URL
+ */
+export const previewCatalogProductImport = async (catalogImportPreviewInput: CatalogImportPreviewInput, options?: RequestInit): Promise<CatalogImportDraft> => {
+
+  return customFetch<CatalogImportDraft>(getPreviewCatalogProductImportUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(catalogImportPreviewInput)
+  }
+);}
+
+
+
+
+export const getPreviewCatalogProductImportMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewCatalogProductImport>>, TError,{data: BodyType<CatalogImportPreviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewCatalogProductImport>>, TError,{data: BodyType<CatalogImportPreviewInput>}, TContext> => {
+
+const mutationKey = ['previewCatalogProductImport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewCatalogProductImport>>, {data: BodyType<CatalogImportPreviewInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  previewCatalogProductImport(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewCatalogProductImportMutationResult = NonNullable<Awaited<ReturnType<typeof previewCatalogProductImport>>>
+    export type PreviewCatalogProductImportMutationBody = BodyType<CatalogImportPreviewInput>
+    export type PreviewCatalogProductImportMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Extract a reviewable catalog draft from a public retailer product URL
+ */
+export const usePreviewCatalogProductImport = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewCatalogProductImport>>, TError,{data: BodyType<CatalogImportPreviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof previewCatalogProductImport>>,
+        TError,
+        {data: BodyType<CatalogImportPreviewInput>},
+        TContext
+      > => {
+      return useMutation(getPreviewCatalogProductImportMutationOptions(options));
+    }
+
+export const getPreviewBulkCatalogProductImportUrl = () => {
+
+
+
+
+  return `/api/catalog/import-preview-bulk`
+}
+
+/**
+ * @summary Extract separate review drafts from multiple retailer product URLs
+ */
+export const previewBulkCatalogProductImport = async (catalogBulkImportPreviewInput: CatalogBulkImportPreviewInput, options?: RequestInit): Promise<CatalogImportPreviewResult[]> => {
+
+  return customFetch<CatalogImportPreviewResult[]>(getPreviewBulkCatalogProductImportUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(catalogBulkImportPreviewInput)
+  }
+);}
+
+
+
+
+export const getPreviewBulkCatalogProductImportMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewBulkCatalogProductImport>>, TError,{data: BodyType<CatalogBulkImportPreviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewBulkCatalogProductImport>>, TError,{data: BodyType<CatalogBulkImportPreviewInput>}, TContext> => {
+
+const mutationKey = ['previewBulkCatalogProductImport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewBulkCatalogProductImport>>, {data: BodyType<CatalogBulkImportPreviewInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  previewBulkCatalogProductImport(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewBulkCatalogProductImportMutationResult = NonNullable<Awaited<ReturnType<typeof previewBulkCatalogProductImport>>>
+    export type PreviewBulkCatalogProductImportMutationBody = BodyType<CatalogBulkImportPreviewInput>
+    export type PreviewBulkCatalogProductImportMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Extract separate review drafts from multiple retailer product URLs
+ */
+export const usePreviewBulkCatalogProductImport = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewBulkCatalogProductImport>>, TError,{data: BodyType<CatalogBulkImportPreviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof previewBulkCatalogProductImport>>,
+        TError,
+        {data: BodyType<CatalogBulkImportPreviewInput>},
+        TContext
+      > => {
+      return useMutation(getPreviewBulkCatalogProductImportMutationOptions(options));
     }
 
 export const getUpdateCatalogItemUrl = (id: string,) => {

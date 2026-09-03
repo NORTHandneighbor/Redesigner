@@ -111,6 +111,19 @@ export async function matchCatalogItems(
           }),
         )
       ).filter((u): u is string => u !== null);
+      if (imageUrls.length === 0 && r.externalImageUrl) imageUrls.push(r.externalImageUrl);
+      try {
+        const externalExtras = JSON.parse(r.externalImageUrls || "[]");
+        if (Array.isArray(externalExtras)) {
+          imageUrls.push(
+            ...externalExtras.filter(
+              (url): url is string => typeof url === "string" && /^https?:\/\//i.test(url),
+            ),
+          );
+        }
+      } catch {
+        // ignore malformed external image metadata
+      }
       return {
         id: r.id,
         name: r.name,

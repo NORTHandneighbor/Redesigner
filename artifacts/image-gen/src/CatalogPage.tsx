@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
 import { toast } from 'sonner';
-import { ArrowLeft, ExternalLink, Loader2, LogIn, LogOut, Pencil, Plus, Trash2, Upload, X } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Link2, ListPlus, Loader2, LogIn, LogOut, Pencil, Plus, Trash2, Upload, X } from 'lucide-react';
 import {
   useListCatalogItems,
   useCreateCatalogItem,
   useUpdateCatalogItem,
   useDeleteCatalogItem,
   useLogIn,
+  usePreviewCatalogProductImport,
+  usePreviewBulkCatalogProductImport,
   type CatalogItem,
+  type CatalogImportDraft,
 } from '@workspace/api-client-react';
 import { cn, Button } from './components/ui';
 import { getAdminEmail, setAdminSession, clearAdminSession } from './adminAuth';
@@ -59,6 +62,8 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
   const updateMutation = useUpdateCatalogItem();
   const deleteMutation = useDeleteCatalogItem();
   const loginMutation = useLogIn();
+  const previewImportMutation = usePreviewCatalogProductImport();
+  const previewBulkImportMutation = usePreviewBulkCatalogProductImport();
 
   // Admin session — catalog changes require an allowlisted account.
   const [adminEmail, setAdminEmail] = useState<string | null>(() => getAdminEmail());
@@ -69,6 +74,8 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState('');
+  const [retailer, setRetailer] = useState('');
+  const [brand, setBrand] = useState('');
   const [shopUrl, setShopUrl] = useState('');
   const [category, setCategory] = useState<string>('sofa');
   const [directions, setDirections] = useState<string[]>([]);
@@ -78,17 +85,34 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
   const [widthIn, setWidthIn] = useState('');
   const [depthIn, setDepthIn] = useState('');
   const [heightIn, setHeightIn] = useState('');
+  const [diameterIn, setDiameterIn] = useState('');
+  const [dimensionsNote, setDimensionsNote] = useState('');
+  const [availableVariantsText, setAvailableVariantsText] = useState('');
   const [notes, setNotes] = useState('');
   const [imageStorageKey, setImageStorageKey] = useState<string | null>(null);
+  const [externalImageUrl, setExternalImageUrl] = useState<string | null>(null);
+  const [externalImageUrls, setExternalImageUrls] = useState<string[]>([]);
   const [extraImages, setExtraImages] = useState<{ key: string; url: string }[]>([]);
   const [isUploadingExtras, setIsUploadingExtras] = useState(false);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [pasteProductUrl, setPasteProductUrl] = useState('');
+  const [showBulkImport, setShowBulkImport] = useState(false);
+  const [bulkProductUrls, setBulkProductUrls] = useState('');
+  const [importQueue, setImportQueue] = useState<Array<{
+    id: string;
+    url: string;
+    draft: CatalogImportDraft | null;
+    error: string | null;
+  }>>([]);
+  const [reviewingImport, setReviewingImport] = useState(false);
 
   const resetForm = () => {
-    setName(''); setShopUrl(''); setCategory('sofa'); setDirections([]);
+    setName(''); setRetailer(''); setBrand(''); setShopUrl(''); setCategory('sofa'); setDirections([]);
     setRoomTypes([]); setStyles([]); setPrice(''); setWidthIn(''); setDepthIn(''); setHeightIn('');
-    setNotes(''); setImageStorageKey(null); setImagePreview(null); setEditingId(null);
+    setDiameterIn(''); setDimensionsNote(''); setAvailableVariantsText('');
+    setNotes(''); setImageStorageKey(null); setExternalImageUrl(null); setExternalImageUrls([]);
+    setImagePreview(null); setExtraImages([]); setEditingId(null); setReviewingImport(false);
   };
 
   const handleLogin = (e: React.FormEvent) => {
@@ -131,9 +155,106 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
     resetForm();
   };
 
+  const queueImportDraft = (url: string, draft: CatalogImportDraft | null, error: string | null) => {
+    setImportQueue((prev) => [
+      ...prev,
+      { id: crypto.randomUUID(), url, draft, error },
+    ]);
+  };
+
+  const handlePreviewProductLink = () => {
+    const url = pasteProductUrl.trim();
+    if (!/^https?:\/\//i.test(url)) {
+      toast.error('Paste a complete retailer link starting with http.');
+      return;
+    }
+    previewImportMutation.mutate(
+      { data: { url } },
+      {
+        onSuccess: (draft) => {
+          queueImportDraft(url, draft, null);
+          setPasteProductUrl('');
+          toast.success('Product draft is ready to review.');
+        },
+        onError: (err: any) => {
+          const status = err?.status ?? err?.response?.status;
+          if (status === 401) handleSessionExpired();
+          else if (status === 403) toast.error("This account doesn't have permission to import products.");
+          else toast.error(err?.data?.error || err?.error?.error || 'Could not read that product page.');
+        },
+      },
+    );
+  };
+
+  const handleBulkPreview = () => {
+    const urls = [...new Set(
+      bulkProductUrls
+        .split(/\r?\n/)
+        .map((url) => url.trim())
+        .filter(Boolean),
+    )];
+    if (urls.length === 0 || urls.length > 20 || urls.some((url) => !/^https?:\/\//i.test(url))) {
+      toast.error('Paste 1–20 complete product URLs, one per line.');
+      return;
+    }
+    previewBulkImportMutation.mutate(
+      { data: { urls } },
+      {
+        onSuccess: (results) => {
+          setImportQueue((prev) => [
+            ...prev,
+            ...results.map((result) => ({
+              id: crypto.randomUUID(),
+              url: result.url,
+              draft: result.draft,
+              error: result.error,
+            })),
+          ]);
+          setBulkProductUrls('');
+          setShowBulkImport(false);
+          toast.success(`${results.filter((result) => result.draft).length} product draft${results.filter((result) => result.draft).length === 1 ? '' : 's'} ready to review.`);
+        },
+        onError: (err: any) => {
+          const status = err?.status ?? err?.response?.status;
+          if (status === 401) handleSessionExpired();
+          else if (status === 403) toast.error("This account doesn't have permission to import products.");
+          else toast.error(err?.data?.error || err?.error?.error || 'Could not process those product links.');
+        },
+      },
+    );
+  };
+
+  const reviewImportDraft = (queueId: string, draft: CatalogImportDraft) => {
+    resetForm();
+    setName(draft.name);
+    setRetailer(draft.retailer ?? '');
+    setBrand(draft.brand ?? '');
+    setShopUrl(draft.sourceUrl);
+    setCategory(CATEGORIES.some((option) => option.id === draft.category) ? draft.category : 'decor');
+    setPrice(draft.price != null && (!draft.currency || draft.currency.toUpperCase() === 'USD') ? String(draft.price) : '');
+    setWidthIn(draft.widthIn != null ? String(draft.widthIn) : '');
+    setDepthIn(draft.depthIn != null ? String(draft.depthIn) : '');
+    setHeightIn(draft.heightIn != null ? String(draft.heightIn) : '');
+    setDiameterIn(draft.diameterIn != null ? String(draft.diameterIn) : '');
+    setDimensionsNote(draft.dimensionsNote ?? '');
+    setAvailableVariantsText(draft.availableVariants.join('\n'));
+    setNotes(draft.notes ?? '');
+    setImageStorageKey(null);
+    setExternalImageUrl(draft.imageUrls[0] ?? null);
+    setExternalImageUrls(draft.imageUrls.slice(1, 7));
+    setExtraImages([]);
+    setImagePreview(draft.imageUrls[0] ?? null);
+    setReviewingImport(true);
+    setShowForm(true);
+    setImportQueue((prev) => prev.filter((item) => item.id !== queueId));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const startEdit = (item: CatalogItem) => {
     setEditingId(item.id);
     setName(item.name);
+    setRetailer(item.retailer ?? '');
+    setBrand(item.brand ?? '');
     setShopUrl(item.shopUrl);
     setCategory(item.category);
     setDirections(item.designDirections ?? []);
@@ -143,8 +264,13 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
     setWidthIn(item.widthIn != null ? String(item.widthIn) : '');
     setDepthIn(item.depthIn != null ? String(item.depthIn) : '');
     setHeightIn(item.heightIn != null ? String(item.heightIn) : '');
+    setDiameterIn(item.diameterIn != null ? String(item.diameterIn) : '');
+    setDimensionsNote(item.dimensionsNote ?? '');
+    setAvailableVariantsText((item.availableVariants ?? []).join('\n'));
     setNotes(item.notes ?? '');
     setImageStorageKey(item.imageStorageKey ?? null);
+    setExternalImageUrl(item.externalImageUrl ?? null);
+    setExternalImageUrls(item.externalImageUrls ?? []);
     setExtraImages(
       (item.extraImageStorageKeys ?? []).map((key, i) => ({ key, url: item.extraImageUrls?.[i] ?? '' })),
     );
@@ -165,6 +291,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
     try {
       const key = await uploadProductImage(file);
       setImageStorageKey(key);
+      setExternalImageUrl(null);
       setImagePreview(URL.createObjectURL(file));
     } catch {
       toast.error('Image upload failed. Please try again.');
@@ -175,7 +302,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
 
   const handleExtraImagesChange = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
-    const remaining = 6 - extraImages.length;
+    const remaining = 6 - extraImages.length - externalImageUrls.length;
     const selected = Array.from(files).slice(0, remaining);
     if (selected.length === 0) return;
     setIsUploadingExtras(true);
@@ -197,15 +324,22 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
     if (!/^https?:\/\//i.test(shopUrl)) { toast.error('Please enter a valid product link (starting with http).'); return; }
     const sharedData = {
       name: name.trim(),
+      retailer: retailer.trim() || undefined,
+      brand: brand.trim() || undefined,
       shopUrl,
       category,
       roomTypes,
       imageStorageKey: imageStorageKey ?? undefined,
+      externalImageUrl: externalImageUrl ?? undefined,
+      externalImageUrls,
       extraImageStorageKeys: extraImages.map((i) => i.key),
       price: parseNum(price),
       widthIn: parseNum(widthIn),
       depthIn: parseNum(depthIn),
       heightIn: parseNum(heightIn),
+      diameterIn: parseNum(diameterIn),
+      dimensionsNote: dimensionsNote.trim() || undefined,
+      availableVariants: availableVariantsText.split(/\r?\n/).map((variant) => variant.trim()).filter(Boolean),
       notes: notes.trim() || undefined,
     };
     const data = editingId
@@ -335,9 +469,141 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
           </form>
         )}
 
+        {/* Imported products wait here until an admin explicitly reviews each one. */}
+        {adminEmail && importQueue.length > 0 && (
+          <section className="mt-8 border border-primary/30 rounded-lg bg-primary/5 p-5 space-y-4">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-primary">Import review queue</p>
+              <h2 className="font-serif text-2xl mt-1">Review before saving</h2>
+              <p className="text-xs text-muted-foreground mt-1">
+                Nothing below has been added to the catalog. Open each draft, correct it in the form, then save it yourself.
+              </p>
+            </div>
+            <div className="space-y-3">
+              {importQueue.map((item, index) => (
+                <article key={item.id} className="border border-border rounded-md bg-card p-4 flex flex-col sm:flex-row gap-4">
+                  {item.draft?.imageUrls[0] ? (
+                    <img src={item.draft.imageUrls[0]} alt="" className="w-full sm:w-24 h-24 rounded-md object-cover bg-muted" />
+                  ) : (
+                    <div className="w-full sm:w-24 h-20 rounded-md bg-muted flex items-center justify-center text-[10px] uppercase tracking-widest text-muted-foreground">
+                      No image
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[10px] uppercase tracking-widest text-muted-foreground">Draft {index + 1}</p>
+                    <h3 className="font-semibold mt-1">{item.draft?.name ?? 'Could not import product'}</h3>
+                    <p className="text-xs text-muted-foreground mt-1 truncate">{item.url}</p>
+                    {item.error ? (
+                      <p className="text-xs text-destructive mt-2">{item.error}</p>
+                    ) : (
+                      <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-muted-foreground">
+                        {item.draft?.brand && <span>Brand: {item.draft.brand}</span>}
+                        {item.draft?.retailer && <span>Retailer: {item.draft.retailer}</span>}
+                        {item.draft?.price != null && (
+                          <span>{item.draft.currency ?? 'USD'} {item.draft.price}</span>
+                        )}
+                        {item.draft?.dimensionsNote && <span>Dimensions: {item.draft.dimensionsNote}</span>}
+                        {item.draft && item.draft.imageUrls.length > 1 && (
+                          <span>{item.draft.imageUrls.length} images found</span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex sm:flex-col gap-2 sm:items-stretch">
+                    {item.draft && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="uppercase tracking-widest text-[10px] font-bold"
+                        onClick={() => reviewImportDraft(item.id, item.draft!)}
+                      >
+                        Review & Edit
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="uppercase tracking-widest text-[10px] font-bold"
+                      onClick={() => setImportQueue((prev) => prev.filter((queued) => queued.id !== item.id))}
+                    >
+                      Discard
+                    </Button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* Add / edit form */}
         {adminEmail && showForm && (
           <form onSubmit={handleSubmit} className="mt-8 border border-border rounded-lg bg-card p-6 space-y-5">
+            {!editingId && (
+              <section className="rounded-lg border border-border bg-background/60 p-5 space-y-4">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-primary">
+                    {reviewingImport ? 'Review imported product' : 'Paste Product Link'}
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Pull available retailer details into a review draft. Products are never saved automatically.
+                  </p>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <div className="relative flex-1">
+                    <Link2 className="absolute left-3 top-2.5 w-4 h-4 text-muted-foreground" />
+                    <input
+                      className={`${inputCls} pl-9`}
+                      value={pasteProductUrl}
+                      onChange={(event) => setPasteProductUrl(event.target.value)}
+                      placeholder="https://retailer.com/product/..."
+                      inputMode="url"
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    onClick={handlePreviewProductLink}
+                    disabled={previewImportMutation.isPending}
+                    className="uppercase tracking-widest text-[10px] font-bold"
+                  >
+                    {previewImportMutation.isPending && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
+                    Preview Product
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setShowBulkImport((value) => !value)}
+                    className="uppercase tracking-widest text-[10px] font-bold"
+                  >
+                    <ListPlus className="w-3.5 h-3.5 mr-1.5" />
+                    Bulk Import
+                  </Button>
+                </div>
+                {showBulkImport && (
+                  <div className="space-y-2">
+                    <label className={labelCls}>Product URLs — one per line, up to 20</label>
+                    <textarea
+                      className={`${inputCls} min-h-32 resize-y`}
+                      value={bulkProductUrls}
+                      onChange={(event) => setBulkProductUrls(event.target.value)}
+                      placeholder={'https://retailer.com/product-one\nhttps://retailer.com/product-two'}
+                    />
+                    <div className="flex justify-end">
+                      <Button
+                        type="button"
+                        onClick={handleBulkPreview}
+                        disabled={previewBulkImportMutation.isPending}
+                        className="uppercase tracking-widest text-[10px] font-bold"
+                      >
+                        {previewBulkImportMutation.isPending && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
+                        Queue for Review
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div>
                 <label className={labelCls}>Product Name *</label>
@@ -346,6 +612,14 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
               <div>
                 <label className={labelCls}>Product Link *</label>
                 <input className={inputCls} value={shopUrl} onChange={(e) => setShopUrl(e.target.value)} placeholder="https://..." />
+              </div>
+              <div>
+                <label className={labelCls}>Retailer</label>
+                <input className={inputCls} value={retailer} onChange={(e) => setRetailer(e.target.value)} placeholder="Retailer name" />
+              </div>
+              <div>
+                <label className={labelCls}>Brand / Manufacturer</label>
+                <input className={inputCls} value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="Brand name" />
               </div>
               <div>
                 <label className={labelCls}>Category *</label>
@@ -435,7 +709,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
               <div>
                 <label className={labelCls}>Width (in)</label>
                 <input className={inputCls} type="number" min="0" step="0.5" value={widthIn} onChange={(e) => setWidthIn(e.target.value)} placeholder="84" />
@@ -449,8 +723,36 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                 <input className={inputCls} type="number" min="0" step="0.5" value={heightIn} onChange={(e) => setHeightIn(e.target.value)} placeholder="32" />
               </div>
               <div>
+                <label className={labelCls}>Diameter (in)</label>
+                <input className={inputCls} type="number" min="0" step="0.5" value={diameterIn} onChange={(e) => setDiameterIn(e.target.value)} placeholder="48" />
+              </div>
+              <div>
                 <label className={labelCls}>Price (USD)</label>
                 <input className={inputCls} type="number" min="0" step="1" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="1299" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div>
+                <label className={labelCls}>Dimension Notes</label>
+                <input
+                  className={inputCls}
+                  value={dimensionsNote}
+                  onChange={(e) => setDimensionsNote(e.target.value)}
+                  placeholder="varies by size/configuration"
+                />
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  When sizes differ, keep measurements blank and preserve this note plus the variants.
+                </p>
+              </div>
+              <div>
+                <label className={labelCls}>Available Sizes / Variants (one per line)</label>
+                <textarea
+                  className={`${inputCls} min-h-24 resize-y`}
+                  value={availableVariantsText}
+                  onChange={(e) => setAvailableVariantsText(e.target.value)}
+                  placeholder={'Small — 36 in\nLarge — 48 in'}
+                />
               </div>
             </div>
 
@@ -471,7 +773,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                     <Upload className="w-5 h-5 text-muted-foreground" />
                   )}
                   <span className="text-xs text-muted-foreground">
-                    {imagePreview ? 'Replace photo' : isUploadingImage ? 'Uploading…' : 'Upload a product photo'}
+                    {imagePreview ? (externalImageUrl ? 'Imported photo — upload to replace' : 'Replace photo') : isUploadingImage ? 'Uploading…' : 'Upload a product photo'}
                   </span>
                   <input
                     type="file"
@@ -484,6 +786,19 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
               <div>
                 <label className={labelCls}>Additional Photos (other angles / details for the AI, up to 6)</label>
                 <div className="flex flex-wrap items-center gap-2">
+                  {externalImageUrls.map((url, idx) => (
+                    <div key={url + idx} className="relative">
+                      <img src={url} alt="" className="w-12 h-12 rounded object-cover border border-border" />
+                      <button
+                        type="button"
+                        onClick={() => setExternalImageUrls((prev) => prev.filter((_, i) => i !== idx))}
+                        className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-foreground text-background text-[10px] leading-none flex items-center justify-center"
+                        title="Remove"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
                   {extraImages.map((img, idx) => (
                     <div key={img.key + idx} className="relative">
                       <img src={img.url} alt="" className="w-12 h-12 rounded object-cover border border-border" />
@@ -497,7 +812,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                       </button>
                     </div>
                   ))}
-                  {extraImages.length < 6 && (
+                  {extraImages.length + externalImageUrls.length < 6 && (
                     <label
                       className={cn(
                         'w-12 h-12 border border-dashed border-border rounded flex items-center justify-center cursor-pointer hover:border-foreground/40 transition-colors',
@@ -521,8 +836,13 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                 </div>
               </div>
               <div className="md:col-span-2">
-                <label className={labelCls}>Notes for the AI (color, material, style)</label>
-                <input className={inputCls} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="cream boucle fabric, low profile, rounded arms" />
+                <label className={labelCls}>Product Description / Material / Style Notes</label>
+                <textarea
+                  className={`${inputCls} min-h-28 resize-y`}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="cream boucle fabric, low profile, rounded arms"
+                />
               </div>
             </div>
 

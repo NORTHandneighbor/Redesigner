@@ -328,14 +328,22 @@ export const ShopTheLookResponse = zod.object({
 /**
  * @summary List all product catalog items
  */
+export const listCatalogItemsResponseOneExternalImageUrlsMax = 6;
+
 export const listCatalogItemsResponseOneExtraImageStorageKeysMax = 6;
+
+export const listCatalogItemsResponseOneAvailableVariantsMax = 40;
 
 
 
 export const ListCatalogItemsResponseItem = zod.object({
   "name": zod.string().describe('Product name'),
+  "retailer": zod.string().nullish().describe('Retailer inferred from the source product URL'),
+  "brand": zod.string().nullish().describe('Product brand or manufacturer'),
   "shopUrl": zod.string().describe('Link to the purchasable product page'),
   "imageStorageKey": zod.string().nullish().describe('Storage key of the product image (from \/image-gen\/upload)'),
+  "externalImageUrl": zod.string().url().nullish().describe('External main product image URL'),
+  "externalImageUrls": zod.array(zod.string().url()).max(listCatalogItemsResponseOneExternalImageUrlsMax).optional().describe('Additional external product image URLs'),
   "extraImageStorageKeys": zod.array(zod.string()).max(listCatalogItemsResponseOneExtraImageStorageKeysMax).optional().describe('Storage keys of additional product photos (other angles \/ details) used as AI reference'),
   "category": zod.string().describe('Item category (sofa, rug, lamp, art, ...)'),
   "designDirections": zod.array(zod.enum(['light-timeless', 'warm-collected', 'moody-cozy'])).optional().describe('Brand design directions this item belongs to. Omit for a new item to make it available in every direction.'),
@@ -344,6 +352,9 @@ export const ListCatalogItemsResponseItem = zod.object({
   "widthIn": zod.number().nullish().describe('Width in inches'),
   "depthIn": zod.number().nullish().describe('Depth in inches'),
   "heightIn": zod.number().nullish().describe('Height in inches'),
+  "diameterIn": zod.number().nullish().describe('Diameter in inches when applicable'),
+  "dimensionsNote": zod.string().nullish().describe('Dimension qualification such as varies by size\/configuration'),
+  "availableVariants": zod.array(zod.string()).max(listCatalogItemsResponseOneAvailableVariantsMax).optional().describe('Available product sizes or configuration labels preserved from the retailer'),
   "packagedWidthIn": zod.number().nullish().describe('Packaged width in inches'),
   "packagedDepthIn": zod.number().nullish().describe('Packaged depth in inches'),
   "packagedHeightIn": zod.number().nullish().describe('Packaged height in inches'),
@@ -366,14 +377,22 @@ export const ListCatalogItemsResponse = zod.array(ListCatalogItemsResponseItem)
 /**
  * @summary Add a product to the catalog
  */
+export const createCatalogItemBodyExternalImageUrlsMax = 6;
+
 export const createCatalogItemBodyExtraImageStorageKeysMax = 6;
+
+export const createCatalogItemBodyAvailableVariantsMax = 40;
 
 
 
 export const CreateCatalogItemBody = zod.object({
   "name": zod.string().describe('Product name'),
+  "retailer": zod.string().nullish().describe('Retailer inferred from the source product URL'),
+  "brand": zod.string().nullish().describe('Product brand or manufacturer'),
   "shopUrl": zod.string().describe('Link to the purchasable product page'),
   "imageStorageKey": zod.string().nullish().describe('Storage key of the product image (from \/image-gen\/upload)'),
+  "externalImageUrl": zod.string().url().nullish().describe('External main product image URL'),
+  "externalImageUrls": zod.array(zod.string().url()).max(createCatalogItemBodyExternalImageUrlsMax).optional().describe('Additional external product image URLs'),
   "extraImageStorageKeys": zod.array(zod.string()).max(createCatalogItemBodyExtraImageStorageKeysMax).optional().describe('Storage keys of additional product photos (other angles \/ details) used as AI reference'),
   "category": zod.string().describe('Item category (sofa, rug, lamp, art, ...)'),
   "designDirections": zod.array(zod.enum(['light-timeless', 'warm-collected', 'moody-cozy'])).optional().describe('Brand design directions this item belongs to. Omit for a new item to make it available in every direction.'),
@@ -382,6 +401,9 @@ export const CreateCatalogItemBody = zod.object({
   "widthIn": zod.number().nullish().describe('Width in inches'),
   "depthIn": zod.number().nullish().describe('Depth in inches'),
   "heightIn": zod.number().nullish().describe('Height in inches'),
+  "diameterIn": zod.number().nullish().describe('Diameter in inches when applicable'),
+  "dimensionsNote": zod.string().nullish().describe('Dimension qualification such as varies by size\/configuration'),
+  "availableVariants": zod.array(zod.string()).max(createCatalogItemBodyAvailableVariantsMax).optional().describe('Available product sizes or configuration labels preserved from the retailer'),
   "packagedWidthIn": zod.number().nullish().describe('Packaged width in inches'),
   "packagedDepthIn": zod.number().nullish().describe('Packaged depth in inches'),
   "packagedHeightIn": zod.number().nullish().describe('Packaged height in inches'),
@@ -394,14 +416,22 @@ export const CreateCatalogItemBody = zod.object({
   "price": zod.number().nullish().describe('Price in USD')
 })
 
+export const createCatalogItemResponseOneExternalImageUrlsMax = 6;
+
 export const createCatalogItemResponseOneExtraImageStorageKeysMax = 6;
+
+export const createCatalogItemResponseOneAvailableVariantsMax = 40;
 
 
 
 export const CreateCatalogItemResponse = zod.object({
   "name": zod.string().describe('Product name'),
+  "retailer": zod.string().nullish().describe('Retailer inferred from the source product URL'),
+  "brand": zod.string().nullish().describe('Product brand or manufacturer'),
   "shopUrl": zod.string().describe('Link to the purchasable product page'),
   "imageStorageKey": zod.string().nullish().describe('Storage key of the product image (from \/image-gen\/upload)'),
+  "externalImageUrl": zod.string().url().nullish().describe('External main product image URL'),
+  "externalImageUrls": zod.array(zod.string().url()).max(createCatalogItemResponseOneExternalImageUrlsMax).optional().describe('Additional external product image URLs'),
   "extraImageStorageKeys": zod.array(zod.string()).max(createCatalogItemResponseOneExtraImageStorageKeysMax).optional().describe('Storage keys of additional product photos (other angles \/ details) used as AI reference'),
   "category": zod.string().describe('Item category (sofa, rug, lamp, art, ...)'),
   "designDirections": zod.array(zod.enum(['light-timeless', 'warm-collected', 'moody-cozy'])).optional().describe('Brand design directions this item belongs to. Omit for a new item to make it available in every direction.'),
@@ -410,6 +440,9 @@ export const CreateCatalogItemResponse = zod.object({
   "widthIn": zod.number().nullish().describe('Width in inches'),
   "depthIn": zod.number().nullish().describe('Depth in inches'),
   "heightIn": zod.number().nullish().describe('Height in inches'),
+  "diameterIn": zod.number().nullish().describe('Diameter in inches when applicable'),
+  "dimensionsNote": zod.string().nullish().describe('Dimension qualification such as varies by size\/configuration'),
+  "availableVariants": zod.array(zod.string()).max(createCatalogItemResponseOneAvailableVariantsMax).optional().describe('Available product sizes or configuration labels preserved from the retailer'),
   "packagedWidthIn": zod.number().nullish().describe('Packaged width in inches'),
   "packagedDepthIn": zod.number().nullish().describe('Packaged depth in inches'),
   "packagedHeightIn": zod.number().nullish().describe('Packaged height in inches'),
@@ -429,20 +462,91 @@ export const CreateCatalogItemResponse = zod.object({
 
 
 /**
+ * @summary Extract a reviewable catalog draft from a public retailer product URL
+ */
+export const PreviewCatalogProductImportBody = zod.object({
+  "url": zod.string().url()
+})
+
+export const PreviewCatalogProductImportResponse = zod.object({
+  "sourceUrl": zod.string().url(),
+  "name": zod.string(),
+  "retailer": zod.string().nullable(),
+  "brand": zod.string().nullable(),
+  "price": zod.number().nullable(),
+  "currency": zod.string().nullable(),
+  "category": zod.string(),
+  "widthIn": zod.number().nullable(),
+  "depthIn": zod.number().nullable(),
+  "heightIn": zod.number().nullable(),
+  "diameterIn": zod.number().nullable(),
+  "dimensionsNote": zod.string().nullable(),
+  "availableVariants": zod.array(zod.string()),
+  "imageUrls": zod.array(zod.string().url()),
+  "description": zod.string().nullable(),
+  "notes": zod.string().nullable()
+})
+
+
+/**
+ * @summary Extract separate review drafts from multiple retailer product URLs
+ */
+export const previewBulkCatalogProductImportBodyUrlsMax = 20;
+
+
+
+export const PreviewBulkCatalogProductImportBody = zod.object({
+  "urls": zod.array(zod.string().url()).min(1).max(previewBulkCatalogProductImportBodyUrlsMax)
+})
+
+export const PreviewBulkCatalogProductImportResponseItem = zod.object({
+  "url": zod.string(),
+  "draft": zod.union([zod.object({
+  "sourceUrl": zod.string().url(),
+  "name": zod.string(),
+  "retailer": zod.string().nullable(),
+  "brand": zod.string().nullable(),
+  "price": zod.number().nullable(),
+  "currency": zod.string().nullable(),
+  "category": zod.string(),
+  "widthIn": zod.number().nullable(),
+  "depthIn": zod.number().nullable(),
+  "heightIn": zod.number().nullable(),
+  "diameterIn": zod.number().nullable(),
+  "dimensionsNote": zod.string().nullable(),
+  "availableVariants": zod.array(zod.string()),
+  "imageUrls": zod.array(zod.string().url()),
+  "description": zod.string().nullable(),
+  "notes": zod.string().nullable()
+}),zod.null()]),
+  "error": zod.string().nullable()
+})
+export const PreviewBulkCatalogProductImportResponse = zod.array(PreviewBulkCatalogProductImportResponseItem)
+
+
+/**
  * @summary Update a catalog item
  */
 export const UpdateCatalogItemParams = zod.object({
   "id": zod.coerce.string()
 })
 
+export const updateCatalogItemBodyExternalImageUrlsMax = 6;
+
 export const updateCatalogItemBodyExtraImageStorageKeysMax = 6;
+
+export const updateCatalogItemBodyAvailableVariantsMax = 40;
 
 
 
 export const UpdateCatalogItemBody = zod.object({
   "name": zod.string().describe('Product name'),
+  "retailer": zod.string().nullish().describe('Retailer inferred from the source product URL'),
+  "brand": zod.string().nullish().describe('Product brand or manufacturer'),
   "shopUrl": zod.string().describe('Link to the purchasable product page'),
   "imageStorageKey": zod.string().nullish().describe('Storage key of the product image (from \/image-gen\/upload)'),
+  "externalImageUrl": zod.string().url().nullish().describe('External main product image URL'),
+  "externalImageUrls": zod.array(zod.string().url()).max(updateCatalogItemBodyExternalImageUrlsMax).optional().describe('Additional external product image URLs'),
   "extraImageStorageKeys": zod.array(zod.string()).max(updateCatalogItemBodyExtraImageStorageKeysMax).optional().describe('Storage keys of additional product photos (other angles \/ details) used as AI reference'),
   "category": zod.string().describe('Item category (sofa, rug, lamp, art, ...)'),
   "designDirections": zod.array(zod.enum(['light-timeless', 'warm-collected', 'moody-cozy'])).optional().describe('Brand design directions this item belongs to. Omit for a new item to make it available in every direction.'),
@@ -451,6 +555,9 @@ export const UpdateCatalogItemBody = zod.object({
   "widthIn": zod.number().nullish().describe('Width in inches'),
   "depthIn": zod.number().nullish().describe('Depth in inches'),
   "heightIn": zod.number().nullish().describe('Height in inches'),
+  "diameterIn": zod.number().nullish().describe('Diameter in inches when applicable'),
+  "dimensionsNote": zod.string().nullish().describe('Dimension qualification such as varies by size\/configuration'),
+  "availableVariants": zod.array(zod.string()).max(updateCatalogItemBodyAvailableVariantsMax).optional().describe('Available product sizes or configuration labels preserved from the retailer'),
   "packagedWidthIn": zod.number().nullish().describe('Packaged width in inches'),
   "packagedDepthIn": zod.number().nullish().describe('Packaged depth in inches'),
   "packagedHeightIn": zod.number().nullish().describe('Packaged height in inches'),
@@ -463,14 +570,22 @@ export const UpdateCatalogItemBody = zod.object({
   "price": zod.number().nullish().describe('Price in USD')
 })
 
+export const updateCatalogItemResponseOneExternalImageUrlsMax = 6;
+
 export const updateCatalogItemResponseOneExtraImageStorageKeysMax = 6;
+
+export const updateCatalogItemResponseOneAvailableVariantsMax = 40;
 
 
 
 export const UpdateCatalogItemResponse = zod.object({
   "name": zod.string().describe('Product name'),
+  "retailer": zod.string().nullish().describe('Retailer inferred from the source product URL'),
+  "brand": zod.string().nullish().describe('Product brand or manufacturer'),
   "shopUrl": zod.string().describe('Link to the purchasable product page'),
   "imageStorageKey": zod.string().nullish().describe('Storage key of the product image (from \/image-gen\/upload)'),
+  "externalImageUrl": zod.string().url().nullish().describe('External main product image URL'),
+  "externalImageUrls": zod.array(zod.string().url()).max(updateCatalogItemResponseOneExternalImageUrlsMax).optional().describe('Additional external product image URLs'),
   "extraImageStorageKeys": zod.array(zod.string()).max(updateCatalogItemResponseOneExtraImageStorageKeysMax).optional().describe('Storage keys of additional product photos (other angles \/ details) used as AI reference'),
   "category": zod.string().describe('Item category (sofa, rug, lamp, art, ...)'),
   "designDirections": zod.array(zod.enum(['light-timeless', 'warm-collected', 'moody-cozy'])).optional().describe('Brand design directions this item belongs to. Omit for a new item to make it available in every direction.'),
@@ -479,6 +594,9 @@ export const UpdateCatalogItemResponse = zod.object({
   "widthIn": zod.number().nullish().describe('Width in inches'),
   "depthIn": zod.number().nullish().describe('Depth in inches'),
   "heightIn": zod.number().nullish().describe('Height in inches'),
+  "diameterIn": zod.number().nullish().describe('Diameter in inches when applicable'),
+  "dimensionsNote": zod.string().nullish().describe('Dimension qualification such as varies by size\/configuration'),
+  "availableVariants": zod.array(zod.string()).max(updateCatalogItemResponseOneAvailableVariantsMax).optional().describe('Available product sizes or configuration labels preserved from the retailer'),
   "packagedWidthIn": zod.number().nullish().describe('Packaged width in inches'),
   "packagedDepthIn": zod.number().nullish().describe('Packaged depth in inches'),
   "packagedHeightIn": zod.number().nullish().describe('Packaged height in inches'),
@@ -928,7 +1046,11 @@ export const GetDesignerRoomParams = zod.object({
 
 export const getDesignerRoomResponseMeasurementOnePhotoStorageKeysMax = 4;
 
+export const getDesignerRoomResponseProductsItemOneExternalImageUrlsMax = 6;
+
 export const getDesignerRoomResponseProductsItemOneExtraImageStorageKeysMax = 6;
+
+export const getDesignerRoomResponseProductsItemOneAvailableVariantsMax = 40;
 
 export const getDesignerRoomResponseOverridesItemOneNoteMax = 1000;
 
@@ -1007,8 +1129,12 @@ export const GetDesignerRoomResponse = zod.object({
 })),
   "products": zod.array(zod.object({
   "name": zod.string().describe('Product name'),
+  "retailer": zod.string().nullish().describe('Retailer inferred from the source product URL'),
+  "brand": zod.string().nullish().describe('Product brand or manufacturer'),
   "shopUrl": zod.string().describe('Link to the purchasable product page'),
   "imageStorageKey": zod.string().nullish().describe('Storage key of the product image (from \/image-gen\/upload)'),
+  "externalImageUrl": zod.string().url().nullish().describe('External main product image URL'),
+  "externalImageUrls": zod.array(zod.string().url()).max(getDesignerRoomResponseProductsItemOneExternalImageUrlsMax).optional().describe('Additional external product image URLs'),
   "extraImageStorageKeys": zod.array(zod.string()).max(getDesignerRoomResponseProductsItemOneExtraImageStorageKeysMax).optional().describe('Storage keys of additional product photos (other angles \/ details) used as AI reference'),
   "category": zod.string().describe('Item category (sofa, rug, lamp, art, ...)'),
   "designDirections": zod.array(zod.enum(['light-timeless', 'warm-collected', 'moody-cozy'])).optional().describe('Brand design directions this item belongs to. Omit for a new item to make it available in every direction.'),
@@ -1017,6 +1143,9 @@ export const GetDesignerRoomResponse = zod.object({
   "widthIn": zod.number().nullish().describe('Width in inches'),
   "depthIn": zod.number().nullish().describe('Depth in inches'),
   "heightIn": zod.number().nullish().describe('Height in inches'),
+  "diameterIn": zod.number().nullish().describe('Diameter in inches when applicable'),
+  "dimensionsNote": zod.string().nullish().describe('Dimension qualification such as varies by size\/configuration'),
+  "availableVariants": zod.array(zod.string()).max(getDesignerRoomResponseProductsItemOneAvailableVariantsMax).optional().describe('Available product sizes or configuration labels preserved from the retailer'),
   "packagedWidthIn": zod.number().nullish().describe('Packaged width in inches'),
   "packagedDepthIn": zod.number().nullish().describe('Packaged depth in inches'),
   "packagedHeightIn": zod.number().nullish().describe('Packaged height in inches'),

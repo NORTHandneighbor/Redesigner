@@ -590,6 +590,68 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /catalog/import-preview:
+    post:
+      operationId: previewCatalogProductImport
+      tags: [catalog]
+      summary: Extract a reviewable catalog draft from a public retailer product URL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatalogImportPreviewInput"
+      responses:
+        "200":
+          description: Reviewable product draft; nothing has been saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogImportDraft"
+        "400":
+          description: Invalid URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Product metadata could not be extracted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
+          description: Retailer page could not be fetched
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /catalog/import-preview-bulk:
+    post:
+      operationId: previewBulkCatalogProductImport
+      tags: [catalog]
+      summary: Extract separate review drafts from multiple retailer product URLs
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatalogBulkImportPreviewInput"
+      responses:
+        "200":
+          description: One review result for every submitted URL; nothing has been saved
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CatalogImportPreviewResult"
+        "400":
+          description: Invalid URL list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /catalog/{id}:
     put:
       operationId: updateCatalogItem
@@ -1825,6 +1887,12 @@ components:
         name:
           type: string
           description: Product name
+        retailer:
+          type: ["string", "null"]
+          description: Retailer inferred from the source product URL
+        brand:
+          type: ["string", "null"]
+          description: Product brand or manufacturer
         shopUrl:
           type: string
           description: Link to the purchasable product page
@@ -1832,6 +1900,17 @@ components:
           type: string
           nullable: true
           description: Storage key of the product image (from /image-gen/upload)
+        externalImageUrl:
+          type: ["string", "null"]
+          format: uri
+          description: External main product image URL
+        externalImageUrls:
+          type: array
+          maxItems: 6
+          items:
+            type: string
+            format: uri
+          description: Additional external product image URLs
         extraImageStorageKeys:
           type: array
           maxItems: 6
@@ -1870,6 +1949,18 @@ components:
           type: number
           nullable: true
           description: Height in inches
+        diameterIn:
+          type: ["number", "null"]
+          description: Diameter in inches when applicable
+        dimensionsNote:
+          type: ["string", "null"]
+          description: Dimension qualification such as varies by size/configuration
+        availableVariants:
+          type: array
+          maxItems: 40
+          items:
+            type: string
+          description: Available product sizes or configuration labels preserved from the retailer
         packagedWidthIn:
           type: number
           nullable: true
@@ -1914,6 +2005,64 @@ components:
         - name
         - shopUrl
         - category
+
+    CatalogImportPreviewInput:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+      required: [url]
+
+    CatalogBulkImportPreviewInput:
+      type: object
+      properties:
+        urls:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: string
+            format: uri
+      required: [urls]
+
+    CatalogImportDraft:
+      type: object
+      properties:
+        sourceUrl: { type: string, format: uri }
+        name: { type: string }
+        retailer: { type: ["string", "null"] }
+        brand: { type: ["string", "null"] }
+        price: { type: ["number", "null"] }
+        currency: { type: ["string", "null"] }
+        category: { type: string }
+        widthIn: { type: ["number", "null"] }
+        depthIn: { type: ["number", "null"] }
+        heightIn: { type: ["number", "null"] }
+        diameterIn: { type: ["number", "null"] }
+        dimensionsNote: { type: ["string", "null"] }
+        availableVariants:
+          type: array
+          items: { type: string }
+        imageUrls:
+          type: array
+          items: { type: string, format: uri }
+        description: { type: ["string", "null"] }
+        notes: { type: ["string", "null"] }
+      required:
+        [sourceUrl, name, retailer, brand, price, currency, category, widthIn, depthIn, heightIn,
+         diameterIn, dimensionsNote, availableVariants, imageUrls, description, notes]
+
+    CatalogImportPreviewResult:
+      type: object
+      properties:
+        url: { type: string }
+        draft:
+          anyOf:
+            - $ref: "#/components/schemas/CatalogImportDraft"
+            - type: "null"
+        error: { type: ["string", "null"] }
+      required: [url, draft, error]
 
     CatalogItem:
       allOf:

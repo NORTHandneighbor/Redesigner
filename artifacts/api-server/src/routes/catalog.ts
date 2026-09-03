@@ -3,6 +3,13 @@ import { db, catalogItems } from "@workspace/db";
 import { eq, desc } from "drizzle-orm";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { STYLE_DESIGN_DIRECTIONS } from "../lib/interiorRestyle.js";
+import { inspectProductUrl, ProductImportError } from "../lib/catalogImport.js";
+import {
+  PreviewCatalogProductImportBody,
+  PreviewCatalogProductImportResponse,
+  PreviewBulkCatalogProductImportBody,
+  PreviewBulkCatalogProductImportResponse,
+} from "@workspace/api-zod";
 // Shared admin allowlist (also gates render review) — see lib/adminAccess.ts.
 import { requireAdmin as requireCatalogAdmin } from "../lib/adminAccess.js";
 
@@ -40,9 +47,12 @@ async function toApi(row: CatalogRow) {
   return {
     id: row.id,
     name: row.name,
+    retailer: row.retailer,
+    brand: row.brand,
     shopUrl: row.shopUrl,
     imageStorageKey: row.imageStorageKey,
     imageUrl: await resolveImageUrl(row),
+    externalImageUrls: parseStringArray(row.externalImageUrls),
     category: row.category,
     designDirections: parseStringArray(row.designDirections),
     roomTypes: parseStringArray(row.roomTypes),
@@ -70,6 +80,9 @@ async function toApi(row: CatalogRow) {
     widthIn: row.widthIn,
     depthIn: row.depthIn,
     heightIn: row.heightIn,
+    diameterIn: row.diameterIn,
+    dimensionsNote: row.dimensionsNote,
+    availableVariants: parseStringArray(row.availableVariants),
     packagedWidthIn: row.packagedWidthIn,
     packagedDepthIn: row.packagedDepthIn,
     packagedHeightIn: row.packagedHeightIn,
@@ -146,6 +159,7 @@ function parseBody(
     "widthIn",
     "depthIn",
     "heightIn",
+    "diameterIn",
     "packagedWidthIn",
     "packagedDepthIn",
     "packagedHeightIn",
@@ -163,6 +177,28 @@ function parseBody(
   if (b.imageStorageKey !== undefined && b.imageStorageKey !== null && typeof b.imageStorageKey !== "string") {
     return { ok: false, error: "imageStorageKey must be a string" };
   }
+  for (const key of ["externalImageUrl"] as const) {
+    const value = b[key];
+    if (value !== undefined && value !== null && (typeof value !== "string" || !/^https?:\/\//i.test(value))) {
+      return { ok: false, error: `${key} must be a valid http(s) URL` };
+    }
+  }
+  let externalImageUrls: string[] = [];
+  if (b.externalImageUrls !== undefined) {
+    if (!Array.isArray(b.externalImageUrls) || b.externalImageUrls.length > 6 ||
+        b.externalImageUrls.some((url) => typeof url !== "string" || !/^https?:\/\//i.test(url))) {
+      return { ok: false, error: "externalImageUrls must contain at most 6 http(s) URLs" };
+    }
+    externalImageUrls = [...new Set(b.externalImageUrls as string[])];
+  }
+  let availableVariants: string[] = [];
+  if (b.availableVariants !== undefined) {
+    if (!Array.isArray(b.availableVariants) || b.availableVariants.length > 40 ||
+        b.availableVariants.some((variant) => typeof variant !== "string")) {
+      return { ok: false, error: "availableVariants must contain at most 40 text values" };
+    }
+    availableVariants = (b.availableVariants as string[]).map((variant) => variant.trim()).filter(Boolean);
+  }
   let extraImageKeys: string[] = [];
   if (b.extraImageStorageKeys !== undefined) {
     if (!Array.isArray(b.extraImageStorageKeys) || b.extraImageStorageKeys.some((k) => typeof k !== "string")) {
@@ -177,17 +213,26 @@ function parseBody(
     ok: true,
     values: {
       name: (b.name as string).trim(),
+      retailer: typeof b.retailer === "string" && b.retailer.trim() ? b.retailer.trim() : null,
+      brand: typeof b.brand === "string" && b.brand.trim() ? b.brand.trim() : null,
       shopUrl: b.shopUrl,
       category: b.category,
       designDirections: JSON.stringify(designDirections),
       roomTypes: JSON.stringify(roomTypes),
       styles: JSON.stringify(styles),
       imageStorageKey: (b.imageStorageKey as string | null | undefined) ?? null,
+      externalImageUrl: (b.externalImageUrl as string | null | undefined) ?? null,
+      externalImageUrls: JSON.stringify(externalImageUrls),
       extraImageKeys: JSON.stringify(extraImageKeys),
       price: numbers.price,
       widthIn: numbers.widthIn,
       depthIn: numbers.depthIn,
       heightIn: numbers.heightIn,
+      diameterIn: numbers.diameterIn,
+      dimensionsNote: typeof b.dimensionsNote === "string" && b.dimensionsNote.trim()
+        ? b.dimensionsNote.trim()
+        : null,
+      availableVariants: JSON.stringify(availableVariants),
       packagedWidthIn: numbers.packagedWidthIn,
       packagedDepthIn: numbers.packagedDepthIn,
       packagedHeightIn: numbers.packagedHeightIn,
@@ -209,6 +254,59 @@ function parseBody(
 router.get("/catalog", async (_req: Request, res: Response) => {
   const rows = await db.select().from(catalogItems).orderBy(desc(catalogItems.createdAt));
   res.status(200).json(await Promise.all(rows.map(toApi)));
+});
+
+/** POST /catalog/import-preview — inspect one URL without saving a catalog row. */
+router.post("/catalog/import-preview", requireCatalogAdmin, async (req: Request, res: Response): Promise<void> => {
+  const parsed = PreviewCatalogProductImportBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Enter a valid public product URL." });
+    return;
+  }
+  try {
+    const draft = await inspectProductUrl(parsed.data.url);
+    res.status(200).json(PreviewCatalogProductImportResponse.parse(draft));
+  } catch (error) {
+    if (error instanceof ProductImportError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
+    req.log.error({ err: error }, "Catalog product import preview failed");
+    res.status(502).json({ error: "The retailer page could not be inspected." });
+  }
+});
+
+/** POST /catalog/import-preview-bulk — inspect each URL into an independent review draft. */
+router.post("/catalog/import-preview-bulk", requireCatalogAdmin, async (req: Request, res: Response): Promise<void> => {
+  const parsed = PreviewBulkCatalogProductImportBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Paste between 1 and 20 valid product URLs." });
+    return;
+  }
+  const urls = [...new Set(parsed.data.urls.map((url) => url.trim()))];
+  const results: Array<{
+    url: string;
+    draft: Awaited<ReturnType<typeof inspectProductUrl>> | null;
+    error: string | null;
+  }> = new Array(urls.length);
+  let nextIndex = 0;
+  const worker = async () => {
+    while (nextIndex < urls.length) {
+      const index = nextIndex;
+      nextIndex += 1;
+      const url = urls[index];
+      try {
+        results[index] = { url, draft: await inspectProductUrl(url), error: null };
+      } catch (error) {
+        const message = error instanceof ProductImportError
+          ? error.message
+          : "The retailer page could not be inspected.";
+        results[index] = { url, draft: null, error: message };
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(3, urls.length) }, () => worker()));
+  res.status(200).json(PreviewBulkCatalogProductImportResponse.parse(results));
 });
 
 /** POST /catalog — add a product. */

@@ -397,10 +397,30 @@ export const CatalogItemInputStylesItem = {
 export interface CatalogItemInput {
   /** Product name */
   name: string;
+  /**
+     * Retailer inferred from the source product URL
+     * @nullable
+     */
+  retailer?: string | null;
+  /**
+     * Product brand or manufacturer
+     * @nullable
+     */
+  brand?: string | null;
   /** Link to the purchasable product page */
   shopUrl: string;
   /** Storage key of the product image (from /image-gen/upload) */
   imageStorageKey?: string | null;
+  /**
+     * External main product image URL
+     * @nullable
+     */
+  externalImageUrl?: string | null;
+  /**
+     * Additional external product image URLs
+     * @maxItems 6
+     */
+  externalImageUrls?: string[];
   /**
      * Storage keys of additional product photos (other angles / details) used as AI reference
      * @maxItems 6
@@ -420,6 +440,21 @@ export interface CatalogItemInput {
   depthIn?: number | null;
   /** Height in inches */
   heightIn?: number | null;
+  /**
+     * Diameter in inches when applicable
+     * @nullable
+     */
+  diameterIn?: number | null;
+  /**
+     * Dimension qualification such as varies by size/configuration
+     * @nullable
+     */
+  dimensionsNote?: string | null;
+  /**
+     * Available product sizes or configuration labels preserved from the retailer
+     * @maxItems 40
+     */
+  availableVariants?: string[];
   /** Packaged width in inches */
   packagedWidthIn?: number | null;
   /** Packaged depth in inches */
@@ -439,6 +474,55 @@ export interface CatalogItemInput {
   notes?: string | null;
   /** Price in USD */
   price?: number | null;
+}
+
+export interface CatalogImportPreviewInput {
+  url: string;
+}
+
+export interface CatalogBulkImportPreviewInput {
+  /**
+     * @minItems 1
+     * @maxItems 20
+     */
+  urls: string[];
+}
+
+export interface CatalogImportDraft {
+  sourceUrl: string;
+  name: string;
+  /** @nullable */
+  retailer: string | null;
+  /** @nullable */
+  brand: string | null;
+  /** @nullable */
+  price: number | null;
+  /** @nullable */
+  currency: string | null;
+  category: string;
+  /** @nullable */
+  widthIn: number | null;
+  /** @nullable */
+  depthIn: number | null;
+  /** @nullable */
+  heightIn: number | null;
+  /** @nullable */
+  diameterIn: number | null;
+  /** @nullable */
+  dimensionsNote: string | null;
+  availableVariants: string[];
+  imageUrls: string[];
+  /** @nullable */
+  description: string | null;
+  /** @nullable */
+  notes: string | null;
+}
+
+export interface CatalogImportPreviewResult {
+  url: string;
+  draft: CatalogImportDraft | null;
+  /** @nullable */
+  error: string | null;
 }
 
 export type CatalogItem = CatalogItemInput & ({

@@ -7,6 +7,10 @@
  */
 
 export * from './authResponse';
+export * from './catalogBulkImportPreviewInput';
+export * from './catalogImportDraft';
+export * from './catalogImportPreviewInput';
+export * from './catalogImportPreviewResult';
 export * from './catalogItem';
 export * from './catalogItemInput';
 export * from './catalogItemInputDesignDirectionsItem';
