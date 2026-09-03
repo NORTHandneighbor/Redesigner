@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster, toast } from 'sonner';
-import { Upload, Loader2, Download, Image as ImageIcon, Check, ShoppingBag, ArrowLeft, ExternalLink, X } from 'lucide-react';
+import { Upload, Loader2, Download, Image as ImageIcon, Check, ShoppingBag, ArrowLeft, ExternalLink, X, Images } from 'lucide-react';
 import { getRestyleJobStatus, useRestyleRoom, useShopTheLook, type ImageRestyleInput } from '@workspace/api-client-react';
 import { cn, Button } from './components/ui';
 import { CatalogPage } from './CatalogPage';
@@ -68,6 +68,52 @@ type PendingRestyleSubmission = {
   sourceImage: SourceImage;
 };
 type ShopItem = { name: string; category: string; description: string; price?: number | null; shopUrl: string; imageUrl?: string | null };
+type SavedDesignProduct = {
+  id: string | null;
+  name: string;
+  link: string | null;
+  widthIn: number | null;
+  depthIn: number | null;
+  heightIn: number | null;
+};
+type SavedDesign = {
+  id: string;
+  status: 'queued' | 'running' | 'completed' | 'failed';
+  progress: string;
+  error: string | null;
+  roomType: string;
+  roomDimensions: RoomDimensions | null;
+  createdAt: string;
+  sourceUrl: string | null;
+  outputUrl: string | null;
+  outputStorageKey: string | null;
+  products: SavedDesignProduct[];
+};
+
+const SAVED_DESIGNS_TOKEN_KEY = 'atelier-saved-designs-token-v1';
+
+function getSavedDesignsToken(): string {
+  try {
+    const existing = localStorage.getItem(SAVED_DESIGNS_TOKEN_KEY);
+    if (existing) return existing;
+    const created = crypto.randomUUID();
+    localStorage.setItem(SAVED_DESIGNS_TOKEN_KEY, created);
+    return created;
+  } catch {
+    return crypto.randomUUID();
+  }
+}
+
+async function fetchSavedDesigns(libraryToken: string): Promise<SavedDesign[]> {
+  const response = await fetch('/api/image-gen/saved-designs', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ libraryToken }),
+  });
+  if (!response.ok) throw new Error('Could not load saved designs');
+  const body = await response.json() as { designs: SavedDesign[] };
+  return body.designs;
+}
 
 const ROOM_TYPES = [
   { id: "living-room", label: "Living Room" },
@@ -439,6 +485,144 @@ function ShopTheLookPage({ entry, onBack }: { entry: HistoryEntry; onBack: () =>
   );
 }
 
+function SavedDesignsPage({
+  designs,
+  isLoading,
+  onBack,
+  onRefresh,
+}: {
+  designs: SavedDesign[];
+  isLoading: boolean;
+  onBack: () => void;
+  onRefresh: () => void;
+}) {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = selectedId ? designs.find((design) => design.id === selectedId) : null;
+
+  if (selected) {
+    return (
+      <div className="min-h-screen bg-background text-foreground p-5 sm:p-8">
+        <div className="mx-auto max-w-6xl">
+          <Button variant="ghost" onClick={() => setSelectedId(null)} className="mb-6">
+            <ArrowLeft className="mr-2 h-4 w-4" /> Saved Designs
+          </Button>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                {ROOM_TYPES.find((room) => room.id === selected.roomType)?.label ?? selected.roomType}
+              </p>
+              <h1 className="font-serif text-4xl">Saved Redesign</h1>
+              <p className="mt-2 text-xs text-muted-foreground">{new Date(selected.createdAt).toLocaleString()}</p>
+            </div>
+            <span className={cn(
+              'w-fit rounded-full border px-3 py-1 text-[10px] font-bold uppercase tracking-widest',
+              selected.status === 'failed' ? 'border-red-300 bg-red-50 text-red-700' :
+                selected.status === 'completed' ? 'border-emerald-300 bg-emerald-50 text-emerald-700' :
+                  'border-amber-300 bg-amber-50 text-amber-700',
+            )}>
+              {selected.status}
+            </span>
+          </div>
+
+          {selected.status === 'completed' && selected.sourceUrl && selected.outputUrl ? (
+            <div className="mt-8 aspect-[4/3] overflow-hidden rounded-xl border bg-card shadow-xl lg:aspect-[16/9]">
+              <CompareSlider before={selected.sourceUrl} after={selected.outputUrl} />
+            </div>
+          ) : selected.status === 'failed' ? (
+            <div className="mt-8 rounded-xl border border-red-200 bg-red-50 p-6 text-red-800">
+              <h2 className="font-semibold">This redesign failed</h2>
+              <p className="mt-2 text-sm">{selected.error ?? 'The generation could not be completed.'}</p>
+            </div>
+          ) : (
+            <div className="mt-8 rounded-xl border bg-card p-10 text-center">
+              <Loader2 className="mx-auto h-6 w-6 animate-spin" />
+              <p className="mt-3 text-sm">{selected.progress}</p>
+            </div>
+          )}
+
+          {selected.roomDimensions && (
+            <div className="mt-8 rounded-xl border bg-card p-5">
+              <h2 className="text-xs font-bold uppercase tracking-widest">Placement dimensions</h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {selected.roomDimensions.widthFt} ft wide × {selected.roomDimensions.lengthFt} ft long × {selected.roomDimensions.ceilingHeightFt} ft ceiling
+              </p>
+            </div>
+          )}
+
+          <section className="mt-8">
+            <h2 className="font-serif text-2xl">Products Used</h2>
+            {selected.products.length === 0 ? (
+              <p className="mt-3 text-sm text-muted-foreground">No linked catalog products were recorded.</p>
+            ) : (
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {selected.products.map((product, index) => (
+                  <div key={product.id ?? `${product.name}-${index}`} className="rounded-lg border bg-card p-4">
+                    <p className="font-semibold">{product.name}</p>
+                    {(product.widthIn || product.depthIn || product.heightIn) && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {[product.widthIn && `${product.widthIn}" W`, product.depthIn && `${product.depthIn}" D`, product.heightIn && `${product.heightIn}" H`].filter(Boolean).join(' × ')}
+                      </p>
+                    )}
+                    {product.link && (
+                      <a href={product.link} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center text-xs font-bold uppercase tracking-widest text-primary hover:underline">
+                        View Product <ExternalLink className="ml-1 h-3 w-3" />
+                      </a>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background p-5 text-foreground sm:p-8">
+      <div className="mx-auto max-w-6xl">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <Button variant="ghost" onClick={onBack} className="mb-3 -ml-3">
+              <ArrowLeft className="mr-2 h-4 w-4" /> Atelier
+            </Button>
+            <h1 className="font-serif text-4xl">Saved Designs</h1>
+            <p className="mt-2 text-sm text-muted-foreground">Completed, in-progress, and failed redesigns saved to this browser’s private library.</p>
+          </div>
+          <Button variant="outline" onClick={onRefresh}>Refresh</Button>
+        </div>
+        {isLoading ? (
+          <div className="py-24 text-center"><Loader2 className="mx-auto h-6 w-6 animate-spin" /></div>
+        ) : designs.length === 0 ? (
+          <div className="mt-10 rounded-xl border border-dashed p-16 text-center text-sm text-muted-foreground">No saved designs yet.</div>
+        ) : (
+          <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {designs.map((design) => (
+              <button key={design.id} type="button" onClick={() => setSelectedId(design.id)} className="overflow-hidden rounded-xl border bg-card text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                <div className="aspect-[4/3] bg-muted">
+                  {design.outputUrl || design.sourceUrl ? (
+                    <img src={design.outputUrl ?? design.sourceUrl ?? ''} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <div className="flex h-full items-center justify-center"><ImageIcon className="h-8 w-8 text-muted-foreground" /></div>
+                  )}
+                </div>
+                <div className="p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-semibold">{ROOM_TYPES.find((room) => room.id === design.roomType)?.label ?? design.roomType}</p>
+                    <span className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">{design.status}</span>
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">{new Date(design.createdAt).toLocaleString()}</p>
+                  {design.status === 'failed' && <p className="mt-2 line-clamp-2 text-xs text-red-700">{design.error ?? 'Generation failed'}</p>}
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function MainStudio() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [sourceImage, setSourceImage] = useState<SourceImage | null>(null);
@@ -455,6 +639,10 @@ function MainStudio() {
   const [currentEntryId, setCurrentEntryId] = useState<string | null>(null);
   const [shopEntryId, setShopEntryId] = useState<string | null>(null);
   const [showCatalog, setShowCatalog] = useState(false);
+  const [showSavedDesigns, setShowSavedDesigns] = useState(false);
+  const [savedDesigns, setSavedDesigns] = useState<SavedDesign[]>([]);
+  const [savedDesignsLoading, setSavedDesignsLoading] = useState(false);
+  const [libraryToken] = useState(getSavedDesignsToken);
   const [activeRestyleJob, setActiveRestyleJob] = useState<ActiveRestyleJob | null>(() => loadActiveRestyleJob());
   const [pendingRestyleSubmission, setPendingRestyleSubmission] = useState<PendingRestyleSubmission | null>(
     () => loadPendingRestyleSubmission(),
@@ -462,6 +650,30 @@ function MainStudio() {
 
   const restyleMutation = useRestyleRoom();
   const mainViewerRef = useRef<HTMLDivElement>(null);
+
+  const refreshSavedDesigns = React.useCallback(async () => {
+    setSavedDesignsLoading(true);
+    try {
+      setSavedDesigns(await fetchSavedDesigns(libraryToken));
+    } catch {
+      if (showSavedDesigns) toast.error('Could not load Saved Designs');
+    } finally {
+      setSavedDesignsLoading(false);
+    }
+  }, [libraryToken, showSavedDesigns]);
+
+  React.useEffect(() => {
+    void refreshSavedDesigns();
+    const interval = window.setInterval(() => void refreshSavedDesigns(), 10_000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') void refreshSavedDesigns();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [refreshSavedDesigns]);
 
   // --- History persistence ---
   // Restore persisted history on mount: re-request fresh signed URLs and shop
@@ -715,6 +927,7 @@ function MainStudio() {
           setGenerationCooldown(null);
           setFailedRestyle(null);
           setActiveRestyleJob(null);
+          void refreshSavedDesigns();
           toast.success('Space transformed successfully');
           return;
         }
@@ -733,6 +946,7 @@ function MainStudio() {
             isRateLimited: false,
           });
           setActiveRestyleJob(null);
+          void refreshSavedDesigns();
           toast.error(status.error ?? 'Restyle failed — please try again.');
           return;
         }
@@ -921,6 +1135,7 @@ function MainStudio() {
       roomType: selectedRoomType,
       sourceToken: sourceImage.generateToken,
       requestId: crypto.randomUUID(),
+      libraryToken,
       ...(parsedDimensions.dimensions ? { dimensions: parsedDimensions.dimensions } : {}),
     };
     runRestyle(input, sourceImage);
@@ -975,6 +1190,17 @@ function MainStudio() {
     return <CatalogPage onBack={() => setShowCatalog(false)} />;
   }
 
+  if (showSavedDesigns) {
+    return (
+      <SavedDesignsPage
+        designs={savedDesigns}
+        isLoading={savedDesignsLoading}
+        onBack={() => setShowSavedDesigns(false)}
+        onRefresh={() => void refreshSavedDesigns()}
+      />
+    );
+  }
+
   return (
     <div className="min-h-[100dvh] w-full flex flex-col lg:flex-row bg-background text-foreground font-sans relative selection:bg-primary/30">
       
@@ -990,13 +1216,22 @@ function MainStudio() {
               <h1 className="font-serif text-3xl lg:text-4xl text-foreground tracking-tight">Atelier</h1>
               <p className="text-[10px] text-muted-foreground mt-2 tracking-widest uppercase font-semibold">AI Interior Architect</p>
             </div>
-            <button
-              onClick={() => setShowCatalog(true)}
-              className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-muted-foreground hover:text-foreground border border-border rounded-md px-3 py-2 transition-colors"
-              title="Manage the product catalog"
-            >
-              <ShoppingBag className="w-3.5 h-3.5" /> Catalog
-            </button>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <button
+                onClick={() => { setShowSavedDesigns(true); void refreshSavedDesigns(); }}
+                className="flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-muted-foreground hover:text-foreground border border-border rounded-md px-3 py-2 transition-colors"
+                title="Open Saved Designs"
+              >
+                <Images className="w-3.5 h-3.5" /> My Designs
+              </button>
+              <button
+                onClick={() => setShowCatalog(true)}
+                className="flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-muted-foreground hover:text-foreground border border-border rounded-md px-3 py-2 transition-colors"
+                title="Manage the product catalog"
+              >
+                <ShoppingBag className="w-3.5 h-3.5" /> Catalog
+              </button>
+            </div>
           </div>
         </div>
 

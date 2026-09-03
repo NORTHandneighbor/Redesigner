@@ -1,4 +1,4 @@
-import { jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -14,6 +14,7 @@ export const restyleJobsTable = pgTable("restyle_jobs", {
   id: uuid("id").primaryKey().defaultRandom(),
   requestKey: text("request_key").notNull(),
   accessToken: text("access_token").notNull(),
+  libraryToken: text("library_token"),
   status: text("status").notNull().default("queued"),
   progress: text("progress").notNull().default("Queued"),
   sourceStorageKey: text("source_storage_key").notNull(),
@@ -21,6 +22,7 @@ export const restyleJobsTable = pgTable("restyle_jobs", {
   products: jsonb("products").notNull().default([]),
   styleId: text("style_id"),
   roomType: text("room_type").notNull(),
+  roomDimensions: jsonb("room_dimensions"),
   outputStorageKey: text("output_storage_key"),
   gradingStatus: text("grading_status"),
   errorMessage: text("error_message"),
@@ -28,6 +30,7 @@ export const restyleJobsTable = pgTable("restyle_jobs", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 }, (table) => [
   uniqueIndex("restyle_jobs_request_key_idx").on(table.requestKey),
+  index("restyle_jobs_library_token_idx").on(table.libraryToken),
 ]);
 
 export const insertRestyleJobSchema = createInsertSchema(restyleJobsTable).omit({

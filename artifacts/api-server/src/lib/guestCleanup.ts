@@ -1,4 +1,4 @@
-import { db, usersTable, homeImagesTable, homeImageVariantsTable, catalogItems } from "@workspace/db";
+import { db, usersTable, homeImagesTable, homeImageVariantsTable, catalogItems, restyleJobsTable } from "@workspace/db";
 import { eq, isNotNull } from "drizzle-orm";
 import { ObjectStorageService } from "./objectStorage";
 import { logger } from "./logger";
@@ -30,7 +30,7 @@ const storage = new ObjectStorageService();
  *   catalog, not guest uploads, so they are never TTL-deleted.
  */
 async function collectReferencedKeys(): Promise<Set<string>> {
-  const [images, variants, profiles, catalog] = await Promise.all([
+  const [images, variants, profiles, catalog, savedSources, savedOutputs] = await Promise.all([
     db
       .select({ key: homeImagesTable.storageKey })
       .from(homeImagesTable)
@@ -48,10 +48,18 @@ async function collectReferencedKeys(): Promise<Set<string>> {
       .select({ key: catalogItems.imageStorageKey })
       .from(catalogItems)
       .where(isNotNull(catalogItems.imageStorageKey)),
+    db
+      .select({ key: restyleJobsTable.sourceStorageKey })
+      .from(restyleJobsTable)
+      .where(isNotNull(restyleJobsTable.libraryToken)),
+    db
+      .select({ key: restyleJobsTable.outputStorageKey })
+      .from(restyleJobsTable)
+      .where(isNotNull(restyleJobsTable.libraryToken)),
   ]);
 
   const keys = new Set<string>();
-  for (const rows of [images, variants, profiles, catalog]) {
+  for (const rows of [images, variants, profiles, catalog, savedSources, savedOutputs]) {
     for (const row of rows) {
       if (row.key) keys.add(row.key);
     }

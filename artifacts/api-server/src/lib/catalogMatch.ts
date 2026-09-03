@@ -127,6 +127,7 @@ export async function matchCatalogItems(
       return {
         id: r.id,
         name: r.name,
+        shopUrl: r.shopUrl,
         category: r.category,
         widthIn: r.widthIn,
         depthIn: r.depthIn,

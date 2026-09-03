@@ -236,7 +236,8 @@ export const RestyleRoomBody = zod.object({
 }).optional().describe('Optional room measurements used to keep generated furniture realistically scaled'),
   "sourceToken": zod.string().describe('Expiry-enforced generation token (generateToken) issued by the upload endpoint for this exact storageKey; required to authorize paid restyling'),
   "moodId": zod.enum(['light-timeless', 'warm-collected', 'moody-cozy']).optional().describe('Optional lighting\/atmosphere mood. Affects brightness and contrast only, never the style. Defaults to warm-collected (historical behavior).'),
-  "requestId": zod.string().uuid().describe('Client-generated idempotency key. Persist before the first request and reuse after any interrupted connection so the same durable job is returned.')
+  "requestId": zod.string().uuid().describe('Client-generated idempotency key. Persist before the first request and reuse after any interrupted connection so the same durable job is returned.'),
+  "libraryToken": zod.string().uuid().optional().describe('Browser-library capability used to list this redesign later in Saved Designs.')
 })
 
 export const RestyleRoomResponse = zod.object({

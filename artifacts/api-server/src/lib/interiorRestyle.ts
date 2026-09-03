@@ -705,6 +705,7 @@ export interface CatalogPromptItem {
   /** Catalog item UUID — used to record which products furnished a generated image. */
   id?: string;
   name: string;
+  shopUrl?: string;
   category: string;
   widthIn?: number | null;
   depthIn?: number | null;

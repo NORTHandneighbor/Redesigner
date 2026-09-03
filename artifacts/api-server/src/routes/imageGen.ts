@@ -18,7 +18,7 @@ import {
 import { editWithGptImage, OpenAiImageError, OPENAI_IMAGE_MODEL } from "../lib/openaiImage.js";
 import { matchCatalogItems, CatalogUnavailableError } from "../lib/catalogMatch.js";
 import { db, homeImageVariantsTable, renderReviewsTable, restyleJobsTable, REVIEW_STATUSES, type ReviewStatus } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { requireAdmin } from "../lib/adminAccess.js";
 import { getShopTheLookItems } from "../lib/generatedImageProducts.js";
 import { createRateLimiter, createRateLimitMiddleware, sendRateLimited } from "../lib/rateLimit.js";
@@ -115,7 +115,7 @@ const upload = multer({
 router.post(
   "/image-gen/restyle",
   async (req: Request, res: Response) => {
-    const { storageKey, styleId, roomType, dimensions, sourceToken, moodId, requestId } = req.body as {
+    const { storageKey, styleId, roomType, dimensions, sourceToken, moodId, requestId, libraryToken } = req.body as {
       storageKey?: string;
       styleId?: string;
       roomType?: string;
@@ -123,6 +123,7 @@ router.post(
       sourceToken?: string;
       moodId?: unknown;
       requestId?: string;
+      libraryToken?: string;
     };
 
     if (!storageKey || !roomType) {
@@ -131,6 +132,10 @@ router.post(
     }
     if (!requestId || !isUuid(requestId)) {
       res.status(400).json({ error: "requestId must be a UUID" });
+      return;
+    }
+    if (libraryToken !== undefined && (typeof libraryToken !== "string" || !isUuid(libraryToken))) {
+      res.status(400).json({ error: "libraryToken must be a UUID" });
       return;
     }
 
@@ -225,6 +230,7 @@ router.post(
         .values({
           requestKey: requestId,
           accessToken,
+          ...(libraryToken ? { libraryToken } : {}),
           status: "queued",
           progress: "Preparing your redesign",
           sourceStorageKey: storageKey,
@@ -232,6 +238,7 @@ router.post(
           products: matchedItems,
           ...(styleId ? { styleId } : {}),
           roomType,
+          ...(parsedDims.dims ? { roomDimensions: parsedDims.dims } : {}),
         })
         .onConflictDoNothing({ target: restyleJobsTable.requestKey })
         .returning({
@@ -330,6 +337,62 @@ router.post(
     }
   },
 );
+
+router.post("/image-gen/saved-designs", async (req: Request, res: Response) => {
+  const { libraryToken } = req.body as { libraryToken?: string };
+  if (!libraryToken || !isUuid(libraryToken)) {
+    res.status(400).json({ error: "libraryToken must be a UUID" });
+    return;
+  }
+  try {
+    const jobs = await db
+      .select()
+      .from(restyleJobsTable)
+      .where(eq(restyleJobsTable.libraryToken, libraryToken))
+      .orderBy(desc(restyleJobsTable.createdAt));
+    const designs = await Promise.all(jobs.map(async (job) => {
+      let sourceUrl: string | null = null;
+      let outputUrl: string | null = null;
+      try {
+        sourceUrl = await objectStorageService.getSignedDownloadUrl(job.sourceStorageKey);
+        if (job.outputStorageKey) {
+          outputUrl = await objectStorageService.getSignedDownloadUrl(job.outputStorageKey);
+        }
+      } catch (err) {
+        req.log.info({ err, jobId: job.id }, "Could not sign a saved redesign image");
+      }
+      const products = Array.isArray(job.products)
+        ? job.products.filter((product): product is Record<string, unknown> => Boolean(product) && typeof product === "object")
+          .filter((product) => product.isPlaceholder !== true)
+          .map((product) => ({
+            id: typeof product.id === "string" ? product.id : null,
+            name: typeof product.name === "string" ? product.name : "Catalog product",
+            link: typeof product.shopUrl === "string" ? product.shopUrl : null,
+            widthIn: typeof product.widthIn === "number" ? product.widthIn : null,
+            depthIn: typeof product.depthIn === "number" ? product.depthIn : null,
+            heightIn: typeof product.heightIn === "number" ? product.heightIn : null,
+          }))
+        : [];
+      return {
+        id: job.id,
+        status: job.status,
+        progress: job.progress,
+        error: job.errorMessage,
+        roomType: job.roomType,
+        roomDimensions: job.roomDimensions,
+        createdAt: job.createdAt.toISOString(),
+        sourceUrl,
+        outputUrl,
+        outputStorageKey: job.outputStorageKey,
+        products,
+      };
+    }));
+    res.json({ designs });
+  } catch (err) {
+    req.log.error({ err }, "Could not list saved redesigns");
+    res.status(500).json({ error: "Could not load saved designs." });
+  }
+});
 
 /**
  * POST /image-gen/shop-the-look

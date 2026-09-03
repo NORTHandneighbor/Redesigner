@@ -25,4 +25,6 @@ export interface ImageRestyleInput {
   moodId?: ImageRestyleInputMoodId;
   /** Client-generated idempotency key. Persist before the first request and reuse after any interrupted connection so the same durable job is returned. */
   requestId: string;
+  /** Browser-library capability used to list this redesign later in Saved Designs. */
+  libraryToken?: string;
 }
