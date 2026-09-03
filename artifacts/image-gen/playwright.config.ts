@@ -16,10 +16,11 @@ export default defineConfig({
   reporter: 'list',
   use: {
     baseURL,
+    headless: true,
     launchOptions: {
       executablePath: chromiumExecutable,
     },
-    trace: 'on-first-retry',
+    trace: 'retain-on-failure',
   },
   projects: [
     {
