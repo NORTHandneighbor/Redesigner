@@ -4,6 +4,32 @@ const singleUrl = 'https://retailer.example/products/table-lamp';
 const bulkGoodUrl = 'https://retailer.example/products/lounge-chair';
 const bulkBrokenUrl = 'https://retailer.example/products/unavailable';
 
+const catalogListItem = {
+  id: 'mobile-test-lamp',
+  name: 'Mobile Test Lamp',
+  retailer: 'Example Home',
+  brand: 'Northlight',
+  shopUrl: 'https://retailer.example/products/mobile-lamp',
+  category: 'lamp',
+  designDirections: ['light-timeless'],
+  roomTypes: ['living-room'],
+  styles: ['modern'],
+  imageStorageKey: null,
+  externalImageUrl: 'https://cdn.example/mobile-lamp.jpg',
+  externalImageUrls: [],
+  extraImageStorageKeys: [],
+  price: 189,
+  widthIn: 12,
+  depthIn: 12,
+  heightIn: 24,
+  diameterIn: null,
+  dimensionsNote: null,
+  availableVariants: ['Black', 'Brass'],
+  notes: 'A seeded browser fixture.',
+  createdAt: '2026-09-03T00:00:00.000Z',
+  imageUrl: 'https://cdn.example/mobile-lamp.jpg',
+};
+
 const singleDraft = {
   sourceUrl: singleUrl,
   name: 'Previewed Table Lamp',
@@ -42,20 +68,56 @@ const bulkDraft = {
   notes: 'Review the upholstery before saving.',
 };
 
-async function stubCatalogApi(page: Page, createRequests: Array<Record<string, unknown>>) {
+async function stubCatalogApi(
+  page: Page,
+  createRequests: Array<Record<string, unknown>>,
+  options: {
+    catalogItems?: Array<Record<string, unknown>>;
+    updateRequests?: Array<{ id: string; body: Record<string, unknown> }>;
+    deleteRequests?: string[];
+  } = {},
+) {
+  let catalogItems = [...(options.catalogItems ?? [])];
+
   await page.route('**/api/catalog', async (route) => {
     if (route.request().method() === 'GET') {
-      await route.fulfill({ json: [] });
+      await route.fulfill({ json: catalogItems });
       return;
     }
 
     if (route.request().method() === 'POST') {
-      createRequests.push(JSON.parse(route.request().postData() ?? '{}') as Record<string, unknown>);
+      const body = JSON.parse(route.request().postData() ?? '{}') as Record<string, unknown>;
+      createRequests.push(body);
       await route.fulfill({
         status: 201,
         contentType: 'application/json',
-        body: JSON.stringify({ id: 'saved-product', ...createRequests.at(-1) }),
+        body: JSON.stringify({ id: 'saved-product', ...body }),
       });
+      return;
+    }
+
+    await route.continue();
+  });
+
+  await page.route('**/api/catalog/*', async (route) => {
+    const method = route.request().method();
+    const id = new URL(route.request().url()).pathname.split('/').pop() ?? '';
+
+    if (method === 'PUT') {
+      const body = JSON.parse(route.request().postData() ?? '{}') as Record<string, unknown>;
+      options.updateRequests?.push({ id, body });
+      catalogItems = catalogItems.map((item) => item.id === id ? { ...item, ...body } : item);
+      await route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify(catalogItems.find((item) => item.id === id) ?? { id, ...body }),
+      });
+      return;
+    }
+
+    if (method === 'DELETE') {
+      options.deleteRequests?.push(id);
+      catalogItems = catalogItems.filter((item) => item.id !== id);
+      await route.fulfill({ json: { ok: true } });
       return;
     }
 
@@ -148,5 +210,58 @@ test('reviews single and bulk imports before creating a catalog product', async 
     price: 799,
     notes: 'Approved after review.',
     availableVariants: ['Natural linen', 'Olive'],
+  });
+});
+
+test.describe('catalog list on a phone viewport', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('keeps edit and delete actions visible and usable without horizontal clipping', async ({ page }) => {
+    const createRequests: Array<Record<string, unknown>> = [];
+    const updateRequests: Array<{ id: string; body: Record<string, unknown> }> = [];
+    const deleteRequests: string[] = [];
+    await stubCatalogApi(page, createRequests, {
+      catalogItems: [catalogListItem],
+      updateRequests,
+      deleteRequests,
+    });
+    await page.addInitScript(() => {
+      localStorage.setItem('atelier_admin_token_v1', 'browser-test-token');
+      localStorage.setItem('atelier_admin_email_v1', 'northandneighbor@gmail.com');
+    });
+
+    await page.goto('/');
+    await page.getByTitle('Manage the product catalog').click();
+    await expect(page.getByRole('heading', { name: 'Product Catalog' })).toBeVisible();
+
+    const card = page.locator('div.group').filter({ has: page.getByRole('heading', { name: catalogListItem.name }) });
+    await expect(card).toBeVisible();
+
+    const editButton = card.getByRole('button', { name: 'Edit' });
+    const deleteButton = card.getByRole('button', { name: 'Delete' });
+    await expect(editButton).toBeVisible();
+    await expect(deleteButton).toBeVisible();
+    await expect(editButton).toHaveCSS('opacity', '1');
+    await expect(deleteButton).toHaveCSS('opacity', '1');
+
+    const viewportWidth = 390;
+    for (const button of [editButton, deleteButton]) {
+      const box = await button.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(viewportWidth);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewportWidth);
+
+    await editButton.click();
+    await expect(page.locator('input').first()).toHaveValue(catalogListItem.name);
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(editButton).toBeVisible();
+
+    await deleteButton.click();
+    await expect.poll(() => deleteRequests).toEqual([catalogListItem.id]);
+    await expect(page.getByRole('heading', { name: catalogListItem.name })).toHaveCount(0);
+    expect(updateRequests).toHaveLength(0);
+    expect(createRequests).toHaveLength(0);
   });
 });

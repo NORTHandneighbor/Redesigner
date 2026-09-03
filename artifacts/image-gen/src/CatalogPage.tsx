@@ -922,7 +922,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                       <div className="w-full h-full flex items-center justify-center text-muted-foreground text-xs">No photo</div>
                     )}
                     {adminEmail && (
-                      <div className="absolute top-2 right-2 flex gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="absolute top-2 right-2 flex gap-1.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                         <button
                           onClick={() => startEdit(item)}
                           className="p-1.5 rounded-md bg-background/80 backdrop-blur text-muted-foreground hover:text-foreground"
