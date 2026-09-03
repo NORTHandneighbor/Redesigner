@@ -30,7 +30,7 @@ const storage = new ObjectStorageService();
  *   catalog, not guest uploads, so they are never TTL-deleted.
  */
 async function collectReferencedKeys(): Promise<Set<string>> {
-  const [images, variants, profiles, catalog, savedSources, savedOutputs] = await Promise.all([
+  const [images, variants, profiles, catalog, savedSources, savedOutputs, savedThumbnails] = await Promise.all([
     db
       .select({ key: homeImagesTable.storageKey })
       .from(homeImagesTable)
@@ -56,10 +56,14 @@ async function collectReferencedKeys(): Promise<Set<string>> {
       .select({ key: restyleJobsTable.outputStorageKey })
       .from(restyleJobsTable)
       .where(isNotNull(restyleJobsTable.libraryToken)),
+    db
+      .select({ key: restyleJobsTable.outputThumbnailStorageKey })
+      .from(restyleJobsTable)
+      .where(isNotNull(restyleJobsTable.libraryToken)),
   ]);
 
   const keys = new Set<string>();
-  for (const rows of [images, variants, profiles, catalog, savedSources, savedOutputs]) {
+  for (const rows of [images, variants, profiles, catalog, savedSources, savedOutputs, savedThumbnails]) {
     for (const row of rows) {
       if (row.key) keys.add(row.key);
     }

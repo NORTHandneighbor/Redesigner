@@ -1,6 +1,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import multer from "multer";
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import sharp from "sharp";
 import { shopTokenFor, isValidShopToken, isShopTokenForKey, generateTokenFor, isValidGenerateToken, statusTokenFor, isValidStatusToken } from "../lib/shopToken.js";
 import { canAccessObject, ObjectPermission } from "../lib/objectAcl.js";
 import { verifyToken } from "../lib/auth.js";
@@ -18,12 +19,13 @@ import {
 import { editWithGptImage, OpenAiImageError, OPENAI_IMAGE_MODEL } from "../lib/openaiImage.js";
 import { matchCatalogItems, CatalogUnavailableError } from "../lib/catalogMatch.js";
 import { db, homeImageVariantsTable, renderReviewsTable, restyleJobsTable, REVIEW_STATUSES, type ReviewStatus } from "@workspace/db";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { requireAdmin } from "../lib/adminAccess.js";
 import { getShopTheLookItems } from "../lib/generatedImageProducts.js";
 import { createRateLimiter, createRateLimitMiddleware, sendRateLimited } from "../lib/rateLimit.js";
 import { startRestyleJob } from "../lib/restyleJobs.js";
 import { applyRedesignWatermark } from "../lib/redesignWatermark.js";
+import { ImageQualityError, validateGeneratedImage } from "../lib/imageQuality.js";
 
 // ---------------------------------------------------------------------------
 // Router
@@ -353,10 +355,45 @@ router.post("/image-gen/saved-designs", async (req: Request, res: Response) => {
     const designs = await Promise.all(jobs.map(async (job) => {
       let sourceUrl: string | null = null;
       let outputUrl: string | null = null;
+      let thumbnailUrl: string | null = null;
       try {
         sourceUrl = await objectStorageService.getSignedDownloadUrl(job.sourceStorageKey);
         if (job.outputStorageKey) {
           outputUrl = await objectStorageService.getSignedDownloadUrl(job.outputStorageKey);
+        }
+        let thumbnailKey = job.outputThumbnailStorageKey;
+        if (!thumbnailKey && job.outputStorageKey && job.status === "completed") {
+          const thumbnailObjectId = randomUUID();
+          const proposedKey = `/objects/uploads/${thumbnailObjectId}`;
+          const [claimed] = await db
+            .update(restyleJobsTable)
+            .set({ outputThumbnailStorageKey: proposedKey, updatedAt: new Date() })
+            .where(and(
+              eq(restyleJobsTable.id, job.id),
+              isNull(restyleJobsTable.outputThumbnailStorageKey),
+            ))
+            .returning({ key: restyleJobsTable.outputThumbnailStorageKey });
+          if (claimed?.key) {
+            try {
+              const file = await objectStorageService.getObjectEntityFile(job.outputStorageKey);
+              const [master] = await file.download();
+              const thumbnail = await sharp(master)
+                .resize({ width: 640, height: 640, fit: "inside", withoutEnlargement: true })
+                .webp({ quality: 82, effort: 4 })
+                .toBuffer();
+              await objectStorageService.uploadBuffer(thumbnail, "image/webp", thumbnailObjectId);
+              thumbnailKey = claimed.key;
+            } catch (error) {
+              await db
+                .update(restyleJobsTable)
+                .set({ outputThumbnailStorageKey: null, updatedAt: new Date() })
+                .where(eq(restyleJobsTable.id, job.id));
+              throw error;
+            }
+          }
+        }
+        if (thumbnailKey) {
+          thumbnailUrl = await objectStorageService.getSignedDownloadUrl(thumbnailKey);
         }
       } catch (err) {
         req.log.info({ err, jobId: job.id }, "Could not sign a saved redesign image");
@@ -382,7 +419,9 @@ router.post("/image-gen/saved-designs", async (req: Request, res: Response) => {
         roomDimensions: job.roomDimensions,
         createdAt: job.createdAt.toISOString(),
         sourceUrl,
+        sourceStorageKey: job.sourceStorageKey,
         outputUrl,
+        thumbnailUrl,
         outputStorageKey: job.outputStorageKey,
         products,
       };
@@ -391,6 +430,77 @@ router.post("/image-gen/saved-designs", async (req: Request, res: Response) => {
   } catch (err) {
     req.log.error({ err }, "Could not list saved redesigns");
     res.status(500).json({ error: "Could not load saved designs." });
+  }
+});
+
+router.post("/image-gen/saved-designs/:id/regenerate", async (req: Request, res: Response) => {
+  const designId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const { libraryToken, requestId } = req.body as { libraryToken?: string; requestId?: string };
+  if (!designId || !isUuid(designId) || !libraryToken || !isUuid(libraryToken) || !requestId || !isUuid(requestId)) {
+    res.status(400).json({ error: "libraryToken and requestId must be UUIDs" });
+    return;
+  }
+  try {
+    const [existing] = await db
+      .select({
+        id: restyleJobsTable.id,
+        accessToken: restyleJobsTable.accessToken,
+        status: restyleJobsTable.status,
+        progress: restyleJobsTable.progress,
+      })
+      .from(restyleJobsTable)
+      .where(and(
+        eq(restyleJobsTable.requestKey, requestId),
+        eq(restyleJobsTable.libraryToken, libraryToken),
+      ))
+      .limit(1);
+    if (existing) {
+      sendExistingRestyleJob(res, existing);
+      if (existing.status === "queued") startRestyleJob(existing.id, req.log);
+      return;
+    }
+
+    const [sourceJob] = await db
+      .select()
+      .from(restyleJobsTable)
+      .where(and(
+        eq(restyleJobsTable.id, designId),
+        eq(restyleJobsTable.libraryToken, libraryToken),
+      ))
+      .limit(1);
+    if (!sourceJob || !["completed", "failed"].includes(sourceJob.status)) {
+      res.status(404).json({ error: "Saved design was not found or is not ready to regenerate." });
+      return;
+    }
+    if (!(await checkGenerationLimit(req, res))) return;
+
+    const accessToken = randomBytes(32).toString("base64url");
+    const [job] = await db
+      .insert(restyleJobsTable)
+      .values({
+        requestKey: requestId,
+        accessToken,
+        libraryToken,
+        status: "queued",
+        progress: "Preparing your regenerated design",
+        sourceStorageKey: sourceJob.sourceStorageKey,
+        prompt: sourceJob.prompt,
+        products: sourceJob.products,
+        styleId: sourceJob.styleId,
+        roomType: sourceJob.roomType,
+        roomDimensions: sourceJob.roomDimensions,
+      })
+      .returning({
+        id: restyleJobsTable.id,
+        accessToken: restyleJobsTable.accessToken,
+        status: restyleJobsTable.status,
+        progress: restyleJobsTable.progress,
+      });
+    sendExistingRestyleJob(res, job);
+    startRestyleJob(job.id, req.log);
+  } catch (err) {
+    req.log.error({ err, sourceJobId: designId }, "Could not regenerate saved redesign");
+    res.status(500).json({ error: "Could not regenerate this design." });
   }
 });
 
@@ -681,8 +791,10 @@ router.post(
 
       req.log.info({ model: OPENAI_IMAGE_MODEL, storageKey }, "Starting GPT Image 2 generation");
        const image = await editWithGptImage([sourceUrl], prompt);
+       await validateGeneratedImage(image.buffer);
        const watermarkedImage = await applyRedesignWatermark(image.buffer);
-       const outputStorageKey = await objectStorageService.uploadBuffer(watermarkedImage, "image/jpeg");
+       await validateGeneratedImage(watermarkedImage);
+       const outputStorageKey = await objectStorageService.uploadBuffer(watermarkedImage, "image/png");
        await db
          .insert(renderReviewsTable)
          .values({ storageKey: outputStorageKey, reviewStatus: "pending", gradingStatus: "ungraded" });
@@ -698,7 +810,7 @@ router.post(
     } catch (err) {
       req.log.error({ err }, "Error during GPT Image 2 generation");
       res.status(500).json({
-        error: err instanceof OpenAiImageError ? err.userMessage : "Generation failed",
+        error: err instanceof OpenAiImageError || err instanceof ImageQualityError ? err.userMessage : "Generation failed",
       });
     }
   },

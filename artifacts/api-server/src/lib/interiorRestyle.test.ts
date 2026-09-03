@@ -45,6 +45,18 @@ vi.mock("./openaiImage.js", () => {
   };
 });
 
+// Pipeline orchestration tests use tiny image doubles; deterministic byte
+// quality is covered independently in imageQuality.test.ts.
+vi.mock("./imageQuality.js", () => ({
+  validateGeneratedImage: vi.fn().mockResolvedValue({
+    width: 1024,
+    height: 1024,
+    pixels: 1_048_576,
+    aspectRatio: 1,
+    focusVariance: 100,
+  }),
+}));
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------

@@ -1,0 +1,24 @@
+The last Atelier room redesign I tested finished with a very grainy, blurry, over-processed image. I want the final render to look clean, realistic, sharp, and high-end.
+
+Please inspect the current image-generation pipeline and improve final render quality without changing the room layout or Product Catalog data.
+
+Requirements:
+
+1. Remove any unnecessary compression, aggressive resizing, low-quality image conversion, or repeated image re-encoding that could be degrading the result.
+2. Preserve the original uploaded room image at the highest practical resolution throughout the generation pipeline.
+3. Do not downscale the source image more than necessary before sending it to the image model.
+4. Request the highest practical output quality/resolution supported by the current image-generation provider.
+5. Avoid artificial sharpening, excessive texture, noise, grain, smudging, pixelation, or painterly effects.
+6. The desired final look is photorealistic interior photography: clean edges, natural materials, realistic lighting, crisp furniture, smooth walls, accurate textiles, and no AI-looking artifacts.
+7. Preserve architectural details from the original room such as doors, windows, trim, walls, ceiling lines, flooring, and built-ins unless the redesign specifically calls for changing them.
+8. When inserting Product Catalog items, maintain their visual proportions and avoid stretching, warping, melting, or blurring them.
+9. Make sure the final saved image in My Designs is the full-quality generated image, not a compressed thumbnail or preview version.
+10. Use lower-resolution images only for gallery thumbnails. When a user opens a saved design, load the original full-resolution final render.
+11. Add image-quality validation before marking a redesign complete. If the generated result is abnormally low-resolution, corrupted, heavily blurred, or incomplete, mark the generation as needing retry instead of saving it as a successful design.
+12. Keep all existing Saved Designs, Product Catalog data, authentication, and other functionality intact.
+
+Also add a Regenerate Design button on the finished design page and inside My Designs. Regenerate should reuse the same original room photo, room type, selected products, dimensions, and design direction but create a fresh final render.
+
+Do not overwrite the previous render when regenerating. Save the new result as another version so I can compare them.
+
+Please test this with a real room upload and verify the final saved image retains its quality after refreshing and reopening it from My Designs.

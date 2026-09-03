@@ -61,6 +61,7 @@ type ActiveRestyleJob = {
   sourceToken: string;
   sourcePreviewUrl?: string;
   styleLabel: string;
+  regenerated?: boolean;
 };
 type PersistedRestyleJob = Omit<ActiveRestyleJob, 'sourcePreviewUrl'>;
 type PendingRestyleSubmission = {
@@ -85,7 +86,9 @@ type SavedDesign = {
   roomDimensions: RoomDimensions | null;
   createdAt: string;
   sourceUrl: string | null;
+  sourceStorageKey: string;
   outputUrl: string | null;
+  thumbnailUrl: string | null;
   outputStorageKey: string | null;
   products: SavedDesignProduct[];
 };
@@ -113,6 +116,29 @@ async function fetchSavedDesigns(libraryToken: string): Promise<SavedDesign[]> {
   if (!response.ok) throw new Error('Could not load saved designs');
   const body = await response.json() as { designs: SavedDesign[] };
   return body.designs;
+}
+
+async function regenerateSavedDesign(
+  designId: string,
+  libraryToken: string,
+): Promise<{ jobId: string; jobToken: string; status: 'queued' | 'running'; progress: string; requestId: string }> {
+  const requestId = crypto.randomUUID();
+  const response = await fetch(`/api/image-gen/saved-designs/${designId}/regenerate`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ libraryToken, requestId }),
+  });
+  const body = await response.json().catch(() => null) as {
+    jobId?: string;
+    jobToken?: string;
+    status?: 'queued' | 'running';
+    progress?: string;
+    error?: string;
+  } | null;
+  if (!response.ok || !body?.jobId || !body.jobToken || !body.status || !body.progress) {
+    throw new Error(body?.error ?? 'Could not regenerate this design');
+  }
+  return { jobId: body.jobId, jobToken: body.jobToken, status: body.status, progress: body.progress, requestId };
 }
 
 const ROOM_TYPES = [
@@ -490,11 +516,15 @@ function SavedDesignsPage({
   isLoading,
   onBack,
   onRefresh,
+  onRegenerate,
+  regeneratingId,
 }: {
   designs: SavedDesign[];
   isLoading: boolean;
   onBack: () => void;
   onRefresh: () => void;
+  onRegenerate: (design: SavedDesign) => void;
+  regeneratingId: string | null;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = selectedId ? designs.find((design) => design.id === selectedId) : null;
@@ -514,14 +544,22 @@ function SavedDesignsPage({
               <h1 className="font-serif text-4xl">Saved Redesign</h1>
               <p className="mt-2 text-xs text-muted-foreground">{new Date(selected.createdAt).toLocaleString()}</p>
             </div>
-            <span className={cn(
-              'w-fit rounded-full border px-3 py-1 text-[10px] font-bold uppercase tracking-widest',
-              selected.status === 'failed' ? 'border-red-300 bg-red-50 text-red-700' :
-                selected.status === 'completed' ? 'border-emerald-300 bg-emerald-50 text-emerald-700' :
-                  'border-amber-300 bg-amber-50 text-amber-700',
-            )}>
-              {selected.status}
-            </span>
+            <div className="flex items-center gap-3">
+              {(selected.status === 'completed' || selected.status === 'failed') && (
+                <Button onClick={() => onRegenerate(selected)} disabled={regeneratingId !== null}>
+                  {regeneratingId === selected.id && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Regenerate Design
+                </Button>
+              )}
+              <span className={cn(
+                'w-fit rounded-full border px-3 py-1 text-[10px] font-bold uppercase tracking-widest',
+                selected.status === 'failed' ? 'border-red-300 bg-red-50 text-red-700' :
+                  selected.status === 'completed' ? 'border-emerald-300 bg-emerald-50 text-emerald-700' :
+                    'border-amber-300 bg-amber-50 text-amber-700',
+              )}>
+                {selected.status}
+              </span>
+            </div>
           </div>
 
           {selected.status === 'completed' && selected.sourceUrl && selected.outputUrl ? (
@@ -600,8 +638,8 @@ function SavedDesignsPage({
             {designs.map((design) => (
               <button key={design.id} type="button" onClick={() => setSelectedId(design.id)} className="overflow-hidden rounded-xl border bg-card text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
                 <div className="aspect-[4/3] bg-muted">
-                  {design.outputUrl || design.sourceUrl ? (
-                    <img src={design.outputUrl ?? design.sourceUrl ?? ''} alt="" className="h-full w-full object-cover" />
+                  {design.thumbnailUrl || design.sourceUrl ? (
+                    <img src={design.thumbnailUrl ?? design.sourceUrl ?? ''} alt="" className="h-full w-full object-cover" />
                   ) : (
                     <div className="flex h-full items-center justify-center"><ImageIcon className="h-8 w-8 text-muted-foreground" /></div>
                   )}
@@ -613,6 +651,21 @@ function SavedDesignsPage({
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">{new Date(design.createdAt).toLocaleString()}</p>
                   {design.status === 'failed' && <p className="mt-2 line-clamp-2 text-xs text-red-700">{design.error ?? 'Generation failed'}</p>}
+                  {(design.status === 'completed' || design.status === 'failed') && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="mt-3 w-full"
+                      disabled={regeneratingId !== null}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onRegenerate(design);
+                      }}
+                    >
+                      {regeneratingId === design.id && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
+                      Regenerate Design
+                    </Button>
+                  )}
                 </div>
               </button>
             ))}
@@ -642,6 +695,7 @@ function MainStudio() {
   const [showSavedDesigns, setShowSavedDesigns] = useState(false);
   const [savedDesigns, setSavedDesigns] = useState<SavedDesign[]>([]);
   const [savedDesignsLoading, setSavedDesignsLoading] = useState(false);
+  const [regeneratingId, setRegeneratingId] = useState<string | null>(null);
   const [libraryToken] = useState(getSavedDesignsToken);
   const [activeRestyleJob, setActiveRestyleJob] = useState<ActiveRestyleJob | null>(() => loadActiveRestyleJob());
   const [pendingRestyleSubmission, setPendingRestyleSubmission] = useState<PendingRestyleSubmission | null>(
@@ -661,6 +715,43 @@ function MainStudio() {
       setSavedDesignsLoading(false);
     }
   }, [libraryToken, showSavedDesigns]);
+
+  const handleRegenerateDesign = React.useCallback(async (design: SavedDesign) => {
+    if (regeneratingId || activeRestyleJob) return;
+    setRegeneratingId(design.id);
+    try {
+      const regenerated = await regenerateSavedDesign(design.id, libraryToken);
+      const input: ImageRestyleInput = {
+        storageKey: design.sourceStorageKey,
+        roomType: design.roomType as RoomTypeId,
+        sourceToken: '',
+        requestId: regenerated.requestId,
+        libraryToken,
+        ...(design.roomDimensions ? { dimensions: design.roomDimensions } : {}),
+      };
+      const active: ActiveRestyleJob = {
+        jobId: regenerated.jobId,
+        jobToken: regenerated.jobToken,
+        status: regenerated.status,
+        progress: regenerated.progress,
+        input,
+        sourceStorageKey: design.sourceStorageKey,
+        sourceToken: '',
+        sourcePreviewUrl: design.sourceUrl ?? undefined,
+        styleLabel: 'North + Neighbor Design',
+        regenerated: true,
+      };
+      persistActiveRestyleJob(active);
+      setActiveRestyleJob(active);
+      setShowSavedDesigns(false);
+      setCurrentEntryId(null);
+      toast.success('Creating a new version. The previous design will remain saved.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not regenerate this design');
+    } finally {
+      setRegeneratingId(null);
+    }
+  }, [activeRestyleJob, libraryToken, regeneratingId]);
 
   React.useEffect(() => {
     void refreshSavedDesigns();
@@ -933,6 +1024,12 @@ function MainStudio() {
         }
 
         if (status.status === 'failed') {
+          if (activeRestyleJob.regenerated) {
+            setActiveRestyleJob(null);
+            void refreshSavedDesigns();
+            toast.error(status.error ?? 'The regenerated design did not meet the required quality. It remains visible in My Designs.');
+            return;
+          }
           const source: SourceImage = {
             storageKey: activeRestyleJob.sourceStorageKey,
             previewUrl: activeRestyleJob.sourcePreviewUrl ?? '',
@@ -1197,6 +1294,8 @@ function MainStudio() {
         isLoading={savedDesignsLoading}
         onBack={() => setShowSavedDesigns(false)}
         onRefresh={() => void refreshSavedDesigns()}
+        onRegenerate={(design) => void handleRegenerateDesign(design)}
+        regeneratingId={regeneratingId}
       />
     );
   }
@@ -1461,9 +1560,22 @@ function MainStudio() {
             ) : currentEntryId ? (() => {
              const entry = history.find(e => e.id === currentEntryId);
              if (!entry) return null;
+              const savedDesign = savedDesigns.find((design) => `job-${design.id}` === entry.id);
              return (
                <div className="w-full h-full flex flex-col relative z-10 animate-in fade-in zoom-in-[0.98] duration-700">
                  <div className="absolute top-0 right-0 z-20 flex gap-3">
+                   {savedDesign && (
+                     <Button
+                       variant="outline"
+                       size="sm"
+                       className="uppercase tracking-widest text-[10px] font-bold bg-background/80 backdrop-blur border-border/50 shadow-sm hover:bg-background h-9 px-4"
+                       disabled={regeneratingId !== null || Boolean(activeRestyleJob)}
+                       onClick={() => void handleRegenerateDesign(savedDesign)}
+                     >
+                       {regeneratingId === savedDesign.id && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                       Regenerate Design
+                     </Button>
+                   )}
                    {entry.result.shopToken ? (
                      <>
                         <Button
@@ -1471,11 +1583,11 @@ function MainStudio() {
                           size="sm"
                           className="uppercase tracking-widest text-[10px] font-bold bg-background/80 backdrop-blur border-border/50 shadow-sm hover:bg-background h-9 px-4"
                           onClick={() => {
-                            void downloadJpeg(entry.result.outputUrl, `north-neighbor-redesign-${entry.id}.jpg`)
+                            void downloadJpeg(entry.result.outputUrl, `north-neighbor-redesign-${entry.id}.png`)
                               .catch(() => toast.error('Could not download the redesign. Please try again.'));
                           }}
                         >
-                          <Download className="w-4 h-4 mr-2" /> Download JPEG
+                          <Download className="w-4 h-4 mr-2" /> Download Full Quality
                         </Button>
                        <Button size="sm" className="uppercase tracking-widest text-[10px] font-bold shadow-sm h-9 px-4" onClick={() => setShopEntryId(entry.id)}>
                          <ShoppingBag className="w-4 h-4 mr-2" /> Shop This Look

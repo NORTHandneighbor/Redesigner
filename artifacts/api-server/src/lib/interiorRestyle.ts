@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { validateGeneratedImage } from "./imageQuality.js";
 import fs from "fs";
 import path from "path";
 import {
@@ -1005,7 +1006,9 @@ export function buildRestylePrompt(
 const KEEP_EVERYTHING_ELSE =
   "Keep absolutely everything else in the first image unchanged: walls, windows, window treatments, doors, " +
   "artwork, flooring, ceiling, trim, built-ins, other furniture, plants, camera position, perspective, and crop. " +
-  "Same room, same viewpoint. The result must look like a sharp, unedited real-camera photograph.";
+  "Same room, same viewpoint. Preserve exact product proportions without stretching, warping, melting, or blur. " +
+  "The result must be clean high-end interior photography: sharp natural detail, smooth walls, accurate textiles, " +
+  "realistic lighting, and no grain, noise, painterly texture, artificial sharpening, smudging, or AI artifacts.";
 
 /**
  * Run the restyle pipeline.
@@ -1034,10 +1037,8 @@ function imageAsDataUrl(image: GeneratedImage): string {
 }
 
 async function normaliseGeneratedImage(image: GeneratedImage): Promise<GeneratedImage> {
-  return {
-    buffer: await sharp(image.buffer).jpeg({ quality: 92 }).toBuffer(),
-    contentType: "image/jpeg",
-  };
+  await validateGeneratedImage(image.buffer);
+  return image;
 }
 
 /**

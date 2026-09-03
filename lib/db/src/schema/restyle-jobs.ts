@@ -24,6 +24,7 @@ export const restyleJobsTable = pgTable("restyle_jobs", {
   roomType: text("room_type").notNull(),
   roomDimensions: jsonb("room_dimensions"),
   outputStorageKey: text("output_storage_key"),
+  outputThumbnailStorageKey: text("output_thumbnail_storage_key"),
   gradingStatus: text("grading_status"),
   errorMessage: text("error_message"),
   createdAt: timestamp("created_at").notNull().defaultNow(),

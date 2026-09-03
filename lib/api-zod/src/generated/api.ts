@@ -274,6 +274,65 @@ export const GetRestyleJobStatusResponse = zod.object({
 
 
 /**
+ * @summary List redesign jobs saved to a browser library
+ */
+export const ListSavedDesignsBody = zod.object({
+  "libraryToken": zod.string().uuid()
+})
+
+export const ListSavedDesignsResponse = zod.object({
+  "designs": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "status": zod.enum(['queued', 'running', 'completed', 'failed']),
+  "progress": zod.string(),
+  "error": zod.string().nullable(),
+  "roomType": zod.string(),
+  "roomDimensions": zod.object({
+  "widthFt": zod.number().optional(),
+  "lengthFt": zod.number().optional(),
+  "ceilingHeightFt": zod.number().optional()
+}).nullable(),
+  "createdAt": zod.coerce.date(),
+  "sourceUrl": zod.string().url().nullable(),
+  "sourceStorageKey": zod.string(),
+  "outputUrl": zod.string().url().nullable(),
+  "thumbnailUrl": zod.string().url().nullable(),
+  "outputStorageKey": zod.string().nullable(),
+  "products": zod.array(zod.object({
+  "id": zod.string().uuid().nullable(),
+  "name": zod.string(),
+  "link": zod.string().url().nullable(),
+  "widthIn": zod.number().nullable(),
+  "depthIn": zod.number().nullable(),
+  "heightIn": zod.number().nullable()
+}))
+}))
+})
+
+
+/**
+ * Reuses the saved source, prompt, room metadata, and immutable product snapshot. The previous render is never overwritten.
+ * @summary Create a new redesign version from a saved job snapshot
+ */
+export const RegenerateSavedDesignParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const RegenerateSavedDesignBody = zod.object({
+  "libraryToken": zod.string().uuid()
+}).and(zod.object({
+  "requestId": zod.string().uuid().describe('Idempotency key for this regenerated version')
+}))
+
+export const RegenerateSavedDesignResponse = zod.object({
+  "jobId": zod.string().uuid().describe('Durable identifier for this redesign'),
+  "jobToken": zod.string().describe('Capability required to check this job after reload or reconnect'),
+  "status": zod.enum(['queued', 'running', 'completed', 'failed']),
+  "progress": zod.string().describe('Human-readable generation progress')
+})
+
+
+/**
  * Authorized by the statusToken issued alongside the render. When the render is approved, this endpoint also returns the shopToken that unlocks Shop the Look.
  * @summary Check the human-review status of a generated render
  */

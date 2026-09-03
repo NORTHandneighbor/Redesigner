@@ -44,7 +44,7 @@ async function loadWatermark(width: number): Promise<Buffer> {
   }
 }
 
-/** Add the North + Neighbor mark and normalize a redesign to a JPEG. */
+/** Add the North + Neighbor mark and preserve the full-resolution master losslessly. */
 export async function applyRedesignWatermark(input: Buffer): Promise<Buffer> {
   const image = sharp(input);
   const metadata = await image.metadata();
@@ -62,6 +62,6 @@ export async function applyRedesignWatermark(input: Buffer): Promise<Buffer> {
       left: margin,
       top: Math.max(0, metadata.height - markWidth - margin),
     }])
-    .jpeg({ quality: 94, mozjpeg: true })
+    .png({ compressionLevel: 6, adaptiveFiltering: true })
     .toBuffer();
 }

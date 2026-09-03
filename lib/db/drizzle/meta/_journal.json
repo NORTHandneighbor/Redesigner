@@ -120,6 +120,13 @@
       "when": 1788483600000,
       "tag": "0016_saved_restyles",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1788485940000,
+      "tag": "0017_saved_design_thumbnails",
+      "breakpoints": true
     }
   ]
 }

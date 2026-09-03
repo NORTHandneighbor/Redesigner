@@ -14,3 +14,4 @@
 - [Resend sender connection](resend-sender-connection.md) — branded delivery needs a domain verified in the exact Resend account/API key attached to Replit; a 403 sender rejection is provider config.
 - [Playwright on Replit Nix](playwright-replit-nix.md) — browser tests should launch Nix Chromium; Playwright-downloaded binaries can miss runtime libraries.
 - [Atelier Saved Designs](atelier-saved-designs.md) — restyle jobs are canonical; a browser-library capability owns permanent guest designs without duplicating generated images.
+- [Atelier image masters](atelier-image-masters.md) — keep provider passes lossless, save one full PNG master, use separate WebP thumbnails, and quality-gate before completion.

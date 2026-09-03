@@ -444,6 +444,64 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /image-gen/saved-designs:
+    post:
+      operationId: listSavedDesigns
+      tags: [imageGen]
+      summary: List redesign jobs saved to a browser library
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavedDesignLibraryInput"
+      responses:
+        "200":
+          description: Saved redesigns, including completed, active, and failed jobs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedDesignList"
+        "400":
+          description: Invalid browser-library capability
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /image-gen/saved-designs/{id}/regenerate:
+    post:
+      operationId: regenerateSavedDesign
+      tags: [imageGen]
+      summary: Create a new redesign version from a saved job snapshot
+      description: Reuses the saved source, prompt, room metadata, and immutable product snapshot. The previous render is never overwritten.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegenerateSavedDesignInput"
+      responses:
+        "202":
+          description: New durable redesign version accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImageRestyleJob"
+        "404":
+          description: Saved design is inaccessible or not ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /image-gen/render-status:
     post:
       operationId: getRenderStatus
@@ -1830,6 +1888,74 @@ components:
         - jobId
         - status
         - progress
+
+    SavedDesignLibraryInput:
+      type: object
+      properties:
+        libraryToken:
+          type: string
+          format: uuid
+      required: [libraryToken]
+
+    RegenerateSavedDesignInput:
+      allOf:
+        - $ref: "#/components/schemas/SavedDesignLibraryInput"
+        - type: object
+          properties:
+            requestId:
+              type: string
+              format: uuid
+              description: Idempotency key for this regenerated version
+          required: [requestId]
+
+    SavedDesignProduct:
+      type: object
+      properties:
+        id: { type: string, format: uuid, nullable: true }
+        name: { type: string }
+        link: { type: string, format: uri, nullable: true }
+        widthIn: { type: number, nullable: true }
+        depthIn: { type: number, nullable: true }
+        heightIn: { type: number, nullable: true }
+      required: [id, name, link, widthIn, depthIn, heightIn]
+
+    SavedDesign:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        status:
+          type: string
+          enum: [queued, running, completed, failed]
+        progress: { type: string }
+        error: { type: string, nullable: true }
+        roomType: { type: string }
+        roomDimensions:
+          type: object
+          nullable: true
+          properties:
+            widthFt: { type: number }
+            lengthFt: { type: number }
+            ceilingHeightFt: { type: number }
+        createdAt: { type: string, format: date-time }
+        sourceUrl: { type: string, format: uri, nullable: true }
+        sourceStorageKey: { type: string }
+        outputUrl: { type: string, format: uri, nullable: true }
+        thumbnailUrl: { type: string, format: uri, nullable: true }
+        outputStorageKey: { type: string, nullable: true }
+        products:
+          type: array
+          items:
+            $ref: "#/components/schemas/SavedDesignProduct"
+      required: [id, status, progress, error, roomType, roomDimensions, createdAt, sourceUrl, sourceStorageKey, outputUrl, thumbnailUrl, outputStorageKey, products]
+
+    SavedDesignList:
+      type: object
+      properties:
+        designs:
+          type: array
+          items:
+            $ref: "#/components/schemas/SavedDesign"
+      required: [designs]
 
     ShopTheLookInput:
       type: object

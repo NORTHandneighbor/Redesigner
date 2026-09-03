@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
+import sharp from "sharp";
 import {
   db,
   renderReviewsTable,
@@ -16,6 +17,7 @@ import {
 import { ObjectStorageService } from "./objectStorage.js";
 import { recordGeneratedImageProducts } from "./generatedImageProducts.js";
 import { applyRedesignWatermark } from "./redesignWatermark.js";
+import { ImageQualityError, validateGeneratedImage } from "./imageQuality.js";
 
 const objectStorageService = new ObjectStorageService();
 const activeJobIds = new Set<string>();
@@ -87,6 +89,8 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
       onProgress: (progress) => setProgress(jobId, progress),
     });
     const buffer = await applyRedesignWatermark(generatedBuffer);
+    const quality = await validateGeneratedImage(buffer);
+    log.info({ jobId, quality }, "Generated redesign passed deterministic image-quality checks");
 
     await setProgress(jobId, "Saving your redesign");
     // Reserve the output key before upload. If the process stops after the
@@ -94,17 +98,25 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
     // object, and complete the review gate without repeating a paid edit.
     const outputObjectId = randomUUID();
     const outputStorageKey = `/objects/uploads/${outputObjectId}`;
+    const thumbnailObjectId = randomUUID();
+    const outputThumbnailStorageKey = `/objects/uploads/${thumbnailObjectId}`;
     const gradingStatus = graded ? "graded" : "ungraded";
     await db
       .update(restyleJobsTable)
       .set({
         progress: "Saving your redesign",
         outputStorageKey,
+        outputThumbnailStorageKey,
         gradingStatus,
         updatedAt: new Date(),
       })
       .where(eq(restyleJobsTable.id, jobId));
-    await objectStorageService.uploadBuffer(buffer, "image/jpeg", outputObjectId);
+    await objectStorageService.uploadBuffer(buffer, "image/png", outputObjectId);
+    const thumbnail = await sharp(buffer)
+      .resize({ width: 640, height: 640, fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 82, effort: 4 })
+      .toBuffer();
+    await objectStorageService.uploadBuffer(thumbnail, "image/webp", thumbnailObjectId);
 
     try {
       await recordGeneratedImageProducts(outputStorageKey, selectShoppableCatalogItems(products));
@@ -130,7 +142,7 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
       .where(eq(restyleJobsTable.id, jobId));
     log.info({ jobId, outputStorageKey }, "Durable room redesign complete (pending review)");
   } catch (err) {
-    const errorMessage = err instanceof ProviderError
+    const errorMessage = err instanceof ProviderError || err instanceof ImageQualityError
       ? err.userMessage
       : "Restyle failed — please try again.";
     log.info({ err, jobId }, "Durable room redesign failed");
@@ -167,7 +179,24 @@ export async function resumeRestyleJobs(log: PipelineLogger): Promise<void> {
           // A storage object is the durable checkpoint. The review insert is
           // idempotent, so recovery safely repairs a crash between upload and
           // review-row creation without ever starting the provider again.
-          await objectStorageService.getObjectEntityFile(job.outputStorageKey);
+          const file = await objectStorageService.getObjectEntityFile(job.outputStorageKey);
+          const [buffer] = await file.download();
+          await validateGeneratedImage(buffer);
+          if (!job.outputThumbnailStorageKey) {
+            const thumbnailObjectId = randomUUID();
+            const thumbnail = await sharp(buffer)
+              .resize({ width: 640, height: 640, fit: "inside", withoutEnlargement: true })
+              .webp({ quality: 82, effort: 4 })
+              .toBuffer();
+            await objectStorageService.uploadBuffer(thumbnail, "image/webp", thumbnailObjectId);
+            await db
+              .update(restyleJobsTable)
+              .set({
+                outputThumbnailStorageKey: `/objects/uploads/${thumbnailObjectId}`,
+                updatedAt: new Date(),
+              })
+              .where(eq(restyleJobsTable.id, job.id));
+          }
           await ensurePendingReview(job.outputStorageKey, job.gradingStatus);
           completed = true;
         } catch (err) {

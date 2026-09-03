@@ -5,6 +5,7 @@ const mockInsert = vi.hoisted(() => vi.fn());
 const mockUpdate = vi.hoisted(() => vi.fn());
 const mockGetObjectEntityFile = vi.hoisted(() => vi.fn());
 const mockCallInteriorDesign = vi.hoisted(() => vi.fn());
+const mockValidateGeneratedImage = vi.hoisted(() => vi.fn());
 
 vi.mock("@workspace/db", () => ({
   db: {
@@ -39,6 +40,13 @@ vi.mock("./generatedImageProducts.js", () => ({
   recordGeneratedImageProducts: vi.fn(),
 }));
 
+vi.mock("./imageQuality.js", () => ({
+  ImageQualityError: class ImageQualityError extends Error {
+    userMessage = this.message;
+  },
+  validateGeneratedImage: mockValidateGeneratedImage,
+}));
+
 import { resumeRestyleJobs } from "./restyleJobs.js";
 
 const outputStorageKey = "/objects/uploads/already-uploaded";
@@ -47,6 +55,7 @@ const runningJob = {
   status: "running",
   outputStorageKey,
   gradingStatus: "graded",
+  outputThumbnailStorageKey: "/objects/uploads/already-uploaded-thumb",
 };
 
 describe("resumeRestyleJobs", () => {
@@ -56,6 +65,14 @@ describe("resumeRestyleJobs", () => {
     mockUpdate.mockReset();
     mockGetObjectEntityFile.mockReset();
     mockCallInteriorDesign.mockReset();
+    mockValidateGeneratedImage.mockReset();
+    mockValidateGeneratedImage.mockResolvedValue({
+      width: 1024,
+      height: 1024,
+      pixels: 1_048_576,
+      aspectRatio: 1,
+      focusVariance: 100,
+    });
     mockInsert.mockReturnValue({
       values: vi.fn(() => ({ onConflictDoNothing: vi.fn().mockResolvedValue(undefined) })),
     });
@@ -68,11 +85,14 @@ describe("resumeRestyleJobs", () => {
     mockWhereResults
       .mockResolvedValueOnce([runningJob])
       .mockResolvedValueOnce([]);
-    mockGetObjectEntityFile.mockResolvedValue({});
+    const download = vi.fn().mockResolvedValue([Buffer.from("valid checkpoint")]);
+    mockGetObjectEntityFile.mockResolvedValue({ download });
 
     await resumeRestyleJobs({ info: vi.fn() } as never);
 
     expect(mockGetObjectEntityFile).toHaveBeenCalledWith(outputStorageKey);
+    expect(download).toHaveBeenCalled();
+    expect(mockValidateGeneratedImage).toHaveBeenCalledWith(Buffer.from("valid checkpoint"));
     expect(mockInsert).toHaveBeenCalledWith(expect.anything());
     const values = mockInsert.mock.results[0].value.values;
     expect(values).toHaveBeenCalledWith({

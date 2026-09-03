@@ -14,7 +14,9 @@ const savedDesigns = [
     roomDimensions: { widthFt: 14, lengthFt: 18, ceilingHeightFt: 9 },
     createdAt: '2026-09-03T20:00:00.000Z',
     sourceUrl: 'https://cdn.example/original.jpg',
+    sourceStorageKey: '/objects/uploads/original',
     outputUrl: 'https://cdn.example/redesign.jpg',
+    thumbnailUrl: 'https://cdn.example/redesign-thumb.webp',
     outputStorageKey: '/objects/uploads/redesign',
     products: [{
       id: '44444444-4444-4444-8444-444444444444',
@@ -34,7 +36,9 @@ const savedDesigns = [
     roomDimensions: null,
     createdAt: '2026-09-03T19:00:00.000Z',
     sourceUrl: 'https://cdn.example/failed-source.jpg',
+    sourceStorageKey: '/objects/uploads/failed-source',
     outputUrl: null,
+    thumbnailUrl: null,
     outputStorageKey: null,
     products: [],
   },
@@ -42,6 +46,7 @@ const savedDesigns = [
 
 test('saved redesigns persist after refresh and completed or failed jobs reopen', async ({ page }) => {
   let listRequests = 0;
+  let regenerationRequest: { libraryToken?: string; requestId?: string } | null = null;
   await page.addInitScript((token) => {
     localStorage.setItem('atelier-saved-designs-token-v1', token);
   }, libraryToken);
@@ -54,6 +59,27 @@ test('saved redesigns persist after refresh and completed or failed jobs reopen'
     await route.fulfill({
       contentType: 'image/svg+xml',
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="75"><rect width="100" height="75" fill="#ddd"/></svg>',
+    });
+  });
+  await page.route(`**/api/image-gen/saved-designs/${completedId}/regenerate`, async (route) => {
+    regenerationRequest = JSON.parse(route.request().postData() ?? '{}');
+    await route.fulfill({
+      status: 202,
+      json: {
+        jobId: '55555555-5555-4555-8555-555555555555',
+        jobToken: 'new-job-capability',
+        status: 'queued',
+        progress: 'Preparing your regenerated design',
+      },
+    });
+  });
+  await page.route('**/api/image-gen/restyle-status', async (route) => {
+    await route.fulfill({
+      json: {
+        jobId: '55555555-5555-4555-8555-555555555555',
+        status: 'queued',
+        progress: 'Preparing your regenerated design',
+      },
     });
   });
 
@@ -73,8 +99,12 @@ test('saved redesigns persist after refresh and completed or failed jobs reopen'
   await expect(page.getByText('14 ft wide × 18 ft long × 9 ft ceiling')).toBeVisible();
   await expect(page.getByText('Oak Console')).toBeVisible();
   await expect(page.getByRole('link', { name: 'View Product' })).toHaveAttribute('href', 'https://retailer.example/oak-console');
+  await page.getByRole('button', { name: 'Regenerate Design' }).click();
+  await expect(page.getByText('Synthesizing Design')).toBeVisible();
+  expect(regenerationRequest?.libraryToken).toBe(libraryToken);
+  expect(regenerationRequest?.requestId).toMatch(/^[0-9a-f-]{36}$/);
 
-  await page.getByRole('button', { name: 'Saved Designs' }).click();
+  await page.getByTitle('Open Saved Designs').click();
   await page.getByRole('button').filter({ hasText: 'Bedroom' }).click();
   await expect(page.getByText('This redesign failed')).toBeVisible();
   await expect(page.getByText('The image provider could not complete this redesign.')).toBeVisible();

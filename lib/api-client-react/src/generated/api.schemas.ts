@@ -347,6 +347,60 @@ export interface RestyleJobStatusResult {
   error?: string;
 }
 
+export interface SavedDesignLibraryInput {
+  libraryToken: string;
+}
+
+export type RegenerateSavedDesignInput = SavedDesignLibraryInput & {
+  /** Idempotency key for this regenerated version */
+  requestId: string;
+};
+
+export interface SavedDesignProduct {
+  id: string | null;
+  name: string;
+  link: string | null;
+  widthIn: number | null;
+  depthIn: number | null;
+  heightIn: number | null;
+}
+
+export type SavedDesignStatus = typeof SavedDesignStatus[keyof typeof SavedDesignStatus];
+
+
+export const SavedDesignStatus = {
+  queued: 'queued',
+  running: 'running',
+  completed: 'completed',
+  failed: 'failed',
+} as const;
+
+export type SavedDesignRoomDimensions = {
+  widthFt?: number;
+  lengthFt?: number;
+  ceilingHeightFt?: number;
+} | null;
+
+export interface SavedDesign {
+  id: string;
+  status: SavedDesignStatus;
+  progress: string;
+  error: string | null;
+  roomType: string;
+  roomDimensions: SavedDesignRoomDimensions;
+  createdAt: string;
+  sourceUrl: string | null;
+  sourceStorageKey: string;
+  outputUrl: string | null;
+  thumbnailUrl: string | null;
+  outputStorageKey: string | null;
+  products: SavedDesignProduct[];
+}
+
+export interface SavedDesignList {
+  designs: SavedDesign[];
+}
+
 export interface ShopTheLookInput {
   /** Storage key of the AI-generated room image to analyze */
   storageKey: string;

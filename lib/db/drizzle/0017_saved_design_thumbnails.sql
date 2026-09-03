@@ -1,0 +1,1 @@
+ALTER TABLE "restyle_jobs" ADD COLUMN "output_thumbnail_storage_key" text;

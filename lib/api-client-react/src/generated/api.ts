@@ -48,6 +48,7 @@ import type {
   LogInRequest,
   PasswordResetRequest,
   PasswordResetRequestResponse,
+  RegenerateSavedDesignInput,
   RenameHomeImageVariantRequest,
   RenderReview,
   RenderStatusInput,
@@ -61,6 +62,8 @@ import type {
   RoomMeasurementInput,
   RoomMeasurementResponse,
   RoomMeasurementSubmitResult,
+  SavedDesignLibraryInput,
+  SavedDesignList,
   SetProfilePhotoRequest,
   ShopTheLookInput,
   ShopTheLookResult,
@@ -1203,6 +1206,148 @@ export const useGetRestyleJobStatus = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getGetRestyleJobStatusMutationOptions(options));
+    }
+
+export const getListSavedDesignsUrl = () => {
+
+
+
+
+  return `/api/image-gen/saved-designs`
+}
+
+/**
+ * @summary List redesign jobs saved to a browser library
+ */
+export const listSavedDesigns = async (savedDesignLibraryInput: SavedDesignLibraryInput, options?: RequestInit): Promise<SavedDesignList> => {
+
+  return customFetch<SavedDesignList>(getListSavedDesignsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(savedDesignLibraryInput)
+  }
+);}
+
+
+
+
+export const getListSavedDesignsMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof listSavedDesigns>>, TError,{data: BodyType<SavedDesignLibraryInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof listSavedDesigns>>, TError,{data: BodyType<SavedDesignLibraryInput>}, TContext> => {
+
+const mutationKey = ['listSavedDesigns'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof listSavedDesigns>>, {data: BodyType<SavedDesignLibraryInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  listSavedDesigns(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ListSavedDesignsMutationResult = NonNullable<Awaited<ReturnType<typeof listSavedDesigns>>>
+    export type ListSavedDesignsMutationBody = BodyType<SavedDesignLibraryInput>
+    export type ListSavedDesignsMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary List redesign jobs saved to a browser library
+ */
+export const useListSavedDesigns = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof listSavedDesigns>>, TError,{data: BodyType<SavedDesignLibraryInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof listSavedDesigns>>,
+        TError,
+        {data: BodyType<SavedDesignLibraryInput>},
+        TContext
+      > => {
+      return useMutation(getListSavedDesignsMutationOptions(options));
+    }
+
+export const getRegenerateSavedDesignUrl = (id: string,) => {
+
+
+
+
+  return `/api/image-gen/saved-designs/${id}/regenerate`
+}
+
+/**
+ * Reuses the saved source, prompt, room metadata, and immutable product snapshot. The previous render is never overwritten.
+ * @summary Create a new redesign version from a saved job snapshot
+ */
+export const regenerateSavedDesign = async (id: string,
+    regenerateSavedDesignInput: RegenerateSavedDesignInput, options?: RequestInit): Promise<ImageRestyleJob> => {
+
+  return customFetch<ImageRestyleJob>(getRegenerateSavedDesignUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(regenerateSavedDesignInput)
+  }
+);}
+
+
+
+
+export const getRegenerateSavedDesignMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof regenerateSavedDesign>>, TError,{id: string;data: BodyType<RegenerateSavedDesignInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof regenerateSavedDesign>>, TError,{id: string;data: BodyType<RegenerateSavedDesignInput>}, TContext> => {
+
+const mutationKey = ['regenerateSavedDesign'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof regenerateSavedDesign>>, {id: string;data: BodyType<RegenerateSavedDesignInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  regenerateSavedDesign(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RegenerateSavedDesignMutationResult = NonNullable<Awaited<ReturnType<typeof regenerateSavedDesign>>>
+    export type RegenerateSavedDesignMutationBody = BodyType<RegenerateSavedDesignInput>
+    export type RegenerateSavedDesignMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Create a new redesign version from a saved job snapshot
+ */
+export const useRegenerateSavedDesign = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof regenerateSavedDesign>>, TError,{id: string;data: BodyType<RegenerateSavedDesignInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof regenerateSavedDesign>>,
+        TError,
+        {id: string;data: BodyType<RegenerateSavedDesignInput>},
+        TContext
+      > => {
+      return useMutation(getRegenerateSavedDesignMutationOptions(options));
     }
 
 export const getGetRenderStatusUrl = () => {

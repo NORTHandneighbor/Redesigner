@@ -38,6 +38,19 @@ vi.mock("../lib/redesignWatermark.js", () => ({
   applyRedesignWatermark: mockApplyRedesignWatermark,
 }));
 
+vi.mock("../lib/imageQuality.js", () => ({
+  ImageQualityError: class ImageQualityError extends Error {
+    userMessage = this.message;
+  },
+  validateGeneratedImage: vi.fn().mockResolvedValue({
+    width: 1024,
+    height: 1024,
+    pixels: 1_048_576,
+    aspectRatio: 1,
+    focusVariance: 100,
+  }),
+}));
+
 // Stub the storage service — we never want real GCS calls in unit tests.
 vi.mock("../lib/objectStorage.js", () => {
   class ObjectStorageService {

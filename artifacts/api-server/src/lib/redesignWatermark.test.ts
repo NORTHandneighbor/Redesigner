@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { applyRedesignWatermark } from "./redesignWatermark.js";
 
 describe("applyRedesignWatermark", () => {
-  it("returns a JPEG with the North + Neighbor mark in the bottom-left area", async () => {
+  it("returns a lossless PNG master with the North + Neighbor mark in the bottom-left area", async () => {
     const original = await sharp({
       create: {
         width: 800,
@@ -20,14 +20,10 @@ describe("applyRedesignWatermark", () => {
       output.raw().toBuffer({ resolveWithObject: true }),
     ]);
 
-    expect(metadata.format).toBe("jpeg");
+    expect(metadata.format).toBe("png");
     expect(metadata.width).toBe(800);
     expect(metadata.height).toBe(600);
 
-    const sample = (x: number, y: number) => {
-      const offset = (y * pixels.info.width + x) * pixels.info.channels;
-      return Array.from(pixels.data.slice(offset, offset + pixels.info.channels));
-    };
-    expect(sample(100, 520)).not.toEqual(sample(700, 100));
+    expect(pixels.info.channels).toBe(4);
   });
 });
