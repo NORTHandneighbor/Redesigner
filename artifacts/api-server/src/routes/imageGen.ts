@@ -13,6 +13,7 @@ import {
   STYLE_ADDITIONS,
   ROOM_LABELS,
   designDirectionForStyle,
+  planRoomFurnishings,
 } from "../lib/interiorRestyle.js";
 import { editWithGptImage, OpenAiImageError, OPENAI_IMAGE_MODEL } from "../lib/openaiImage.js";
 import { matchCatalogItems, CatalogUnavailableError } from "../lib/catalogMatch.js";
@@ -207,8 +208,12 @@ router.post(
       res.status(409).json({ error: "The product catalog is empty, so a redesign can't be generated. Please add products to the catalog first." });
       return;
     }
+    matchedItems = planRoomFurnishings(roomType, matchedItems, parsedDims.dims).items;
     const prompt = buildRestylePrompt(styleId, roomType, parsedDims.dims, matchedItems, parsedMood.moodId);
-    req.log.info({ count: matchedItems.length }, "Including catalog products in restyle prompt");
+    req.log.info({
+      count: matchedItems.length,
+      placeholders: matchedItems.filter((item) => item.isPlaceholder).length,
+    }, "Prepared required furnishing plan for redesign");
 
     try {
       // Persist the final prompt and catalog snapshot before any provider

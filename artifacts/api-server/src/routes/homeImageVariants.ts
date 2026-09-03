@@ -6,7 +6,8 @@ import { ObjectStorageService } from "../lib/objectStorage.js";
 import { CreateHomeImageVariantBody, RenameHomeImageVariantBody, SetHomeImageVariantOrderBody } from "@workspace/api-zod";
 import {
   callInteriorDesign,
-  selectInsertionProducts,
+  planRoomFurnishings,
+  selectShoppableCatalogItems,
   buildRestylePrompt,
   parseRoomDimensions,
   parseMoodId,
@@ -74,10 +75,11 @@ async function buildMobileRestylePrompt(
     throw new UnknownStyleError(styleId ?? styleLabel);
   }
 
-  const matchedItems = await matchCatalogItems(roomType ?? "room", designDirectionForStyle(resolvedStyleId), resolvedStyleId);
-  if (matchedItems.length === 0) {
+  const catalogCandidates = await matchCatalogItems(roomType ?? "room", designDirectionForStyle(resolvedStyleId), resolvedStyleId);
+  if (catalogCandidates.length === 0) {
     throw new EmptyCatalogError();
   }
+  const matchedItems = planRoomFurnishings(roomType ?? "room", catalogCandidates, dimensions).items;
   return {
     prompt: buildRestylePrompt(resolvedStyleId, roomType ?? "room", dimensions, matchedItems, moodId),
     resolvedStyleId,
@@ -237,8 +239,7 @@ router.post(
       // can link to the actual items. Best effort.
       try {
         // Record only the products actually inserted on the photo-guided path.
-        const inserted = selectInsertionProducts(matchedItems);
-        await recordGeneratedImageProducts(storageKey, inserted.length > 0 ? inserted : matchedItems);
+        await recordGeneratedImageProducts(storageKey, selectShoppableCatalogItems(matchedItems));
       } catch (err) {
         req.log.warn({ err, storageKey }, "Could not record generated-image products");
       }

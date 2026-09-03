@@ -130,8 +130,10 @@ export type PipelineLogger = { info: (obj: unknown, msg: string) => void };
  * order, keeping only products that actually have a photo. Capped because
  * each product costs one model call.
  */
-export function selectInsertionProducts(items: CatalogPromptItem[], cap = 6): CatalogPromptItem[] {
-  return items.filter((i) => (i.imageUrls ?? []).length > 0).slice(0, cap);
+export function selectInsertionProducts(items: CatalogPromptItem[], cap = 10): CatalogPromptItem[] {
+  return items
+    .filter((i) => !i.isPlaceholder && (i.imageUrls ?? []).length > 0)
+    .slice(0, cap);
 }
 
 /** Per-category scores from Room_Rules.md §12 vision-grader response schema. */
@@ -710,6 +712,202 @@ export interface CatalogPromptItem {
   notes?: string | null;
   /** Signed URLs of product photos (primary + extra angles) fed to the model as visual reference. */
   imageUrls?: string[];
+  /** True when the plan could not find a shoppable catalog item for this need. */
+  isPlaceholder?: boolean;
+  /** Stable room-plan requirement satisfied by this item or placeholder. */
+  requiredCategory?: string;
+  /** Placeholder items are intentionally excluded from Shop the Look. */
+  shoppable?: boolean;
+}
+
+export interface FurnishingRequirement {
+  id: string;
+  label: string;
+  matchTerms: string[];
+  /** At least one qualifier must also match for semantically specific requirements. */
+  qualifierTerms?: string[];
+  /** Optional requirements are omitted only when known dimensions leave too little floor area. */
+  optional?: boolean;
+}
+
+export interface RoomFurnishingPlan {
+  roomType: string;
+  requirements: FurnishingRequirement[];
+  items: CatalogPromptItem[];
+  missingCategories: string[];
+  openFloorGuidance: string;
+}
+
+const FURNISHING_PLANS: Record<string, FurnishingRequirement[]> = {
+  "living-room": [
+    { id: "seating", label: "comfortable seating", matchTerms: ["sofa", "sectional", "chair", "bench", "loveseat", "seating"] },
+    { id: "coffee-table", label: "coffee or center table", matchTerms: ["coffee table", "center table", "cocktail table", "table"] },
+    { id: "area-rug", label: "area rug", matchTerms: ["rug", "carpet", "runner"] },
+    { id: "lighting", label: "appropriate lighting", matchTerms: ["lamp", "light", "sconce", "pendant", "chandelier"] },
+    { id: "storage", label: "useful storage", matchTerms: ["storage", "cabinet", "console", "shelf", "bookcase", "dresser", "chest"] },
+    { id: "wall-decor", label: "wall decor", matchTerms: ["art", "print", "painting", "mirror", "wall decor", "decor"] },
+  ],
+  kitchen: [
+    { id: "work-surface", label: "a practical work or dining surface", matchTerms: ["island", "table", "counter", "desk"] },
+    { id: "seating", label: "kitchen seating", matchTerms: ["stool", "chair", "bench", "seating"] },
+    { id: "storage", label: "kitchen storage", matchTerms: ["storage", "cabinet", "shelf", "shelving", "cart", "bar"] },
+    { id: "lighting", label: "appropriate lighting", matchTerms: ["lamp", "light", "sconce", "pendant", "chandelier"] },
+    { id: "rug", label: "a kitchen-safe rug or runner", matchTerms: ["rug", "runner", "mat"] },
+    { id: "wall-decor", label: "wall decor", matchTerms: ["art", "print", "painting", "mirror", "wall decor", "decor"] },
+  ],
+  "dining-room": [
+    { id: "dining-table", label: "dining table", matchTerms: ["dining table", "dining", "table"] },
+    { id: "dining-seating", label: "dining seating", matchTerms: ["dining chair", "chair", "bench", "seating"] },
+    { id: "area-rug", label: "area rug", matchTerms: ["rug", "carpet", "runner"] },
+    { id: "lighting", label: "appropriate lighting", matchTerms: ["lamp", "light", "sconce", "pendant", "chandelier"] },
+    { id: "storage", label: "dining storage", matchTerms: ["storage", "cabinet", "console", "sideboard", "buffet", "shelf"] },
+    { id: "wall-decor", label: "wall decor", matchTerms: ["art", "print", "painting", "mirror", "wall decor", "decor"] },
+  ],
+  bedroom: [
+    { id: "bed", label: "a bed", matchTerms: ["bed", "headboard", "mattress"] },
+    { id: "bedside-storage", label: "bedside storage", matchTerms: ["nightstand", "night stand", "bedside", "dresser", "chest", "table"] },
+    { id: "area-rug", label: "area rug", matchTerms: ["rug", "carpet", "runner"] },
+    { id: "lighting", label: "bedroom lighting", matchTerms: ["lamp", "light", "sconce", "pendant"] },
+    { id: "soft-seating", label: "soft seating", matchTerms: ["chair", "bench", "bench", "ottoman", "pouf", "seating"] },
+    { id: "wall-decor", label: "wall decor", matchTerms: ["art", "print", "painting", "mirror", "wall decor", "decor"] },
+  ],
+  bathroom: [
+    { id: "vanity-storage", label: "vanity or bathroom storage", matchTerms: ["vanity", "cabinet", "storage", "shelf", "shelving"] },
+    { id: "mirror", label: "a mirror", matchTerms: ["mirror"] },
+    { id: "lighting", label: "appropriate lighting", matchTerms: ["lamp", "light", "sconce", "pendant"] },
+    { id: "bath-textile", label: "bath textile or mat", matchTerms: ["rug", "mat", "towel", "textile", "runner"] },
+    { id: "wall-decor", label: "wall decor", matchTerms: ["art", "print", "painting", "wall decor", "decor"] },
+  ],
+  "play-room": [
+    { id: "area-rug", label: "an area rug for a defined play zone", matchTerms: ["rug", "carpet", "play mat", "mat"] },
+    {
+      id: "toy-storage",
+      label: "toy or storage furniture",
+      matchTerms: ["storage", "cubby", "bookcase", "shelf", "shelving", "cabinet", "chest"],
+      qualifierTerms: ["toy", "playroom", "play room", "child", "children", "kid", "kids", "cubby"],
+    },
+    { id: "baskets-bins", label: "baskets or bins", matchTerms: ["basket", "bin", "basketry", "cube", "container"] },
+    {
+      id: "child-seating",
+      label: "child-sized seating",
+      matchTerms: ["bean bag", "chair", "stool", "pouf", "bench", "seating"],
+      qualifierTerms: ["child", "children", "kid", "kids", "toddler", "youth", "junior", "mini"],
+    },
+    {
+      id: "activity-table",
+      label: "an activity or play table",
+      matchTerms: ["table"],
+      qualifierTerms: ["activity", "play", "child", "children", "kid", "kids", "toddler", "craft"],
+      optional: true,
+    },
+    {
+      id: "reading-nook",
+      label: "a reading nook or soft seating",
+      matchTerms: ["lounge", "bean bag", "floor cushion", "chair", "bench", "seating"],
+      qualifierTerms: ["reading", "book", "nook", "lounge", "soft seating", "bean bag", "floor cushion"],
+    },
+    { id: "lighting", label: "child-appropriate lighting", matchTerms: ["lamp", "light", "sconce", "pendant"] },
+    {
+      id: "wall-decor",
+      label: "playful wall decor",
+      matchTerms: ["art", "print", "painting", "wall", "poster", "decor", "mirror", "tapestry"],
+      qualifierTerms: ["art", "print", "painting", "wall", "poster", "mirror", "tapestry"],
+    },
+  ],
+  "home-office": [
+    { id: "desk", label: "a work desk", matchTerms: ["desk", "writing table", "work table"] },
+    { id: "desk-chair", label: "a proper desk chair", matchTerms: ["office chair", "desk chair", "chair", "seating"] },
+    { id: "storage", label: "office storage", matchTerms: ["storage", "cabinet", "bookcase", "shelf", "shelving", "dresser"] },
+    { id: "rug", label: "an area rug", matchTerms: ["rug", "carpet", "runner"] },
+    { id: "lighting", label: "task lighting", matchTerms: ["desk lamp", "lamp", "light", "sconce", "pendant"] },
+    { id: "wall-decor", label: "wall decor", matchTerms: ["art", "print", "painting", "mirror", "wall decor", "decor"] },
+  ],
+};
+
+const DEFAULT_FURNISHING_PLAN: FurnishingRequirement[] = [
+  { id: "seating", label: "room-appropriate seating", matchTerms: ["sofa", "chair", "bench", "seating"] },
+  { id: "surface", label: "a useful room surface", matchTerms: ["table", "desk", "console"] },
+  { id: "rug", label: "an area rug", matchTerms: ["rug", "carpet", "runner"] },
+  { id: "lighting", label: "appropriate lighting", matchTerms: ["lamp", "light", "sconce", "pendant"] },
+  { id: "storage", label: "useful storage", matchTerms: ["storage", "cabinet", "shelf", "bookcase"] },
+  { id: "wall-decor", label: "wall decor", matchTerms: ["art", "print", "painting", "mirror", "decor"] },
+];
+
+function candidateText(item: CatalogPromptItem): string {
+  return `${item.category} ${item.name} ${item.notes ?? ""}`.toLowerCase();
+}
+
+function requirementMatches(item: CatalogPromptItem, requirement: FurnishingRequirement): boolean {
+  const text = candidateText(item);
+  if (!requirement.matchTerms.some((term) => text.includes(term))) return false;
+  return !requirement.qualifierTerms ||
+    requirement.qualifierTerms.some((term) => text.includes(term));
+}
+
+function shouldIncludeRequirement(
+  requirement: FurnishingRequirement,
+  dimensions?: RoomDimensions,
+): boolean {
+  if (!requirement.optional) return true;
+  if (!dimensions || dimensions.widthFt === undefined || dimensions.lengthFt === undefined) return true;
+  return dimensions.widthFt * dimensions.lengthFt >= 90;
+}
+
+/**
+ * Convert a broad catalog result into a complete room plan. Real catalog
+ * products are selected first; a placeholder is explicit whenever a required
+ * category is absent so the model may fill that one gap without making it
+ * appear shoppable.
+ */
+export function planRoomFurnishings(
+  roomType: string,
+  candidates: CatalogPromptItem[],
+  dimensions?: RoomDimensions,
+): RoomFurnishingPlan {
+  const requirements = (FURNISHING_PLANS[roomType] ?? DEFAULT_FURNISHING_PLAN)
+    .filter((requirement) => shouldIncludeRequirement(requirement, dimensions));
+  const usedIds = new Set<string>();
+  const items: CatalogPromptItem[] = [];
+  const missingCategories: string[] = [];
+
+  for (const requirement of requirements) {
+    const match = candidates.find((candidate) => {
+      if (candidate.isPlaceholder) return false;
+      const identity = candidate.id ?? `${candidate.category}:${candidate.name}`;
+      return !usedIds.has(identity) && requirementMatches(candidate, requirement);
+    });
+    if (match) {
+      const identity = match.id ?? `${match.category}:${match.name}`;
+      usedIds.add(identity);
+      items.push({ ...match, requiredCategory: requirement.id, shoppable: true });
+      continue;
+    }
+
+    missingCategories.push(requirement.id);
+    items.push({
+      name: `AI placeholder — ${requirement.label}`,
+      category: requirement.label,
+      notes: "No matching catalog product is available. This generic filler is not shoppable.",
+      requiredCategory: requirement.id,
+      isPlaceholder: true,
+      shoppable: false,
+      imageUrls: [],
+    });
+  }
+
+  const room = ROOM_LABELS[roomType] ?? roomType.replace(/-/g, " ");
+  const openFloorGuidance = roomType === "play-room"
+    ? "Keep a generous, unobstructed central floor area for active play; place storage against walls and preserve clear paths to doors and windows."
+    : `Keep clear circulation for the ${room}'s primary use; do not overcrowd the room or block doors, windows, or built-ins.`;
+  return { roomType, requirements, items, missingCategories, openFloorGuidance };
+}
+
+export function selectPlaceholderItems(items: CatalogPromptItem[]): CatalogPromptItem[] {
+  return items.filter((item) => item.isPlaceholder === true);
+}
+
+export function selectShoppableCatalogItems(items: CatalogPromptItem[]): CatalogPromptItem[] {
+  return items.filter((item) => !item.isPlaceholder && item.shoppable !== false);
 }
 
 function describeItemSize(item: CatalogPromptItem): string {
@@ -728,17 +926,23 @@ function describeItemSize(item: CatalogPromptItem): string {
 export function describeCatalogItems(items: CatalogPromptItem[]): string {
   if (items.length === 0) return "";
   const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
-  const lines = items
-    .slice(0, 6) // keep the prompt within budget
+  const catalogItems = items.filter((item) => !item.isPlaceholder);
+  const placeholders = selectPlaceholderItems(items);
+  const lines = catalogItems
+    .slice(0, 10)
     .map((i) => `${clip(i.name, 60)}${describeItemSize(i)}${i.notes ? ` — ${clip(i.notes, 80)}` : ""}`)
     .join("; ");
-  return (
-    `Furnish the room with these specific real products, each rendered accurately at its ` +
-    `true dimensions and correct scale relative to the room: ${lines}. ` +
-    `Reproduce each product exactly as it appears in its product photo — same design, color, material, ` +
-    `and finish — adjusted only to match the room's camera angle, perspective, and lighting. ` +
-    `Do not substitute look-alikes or variations. `
-  );
+  const catalogText = lines
+    ? `Use these specific real catalog products first, each at true scale: ${lines}. ` +
+      `Reproduce photographed products exactly — same design, color, material, and finish — adjusted only for ` +
+      `the original room's camera angle, perspective, and lighting. Do not substitute look-alikes. `
+    : "";
+  const placeholderText = placeholders.length > 0
+    ? `The catalog is missing these required categories: ${placeholders.map((item) => item.category).join(", ")}. ` +
+      `For only those missing categories, create restrained, unbranded AI placeholder furnishings that fit the ` +
+      `room and design direction. These filler pieces are NOT SHOPPABLE and must not imitate or imply a catalog product. `
+    : "";
+  return catalogText + placeholderText;
 }
 
 /**
@@ -761,6 +965,7 @@ export function buildRestylePrompt(
   const name = style?.name ?? "North + Neighbor";
   const furnishings = style?.furnishings ?? "room-appropriate furniture, rugs, lighting, art, and decor";
   const catalogText = describeCatalogItems(catalogItems);
+  const plan = planRoomFurnishings(roomType, [], dimensions);
   // Editorial layer: thesis + required signals + style-specific avoid list.
   const styleEditorial = style
     ? `The ${name} direction: ${style.thesis} The result must clearly show: ${style.requiredSignals.join(", ")}. ` +
@@ -772,10 +977,11 @@ export function buildRestylePrompt(
   const moodText = mood ? mood.direction : rules.moodFragment;
   const furnishingText = catalogText
     ? catalogText +
-      `Use ONLY the products listed above — do not add, invent, or substitute any other furniture, ` +
-      `rugs, lamps, art, plants, or decor pieces. If the room feels sparse, leave it sparse and ` +
-      `let the ${name} design direction, existing architecture, and lighting carry the mood instead of extra objects. ` +
-      `Remove existing furniture and decor that the listed products replace. `
+      `Complete the ${room} according to this required furnishing plan: ` +
+      `${plan.requirements.map((requirement) => requirement.label).join("; ")}. ` +
+      `${plan.openFloorGuidance} Do not stop after adding only two or three pieces when required functions are still missing. ` +
+      `Do not add any unlisted objects except the explicitly identified non-shoppable placeholders. ` +
+      `Remove existing furniture and decor that the planned pieces replace. `
     : `Replace the furniture, soft furnishings, and decor with ${furnishings} that follow the ${name} design direction. `;
   return (
     `Edit this photograph of a ${room}. ${rules.architectureClause} ` +
@@ -924,7 +1130,7 @@ export async function callInteriorDesign(
     onProgress?: (progress: string) => void | Promise<void>;
   } = {},
 ): Promise<{ buffer: Buffer; graded: boolean }> {
-  const products = selectInsertionProducts(options.products ?? []);
+  const plannedItems = (options.products ?? []).slice(0, 10);
 
   // One transient model failure must not discard the whole paid chain — retry
   // each GPT Image 2 pass once before giving up.
@@ -939,7 +1145,7 @@ export async function callInteriorDesign(
 
   try {
     let firstEditedImage: GeneratedImage;
-    if (products.length > 0) {
+    if (plannedItems.length > 0) {
       const style = options.styleId ? STYLE_ADDITIONS[options.styleId] : undefined;
       const rules = loadRoomRulesGuidance();
       const styleName = style?.name ?? options.styleId?.replace(/-/g, " ") ?? "North + Neighbor rules-led";
@@ -947,7 +1153,14 @@ export async function callInteriorDesign(
       const room = options.roomType ? (ROOM_LABELS[options.roomType] ?? options.roomType.replace(/-/g, " ")) : "room";
       const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
 
-      log.info({ productCount: products.length }, "Running sequential GPT Image 2 redesign: clear room, then insert catalog products one at a time");
+      log.info(
+        {
+          plannedCount: plannedItems.length,
+          catalogCount: selectShoppableCatalogItems(plannedItems).length,
+          placeholderCount: selectPlaceholderItems(plannedItems).length,
+        },
+        "Running sequential GPT Image 2 redesign from the required room furnishing plan",
+      );
       await options.onProgress?.("Clearing the room");
       firstEditedImage = await editWithRetry(
         [sourceUrl],
@@ -956,21 +1169,43 @@ export async function callInteriorDesign(
           KEEP_EVERYTHING_ELSE,
       );
 
-      for (const [index, item] of products.entries()) {
+      for (const [index, item] of plannedItems.entries()) {
         const photo = (item.imageUrls ?? [])[0];
-        if (!photo) continue;
-        log.info({ product: item.name }, "Inserting catalog product with GPT Image 2");
-        await options.onProgress?.(`Adding furnishings (${index + 1} of ${products.length})`);
-        firstEditedImage = await editWithRetry(
-          [firstEditedImage, photo],
-          `Edit the first image: add the exact ${item.category} shown in the second image — "${clip(item.name, 60)}"` +
-            `${describeItemSize(item)} — copying its design, shape, color, material, fabric, and finish precisely from ` +
-            `the product photo. Adjust only its viewing angle, scale, placement, and lighting so it sits naturally in ` +
-            `the room, arranged as a designer would for a ${styleName} ${room}.${rulesDirection} Do not redesign, recolor, or ` +
-            `reinterpret the product, and do not copy anything else from the product photo — no backgrounds, walls, ` +
-            `windows, or flooring. ` +
-            KEEP_EVERYTHING_ELSE,
-        );
+        await options.onProgress?.(`Adding furnishings (${index + 1} of ${plannedItems.length})`);
+        if (item.isPlaceholder) {
+          log.info({ requiredCategory: item.requiredCategory }, "Adding non-shoppable filler for a missing catalog category");
+          firstEditedImage = await editWithRetry(
+            [firstEditedImage],
+            `Edit this image by adding one restrained, unbranded ${item.category} as an AI-generated filler piece ` +
+              `because the catalog has no matching product for the required "${item.requiredCategory ?? item.category}" category. ` +
+              `It must be functional, correctly scaled, appropriate for a ${styleName} ${room}, and visually secondary to ` +
+              `the real catalog products already placed.${rulesDirection} This filler is NOT SHOPPABLE: do not add logos, ` +
+              `product labels, or distinctive catalog styling. ` +
+              KEEP_EVERYTHING_ELSE,
+          );
+        } else if (photo) {
+          log.info({ product: item.name }, "Inserting catalog product with GPT Image 2");
+          firstEditedImage = await editWithRetry(
+            [firstEditedImage, photo],
+            `Edit the first image: add the exact ${item.category} shown in the second image — "${clip(item.name, 60)}"` +
+              `${describeItemSize(item)} — copying its design, shape, color, material, fabric, and finish precisely from ` +
+              `the product photo. Adjust only its viewing angle, scale, placement, and lighting so it sits naturally in ` +
+              `the room, arranged as a designer would for a ${styleName} ${room}.${rulesDirection} Do not redesign, recolor, or ` +
+              `reinterpret the product, and do not copy anything else from the product photo — no backgrounds, walls, ` +
+              `windows, or flooring. ` +
+              KEEP_EVERYTHING_ELSE,
+          );
+        } else {
+          log.info({ product: item.name }, "Inserting described catalog product without a reference photo");
+          firstEditedImage = await editWithRetry(
+            [firstEditedImage],
+            `Edit this image by adding the catalog-listed ${item.category} "${clip(item.name, 60)}"${describeItemSize(item)}. ` +
+              `${item.notes ? `Catalog description: ${clip(item.notes, 80)}. ` : ""}` +
+              `Use this real catalog item before inventing any alternative. Place it at believable scale in the ${room}, ` +
+              `following the ${styleName} direction.${rulesDirection} ` +
+              KEEP_EVERYTHING_ELSE,
+          );
+        }
       }
     } else {
       log.info({}, "Running GPT Image 2 photo edit");

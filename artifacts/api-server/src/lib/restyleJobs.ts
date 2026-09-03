@@ -8,7 +8,7 @@ import {
 } from "@workspace/db";
 import {
   callInteriorDesign,
-  selectInsertionProducts,
+  selectShoppableCatalogItems,
   type CatalogPromptItem,
   type PipelineLogger,
   ProviderError,
@@ -107,8 +107,7 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
     await objectStorageService.uploadBuffer(buffer, "image/jpeg", outputObjectId);
 
     try {
-      const inserted = selectInsertionProducts(products);
-      await recordGeneratedImageProducts(outputStorageKey, inserted.length > 0 ? inserted : products);
+      await recordGeneratedImageProducts(outputStorageKey, selectShoppableCatalogItems(products));
     } catch (err) {
       log.info({ err, outputStorageKey }, "Could not record generated-image products");
     }

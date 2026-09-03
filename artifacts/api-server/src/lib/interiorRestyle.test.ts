@@ -20,6 +20,7 @@ import {
   loadRoomRulesGuidance,
   callInteriorDesign,
   describeCatalogItems,
+  planRoomFurnishings,
   isGradeFailing,
   isGradePassing,
   normaliseGrade,
@@ -74,30 +75,113 @@ describe("describeCatalogItems", () => {
     expect(text).toContain('80"W');
   });
 
-  it("caps at 6 items regardless of input length", () => {
-    const items = Array.from({ length: 10 }, (_, i) => makeCatalogItem(`Item${i}`));
+  it("caps at 10 items regardless of input length", () => {
+    const items = Array.from({ length: 12 }, (_, i) => makeCatalogItem(`Item${i}`));
     const text = describeCatalogItems(items);
-    // Items 7-10 should not appear (0-indexed 6-9)
-    expect(text).not.toContain("Item6");
-    expect(text).not.toContain("Item9");
+    expect(text).toContain("Item9");
+    expect(text).not.toContain("Item10");
+    expect(text).not.toContain("Item11");
   });
 });
 
 // ---------------------------------------------------------------------------
-// buildRestylePrompt — catalog-only enforcement
+// Room furnishing plans
+// ---------------------------------------------------------------------------
+
+describe("planRoomFurnishings", () => {
+  it("creates a complete playroom plan and uses catalog products before placeholders", () => {
+    const candidates: CatalogPromptItem[] = [
+      { id: "rug-1", name: "Wool Play Rug", category: "rug", imageUrls: ["rug.jpg"] },
+      { id: "storage-1", name: "Low Toy Cubby", category: "storage", imageUrls: ["storage.jpg"] },
+      { id: "seat-1", name: "Kids Reading Chair", category: "children chair", imageUrls: ["chair.jpg"] },
+    ];
+
+    const plan = planRoomFurnishings("play-room", candidates);
+
+    expect(plan.requirements.map((requirement) => requirement.id)).toEqual([
+      "area-rug",
+      "toy-storage",
+      "baskets-bins",
+      "child-seating",
+      "activity-table",
+      "reading-nook",
+      "lighting",
+      "wall-decor",
+    ]);
+    expect(plan.items).toHaveLength(8);
+    expect(plan.items.find((item) => item.requiredCategory === "area-rug")).toMatchObject({
+      id: "rug-1",
+      shoppable: true,
+    });
+    expect(plan.items.find((item) => item.requiredCategory === "baskets-bins")).toMatchObject({
+      isPlaceholder: true,
+      shoppable: false,
+    });
+    expect(plan.openFloorGuidance).toMatch(/central floor area for active play/i);
+  });
+
+  it("omits the optional activity table when known playroom dimensions are too small", () => {
+    const plan = planRoomFurnishings("play-room", [], { widthFt: 8, lengthFt: 10 });
+    expect(plan.requirements.map((requirement) => requirement.id)).not.toContain("activity-table");
+  });
+
+  it("does not let generic adult furniture suppress child-specific playroom fillers", () => {
+    const plan = planRoomFurnishings("play-room", [
+      { id: "adult-chair", name: "Adult Club Chair", category: "chair" },
+      { id: "dresser", name: "Walnut Dresser", category: "storage furniture" },
+      { id: "bowl", name: "Ceramic Bowl", category: "decor" },
+    ]);
+
+    for (const category of ["toy-storage", "child-seating", "reading-nook", "wall-decor"]) {
+      expect(plan.items.find((item) => item.requiredCategory === category)).toMatchObject({
+        isPlaceholder: true,
+        shoppable: false,
+      });
+    }
+  });
+
+  it("accepts a kids activity table but rejects unrelated table types for the playroom slot", () => {
+    const unrelated = planRoomFurnishings("play-room", [
+      { id: "coffee", name: "Oak Coffee Table", category: "table" },
+      { id: "dining", name: "Dining Table", category: "table" },
+      { id: "console", name: "Entry Console Table", category: "table" },
+    ]);
+    expect(unrelated.items.find((item) => item.requiredCategory === "activity-table")).toMatchObject({
+      isPlaceholder: true,
+      shoppable: false,
+    });
+
+    const suitable = planRoomFurnishings("play-room", [
+      { id: "activity", name: "Kids Craft Table", category: "activity table" },
+    ]);
+    expect(suitable.items.find((item) => item.requiredCategory === "activity-table")).toMatchObject({
+      id: "activity",
+      shoppable: true,
+    });
+  });
+
+  it("defines a required plan for every supported room type", () => {
+    for (const roomType of ["living-room", "kitchen", "dining-room", "bedroom", "bathroom", "play-room", "home-office"]) {
+      expect(planRoomFurnishings(roomType, []).requirements.length).toBeGreaterThanOrEqual(5);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// buildRestylePrompt — catalog priority and explicit filler
 // ---------------------------------------------------------------------------
 
 describe("buildRestylePrompt — catalog items present", () => {
   const items = [makeCatalogItem("Lumbar Armchair"), makeCatalogItem("Oak Coffee Table")];
 
-  it("prompt contains the catalog-only enforcement instruction", () => {
+  it("prompt prevents unplanned objects while allowing explicit missing-category filler", () => {
     const prompt = buildRestylePrompt("warm-minimal", "living-room", undefined, items);
-    expect(prompt).toContain("do not add, invent, or substitute");
+    expect(prompt).toContain("Do not add any unlisted objects except");
   });
 
-  it("prompt contains 'ONLY the products listed above'", () => {
+  it("prompt prioritizes listed catalog products", () => {
     const prompt = buildRestylePrompt("warm-minimal", "living-room", undefined, items);
-    expect(prompt).toContain("ONLY the products listed above");
+    expect(prompt).toContain("Use these specific real catalog products first");
   });
 
   it("prompt references the actual catalog item names", () => {
@@ -126,6 +210,17 @@ describe("buildRestylePrompt — catalog items present", () => {
   it("prompt includes photorealism / style-notes section", () => {
     const prompt = buildRestylePrompt("warm-minimal", "living-room", undefined, items);
     expect(prompt).toContain("photorealistic");
+  });
+
+  it("requires a complete playroom instead of stopping after a few pieces", () => {
+    const planned = planRoomFurnishings("play-room", [
+      { id: "rug", name: "Plaid Area Rug", category: "rug", imageUrls: ["rug.jpg"] },
+    ]).items;
+    const prompt = buildRestylePrompt(undefined, "play-room", undefined, planned);
+    expect(prompt).toMatch(/activity or play table/i);
+    expect(prompt).toMatch(/Do not stop after adding only two or three pieces/i);
+    expect(prompt).toMatch(/NOT SHOPPABLE/i);
+    expect(prompt).toMatch(/central floor area for active play/i);
   });
 
   it("uses the shared Room_Rules design DNA when no legacy style is supplied", () => {
@@ -831,6 +926,41 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
     expect(mockEditWithGptImage.mock.calls[1][0][1]).toBe("https://storage.example.com/chair.jpg");
     expect(mockEditWithGptImage.mock.calls[2][0]).toHaveLength(2);
     expect(mockEditWithGptImage.mock.calls[2][0][1]).toBe("https://storage.example.com/table.jpg");
+  });
+
+  it("adds a missing required category as a separate non-shoppable filler pass", async () => {
+    const products: CatalogPromptItem[] = [
+      {
+        ...makeCatalogItem("Kids Reading Chair"),
+        id: "chair-1",
+        category: "children chair",
+        requiredCategory: "child-seating",
+        shoppable: true,
+        imageUrls: ["https://storage.example.com/chair.jpg"],
+      },
+      {
+        name: "AI placeholder — baskets or bins",
+        category: "baskets or bins",
+        requiredCategory: "baskets-bins",
+        isPlaceholder: true,
+        shoppable: false,
+        imageUrls: [],
+      },
+    ];
+
+    await callInteriorDesign(
+      "https://storage.example.com/source.jpg",
+      "Complete this playroom.",
+      log,
+      { products, roomType: "play-room" },
+    );
+
+    expect(mockEditWithGptImage).toHaveBeenCalledTimes(3);
+    expect(mockEditWithGptImage.mock.calls[1][0]).toHaveLength(2);
+    expect(mockEditWithGptImage.mock.calls[2][0]).toHaveLength(1);
+    expect(mockEditWithGptImage.mock.calls[2][1]).toMatch(/NOT SHOPPABLE/i);
+    expect(mockEditWithGptImage.mock.calls[2][1]).toMatch(/baskets-bins/i);
+    expect(mockEditWithGptImage.mock.calls[2][1]).toMatch(/walls, windows.*doors/i);
   });
 
   it("uses GPT Image 2 again for the narrowed structural retry", async () => {

@@ -76,7 +76,7 @@ describe("matchCatalogItems", () => {
     expect(result).toEqual([]);
   });
 
-  it("tier 1: items with explicit wrong style are excluded when a style-matching item exists", async () => {
+  it("ranks an exact style match before lower-tier catalog fallbacks", async () => {
     // rightStyle matches direction + room + style exactly.
     // wrongStyle has an explicit style tag that does NOT include "warm-minimal",
     // so fitsStyle returns false at tier 1 — it must be excluded.
@@ -96,8 +96,8 @@ describe("matchCatalogItems", () => {
 
     const result = await matchCatalogItems("living-room", "warm-collected", "warm-minimal");
     const names = result.map((r) => r.name);
-    expect(names).toContain("Right");
-    expect(names).not.toContain("WrongStyle");
+    expect(names[0]).toBe("Right");
+    expect(names).toContain("WrongStyle");
   });
 
   it("tier 2: falls back to direction+room when no item passes the style filter", async () => {

@@ -369,7 +369,10 @@ describe("POST /image-gen/restyle", () => {
     expect(valuesSpy).toHaveBeenCalledWith(expect.objectContaining({
       sourceStorageKey: BASE_BODY.storageKey,
       roomType: BASE_BODY.roomType,
-      products: [CATALOG_ITEM],
+      products: expect.arrayContaining([
+        expect.objectContaining({ name: CATALOG_ITEM.name, shoppable: true }),
+        expect.objectContaining({ isPlaceholder: true, shoppable: false }),
+      ]),
       prompt: expect.any(String),
     }));
     expect(mockStartRestyleJob).toHaveBeenCalledWith(JOB_ID, expect.anything());

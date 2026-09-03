@@ -6,7 +6,7 @@ description: How real-product catalog items feed the restyle pipeline and its kn
 # Product catalog (Client Mode, Room_Rules Section 7)
 
 - Catalog items live in Postgres (`catalog_items`); managed only from the Atelier web studio; the mobile shop screen reads the same GET /catalog (bare array).
-- Matching is automatic: room type (item roomTypes contains it, or `[]` = any) + design direction derived from the selected style via a style→direction map (classic→moody-cozy, coastal/modern→light-timeless, transitional/warm-minimal/organic→warm-collected; default warm-collected). Max 6 items per prompt, name clipped to 60 chars, notes to 80 to protect the ~512-token FLUX budget.
+- Matching is automatic: rank room/style/direction fits first, then widen to the available catalog so the room plan can cover required categories instead of stopping at the first non-empty tier.
 - Catalog matching must fail soft (return []) — the catalog must never break a restyle.
 - Item image = uploaded storage key (signed URL) OR external URL; `imageUrl`/`price` are nullable in the API — mobile UI handles null.
 - Schema changes ship as drizzle migration files in `lib/db/drizzle` (this repo uses generate + journal, not just push); the 10 legacy items are seeded idempotently by a custom migration keyed on shop_url.
@@ -15,10 +15,10 @@ description: How real-product catalog items feed the restyle pipeline and its kn
 
 **Why:** user chose auto-matching (no manual pick) and web-studio-only management via AskQuestion Aug 2026.
 
-## Catalog-only redesigns (user decision, Aug 2026)
-Rule: generated redesigns may only feature catalog products — the model must never invent furniture/decor.
-**Why:** the user sells/curates these products; designs must be shoppable from the catalog.
-**How to apply:** matchCatalogItems widens in tiers (direction+room → direction → room-fit → any) so something always matches when the catalog is non-empty; routes fail closed — 409 when the catalog is empty, 503 when the DB read fails, 400 for unknown mobile styles (no generic-prompt fallback).
+## Catalog-first room plans (user decision, Sep 2026)
+Rule: each room type has required furnishing categories. Use real catalog items first; only a missing required category may receive an explicit generic AI filler, which is never shoppable.
+**Why:** catalog-only sparse renders stopped after 2–3 products and left rooms functionally incomplete, especially playrooms.
+**How to apply:** persist the complete plan before generation, insert each planned item sequentially, exclude fillers from Shop the Look, and keep failing closed when the entire catalog is empty or unavailable.
 
 ## Multi-direction items (Aug 2026)
 - catalog_items stores design_directions + styles as JSON text arrays; an item can belong to several directions. Styles must map (STYLE_DESIGN_DIRECTIONS) to one of the item's directions; [] = any style within its directions.
@@ -26,5 +26,5 @@ Rule: generated redesigns may only feature catalog products — the model must n
 
 ## Product reference photos (Aug 2026)
 - Catalog items carry a primary photo + up to 6 extra_image_keys (JSON text array of storage keys) so the AI sees real angles.
-- Pipeline decision: when matched products have photos, restyle runs google/nano-banana (multi-image edit: room photo first, then up to 9 product refs, selected round-robin one per product first via selectReferenceImages) instead of flux-kontext-pro (single image). Nano-banana IS available on the user's Replicate account despite no payment method.
+- Pipeline decision: preserve the room through sequential GPT Image 2 edits—clear movable furnishings, then add one catalog reference or one missing-category filler per pass. Never batch multiple product photos into one edit.
 - API contract: extraImageStorageKeys and extraImageUrls must stay positionally paired — drop failed signatures from both arrays; the web UI zips them by index.

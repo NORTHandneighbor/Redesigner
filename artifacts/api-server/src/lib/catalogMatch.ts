@@ -28,7 +28,7 @@ export async function matchCatalogItems(
   roomType: string,
   designDirection = "warm-collected",
   styleId?: string,
-  limit = 6,
+  limit = 24,
 ): Promise<CatalogPromptItem[]> {
   let rows;
   try {
@@ -60,9 +60,9 @@ export async function matchCatalogItems(
     }
   };
 
-  // Redesigns furnish exclusively from the catalog, so widen the match in
-  // tiers rather than returning nothing: style+direction+room first, then
-  // drop the style tag, then the room, then the direction.
+  // Rank the whole available catalog in widening tiers. The room planner may
+  // need a lower-ranked category even when one exact-match item exists; stopping
+  // at the first non-empty tier creates incomplete rooms.
   const fitsDirection = (r: (typeof rows)[number]) => {
     try {
       const dirs = JSON.parse(r.designDirections || "[]");
@@ -72,19 +72,21 @@ export async function matchCatalogItems(
     }
   };
 
-  let matched = rows.filter((r) => fitsDirection(r) && fitsRoom(r) && fitsStyle(r));
-  if (matched.length === 0) {
-    matched = rows.filter((r) => fitsDirection(r) && fitsRoom(r));
-  }
-  if (matched.length === 0) {
-    matched = rows.filter((r) => fitsDirection(r));
-  }
-  if (matched.length === 0) {
-    matched = rows.filter(fitsRoom);
-  }
-  if (matched.length === 0) {
-    matched = rows;
-  }
+  const rankedTiers = [
+    rows.filter((r) => fitsDirection(r) && fitsRoom(r) && fitsStyle(r)),
+    rows.filter((r) => fitsDirection(r) && fitsRoom(r)),
+    rows.filter(fitsRoom),
+    rows.filter(fitsDirection),
+    rows,
+  ];
+  const seen = new Set<(typeof rows)[number]>();
+  const matched = rankedTiers.flatMap((tier) =>
+    tier.filter((row) => {
+      if (seen.has(row)) return false;
+      seen.add(row);
+      return true;
+    }),
+  );
 
   return Promise.all(
     matched.slice(0, limit).map(async (r) => {
