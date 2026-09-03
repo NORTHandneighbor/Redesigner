@@ -25,6 +25,7 @@ import {
 } from './components/ui/alert-dialog';
 import { getAdminEmail, setAdminSession, clearAdminSession } from './adminAuth';
 import { CATEGORIES, ROOM_TYPE_OPTIONS, matchesRoomFilter } from './catalogOptions';
+import { parseProductDetails, type ParsedProductDetails } from './catalogProductDetails';
 
 const DIRECTIONS = [
   { id: 'light-timeless', label: 'Light + Timeless', swatch: 'bg-[#EDE7DC]' },
@@ -89,6 +90,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
   const [brand, setBrand] = useState('');
   const [shopUrl, setShopUrl] = useState('');
   const [category, setCategory] = useState<string>('sofa');
+  const [categoryTouched, setCategoryTouched] = useState(false);
   const [directions, setDirections] = useState<string[]>([]);
   const [roomTypes, setRoomTypes] = useState<string[]>([]);
   const [styles, setStyles] = useState<string[]>([]);
@@ -117,13 +119,18 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
     error: string | null;
   }>>([]);
   const [reviewingImport, setReviewingImport] = useState(false);
+  const [pastedProductDetails, setPastedProductDetails] = useState('');
+  const [queueProductDetails, setQueueProductDetails] = useState<Record<string, string>>({});
+  const [fieldsNeedingReview, setFieldsNeedingReview] = useState<string[]>([]);
 
   const resetForm = () => {
     setName(''); setRetailer(''); setBrand(''); setShopUrl(''); setCategory('sofa'); setDirections([]);
+    setCategoryTouched(false);
     setRoomTypes([]); setStyles([]); setPrice(''); setWidthIn(''); setDepthIn(''); setHeightIn('');
     setDiameterIn(''); setDimensionsNote(''); setAvailableVariantsText('');
     setNotes(''); setImageStorageKey(null); setExternalImageUrl(null); setExternalImageUrls([]);
     setImagePreview(null); setExtraImages([]); setEditingId(null); setReviewingImport(false);
+    setPastedProductDetails(''); setFieldsNeedingReview([]);
   };
 
   const handleLogin = (e: React.FormEvent) => {
@@ -236,30 +243,112 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
     );
   };
 
-  const reviewImportDraft = (queueId: string, draft: CatalogImportDraft) => {
+  const reviewImportDraft = (
+    queueId: string,
+    draft: CatalogImportDraft,
+    parsed?: ParsedProductDetails,
+    replace = false,
+  ) => {
     resetForm();
-    setName(draft.name);
-    setRetailer(draft.retailer ?? '');
-    setBrand(draft.brand ?? '');
-    setShopUrl(draft.sourceUrl);
-    setCategory(CATEGORIES.some((option) => option.id === draft.category) ? draft.category : 'decor');
-    setPrice(draft.price != null && (!draft.currency || draft.currency.toUpperCase() === 'USD') ? String(draft.price) : '');
-    setWidthIn(draft.widthIn != null ? String(draft.widthIn) : '');
-    setDepthIn(draft.depthIn != null ? String(draft.depthIn) : '');
-    setHeightIn(draft.heightIn != null ? String(draft.heightIn) : '');
-    setDiameterIn(draft.diameterIn != null ? String(draft.diameterIn) : '');
-    setDimensionsNote(draft.dimensionsNote ?? '');
-    setAvailableVariantsText(draft.availableVariants.join('\n'));
-    setNotes(draft.notes ?? '');
+    const choose = (existing: string, incoming: string | undefined) =>
+      incoming !== undefined && (replace || !existing) ? incoming : existing;
+    const baseCategory = CATEGORIES.some((option) => option.id === draft.category) ? draft.category : 'decor';
+    const confirmedCategory = draft.reviewStatus === 'needs_review' && baseCategory === 'decor' ? '' : baseCategory;
+    const basePrice = draft.price != null && (!draft.currency || draft.currency.toUpperCase() === 'USD') ? String(draft.price) : '';
+    const baseDimensions = {
+      widthIn: draft.widthIn != null ? String(draft.widthIn) : '',
+      depthIn: draft.depthIn != null ? String(draft.depthIn) : '',
+      heightIn: draft.heightIn != null ? String(draft.heightIn) : '',
+      diameterIn: draft.diameterIn != null ? String(draft.diameterIn) : '',
+    };
+    const dimensionValue = (key: keyof typeof baseDimensions, incoming: string | undefined) => {
+      if (parsed?.varyingDimensions?.includes(key) && (replace || !baseDimensions[key])) return '';
+      return choose(baseDimensions[key], incoming);
+    };
+    setName(choose(draft.name, parsed?.name));
+    setRetailer(choose(draft.retailer ?? '', parsed?.retailer));
+    setBrand(choose(draft.brand ?? '', parsed?.brand));
+    setShopUrl(choose(draft.sourceUrl, parsed?.shopUrl));
+    setCategory(choose(confirmedCategory, parsed?.category) || 'decor');
+    setCategoryTouched(Boolean(parsed?.category) || Boolean(confirmedCategory));
+    setRoomTypes(parsed?.roomTypes?.length ? parsed.roomTypes : []);
+    setPrice(choose(basePrice, parsed?.price));
+    setWidthIn(dimensionValue('widthIn', parsed?.widthIn));
+    setDepthIn(dimensionValue('depthIn', parsed?.depthIn));
+    setHeightIn(dimensionValue('heightIn', parsed?.heightIn));
+    setDiameterIn(dimensionValue('diameterIn', parsed?.diameterIn));
+    setDimensionsNote(choose(draft.dimensionsNote ?? '', parsed?.dimensionsNote));
+    setAvailableVariantsText(choose(draft.availableVariants.join('\n'), parsed?.availableVariantsText));
+    setNotes(choose(draft.notes ?? '', parsed?.notes));
     setImageStorageKey(null);
-    setExternalImageUrl(draft.imageUrls[0] ?? null);
-    setExternalImageUrls(draft.imageUrls.slice(1, 7));
+    const mainImage = choose(draft.imageUrls[0] ?? '', parsed?.externalImageUrl);
+    setExternalImageUrl(mainImage || null);
+    setExternalImageUrls(
+      parsed?.externalImageUrls?.length && (replace || draft.imageUrls.length <= 1)
+        ? parsed.externalImageUrls
+        : draft.imageUrls.slice(1, 7),
+    );
     setExtraImages([]);
-    setImagePreview(draft.imageUrls[0] ?? null);
+    setImagePreview(mainImage || null);
+    setFieldsNeedingReview(parsed?.reviewFields ?? []);
     setReviewingImport(true);
     setShowForm(true);
     setImportQueue((prev) => prev.filter((item) => item.id !== queueId));
+    setQueueProductDetails((prev) => {
+      const next = { ...prev };
+      delete next[queueId];
+      return next;
+    });
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const applyParsedDetailsToForm = (replace: boolean) => {
+    const parsed = parseProductDetails(pastedProductDetails, CATEGORIES, ROOM_TYPE_OPTIONS);
+    const fill = (current: string, incoming: string | undefined, setter: (value: string) => void) => {
+      if (incoming !== undefined && (replace || !current)) setter(incoming);
+    };
+    fill(name, parsed.name, setName);
+    fill(shopUrl, parsed.shopUrl, setShopUrl);
+    fill(retailer, parsed.retailer, setRetailer);
+    fill(brand, parsed.brand, setBrand);
+    if (parsed.category && (replace || !categoryTouched)) {
+      setCategory(parsed.category);
+      setCategoryTouched(true);
+    }
+    if (parsed.roomTypes?.length && (replace || roomTypes.length === 0)) setRoomTypes(parsed.roomTypes);
+    for (const [key, current, incoming, setter] of [
+      ['widthIn', widthIn, parsed.widthIn, setWidthIn],
+      ['depthIn', depthIn, parsed.depthIn, setDepthIn],
+      ['heightIn', heightIn, parsed.heightIn, setHeightIn],
+      ['diameterIn', diameterIn, parsed.diameterIn, setDiameterIn],
+    ] as const) {
+      if (parsed.varyingDimensions?.includes(key) && (replace || !current)) setter('');
+      else fill(current, incoming, setter);
+    }
+    fill(dimensionsNote, parsed.dimensionsNote, setDimensionsNote);
+    fill(price, parsed.price, setPrice);
+    fill(availableVariantsText, parsed.availableVariantsText, setAvailableVariantsText);
+    fill(notes, parsed.notes, setNotes);
+    if (parsed.externalImageUrl && (replace || (!externalImageUrl && !imageStorageKey))) {
+      setExternalImageUrl(parsed.externalImageUrl);
+      setImageStorageKey(null);
+      setImagePreview(parsed.externalImageUrl);
+    }
+    if (parsed.externalImageUrls?.length && (replace || externalImageUrls.length === 0)) {
+      setExternalImageUrls(parsed.externalImageUrls);
+    }
+    setFieldsNeedingReview(parsed.reviewFields);
+    setReviewingImport(true);
+    toast.success(replace ? 'Pasted details replaced matching fields.' : 'Pasted details filled empty fields.');
+  };
+
+  const applyQueueProductDetails = (
+    item: (typeof importQueue)[number],
+    replace: boolean,
+  ) => {
+    if (!item.draft) return;
+    const parsed = parseProductDetails(queueProductDetails[item.id] ?? '', CATEGORIES, ROOM_TYPE_OPTIONS);
+    reviewImportDraft(item.id, item.draft, parsed, replace);
   };
 
   const startEdit = (item: CatalogItem) => {
@@ -269,6 +358,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
     setBrand(item.brand ?? '');
     setShopUrl(item.shopUrl);
     setCategory(item.category);
+    setCategoryTouched(true);
     setDirections(item.designDirections ?? []);
     setRoomTypes(item.roomTypes ?? []);
     setStyles(item.styles ?? []);
@@ -542,6 +632,42 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                         </div>
                       </>
                     )}
+                    {item.draft && (
+                      <div className="mt-4 border-t border-border pt-3 space-y-2">
+                        <label className={labelCls}>Paste Product Details</label>
+                        <textarea
+                          className={`${inputCls} min-h-28 resize-y`}
+                          value={queueProductDetails[item.id] ?? ''}
+                          onChange={(event) => setQueueProductDetails((prev) => ({
+                            ...prev,
+                            [item.id]: event.target.value,
+                          }))}
+                          placeholder="Product Name:&#10;Product Link:&#10;Retailer:&#10;Brand / Manufacturer:&#10;..."
+                        />
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={!(queueProductDetails[item.id] ?? '').trim()}
+                            onClick={() => applyQueueProductDetails(item, false)}
+                            className="uppercase tracking-widest text-[10px] font-bold"
+                          >
+                            Fill Empty Fields
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={!(queueProductDetails[item.id] ?? '').trim()}
+                            onClick={() => applyQueueProductDetails(item, true)}
+                            className="uppercase tracking-widest text-[10px] font-bold"
+                          >
+                            Replace Existing Values
+                          </Button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                   <div className="flex sm:flex-col gap-2 sm:items-stretch">
                     {item.draft && (
@@ -635,7 +761,45 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                     </div>
                   </div>
                 )}
+                <div className="border-t border-border pt-4 space-y-2">
+                  <label className={labelCls}>Paste Product Details</label>
+                  <textarea
+                    className={`${inputCls} min-h-52 resize-y`}
+                    value={pastedProductDetails}
+                    onChange={(event) => setPastedProductDetails(event.target.value)}
+                    placeholder="Product Name:&#10;Product Link:&#10;Retailer:&#10;Brand / Manufacturer:&#10;Category:&#10;Rooms: Living Room, Bedroom&#10;Width: 84&quot;&#10;Depth: 36&#10;Height: 32 in&#10;Diameter:&#10;Price: $1,299&#10;Available Sizes / Variants:&#10;Product Image URL:&#10;Additional Image URLs:&#10;Notes:"
+                  />
+                  <p className="text-[11px] text-muted-foreground">
+                    Paste the labeled block, then choose whether to fill blanks only or replace matching values. Unknown labels are ignored.
+                  </p>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={!pastedProductDetails.trim()}
+                      onClick={() => applyParsedDetailsToForm(false)}
+                      className="uppercase tracking-widest text-[10px] font-bold"
+                    >
+                      Fill Empty Fields
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={!pastedProductDetails.trim()}
+                      onClick={() => applyParsedDetailsToForm(true)}
+                      className="uppercase tracking-widest text-[10px] font-bold"
+                    >
+                      Replace Existing Values
+                    </Button>
+                  </div>
+                </div>
               </section>
+            )}
+
+            {fieldsNeedingReview.length > 0 && (
+              <div role="status" className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-900">
+                <strong>Check these fields:</strong> {fieldsNeedingReview.join(', ')}. The pasted value was uncertain, so it was not guessed.
+              </div>
             )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -657,7 +821,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
               </div>
               <div>
                 <label className={labelCls}>Category *</label>
-                <select className={inputCls} value={category} onChange={(e) => setCategory(e.target.value)}>
+                <select className={inputCls} value={category} onChange={(e) => { setCategory(e.target.value); setCategoryTouched(true); }}>
                   {CATEGORIES.map((categoryOption) => (
                     <option key={categoryOption.id} value={categoryOption.id}>{categoryOption.label}</option>
                   ))}

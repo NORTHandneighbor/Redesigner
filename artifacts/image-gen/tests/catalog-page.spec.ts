@@ -209,14 +209,61 @@ test('reviews single and bulk imports before creating a catalog product', async 
   expect(createRequests).toHaveLength(0);
 
   const brokenImport = page.locator('article').filter({ hasText: bulkBrokenUrl });
-  await brokenImport.getByRole('button', { name: 'Review & Edit' }).click();
+  await brokenImport.locator('textarea').fill([
+    'Product Name: Blocked Oak Console',
+    `Product Link: ${bulkBrokenUrl}`,
+    'Retailer: Replacement Retailer',
+    'Brand / Manufacturer: Northwood',
+    'Category: Table',
+    'Rooms: Living Room, Dining Room',
+    'Width: varies by configuration',
+    'Depth: 18"',
+    'Height: 30 in',
+    'Diameter:',
+    'Price: $1,249.00',
+    'Available Sizes / Variants: 48-inch',
+    '60-inch',
+    'Product Image URL: https://cdn.example/console.jpg',
+    'Additional Image URLs: https://cdn.example/console-side.jpg, https://cdn.example/console-detail.jpg',
+    'Unknown Field: ignored safely',
+    'Notes: Confirmed from retailer product copy.',
+  ].join('\n'));
+  await brokenImport.getByRole('button', { name: 'Fill Empty Fields' }).click();
   await expect(page.locator('input[placeholder="https://..."]')).toHaveValue(bulkBrokenUrl);
-  await expect(page.locator('input[placeholder="Boucle Accent Sofa"]')).toHaveValue('');
+  await expect(page.locator('input[placeholder="Boucle Accent Sofa"]')).toHaveValue('Blocked Oak Console');
+  // Fill Empty Fields preserves the retailer value already supplied by the URL importer.
   await expect(page.locator('input[placeholder="Retailer name"]')).toHaveValue('Retailer');
-  await expect(page.locator('input[placeholder*="images/product.jpg"]')).toBeVisible();
+  await expect(page.locator('input[placeholder="Brand name"]')).toHaveValue('Northwood');
+  await expect(page.locator('select')).toHaveValue('table');
+  await expect(page.locator('input[placeholder="84"]')).toHaveValue('');
+  await expect(page.locator('input[placeholder="36"]')).toHaveValue('18');
+  await expect(page.locator('input[placeholder="32"]')).toHaveValue('30');
+  await expect(page.locator('input[placeholder="1299"]')).toHaveValue('1249.00');
+  await expect(page.locator('input[placeholder="varies by size/configuration"]')).toHaveValue('Width: varies by configuration');
+  await expect(page.locator('input[placeholder*="images/product.jpg"]')).toHaveValue('https://cdn.example/console.jpg');
+  await expect(page.getByRole('button', { name: 'Living Room' })).toHaveClass(/bg-primary/);
+  await expect(page.getByRole('button', { name: 'Dining Room' })).toHaveClass(/bg-primary/);
   expect(createRequests).toHaveLength(0);
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(page.locator('article')).toHaveCount(2);
+
+  await page.getByRole('button', { name: 'Add Product' }).click();
+  const manualName = page.locator('input[placeholder="Boucle Accent Sofa"]');
+  await manualName.fill('Keep This Manual Name');
+  const mainDetailsBox = page.locator('textarea[placeholder*="Product Name:"]').last();
+  await mainDetailsBox.fill([
+    'Product Name: Parsed Replacement Name',
+    'Category: Lamp',
+    'Price: approximately 200',
+    'Unknown Label: ignored',
+  ].join('\n'));
+  await page.getByRole('button', { name: 'Fill Empty Fields' }).last().click();
+  await expect(manualName).toHaveValue('Keep This Manual Name');
+  await expect(page.getByRole('status')).toContainText('Price');
+  await page.getByRole('button', { name: 'Replace Existing Values' }).last().click();
+  await expect(manualName).toHaveValue('Parsed Replacement Name');
+  expect(createRequests).toHaveLength(0);
+  await page.getByRole('button', { name: 'Close' }).click();
 
   const goodImport = page.locator('article').filter({ hasText: bulkGoodUrl });
   await goodImport.getByRole('button', { name: 'Review & Edit' }).click();
