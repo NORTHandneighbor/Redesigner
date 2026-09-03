@@ -13,6 +13,16 @@ import {
   type CatalogImportDraft,
 } from '@workspace/api-client-react';
 import { cn, Button } from './components/ui';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from './components/ui/alert-dialog';
 import { getAdminEmail, setAdminSession, clearAdminSession } from './adminAuth';
 import { CATEGORIES, ROOM_TYPE_OPTIONS, matchesRoomFilter } from './catalogOptions';
 
@@ -73,6 +83,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
 
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<CatalogItem | null>(null);
   const [name, setName] = useState('');
   const [retailer, setRetailer] = useState('');
   const [brand, setBrand] = useState('');
@@ -143,6 +154,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
     clearAdminSession();
     setAdminEmail(null);
     setShowForm(false);
+    setPendingDelete(null);
     resetForm();
     setShowLogin(true);
     toast.error('Your session expired — please sign in again.');
@@ -371,10 +383,20 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
   };
 
   const handleDelete = (item: CatalogItem) => {
+    setPendingDelete(item);
+  };
+
+  const confirmDelete = () => {
+    if (!pendingDelete) return;
+    const item = pendingDelete;
     deleteMutation.mutate(
       { id: item.id },
       {
-        onSuccess: () => { toast.success(`Removed "${item.name}"`); refetch(); },
+        onSuccess: () => {
+          setPendingDelete(null);
+          toast.success(`Removed "${item.name}"`);
+          refetch();
+        },
         onError: (err: any) => {
           const status = err?.status ?? err?.response?.status;
           if (status === 401) handleSessionExpired();
@@ -979,6 +1001,38 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
           })()}
         </div>
       </div>
+
+      <AlertDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleteMutation.isPending) setPendingDelete(null);
+        }}
+      >
+        <AlertDialogContent className="max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete product?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete{' '}
+              <strong className="text-foreground">{pendingDelete?.name}</strong>? This product will be removed
+              from future redesigns.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2">
+            <AlertDialogCancel disabled={deleteMutation.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(event) => {
+                event.preventDefault();
+                confirmDelete();
+              }}
+              disabled={deleteMutation.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleteMutation.isPending && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
+              Delete product
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -259,6 +259,16 @@ test.describe('catalog list on a phone viewport', () => {
     await expect(editButton).toBeVisible();
 
     await deleteButton.click();
+    const deleteDialog = page.getByRole('alertdialog');
+    await expect(deleteDialog).toBeVisible();
+    await expect(deleteDialog).toContainText(`Are you sure you want to delete ${catalogListItem.name}?`);
+    await deleteDialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(deleteDialog).toBeHidden();
+    await expect(card).toBeVisible();
+    expect(deleteRequests).toHaveLength(0);
+
+    await deleteButton.click();
+    await deleteDialog.getByRole('button', { name: 'Delete product' }).click();
     await expect.poll(() => deleteRequests).toEqual([catalogListItem.id]);
     await expect(page.getByRole('heading', { name: catalogListItem.name })).toHaveCount(0);
     expect(updateRequests).toHaveLength(0);
@@ -321,6 +331,15 @@ test('reaches catalog edit and delete controls by keyboard with accessible names
   await tabTo(deleteButton);
   await expectKeyboardFocusRing(deleteButton);
   await page.keyboard.press('Enter');
+  const deleteDialog = page.getByRole('alertdialog');
+  await expect(deleteDialog).toBeVisible();
+  await expect(deleteDialog).toContainText(`Are you sure you want to delete ${catalogListItem.name}?`);
+  await deleteDialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(deleteDialog).toBeHidden();
+  await deleteButton.focus();
+  await page.keyboard.press('Enter');
+  await expect(deleteDialog).toBeVisible();
+  await deleteDialog.getByRole('button', { name: 'Delete product' }).click();
   await expect.poll(() => deleteRequests).toEqual([catalogListItem.id]);
   await expect(page.getByRole('heading', { name: catalogListItem.name })).toHaveCount(0);
   expect(createRequests).toHaveLength(0);
