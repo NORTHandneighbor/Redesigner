@@ -12,3 +12,4 @@
 - [Mobile redesign count](mobile-redesign-count.md) — new mobile projects intentionally generate one rules-led design; do not add stochastic duplicate concepts without an explicit variation policy.
 - [Schema migration dual path](schema-migration-dual-path.md) — push dev schema, keep numbered SQL + journal for review, and let Publish apply production diffs.
 - [Resend sender connection](resend-sender-connection.md) — branded delivery needs a domain verified in the exact Resend account/API key attached to Replit; a 403 sender rejection is provider config.
+- [Playwright on Replit Nix](playwright-replit-nix.md) — browser tests should launch Nix Chromium; Playwright-downloaded binaries can miss runtime libraries.
