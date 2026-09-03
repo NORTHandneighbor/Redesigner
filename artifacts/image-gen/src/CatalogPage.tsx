@@ -922,17 +922,21 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                       <div className="w-full h-full flex items-center justify-center text-muted-foreground text-xs">No photo</div>
                     )}
                     {adminEmail && (
-                      <div className="absolute top-2 right-2 flex gap-1.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                      <div className="absolute top-2 right-2 flex gap-1.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
                         <button
+                          type="button"
                           onClick={() => startEdit(item)}
-                          className="p-1.5 rounded-md bg-background/80 backdrop-blur text-muted-foreground hover:text-foreground"
+                          className="p-1.5 rounded-md bg-background/80 backdrop-blur text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                          aria-label={`Edit ${item.name}`}
                           title="Edit"
                         >
                           <Pencil className="w-4 h-4" />
                         </button>
                         <button
+                          type="button"
                           onClick={() => handleDelete(item)}
-                          className="p-1.5 rounded-md bg-background/80 backdrop-blur text-muted-foreground hover:text-destructive"
+                          className="p-1.5 rounded-md bg-background/80 backdrop-blur text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                          aria-label={`Delete ${item.name}`}
                           title="Delete"
                         >
                           <Trash2 className="w-4 h-4" />

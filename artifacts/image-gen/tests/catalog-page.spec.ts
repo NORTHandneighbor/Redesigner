@@ -265,3 +265,63 @@ test.describe('catalog list on a phone viewport', () => {
     expect(createRequests).toHaveLength(0);
   });
 });
+
+test('reaches catalog edit and delete controls by keyboard with accessible names and focus states', async ({ page }) => {
+  const createRequests: Array<Record<string, unknown>> = [];
+  const deleteRequests: string[] = [];
+  await stubCatalogApi(page, createRequests, {
+    catalogItems: [catalogListItem],
+    deleteRequests,
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem('atelier_admin_token_v1', 'browser-test-token');
+    localStorage.setItem('atelier_admin_email_v1', 'northandneighbor@gmail.com');
+  });
+
+  await page.goto('/');
+  await page.getByTitle('Manage the product catalog').click();
+  await expect(page.getByRole('heading', { name: 'Product Catalog' })).toBeVisible();
+
+  const card = page.locator('div.group').filter({ has: page.getByRole('heading', { name: catalogListItem.name }) });
+  const editButton = card.getByRole('button', { name: `Edit ${catalogListItem.name}` });
+  const deleteButton = card.getByRole('button', { name: `Delete ${catalogListItem.name}` });
+  await expect(editButton).toHaveAttribute('aria-label', `Edit ${catalogListItem.name}`);
+  await expect(deleteButton).toHaveAttribute('aria-label', `Delete ${catalogListItem.name}`);
+
+  const tabTo = async (target: typeof editButton) => {
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    for (let i = 0; i < 50; i += 1) {
+      await page.keyboard.press('Tab');
+      if (await target.evaluate((element) => element === document.activeElement)) return;
+    }
+    throw new Error(`Could not reach ${await target.getAttribute('aria-label')} with Tab`);
+  };
+
+  const expectKeyboardFocusRing = async (target: typeof editButton) => {
+    await expect(target).toBeFocused();
+    await expect(target).toBeVisible();
+    const focusStyles = await target.evaluate((element) => {
+      const styles = getComputedStyle(element);
+      return { opacity: styles.opacity, boxShadow: styles.boxShadow };
+    });
+    expect(focusStyles.opacity).toBe('1');
+    expect(focusStyles.boxShadow).not.toBe('none');
+  };
+
+  await tabTo(editButton);
+  await expectKeyboardFocusRing(editButton);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('input').first()).toHaveValue(catalogListItem.name);
+
+  const cancelButton = page.getByRole('button', { name: 'Cancel' });
+  await cancelButton.focus();
+  await page.keyboard.press('Enter');
+  await expect(editButton).toBeVisible();
+
+  await tabTo(deleteButton);
+  await expectKeyboardFocusRing(deleteButton);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => deleteRequests).toEqual([catalogListItem.id]);
+  await expect(page.getByRole('heading', { name: catalogListItem.name })).toHaveCount(0);
+  expect(createRequests).toHaveLength(0);
+});
