@@ -86,7 +86,7 @@ export function HomepageApproval() {
           .nn-mark strong { font-size:31px; letter-spacing:.16em; }
           .nn-mark span { font-size:11px; margin-top:10px; letter-spacing:.24em; }
           .nn-login { display:block; font-size:10px; letter-spacing:.22em; padding:8px 0 7px; opacity:.88; }
-          .nn-hero-copy { left:74px; right:auto; top:188px; bottom:auto; width:355px; max-width:none; padding:0; text-align:left; background:radial-gradient(ellipse at 20% 38%,rgba(31,22,15,.25),rgba(31,22,15,0) 70%); }
+          .nn-hero-copy { left:70px; right:auto; top:188px; bottom:auto; width:355px; max-width:none; padding:0; text-align:left; background:radial-gradient(ellipse at 20% 38%,rgba(31,22,15,.25),rgba(31,22,15,0) 70%); }
           .nn-kicker { font-size:10px; margin-bottom:17px; white-space:nowrap; opacity:.75; }
           .nn-title { font-size:clamp(43px,4vw,56px); line-height:.96; max-width:355px; margin:0 0 21px; letter-spacing:-.035em; }
           .nn-title em { color:inherit; }
@@ -108,7 +108,7 @@ export function HomepageApproval() {
         @media (prefers-reduced-motion:reduce) { .nn-hero img,.nn-topbar,.nn-hero-copy,.nn-toast,.nn-modal,.nn-modal-backdrop { animation:none; } .nn-scroll svg { animation:none; } }
       `}</style>
       <section className="nn-hero" aria-label="North + Neighbor introduction">
-        <img src="/__mockup/images/north-neighbor-homepage-hero.png" alt="Warm living room with fireplace, built-in shelves, and deep seating" />
+        <img src="/__mockup/images/north-neighbor-homepage-hero-final-refined.png" alt="Warm living room with fireplace, built-in shelves, and deep seating" />
         <header className="nn-topbar">
           <a className="nn-mark" href="#top" aria-label="North and Neighbor home"><strong>N + N</strong><span>NORTH + NEIGHBOR</span></a>
           <button className="nn-login" onClick={() => setLoginOpen(true)}>LOG IN</button>

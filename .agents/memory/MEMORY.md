@@ -18,3 +18,4 @@
 - [Primary room-image display](room-image-display.md) — source and redesign previews must show every edge at intrinsic ratio; only explicit thumbnail cards may crop.
 - [Room layout planning](room-layout-planning.md) — vision proposes geometry, deterministic checks own fit; fail closed before rendering and never precision-place unsized variants.
 - [Guest redesign persistence](guest-redesign-persistence.md) — persist only compact job capabilities; completed image URLs are refreshed by polling and must not be written to browser storage.
+- [Localized hero-image edits](localized-hero-image-edits.md) — AI edits may change aspect ratio despite crop-lock prompts; composite only the approved edited region back into the original master.
