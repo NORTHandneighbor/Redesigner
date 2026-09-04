@@ -1,0 +1,103 @@
+￼
+
+Use the attached image as the primary visual direction and hero backdrop for the North + Neighbor app.
+
+This image should define the brand atmosphere:
+
+- warm
+
+- moody
+
+- earthy
+
+- elevated
+
+- modern rustic
+
+- organic
+
+- deeply cozy
+
+- functional and livable
+
+The feeling should be:
+
+“A home you want to come back to, curl up in, and stay.”
+
+Important visual details to preserve:
+
+- dark natural wood ceiling beams
+
+- warm plaster/stone fireplace
+
+- Frame TV above the fireplace
+
+- symmetrical built-ins that are clearly visible
+
+- soft integrated shelf lighting
+
+- plush, sink-in seating
+
+- oversized textured blankets
+
+- layered pillows
+
+- warm neutral palette
+
+- earthy browns, taupes, creams, charcoal and natural wood
+
+- soft evening/dusk lighting
+
+- understated decor
+
+- cozy but sophisticated
+
+- polished without feeling staged or untouchable
+
+Avoid:
+
+- oversized trees or greenery blocking architectural details
+
+- cold white or gray interiors
+
+- sterile minimalism
+
+- glossy modern finishes
+
+- generic luxury styling
+
+- overly bright lighting
+
+- clutter
+
+- furniture that feels decorative rather than comfortable
+
+- anything that feels trendy, artificial, or showroom-like
+
+For the app homepage:
+
+- use this image as the hero/background inspiration
+
+- keep the image visible and emotionally impactful
+
+- add a subtle dark overlay only if needed for text readability
+
+- do not heavily blur or crop the fireplace, built-ins, beams, or seating
+
+- keep the composition warm and cinematic
+
+- make sure the North + Neighbor logo and primary CTA remain easy to read
+
+Primary CTA:
+
+DESIGN MY SPACE
+
+Secondary CTA:
+
+LOG IN
+
+The overall interface should feel quiet, premium, warm, and editorial while still being extremely easy to use.
+
+This image is a brand reference, not just decoration. Use it to guide typography, spacing, colors, button styling, shadows, borders, and the overall visual tone of the app.
+
+Before making the change live, show me a preview of the homepage using this image so I can approve the crop, overlay, logo placement, and button placement.
