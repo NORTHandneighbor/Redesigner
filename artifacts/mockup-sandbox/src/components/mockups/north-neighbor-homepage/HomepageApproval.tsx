@@ -76,15 +76,15 @@ export function HomepageApproval() {
           .nn-shell { max-width:none; margin:0; box-shadow:none; }
           .nn-hero { height:800px; min-height:800px; max-height:none; }
           .nn-hero img { object-position:center center; }
-          .nn-hero:after { background:linear-gradient(90deg,rgba(19,15,11,.67) 0%,rgba(19,15,11,.27) 39%,rgba(19,15,11,.04) 73%),linear-gradient(180deg,rgba(19,15,11,.47) 0%,rgba(19,15,11,.02) 26%,rgba(19,15,11,.38) 100%); }
-          .nn-topbar { padding:36px 64px; }
-          .nn-mark { font-size:18px; letter-spacing:.05em; }
-          .nn-mark span { font-size:10px; margin-top:7px; }
-          .nn-login { font-size:11px; letter-spacing:.19em; }
-          .nn-hero-copy { left:64px; right:auto; bottom:77px; max-width:470px; }
-          .nn-kicker { font-size:11px; margin-bottom:22px; }
-          .nn-title { font-size:clamp(78px,8.4vw,112px); line-height:.84; max-width:500px; margin-bottom:28px; }
-          .nn-subtitle { font-size:15px; max-width:330px; margin-bottom:31px; }
+          .nn-hero:after { background:linear-gradient(180deg,rgba(19,15,11,.42) 0%,rgba(19,15,11,.02) 25%,rgba(19,15,11,.16) 65%,rgba(19,15,11,.36) 100%); }
+          .nn-topbar { padding:34px 54px; }
+          .nn-mark { font-size:21px; letter-spacing:.06em; text-shadow:0 1px 12px rgba(19,15,11,.35); }
+          .nn-mark span { font-size:10px; margin-top:7px; letter-spacing:.22em; }
+          .nn-login { font-size:11px; letter-spacing:.19em; text-shadow:0 1px 10px rgba(19,15,11,.35); }
+          .nn-hero-copy { left:50%; right:auto; top:47px; bottom:auto; width:326px; max-width:none; margin-left:-163px; padding:18px 17px 19px; text-align:center; background:radial-gradient(ellipse at center,rgba(39,27,18,.34),rgba(39,27,18,0) 74%); }
+          .nn-kicker { font-size:10px; margin-bottom:14px; white-space:nowrap; }
+          .nn-title { font-size:clamp(54px,5vw,66px); line-height:.86; max-width:326px; margin:0 auto 17px; }
+          .nn-subtitle { font-size:13px; max-width:260px; margin:0 auto 20px; }
           .nn-primary { min-height:54px; padding:0 21px 0 24px; }
           .nn-scroll { right:64px; bottom:74px; }
           .nn-intro { padding-left:64px; padding-right:64px; }
