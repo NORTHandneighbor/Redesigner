@@ -72,6 +72,24 @@ export function HomepageApproval() {
         @keyframes nn-rise { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:translateY(0); } }
         @keyframes nn-fade { from { opacity:0; } to { opacity:1; } } @keyframes nn-bob { 50% { transform:translateY(4px); } }
         @media (min-width:700px) { .nn-shell { max-width:480px; margin:0 auto; box-shadow:0 0 50px rgba(39,35,30,.16); } .nn-hero { height:850px; } }
+        @media (min-width:768px) {
+          .nn-shell { max-width:none; margin:0; box-shadow:none; }
+          .nn-hero { height:800px; min-height:800px; max-height:none; }
+          .nn-hero img { object-position:center center; }
+          .nn-hero:after { background:linear-gradient(90deg,rgba(19,15,11,.67) 0%,rgba(19,15,11,.27) 39%,rgba(19,15,11,.04) 73%),linear-gradient(180deg,rgba(19,15,11,.47) 0%,rgba(19,15,11,.02) 26%,rgba(19,15,11,.38) 100%); }
+          .nn-topbar { padding:36px 64px; }
+          .nn-mark { font-size:18px; letter-spacing:.05em; }
+          .nn-mark span { font-size:10px; margin-top:7px; }
+          .nn-login { font-size:11px; letter-spacing:.19em; }
+          .nn-hero-copy { left:64px; right:auto; bottom:77px; max-width:470px; }
+          .nn-kicker { font-size:11px; margin-bottom:22px; }
+          .nn-title { font-size:clamp(78px,8.4vw,112px); line-height:.84; max-width:500px; margin-bottom:28px; }
+          .nn-subtitle { font-size:15px; max-width:330px; margin-bottom:31px; }
+          .nn-primary { min-height:54px; padding:0 21px 0 24px; }
+          .nn-scroll { right:64px; bottom:74px; }
+          .nn-intro { padding-left:64px; padding-right:64px; }
+          .nn-quote,.nn-end { padding-left:64px; padding-right:64px; }
+        }
         @media (prefers-reduced-motion:reduce) { .nn-hero img,.nn-topbar,.nn-hero-copy,.nn-toast,.nn-modal,.nn-modal-backdrop { animation:none; } .nn-scroll svg { animation:none; } }
       `}</style>
       <section className="nn-hero" aria-label="North + Neighbor introduction">
