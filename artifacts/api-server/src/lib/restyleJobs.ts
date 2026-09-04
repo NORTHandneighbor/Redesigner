@@ -9,6 +9,8 @@ import {
 } from "@workspace/db";
 import {
   callInteriorDesign,
+  buildRestylePrompt,
+  buildFurnishingCandidateSnapshot,
   selectShoppableCatalogItems,
   type CatalogPromptItem,
   type PipelineLogger,
@@ -19,7 +21,8 @@ import { recordGeneratedImageProducts } from "./generatedImageProducts.js";
 import { applyRedesignWatermark } from "./redesignWatermark.js";
 import { ImageQualityError, validateGeneratedImage } from "./imageQuality.js";
 import {
-  analyzeRoomLayout,
+  CatalogExhaustedError,
+  planCatalogSnapshotWithRecovery,
   RoomLayoutPlanningError,
   validateRoomLayoutPlan,
   type RoomLayoutPlan,
@@ -90,29 +93,39 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
     const storedPlan = job.layoutPlan && typeof job.layoutPlan === "object" && !Array.isArray(job.layoutPlan)
       ? job.layoutPlan as Record<string, unknown>
       : null;
-    const layoutPlan = storedPlan?.version === 2
-      ? validateRoomLayoutPlan(job.layoutPlan, products, job.roomDimensions ?? undefined)
-      : await analyzeRoomLayout(
-          sourceUrl,
-          job.roomType,
+    const candidateSnapshot = job.candidateSnapshot && typeof job.candidateSnapshot === "object"
+      ? job.candidateSnapshot as Parameters<typeof planCatalogSnapshotWithRecovery>[2]
+      : buildFurnishingCandidateSnapshot(job.roomType, products, job.roomDimensions ?? undefined);
+    const recovered = storedPlan?.version === 2
+      ? {
+          layoutPlan: validateRoomLayoutPlan(job.layoutPlan, products, job.roomDimensions ?? undefined),
           products,
-          job.roomDimensions ?? undefined,
-          log,
+          attempts: Array.isArray(job.attemptLog) ? job.attemptLog : [],
+        }
+      : await planCatalogSnapshotWithRecovery(
+          sourceUrl, job.roomType, candidateSnapshot, job.roomDimensions ?? undefined, log,
+          async (attemptLog) => {
+            await db.update(restyleJobsTable).set({ attemptLog, updatedAt: new Date() }).where(eq(restyleJobsTable.id, jobId));
+          },
         );
-    const placedIds = new Set(layoutPlan.placements.map((placement) => placement.productId));
-    products = products.filter((product) => product.id && placedIds.has(product.id));
+    const layoutPlan = recovered.layoutPlan;
+    products = recovered.products;
+    const prompt = buildRestylePrompt(job.styleId ?? undefined, job.roomType, job.roomDimensions ?? undefined, products);
     await db
       .update(restyleJobsTable)
       .set({
         layoutPlan,
         products,
+        candidateSnapshot,
+        attemptLog: recovered.attempts,
+        prompt,
         progress: "Layout validated",
         updatedAt: new Date(),
       })
       .where(eq(restyleJobsTable.id, jobId));
     log.info({ jobId, productCount: products.length }, "Starting durable room redesign");
 
-    const { buffer: generatedBuffer, graded } = await callInteriorDesign(sourceUrl, job.prompt, log, {
+    const { buffer: generatedBuffer, graded } = await callInteriorDesign(sourceUrl, prompt, log, {
       products,
       styleId: job.styleId ?? undefined,
       roomType: job.roomType,
@@ -185,7 +198,10 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
           progress: "Couldn’t complete redesign",
           errorMessage,
           ...(err instanceof RoomLayoutPlanningError
-            ? { layoutPlan: { planningError: err.planningError } }
+            ? {
+                layoutPlan: { planningError: err.planningError },
+                ...(err instanceof CatalogExhaustedError ? { attemptLog: err.attempts } : {}),
+              }
             : {}),
           updatedAt: new Date(),
         })

@@ -7,13 +7,19 @@ Vision-estimated coordinates are planning guidance, not verified physical measur
 
 **Why:** A single room photograph cannot establish verified real-world measurements, and presenting inferred geometry as verified fit would be misleading. The real playroom catalog also includes variable-size configurations that cannot safely drive true-scale placement.
 
-**How to apply:** Every durable Atelier generation must persist a validated plan before image generation, pass it to every insertion and retry, and reduce the product count when validation rejects an item. Keep the separate measured Fit Check flow as the only source of verified fit claims.
+**How to apply:** Every durable Atelier generation must persist a validated plan before image generation and pass it to every insertion. When a catalog candidate fails, automatically try smaller same-role snapshot alternatives; never ask users to remove auto-selected products. Keep measured Fit Check as the only source of verified fit claims.
 
 User-entered room width, length, and ceiling height are authoritative solver constraints. Vision may still estimate normalized opening and usable-wall locations inside those known dimensions; optional opening widths refine those estimates without requiring exhaustive wall measurements.
 
 **Why:** Source photos often cannot establish reliable scale, but asking users to measure every wall or object would make redesign setup impractical.
 
-**How to apply:** Preserve the uploaded photo and room selection when measurements are missing. Retry deterministic product reduction and compatible smaller snapshot products before asking only for the missing room dimensions.
+**How to apply:** Preserve the uploaded photo and room selection when measurements are missing. Use supplied measurements to rank candidates, then exhaust compatible smaller same-role snapshot alternatives before reporting that no safe catalog combination exists.
+
+Catalog recovery snapshots are immutable per accepted job and retain role-specific candidate ordering plus an append-only attempt log.
+
+**Why:** Live catalog edits must not change an in-flight paid redesign, and failed sizing/placement decisions need enough evidence to debug catalog data and planner behavior.
+
+**How to apply:** Persist all request-time alternatives separately from final placed products. Log exact attempted IDs/names, furnishing roles, replacements, and rejection reasons; send only the validated final products to rendering and Shop the Look.
 
 Replicate Llama Scout may repeatedly return its canned “My name is Meta AI” response instead of JSON for one-image planning requests, even when the envelope works for two-image grading. Keep bounded, serialized retries and use the managed structured-vision fallback; fail closed if neither provider returns a valid plan.
 

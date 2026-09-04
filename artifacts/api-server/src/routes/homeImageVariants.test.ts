@@ -18,6 +18,7 @@ const mockMatchCatalogItems = vi.hoisted(() => vi.fn());
 const mockApplyRedesignWatermark = vi.hoisted(() => vi.fn(async (buffer: Buffer) => buffer));
 const mockCallInteriorDesign = vi.hoisted(() => vi.fn());
 const mockAnalyzeRoomLayout = vi.hoisted(() => vi.fn());
+const mockPlanCatalogSnapshotWithRecovery = vi.hoisted(() => vi.fn());
 const mockRecordGeneratedImageProducts = vi.hoisted(() => vi.fn());
 const mockCatalogUnavailableError = vi.hoisted(() => {
   class CatalogUnavailableError extends Error {
@@ -46,7 +47,11 @@ vi.mock("../lib/roomLayoutPlan.js", () => {
       this.userMessage = userMessage;
     }
   }
-  return { analyzeRoomLayout: mockAnalyzeRoomLayout, RoomLayoutPlanningError };
+  return {
+    analyzeRoomLayout: mockAnalyzeRoomLayout,
+    planCatalogSnapshotWithRecovery: mockPlanCatalogSnapshotWithRecovery,
+    RoomLayoutPlanningError,
+  };
 });
 
 vi.mock("../lib/generatedImageProducts.js", () => ({
@@ -230,9 +235,15 @@ describe("POST /home-images/:id/restyle", () => {
     mockDbSelect.mockReset();
     mockDbInsert.mockReset();
     mockAnalyzeRoomLayout.mockReset();
+    mockPlanCatalogSnapshotWithRecovery.mockReset();
     mockCallInteriorDesign.mockReset();
     mockRecordGeneratedImageProducts.mockReset();
     mockAnalyzeRoomLayout.mockResolvedValue(VALIDATED_LAYOUT);
+    mockPlanCatalogSnapshotWithRecovery.mockImplementation(async (_url, _roomType, snapshot) => ({
+      layoutPlan: VALIDATED_LAYOUT,
+      products: snapshot.requirements.flatMap((requirement: { alternatives: unknown[] }) => requirement.alternatives).slice(0, 1),
+      attempts: [],
+    }));
     mockCallInteriorDesign.mockResolvedValue({ buffer: Buffer.from("fake-jpeg"), graded: true });
     mockRecordGeneratedImageProducts.mockResolvedValue(undefined);
     // Default: catalog has one item (success path).
@@ -331,7 +342,11 @@ describe("POST /home-images/:id/restyle", () => {
       placements: [{ productId: placed.id }],
       omittedProducts: [{ productId: omitted.id, productName: omitted.name, reason: "No valid wall segment" }],
     };
-    mockAnalyzeRoomLayout.mockResolvedValue(plan);
+    mockPlanCatalogSnapshotWithRecovery.mockResolvedValue({
+      layoutPlan: plan,
+      products: [placed],
+      attempts: [],
+    });
     const recordSpy = vi.fn().mockReturnValue({ returning: vi.fn().mockResolvedValue([VARIANT_RECORD]) });
     mockDbInsert.mockReturnValue({ values: recordSpy });
 
@@ -341,9 +356,13 @@ describe("POST /home-images/:id/restyle", () => {
       .send({ imageKey: "concept1", styleId: "warm-minimal", roomType: "living-room" });
 
     expect(res.status).toBe(201);
-    expect(mockAnalyzeRoomLayout).toHaveBeenCalledWith(
+    expect(mockPlanCatalogSnapshotWithRecovery).toHaveBeenCalledWith(
       "https://storage.example.com/photo.jpg", "living-room",
-      expect.arrayContaining([expect.objectContaining({ id: placed.id })]), undefined, expect.anything(),
+      expect.objectContaining({
+        requirements: expect.arrayContaining([expect.objectContaining({
+          alternatives: expect.arrayContaining([expect.objectContaining({ id: placed.id })]),
+        })]),
+      }), undefined, expect.anything(),
     );
     expect(mockCallInteriorDesign).toHaveBeenCalledWith(
       "https://storage.example.com/photo.jpg", expect.any(String), expect.anything(),

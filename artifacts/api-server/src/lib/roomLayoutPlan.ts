@@ -1,4 +1,5 @@
 import type { PipelineLogger } from "./interiorRestyle.js";
+import type { CatalogPromptItem, FurnishingCandidateSnapshot } from "./interiorRestyle.js";
 
 const PLANNER_URL = "https://api.replicate.com/v1/models/meta/llama-4-scout-instruct/predictions";
 const PLANNER_ATTEMPTS = 2;
@@ -118,6 +119,14 @@ export interface RoomLayoutProblemProduct {
 export interface RoomLayoutPlanningFailure {
   cause: RoomLayoutPlanningCause;
   problemProducts: RoomLayoutProblemProduct[];
+}
+
+export interface CatalogRecoveryAttempt {
+  attemptNumber: number;
+  productIds: string[];
+  products: Array<{ id: string; name: string; requiredCategory?: string }>;
+  replacements: Array<{ requiredCategory: string; replacedProductId: string; replacementProductId: string }>;
+  rejectionReason?: string;
 }
 
 const RECT_PROPERTIES = {
@@ -254,13 +263,26 @@ export class RoomLayoutPlanningError extends Error {
     const lower = detail.toLowerCase();
     this.userMessage = userMessage ??
       (lower.includes("usable wall segment")
-        ? "We couldn't find a valid wall segment for the selected furniture. Please try a clearer room photo or provide room measurements."
+        ? "We couldn't find a valid wall segment for the automatically selected catalog furniture. Please try a clearer room photo or provide room measurements."
         : lower.includes("clearance") || lower.includes("activity-table") || lower.includes("table")
-          ? "The selected table or furniture does not have enough safe operating clearance in this room. Please provide measurements or choose fewer products."
+          ? "The automatically selected catalog furniture does not have enough safe operating clearance in this room. Please provide measurements."
           : lower.includes("no selected catalog product") || lower.includes("overlap")
-            ? "Too many selected products cannot fit safely in this room. Please provide measurements or choose fewer products."
+            ? "The automatically selected catalog furniture cannot fit safely in this room. Please provide measurements."
             : "The room layout could not be planned safely. Please verify the room dimensions or try a clearer room photo.");
     this.planningError = planningError ?? { cause: planningFailureCause(detail), problemProducts: [] };
+  }
+}
+
+export class CatalogExhaustedError extends RoomLayoutPlanningError {
+  readonly attempts: CatalogRecoveryAttempt[];
+  constructor(attempts: CatalogRecoveryAttempt[], planningError?: RoomLayoutPlanningFailure) {
+    super(
+      "No compatible furniture combination could be found for this room size.",
+      "No compatible furniture combination could be found for this room size.",
+      planningError,
+    );
+    this.name = "CatalogExhaustedError";
+    this.attempts = attempts;
   }
 }
 
@@ -893,6 +915,136 @@ async function analyzeRoomLayoutOnce(
     return plan;
   }
   throw lastError;
+}
+
+function footprint(item: LayoutProduct): number {
+  return finite(item.widthIn) && finite(item.depthIn) ? item.widthIn * item.depthIn : Number.POSITIVE_INFINITY;
+}
+
+function snapshotInitialProducts(snapshot: FurnishingCandidateSnapshot): CatalogPromptItem[] {
+  if (Array.isArray(snapshot.initialSelections)) {
+    return snapshot.initialSelections.flatMap((selection) => {
+      const requirement = snapshot.requirements.find((entry) => entry.requiredCategory === selection.requiredCategory);
+      const item = requirement?.alternatives.find((candidate) => candidate.id === selection.productId);
+      return item ? [{ ...item, requiredCategory: selection.requiredCategory }] : [];
+    });
+  }
+  // Snapshots written before initialSelections used only IDs. Keep them
+  // readable with the historical global lookup behavior.
+  const byId = new Map(snapshot.requirements.flatMap((requirement) => requirement.alternatives)
+    .filter((item) => item.id).map((item) => [item.id!, item]));
+  return snapshot.initialProductIds.flatMap((id) => {
+    const item = byId.get(id);
+    return item ? [item] : [];
+  });
+}
+
+/**
+ * Strictly retry an immutable catalog snapshot. A rejected product can only be
+ * replaced by the next smaller item satisfying its exact furnishing requirement;
+ * no category substitution, arbitrary coordinates, or weakened validation is
+ * permitted. `onAttempt` is deliberately data-only so durable jobs can persist
+ * diagnostics without exposing signed product image URLs in logs.
+ */
+export async function planCatalogSnapshotWithRecovery(
+  sourceUrl: string,
+  roomType: string,
+  snapshot: FurnishingCandidateSnapshot,
+  roomDimensions: PlannerDimensions | undefined,
+  log: PipelineLogger,
+  onAttempt?: (attempts: CatalogRecoveryAttempt[]) => Promise<void>,
+): Promise<{ layoutPlan: RoomLayoutPlan; products: CatalogPromptItem[]; attempts: CatalogRecoveryAttempt[] }> {
+  let selected = snapshotInitialProducts(snapshot);
+  const attemptedInvalid = new Set<string>();
+  const attempts: CatalogRecoveryAttempt[] = [];
+  let lastPlanningError: RoomLayoutPlanningError | undefined;
+  let replacements: CatalogRecoveryAttempt["replacements"] = [];
+
+  while (selected.length > 0) {
+    const attempt: CatalogRecoveryAttempt = {
+      attemptNumber: attempts.length + 1,
+      productIds: selected.flatMap((item) => item.id ? [item.id] : []),
+      products: selected.map((item) => ({ id: item.id ?? "", name: item.name, requiredCategory: item.requiredCategory })),
+      replacements,
+    };
+    try {
+      const layoutPlan = await analyzeRoomLayoutOnce(sourceUrl, roomType, selected, roomDimensions, log);
+      // A partial plan is not a successful combination: omitted products must
+      // be explicitly invalidated and replaced before generation.
+      if (layoutPlan.omittedProducts.length === 0 && layoutPlan.placements.length === selected.length) {
+        attempts.push(attempt);
+        await onAttempt?.(attempts);
+        log.info({
+          attemptNumber: attempt.attemptNumber,
+          products: attempt.products,
+          replacements: attempt.replacements,
+        }, "Catalog layout attempt validated");
+        return { layoutPlan, products: selected, attempts };
+      }
+      const reasons = layoutPlan.omittedProducts;
+      attempt.rejectionReason = reasons.map((item) => `${item.productName}: ${item.reason}`).join("; ").slice(0, 1200)
+        || "The planner did not validate every required product.";
+      lastPlanningError = new RoomLayoutPlanningError(attempt.rejectionReason,
+        "No compatible furniture combination could be found for this room size.",
+        planningFailureFromOmissions(reasons, selected));
+    } catch (error) {
+      if (error instanceof RoomLayoutPlanningError) {
+        // Missing authoritative measurements is not a catalog rejection. Do
+        // not burn through candidates or mislabel this as catalog exhaustion.
+        if (error.userMessage.startsWith("We need measurements")) throw error;
+        lastPlanningError = error;
+        attempt.rejectionReason = error.planningError.problemProducts.map((item) => `${item.name}: ${item.reason}`).join("; ")
+          || error.message.slice(0, 1200);
+      } else {
+        throw error;
+      }
+    }
+    attempts.push(attempt);
+    await onAttempt?.(attempts);
+    log.info({
+      attemptNumber: attempt.attemptNumber,
+      products: attempt.products,
+      replacements: attempt.replacements,
+      rejectionReason: attempt.rejectionReason,
+    }, "Catalog layout attempt rejected");
+
+    const problemIds = new Set(lastPlanningError.planningError.problemProducts.map((item) => item.id));
+    // Provider/malformed-geometry errors are not catalog evidence. Only a
+    // structured, exact failed product can be invalidated or substituted.
+    if (problemIds.size === 0) throw lastPlanningError;
+    const rejected = selected.filter((item) => item.id && problemIds.has(item.id));
+    const candidateReplacement = [...rejected]
+      .sort((a, b) => footprint(b) - footprint(a))
+      .map((current) => {
+        const requirement = snapshot.requirements.find((entry) => entry.requiredCategory === current.requiredCategory);
+        const replacement = requirement?.alternatives
+          .filter((candidate) => candidate.id && !attemptedInvalid.has(candidate.id) &&
+            candidate.id !== current.id && footprint(candidate) < footprint(current))
+          .sort((a, b) => footprint(b) - footprint(a))[0];
+        return { current, replacement };
+      })
+      .find((entry) => Boolean(entry.current.id && entry.current.requiredCategory && entry.replacement));
+    if (!candidateReplacement?.current.id || !candidateReplacement.current.requiredCategory || !candidateReplacement.replacement) break;
+    const current = candidateReplacement.current;
+    const replacement = candidateReplacement.replacement;
+    const currentId = current.id!;
+    const requiredCategory = current.requiredCategory!;
+    attemptedInvalid.add(currentId);
+    selected = selected.map((item) => item.id === current.id ? replacement : item);
+    replacements = [{
+      requiredCategory,
+      replacedProductId: currentId,
+      replacementProductId: replacement.id!,
+    }];
+    log.info({
+      attemptNumber: attempts.length + 1,
+      replacedProductId: current.id,
+      replacementProductId: replacement.id,
+      requiredCategory,
+      rejectionReason: attempt.rejectionReason,
+    }, "Replacing invalid catalog candidate with smaller same-category alternative");
+  }
+  throw new CatalogExhaustedError(attempts, lastPlanningError?.planningError);
 }
 
 function isNonessentialDecor(product: LayoutProduct): boolean {

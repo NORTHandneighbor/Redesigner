@@ -8,22 +8,22 @@ export type ClearanceFailure = {
 };
 
 const explanation: Record<ClearanceFailure['cause'], string> = {
-  'room-size': 'The room cannot safely accommodate the required product footprints.',
-  'too-many-items': 'The selected product set cannot all fit while preserving safe paths.',
-  'minimum-clearance': 'Required operating clearance or the main walking path could not be preserved.',
-  'wall-segment': 'A required product could not be placed on a safe usable wall segment.',
-  unknown: 'The layout could not be verified safely.',
+  'room-size': 'No compatible furniture combination could be found for this room size.',
+  'too-many-items': 'No compatible furniture combination could be found for this room size.',
+  'minimum-clearance': 'No compatible furniture combination could be found for this room size.',
+  'wall-segment': 'No compatible furniture combination could be found for this room size.',
+  unknown: 'No compatible furniture combination could be found for this room size.',
 };
 
-export function TransformationPausedModal({ visible, failure, saving, onMeasurements, onRemove, onReduce, onCancel }: {
+export function TransformationPausedModal({ visible, failure, saving, onMeasurements, onCancel }: {
   visible: boolean; failure: ClearanceFailure | null; saving: boolean;
-  onMeasurements: () => void; onRemove: () => void; onReduce: () => void; onCancel: () => void;
+  onMeasurements: () => void; onCancel: () => void;
 }) {
   const colors = useColors();
   if (!failure) return null;
   return <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
     <View style={styles.overlay}><View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius }]}>
-      <Text style={[styles.title, { color: colors.foreground }]}>Transformation Paused</Text>
+      <Text style={[styles.title, { color: colors.foreground }]}>Catalog Furniture Unavailable</Text>
       <Text style={[styles.description, { color: colors.mutedForeground }]}>{explanation[failure.cause]}</Text>
       {failure.problemProducts.map(product => <View key={product.id} style={styles.product}>
         <Text style={[styles.productName, { color: colors.foreground }]}>{product.name}</Text>
@@ -31,8 +31,6 @@ export function TransformationPausedModal({ visible, failure, saving, onMeasurem
         {product.minimumFootprint && <Text style={[styles.footprint, { color: colors.mutedForeground }]}>Minimum footprint: {product.minimumFootprint.widthIn}″ W × {product.minimumFootprint.depthIn}″ D</Text>}
       </View>)}
       <Action text="Edit Room Measurements" primary colors={colors} saving={saving} onPress={onMeasurements} />
-      <Action text="Remove Problem Items" colors={colors} saving={saving} onPress={onRemove} />
-      <Action text="Try With Fewer Products" colors={colors} saving={saving} onPress={onReduce} />
       <Pressable disabled={saving} onPress={onCancel} style={styles.cancel}><Text style={[styles.cancelText, { color: colors.mutedForeground }]}>Cancel</Text></Pressable>
     </View></View>
   </Modal>;

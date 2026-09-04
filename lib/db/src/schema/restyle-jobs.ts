@@ -20,6 +20,10 @@ export const restyleJobsTable = pgTable("restyle_jobs", {
   sourceStorageKey: text("source_storage_key").notNull(),
   prompt: text("prompt").notNull(),
   products: jsonb("products").notNull().default([]),
+  /** Immutable full job-time alternatives; products holds only final placements. */
+  candidateSnapshot: jsonb("candidate_snapshot"),
+  /** Structured, durable catalog/placement recovery diagnostics. */
+  attemptLog: jsonb("attempt_log").notNull().default([]),
   styleId: text("style_id"),
   roomType: text("room_type").notNull(),
   roomDimensions: jsonb("room_dimensions"),

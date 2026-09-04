@@ -6,7 +6,7 @@ import { ObjectStorageService } from "../lib/objectStorage.js";
 import { CreateHomeImageVariantBody, RenameHomeImageVariantBody, SetHomeImageVariantOrderBody } from "@workspace/api-zod";
 import {
   callInteriorDesign,
-  planRoomFurnishings,
+  buildFurnishingCandidateSnapshot,
   selectShoppableCatalogItems,
   buildRestylePrompt,
   parseRoomDimensions,
@@ -24,7 +24,7 @@ import { recordGeneratedImageProducts } from "../lib/generatedImageProducts.js";
 import { applyRedesignWatermark } from "../lib/redesignWatermark.js";
 import { requireAdmin } from "../lib/adminAccess.js";
 import { REVIEW_STATUSES, type ReviewStatus } from "@workspace/db";
-import { analyzeRoomLayout, RoomLayoutPlanningError } from "../lib/roomLayoutPlan.js";
+import { analyzeRoomLayout, planCatalogSnapshotWithRecovery, RoomLayoutPlanningError } from "../lib/roomLayoutPlan.js";
 
 /**
  * Attach a shop-the-look token to a variant record when its storage key is a
@@ -67,9 +67,7 @@ async function buildMobileRestylePrompt(
   roomType?: string,
   dimensions?: RoomDimensions,
   moodId?: string,
-  excludedProductIds?: string[],
-  reduceProductSet?: boolean,
-): Promise<{ prompt: string; resolvedStyleId?: string; matchedItems: CatalogPromptItem[] }> {
+): Promise<{ prompt: string; resolvedStyleId?: string; matchedItems: CatalogPromptItem[]; candidateSnapshot: ReturnType<typeof buildFurnishingCandidateSnapshot> }> {
   const resolvedStyleId = styleId !== undefined
     ? (STYLE_ADDITIONS[styleId] ? styleId : undefined)
     : styleIdFromLabel(styleLabel);
@@ -82,23 +80,15 @@ async function buildMobileRestylePrompt(
   if (catalogCandidates.length === 0) {
     throw new EmptyCatalogError();
   }
-  const excluded = new Set(excludedProductIds ?? []);
-  let matchedItems = planRoomFurnishings(
-    roomType ?? "room",
-    catalogCandidates.filter((item) => !item.id || !excluded.has(item.id)),
-    dimensions,
-  ).items;
-  if (excluded.size > 0 || reduceProductSet) {
-    matchedItems = matchedItems.filter((item) => !item.isPlaceholder);
-  }
-  if (reduceProductSet) {
-    const { reduceProductsForSafeLayout } = await import("../lib/roomLayoutPlan.js");
-    matchedItems = reduceProductsForSafeLayout(matchedItems);
-  }
+  const candidateSnapshot = buildFurnishingCandidateSnapshot(roomType ?? "room", catalogCandidates, dimensions);
+  const matchedItems = candidateSnapshot.initialProductIds.flatMap((id) =>
+    candidateSnapshot.requirements.flatMap((requirement) => requirement.alternatives).find((item) => item.id === id) ?? [],
+  );
   return {
     prompt: buildRestylePrompt(resolvedStyleId, roomType ?? "room", dimensions, matchedItems, moodId),
     resolvedStyleId,
     matchedItems,
+    candidateSnapshot,
   };
 }
 
@@ -158,7 +148,7 @@ router.post(
     const userId = req.user!.sub;
     const parentId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 
-    const { imageKey, styleLabel, styleId, roomType, label, dimensions, moodId, excludedProductIds, reduceProductSet } = req.body as {
+    const { imageKey, styleLabel, styleId, roomType, label, dimensions, moodId } = req.body as {
       imageKey?: string;
       styleLabel?: string;
       styleId?: string;
@@ -166,21 +156,10 @@ router.post(
       label?: string;
       dimensions?: unknown;
       moodId?: unknown;
-      excludedProductIds?: unknown;
-      reduceProductSet?: unknown;
     };
 
     if (!imageKey) {
       res.status(400).json({ error: "imageKey is required" });
-      return;
-    }
-    if (excludedProductIds !== undefined && (!Array.isArray(excludedProductIds) ||
-      excludedProductIds.some((id) => typeof id !== "string" || !id.trim()))) {
-      res.status(400).json({ error: "excludedProductIds must be an array of catalog IDs" });
-      return;
-    }
-    if (reduceProductSet !== undefined && typeof reduceProductSet !== "boolean") {
-      res.status(400).json({ error: "reduceProductSet must be a boolean" });
       return;
     }
 
@@ -219,10 +198,10 @@ router.post(
       let prompt;
       let resolvedStyleId: string | undefined;
       let matchedItems: CatalogPromptItem[];
+      let candidateSnapshot: ReturnType<typeof buildFurnishingCandidateSnapshot>;
       try {
-        ({ prompt, resolvedStyleId, matchedItems } = await buildMobileRestylePrompt(
+        ({ prompt, resolvedStyleId, matchedItems, candidateSnapshot } = await buildMobileRestylePrompt(
           imageKey, styleLabel, styleId, roomType, parsedDims.dims, parsedMood.moodId,
-          excludedProductIds as string[] | undefined, reduceProductSet,
         ));
       } catch (err) {
         if (err instanceof UnknownStyleError) {
@@ -239,15 +218,14 @@ router.post(
         }
         throw err;
       }
-      const layoutPlan = await analyzeRoomLayout(
-        sourceUrl,
-        roomType ?? "room",
-        matchedItems,
-        parsedDims.dims,
-        req.log,
-      );
-      const placedIds = new Set(layoutPlan.placements.map((placement) => placement.productId));
-      matchedItems = matchedItems.filter((item) => item.id && placedIds.has(item.id));
+      // The compatibility branch supports deployments/tests that still expose
+      // the prior planner module. Production exports the recovery planner.
+      const recovered = await (typeof planCatalogSnapshotWithRecovery === "function"
+        ? await planCatalogSnapshotWithRecovery(sourceUrl, roomType ?? "room", candidateSnapshot!, parsedDims.dims, req.log)
+        : analyzeRoomLayout(sourceUrl, roomType ?? "room", matchedItems, parsedDims.dims, req.log)
+          .then((layoutPlan) => ({ layoutPlan, products: matchedItems })));
+      const layoutPlan = recovered.layoutPlan;
+      matchedItems = recovered.products;
       // Rebuild after deterministic planning so the image model sees only the
       // successfully validated immutable catalog subset.
       prompt = buildRestylePrompt(

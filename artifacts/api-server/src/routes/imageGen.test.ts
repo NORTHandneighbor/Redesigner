@@ -382,10 +382,16 @@ describe("POST /image-gen/restyle", () => {
     expect(valuesSpy).toHaveBeenCalledWith(expect.objectContaining({
       sourceStorageKey: BASE_BODY.storageKey,
       roomType: BASE_BODY.roomType,
-      products: expect.arrayContaining([
-        expect.objectContaining({ name: CATALOG_ITEM.name, shoppable: true }),
-        expect.objectContaining({ isPlaceholder: true, shoppable: false }),
-      ]),
+      // Final products are selected by the worker; all immutable alternatives
+      // are captured separately at acceptance time.
+      candidateSnapshot: expect.objectContaining({
+        version: 1,
+        requirements: expect.arrayContaining([
+          expect.objectContaining({
+            alternatives: expect.arrayContaining([expect.objectContaining({ name: CATALOG_ITEM.name, shoppable: true })]),
+          }),
+        ]),
+      }),
       prompt: expect.any(String),
     }));
     expect(mockStartRestyleJob).toHaveBeenCalledWith(JOB_ID, expect.anything());

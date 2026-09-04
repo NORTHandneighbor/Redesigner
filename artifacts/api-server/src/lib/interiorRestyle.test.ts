@@ -21,6 +21,7 @@ import {
   callInteriorDesign,
   describeCatalogItems,
   planRoomFurnishings,
+  buildFurnishingCandidateSnapshot,
   isGradeFailing,
   isGradePassing,
   normaliseGrade,
@@ -33,6 +34,46 @@ import {
   type StructuralGradeResult,
   type PipelineLogger,
 } from "./interiorRestyle.js";
+
+describe("immutable furnishing candidate snapshots", () => {
+  it("retains viable same-requirement alternatives in measured-room rank order", () => {
+    const candidates: CatalogPromptItem[] = [
+      { id: "large-sofa", name: "Large Sofa", category: "sofa", widthIn: 90, depthIn: 40, heightIn: 34 },
+      { id: "small-sofa", name: "Small Sofa", category: "sofa", widthIn: 70, depthIn: 35, heightIn: 32 },
+    ];
+    const snapshot = buildFurnishingCandidateSnapshot("living-room", candidates, { widthFt: 10, lengthFt: 12 });
+    const seating = snapshot.requirements.find((requirement) => requirement.requiredCategory === "seating");
+    expect(snapshot.version).toBe(1);
+    expect(snapshot.initialProductIds).toContain("small-sofa");
+    expect(seating?.alternatives.map((item) => item.id)).toEqual(["small-sofa", "large-sofa"]);
+    // The snapshot owns copies, not a live reference to the request catalog.
+    candidates[1].name = "Changed after acceptance";
+    expect(seating?.alternatives[0].name).toBe("Small Sofa");
+  });
+
+  it("ranks verified, room-fitting dimensions ahead of oversized and unsized catalog rank", () => {
+    const snapshot = buildFurnishingCandidateSnapshot("living-room", [
+      { id: "oversized", name: "Oversized Sofa", category: "sofa", widthIn: 160, depthIn: 80, heightIn: 36 },
+      { id: "unsized", name: "Unsized Sofa", category: "sofa" },
+      { id: "fitting", name: "Fitting Sofa", category: "sofa", widthIn: 72, depthIn: 34, heightIn: 32 },
+    ], { widthFt: 10, lengthFt: 12, ceilingHeightFt: 8 });
+    const seating = snapshot.requirements.find((requirement) => requirement.requiredCategory === "seating");
+    expect(seating?.alternatives.map((item) => item.id)).toEqual(["fitting", "oversized", "unsized"]);
+    expect(snapshot.initialProductIds).toContain("fitting");
+  });
+
+  it("records role-aware selections when one product matches multiple furnishing roles", () => {
+    const snapshot = buildFurnishingCandidateSnapshot("living-room", [
+      { id: "shared", name: "Console Table", category: "console table", widthIn: 40, depthIn: 14, heightIn: 30 },
+      { id: "sofa", name: "Sofa", category: "sofa", widthIn: 72, depthIn: 34, heightIn: 32 },
+    ], { widthFt: 12, lengthFt: 14 });
+    expect(snapshot.initialSelections).toEqual(expect.arrayContaining([
+      { requiredCategory: "seating", productId: "sofa" },
+      { requiredCategory: "coffee-table", productId: "shared" },
+    ]));
+    expect(new Set(snapshot.initialProductIds).size).toBe(snapshot.initialProductIds.length);
+  });
+});
 
 const mockEditWithGptImage = vi.hoisted(() => vi.fn());
 vi.mock("./openaiImage.js", () => {

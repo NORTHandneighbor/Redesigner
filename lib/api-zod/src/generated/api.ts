@@ -225,10 +225,6 @@ export const GetStorageObjectResponse = zod.unknown()
  * Queues a durable room redesign using the current Room_Rules.md guidance and catalog-only furnishings. Persist the returned job capability and poll restyle status; do not retry this request after a connection interruption.
  * @summary Redesign a room photo using the North + Neighbor rules
  */
-export const restyleRoomBodyExcludedProductIdsMax = 30;
-
-
-
 export const RestyleRoomBody = zod.object({
   "storageKey": zod.string().describe('Storage key of the uploaded room photo'),
   "styleId": zod.enum(['classic', 'coastal', 'modern', 'transitional', 'warm-minimal', 'organic']).optional().describe('Legacy interior design style. New redesigns omit this so Room_Rules.md directs the design automatically.'),
@@ -244,9 +240,7 @@ export const RestyleRoomBody = zod.object({
   "sourceToken": zod.string().describe('Expiry-enforced generation token (generateToken) issued by the upload endpoint for this exact storageKey; required to authorize paid restyling'),
   "moodId": zod.enum(['light-timeless', 'warm-collected', 'moody-cozy']).optional().describe('Optional lighting\/atmosphere mood. Affects brightness and contrast only, never the style. Defaults to warm-collected (historical behavior).'),
   "requestId": zod.string().uuid().describe('Client-generated idempotency key. Persist before the first request and reuse after any interrupted connection so the same durable job is returned.'),
-  "libraryToken": zod.string().uuid().optional().describe('Browser-library capability used to list this redesign later in Saved Designs.'),
-  "excludedProductIds": zod.array(zod.string()).max(restyleRoomBodyExcludedProductIdsMax).optional().describe('Exact catalog product IDs to omit before planning. Unknown IDs do not affect the catalog selection.'),
-  "reduceProductSet": zod.boolean().optional().describe('Apply the deterministic safe furnishing reduction before planning.')
+  "libraryToken": zod.string().uuid().optional().describe('Browser-library capability used to list this redesign later in Saved Designs.')
 })
 
 export const RestyleRoomResponse = zod.object({

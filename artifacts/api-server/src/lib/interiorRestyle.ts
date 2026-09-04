@@ -758,6 +758,20 @@ export interface RoomFurnishingPlan {
   openFloorGuidance: string;
 }
 
+/** Immutable, job-time catalog choices for each required furnishing role. */
+export interface FurnishingCandidateSnapshot {
+  version: 1;
+  requirements: Array<{
+    requiredCategory: string;
+    label: string;
+    alternatives: CatalogPromptItem[];
+  }>;
+  /** Role-aware selections prevent a shared catalog item being reconstructed under the wrong role. */
+  initialSelections?: Array<{ requiredCategory: string; productId: string }>;
+  /** Legacy reconstruction field retained for already persisted snapshots. */
+  initialProductIds: string[];
+}
+
 const FURNISHING_PLANS: Record<string, FurnishingRequirement[]> = {
   "living-room": [
     { id: "seating", label: "comfortable seating", matchTerms: ["sofa", "sectional", "chair", "bench", "loveseat", "seating"] },
@@ -920,6 +934,99 @@ export function planRoomFurnishings(
     ? "Keep a generous, unobstructed central floor area for active play; place storage against walls and preserve clear paths to doors and windows."
     : `Keep clear circulation for the ${room}'s primary use; do not overcrowd the room or block doors, windows, or built-ins.`;
   return { roomType, requirements, items, missingCategories, openFloorGuidance };
+}
+
+/**
+ * Capture every viable real catalog alternative at request time.  The worker
+ * must use this object rather than querying the live catalog, so catalog edits
+ * cannot change an accepted redesign job.
+ */
+export function buildFurnishingCandidateSnapshot(
+  roomType: string,
+  candidates: CatalogPromptItem[],
+  dimensions?: RoomDimensions,
+): FurnishingCandidateSnapshot {
+  const plan = planRoomFurnishings(roomType, candidates, dimensions);
+  const requirements = plan.requirements.map((requirement) => ({
+    requiredCategory: requirement.id,
+    label: requirement.label,
+    alternatives: rankRequirementCandidates(
+      candidates.filter((candidate) => !candidate.isPlaceholder && requirementMatches(candidate, requirement)),
+      dimensions,
+    ).map((candidate) => ({ ...candidate, requiredCategory: requirement.id, shoppable: true })),
+  }));
+  const usedIds = new Set<string>();
+  const initialProductIds: string[] = [];
+  const initialSelections: Array<{ requiredCategory: string; productId: string }> = [];
+  for (const requirement of requirements) {
+    const choice = requirement.alternatives.find((item) => item.id && !usedIds.has(item.id));
+    if (choice?.id) {
+      usedIds.add(choice.id);
+      initialProductIds.push(choice.id);
+      initialSelections.push({ requiredCategory: requirement.requiredCategory, productId: choice.id });
+    }
+  }
+  return {
+    version: 1,
+    requirements,
+    initialSelections,
+    initialProductIds,
+  };
+}
+
+const SNAPSHOT_MAIN_WALKWAY_IN = 30;
+
+function hasVerifiedDimensions(item: CatalogPromptItem): item is CatalogPromptItem & {
+  widthIn: number; depthIn: number; heightIn: number;
+} {
+  return [item.widthIn, item.depthIn, item.heightIn].every(
+    (value) => typeof value === "number" && Number.isFinite(value) && value > 0,
+  );
+}
+
+function snapshotNeedsWallAnchor(item: CatalogPromptItem): boolean {
+  return /\b(storage|cubby|bookcase|cabinet|shelf|shelving)\b/i
+    .test(`${item.requiredCategory ?? ""} ${item.category} ${item.name}`);
+}
+
+function snapshotFrontClearance(item: CatalogPromptItem): number {
+  const text = `${item.requiredCategory ?? ""} ${item.category} ${item.name}`.toLowerCase();
+  if (/(activity-table|desk|dining|table)/.test(text)) return 30;
+  if (/(storage|dresser|cabinet|closet)/.test(text)) return 24;
+  return 12;
+}
+
+/**
+ * A deterministic pre-rank only: strict visual wall/floor availability remains
+ * the layout planner's authority. This rank prevents an obviously oversized or
+ * unmeasured product from becoming the first request-time choice.
+ */
+function rankRequirementCandidates(candidates: CatalogPromptItem[], dimensions?: RoomDimensions): CatalogPromptItem[] {
+  const roomWidth = dimensions?.widthFt ? dimensions.widthFt * 12 : null;
+  const roomDepth = dimensions?.lengthFt ? dimensions.lengthFt * 12 : null;
+  const ceiling = dimensions?.ceilingHeightFt ? dimensions.ceilingHeightFt * 12 : null;
+  return candidates
+    .map((item, catalogRank) => {
+      if (!hasVerifiedDimensions(item)) return { item, catalogRank, verified: 1, fit: 1, scale: Number.POSITIVE_INFINITY };
+      const side = snapshotNeedsWallAnchor(item) ? 6 : 0;
+      const requiredWidth = item.widthIn + side * 2;
+      const requiredDepth = item.depthIn + snapshotFrontClearance(item) + SNAPSHOT_MAIN_WALKWAY_IN;
+      // Either orientation may be viable on an unknown floor plan; strict
+      // placement later decides available surfaces and actual orientation.
+      const floorFits = !roomWidth || !roomDepth ||
+        (requiredWidth <= roomWidth && requiredDepth <= roomDepth) ||
+        (requiredWidth <= roomDepth && requiredDepth <= roomWidth);
+      const heightFits = !ceiling || item.heightIn <= ceiling;
+      const fit = floorFits && heightFits ? 0 : 1;
+      const roomArea = roomWidth && roomDepth ? roomWidth * roomDepth : null;
+      const occupiedFraction = roomArea ? (requiredWidth * requiredDepth) / roomArea : 0.18;
+      // Around 18% of a room per primary furnishing is a useful scale prior;
+      // availability and all collision/clearance checks remain strict later.
+      const scale = Math.abs(occupiedFraction - 0.18);
+      return { item, catalogRank, verified: 0, fit, scale };
+    })
+    .sort((a, b) => a.verified - b.verified || a.fit - b.fit || a.scale - b.scale || a.catalogRank - b.catalogRank)
+    .map(({ item }) => item);
 }
 
 export function selectPlaceholderItems(items: CatalogPromptItem[]): CatalogPromptItem[] {
