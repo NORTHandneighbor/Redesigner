@@ -85,8 +85,8 @@ export function HomepageApproval() {
           .nn-mark { text-shadow:0 1px 12px rgba(19,15,11,.45); }
           .nn-mark strong { font-size:31px; letter-spacing:.16em; }
           .nn-mark span { font-size:11px; margin-top:10px; letter-spacing:.24em; }
-          .nn-login { display:none; }
-          .nn-hero-copy { left:74px; right:auto; top:188px; bottom:auto; width:355px; max-width:none; padding:0; text-align:left; background:radial-gradient(ellipse at 42% 35%,rgba(31,22,15,.30),rgba(31,22,15,0) 76%); }
+          .nn-login { display:block; font-size:10px; letter-spacing:.22em; padding:8px 0 7px; opacity:.88; }
+          .nn-hero-copy { left:74px; right:auto; top:188px; bottom:auto; width:355px; max-width:none; padding:0; text-align:left; background:radial-gradient(ellipse at 20% 38%,rgba(31,22,15,.25),rgba(31,22,15,0) 70%); }
           .nn-kicker { font-size:10px; margin-bottom:17px; white-space:nowrap; opacity:.75; }
           .nn-title { font-size:clamp(43px,4vw,56px); line-height:.96; max-width:355px; margin:0 0 21px; letter-spacing:-.035em; }
           .nn-title em { color:inherit; }
@@ -118,7 +118,6 @@ export function HomepageApproval() {
           <h1 className="nn-title">Design a home<br />that feels like you.</h1>
           <p className="nn-subtitle">Thoughtful design. Curated pieces. Spaces that feel warm, livable, and timeless.</p>
           <button className="nn-primary" onClick={startDesign}>DESIGN MY SPACE <ArrowUpRight size={15} strokeWidth={1.7} /></button>
-          <button className="nn-secondary" onClick={() => setLoginOpen(true)}>LOG IN</button>
         </div>
         <div className="nn-scroll" aria-hidden="true"><span>SCROLL TO SETTLE IN</span><ArrowDown size={13} /></div>
         <div className="nn-value-strip" aria-label="North and Neighbor values">
