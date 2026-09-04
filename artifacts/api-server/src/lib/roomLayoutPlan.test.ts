@@ -6,6 +6,7 @@ import {
   validateRoomLayoutPlan,
   preferSmallerSnapshotVariants,
   reduceProductsForSafeLayout,
+  RoomLayoutPlanningError,
   type LayoutProduct,
 } from "./roomLayoutPlan.js";
 
@@ -179,6 +180,25 @@ describe("validateRoomLayoutPlan", () => {
     raw.placements[0].frontClearanceIn = 18;
     expect(() => validateRoomLayoutPlan(raw, [carolina, unsizedStorage]))
       .toThrow(/does not preserve required operating or walking clearance/);
+  });
+
+  it("exposes exact products and clearance-inclusive footprints on fit failures", () => {
+    const raw = deliberatePlayroomPlan();
+    raw.placements = [raw.placements[1]];
+    raw.placements[0].frontClearanceIn = 18;
+    try {
+      validateRoomLayoutPlan(raw, [carolina]);
+      throw new Error("expected planning failure");
+    } catch (error) {
+      expect(error).toBeInstanceOf(RoomLayoutPlanningError);
+      const failure = (error as RoomLayoutPlanningError).planningError;
+      expect(failure.cause).toBe("minimum-clearance");
+      expect(failure.problemProducts).toEqual([expect.objectContaining({
+        id: "carolina",
+        name: "Carolina Craft Table",
+        minimumFootprint: { widthIn: 48, depthIn: 87 },
+      })]);
+    }
   });
 
   it("rejects descriptive-only output that omits required structured spatial arrays", () => {

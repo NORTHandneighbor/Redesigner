@@ -29,6 +29,7 @@ import { VariantCompareModal } from '@/components/VariantCompareModal';
 import { ShimmerBox } from '@/components/ShimmerBox';
 import { CropModal } from '@/components/CropModal';
 import { MeasurementPauseModal } from '@/components/MeasurementPauseModal';
+import { TransformationPausedModal, type ClearanceFailure } from '@/components/TransformationPausedModal';
 
 const CONCEPT_IMAGES = {
   concept1: require('../assets/images/design-concept.jpg'),
@@ -103,6 +104,8 @@ export default function DesignsScreen() {
   const [isRetryingGuest, setIsRetryingGuest] = useState(false);
   // Authenticated mode: restyle error + retry support
   const [authRestyleError, setAuthRestyleError] = useState<string | null>(null);
+  const [clearanceFailure, setClearanceFailure] = useState<ClearanceFailure | null>(null);
+  const [showMeasurementEditor, setShowMeasurementEditor] = useState(false);
   const [isRetryingAuth, setIsRetryingAuth] = useState(false);
   const [measurementPromptDismissed, setMeasurementPromptDismissed] = useState(false);
   const failedAuthDesignId = useRef<string | null>(null);
@@ -207,6 +210,8 @@ export default function DesignsScreen() {
             failedAuthDesignId.current = design.id;
             const serverMsg = (err as { data?: { error?: string }; message?: string })?.data?.error
               ?? (err as { message?: string })?.message;
+            const failure = (err as { data?: { planningError?: ClearanceFailure } }).data?.planningError;
+            if (failure && !needsMeasurements(serverMsg ?? null)) setClearanceFailure(failure);
             setAuthRestyleError(serverMsg ?? 'AI styling failed. Tap Retry to try again.');
           }
         }
@@ -230,6 +235,7 @@ export default function DesignsScreen() {
     design: Design,
     isCancelled: () => boolean = () => false,
     dimensionsOverride?: RoomDimensions,
+    recovery?: Pick<Parameters<typeof restyleRoom>[0], 'excludedProductIds' | 'reduceProductSet'>,
   ): Promise<boolean> => {
     const meta = guestGenMeta.current;
     if (!meta) return false;
@@ -238,13 +244,13 @@ export default function DesignsScreen() {
     const storageKey = `${GUEST_RESTYLE_JOB_STORAGE_PREFIX}${encodeURIComponent(`${meta.roomStorageKey}:${design.id}`)}`;
     try {
       const existing = await AsyncStorage.getItem(storageKey);
-      let job: PersistedGuestRestyleJob = existing
+      let job: PersistedGuestRestyleJob = recovery ? { requestId: createRequestId() } : existing
         ? JSON.parse(existing) as PersistedGuestRestyleJob
         : { requestId: createRequestId() };
 
       // Persist before the first POST. If mobile networking loses the 202, a
       // retry uses this same key and the API returns the already queued job.
-      if (!existing) await AsyncStorage.setItem(storageKey, JSON.stringify(job));
+      if (!existing || recovery) await AsyncStorage.setItem(storageKey, JSON.stringify(job));
 
       if (!job.jobId || !job.jobToken) {
         const queued = await restyleRoom({
@@ -253,6 +259,7 @@ export default function DesignsScreen() {
           sourceToken: meta.sourceToken,
           requestId: job.requestId,
           dimensions: dimensionsOverride ?? activeProject?.roomDimensions ?? currentProject.roomDimensions ?? undefined,
+          ...recovery,
         });
         job = { ...job, jobId: queued.jobId, jobToken: queued.jobToken };
         // Store the capability before polling so a remounted screen resumes
@@ -285,7 +292,7 @@ export default function DesignsScreen() {
         }
         if (status.status === 'failed') {
           await AsyncStorage.removeItem(storageKey);
-          throw Object.assign(new Error(status.error ?? 'AI styling failed. Tap Retry to try again.'), { jobFailed: true });
+          throw Object.assign(new Error(status.error ?? 'AI styling failed. Tap Retry to try again.'), { jobFailed: true, planningError: status.planningError });
         }
         await pause(2500);
       }
@@ -301,6 +308,9 @@ export default function DesignsScreen() {
       if ((err as { jobFailed?: boolean })?.jobFailed) {
         await AsyncStorage.removeItem(storageKey);
       }
+      const failure = (err as { planningError?: ClearanceFailure; data?: { planningError?: ClearanceFailure } }).planningError
+        ?? (err as { data?: { planningError?: ClearanceFailure } }).data?.planningError;
+      if (failure && !needsMeasurements(serverMessage ?? null)) setClearanceFailure(failure);
       setGuestGenError(
         status === 429
           ? serverMessage ??
@@ -311,7 +321,7 @@ export default function DesignsScreen() {
     }
   };
 
-  const handleRetryGuestGeneration = async (dimensionsOverride?: RoomDimensions) => {
+  const handleRetryGuestGeneration = async (dimensionsOverride?: RoomDimensions, recovery?: Pick<Parameters<typeof restyleRoom>[0], 'excludedProductIds' | 'reduceProductSet'>) => {
     if (isRetryingGuest) return;
     const missing = designs.find(d => !guestResults[d.id]);
     if (!missing) {
@@ -320,14 +330,14 @@ export default function DesignsScreen() {
     }
     setIsRetryingGuest(true);
     try {
-      const succeeded = await runGuestRestyle(missing, () => false, dimensionsOverride);
+      const succeeded = await runGuestRestyle(missing, () => false, dimensionsOverride, recovery);
       if (succeeded) setShowSignupPrompt(true);
     } finally {
       setIsRetryingGuest(false);
     }
   };
 
-  const handleRetryAuthGeneration = async (dimensionsOverride?: RoomDimensions) => {
+  const handleRetryAuthGeneration = async (dimensionsOverride?: RoomDimensions, recovery?: { excludedProductIds?: string[]; reduceProductSet?: boolean }) => {
     if (isRetryingAuth || !projectId) return;
     const failedId = failedAuthDesignId.current;
     const target = designs.find(d => d.id === failedId);
@@ -349,6 +359,7 @@ export default function DesignsScreen() {
         moodId: activeProj?.moodId ?? undefined,
         dimensions: dimensionsOverride ?? activeProj?.roomDimensions ?? undefined,
         label: target.name,
+        ...recovery,
       });
       addGeneratedVariant(projectId, target.id, {
         id: variant.id,
@@ -366,6 +377,8 @@ export default function DesignsScreen() {
       const serverMsg = (err as { data?: { error?: string }; message?: string })?.data?.error
         ?? (err as { message?: string })?.message;
       firstErrMsg = serverMsg ?? 'AI styling failed. Tap Retry to try again.';
+      const failure = (err as { data?: { planningError?: ClearanceFailure } }).data?.planningError;
+      if (failure && !needsMeasurements(serverMsg ?? null)) setClearanceFailure(failure);
     } finally {
       setIsRetryingAuth(false);
       if (firstErrMsg) {
@@ -378,8 +391,17 @@ export default function DesignsScreen() {
     setRoomDimensions(dimensions);
     if (projectId) updateProjectRoomDimensions(projectId, dimensions);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    if (user) await handleRetryAuthGeneration(dimensions);
-    else await handleRetryGuestGeneration(dimensions);
+    setShowMeasurementEditor(false);
+    const retry = clearanceFailure ? undefined : undefined;
+    setClearanceFailure(null);
+    if (user) await handleRetryAuthGeneration(dimensions, retry);
+    else await handleRetryGuestGeneration(dimensions, retry);
+  };
+
+  const retryClearance = async (recovery: { excludedProductIds?: string[]; reduceProductSet?: boolean }) => {
+    setClearanceFailure(null);
+    if (user) await handleRetryAuthGeneration(undefined, recovery);
+    else await handleRetryGuestGeneration(undefined, recovery);
   };
 
   const rotate = spinAnim.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
@@ -866,11 +888,20 @@ export default function DesignsScreen() {
         }}
         onCancel={() => setPendingSwapUri(null)}
       />
+      <TransformationPausedModal
+        visible={!!clearanceFailure}
+        failure={clearanceFailure}
+        saving={isRetryingGuest || isRetryingAuth}
+        onMeasurements={() => setShowMeasurementEditor(true)}
+        onRemove={() => retryClearance({ excludedProductIds: clearanceFailure?.problemProducts.map(product => product.id) ?? [] })}
+        onReduce={() => retryClearance({ reduceProductSet: true })}
+        onCancel={() => setClearanceFailure(null)}
+      />
       <MeasurementPauseModal
-        visible={!!measurementError && !measurementPromptDismissed}
+        visible={(!!measurementError && !measurementPromptDismissed) || showMeasurementEditor}
         initialDimensions={activeProject?.roomDimensions ?? currentProject.roomDimensions}
         saving={isRetryingGuest || isRetryingAuth}
-        onCancel={() => setMeasurementPromptDismissed(true)}
+        onCancel={() => { setMeasurementPromptDismissed(true); setShowMeasurementEditor(false); }}
         onSave={handleSavePausedMeasurements}
       />
     </View>

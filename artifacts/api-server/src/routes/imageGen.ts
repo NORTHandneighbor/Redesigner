@@ -117,7 +117,7 @@ const upload = multer({
 router.post(
   "/image-gen/restyle",
   async (req: Request, res: Response) => {
-    const { storageKey, styleId, roomType, dimensions, sourceToken, moodId, requestId, libraryToken } = req.body as {
+    const { storageKey, styleId, roomType, dimensions, sourceToken, moodId, requestId, libraryToken, excludedProductIds, reduceProductSet } = req.body as {
       storageKey?: string;
       styleId?: string;
       roomType?: string;
@@ -126,6 +126,8 @@ router.post(
       moodId?: unknown;
       requestId?: string;
       libraryToken?: string;
+      excludedProductIds?: unknown;
+      reduceProductSet?: unknown;
     };
 
     if (!storageKey || !roomType) {
@@ -138,6 +140,16 @@ router.post(
     }
     if (libraryToken !== undefined && (typeof libraryToken !== "string" || !isUuid(libraryToken))) {
       res.status(400).json({ error: "libraryToken must be a UUID" });
+      return;
+    }
+    if (excludedProductIds !== undefined &&
+      (!Array.isArray(excludedProductIds) || excludedProductIds.length > 30 ||
+        excludedProductIds.some((id) => typeof id !== "string" || !id.trim()))) {
+      res.status(400).json({ error: "excludedProductIds must be an array of at most 30 catalog IDs" });
+      return;
+    }
+    if (reduceProductSet !== undefined && typeof reduceProductSet !== "boolean") {
+      res.status(400).json({ error: "reduceProductSet must be a boolean" });
       return;
     }
 
@@ -215,7 +227,19 @@ router.post(
       res.status(409).json({ error: "The product catalog is empty, so a redesign can't be generated. Please add products to the catalog first." });
       return;
     }
+    const excludedIds = new Set((excludedProductIds ?? []).map((id) => id.trim()));
+    // Exact IDs only: names/categories must never remove a catalog item.
+    matchedItems = matchedItems.filter((item) => !item.id || !excludedIds.has(item.id));
     matchedItems = planRoomFurnishings(roomType, matchedItems, parsedDims.dims).items;
+    // A recovery request must only retry with real remaining catalog products;
+    // an excluded requirement must not become an invented replacement.
+    if (excludedIds.size > 0 || reduceProductSet) {
+      matchedItems = matchedItems.filter((item) => !item.isPlaceholder);
+    }
+    if (reduceProductSet) {
+      const { reduceProductsForSafeLayout } = await import("../lib/roomLayoutPlan.js");
+      matchedItems = reduceProductsForSafeLayout(matchedItems);
+    }
     const prompt = buildRestylePrompt(styleId, roomType, parsedDims.dims, matchedItems, parsedMood.moodId);
     req.log.info({
       count: matchedItems.length,
@@ -332,6 +356,11 @@ router.post(
         status: job.status,
         progress: job.progress,
         ...(job.status === "failed" && job.errorMessage ? { error: job.errorMessage } : {}),
+        ...(job.status === "failed" && job.layoutPlan && typeof job.layoutPlan === "object" &&
+          !Array.isArray(job.layoutPlan) &&
+          "planningError" in job.layoutPlan
+          ? { planningError: (job.layoutPlan as { planningError: unknown }).planningError }
+          : {}),
       });
     } catch (err) {
       req.log.error({ err, jobId }, "Error checking durable restyle status");

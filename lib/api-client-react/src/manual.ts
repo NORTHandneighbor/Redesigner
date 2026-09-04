@@ -25,6 +25,10 @@ export interface RestyleHomeImageRequest {
   };
   /** Optional lighting mood ('light-timeless' | 'warm-collected' | 'moody-cozy'). Defaults to warm-collected. */
   moodId?: string;
+  /** Exact catalog IDs to exclude before safe room planning. */
+  excludedProductIds?: string[];
+  /** Use the existing deterministic smaller furnishing plan. */
+  reduceProductSet?: boolean;
 }
 
 /**

@@ -101,6 +101,25 @@ export interface RoomLayoutPlan {
   validationNotes: string[];
 }
 
+export type RoomLayoutPlanningCause =
+  | "room-size"
+  | "too-many-items"
+  | "minimum-clearance"
+  | "wall-segment"
+  | "unknown";
+
+export interface RoomLayoutProblemProduct {
+  id: string;
+  name: string;
+  reason: string;
+  minimumFootprint?: { widthIn: number; depthIn: number };
+}
+
+export interface RoomLayoutPlanningFailure {
+  cause: RoomLayoutPlanningCause;
+  problemProducts: RoomLayoutProblemProduct[];
+}
+
 const RECT_PROPERTIES = {
   x: { type: "number", minimum: 0, maximum: 1 },
   y: { type: "number", minimum: 0, maximum: 1 },
@@ -227,8 +246,9 @@ const ROOM_LAYOUT_JSON_SCHEMA = {
 
 export class RoomLayoutPlanningError extends Error {
   readonly userMessage: string;
+  readonly planningError: RoomLayoutPlanningFailure;
 
-  constructor(detail: string, userMessage?: string) {
+  constructor(detail: string, userMessage?: string, planningError?: RoomLayoutPlanningFailure) {
     super(detail);
     this.name = "RoomLayoutPlanningError";
     const lower = detail.toLowerCase();
@@ -240,7 +260,50 @@ export class RoomLayoutPlanningError extends Error {
           : lower.includes("no selected catalog product") || lower.includes("overlap")
             ? "Too many selected products cannot fit safely in this room. Please provide measurements or choose fewer products."
             : "The room layout could not be planned safely. Please verify the room dimensions or try a clearer room photo.");
+    this.planningError = planningError ?? { cause: planningFailureCause(detail), problemProducts: [] };
   }
+}
+
+function planningFailureCause(detail: string): RoomLayoutPlanningCause {
+  const lower = detail.toLowerCase();
+  if (/usable wall segment|wall-attached|detected wall/.test(lower)) return "wall-segment";
+  if (/room boundary|inconsistent with.*true dimensions|room (?:is )?too (?:small|narrow)|does not fit/.test(lower)) return "room-size";
+  if (/clearance|circulation|opening|obstruct/.test(lower)) return "minimum-clearance";
+  if (/no selected catalog product|overlap|too many|product count/.test(lower)) return "too-many-items";
+  return "unknown";
+}
+
+function planningFailureFromOmissions(
+  omissions: Array<{ productId: string | null; productName: string; reason: string }>,
+  products: LayoutProduct[],
+): RoomLayoutPlanningFailure {
+  const productById = new Map(products.filter((product) => product.id).map((product) => [product.id!, product]));
+  const cause = planningFailureCause(omissions.map((item) => item.reason).join(" "));
+  return {
+    cause,
+    problemProducts: omissions
+      .filter((item): item is typeof item & { productId: string } => Boolean(item.productId))
+      .map((item) => {
+        const product = productById.get(item.productId);
+        const front = product ? requiredFrontClearance(product) : 0;
+        const side = product && requiresWallAnchor(product) ? 6 : 0;
+        return {
+          id: item.productId,
+          name: item.productName,
+          reason: item.reason,
+          ...(product && finite(product.widthIn) && finite(product.depthIn)
+            ? {
+                // A footprint reserves both side clearance, operating space in
+                // front, and the mandatory main walking path.
+                minimumFootprint: {
+                  widthIn: product.widthIn + side * 2,
+                  depthIn: product.depthIn + front + MIN_MAIN_WALKWAY_IN,
+                },
+              }
+            : {}),
+        };
+      }),
+  };
 }
 
 const MIN_DIMENSION_CONFIDENCE = 0.7;
@@ -603,6 +666,8 @@ export function validateRoomLayoutPlan(
       `No selected catalog product has a validated placement: ${
         orderedOmissions.map((item) => `${item.productName}: ${item.reason}`).join("; ").slice(0, 800)
       }`,
+      undefined,
+      planningFailureFromOmissions(orderedOmissions, products),
     );
   }
   if (omitted.size > 0) notes.push("The product count was reduced to preserve fit, circulation, and architectural clearances.");

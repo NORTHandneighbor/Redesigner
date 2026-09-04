@@ -225,6 +225,10 @@ export const GetStorageObjectResponse = zod.unknown()
  * Queues a durable room redesign using the current Room_Rules.md guidance and catalog-only furnishings. Persist the returned job capability and poll restyle status; do not retry this request after a connection interruption.
  * @summary Redesign a room photo using the North + Neighbor rules
  */
+export const restyleRoomBodyExcludedProductIdsMax = 30;
+
+
+
 export const RestyleRoomBody = zod.object({
   "storageKey": zod.string().describe('Storage key of the uploaded room photo'),
   "styleId": zod.enum(['classic', 'coastal', 'modern', 'transitional', 'warm-minimal', 'organic']).optional().describe('Legacy interior design style. New redesigns omit this so Room_Rules.md directs the design automatically.'),
@@ -240,7 +244,9 @@ export const RestyleRoomBody = zod.object({
   "sourceToken": zod.string().describe('Expiry-enforced generation token (generateToken) issued by the upload endpoint for this exact storageKey; required to authorize paid restyling'),
   "moodId": zod.enum(['light-timeless', 'warm-collected', 'moody-cozy']).optional().describe('Optional lighting\/atmosphere mood. Affects brightness and contrast only, never the style. Defaults to warm-collected (historical behavior).'),
   "requestId": zod.string().uuid().describe('Client-generated idempotency key. Persist before the first request and reuse after any interrupted connection so the same durable job is returned.'),
-  "libraryToken": zod.string().uuid().optional().describe('Browser-library capability used to list this redesign later in Saved Designs.')
+  "libraryToken": zod.string().uuid().optional().describe('Browser-library capability used to list this redesign later in Saved Designs.'),
+  "excludedProductIds": zod.array(zod.string()).max(restyleRoomBodyExcludedProductIdsMax).optional().describe('Exact catalog product IDs to omit before planning. Unknown IDs do not affect the catalog selection.'),
+  "reduceProductSet": zod.boolean().optional().describe('Apply the deterministic safe furnishing reduction before planning.')
 })
 
 export const RestyleRoomResponse = zod.object({
@@ -272,7 +278,19 @@ export const GetRestyleJobStatusResponse = zod.object({
   "reviewStatus": zod.enum(['pending', 'approved', 'rejected']).optional().describe('Human-review status of the render. New renders start pending and cannot be shopped or shared until approved.'),
   "statusToken": zod.string().optional().describe('Capability for polling \/image-gen\/render-status; when the render is approved, that endpoint returns the shopToken.')
 }).optional(),
-  "error": zod.string().optional().describe('User-safe failure message, present only for failed jobs')
+  "error": zod.string().optional().describe('User-safe failure message, present only for failed jobs'),
+  "planningError": zod.object({
+  "cause": zod.enum(['room-size', 'too-many-items', 'minimum-clearance', 'wall-segment', 'unknown']),
+  "problemProducts": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "reason": zod.string(),
+  "minimumFootprint": zod.object({
+  "widthIn": zod.number(),
+  "depthIn": zod.number()
+}).optional()
+}))
+}).optional().describe('A safe layout could not be verified. Present for planning failures only.')
 })
 
 

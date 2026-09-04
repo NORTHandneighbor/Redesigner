@@ -280,6 +280,13 @@ export interface ImageRestyleInput {
   requestId: string;
   /** Browser-library capability used to list this redesign later in Saved Designs. */
   libraryToken?: string;
+  /**
+     * Exact catalog product IDs to omit before planning. Unknown IDs do not affect the catalog selection.
+     * @maxItems 30
+     */
+  excludedProductIds?: string[];
+  /** Apply the deterministic safe furnishing reduction before planning. */
+  reduceProductSet?: boolean;
 }
 
 export type ImageRestyleJobStatus = typeof ImageRestyleJobStatus[keyof typeof ImageRestyleJobStatus];
@@ -344,6 +351,37 @@ export interface ImageRestyleResult {
   statusToken?: string;
 }
 
+export type RoomLayoutPlanningFailureCause = typeof RoomLayoutPlanningFailureCause[keyof typeof RoomLayoutPlanningFailureCause];
+
+
+export const RoomLayoutPlanningFailureCause = {
+  'room-size': 'room-size',
+  'too-many-items': 'too-many-items',
+  'minimum-clearance': 'minimum-clearance',
+  'wall-segment': 'wall-segment',
+  unknown: 'unknown',
+} as const;
+
+export type RoomLayoutProblemProductMinimumFootprint = {
+  widthIn: number;
+  depthIn: number;
+};
+
+export interface RoomLayoutProblemProduct {
+  id: string;
+  name: string;
+  reason: string;
+  minimumFootprint?: RoomLayoutProblemProductMinimumFootprint;
+}
+
+/**
+ * A safe layout could not be verified. Present for planning failures only.
+ */
+export interface RoomLayoutPlanningFailure {
+  cause: RoomLayoutPlanningFailureCause;
+  problemProducts: RoomLayoutProblemProduct[];
+}
+
 export interface RestyleJobStatusResult {
   jobId: string;
   status: RestyleJobStatusResultStatus;
@@ -351,6 +389,7 @@ export interface RestyleJobStatusResult {
   result?: ImageRestyleResult;
   /** User-safe failure message, present only for failed jobs */
   error?: string;
+  planningError?: RoomLayoutPlanningFailure;
 }
 
 export interface SavedDesignLibraryInput {

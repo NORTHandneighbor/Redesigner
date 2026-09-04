@@ -1837,6 +1837,16 @@ components:
           type: string
           format: uuid
           description: Browser-library capability used to list this redesign later in Saved Designs.
+        excludedProductIds:
+          type: array
+          items:
+            type: string
+          maxItems: 30
+          uniqueItems: true
+          description: Exact catalog product IDs to omit before planning. Unknown IDs do not affect the catalog selection.
+        reduceProductSet:
+          type: boolean
+          description: Apply the deterministic safe furnishing reduction before planning.
       required:
         - storageKey
         - roomType
@@ -1893,10 +1903,44 @@ components:
         error:
           type: string
           description: User-safe failure message, present only for failed jobs
+        planningError:
+          $ref: "#/components/schemas/RoomLayoutPlanningFailure"
       required:
         - jobId
         - status
         - progress
+
+    RoomLayoutPlanningFailure:
+      type: object
+      description: A safe layout could not be verified. Present for planning failures only.
+      properties:
+        cause:
+          type: string
+          enum: [room-size, too-many-items, minimum-clearance, wall-segment, unknown]
+        problemProducts:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoomLayoutProblemProduct"
+      required: [cause, problemProducts]
+
+    RoomLayoutProblemProduct:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        reason:
+          type: string
+        minimumFootprint:
+          type: object
+          properties:
+            widthIn:
+              type: number
+            depthIn:
+              type: number
+          required: [widthIn, depthIn]
+      required: [id, name, reason]
 
     SavedDesignLibraryInput:
       type: object

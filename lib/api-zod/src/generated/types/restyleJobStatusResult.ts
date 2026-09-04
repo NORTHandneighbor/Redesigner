@@ -7,6 +7,7 @@
  */
 import type { ImageRestyleResult } from './imageRestyleResult';
 import type { RestyleJobStatusResultStatus } from './restyleJobStatusResultStatus';
+import type { RoomLayoutPlanningFailure } from './roomLayoutPlanningFailure';
 
 export interface RestyleJobStatusResult {
   jobId: string;
@@ -15,4 +16,5 @@ export interface RestyleJobStatusResult {
   result?: ImageRestyleResult;
   /** User-safe failure message, present only for failed jobs */
   error?: string;
+  planningError?: RoomLayoutPlanningFailure;
 }

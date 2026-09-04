@@ -27,4 +27,11 @@ export interface ImageRestyleInput {
   requestId: string;
   /** Browser-library capability used to list this redesign later in Saved Designs. */
   libraryToken?: string;
+  /**
+     * Exact catalog product IDs to omit before planning. Unknown IDs do not affect the catalog selection.
+     * @maxItems 30
+     */
+  excludedProductIds?: string[];
+  /** Apply the deterministic safe furnishing reduction before planning. */
+  reduceProductSet?: boolean;
 }

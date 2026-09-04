@@ -184,6 +184,9 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
           status: "failed",
           progress: "Couldn’t complete redesign",
           errorMessage,
+          ...(err instanceof RoomLayoutPlanningError
+            ? { layoutPlan: { planningError: err.planningError } }
+            : {}),
           updatedAt: new Date(),
         })
         .where(eq(restyleJobsTable.id, jobId));

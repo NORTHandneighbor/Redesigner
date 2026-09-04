@@ -67,6 +67,8 @@ async function buildMobileRestylePrompt(
   roomType?: string,
   dimensions?: RoomDimensions,
   moodId?: string,
+  excludedProductIds?: string[],
+  reduceProductSet?: boolean,
 ): Promise<{ prompt: string; resolvedStyleId?: string; matchedItems: CatalogPromptItem[] }> {
   const resolvedStyleId = styleId !== undefined
     ? (STYLE_ADDITIONS[styleId] ? styleId : undefined)
@@ -80,7 +82,19 @@ async function buildMobileRestylePrompt(
   if (catalogCandidates.length === 0) {
     throw new EmptyCatalogError();
   }
-  const matchedItems = planRoomFurnishings(roomType ?? "room", catalogCandidates, dimensions).items;
+  const excluded = new Set(excludedProductIds ?? []);
+  let matchedItems = planRoomFurnishings(
+    roomType ?? "room",
+    catalogCandidates.filter((item) => !item.id || !excluded.has(item.id)),
+    dimensions,
+  ).items;
+  if (excluded.size > 0 || reduceProductSet) {
+    matchedItems = matchedItems.filter((item) => !item.isPlaceholder);
+  }
+  if (reduceProductSet) {
+    const { reduceProductsForSafeLayout } = await import("../lib/roomLayoutPlan.js");
+    matchedItems = reduceProductsForSafeLayout(matchedItems);
+  }
   return {
     prompt: buildRestylePrompt(resolvedStyleId, roomType ?? "room", dimensions, matchedItems, moodId),
     resolvedStyleId,
@@ -144,7 +158,7 @@ router.post(
     const userId = req.user!.sub;
     const parentId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 
-    const { imageKey, styleLabel, styleId, roomType, label, dimensions, moodId } = req.body as {
+    const { imageKey, styleLabel, styleId, roomType, label, dimensions, moodId, excludedProductIds, reduceProductSet } = req.body as {
       imageKey?: string;
       styleLabel?: string;
       styleId?: string;
@@ -152,10 +166,21 @@ router.post(
       label?: string;
       dimensions?: unknown;
       moodId?: unknown;
+      excludedProductIds?: unknown;
+      reduceProductSet?: unknown;
     };
 
     if (!imageKey) {
       res.status(400).json({ error: "imageKey is required" });
+      return;
+    }
+    if (excludedProductIds !== undefined && (!Array.isArray(excludedProductIds) ||
+      excludedProductIds.some((id) => typeof id !== "string" || !id.trim()))) {
+      res.status(400).json({ error: "excludedProductIds must be an array of catalog IDs" });
+      return;
+    }
+    if (reduceProductSet !== undefined && typeof reduceProductSet !== "boolean") {
+      res.status(400).json({ error: "reduceProductSet must be a boolean" });
       return;
     }
 
@@ -195,7 +220,10 @@ router.post(
       let resolvedStyleId: string | undefined;
       let matchedItems: CatalogPromptItem[];
       try {
-        ({ prompt, resolvedStyleId, matchedItems } = await buildMobileRestylePrompt(imageKey, styleLabel, styleId, roomType, parsedDims.dims, parsedMood.moodId));
+        ({ prompt, resolvedStyleId, matchedItems } = await buildMobileRestylePrompt(
+          imageKey, styleLabel, styleId, roomType, parsedDims.dims, parsedMood.moodId,
+          excludedProductIds as string[] | undefined, reduceProductSet,
+        ));
       } catch (err) {
         if (err instanceof UnknownStyleError) {
           res.status(400).json({ error: err.message });
@@ -300,7 +328,7 @@ router.post(
         return;
       }
       if (error instanceof RoomLayoutPlanningError) {
-        res.status(422).json({ error: error.userMessage });
+        res.status(422).json({ error: error.userMessage, planningError: error.planningError });
         return;
       }
       res.status(500).json({ error: "Failed to generate restyle — please try again." });
