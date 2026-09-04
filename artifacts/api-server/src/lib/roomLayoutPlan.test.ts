@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
+  analyzeRoomLayout,
   describeRoomLayout,
   placementInstruction,
   validateRoomLayoutPlan,
@@ -40,14 +41,40 @@ function roomSummary() {
   return {
     floorAreaSqFt: 144,
     boundaryDescription: "Rectangular playroom with a window wall and clear central floor.",
-    walls: ["north-wall", "south-wall", "east-wall", "west-wall"],
-    usableWallSpace: ["north-wall left of window", "west-wall"],
-    usableFloorSpace: ["north storage zone", "east activity zone", "open center"],
-    focalWalls: ["north-wall"],
-    circulationPaths: [{ x: 0.42, y: 0, width: 0.16, depth: 0.45 }],
-    features: [
+    approximateWidthFt: 12,
+    approximateDepthFt: 12,
+    dimensionSource: "vision-estimate",
+    dimensionsConfidence: 0.72,
+    walls: [
+      { id: "north-wall", label: "window wall", plane: "back", x: 0, y: 0.92, width: 1, depth: 0.08 },
+      { id: "south-wall", label: "entry wall", plane: "front", x: 0, y: 0, width: 1, depth: 0.08 },
+      { id: "east-wall", label: "right wall", plane: "right", x: 0.92, y: 0, width: 0.08, depth: 1 },
+      { id: "west-wall", label: "left wall", plane: "left", x: 0, y: 0, width: 0.08, depth: 1 },
+    ],
+    doors: [
       { id: "door", type: "door", label: "entry door", wallId: "south-wall", x: 0.42, y: 0, width: 0.16, depth: 0.18 },
+    ],
+    windows: [
       { id: "window", type: "window", label: "window", wallId: "north-wall", x: 0.35, y: 0.86, width: 0.3, depth: 0.08 },
+    ],
+    closetsBuiltIns: [],
+    usableWallSegments: [
+      { id: "north-left", wallId: "north-wall", label: "north wall left of window", x: 0.02, y: 0.86, width: 0.28, depth: 0.06 },
+      { id: "west-open", wallId: "west-wall", label: "open west wall", x: 0.02, y: 0.25, width: 0.06, depth: 0.5 },
+    ],
+    circulationZones: [
+      { id: "entry-path", label: "entry path", reason: "Connects entry to open center", x: 0.42, y: 0, width: 0.16, depth: 0.45 },
+    ],
+    noPlacementZones: [
+      { id: "door-swing", label: "entry door swing", reason: "Door operation", x: 0.42, y: 0, width: 0.16, depth: 0.18 },
+    ],
+    focalWall: { wallId: "north-wall", reason: "Centered window creates the main sightline." },
+    recommendedFurnitureZones: [
+      { id: "storage-zone", label: "north wall storage zone", reason: "Perimeter storage", x: 0.02, y: 0.7, width: 0.3, depth: 0.2 },
+      { id: "activity-zone", label: "east craft and activity zone", reason: "Open working area", x: 0.58, y: 0.4, width: 0.38, depth: 0.35 },
+    ],
+    features: [
+      { id: "vent", type: "vent", label: "floor vent", wallId: "east-wall", x: 0.86, y: 0.1, width: 0.08, depth: 0.08 },
     ],
   };
 }
@@ -58,6 +85,7 @@ function deliberatePlayroomPlan() {
     placements: [
       {
         productId: "cubby",
+        zoneId: "storage-zone",
         intendedZone: "north wall storage zone",
         surface: "floor",
         wallId: "north-wall",
@@ -73,6 +101,7 @@ function deliberatePlayroomPlan() {
       },
       {
         productId: "carolina",
+        zoneId: "activity-zone",
         intendedZone: "east craft and activity zone",
         surface: "floor",
         wallId: null,
@@ -97,6 +126,14 @@ describe("validateRoomLayoutPlan", () => {
     expect(plan.placements.map((item) => item.productId)).toEqual(["cubby", "carolina"]);
     expect(plan.placements.find((item) => item.productId === "cubby")?.wallId).toBe("north-wall");
     expect(plan.placements.find((item) => item.productId === "carolina")?.frontClearanceIn).toBe(36);
+    expect(plan.placements.find((item) => item.productId === "carolina")?.clearanceChecks).toMatchObject({
+      boundarySafe: true,
+      overlapFree: true,
+      obstructionFree: true,
+    });
+    expect(plan.roomSummary.walls[0]).toMatchObject({ id: "north-wall", label: "window wall" });
+    expect(plan.roomSummary.focalWall.wallId).toBe("north-wall");
+    expect(plan.roomSummary.noPlacementZones).toHaveLength(1);
     expect(describeRoomLayout(plan)).toMatch(/Preserve all 1 identified circulation paths/);
     expect(placementInstruction(plan, "carolina")).toMatch(/east craft and activity zone/);
   });
@@ -140,5 +177,62 @@ describe("validateRoomLayoutPlan", () => {
     raw.placements[0].frontClearanceIn = 18;
     expect(() => validateRoomLayoutPlan(raw, [carolina, unsizedStorage]))
       .toThrow(/does not preserve required operating or walking clearance/);
+  });
+
+  it("rejects descriptive-only output that omits required structured spatial arrays", () => {
+    const raw = deliberatePlayroomPlan();
+    delete (raw.roomSummary as Partial<typeof raw.roomSummary>).doors;
+
+    expect(() => validateRoomLayoutPlan(raw, [cubby, carolina]))
+      .toThrow(/missing required structured spatial arrays/);
+  });
+
+  it("rejects a product that enters a no-placement zone", () => {
+    const raw = deliberatePlayroomPlan();
+    raw.roomSummary.noPlacementZones.push({
+      id: "keep-open",
+      label: "open play area",
+      reason: "Must remain empty",
+      x: 0.62,
+      y: 0.45,
+      width: 0.34,
+      depth: 0.28,
+    });
+    const plan = validateRoomLayoutPlan(raw, [cubby, carolina]);
+
+    expect(plan.placements.map((item) => item.productId)).toEqual(["cubby"]);
+    expect(plan.omittedProducts).toEqual(expect.arrayContaining([
+      expect.objectContaining({ productId: "carolina", reason: expect.stringMatching(/no-placement zone/i) }),
+    ]));
+  });
+
+  it("requests strict JSON Schema from the managed vision fallback", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "managed-test-key");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "https://ai.example.test/v1");
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      choices: [{ message: { content: JSON.stringify(deliberatePlayroomPlan()) } }],
+    }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const plan = await analyzeRoomLayout(
+        "https://storage.example.test/room.jpg",
+        "play-room",
+        [cubby, carolina],
+        undefined,
+        { info: vi.fn() },
+      );
+      const request = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+      expect(request.response_format).toMatchObject({
+        type: "json_schema",
+        json_schema: { name: "room_layout_plan", strict: true },
+      });
+      expect(request.response_format.json_schema.schema.properties.roomSummary.required)
+        .toEqual(expect.arrayContaining(["walls", "doors", "windows", "noPlacementZones", "recommendedFurnitureZones"]));
+      expect(plan.version).toBe(2);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
   });
 });

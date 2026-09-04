@@ -26,6 +26,24 @@ export interface NormalizedRect {
   depth: number;
 }
 
+export interface DetectedWall extends NormalizedRect {
+  id: string;
+  label: string;
+  plane: "left" | "right" | "back" | "front" | "ceiling" | "floor" | "unknown";
+}
+
+export interface SpatialZone extends NormalizedRect {
+  id: string;
+  label: string;
+  reason: string;
+}
+
+export interface UsableWallSegment extends NormalizedRect {
+  id: string;
+  wallId: string;
+  label: string;
+}
+
 export interface RoomLayoutFeature extends NormalizedRect {
   id: string;
   type: "wall" | "corner" | "door" | "window" | "closet" | "built-in" | "vent" | "focal-wall" | "other";
@@ -37,6 +55,7 @@ export interface ProductPlacement extends NormalizedRect {
   productId: string;
   productName: string;
   intendedZone: string;
+  zoneId: string;
   surface: PlacementSurface;
   wallId: string | null;
   orientation: PlacementOrientation;
@@ -47,24 +66,164 @@ export interface ProductPlacement extends NormalizedRect {
   sideClearanceIn: number;
   mainWalkwayIn: number;
   reason: string;
+  clearanceChecks: {
+    front: { requiredIn: number; plannedIn: number; passes: true };
+    side: { requiredIn: number; plannedIn: number; passes: true };
+    mainWalkway: { requiredIn: number; plannedIn: number; passes: true };
+    boundarySafe: true;
+    overlapFree: true;
+    obstructionFree: true;
+  };
 }
 
 export interface RoomLayoutPlan {
-  version: 1;
+  version: 2;
   roomSummary: {
     floorAreaSqFt: number | null;
     boundaryDescription: string;
-    walls: string[];
-    usableWallSpace: string[];
-    usableFloorSpace: string[];
-    circulationPaths: NormalizedRect[];
-    focalWalls: string[];
+    approximateWidthFt: number | null;
+    approximateDepthFt: number | null;
+    dimensionSource: "provided" | "vision-estimate";
+    dimensionsConfidence: number;
+    walls: DetectedWall[];
+    doors: RoomLayoutFeature[];
+    windows: RoomLayoutFeature[];
+    closetsBuiltIns: RoomLayoutFeature[];
+    usableWallSegments: UsableWallSegment[];
+    circulationZones: SpatialZone[];
+    noPlacementZones: SpatialZone[];
+    focalWall: { wallId: string; reason: string };
+    recommendedFurnitureZones: SpatialZone[];
     features: RoomLayoutFeature[];
   };
   placements: ProductPlacement[];
   omittedProducts: Array<{ productId: string | null; productName: string; reason: string }>;
   validationNotes: string[];
 }
+
+const RECT_PROPERTIES = {
+  x: { type: "number", minimum: 0, maximum: 1 },
+  y: { type: "number", minimum: 0, maximum: 1 },
+  width: { type: "number", exclusiveMinimum: 0, maximum: 1 },
+  depth: { type: "number", exclusiveMinimum: 0, maximum: 1 },
+} as const;
+
+const ZONE_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["id", "label", "reason", "x", "y", "width", "depth"],
+  properties: {
+    id: { type: "string" },
+    label: { type: "string" },
+    reason: { type: "string" },
+    ...RECT_PROPERTIES,
+  },
+} as const;
+
+const FEATURE_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["id", "type", "label", "wallId", "x", "y", "width", "depth"],
+  properties: {
+    id: { type: "string" },
+    type: { type: "string", enum: ["wall", "corner", "door", "window", "closet", "built-in", "vent", "focal-wall", "other"] },
+    label: { type: "string" },
+    wallId: { type: ["string", "null"] },
+    ...RECT_PROPERTIES,
+  },
+} as const;
+
+const ROOM_LAYOUT_JSON_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["roomSummary", "placements"],
+  properties: {
+    roomSummary: {
+      type: "object",
+      additionalProperties: false,
+      required: [
+        "floorAreaSqFt", "boundaryDescription", "approximateWidthFt", "approximateDepthFt",
+        "dimensionSource", "dimensionsConfidence", "walls", "doors", "windows", "closetsBuiltIns",
+        "usableWallSegments", "circulationZones", "noPlacementZones", "focalWall",
+        "recommendedFurnitureZones", "features",
+      ],
+      properties: {
+        floorAreaSqFt: { type: ["number", "null"] },
+        boundaryDescription: { type: "string" },
+        approximateWidthFt: { type: ["number", "null"] },
+        approximateDepthFt: { type: ["number", "null"] },
+        dimensionSource: { type: "string", enum: ["provided", "vision-estimate"] },
+        dimensionsConfidence: { type: "number", minimum: 0, maximum: 1 },
+        walls: {
+          type: "array",
+          minItems: 2,
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["id", "label", "plane", "x", "y", "width", "depth"],
+            properties: {
+              id: { type: "string" },
+              label: { type: "string" },
+              plane: { type: "string", enum: ["left", "right", "back", "front", "ceiling", "floor", "unknown"] },
+              ...RECT_PROPERTIES,
+            },
+          },
+        },
+        doors: { type: "array", items: FEATURE_SCHEMA },
+        windows: { type: "array", items: FEATURE_SCHEMA },
+        closetsBuiltIns: { type: "array", items: FEATURE_SCHEMA },
+        usableWallSegments: {
+          type: "array",
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["id", "wallId", "label", "x", "y", "width", "depth"],
+            properties: {
+              id: { type: "string" },
+              wallId: { type: "string" },
+              label: { type: "string" },
+              ...RECT_PROPERTIES,
+            },
+          },
+        },
+        circulationZones: { type: "array", minItems: 1, items: ZONE_SCHEMA },
+        noPlacementZones: { type: "array", items: ZONE_SCHEMA },
+        focalWall: {
+          type: "object",
+          additionalProperties: false,
+          required: ["wallId", "reason"],
+          properties: { wallId: { type: "string" }, reason: { type: "string" } },
+        },
+        recommendedFurnitureZones: { type: "array", minItems: 1, items: ZONE_SCHEMA },
+        features: { type: "array", items: FEATURE_SCHEMA },
+      },
+    },
+    placements: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: [
+          "productId", "zoneId", "intendedZone", "surface", "wallId", "x", "y", "width", "depth",
+          "orientation", "frontClearanceIn", "sideClearanceIn", "mainWalkwayIn", "reason",
+        ],
+        properties: {
+          productId: { type: "string" },
+          zoneId: { type: "string" },
+          intendedZone: { type: "string" },
+          surface: { type: "string", enum: ["floor", "wall", "ceiling"] },
+          wallId: { type: ["string", "null"] },
+          ...RECT_PROPERTIES,
+          orientation: { type: "string", enum: ["front-facing", "left-facing", "right-facing", "diagonal"] },
+          frontClearanceIn: { type: "number", minimum: 0 },
+          sideClearanceIn: { type: "number", minimum: 0 },
+          mainWalkwayIn: { type: "number", minimum: 0 },
+          reason: { type: "string" },
+        },
+      },
+    },
+  },
+} as const;
 
 export class RoomLayoutPlanningError extends Error {
   readonly userMessage =
@@ -116,6 +275,11 @@ function overlapFraction(a: NormalizedRect, b: NormalizedRect): number {
   return (width * depth) / (a.width * a.depth);
 }
 
+function touchesWithTolerance(a: NormalizedRect, b: NormalizedRect, tolerance = 0.03): boolean {
+  return a.x <= b.x + b.width + tolerance && a.x + a.width + tolerance >= b.x &&
+    a.y <= b.y + b.depth + tolerance && a.y + a.depth + tolerance >= b.y;
+}
+
 function requiresWall(product: LayoutProduct): boolean {
   return /\b(sconce|mirror|art|print|painting|hoop|wall-mounted|wall hanging)\b/i
     .test(`${product.category} ${product.name} ${product.notes ?? ""}`);
@@ -150,38 +314,110 @@ export function validateRoomLayoutPlan(
     throw new RoomLayoutPlanningError("Planner response is not an object");
   }
   const input = raw as Record<string, unknown>;
-  const summaryRaw = input.roomSummary;
-  if (!summaryRaw || typeof summaryRaw !== "object" || Array.isArray(summaryRaw)) {
+  if (!input.roomSummary || typeof input.roomSummary !== "object" || Array.isArray(input.roomSummary)) {
     throw new RoomLayoutPlanningError("Planner response has no room summary");
   }
-  const summary = summaryRaw as Record<string, unknown>;
-  const walls = cleanStrings(summary.walls);
-  const usableFloorSpace = cleanStrings(summary.usableFloorSpace);
-  if (walls.length < 2 || usableFloorSpace.length === 0) {
-    throw new RoomLayoutPlanningError("Planner did not identify enough room geometry");
+  const summary = input.roomSummary as Record<string, unknown>;
+  const requiredArrays = [
+    "walls", "doors", "windows", "closetsBuiltIns", "usableWallSegments",
+    "circulationZones", "noPlacementZones", "recommendedFurnitureZones", "features",
+  ];
+  if (requiredArrays.some((key) => !Array.isArray(summary[key]))) {
+    throw new RoomLayoutPlanningError("Planner response is missing required structured spatial arrays");
   }
-  const circulationPaths = Array.isArray(summary.circulationPaths)
-    ? summary.circulationPaths.map(rect).filter((item): item is NormalizedRect => item !== null)
-    : [];
-  if (circulationPaths.length === 0) {
-    throw new RoomLayoutPlanningError("Planner did not identify a circulation path");
+
+  const parseFeatures = (value: unknown, allowedTypes?: RoomLayoutFeature["type"][]): RoomLayoutFeature[] =>
+    (value as unknown[]).flatMap((candidate, index) => {
+      const box = rect(candidate);
+      if (!box || !candidate || typeof candidate !== "object") return [];
+      const item = candidate as Record<string, unknown>;
+      const allTypes = new Set(["wall", "corner", "door", "window", "closet", "built-in", "vent", "focal-wall", "other"]);
+      if (typeof item.type !== "string" || !allTypes.has(item.type)) return [];
+      const type = item.type as RoomLayoutFeature["type"];
+      if (allowedTypes && !allowedTypes.includes(type)) return [];
+      if (typeof item.id !== "string" || typeof item.label !== "string") return [];
+      return [{
+        ...box,
+        id: item.id.trim().slice(0, 80) || `feature-${index + 1}`,
+        type,
+        label: item.label.trim().slice(0, 140),
+        wallId: typeof item.wallId === "string" ? item.wallId.slice(0, 80) : null,
+      }];
+    });
+  const parseZones = (value: unknown): SpatialZone[] =>
+    (value as unknown[]).flatMap((candidate, index) => {
+      const box = rect(candidate);
+      if (!box || !candidate || typeof candidate !== "object") return [];
+      const item = candidate as Record<string, unknown>;
+      if (typeof item.id !== "string" || typeof item.label !== "string" || typeof item.reason !== "string") return [];
+      return [{
+        ...box,
+        id: item.id.trim().slice(0, 80) || `zone-${index + 1}`,
+        label: item.label.trim().slice(0, 160),
+        reason: item.reason.trim().slice(0, 300),
+      }];
+    });
+  const planes = new Set(["left", "right", "back", "front", "ceiling", "floor", "unknown"]);
+  const walls: DetectedWall[] = (summary.walls as unknown[]).flatMap((candidate, index) => {
+    const box = rect(candidate);
+    if (!box || !candidate || typeof candidate !== "object") return [];
+    const item = candidate as Record<string, unknown>;
+    if (typeof item.id !== "string" || typeof item.label !== "string" || !planes.has(String(item.plane))) return [];
+    return [{
+      ...box,
+      id: item.id.trim().slice(0, 80) || `wall-${index + 1}`,
+      label: item.label.trim().slice(0, 160),
+      plane: item.plane as DetectedWall["plane"],
+    }];
+  });
+  if (walls.length < 2) throw new RoomLayoutPlanningError("Planner must return at least two labeled detected walls");
+  const wallIds = new Set(walls.map((wall) => wall.id));
+  const doors = parseFeatures(summary.doors, ["door"]);
+  const windows = parseFeatures(summary.windows, ["window"]);
+  const closetsBuiltIns = parseFeatures(summary.closetsBuiltIns, ["closet", "built-in"]);
+  const features = parseFeatures(summary.features);
+  const usableWallSegments: UsableWallSegment[] = (summary.usableWallSegments as unknown[]).flatMap((candidate, index) => {
+    const box = rect(candidate);
+    if (!box || !candidate || typeof candidate !== "object") return [];
+    const item = candidate as Record<string, unknown>;
+    if (typeof item.id !== "string" || typeof item.label !== "string" ||
+        typeof item.wallId !== "string" || !wallIds.has(item.wallId)) return [];
+    return [{
+      ...box,
+      id: item.id.trim().slice(0, 80) || `wall-segment-${index + 1}`,
+      wallId: item.wallId,
+      label: item.label.trim().slice(0, 160),
+    }];
+  });
+  const circulationZones = parseZones(summary.circulationZones);
+  const noPlacementZones = parseZones(summary.noPlacementZones);
+  const recommendedFurnitureZones = parseZones(summary.recommendedFurnitureZones);
+  if (circulationZones.length === 0 || recommendedFurnitureZones.length === 0) {
+    throw new RoomLayoutPlanningError("Planner must return circulation and recommended furniture zones");
   }
-  const features: RoomLayoutFeature[] = Array.isArray(summary.features)
-    ? summary.features.flatMap((candidate, index) => {
-        const box = rect(candidate);
-        if (!box || !candidate || typeof candidate !== "object") return [];
-        const item = candidate as Record<string, unknown>;
-        const allowed = new Set(["wall", "corner", "door", "window", "closet", "built-in", "vent", "focal-wall", "other"]);
-        const type = typeof item.type === "string" && allowed.has(item.type) ? item.type as RoomLayoutFeature["type"] : "other";
-        return [{
-          ...box,
-          id: typeof item.id === "string" ? item.id.slice(0, 80) : `feature-${index + 1}`,
-          type,
-          label: typeof item.label === "string" ? item.label.slice(0, 140) : type,
-          wallId: typeof item.wallId === "string" ? item.wallId.slice(0, 80) : null,
-        }];
-      })
-    : [];
+  if (!summary.focalWall || typeof summary.focalWall !== "object" || Array.isArray(summary.focalWall)) {
+    throw new RoomLayoutPlanningError("Planner must return one structured focal wall");
+  }
+  const focalRaw = summary.focalWall as Record<string, unknown>;
+  if (typeof focalRaw.wallId !== "string" || !wallIds.has(focalRaw.wallId) || typeof focalRaw.reason !== "string") {
+    throw new RoomLayoutPlanningError("Planner focal wall must reference a detected wall");
+  }
+  const focalWall = { wallId: focalRaw.wallId, reason: focalRaw.reason.slice(0, 300) };
+  const approximateWidthFt = finite(summary.approximateWidthFt) && summary.approximateWidthFt > 0
+    ? summary.approximateWidthFt : null;
+  const approximateDepthFt = finite(summary.approximateDepthFt) && summary.approximateDepthFt > 0
+    ? summary.approximateDepthFt : null;
+  if (!finite(summary.dimensionsConfidence) || summary.dimensionsConfidence < 0 || summary.dimensionsConfidence > 1) {
+    throw new RoomLayoutPlanningError("Planner must return dimensionsConfidence from 0 to 1");
+  }
+  if ((!roomDimensions?.widthFt && !approximateWidthFt) ||
+      (!roomDimensions?.lengthFt && !approximateDepthFt)) {
+    throw new RoomLayoutPlanningError("Planner must estimate approximate room width and depth");
+  }
+  const blockerFeatures = [...doors, ...windows, ...closetsBuiltIns, ...features.filter((item) =>
+    ["door", "window", "closet", "built-in", "vent"].includes(item.type)
+  )];
+  const zoneMap = new Map(recommendedFurnitureZones.map((zone) => [zone.id, zone]));
 
   const productMap = new Map(products.filter((item) => item.id).map((item) => [item.id!, item]));
   const rawPlacements = Array.isArray(input.placements) ? input.placements : [];
@@ -189,7 +425,6 @@ export function validateRoomLayoutPlan(
   const omitted = new Map<string, { productId: string | null; productName: string; reason: string }>();
   const seen = new Set<string>();
   const notes: string[] = [];
-
   const omit = (product: LayoutProduct, reason: string) => {
     if (!omitted.has(product.id ?? product.name)) {
       omitted.set(product.id ?? product.name, { productId: product.id ?? null, productName: product.name, reason });
@@ -219,7 +454,11 @@ export function validateRoomLayoutPlan(
     }
     const surfaces = new Set(["floor", "wall", "ceiling"]);
     const orientations = new Set(["front-facing", "left-facing", "right-facing", "diagonal"]);
-    const surface = surfaces.has(String(item.surface)) ? item.surface as PlacementSurface : "floor";
+    if (!surfaces.has(String(item.surface)) || !orientations.has(String(item.orientation))) {
+      omit(product, "The proposed attachment type or orientation is invalid.");
+      continue;
+    }
+    const surface = item.surface as PlacementSurface;
     const wallId = typeof item.wallId === "string" ? item.wallId.slice(0, 80) : null;
     if (requiresCeiling(product) && surface !== "ceiling") {
       omit(product, "The fixture was not attached to the ceiling plane.");
@@ -229,36 +468,48 @@ export function validateRoomLayoutPlan(
       omit(product, "The wall-mounted product was not attached to a detected wall plane.");
       continue;
     }
-    if (surface === "wall" && (!wallId || !walls.includes(wallId))) {
+    if (surface === "wall" && (!wallId || !wallIds.has(wallId))) {
       omit(product, "The wall-mounted product does not reference a detected wall.");
       continue;
     }
-    if (surface === "floor" && requiresWallAnchor(product) && (!wallId || !walls.includes(wallId))) {
+    if (surface === "floor" && requiresWallAnchor(product) && (!wallId || !wallIds.has(wallId))) {
       omit(product, "The storage footprint was not anchored to a detected wall.");
       continue;
     }
-    const frontClearanceIn = finite(item.frontClearanceIn) ? item.frontClearanceIn : 0;
-    const sideClearanceIn = finite(item.sideClearanceIn) ? item.sideClearanceIn : 0;
-    const mainWalkwayIn = finite(item.mainWalkwayIn) ? item.mainWalkwayIn : 0;
-    if (mainWalkwayIn < MIN_MAIN_WALKWAY_IN || frontClearanceIn < requiredFrontClearance(product)) {
+    if ((surface === "wall" || requiresWallAnchor(product)) &&
+        !usableWallSegments.some((segment) => segment.wallId === wallId && touchesWithTolerance(box, segment))) {
+      omit(product, "The wall-attached product does not align with a usable wall segment.");
+      continue;
+    }
+    const frontClearanceIn = finite(item.frontClearanceIn) ? item.frontClearanceIn : -1;
+    const sideClearanceIn = finite(item.sideClearanceIn) ? item.sideClearanceIn : -1;
+    const mainWalkwayIn = finite(item.mainWalkwayIn) ? item.mainWalkwayIn : -1;
+    const frontRequirement = requiredFrontClearance(product);
+    const sideRequirement = requiresWallAnchor(product) ? 6 : 0;
+    if (
+      mainWalkwayIn < MIN_MAIN_WALKWAY_IN || frontClearanceIn < frontRequirement ||
+      sideClearanceIn < sideRequirement
+    ) {
       omit(product, "The proposed location does not preserve required operating or walking clearance.");
       continue;
     }
-    // Vision-estimated rectangles are approximate. Reject material occupation
-    // of a path, but tolerate boundary contact when the plan also preserves
-    // the deterministic minimum walkway clearance.
-    if (surface === "floor" && circulationPaths.some((path) => overlapFraction(box, path) > 0.25)) {
-      omit(product, "The proposed footprint obstructs a primary circulation path.");
+    if (surface === "floor" && circulationZones.some((path) => overlapFraction(box, path) > 0.25)) {
+      omit(product, "The proposed footprint obstructs a primary circulation zone.");
       continue;
     }
-    if (features.some((feature) =>
-      ["door", "window", "closet", "built-in", "vent"].includes(feature.type) && overlaps(box, feature)
-    )) {
-      omit(product, "The proposed location blocks a door, window, closet, built-in, or vent.");
+    if (blockerFeatures.some((feature) => overlaps(box, feature)) ||
+        noPlacementZones.some((zone) => overlaps(box, zone))) {
+      omit(product, "The proposed location blocks an opening, built-in, vent, or no-placement zone.");
       continue;
     }
     if (surface === "floor" && accepted.some((other) => other.surface === "floor" && overlaps(box, other))) {
       omit(product, "The proposed footprint overlaps another product.");
+      continue;
+    }
+    const zoneId = typeof item.zoneId === "string" ? item.zoneId : "";
+    const plannedZone = zoneMap.get(zoneId);
+    if (!plannedZone || overlapFraction(box, plannedZone) < 0.8) {
+      omit(product, "The product does not have a valid recommended furniture zone.");
       continue;
     }
     if (roomDimensions?.widthFt && roomDimensions.lengthFt) {
@@ -274,12 +525,13 @@ export function validateRoomLayoutPlan(
       ...box,
       productId,
       productName: product.name,
-      intendedZone: typeof item.intendedZone === "string" ? item.intendedZone.slice(0, 160) : "functional room zone",
+      zoneId,
+      intendedZone: typeof item.intendedZone === "string" && item.intendedZone.trim()
+        ? item.intendedZone.slice(0, 160)
+        : plannedZone.label,
       surface,
       wallId,
-      orientation: orientations.has(String(item.orientation))
-        ? item.orientation as PlacementOrientation
-        : "front-facing",
+      orientation: item.orientation as PlacementOrientation,
       widthIn: product.widthIn!,
       depthIn: product.depthIn!,
       heightIn: product.heightIn!,
@@ -287,6 +539,14 @@ export function validateRoomLayoutPlan(
       sideClearanceIn,
       mainWalkwayIn,
       reason: typeof item.reason === "string" ? item.reason.slice(0, 300) : "Supports the room's intended function.",
+      clearanceChecks: {
+        front: { requiredIn: frontRequirement, plannedIn: frontClearanceIn, passes: true },
+        side: { requiredIn: sideRequirement, plannedIn: sideClearanceIn, passes: true },
+        mainWalkway: { requiredIn: MIN_MAIN_WALKWAY_IN, plannedIn: mainWalkwayIn, passes: true },
+        boundarySafe: true,
+        overlapFree: true,
+        obstructionFree: true,
+      },
     });
   }
 
@@ -307,10 +567,9 @@ export function validateRoomLayoutPlan(
     );
   }
   if (omitted.size > 0) notes.push("The product count was reduced to preserve fit, circulation, and architectural clearances.");
-
   const inferredArea = finite(summary.floorAreaSqFt) && summary.floorAreaSqFt > 0 ? summary.floorAreaSqFt : null;
   return {
-    version: 1,
+    version: 2,
     roomSummary: {
       floorAreaSqFt: roomDimensions?.widthFt && roomDimensions.lengthFt
         ? Math.round(roomDimensions.widthFt * roomDimensions.lengthFt)
@@ -318,11 +577,19 @@ export function validateRoomLayoutPlan(
       boundaryDescription: typeof summary.boundaryDescription === "string"
         ? summary.boundaryDescription.slice(0, 400)
         : "Room boundaries inferred from the source photograph.",
+      approximateWidthFt: roomDimensions?.widthFt ?? approximateWidthFt,
+      approximateDepthFt: roomDimensions?.lengthFt ?? approximateDepthFt,
+      dimensionSource: roomDimensions?.widthFt && roomDimensions.lengthFt ? "provided" : "vision-estimate",
+      dimensionsConfidence: roomDimensions?.widthFt && roomDimensions.lengthFt ? 1 : summary.dimensionsConfidence,
       walls,
-      usableWallSpace: cleanStrings(summary.usableWallSpace),
-      usableFloorSpace,
-      circulationPaths,
-      focalWalls: cleanStrings(summary.focalWalls),
+      doors,
+      windows,
+      closetsBuiltIns,
+      usableWallSegments,
+      circulationZones,
+      noPlacementZones,
+      focalWall,
+      recommendedFurnitureZones,
       features,
     },
     placements: accepted,
@@ -389,21 +656,20 @@ export async function analyzeRoomLayout(
   }));
   const prompt =
     "You are a professional residential interior space planner. Analyze the source room before rendering. " +
-    "Identify room boundaries, individual walls, corners, doors and swing/clearance areas, windows, closets, " +
-    "built-ins, visible vents/registers, permanent architecture, usable wall/floor space, circulation paths, and focal walls. " +
-    "Then propose a deliberate placement for each precision-eligible catalog product. Large storage anchors to a wall; " +
+    "Return a spatial plan, not a descriptive room summary. Every detected wall must have an ID, label, plane, and normalized bounds. " +
+    "Return separate normalized arrays for doors, windows, closets/built-ins, usable wall segments, circulation zones, " +
+    "no-placement zones, and recommended furniture zones. Return one focal wall that references a detected wall ID. " +
+    "Estimate room width and depth when measurements are unavailable and label those values as vision estimates. " +
+    "Then propose a deliberate placement for each precision-eligible catalog product. Every placement must reference a " +
+    "recommended furniture zone ID and include normalized coordinates, orientation, attachment surface, wall ID when relevant, " +
+    "and front, side, and main-walkway clearance values. Large storage anchors to a wall; " +
     "wall items attach to a wall plane; ceiling fixtures attach to the ceiling; tables preserve chair pull-out clearance; " +
     "rugs center on a furniture zone. Never block doors, windows, closets, vents, or circulation. For a play room preserve " +
     "separate play, wall-storage, reading/lounge, and activity zones with an open center. Use fewer products rather than crowding. " +
-    "Coordinates are normalized top-down room-plan coordinates from 0 to 1. x/y are footprint top-left. " +
-    "Return strict JSON only with this shape: " +
-    '{"roomSummary":{"floorAreaSqFt":number|null,"boundaryDescription":string,"walls":[string],' +
-    '"usableWallSpace":[string],"usableFloorSpace":[string],"circulationPaths":[{"x":number,"y":number,"width":number,"depth":number}],' +
-    '"focalWalls":[string],"features":[{"id":string,"type":"wall|corner|door|window|closet|built-in|vent|focal-wall|other",' +
-    '"label":string,"wallId":string|null,"x":number,"y":number,"width":number,"depth":number}]},' +
-    '"placements":[{"productId":string,"intendedZone":string,"surface":"floor|wall|ceiling","wallId":string|null,' +
-    '"x":number,"y":number,"width":number,"depth":number,"orientation":"front-facing|left-facing|right-facing|diagonal",' +
-    '"frontClearanceIn":number,"sideClearanceIn":number,"mainWalkwayIn":number,"reason":string}]}. ' +
+    "Coordinates are normalized top-down room-plane coordinates from 0 to 1; x/y are top-left and width/depth are extents. " +
+    "Represent walls and image-plane openings as thin non-zero rectangles. Use empty arrays when a feature type is not visible; " +
+    "never omit a required field. Return strict JSON matching this JSON Schema exactly: " +
+    JSON.stringify(ROOM_LAYOUT_JSON_SCHEMA) + ". " +
     `Room type: ${roomType}. Known dimensions: ${JSON.stringify(roomDimensions ?? null)}. ` +
     `Catalog facts: ${JSON.stringify(productFacts)}. Products marked precisionPlacementAllowed:false must not appear in placements.`;
 
@@ -492,7 +758,14 @@ export async function analyzeRoomLayout(
             ],
           },
         ],
-        response_format: { type: "json_object" },
+        response_format: {
+          type: "json_schema",
+          json_schema: {
+            name: "room_layout_plan",
+            strict: true,
+            schema: ROOM_LAYOUT_JSON_SCHEMA,
+          },
+        },
         max_completion_tokens: 3000,
         temperature: 0,
       }),
@@ -521,12 +794,13 @@ export function placementInstruction(plan: RoomLayoutPlan, productId: string): s
   if (!placement) throw new RoomLayoutPlanningError(`No validated placement for product ${productId}`);
   const wall = placement.wallId ? ` anchored to ${placement.wallId}` : "";
   return (
-    `MANDATORY PLACEMENT: put this product in the "${placement.intendedZone}" zone on the ${placement.surface}${wall}, ` +
+    `MANDATORY PLACEMENT: put this product in zone ${placement.zoneId} ("${placement.intendedZone}") on the ${placement.surface}${wall}, ` +
     `at normalized top-down position x=${placement.x.toFixed(3)}, y=${placement.y.toFixed(3)}, occupying ` +
     `width=${placement.width.toFixed(3)} and depth=${placement.depth.toFixed(3)}, oriented ${placement.orientation}. ` +
     `Use its true ${placement.widthIn}"W × ${placement.depthIn}"D × ${placement.heightIn}"H dimensions. Preserve at least ` +
     `${placement.frontClearanceIn}" front clearance, ${placement.sideClearanceIn}" side clearance, and a ` +
-    `${placement.mainWalkwayIn}" main walkway. Reason: ${placement.reason} Do not relocate it to another zone. `
+    `${placement.mainWalkwayIn}" main walkway. Server clearance checks passed: boundary, overlap, obstruction, front, side, ` +
+    `and main walkway. Reason: ${placement.reason} Do not relocate it to another zone. `
   );
 }
 
@@ -535,9 +809,13 @@ export function describeRoomLayout(plan: RoomLayoutPlan): string {
   const omitted = plan.omittedProducts.map((item) => item.productName).join(", ");
   return (
     `MANDATORY ROOM LAYOUT PLAN: ${plan.roomSummary.boundaryDescription} ` +
-    `Walls: ${plan.roomSummary.walls.join(", ")}. Usable floor: ${plan.roomSummary.usableFloorSpace.join("; ")}. ` +
-    `Focal walls: ${plan.roomSummary.focalWalls.join(", ") || "none identified"}. ` +
-    `Preserve all ${plan.roomSummary.circulationPaths.length} identified circulation paths and every door, window, ` +
+    `Approximate plane: ${plan.roomSummary.approximateWidthFt ?? "unknown"}ft wide × ` +
+    `${plan.roomSummary.approximateDepthFt ?? "unknown"}ft deep (${plan.roomSummary.dimensionSource}). ` +
+    `Walls: ${plan.roomSummary.walls.map((wall) => `${wall.id} (${wall.label})`).join(", ")}. ` +
+    `Focal wall: ${plan.roomSummary.focalWall.wallId}. ` +
+    `Furniture zones: ${plan.roomSummary.recommendedFurnitureZones.map((zone) => `${zone.id} (${zone.label})`).join(", ")}. ` +
+    `Preserve all ${plan.roomSummary.circulationZones.length} identified circulation paths and avoid all ` +
+    `${plan.roomSummary.noPlacementZones.length} no-placement zones plus every door, window, ` +
     `closet, built-in, and vent clearance. Follow each product's planned zone exactly; perspective may adjust appearance ` +
     `but not zone, mounting surface, orientation, or functional relationship. ` +
     `Render only these validated products: ${placed}. ` +

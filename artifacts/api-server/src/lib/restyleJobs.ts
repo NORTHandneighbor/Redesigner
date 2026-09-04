@@ -87,7 +87,10 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
     const sourceUrl = await objectStorageService.getSignedDownloadUrl(job.sourceStorageKey, 3600);
     let products = asCatalogItems(job.products);
     await setProgress(jobId, "Planning furniture layout");
-    const layoutPlan = job.layoutPlan
+    const storedPlan = job.layoutPlan && typeof job.layoutPlan === "object" && !Array.isArray(job.layoutPlan)
+      ? job.layoutPlan as Record<string, unknown>
+      : null;
+    const layoutPlan = storedPlan?.version === 2
       ? validateRoomLayoutPlan(job.layoutPlan, products, job.roomDimensions ?? undefined)
       : await analyzeRoomLayout(
           sourceUrl,
