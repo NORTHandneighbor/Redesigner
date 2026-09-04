@@ -508,12 +508,16 @@ export interface RoomDimensions {
   widthFt?: number;
   lengthFt?: number;
   ceilingHeightFt?: number;
+  doorWidthIn?: number;
+  windowWidthIn?: number;
+  closetOpeningWidthIn?: number;
 }
 
 /**
  * Validate and normalize a client-supplied `dimensions` object.
  * Each field is optional but, when present, must be a finite positive number
- * within sensible bounds (width/length 1–200 ft, ceiling 4–50 ft).
+ * within sensible bounds (width/length 1–200 ft, ceiling 4–50 ft, openings
+ * 12–144 in).
  * Returns { ok: true, dims } (undefined when nothing usable was supplied)
  * or { ok: false, error } describing the first invalid field.
  */
@@ -529,6 +533,9 @@ export function parseRoomDimensions(
     widthFt: { min: 1, max: 200, label: "widthFt" },
     lengthFt: { min: 1, max: 200, label: "lengthFt" },
     ceilingHeightFt: { min: 4, max: 50, label: "ceilingHeightFt" },
+    doorWidthIn: { min: 12, max: 144, label: "doorWidthIn" },
+    windowWidthIn: { min: 12, max: 144, label: "windowWidthIn" },
+    closetOpeningWidthIn: { min: 12, max: 144, label: "closetOpeningWidthIn" },
   };
   const dims: RoomDimensions = {};
   for (const key of Object.keys(bounds) as (keyof RoomDimensions)[]) {
@@ -554,6 +561,12 @@ export function describeDimensions(dims?: RoomDimensions): string {
   if (dims.ceilingHeightFt) {
     parts.push(`with ${dims.ceilingHeightFt}-foot ceilings`);
   }
+  const openings = [
+    dims.doorWidthIn && `${dims.doorWidthIn}-inch door opening`,
+    dims.windowWidthIn && `${dims.windowWidthIn}-inch window opening`,
+    dims.closetOpeningWidthIn && `${dims.closetOpeningWidthIn}-inch closet opening`,
+  ].filter(Boolean);
+  if (openings.length) parts.push(`and ${openings.join(", ")}`);
   if (parts.length === 0) return "";
   return `The room measures ${parts.join(" ")}; all furniture is realistically sized and proportioned for a room of these dimensions. `;
 }

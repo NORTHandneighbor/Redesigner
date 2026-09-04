@@ -13,6 +13,9 @@ export interface RoomDimensions {
   widthFt?: number;
   lengthFt?: number;
   ceilingHeightFt?: number;
+  doorWidthIn?: number;
+  windowWidthIn?: number;
+  closetOpeningWidthIn?: number;
 }
 
 export interface Design {
@@ -101,6 +104,8 @@ interface AppContextValue {
   setRoomType: (roomType: string | null) => void;
   /** Store optional room measurements (feet) for the current project. */
   setRoomDimensions: (dims: RoomDimensions | null) => void;
+  /** Update and persist measurements for an existing project. */
+  updateProjectRoomDimensions: (projectId: string, dims: RoomDimensions | null) => void;
   /** Store the chosen lighting mood for the current project (null = default). */
   setMoodId: (moodId: string | null) => void;
   /** Store catalog items selected by the user before restyling. */
@@ -271,6 +276,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const setRoomDimensions = useCallback((dims: RoomDimensions | null) => {
     setCurrentProject(prev => ({ ...prev, roomDimensions: dims }));
   }, []);
+
+  const updateProjectRoomDimensions = useCallback(
+    (projectId: string, dims: RoomDimensions | null) => {
+      setProjects(prev => {
+        const updated = prev.map(p => (p.id === projectId ? { ...p, roomDimensions: dims } : p));
+        persistUserProjects(updated);
+        return updated;
+      });
+      // Keep the in-progress flow in sync too, in case this project was just created.
+      setCurrentProject(prev => ({ ...prev, roomDimensions: dims }));
+    },
+    [persistUserProjects]
+  );
 
   const setMoodId = useCallback((moodId: string | null) => {
     setCurrentProject(prev => ({ ...prev, moodId }));
@@ -741,6 +759,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setCurrentStyle,
         setRoomType,
         setRoomDimensions,
+        updateProjectRoomDimensions,
         setMoodId,
         setSelectedCatalogItems,
         saveProject,

@@ -1813,6 +1813,15 @@ components:
             ceilingHeightFt:
               type: number
               description: Ceiling height in feet
+            doorWidthIn:
+              type: number
+              description: Width of the relevant door opening in inches
+            windowWidthIn:
+              type: number
+              description: Width of the relevant window opening in inches
+            closetOpeningWidthIn:
+              type: number
+              description: Width of the relevant closet opening in inches
         sourceToken:
           type: string
           description: Expiry-enforced generation token (generateToken) issued by the upload endpoint for this exact storageKey; required to authorize paid restyling
@@ -1936,6 +1945,9 @@ components:
             widthFt: { type: number }
             lengthFt: { type: number }
             ceilingHeightFt: { type: number }
+            doorWidthIn: { type: number }
+            windowWidthIn: { type: number }
+            closetOpeningWidthIn: { type: number }
         createdAt: { type: string, format: date-time }
         sourceUrl: { type: string, format: uri, nullable: true }
         sourceStorageKey: { type: string }

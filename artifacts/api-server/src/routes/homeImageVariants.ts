@@ -24,6 +24,7 @@ import { recordGeneratedImageProducts } from "../lib/generatedImageProducts.js";
 import { applyRedesignWatermark } from "../lib/redesignWatermark.js";
 import { requireAdmin } from "../lib/adminAccess.js";
 import { REVIEW_STATUSES, type ReviewStatus } from "@workspace/db";
+import { analyzeRoomLayout, RoomLayoutPlanningError } from "../lib/roomLayoutPlan.js";
 
 /**
  * Attach a shop-the-look token to a variant record when its storage key is a
@@ -210,15 +211,38 @@ router.post(
         }
         throw err;
       }
+      const layoutPlan = await analyzeRoomLayout(
+        sourceUrl,
+        roomType ?? "room",
+        matchedItems,
+        parsedDims.dims,
+        req.log,
+      );
+      const placedIds = new Set(layoutPlan.placements.map((placement) => placement.productId));
+      matchedItems = matchedItems.filter((item) => item.id && placedIds.has(item.id));
+      // Rebuild after deterministic planning so the image model sees only the
+      // successfully validated immutable catalog subset.
+      prompt = buildRestylePrompt(
+        resolvedStyleId,
+        roomType ?? "room",
+        parsedDims.dims,
+        matchedItems,
+        parsedMood.moodId,
+      );
 
       req.log.info(
-        { parentId, imageKey, styleLabel, styleId, roomType, dimensions: parsedDims.dims },
+        { parentId, imageKey, styleLabel, styleId, roomType, dimensions: parsedDims.dims, placedProducts: matchedItems.length },
         "Starting GPT Image 2 restyle",
       );
 
       // Run the shared GPT Image 2 photo-edit pipeline. Walls, floors,
       // ceilings, and windows keep the original photo's pixels.
-      const { buffer: generatedBuffer, graded } = await callInteriorDesign(sourceUrl, prompt, req.log, { products: matchedItems, styleId: resolvedStyleId, roomType });
+      const { buffer: generatedBuffer, graded } = await callInteriorDesign(sourceUrl, prompt, req.log, {
+        products: matchedItems,
+        styleId: resolvedStyleId,
+        roomType,
+        layoutPlan,
+      });
       const imageBuffer = await applyRedesignWatermark(generatedBuffer);
       const contentType = "image/jpeg";
 
@@ -273,6 +297,10 @@ router.post(
       req.log.error({ err: error }, "Error generating restyle variant");
       if (error instanceof ProviderError) {
         res.status(502).json({ error: error.userMessage });
+        return;
+      }
+      if (error instanceof RoomLayoutPlanningError) {
+        res.status(422).json({ error: error.userMessage });
         return;
       }
       res.status(500).json({ error: "Failed to generate restyle — please try again." });

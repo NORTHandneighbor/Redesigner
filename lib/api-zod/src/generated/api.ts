@@ -232,7 +232,10 @@ export const RestyleRoomBody = zod.object({
   "dimensions": zod.object({
   "widthFt": zod.number().optional().describe('Room width in feet'),
   "lengthFt": zod.number().optional().describe('Room length in feet'),
-  "ceilingHeightFt": zod.number().optional().describe('Ceiling height in feet')
+  "ceilingHeightFt": zod.number().optional().describe('Ceiling height in feet'),
+  "doorWidthIn": zod.number().optional().describe('Width of the relevant door opening in inches'),
+  "windowWidthIn": zod.number().optional().describe('Width of the relevant window opening in inches'),
+  "closetOpeningWidthIn": zod.number().optional().describe('Width of the relevant closet opening in inches')
 }).optional().describe('Optional room measurements used to keep generated furniture realistically scaled'),
   "sourceToken": zod.string().describe('Expiry-enforced generation token (generateToken) issued by the upload endpoint for this exact storageKey; required to authorize paid restyling'),
   "moodId": zod.enum(['light-timeless', 'warm-collected', 'moody-cozy']).optional().describe('Optional lighting\/atmosphere mood. Affects brightness and contrast only, never the style. Defaults to warm-collected (historical behavior).'),
@@ -290,7 +293,10 @@ export const ListSavedDesignsResponse = zod.object({
   "roomDimensions": zod.object({
   "widthFt": zod.number().optional(),
   "lengthFt": zod.number().optional(),
-  "ceilingHeightFt": zod.number().optional()
+  "ceilingHeightFt": zod.number().optional(),
+  "doorWidthIn": zod.number().optional(),
+  "windowWidthIn": zod.number().optional(),
+  "closetOpeningWidthIn": zod.number().optional()
 }).nullable(),
   "createdAt": zod.coerce.date(),
   "sourceUrl": zod.string().url().nullable(),

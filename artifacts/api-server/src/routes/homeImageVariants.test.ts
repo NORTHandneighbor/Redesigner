@@ -16,6 +16,9 @@ import request from "supertest";
 
 const mockMatchCatalogItems = vi.hoisted(() => vi.fn());
 const mockApplyRedesignWatermark = vi.hoisted(() => vi.fn(async (buffer: Buffer) => buffer));
+const mockCallInteriorDesign = vi.hoisted(() => vi.fn());
+const mockAnalyzeRoomLayout = vi.hoisted(() => vi.fn());
+const mockRecordGeneratedImageProducts = vi.hoisted(() => vi.fn());
 const mockCatalogUnavailableError = vi.hoisted(() => {
   class CatalogUnavailableError extends Error {
     constructor() {
@@ -33,6 +36,21 @@ vi.mock("../lib/catalogMatch.js", () => ({
 
 vi.mock("../lib/redesignWatermark.js", () => ({
   applyRedesignWatermark: mockApplyRedesignWatermark,
+}));
+
+vi.mock("../lib/roomLayoutPlan.js", () => {
+  class RoomLayoutPlanningError extends Error {
+    userMessage: string;
+    constructor(message: string, userMessage = message) {
+      super(message);
+      this.userMessage = userMessage;
+    }
+  }
+  return { analyzeRoomLayout: mockAnalyzeRoomLayout, RoomLayoutPlanningError };
+});
+
+vi.mock("../lib/generatedImageProducts.js", () => ({
+  recordGeneratedImageProducts: mockRecordGeneratedImageProducts,
 }));
 
 // Mock auth — returns an authenticated user with id "user-1".
@@ -85,7 +103,7 @@ vi.mock("../lib/interiorRestyle.js", async (importOriginal) => {
   const original = await importOriginal<typeof import("../lib/interiorRestyle.js")>();
   return {
     ...original,
-    callInteriorDesign: vi.fn().mockResolvedValue({ buffer: Buffer.from("fake-jpeg"), graded: true }),
+    callInteriorDesign: mockCallInteriorDesign,
   };
 });
 
@@ -160,12 +178,21 @@ function setupDbForSuccess() {
 
 const AUTH_HEADER = { Authorization: "Bearer mock-token" };
 const CATALOG_ITEM = {
+  id: "catalog-chair",
   name: "Lumbar Chair",
   category: "chair",
   widthIn: 26,
   depthIn: 28,
   heightIn: 34,
   notes: null,
+};
+
+const VALIDATED_LAYOUT = {
+  version: 2 as const,
+  placements: [{ productId: "catalog-chair" }],
+  omittedProducts: [{ productId: "omitted-decor", productName: "Decor", reason: "Too many products" }],
+  validationNotes: [],
+  roomSummary: {},
 };
 
 describe("POST /home-images/:id/variants", () => {
@@ -202,6 +229,12 @@ describe("POST /home-images/:id/restyle", () => {
     mockMatchCatalogItems.mockReset();
     mockDbSelect.mockReset();
     mockDbInsert.mockReset();
+    mockAnalyzeRoomLayout.mockReset();
+    mockCallInteriorDesign.mockReset();
+    mockRecordGeneratedImageProducts.mockReset();
+    mockAnalyzeRoomLayout.mockResolvedValue(VALIDATED_LAYOUT);
+    mockCallInteriorDesign.mockResolvedValue({ buffer: Buffer.from("fake-jpeg"), graded: true });
+    mockRecordGeneratedImageProducts.mockResolvedValue(undefined);
     // Default: catalog has one item (success path).
     mockMatchCatalogItems.mockResolvedValue([CATALOG_ITEM]);
     setupDbForSuccess();
@@ -289,6 +322,43 @@ describe("POST /home-images/:id/restyle", () => {
     expect(res.body).toHaveProperty("storageKey");
   });
 
+  it("passes the validated layout to generation and records only placed catalog products", async () => {
+    const placed = { ...CATALOG_ITEM, id: "placed-chair" };
+    const omitted = { ...CATALOG_ITEM, id: "omitted-chair", name: "Omitted Chair" };
+    mockMatchCatalogItems.mockResolvedValue([placed, omitted]);
+    const plan = {
+      ...VALIDATED_LAYOUT,
+      placements: [{ productId: placed.id }],
+      omittedProducts: [{ productId: omitted.id, productName: omitted.name, reason: "No valid wall segment" }],
+    };
+    mockAnalyzeRoomLayout.mockResolvedValue(plan);
+    const recordSpy = vi.fn().mockReturnValue({ returning: vi.fn().mockResolvedValue([VARIANT_RECORD]) });
+    mockDbInsert.mockReturnValue({ values: recordSpy });
+
+    const res = await request(app)
+      .post("/home-images/img-1/restyle")
+      .set(AUTH_HEADER)
+      .send({ imageKey: "concept1", styleId: "warm-minimal", roomType: "living-room" });
+
+    expect(res.status).toBe(201);
+    expect(mockAnalyzeRoomLayout).toHaveBeenCalledWith(
+      "https://storage.example.com/photo.jpg", "living-room",
+      expect.arrayContaining([expect.objectContaining({ id: placed.id })]), undefined, expect.anything(),
+    );
+    expect(mockCallInteriorDesign).toHaveBeenCalledWith(
+      "https://storage.example.com/photo.jpg", expect.any(String), expect.anything(),
+      expect.objectContaining({
+        layoutPlan: plan,
+        products: expect.arrayContaining([expect.objectContaining({ id: placed.id })]),
+      }),
+    );
+    expect(mockCallInteriorDesign.mock.calls[0]?.[3]?.products).toHaveLength(1);
+    expect(mockRecordGeneratedImageProducts).toHaveBeenCalledWith(
+      "/objects/generated/restyle.jpg",
+      [expect.objectContaining({ id: placed.id })],
+    );
+  });
+
   it("returns 400 for an unknown moodId", async () => {
     const res = await request(app)
       .post("/home-images/img-1/restyle")
@@ -346,8 +416,7 @@ describe("POST /home-images/:id/restyle", () => {
   });
 
   it("records gradingStatus='ungraded' on the review row when callInteriorDesign reports graded=false", async () => {
-    const { callInteriorDesign: mockCID } = await import("../lib/interiorRestyle.js") as any;
-    mockCID.mockResolvedValueOnce({ buffer: Buffer.from("fake-jpeg"), graded: false });
+    mockCallInteriorDesign.mockResolvedValueOnce({ buffer: Buffer.from("fake-jpeg"), graded: false });
     const reviewValuesSpy = vi.fn().mockReturnValue({ returning: vi.fn().mockResolvedValue([VARIANT_RECORD]) });
     let insertCallIndex = 0;
     mockDbInsert.mockImplementation(() => {

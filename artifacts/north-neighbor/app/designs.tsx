@@ -11,7 +11,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
@@ -78,6 +78,10 @@ function createRequestId(): string {
 
 const pause = (milliseconds: number) => new Promise<void>(resolve => setTimeout(resolve, milliseconds));
 
+function needsMeasurements(message: string | null): boolean {
+  return !!message && /(unknown room dimensions|room dimensions|measurements?)/i.test(message);
+}
+
 export default function DesignsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -140,6 +144,7 @@ export default function DesignsScreen() {
     const sourceToken = currentProject.roomSourceToken;
     const roomType = currentProject.roomType ?? undefined;
     const moodId = currentProject.moodId ?? undefined;
+    const roomDimensions = currentProject.roomDimensions ?? undefined;
     const hasRealImage =
       !!(roomImageId && roomStorageKey && !roomStorageKey.startsWith('mock/'));
 
@@ -174,6 +179,7 @@ export default function DesignsScreen() {
             imageKey: design.imageKey,
             roomType,
             moodId,
+            dimensions: roomDimensions,
             label: design.name,
           });
           if (!cancelled) {
@@ -192,7 +198,8 @@ export default function DesignsScreen() {
           console.error(`[NN] GPT Image 2 restyle failed for ${design.imageKey}:`, err);
           if (!cancelled) {
             failedAuthDesignId.current = design.id;
-            const serverMsg = (err as { data?: { error?: string } })?.data?.error;
+            const serverMsg = (err as { data?: { error?: string }; message?: string })?.data?.error
+              ?? (err as { message?: string })?.message;
             setAuthRestyleError(serverMsg ?? 'AI styling failed. Tap Retry to try again.');
           }
         }
@@ -237,6 +244,7 @@ export default function DesignsScreen() {
           roomType: meta.roomType,
           sourceToken: meta.sourceToken,
           requestId: job.requestId,
+          dimensions: activeProject?.roomDimensions ?? currentProject.roomDimensions ?? undefined,
         });
         job = { ...job, jobId: queued.jobId, jobToken: queued.jobToken };
         // Store the capability before polling so a remounted screen resumes
@@ -280,7 +288,8 @@ export default function DesignsScreen() {
       console.error('[NN] Guest restyle failed:', err);
       if (isCancelled()) return false;
       const status = (err as { status?: number })?.status;
-      const serverMessage = (err as { data?: { error?: string } })?.data?.error;
+      const serverMessage = (err as { data?: { error?: string }; message?: string })?.data?.error
+        ?? (err as { message?: string })?.message;
       if ((err as { jobFailed?: boolean })?.jobFailed) {
         await AsyncStorage.removeItem(storageKey);
       }
@@ -330,6 +339,7 @@ export default function DesignsScreen() {
         imageKey: target.imageKey,
         roomType: activeProj?.roomType ?? undefined,
         moodId: activeProj?.moodId ?? undefined,
+        dimensions: activeProj?.roomDimensions ?? undefined,
         label: target.name,
       });
       addGeneratedVariant(projectId, target.id, {
@@ -345,7 +355,8 @@ export default function DesignsScreen() {
       failedAuthDesignId.current = null;
     } catch (err) {
       console.error(`[NN] Auth restyle retry failed for ${target.imageKey}:`, err);
-      const serverMsg = (err as { data?: { error?: string } })?.data?.error;
+      const serverMsg = (err as { data?: { error?: string }; message?: string })?.data?.error
+        ?? (err as { message?: string })?.message;
       firstErrMsg = serverMsg ?? 'AI styling failed. Tap Retry to try again.';
     } finally {
       setIsRetryingAuth(false);
@@ -353,6 +364,11 @@ export default function DesignsScreen() {
         setAuthRestyleError(firstErrMsg);
       }
     }
+  };
+
+  const handleAddMeasurements = () => {
+    const query = projectId ? `?projectId=${encodeURIComponent(projectId)}&returnToDesigns=1` : '';
+    router.push(`/room-measurements${query}` as Href);
   };
 
   const rotate = spinAnim.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
@@ -664,17 +680,23 @@ export default function DesignsScreen() {
               <View style={[ss.genErrorBanner, { backgroundColor: colors.secondary }]}>
                 <Ionicons name="alert-circle-outline" size={20} color={colors.destructive} />
                 <Text style={[ss.genErrorText, { color: colors.foreground }]}>{guestGenError}</Text>
-                <Pressable
-                  onPress={handleRetryGuestGeneration}
-                  disabled={isRetryingGuest}
-                  style={[ss.genErrorRetryBtn, { backgroundColor: colors.primary, opacity: isRetryingGuest ? 0.6 : 1 }]}
-                >
-                  {isRetryingGuest ? (
-                    <ActivityIndicator size="small" color="#fff" />
-                  ) : (
-                    <Text style={ss.genErrorRetryText}>Retry</Text>
-                  )}
-                </Pressable>
+                {needsMeasurements(guestGenError) ? (
+                  <Pressable onPress={handleAddMeasurements} style={[ss.genErrorRetryBtn, { backgroundColor: colors.primary }]}>
+                    <Text style={ss.genErrorRetryText}>Add measurements</Text>
+                  </Pressable>
+                ) : (
+                  <Pressable
+                    onPress={handleRetryGuestGeneration}
+                    disabled={isRetryingGuest}
+                    style={[ss.genErrorRetryBtn, { backgroundColor: colors.primary, opacity: isRetryingGuest ? 0.6 : 1 }]}
+                  >
+                    {isRetryingGuest ? (
+                      <ActivityIndicator size="small" color="#fff" />
+                    ) : (
+                      <Text style={ss.genErrorRetryText}>Retry</Text>
+                    )}
+                  </Pressable>
+                )}
               </View>
             )}
 
@@ -683,17 +705,23 @@ export default function DesignsScreen() {
               <View style={[ss.genErrorBanner, { backgroundColor: colors.secondary }]}>
                 <Ionicons name="alert-circle-outline" size={20} color={colors.destructive} />
                 <Text style={[ss.genErrorText, { color: colors.foreground }]}>{authRestyleError}</Text>
-                <Pressable
-                  onPress={handleRetryAuthGeneration}
-                  disabled={isRetryingAuth}
-                  style={[ss.genErrorRetryBtn, { backgroundColor: colors.primary, opacity: isRetryingAuth ? 0.6 : 1 }]}
-                >
-                  {isRetryingAuth ? (
-                    <ActivityIndicator size="small" color="#fff" />
-                  ) : (
-                    <Text style={ss.genErrorRetryText}>Retry</Text>
-                  )}
-                </Pressable>
+                {needsMeasurements(authRestyleError) ? (
+                  <Pressable onPress={handleAddMeasurements} style={[ss.genErrorRetryBtn, { backgroundColor: colors.primary }]}>
+                    <Text style={ss.genErrorRetryText}>Add measurements</Text>
+                  </Pressable>
+                ) : (
+                  <Pressable
+                    onPress={handleRetryAuthGeneration}
+                    disabled={isRetryingAuth}
+                    style={[ss.genErrorRetryBtn, { backgroundColor: colors.primary, opacity: isRetryingAuth ? 0.6 : 1 }]}
+                  >
+                    {isRetryingAuth ? (
+                      <ActivityIndicator size="small" color="#fff" />
+                    ) : (
+                      <Text style={ss.genErrorRetryText}>Retry</Text>
+                    )}
+                  </Pressable>
+                )}
               </View>
             )}
 

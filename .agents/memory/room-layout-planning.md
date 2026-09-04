@@ -9,6 +9,12 @@ Vision-estimated coordinates are planning guidance, not verified physical measur
 
 **How to apply:** Every durable Atelier generation must persist a validated plan before image generation, pass it to every insertion and retry, and reduce the product count when validation rejects an item. Keep the separate measured Fit Check flow as the only source of verified fit claims.
 
+User-entered room width, length, and ceiling height are authoritative solver constraints. Vision may still estimate normalized opening and usable-wall locations inside those known dimensions; optional opening widths refine those estimates without requiring exhaustive wall measurements.
+
+**Why:** Source photos often cannot establish reliable scale, but asking users to measure every wall or object would make redesign setup impractical.
+
+**How to apply:** Preserve the uploaded photo and room selection when measurements are missing. Retry deterministic product reduction and compatible smaller snapshot products before asking only for the missing room dimensions.
+
 Replicate Llama Scout may repeatedly return its canned “My name is Meta AI” response instead of JSON for one-image planning requests, even when the envelope works for two-image grading. Keep bounded, serialized retries and use the managed structured-vision fallback; fail closed if neither provider returns a valid plan.
 
 **Why:** This occurred consistently during a live source-only playroom probe, while the Replit-managed OpenAI vision fallback returned usable room geometry.

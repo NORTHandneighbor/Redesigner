@@ -10,4 +10,7 @@ export type SavedDesignRoomDimensions = {
   widthFt?: number;
   lengthFt?: number;
   ceilingHeightFt?: number;
+  doorWidthIn?: number;
+  windowWidthIn?: number;
+  closetOpeningWidthIn?: number;
 } | null;

@@ -4,6 +4,8 @@ import {
   describeRoomLayout,
   placementInstruction,
   validateRoomLayoutPlan,
+  preferSmallerSnapshotVariants,
+  reduceProductsForSafeLayout,
   type LayoutProduct,
 } from "./roomLayoutPlan.js";
 
@@ -204,6 +206,58 @@ describe("validateRoomLayoutPlan", () => {
     expect(plan.omittedProducts).toEqual(expect.arrayContaining([
       expect.objectContaining({ productId: "carolina", reason: expect.stringMatching(/no-placement zone/i) }),
     ]));
+  });
+
+  it("treats supplied width and length as authoritative rather than vision estimates", () => {
+    const raw = deliberatePlayroomPlan();
+    raw.roomSummary.approximateWidthFt = 99;
+    raw.roomSummary.approximateDepthFt = 99;
+    const plan = validateRoomLayoutPlan(raw, [cubby, carolina], {
+      widthFt: 12,
+      lengthFt: 12,
+      ceilingHeightFt: 8,
+    });
+
+    expect(plan.roomSummary).toMatchObject({
+      approximateWidthFt: 12,
+      approximateDepthFt: 12,
+      floorAreaSqFt: 144,
+      dimensionSource: "provided",
+      dimensionsConfidence: 1,
+    });
+  });
+
+  it("asks for named measurements when incomplete dimensions have low vision confidence", () => {
+    const raw = deliberatePlayroomPlan();
+    raw.roomSummary.dimensionsConfidence = 0.2;
+    try {
+      validateRoomLayoutPlan(raw, [cubby, carolina], { widthFt: 12 });
+      throw new Error("expected layout validation to fail");
+    } catch (error) {
+      expect(error).toMatchObject({
+        userMessage: expect.stringMatching(/room length, ceiling height.*provide these measurements/i),
+      });
+    }
+  });
+
+  it("uses only a smaller compatible item in the immutable snapshot after deterministic reduction", () => {
+    const decor: LayoutProduct = {
+      id: "decor",
+      name: "Decorative Floor Lamp",
+      category: "decor",
+      widthIn: 18,
+      depthIn: 18,
+      heightIn: 60,
+    };
+    const smallCubby: LayoutProduct = {
+      ...cubby,
+      id: "small-cubby",
+      name: "Compact Toy Cubby",
+      widthIn: 30,
+      depthIn: 14,
+    };
+    expect(reduceProductsForSafeLayout([cubby, decor])).toEqual([cubby]);
+    expect(preferSmallerSnapshotVariants([cubby, smallCubby])).toEqual([smallCubby]);
   });
 
   it("requests strict JSON Schema from the managed vision fallback", async () => {

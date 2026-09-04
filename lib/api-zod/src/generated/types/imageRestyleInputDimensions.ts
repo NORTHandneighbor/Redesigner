@@ -16,4 +16,10 @@ export type ImageRestyleInputDimensions = {
   lengthFt?: number;
   /** Ceiling height in feet */
   ceilingHeightFt?: number;
+  /** Width of the relevant door opening in inches */
+  doorWidthIn?: number;
+  /** Width of the relevant window opening in inches */
+  windowWidthIn?: number;
+  /** Width of the relevant closet opening in inches */
+  closetOpeningWidthIn?: number;
 };

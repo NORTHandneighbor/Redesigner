@@ -226,13 +226,48 @@ const ROOM_LAYOUT_JSON_SCHEMA = {
 } as const;
 
 export class RoomLayoutPlanningError extends Error {
-  readonly userMessage =
-    "The room layout could not be planned safely. Please verify the room dimensions or try a clearer room photo.";
+  readonly userMessage: string;
 
-  constructor(detail: string) {
+  constructor(detail: string, userMessage?: string) {
     super(detail);
     this.name = "RoomLayoutPlanningError";
+    const lower = detail.toLowerCase();
+    this.userMessage = userMessage ??
+      (lower.includes("usable wall segment")
+        ? "We couldn't find a valid wall segment for the selected furniture. Please try a clearer room photo or provide room measurements."
+        : lower.includes("clearance") || lower.includes("activity-table") || lower.includes("table")
+          ? "The selected table or furniture does not have enough safe operating clearance in this room. Please provide measurements or choose fewer products."
+          : lower.includes("no selected catalog product") || lower.includes("overlap")
+            ? "Too many selected products cannot fit safely in this room. Please provide measurements or choose fewer products."
+            : "The room layout could not be planned safely. Please verify the room dimensions or try a clearer room photo.");
   }
+}
+
+const MIN_DIMENSION_CONFIDENCE = 0.7;
+type PlannerDimensions = {
+  widthFt?: number;
+  lengthFt?: number;
+  ceilingHeightFt?: number;
+  doorWidthIn?: number;
+  windowWidthIn?: number;
+  closetOpeningWidthIn?: number;
+};
+
+function missingRoomDimensions(dimensions?: PlannerDimensions): string[] {
+  const labels: Array<[keyof PlannerDimensions, string]> = [
+    ["widthFt", "room width"],
+    ["lengthFt", "room length"],
+    ["ceilingHeightFt", "ceiling height"],
+  ];
+  return labels.filter(([key]) => !finite(dimensions?.[key]) || dimensions?.[key]! <= 0).map(([, label]) => label);
+}
+
+function measurementsNeededError(missing: string[]): RoomLayoutPlanningError {
+  const named = missing.join(", ");
+  return new RoomLayoutPlanningError(
+    `Missing or low-confidence dimensions: ${named}`,
+    `We need measurements for the following room dimensions before we can plan this safely: ${named}. Please provide these measurements and try again.`,
+  );
 }
 
 function finite(value: unknown): value is number {
@@ -308,7 +343,7 @@ function requiredFrontClearance(product: LayoutProduct): number {
 export function validateRoomLayoutPlan(
   raw: unknown,
   products: LayoutProduct[],
-  roomDimensions?: { widthFt?: number; lengthFt?: number; ceilingHeightFt?: number },
+  roomDimensions?: PlannerDimensions,
 ): RoomLayoutPlan {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     throw new RoomLayoutPlanningError("Planner response is not an object");
@@ -410,9 +445,13 @@ export function validateRoomLayoutPlan(
   if (!finite(summary.dimensionsConfidence) || summary.dimensionsConfidence < 0 || summary.dimensionsConfidence > 1) {
     throw new RoomLayoutPlanningError("Planner must return dimensionsConfidence from 0 to 1");
   }
+  const missingDimensions = missingRoomDimensions(roomDimensions);
+  if (missingDimensions.length > 0 && summary.dimensionsConfidence < MIN_DIMENSION_CONFIDENCE) {
+    throw measurementsNeededError(missingDimensions);
+  }
   if ((!roomDimensions?.widthFt && !approximateWidthFt) ||
       (!roomDimensions?.lengthFt && !approximateDepthFt)) {
-    throw new RoomLayoutPlanningError("Planner must estimate approximate room width and depth");
+    throw measurementsNeededError(missingDimensions.length > 0 ? missingDimensions : ["room width", "room length"]);
   }
   const blockerFeatures = [...doors, ...windows, ...closetsBuiltIns, ...features.filter((item) =>
     ["door", "window", "closet", "built-in", "vent"].includes(item.type)
@@ -629,11 +668,11 @@ async function waitForPlanner(prediction: Record<string, unknown>, token: string
   throw new RoomLayoutPlanningError("Room planner timed out");
 }
 
-export async function analyzeRoomLayout(
+async function analyzeRoomLayoutOnce(
   sourceUrl: string,
   roomType: string,
   products: LayoutProduct[],
-  roomDimensions: { widthFt?: number; lengthFt?: number; ceilingHeightFt?: number } | undefined,
+  roomDimensions: PlannerDimensions | undefined,
   log: PipelineLogger,
 ): Promise<RoomLayoutPlan> {
   const token = process.env.REPLICATE_API_TOKEN;
@@ -659,7 +698,9 @@ export async function analyzeRoomLayout(
     "Return a spatial plan, not a descriptive room summary. Every detected wall must have an ID, label, plane, and normalized bounds. " +
     "Return separate normalized arrays for doors, windows, closets/built-ins, usable wall segments, circulation zones, " +
     "no-placement zones, and recommended furniture zones. Return one focal wall that references a detected wall ID. " +
-    "Estimate room width and depth when measurements are unavailable and label those values as vision estimates. " +
+    "Treat every supplied room width, room length, and ceiling height as authoritative measurements; never estimate, replace, or contradict them. " +
+    "When any room measurement is absent, estimate only that missing measurement and report dimensionsConfidence conservatively. " +
+    "Use supplied opening widths to scale the matching door, window, or closet opening; otherwise estimate their normalized positions from the photo. " +
     "Then propose a deliberate placement for each precision-eligible catalog product. Every placement must reference a " +
     "recommended furniture zone ID and include normalized coordinates, orientation, attachment surface, wall ID when relevant, " +
     "and front, side, and main-walkway clearance values. Large storage anchors to a wall; " +
@@ -670,7 +711,7 @@ export async function analyzeRoomLayout(
     "Represent walls and image-plane openings as thin non-zero rectangles. Use empty arrays when a feature type is not visible; " +
     "never omit a required field. Return strict JSON matching this JSON Schema exactly: " +
     JSON.stringify(ROOM_LAYOUT_JSON_SCHEMA) + ". " +
-    `Room type: ${roomType}. Known dimensions: ${JSON.stringify(roomDimensions ?? null)}. ` +
+    `Room type: ${roomType}. Authoritative provided dimensions (do not override): ${JSON.stringify(roomDimensions ?? null)}. ` +
     `Catalog facts: ${JSON.stringify(productFacts)}. Products marked precisionPlacementAllowed:false must not appear in placements.`;
 
   let lastError: unknown = new RoomLayoutPlanningError("No room planner returned a result");
@@ -787,6 +828,102 @@ export async function analyzeRoomLayout(
     return plan;
   }
   throw lastError;
+}
+
+function isNonessentialDecor(product: LayoutProduct): boolean {
+  return /\b(decor|accessory|art|print|painting|mirror|lamp|sconce|rug|plant|pillow|throw)\b/i
+    .test(`${product.requiredCategory ?? ""} ${product.category} ${product.name}`);
+}
+
+/** Keep core furnishings first; this is deterministic and never invents an item. */
+export function reduceProductsForSafeLayout(products: LayoutProduct[]): LayoutProduct[] {
+  const essentials = products.filter((product) => !isNonessentialDecor(product));
+  return essentials.length > 0 ? essentials : products.slice(0, 1);
+}
+
+function reduceSelectedProducts(products: LayoutProduct[]): LayoutProduct[] {
+  // Preserve snapshot/catalog order and remove the tail only. This makes the
+  // first recovery auditable rather than silently re-prioritizing products.
+  return products.slice(0, Math.max(1, Math.ceil(products.length * 0.7)));
+}
+
+/**
+ * A "variant" can only be another real item captured in this immutable job
+ * snapshot, with the same stable requirement/category and a smaller footprint.
+ */
+export function preferSmallerSnapshotVariants(products: LayoutProduct[], snapshot = products): LayoutProduct[] {
+  return products.map((product) => {
+    if (!finite(product.widthIn) || !finite(product.depthIn)) return product;
+    const replacement = snapshot
+      .filter((candidate) =>
+        candidate.id && candidate.id !== product.id &&
+        (candidate.requiredCategory === product.requiredCategory || candidate.category === product.category) &&
+        finite(candidate.widthIn) && finite(candidate.depthIn) &&
+        candidate.widthIn! <= product.widthIn! && candidate.depthIn! <= product.depthIn! &&
+        (candidate.widthIn! < product.widthIn! || candidate.depthIn! < product.depthIn!),
+      )
+      .sort((a, b) => (a.widthIn! * a.depthIn!) - (b.widthIn! * b.depthIn!))[0];
+    return replacement ?? product;
+  }).filter((product, index, selected) => selected.findIndex((item) => item.id === product.id) === index);
+}
+
+/**
+ * Retry only with a progressively safer subset. Each attempt still uses the
+ * same strict normalizer; no coordinates, products, or dimensions are made up.
+ */
+export async function analyzeRoomLayout(
+  sourceUrl: string,
+  roomType: string,
+  products: LayoutProduct[],
+  roomDimensions: PlannerDimensions | undefined,
+  log: PipelineLogger,
+): Promise<RoomLayoutPlan> {
+  const reduced = reduceSelectedProducts(products);
+  const smaller = preferSmallerSnapshotVariants(reduced, products);
+  const minimal = reduceProductsForSafeLayout(smaller).filter((product) => !isNonessentialDecor(product));
+  const attempts = [products, reduced, smaller, minimal]
+    .filter((attempt, index, all) => attempt.length > 0 &&
+      all.findIndex((other) => other.map((item) => item.id).join(",") === attempt.map((item) => item.id).join(",")) === index);
+  let lastError: unknown;
+  let measurementError: RoomLayoutPlanningError | undefined;
+  let concreteSafetyError: RoomLayoutPlanningError | undefined;
+  for (const [index, attempt] of attempts.entries()) {
+    try {
+      const plan = await analyzeRoomLayoutOnce(sourceUrl, roomType, attempt, roomDimensions, log);
+      if (index > 0) {
+        plan.validationNotes.unshift(
+          index === 1
+            ? "Recovery used a reduced product selection to preserve safe clearances."
+            : index === 2
+              ? "Recovery selected smaller compatible catalog variants from the saved product snapshot."
+              : "Recovery removed nonessential decor to preserve safe clearances.",
+        );
+      }
+      return plan;
+    } catch (error) {
+      lastError = error;
+      if (error instanceof RoomLayoutPlanningError && error.userMessage.startsWith("We need measurements")) {
+        measurementError = error;
+      }
+      if (
+        error instanceof RoomLayoutPlanningError &&
+        error.userMessage !== "The room layout could not be planned safely. Please verify the room dimensions or try a clearer room photo." &&
+        !error.userMessage.startsWith("We need measurements")
+      ) {
+        concreteSafetyError = error;
+      }
+      log.info({ attempt: index + 1, productCount: attempt.length }, "Safe layout attempt did not validate; trying ordered recovery");
+    }
+  }
+  // A low-confidence assessment of an incomplete room remains unsafe even if
+  // a later provider reply fails for a different structural reason.
+  if (measurementError) throw measurementError;
+  // When dimensions are complete, report the actual deterministic safety
+  // cause found by any recovery attempt instead of replacing it with a later
+  // provider-format failure.
+  if (missingRoomDimensions(roomDimensions).length === 0 && concreteSafetyError) throw concreteSafetyError;
+  if (lastError instanceof RoomLayoutPlanningError) throw lastError;
+  throw new RoomLayoutPlanningError("All deterministic room-layout recovery attempts failed");
 }
 
 export function placementInstruction(plan: RoomLayoutPlan, productId: string): string {

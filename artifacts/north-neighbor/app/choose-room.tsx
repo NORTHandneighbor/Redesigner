@@ -42,7 +42,7 @@ export default function ChooseRoomScreen() {
     if (!selected) return;
     setRoomType(selected);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    router.push('/designs');
+    router.push('/room-measurements');
   };
 
   return (
