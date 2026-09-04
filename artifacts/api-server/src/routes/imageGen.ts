@@ -15,6 +15,7 @@ import {
   ROOM_LABELS,
   designDirectionForStyle,
   buildFurnishingCandidateSnapshot,
+  type CatalogPromptItem,
 } from "../lib/interiorRestyle.js";
 import { editWithGptImage, OpenAiImageError, OPENAI_IMAGE_MODEL } from "../lib/openaiImage.js";
 import { matchCatalogItems, CatalogUnavailableError } from "../lib/catalogMatch.js";
@@ -444,9 +445,18 @@ router.post("/image-gen/saved-designs", async (req: Request, res: Response) => {
 
 router.post("/image-gen/saved-designs/:id/regenerate", async (req: Request, res: Response) => {
   const designId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-  const { libraryToken, requestId } = req.body as { libraryToken?: string; requestId?: string };
+  const { libraryToken, requestId, dimensions } = req.body as {
+    libraryToken?: string;
+    requestId?: string;
+    dimensions?: unknown;
+  };
   if (!designId || !isUuid(designId) || !libraryToken || !isUuid(libraryToken) || !requestId || !isUuid(requestId)) {
     res.status(400).json({ error: "libraryToken and requestId must be UUIDs" });
+    return;
+  }
+  const parsedDims = parseRoomDimensions(dimensions);
+  if (!parsedDims.ok) {
+    res.status(400).json({ error: parsedDims.error });
     return;
   }
   try {
@@ -483,6 +493,22 @@ router.post("/image-gen/saved-designs/:id/regenerate", async (req: Request, res:
     }
     if (!(await checkGenerationLimit(req, res))) return;
 
+    // Refinement fields overlay the original request so callers can supply
+    // only the newly measured dimension/opening. The source image, room type,
+    // design direction, and job-time candidate snapshot remain immutable.
+    const sourceDimensions = parseRoomDimensions(sourceJob.roomDimensions);
+    const refinedDimensions = {
+      ...(sourceDimensions.ok ? sourceDimensions.dims : {}),
+      ...(parsedDims.dims ?? {}),
+    };
+    const roomDimensions = Object.keys(refinedDimensions).length > 0 ? refinedDimensions : undefined;
+    const sourceProducts = Array.isArray(sourceJob.products)
+      ? sourceJob.products.filter((item): item is CatalogPromptItem =>
+        Boolean(item) && typeof item === "object" &&
+        typeof (item as { name?: unknown }).name === "string" &&
+        typeof (item as { category?: unknown }).category === "string",
+      )
+      : [];
     const accessToken = randomBytes(32).toString("base64url");
     const [job] = await db
       .insert(restyleJobsTable)
@@ -493,14 +519,13 @@ router.post("/image-gen/saved-designs/:id/regenerate", async (req: Request, res:
         status: "queued",
         progress: "Preparing your regenerated design",
         sourceStorageKey: sourceJob.sourceStorageKey,
-        prompt: sourceJob.prompt,
+        prompt: buildRestylePrompt(sourceJob.styleId ?? undefined, sourceJob.roomType, roomDimensions, sourceProducts),
         products: sourceJob.products,
           candidateSnapshot: sourceJob.candidateSnapshot,
           attemptLog: [],
         styleId: sourceJob.styleId,
         roomType: sourceJob.roomType,
-        roomDimensions: sourceJob.roomDimensions,
-          layoutPlan: sourceJob.layoutPlan,
+        ...(roomDimensions ? { roomDimensions } : {}),
       })
       .returning({
         id: restyleJobsTable.id,

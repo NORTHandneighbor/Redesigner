@@ -1,0 +1,77 @@
+I want to change the room-measurement experience.
+
+Measurements should be OPTIONAL and should never block a user from generating their first design.
+
+The goal is to keep Atelier easy, fast, and fun for users who are just exploring the feature.
+
+Please update the flow as follows:
+
+1. Remove the hard requirement for:
+
+- room width
+
+- room length
+
+- ceiling height
+
+2. If the user does not provide measurements:
+
+- allow the redesign to continue normally
+
+- estimate room scale from the uploaded photo as best as possible
+
+- use conservative product sizing and placement
+
+- do not show a “Transformation Paused” error for missing room measurements
+
+3. Label any result generated without measurements as:
+
+“ESTIMATED LAYOUT”
+
+Add supporting copy such as:
+
+“Furniture scale and placement are approximate because room measurements were not provided.”
+
+4. Add an optional action on the result screen:
+
+“ADD MEASUREMENTS TO REFINE”
+
+When clicked, allow the user to enter:
+
+- width
+
+- length
+
+- ceiling height
+
+- optional openings if available
+
+Then rerun/refine the same design without requiring the user to upload the room again.
+
+5. Preserve the original room photo, room type, design direction, and current design state when measurements are added later.
+
+6. If measurements ARE provided:
+
+- use the full dimension-aware layout and clearance validation
+
+- label the result as a measured/verified layout rather than estimated
+
+7. Do not block first-time users because a room cannot be confidently measured from the image alone.
+
+8. The app should prioritize accessibility and experimentation:
+
+Upload room → choose room type → generate design.
+
+Measurements should enhance accuracy, not be required to use Atelier.
+
+9. For users without measurements, if a product is clearly too large based on visual room estimation, automatically choose a smaller catalog alternative rather than failing the entire transformation.
+
+10. Update all UX copy so measurements are described as:
+
+“Optional — add measurements for a more accurate layout.”
+
+Please verify both paths:
+
+A. User skips all measurements and successfully receives an Estimated Layout.
+
+B. User enters measurements and receives a dimension-aware layout with stricter fit validation.

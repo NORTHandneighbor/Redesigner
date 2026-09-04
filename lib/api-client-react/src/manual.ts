@@ -22,6 +22,9 @@ export interface RestyleHomeImageRequest {
     widthFt?: number;
     lengthFt?: number;
     ceilingHeightFt?: number;
+    doorWidthIn?: number;
+    windowWidthIn?: number;
+    closetOpeningWidthIn?: number;
   };
   /** Optional lighting mood ('light-timeless' | 'warm-collected' | 'moody-cozy'). Defaults to warm-collected. */
   moodId?: string;

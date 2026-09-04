@@ -1949,6 +1949,28 @@ components:
               type: string
               format: uuid
               description: Idempotency key for this regenerated version
+            dimensions:
+              type: object
+              description: Optional measurements that refine the saved design without requiring another room upload
+              properties:
+                widthFt:
+                  type: number
+                  description: Room width in feet
+                lengthFt:
+                  type: number
+                  description: Room length in feet
+                ceilingHeightFt:
+                  type: number
+                  description: Ceiling height in feet
+                doorWidthIn:
+                  type: number
+                  description: Width of the relevant door opening in inches
+                windowWidthIn:
+                  type: number
+                  description: Width of the relevant window opening in inches
+                closetOpeningWidthIn:
+                  type: number
+                  description: Width of the relevant closet opening in inches
           required: [requestId]
 
     SavedDesignProduct:

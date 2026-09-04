@@ -36,6 +36,8 @@ export interface ImageVariant {
   shopToken?: string | null;
   /** Human-review status ('pending' | 'approved' | 'rejected'). Missing = approved (legacy). */
   reviewStatus?: string | null;
+  /** Whether this individual result was generated with room dimensions. */
+  layoutProvenance?: 'estimated' | 'measured';
 }
 
 export interface Product {
@@ -56,6 +58,8 @@ export interface Project {
   roomStorageKey: string | null;
   /** DB id of the home_images record — needed to link variants. null for non-uploaded images. */
   roomImageId: string | null;
+  /** Guest restyle capability retained so an estimated result can be refined. */
+  roomSourceToken?: string | null;
   selectedStyle: StyleOption | null;
   designs: Design[];
   /** Variants saved for this project's room image, keyed by design id. */
@@ -126,6 +130,8 @@ interface AppContextValue {
    * the designs screen so they are immediately visible.
    */
   addGeneratedVariant: (projectId: string, designId: string, variant: ImageVariant) => void;
+  /** Add a refined concept without replacing the prior result. */
+  addDesign: (projectId: string, design: Design) => void;
   /** Load variants from the API into a project (idempotent). */
   loadVariants: (projectId: string) => Promise<void>;
   /** Delete a saved variant by its design key, removing it from state and the server. */
@@ -313,6 +319,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         roomImageUri: currentProject.roomImageUri,
         roomStorageKey: currentProject.roomStorageKey,
         roomImageId: currentProject.roomImageId,
+        roomSourceToken: currentProject.roomSourceToken,
         selectedStyle: currentProject.selectedStyle,
         designs,
         variants: {},
@@ -496,6 +503,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [persistUserProjects]
   );
 
+  const addDesign = useCallback(
+    (projectId: string, design: Design) => {
+      setProjects(prev => {
+        const updated = prev.map(project =>
+          project.id === projectId
+            ? { ...project, designs: [...project.designs, design] }
+            : project
+        );
+        persistUserProjects(updated);
+        return updated;
+      });
+    },
+    [persistUserProjects]
+  );
+
   /**
    * Delete a saved variant by design key. Removes it from local state and calls
    * the server if the variant has a real (non-local) id.
@@ -660,15 +682,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (!remote.length) return;
 
         // Build a map of design.id → variant.
-        // Primary match: storageKey ends with the design's imageKey (stable, survives renames).
-        // Fallback match: label equals design name (for legacy variants created before this fix).
+        // Prefer the label so refined concepts sharing an imageKey remain distinct.
+        // Fall back to the storage key for legacy variants created before labels were reliable.
         const remoteByLabel: Record<string, ImageVariant> = {};
         // Also build a reverse map: variant UUID → design ID (for order reconstruction)
         const variantIdToDesignId: Record<string, string> = {};
         for (const r of remote) {
           const matchingDesign =
-            project.designs.find(d => r.storageKey.endsWith(`/${d.imageKey}`)) ??
-            project.designs.find(d => d.name === r.label);
+            project.designs.find(d => d.name === r.label) ??
+            project.designs.find(d => r.storageKey.endsWith(`/${d.imageKey}`));
           if (matchingDesign) {
             remoteByLabel[matchingDesign.id] = {
               id: r.id,
@@ -679,6 +701,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               createdAt: r.createdAt,
               shopToken: r.shopToken ?? null,
               reviewStatus: r.reviewStatus,
+              layoutProvenance: project.variants[matchingDesign.id]?.layoutProvenance ?? 'estimated',
             };
             variantIdToDesignId[r.id] = matchingDesign.id;
           }
@@ -768,6 +791,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         resetCurrentProject,
         saveVariant,
         addGeneratedVariant,
+    addDesign,
         loadVariants,
         deleteVariant,
         renameVariant,

@@ -13,7 +13,7 @@ User-entered room width, length, and ceiling height are authoritative solver con
 
 **Why:** Source photos often cannot establish reliable scale, but asking users to measure every wall or object would make redesign setup impractical.
 
-**How to apply:** Preserve the uploaded photo and room selection when measurements are missing. Use supplied measurements to rank candidates, then exhaust compatible smaller same-role snapshot alternatives before reporting that no safe catalog combination exists.
+**How to apply:** Measurements must never block a first redesign. With any core dimension missing, produce an explicitly labeled Estimated Layout using conservative vision estimates, smaller catalog candidates, and unchanged safety checks. Only width + length + ceiling height together qualify a result as measured. Preserve the original photo, room type, direction, and result when users later add measurements; create a refined result rather than replacing the estimate.
 
 Catalog recovery snapshots are immutable per accepted job and retain role-specific candidate ordering plus an append-only attempt log.
 

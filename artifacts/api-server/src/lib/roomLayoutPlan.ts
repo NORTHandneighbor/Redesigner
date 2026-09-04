@@ -328,7 +328,6 @@ function planningFailureFromOmissions(
   };
 }
 
-const MIN_DIMENSION_CONFIDENCE = 0.7;
 type PlannerDimensions = {
   widthFt?: number;
   lengthFt?: number;
@@ -337,23 +336,6 @@ type PlannerDimensions = {
   windowWidthIn?: number;
   closetOpeningWidthIn?: number;
 };
-
-function missingRoomDimensions(dimensions?: PlannerDimensions): string[] {
-  const labels: Array<[keyof PlannerDimensions, string]> = [
-    ["widthFt", "room width"],
-    ["lengthFt", "room length"],
-    ["ceilingHeightFt", "ceiling height"],
-  ];
-  return labels.filter(([key]) => !finite(dimensions?.[key]) || dimensions?.[key]! <= 0).map(([, label]) => label);
-}
-
-function measurementsNeededError(missing: string[]): RoomLayoutPlanningError {
-  const named = missing.join(", ");
-  return new RoomLayoutPlanningError(
-    `Missing or low-confidence dimensions: ${named}`,
-    `We need measurements for the following room dimensions before we can plan this safely: ${named}. Please provide these measurements and try again.`,
-  );
-}
 
 function finite(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
@@ -530,14 +512,6 @@ export function validateRoomLayoutPlan(
   if (!finite(summary.dimensionsConfidence) || summary.dimensionsConfidence < 0 || summary.dimensionsConfidence > 1) {
     throw new RoomLayoutPlanningError("Planner must return dimensionsConfidence from 0 to 1");
   }
-  const missingDimensions = missingRoomDimensions(roomDimensions);
-  if (missingDimensions.length > 0 && summary.dimensionsConfidence < MIN_DIMENSION_CONFIDENCE) {
-    throw measurementsNeededError(missingDimensions);
-  }
-  if ((!roomDimensions?.widthFt && !approximateWidthFt) ||
-      (!roomDimensions?.lengthFt && !approximateDepthFt)) {
-    throw measurementsNeededError(missingDimensions.length > 0 ? missingDimensions : ["room width", "room length"]);
-  }
   const blockerFeatures = [...doors, ...windows, ...closetsBuiltIns, ...features.filter((item) =>
     ["door", "window", "closet", "built-in", "vent"].includes(item.type)
   )];
@@ -693,20 +667,31 @@ export function validateRoomLayoutPlan(
     );
   }
   if (omitted.size > 0) notes.push("The product count was reduced to preserve fit, circulation, and architectural clearances.");
+  const hasMeasuredFootprint = Boolean(roomDimensions?.widthFt && roomDimensions.lengthFt);
+  const hasCompleteMeasurements = Boolean(
+    roomDimensions?.widthFt &&
+    roomDimensions.lengthFt &&
+    roomDimensions.ceilingHeightFt,
+  );
+  if (!hasCompleteMeasurements) {
+    notes.push(
+      "ESTIMATED LAYOUT: room dimensions were inferred from the source image. Conservative sizing and placement were used; this is not a verified measured fit.",
+    );
+  }
   const inferredArea = finite(summary.floorAreaSqFt) && summary.floorAreaSqFt > 0 ? summary.floorAreaSqFt : null;
   return {
     version: 2,
     roomSummary: {
-      floorAreaSqFt: roomDimensions?.widthFt && roomDimensions.lengthFt
-        ? Math.round(roomDimensions.widthFt * roomDimensions.lengthFt)
+      floorAreaSqFt: hasMeasuredFootprint
+        ? Math.round(roomDimensions!.widthFt! * roomDimensions!.lengthFt!)
         : inferredArea,
       boundaryDescription: typeof summary.boundaryDescription === "string"
         ? summary.boundaryDescription.slice(0, 400)
         : "Room boundaries inferred from the source photograph.",
       approximateWidthFt: roomDimensions?.widthFt ?? approximateWidthFt,
       approximateDepthFt: roomDimensions?.lengthFt ?? approximateDepthFt,
-      dimensionSource: roomDimensions?.widthFt && roomDimensions.lengthFt ? "provided" : "vision-estimate",
-      dimensionsConfidence: roomDimensions?.widthFt && roomDimensions.lengthFt ? 1 : summary.dimensionsConfidence,
+      dimensionSource: hasCompleteMeasurements ? "provided" : "vision-estimate",
+      dimensionsConfidence: hasCompleteMeasurements ? 1 : summary.dimensionsConfidence,
       walls,
       doors,
       windows,
@@ -787,6 +772,8 @@ async function analyzeRoomLayoutOnce(
     "no-placement zones, and recommended furniture zones. Return one focal wall that references a detected wall ID. " +
     "Treat every supplied room width, room length, and ceiling height as authoritative measurements; never estimate, replace, or contradict them. " +
     "When any room measurement is absent, estimate only that missing measurement and report dimensionsConfidence conservatively. " +
+    "An image-estimated layout is never a verified measured fit: use conservative, smaller catalog products, generous clearances, " +
+    "perimeter placement, fewer items, and explicit open circulation rather than assuming unobserved space. " +
     "Use supplied opening widths to scale the matching door, window, or closet opening; otherwise estimate their normalized positions from the photo. " +
     "Then propose a deliberate placement for each precision-eligible catalog product. Every placement must reference a " +
     "recommended furniture zone ID and include normalized coordinates, orientation, attachment surface, wall ID when relevant, " +
@@ -1102,7 +1089,6 @@ export async function analyzeRoomLayout(
     .filter((attempt, index, all) => attempt.length > 0 &&
       all.findIndex((other) => other.map((item) => item.id).join(",") === attempt.map((item) => item.id).join(",")) === index);
   let lastError: unknown;
-  let measurementError: RoomLayoutPlanningError | undefined;
   let concreteSafetyError: RoomLayoutPlanningError | undefined;
   for (const [index, attempt] of attempts.entries()) {
     try {
@@ -1119,9 +1105,6 @@ export async function analyzeRoomLayout(
       return plan;
     } catch (error) {
       lastError = error;
-      if (error instanceof RoomLayoutPlanningError && error.userMessage.startsWith("We need measurements")) {
-        measurementError = error;
-      }
       if (
         error instanceof RoomLayoutPlanningError &&
         error.userMessage !== "The room layout could not be planned safely. Please verify the room dimensions or try a clearer room photo." &&
@@ -1132,13 +1115,10 @@ export async function analyzeRoomLayout(
       log.info({ attempt: index + 1, productCount: attempt.length }, "Safe layout attempt did not validate; trying ordered recovery");
     }
   }
-  // A low-confidence assessment of an incomplete room remains unsafe even if
-  // a later provider reply fails for a different structural reason.
-  if (measurementError) throw measurementError;
-  // When dimensions are complete, report the actual deterministic safety
+  // Report the actual deterministic safety
   // cause found by any recovery attempt instead of replacing it with a later
   // provider-format failure.
-  if (missingRoomDimensions(roomDimensions).length === 0 && concreteSafetyError) throw concreteSafetyError;
+  if (concreteSafetyError) throw concreteSafetyError;
   if (lastError instanceof RoomLayoutPlanningError) throw lastError;
   throw new RoomLayoutPlanningError("All deterministic room-layout recovery attempts failed");
 }
@@ -1147,14 +1127,16 @@ export function placementInstruction(plan: RoomLayoutPlan, productId: string): s
   const placement = plan.placements.find((candidate) => candidate.productId === productId);
   if (!placement) throw new RoomLayoutPlanningError(`No validated placement for product ${productId}`);
   const wall = placement.wallId ? ` anchored to ${placement.wallId}` : "";
+  const clearanceStatus = plan.roomSummary.dimensionSource === "provided"
+    ? "Server clearance checks passed: boundary, overlap, obstruction, front, side, and main walkway."
+    : "This is a conservative image-estimated placement, not a verified measured fit; preserve generous clearance and do not claim fit verification.";
   return (
     `MANDATORY PLACEMENT: put this product in zone ${placement.zoneId} ("${placement.intendedZone}") on the ${placement.surface}${wall}, ` +
     `at normalized top-down position x=${placement.x.toFixed(3)}, y=${placement.y.toFixed(3)}, occupying ` +
     `width=${placement.width.toFixed(3)} and depth=${placement.depth.toFixed(3)}, oriented ${placement.orientation}. ` +
     `Use its true ${placement.widthIn}"W × ${placement.depthIn}"D × ${placement.heightIn}"H dimensions. Preserve at least ` +
     `${placement.frontClearanceIn}" front clearance, ${placement.sideClearanceIn}" side clearance, and a ` +
-    `${placement.mainWalkwayIn}" main walkway. Server clearance checks passed: boundary, overlap, obstruction, front, side, ` +
-    `and main walkway. Reason: ${placement.reason} Do not relocate it to another zone. `
+    `${placement.mainWalkwayIn}" main walkway. ${clearanceStatus} Reason: ${placement.reason} Do not relocate it to another zone. `
   );
 }
 
@@ -1172,7 +1154,7 @@ export function describeRoomLayout(plan: RoomLayoutPlan): string {
     `${plan.roomSummary.noPlacementZones.length} no-placement zones plus every door, window, ` +
     `closet, built-in, and vent clearance. Follow each product's planned zone exactly; perspective may adjust appearance ` +
     `but not zone, mounting surface, orientation, or functional relationship. ` +
-    `Render only these validated products: ${placed}. ` +
+    `Render only these ${plan.roomSummary.dimensionSource === "provided" ? "validated" : "conservative image-estimated"} products: ${placed}. ` +
     (omitted ? `Do not render these omitted products: ${omitted}. ` : "") +
     `Never add duplicates or random furniture.`
   );

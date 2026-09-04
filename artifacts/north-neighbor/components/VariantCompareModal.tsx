@@ -306,6 +306,21 @@ export function VariantCompareModal({
                 : 'Awaiting review — saving and sharing unlock once approved.'}
             </Text>
           )}
+          <View style={ss.provenance}>
+            <Ionicons
+              name={variant.layoutProvenance === 'measured' ? 'resize-outline' : 'sparkles-outline'}
+              size={14}
+              color="rgba(255,255,255,0.5)"
+            />
+            <Text style={ss.footerLabel}>
+              {variant.layoutProvenance === 'measured' ? 'MEASURED LAYOUT' : 'ESTIMATED LAYOUT'}
+            </Text>
+          </View>
+          {variant.layoutProvenance !== 'measured' && (
+            <Text style={ss.footerHint}>
+              Furniture scale and placement are approximate because room measurements were not provided.
+            </Text>
+          )}
           <Text style={ss.footerHint}>Drag the handle to compare</Text>
         </View>
       </View>
@@ -466,6 +481,7 @@ const ss = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
   },
+  provenance: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   footerLabel: {
     color: 'rgba(255,255,255,0.5)',
     fontSize: 11,

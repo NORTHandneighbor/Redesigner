@@ -1022,7 +1022,11 @@ function rankRequirementCandidates(candidates: CatalogPromptItem[], dimensions?:
       const occupiedFraction = roomArea ? (requiredWidth * requiredDepth) / roomArea : 0.18;
       // Around 18% of a room per primary furnishing is a useful scale prior;
       // availability and all collision/clearance checks remain strict later.
-      const scale = Math.abs(occupiedFraction - 0.18);
+      // Without a measured footprint, prefer the smallest safe catalog option:
+      // vision estimates guide a conservative layout but never verify fit.
+      const scale = roomArea
+        ? Math.abs(occupiedFraction - 0.18)
+        : requiredWidth * requiredDepth;
       return { item, catalogRank, verified: 0, fit, scale };
     })
     .sort((a, b) => a.verified - b.verified || a.fit - b.fit || a.scale - b.scale || a.catalogRank - b.catalogRank)
@@ -1117,6 +1121,9 @@ export function buildRestylePrompt(
     `North + Neighbor visual standard: ${rules.visualQuality} ` +
     `Apply this direction: ${moodText} ` +
     describeDimensions(dimensions) +
+    (!dimensions?.widthFt || !dimensions.lengthFt || !dimensions.ceilingHeightFt
+      ? "Room measurements are incomplete. This is an ESTIMATED LAYOUT, not a verified measured fit: use conservative smaller-scale pieces, generous clearance, perimeter placement, and fewer items; do not claim that any product fit is verified. "
+      : "") +
     `OUTPUT QUALITY — create a high-fidelity photorealistic interior photograph, not a digital rendering. ` +
     `Resolve crisp furniture edges, clear product details, realistic wood grain and fabric weave, smooth clean ` +
     `painted walls, sharp straight architectural lines, natural daylight, balanced contrast, realistic contact ` +

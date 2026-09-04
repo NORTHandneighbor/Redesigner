@@ -60,6 +60,7 @@ export * from './measurementWall';
 export * from './passwordResetRequest';
 export * from './passwordResetRequestResponse';
 export * from './regenerateSavedDesignInput';
+export * from './regenerateSavedDesignInputDimensions';
 export * from './renameHomeImageVariantRequest';
 export * from './renderReview';
 export * from './renderReviewReviewStatus';

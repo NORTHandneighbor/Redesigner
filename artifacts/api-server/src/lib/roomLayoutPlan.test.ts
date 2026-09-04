@@ -247,17 +247,20 @@ describe("validateRoomLayoutPlan", () => {
     });
   });
 
-  it("asks for named measurements when incomplete dimensions have low vision confidence", () => {
+  it("returns an estimated conservative layout when dimensions are absent or partial", () => {
     const raw = deliberatePlayroomPlan();
     raw.roomSummary.dimensionsConfidence = 0.2;
-    try {
-      validateRoomLayoutPlan(raw, [cubby, carolina], { widthFt: 12 });
-      throw new Error("expected layout validation to fail");
-    } catch (error) {
-      expect(error).toMatchObject({
-        userMessage: expect.stringMatching(/room length, ceiling height.*provide these measurements/i),
-      });
-    }
+    const absent = validateRoomLayoutPlan(raw, [cubby, carolina]);
+    const partial = validateRoomLayoutPlan(raw, [cubby, carolina], { widthFt: 12 });
+
+    expect(absent.roomSummary.dimensionSource).toBe("vision-estimate");
+    expect(absent.validationNotes).toEqual(expect.arrayContaining([
+      expect.stringMatching(/^ESTIMATED LAYOUT.*not a verified measured fit/i),
+    ]));
+    expect(partial.roomSummary).toMatchObject({
+      approximateWidthFt: 12,
+      dimensionSource: "vision-estimate",
+    });
   });
 
   it("uses only a smaller compatible item in the immutable snapshot after deterministic reduction", () => {

@@ -339,7 +339,15 @@ export const RegenerateSavedDesignParams = zod.object({
 export const RegenerateSavedDesignBody = zod.object({
   "libraryToken": zod.string().uuid()
 }).and(zod.object({
-  "requestId": zod.string().uuid().describe('Idempotency key for this regenerated version')
+  "requestId": zod.string().uuid().describe('Idempotency key for this regenerated version'),
+  "dimensions": zod.object({
+  "widthFt": zod.number().optional().describe('Room width in feet'),
+  "lengthFt": zod.number().optional().describe('Room length in feet'),
+  "ceilingHeightFt": zod.number().optional().describe('Ceiling height in feet'),
+  "doorWidthIn": zod.number().optional().describe('Width of the relevant door opening in inches'),
+  "windowWidthIn": zod.number().optional().describe('Width of the relevant window opening in inches'),
+  "closetOpeningWidthIn": zod.number().optional().describe('Width of the relevant closet opening in inches')
+}).optional().describe('Optional measurements that refine the saved design without requiring another room upload')
 }))
 
 export const RegenerateSavedDesignResponse = zod.object({

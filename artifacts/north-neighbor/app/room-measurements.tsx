@@ -67,7 +67,7 @@ export function toRoomDimensions(values: FieldValues): { dimensions: RoomDimensi
 export default function RoomMeasurementsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { projectId, returnToDesigns } = useLocalSearchParams<{ projectId?: string; returnToDesigns?: string }>();
+  const { projectId, returnToDesigns, refine } = useLocalSearchParams<{ projectId?: string; returnToDesigns?: string; refine?: string }>();
   const { currentProject, projects, setRoomDimensions, updateProjectRoomDimensions } = useAppContext();
   const existing = useMemo(() => projects.find(p => p.id === projectId), [projectId, projects]);
   const [values, setValues] = useState<FieldValues>(() => makeValues(existing?.roomDimensions ?? currentProject.roomDimensions));
@@ -88,10 +88,20 @@ export default function RoomMeasurementsScreen() {
     }
     const result = toRoomDimensions(values);
     if (result.error) return setError(result.error);
+    if (
+      refine === '1' &&
+      (!result.dimensions?.widthFt ||
+        !result.dimensions.lengthFt ||
+        !result.dimensions.ceilingHeightFt)
+    ) {
+      return setError('Add room width, room length, and ceiling height to refine this layout.');
+    }
     setRoomDimensions(result.dimensions);
     if (projectId) updateProjectRoomDimensions(projectId, result.dimensions);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    if (returnToDesigns === '1') router.back();
+    if (returnToDesigns === '1' && refine === '1' && projectId) {
+      router.replace({ pathname: '/designs', params: { projectId, refineMeasurements: '1' } });
+    } else if (returnToDesigns === '1') router.back();
     else router.replace('/designs');
   };
 
@@ -112,9 +122,9 @@ export default function RoomMeasurementsScreen() {
         <View style={[ss.note, { backgroundColor: colors.secondary, borderColor: colors.border, borderRadius: colors.radius }]}>
           <Ionicons name="resize-outline" size={22} color={colors.primary} />
           <View style={ss.noteCopy}>
-            <Text style={[ss.noteTitle, { color: colors.foreground }]}>Optional, strongly recommended</Text>
+            <Text style={[ss.noteTitle, { color: colors.foreground }]}>Optional — add measurements for a more accurate layout.</Text>
             <Text style={[ss.noteText, { color: colors.mutedForeground }]}>
-              Measurements help us create safer, more accurate layouts. Add only what you know.
+              Add only what you know. You can continue without measurements.
             </Text>
           </View>
         </View>

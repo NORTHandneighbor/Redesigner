@@ -5,9 +5,12 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { RegenerateSavedDesignInputDimensions } from './regenerateSavedDesignInputDimensions';
 import type { SavedDesignLibraryInput } from './savedDesignLibraryInput';
 
 export type RegenerateSavedDesignInput = SavedDesignLibraryInput & {
   /** Idempotency key for this regenerated version */
   requestId: string;
+  /** Optional measurements that refine the saved design without requiring another room upload */
+  dimensions?: RegenerateSavedDesignInputDimensions;
 };

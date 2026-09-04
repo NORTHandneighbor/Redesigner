@@ -389,9 +389,29 @@ export interface SavedDesignLibraryInput {
   libraryToken: string;
 }
 
+/**
+ * Optional measurements that refine the saved design without requiring another room upload
+ */
+export type RegenerateSavedDesignInputDimensions = {
+  /** Room width in feet */
+  widthFt?: number;
+  /** Room length in feet */
+  lengthFt?: number;
+  /** Ceiling height in feet */
+  ceilingHeightFt?: number;
+  /** Width of the relevant door opening in inches */
+  doorWidthIn?: number;
+  /** Width of the relevant window opening in inches */
+  windowWidthIn?: number;
+  /** Width of the relevant closet opening in inches */
+  closetOpeningWidthIn?: number;
+};
+
 export type RegenerateSavedDesignInput = SavedDesignLibraryInput & {
   /** Idempotency key for this regenerated version */
   requestId: string;
+  /** Optional measurements that refine the saved design without requiring another room upload */
+  dimensions?: RegenerateSavedDesignInputDimensions;
 };
 
 export interface SavedDesignProduct {

@@ -79,16 +79,25 @@ function createRequestId(): string {
 
 const pause = (milliseconds: number) => new Promise<void>(resolve => setTimeout(resolve, milliseconds));
 
-function needsMeasurements(message: string | null): boolean {
+/** A missing-dimensions response is informational, not a clearance failure. */
+function isMissingMeasurements(message: string | null): boolean {
   return !!message && /(unknown room dimensions|room dimensions|measurements?)/i.test(message);
+}
+
+function hasCompleteRoomMeasurements(dimensions: RoomDimensions | null | undefined): boolean {
+  return Boolean(
+    dimensions?.widthFt &&
+    dimensions.lengthFt &&
+    dimensions.ceilingHeightFt,
+  );
 }
 
 export default function DesignsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ projectId?: string }>();
+  const params = useLocalSearchParams<{ projectId?: string; refineMeasurements?: string }>();
   const { token, user } = useAuth();
-  const { projects, currentProject, saveProject, toggleFavoriteDesign, saveVariant, addGeneratedVariant, loadVariants, deleteVariant, renameVariant, reorderVariants, updateProjectRoomImage, setRoomDimensions, updateProjectRoomDimensions } = useAppContext();
+  const { projects, currentProject, saveProject, toggleFavoriteDesign, saveVariant, addGeneratedVariant, addDesign, loadVariants, deleteVariant, renameVariant, reorderVariants, updateProjectRoomImage, setRoomDimensions, updateProjectRoomDimensions } = useAppContext();
 
   const [loading, setLoading] = useState(!params.projectId);
   const [designs, setDesigns] = useState<Design[]>([]);
@@ -97,7 +106,7 @@ export default function DesignsScreen() {
   const [variantError, setVariantError] = useState<string | null>(null);
   const [compareVariant, setCompareVariant] = useState<ImageVariant | null>(null);
   // Guest mode: AI results keyed by design id (signed URLs, no server persistence)
-  const [guestResults, setGuestResults] = useState<Record<string, { outputUrl: string }>>({});
+  const [guestResults, setGuestResults] = useState<Record<string, { outputUrl: string; layoutProvenance: 'estimated' | 'measured' }>>({});
   // Guest mode: surfaced generation error (e.g. rate limit) + retry support
   const [guestGenError, setGuestGenError] = useState<string | null>(null);
   const [isRetryingGuest, setIsRetryingGuest] = useState(false);
@@ -106,8 +115,8 @@ export default function DesignsScreen() {
   const [clearanceFailure, setClearanceFailure] = useState<ClearanceFailure | null>(null);
   const [showMeasurementEditor, setShowMeasurementEditor] = useState(false);
   const [isRetryingAuth, setIsRetryingAuth] = useState(false);
-  const [measurementPromptDismissed, setMeasurementPromptDismissed] = useState(false);
   const failedAuthDesignId = useRef<string | null>(null);
+  const handledRefinement = useRef(false);
   const guestGenMeta = useRef<{
     roomStorageKey: string;
     sourceToken: string;
@@ -122,12 +131,6 @@ export default function DesignsScreen() {
   const [heroError, setHeroError] = useState(false);
   const [heroAspectRatio, setHeroAspectRatio] = useState(4 / 3);
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
-  const measurementError = needsMeasurements(guestGenError) ? guestGenError : needsMeasurements(authRestyleError) ? authRestyleError : null;
-
-  useEffect(() => {
-    if (measurementError) setMeasurementPromptDismissed(false);
-  }, [measurementError]);
-
   useEffect(() => {
     if (params.projectId) {
       const proj = projects.find(p => p.id === params.projectId);
@@ -201,6 +204,7 @@ export default function DesignsScreen() {
               createdAt: variant.createdAt,
               shopToken: variant.shopToken ?? null,
               reviewStatus: variant.reviewStatus ?? null,
+              layoutProvenance: hasCompleteRoomMeasurements(roomDimensions) ? 'measured' : 'estimated',
             });
           }
         } catch (err) {
@@ -210,7 +214,7 @@ export default function DesignsScreen() {
             const serverMsg = (err as { data?: { error?: string }; message?: string })?.data?.error
               ?? (err as { message?: string })?.message;
             const failure = (err as { data?: { planningError?: ClearanceFailure } }).data?.planningError;
-            if (failure && !needsMeasurements(serverMsg ?? null)) setClearanceFailure(failure);
+            if (failure && !isMissingMeasurements(serverMsg ?? null)) setClearanceFailure(failure);
             setAuthRestyleError(serverMsg ?? 'AI styling failed. Tap Retry to try again.');
           }
         }
@@ -224,6 +228,14 @@ export default function DesignsScreen() {
 
     return () => { cancelled = true; spin.stop(); };
   }, []);
+
+  useEffect(() => {
+    if (params.refineMeasurements !== '1' || handledRefinement.current || !params.projectId) return;
+    const project = projects.find(item => item.id === params.projectId);
+    if (!project?.roomDimensions) return;
+    handledRefinement.current = true;
+    void handleRefineWithMeasurements(project);
+  }, [params.projectId, params.refineMeasurements, projects]);
 
   /**
    * Run guest restyles for the requested design. Surfaces rate-limit (429)
@@ -284,7 +296,15 @@ export default function DesignsScreen() {
           // point after this response and still recover the finished design.
           await AsyncStorage.setItem(storageKey, JSON.stringify(job));
           if (isCancelled()) return false;
-          setGuestResults(prev => ({ ...prev, [design.id]: { outputUrl } }));
+           setGuestResults(prev => ({
+             ...prev,
+              [design.id]: {
+                outputUrl,
+                layoutProvenance: hasCompleteRoomMeasurements(
+                  dimensionsOverride ?? activeProject?.roomDimensions ?? currentProject.roomDimensions,
+                ) ? 'measured' : 'estimated',
+              },
+           }));
           return true;
         }
         if (status.status === 'failed') {
@@ -307,7 +327,7 @@ export default function DesignsScreen() {
       }
       const failure = (err as { planningError?: ClearanceFailure; data?: { planningError?: ClearanceFailure } }).planningError
         ?? (err as { data?: { planningError?: ClearanceFailure } }).data?.planningError;
-      if (failure && !needsMeasurements(serverMessage ?? null)) setClearanceFailure(failure);
+       if (failure && !isMissingMeasurements(serverMessage ?? null)) setClearanceFailure(failure);
       setGuestGenError(
         status === 429
           ? serverMessage ??
@@ -366,6 +386,9 @@ export default function DesignsScreen() {
         createdAt: variant.createdAt,
         shopToken: variant.shopToken ?? null,
         reviewStatus: variant.reviewStatus ?? null,
+         layoutProvenance: hasCompleteRoomMeasurements(dimensionsOverride ?? activeProj?.roomDimensions)
+           ? 'measured'
+           : 'estimated',
       });
       failedAuthDesignId.current = null;
     } catch (err) {
@@ -374,7 +397,7 @@ export default function DesignsScreen() {
         ?? (err as { message?: string })?.message;
       firstErrMsg = serverMsg ?? 'AI styling failed. Tap Retry to try again.';
       const failure = (err as { data?: { planningError?: ClearanceFailure } }).data?.planningError;
-      if (failure && !needsMeasurements(serverMsg ?? null)) setClearanceFailure(failure);
+       if (failure && !isMissingMeasurements(serverMsg ?? null)) setClearanceFailure(failure);
     } finally {
       setIsRetryingAuth(false);
       if (firstErrMsg) {
@@ -391,6 +414,57 @@ export default function DesignsScreen() {
     setClearanceFailure(null);
     if (user) await handleRetryAuthGeneration(dimensions);
     else await handleRetryGuestGeneration(dimensions);
+  };
+
+  const handleRefineWithMeasurements = async (project: typeof projects[number]) => {
+    const refinementDimensions = project.roomDimensions ?? undefined;
+    if (!hasCompleteRoomMeasurements(refinementDimensions) || !projectId) return;
+    const original = project.designs[0];
+    if (!original) return;
+    const refined: Design = {
+      ...original,
+      id: `${original.id}-refined-${Date.now()}`,
+      name: `${original.name} — Refined`,
+      isFavorite: false,
+    };
+    addDesign(project.id, refined);
+    setDesigns(previous => [...previous, refined]);
+    if (!user) {
+      if (!project.roomStorageKey || !project.roomSourceToken) {
+        setGuestGenError('We could not resume this guest design because its secure source access has expired.');
+        return;
+      }
+      guestGenMeta.current = {
+        roomStorageKey: project.roomStorageKey,
+        sourceToken: project.roomSourceToken,
+        roomType: (project.roomType ?? 'living-room') as ImageRestyleInputRoomType,
+      };
+      await runGuestRestyle(refined, () => false, refinementDimensions);
+      return;
+    }
+    if (!project.roomImageId) return;
+    setIsRetryingAuth(true);
+    try {
+      const variant = await restyleHomeImage(project.roomImageId, {
+        imageKey: refined.imageKey,
+        roomType: project.roomType ?? undefined,
+        moodId: project.moodId ?? undefined,
+        dimensions: refinementDimensions,
+        label: refined.name,
+      });
+      addGeneratedVariant(project.id, refined.id, {
+        id: variant.id, parentId: variant.parentId, storageKey: variant.storageKey, kind: variant.kind,
+        label: variant.label ?? null, createdAt: variant.createdAt, shopToken: variant.shopToken ?? null,
+        reviewStatus: variant.reviewStatus ?? null, layoutProvenance: 'measured',
+      });
+    } catch (err) {
+      const message = (err as { data?: { error?: string }; message?: string })?.data?.error
+        ?? (err as { message?: string })?.message;
+      setAuthRestyleError(message ?? 'Could not refine this layout. Tap Retry to try again.');
+      failedAuthDesignId.current = refined.id;
+    } finally {
+      setIsRetryingAuth(false);
+    }
   };
 
   const rotate = spinAnim.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
@@ -691,7 +765,7 @@ export default function DesignsScreen() {
               Here is your AI design
             </Text>
             {/* Guest generation error (e.g. rate limit) with retry */}
-            {!user && guestGenError && !needsMeasurements(guestGenError) && (
+            {!user && guestGenError && (
               <View style={[ss.genErrorBanner, { backgroundColor: colors.secondary }]}>
                 <Ionicons name="alert-circle-outline" size={20} color={colors.destructive} />
                 <Text style={[ss.genErrorText, { color: colors.foreground }]}>{guestGenError}</Text>
@@ -706,7 +780,7 @@ export default function DesignsScreen() {
             )}
 
             {/* Authenticated restyle error with retry */}
-            {user && authRestyleError && !needsMeasurements(authRestyleError) && (
+            {user && authRestyleError && (
               <View style={[ss.genErrorBanner, { backgroundColor: colors.secondary }]}>
                 <Ionicons name="alert-circle-outline" size={20} color={colors.destructive} />
                 <Text style={[ss.genErrorText, { color: colors.foreground }]}>{authRestyleError}</Text>
@@ -723,6 +797,7 @@ export default function DesignsScreen() {
             {designs.map(design => {
               const isSaved = !!activeProject?.variants[design.id];
               const variant = activeProject?.variants[design.id];
+               const provenance = variant?.layoutProvenance ?? guestResults[design.id]?.layoutProvenance;
               // Use the real AI-generated image when available (stored in object storage).
               // On web, browsers can't send Authorization headers with <img> so this only
               // works reliably on native — the error fallback shows the static placeholder.
@@ -754,6 +829,31 @@ export default function DesignsScreen() {
                       ? () => handleVariantPress(variant)
                       : undefined}
                   />
+                   {provenance && (
+                     <View style={[ss.layoutStatus, { backgroundColor: colors.secondary, borderColor: colors.border, borderRadius: colors.radius }]}>
+                       <Ionicons name={provenance === 'measured' ? 'resize-outline' : 'sparkles-outline'} size={16} color={colors.primary} />
+                       <View style={ss.layoutStatusCopy}>
+                         <Text style={[ss.layoutStatusTitle, { color: colors.foreground }]}>
+                           {provenance === 'measured' ? 'MEASURED LAYOUT' : 'ESTIMATED LAYOUT'}
+                         </Text>
+                         {provenance === 'estimated' && (
+                           <Text style={[ss.layoutStatusText, { color: colors.mutedForeground }]}>
+                             Furniture scale and placement are approximate because room measurements were not provided.
+                           </Text>
+                         )}
+                       </View>
+                     </View>
+                   )}
+                   {provenance === 'estimated' && projectId && (
+                     <Pressable
+                       testID={`refine-measurements-${design.id}`}
+                       onPress={() => router.push({ pathname: '/room-measurements', params: { projectId, returnToDesigns: '1', refine: '1' } })}
+                       style={({ pressed }) => [ss.refineBtn, { borderColor: colors.primary, borderRadius: colors.radius, opacity: pressed ? 0.7 : 1 }]}
+                     >
+                       <Ionicons name="resize-outline" size={15} color={colors.primary} />
+                       <Text style={[ss.refineBtnText, { color: colors.primary }]}>ADD MEASUREMENTS TO REFINE</Text>
+                     </Pressable>
+                   )}
                   {variant?.reviewStatus === 'pending' && (
                     <View style={[ss.pendingBadge, { backgroundColor: colors.secondary }]}>
                       <Ionicons name="time-outline" size={14} color={colors.mutedForeground} />
@@ -868,10 +968,10 @@ export default function DesignsScreen() {
         onCancel={() => setClearanceFailure(null)}
       />
       <MeasurementPauseModal
-        visible={(!!measurementError && !measurementPromptDismissed) || showMeasurementEditor}
+        visible={showMeasurementEditor}
         initialDimensions={activeProject?.roomDimensions ?? currentProject.roomDimensions}
         saving={isRetryingGuest || isRetryingAuth}
-        onCancel={() => { setMeasurementPromptDismissed(true); setShowMeasurementEditor(false); }}
+        onCancel={() => setShowMeasurementEditor(false)}
         onSave={handleSavePausedMeasurements}
       />
     </View>
@@ -892,6 +992,12 @@ const ss = StyleSheet.create({
     fontFamily: 'CormorantGaramond_700Bold',
     letterSpacing: 0.2,
   },
+  layoutStatus: { flexDirection: 'row', gap: 10, borderWidth: 1, padding: 12, marginTop: -4, marginBottom: 10 },
+  layoutStatusCopy: { flex: 1, gap: 3 },
+  layoutStatusTitle: { fontSize: 11, fontFamily: 'Inter_600SemiBold', letterSpacing: 1.2 },
+  layoutStatusText: { fontSize: 12, lineHeight: 17, fontFamily: 'Inter_400Regular' },
+  refineBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderWidth: 1, paddingVertical: 11, marginTop: -4, marginBottom: 12 },
+  refineBtnText: { fontSize: 10, fontFamily: 'Inter_600SemiBold', letterSpacing: 1 },
   loadingContainer: {
     flex: 1,
     alignItems: 'center',
