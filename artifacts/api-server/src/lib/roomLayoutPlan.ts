@@ -946,6 +946,8 @@ export async function planCatalogSnapshotWithRecovery(
   const attempts: CatalogRecoveryAttempt[] = [];
   let lastPlanningError: RoomLayoutPlanningError | undefined;
   let replacements: CatalogRecoveryAttempt["replacements"] = [];
+  let partialLayoutPlan: RoomLayoutPlan | undefined;
+  let partialProducts: CatalogPromptItem[] = [];
 
   while (selected.length > 0) {
     const attempt: CatalogRecoveryAttempt = {
@@ -956,8 +958,6 @@ export async function planCatalogSnapshotWithRecovery(
     };
     try {
       const layoutPlan = await analyzeRoomLayoutOnce(sourceUrl, roomType, selected, roomDimensions, log);
-      // A partial plan is not a successful combination: omitted products must
-      // be explicitly invalidated and replaced before generation.
       if (layoutPlan.omittedProducts.length === 0 && layoutPlan.placements.length === selected.length) {
         attempts.push(attempt);
         await onAttempt?.(attempts);
@@ -968,6 +968,9 @@ export async function planCatalogSnapshotWithRecovery(
         }, "Catalog layout attempt validated");
         return { layoutPlan, products: selected, attempts };
       }
+      const placedIds = new Set(layoutPlan.placements.map((placement) => placement.productId));
+      partialProducts = selected.filter((item) => item.id && placedIds.has(item.id));
+      partialLayoutPlan = partialProducts.length > 0 ? layoutPlan : undefined;
       const reasons = layoutPlan.omittedProducts;
       attempt.rejectionReason = reasons.map((item) => `${item.productName}: ${item.reason}`).join("; ").slice(0, 1200)
         || "The planner did not validate every required product.";
@@ -986,19 +989,28 @@ export async function planCatalogSnapshotWithRecovery(
         throw error;
       }
     }
-    attempts.push(attempt);
-    await onAttempt?.(attempts);
-    log.info({
-      attemptNumber: attempt.attemptNumber,
-      products: attempt.products,
-      replacements: attempt.replacements,
-      rejectionReason: attempt.rejectionReason,
-    }, "Catalog layout attempt rejected");
-
     const problemIds = new Set(lastPlanningError.planningError.problemProducts.map((item) => item.id));
     // Provider/malformed-geometry errors are not catalog evidence. Only a
     // structured, exact failed product can be invalidated or substituted.
-    if (problemIds.size === 0) throw lastPlanningError;
+    if (problemIds.size === 0) {
+      if (partialLayoutPlan && partialProducts.length > 0) {
+        attempts.push(attempt);
+        await onAttempt?.(attempts);
+        log.info({
+          attemptNumber: attempt.attemptNumber,
+          usedProducts: partialProducts.map((item) => ({
+            id: item.id, name: item.name, category: item.requiredCategory ?? item.category,
+          })),
+          rejectedProducts: partialLayoutPlan.omittedProducts.map((item) => ({
+            id: item.productId, name: item.productName, reason: item.reason,
+          })),
+        }, "Accepted validated partial catalog layout");
+        return { layoutPlan: partialLayoutPlan, products: partialProducts, attempts };
+      }
+      attempts.push(attempt);
+      await onAttempt?.(attempts);
+      throw lastPlanningError;
+    }
     const rejected = selected.filter((item) => item.id && problemIds.has(item.id));
     const candidateReplacement = [...rejected]
       .sort((a, b) => footprint(b) - footprint(a))
@@ -1011,7 +1023,37 @@ export async function planCatalogSnapshotWithRecovery(
         return { current, replacement };
       })
       .find((entry) => Boolean(entry.current.id && entry.current.requiredCategory && entry.replacement));
-    if (!candidateReplacement?.current.id || !candidateReplacement.current.requiredCategory || !candidateReplacement.replacement) break;
+    if (!candidateReplacement?.current.id || !candidateReplacement.current.requiredCategory || !candidateReplacement.replacement) {
+      attempts.push(attempt);
+      await onAttempt?.(attempts);
+      if (partialLayoutPlan && partialProducts.length > 0) {
+        log.info({
+          attemptNumber: attempt.attemptNumber,
+          usedProducts: partialProducts.map((item) => ({
+            id: item.id, name: item.name, category: item.requiredCategory ?? item.category,
+          })),
+          rejectedProducts: partialLayoutPlan.omittedProducts.map((item) => ({
+            id: item.productId, name: item.productName, reason: item.reason,
+          })),
+        }, "Accepted validated partial catalog layout");
+        return { layoutPlan: partialLayoutPlan, products: partialProducts, attempts };
+      }
+      log.info({
+        attemptNumber: attempt.attemptNumber,
+        products: attempt.products,
+        replacements: attempt.replacements,
+        rejectionReason: attempt.rejectionReason,
+      }, "Catalog layout attempt rejected");
+      break;
+    }
+    attempts.push(attempt);
+    await onAttempt?.(attempts);
+    log.info({
+      attemptNumber: attempt.attemptNumber,
+      products: attempt.products,
+      replacements: attempt.replacements,
+      rejectionReason: attempt.rejectionReason,
+    }, "Catalog layout attempt rejected");
     const current = candidateReplacement.current;
     const replacement = candidateReplacement.replacement;
     const currentId = current.id!;

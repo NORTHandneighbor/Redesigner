@@ -6,7 +6,7 @@ description: How real-product catalog items feed the restyle pipeline and its kn
 # Product catalog (Client Mode, Room_Rules Section 7)
 
 - Catalog items live in Postgres (`catalog_items`); managed only from the Atelier web studio; the mobile shop screen reads the same GET /catalog (bare array).
-- Matching is automatic: rank room/style/direction fits first, then widen to the available catalog so the room plan can cover required categories instead of stopping at the first non-empty tier.
+- Matching is automatic: room compatibility is a hard boundary; within that subset, rank style/direction fits first and retain lower-ranked room-compatible candidates as alternatives.
 - Catalog matching must fail soft (return []) — the catalog must never break a restyle.
 - Item image = uploaded storage key (signed URL) OR external URL; `imageUrl`/`price` are nullable in the API — mobile UI handles null.
 - Schema changes ship as drizzle migration files in `lib/db/drizzle` (this repo uses generate + journal, not just push); the 10 legacy items are seeded idempotently by a custom migration keyed on shop_url.
@@ -16,9 +16,9 @@ description: How real-product catalog items feed the restyle pipeline and its kn
 **Why:** user chose auto-matching (no manual pick) and web-studio-only management via AskQuestion Aug 2026.
 
 ## Catalog-first room plans (user decision, Sep 2026)
-Rule: each room type has required furnishing categories. Use real catalog items first; only a missing required category may receive an explicit generic AI filler, which is never shoppable.
-**Why:** catalog-only sparse renders stopped after 2–3 products and left rooms functionally incomplete, especially playrooms.
-**How to apply:** persist the complete plan before generation, insert each planned item sequentially, exclude fillers from Shop the Look, and keep failing closed when the entire catalog is empty or unavailable.
+Rule: use every safely placeable room-compatible catalog product available; missing or unsafe roles receive explicit generic AI fillers, which are never shoppable. A complete category set is not required.
+**Why:** sparse catalogs, including a Play Room with only one valid rug, must still produce a useful transformation without presenting invented products as catalog merchandise.
+**How to apply:** filter by room first, keep deterministic geometry checks strict, accept a non-empty validated placement subset, rebuild missing roles as fillers, exclude fillers from Shop the Look, and fail only when the catalog is unavailable or zero compatible products can be safely used.
 
 ## Multi-direction items (Aug 2026)
 - catalog_items stores design_directions + styles as JSON text arrays; an item can belong to several directions. Styles must map (STYLE_DESIGN_DIRECTIONS) to one of the item's directions; [] = any style within its directions.

@@ -204,7 +204,7 @@ router.post(
     // rather than let the model invent furniture.
     let matchedItems;
     try {
-      matchedItems = await matchCatalogItems(roomType, designDirectionForStyle(styleId), styleId);
+      matchedItems = await matchCatalogItems(roomType, designDirectionForStyle(styleId), styleId, 24, req.log);
     } catch (err) {
       if (err instanceof CatalogUnavailableError) {
         res.status(503).json({ error: "The product catalog is temporarily unavailable. Please try again in a moment." });
@@ -213,17 +213,41 @@ router.post(
       throw err;
     }
     if (matchedItems.length === 0) {
-      res.status(409).json({ error: "The product catalog is empty, so a redesign can't be generated. Please add products to the catalog first." });
+      res.status(409).json({ error: `No compatible products found for ${ROOM_LABELS[roomType]}.` });
       return;
     }
     const candidateSnapshot = buildFurnishingCandidateSnapshot(roomType, matchedItems, parsedDims.dims);
+    const roleCompatibleIds = new Set(candidateSnapshot.requirements.flatMap((requirement) =>
+      requirement.alternatives.flatMap((item) => item.id ? [item.id] : []),
+    ));
+    const rejectedProducts = matchedItems.flatMap((item) =>
+      item.id && roleCompatibleIds.has(item.id) ? [] : [{
+        id: item.id,
+        name: item.name,
+        category: item.category,
+        reason: `No supported ${ROOM_LABELS[roomType]} furnishing role matched`,
+      }],
+    );
+    if (candidateSnapshot.initialProductIds.length === 0) {
+      req.log.info({ roomType, rejectedProducts }, "No role-compatible catalog products found");
+      res.status(409).json({ error: `No compatible products found for ${ROOM_LABELS[roomType]}.` });
+      return;
+    }
+    req.log.info({
+      roomType,
+      compatibleProductCount: matchedItems.length,
+      categoriesFound: candidateSnapshot.requirements
+        .filter((requirement) => requirement.alternatives.length > 0)
+        .map((requirement) => requirement.requiredCategory),
+      rejectedProducts,
+    }, "Prepared room-compatible catalog candidate snapshot");
     matchedItems = candidateSnapshot.initialProductIds.flatMap((id) =>
       candidateSnapshot.requirements.flatMap((requirement) => requirement.alternatives).find((item) => item.id === id) ?? [],
     );
     const prompt = buildRestylePrompt(styleId, roomType, parsedDims.dims, matchedItems, parsedMood.moodId);
     req.log.info({
       count: matchedItems.length,
-      placeholders: matchedItems.filter((item) => item.isPlaceholder).length,
+      categories: matchedItems.map((item) => item.requiredCategory),
     }, "Prepared required furnishing plan for redesign");
 
     try {

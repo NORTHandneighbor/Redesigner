@@ -190,6 +190,7 @@ const BASE_BODY = {
 const JOB_ID = "22222222-2222-4222-8222-222222222222";
 
 const CATALOG_ITEM = {
+  id: "test-sofa",
   name: "Test Sofa",
   category: "sofa",
   widthIn: 80,
@@ -247,7 +248,9 @@ describe("POST /image-gen/restyle", () => {
       .post("/image-gen/restyle")
       .send({ ...BASE_BODY, styleId: undefined });
     expect(res.status).toBe(202);
-    expect(mockMatchCatalogItems).toHaveBeenCalledWith("living-room", "warm-collected", undefined);
+    expect(mockMatchCatalogItems).toHaveBeenCalledWith(
+      "living-room", "warm-collected", undefined, 24, expect.anything(),
+    );
     expect(res.body).toMatchObject({ jobId: JOB_ID, status: "queued" });
   });
 
@@ -288,11 +291,11 @@ describe("POST /image-gen/restyle", () => {
     expect(res.status).toBe(403);
   });
 
-  it("returns 409 when the catalog is empty", async () => {
+  it("returns 409 when no room-compatible products are found", async () => {
     mockMatchCatalogItems.mockResolvedValue([]);
     const res = await request(app).post("/image-gen/restyle").send(BASE_BODY);
     expect(res.status).toBe(409);
-    expect(res.body.error).toMatch(/catalog is empty/i);
+    expect(res.body.error).toMatch(/no compatible products found/i);
   });
 
   it("returns 503 when the catalog DB is unavailable", async () => {

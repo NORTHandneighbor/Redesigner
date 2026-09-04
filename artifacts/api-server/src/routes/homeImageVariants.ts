@@ -7,6 +7,7 @@ import { CreateHomeImageVariantBody, RenameHomeImageVariantBody, SetHomeImageVar
 import {
   callInteriorDesign,
   buildFurnishingCandidateSnapshot,
+  planRoomFurnishings,
   selectShoppableCatalogItems,
   buildRestylePrompt,
   parseRoomDimensions,
@@ -67,6 +68,7 @@ async function buildMobileRestylePrompt(
   roomType?: string,
   dimensions?: RoomDimensions,
   moodId?: string,
+  log?: Request["log"],
 ): Promise<{ prompt: string; resolvedStyleId?: string; matchedItems: CatalogPromptItem[]; candidateSnapshot: ReturnType<typeof buildFurnishingCandidateSnapshot> }> {
   const resolvedStyleId = styleId !== undefined
     ? (STYLE_ADDITIONS[styleId] ? styleId : undefined)
@@ -76,11 +78,36 @@ async function buildMobileRestylePrompt(
     throw new UnknownStyleError(styleId ?? styleLabel);
   }
 
-  const catalogCandidates = await matchCatalogItems(roomType ?? "room", designDirectionForStyle(resolvedStyleId), resolvedStyleId);
+  const resolvedRoomType = roomType ?? "room";
+  const catalogCandidates = await matchCatalogItems(
+    resolvedRoomType, designDirectionForStyle(resolvedStyleId), resolvedStyleId, 24, log,
+  );
   if (catalogCandidates.length === 0) {
-    throw new EmptyCatalogError();
+    throw new EmptyCatalogError(resolvedRoomType);
   }
-  const candidateSnapshot = buildFurnishingCandidateSnapshot(roomType ?? "room", catalogCandidates, dimensions);
+  const candidateSnapshot = buildFurnishingCandidateSnapshot(resolvedRoomType, catalogCandidates, dimensions);
+  const roleCompatibleIds = new Set(candidateSnapshot.requirements.flatMap((requirement) =>
+    requirement.alternatives.flatMap((item) => item.id ? [item.id] : []),
+  ));
+  const rejectedProducts = catalogCandidates.flatMap((item) =>
+    item.id && roleCompatibleIds.has(item.id) ? [] : [{
+      id: item.id,
+      name: item.name,
+      category: item.category,
+      reason: `No supported ${ROOM_LABELS[resolvedRoomType] ?? resolvedRoomType} furnishing role matched`,
+    }],
+  );
+  log?.info({
+    roomType: resolvedRoomType,
+    compatibleProductCount: catalogCandidates.length,
+    categoriesFound: candidateSnapshot.requirements
+      .filter((requirement) => requirement.alternatives.length > 0)
+      .map((requirement) => requirement.requiredCategory),
+    rejectedProducts,
+  }, "Prepared room-compatible catalog candidate snapshot");
+  if (candidateSnapshot.initialProductIds.length === 0) {
+    throw new EmptyCatalogError(resolvedRoomType);
+  }
   const matchedItems = candidateSnapshot.initialProductIds.flatMap((id) =>
     candidateSnapshot.requirements.flatMap((requirement) => requirement.alternatives).find((item) => item.id === id) ?? [],
   );
@@ -100,8 +127,8 @@ class UnknownStyleError extends Error {
 }
 
 class EmptyCatalogError extends Error {
-  constructor() {
-    super("The product catalog is empty, so a redesign can't be generated. Please add products to the catalog first.");
+  constructor(roomType: string) {
+    super(`No compatible products found for ${ROOM_LABELS[roomType] ?? roomType.replace(/-/g, " ")}.`);
     this.name = "EmptyCatalogError";
   }
 }
@@ -201,7 +228,7 @@ router.post(
       let candidateSnapshot: ReturnType<typeof buildFurnishingCandidateSnapshot>;
       try {
         ({ prompt, resolvedStyleId, matchedItems, candidateSnapshot } = await buildMobileRestylePrompt(
-          imageKey, styleLabel, styleId, roomType, parsedDims.dims, parsedMood.moodId,
+          imageKey, styleLabel, styleId, roomType, parsedDims.dims, parsedMood.moodId, req.log,
         ));
       } catch (err) {
         if (err instanceof UnknownStyleError) {
@@ -225,7 +252,7 @@ router.post(
         : analyzeRoomLayout(sourceUrl, roomType ?? "room", matchedItems, parsedDims.dims, req.log)
           .then((layoutPlan) => ({ layoutPlan, products: matchedItems })));
       const layoutPlan = recovered.layoutPlan;
-      matchedItems = recovered.products;
+      matchedItems = planRoomFurnishings(roomType ?? "room", recovered.products, parsedDims.dims).items;
       // Rebuild after deterministic planning so the image model sees only the
       // successfully validated immutable catalog subset.
       prompt = buildRestylePrompt(
@@ -237,7 +264,18 @@ router.post(
       );
 
       req.log.info(
-        { parentId, imageKey, styleLabel, styleId, roomType, dimensions: parsedDims.dims, placedProducts: matchedItems.length },
+        {
+          parentId,
+          imageKey,
+          styleLabel,
+          styleId,
+          roomType,
+          dimensions: parsedDims.dims,
+          usedProducts: selectShoppableCatalogItems(matchedItems).map((item) => ({
+            id: item.id, name: item.name, category: item.requiredCategory ?? item.category,
+          })),
+          fillerCategories: matchedItems.filter((item) => item.isPlaceholder).map((item) => item.requiredCategory),
+        },
         "Starting GPT Image 2 restyle",
       );
 

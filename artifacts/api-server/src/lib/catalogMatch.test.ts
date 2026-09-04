@@ -116,7 +116,7 @@ describe("matchCatalogItems", () => {
     expect(result.map((r) => r.name)).toContain("DirRoom");
   });
 
-  it("tier 3: falls back to direction only when no room match", async () => {
+  it("rejects direction-compatible products tagged for another room", async () => {
     const dirItem = makeRow({
       name: "AnyRoom",
       designDirections: ["warm-collected"],
@@ -126,8 +126,7 @@ describe("matchCatalogItems", () => {
     mockOrderBy.mockResolvedValue([dirItem]);
 
     const result = await matchCatalogItems("living-room", "warm-collected", "warm-minimal");
-    // No tier-1 or tier-2 match (room mismatch), tier-3 matches direction only
-    expect(result.map((r) => r.name)).toContain("AnyRoom");
+    expect(result).toEqual([]);
   });
 
   it("matches an unrestricted new item in every supported direction", async () => {
@@ -159,7 +158,7 @@ describe("matchCatalogItems", () => {
     expect(result.map((r) => r.name)).toContain("RoomItem");
   });
 
-  it("tier 5: returns all items when nothing else matches", async () => {
+  it("never widens beyond the requested room", async () => {
     const anyItem = makeRow({
       name: "Fallback",
       designDirections: ["moody-cozy"],
@@ -170,7 +169,7 @@ describe("matchCatalogItems", () => {
 
     // Both room and direction mismatch with the query
     const result = await matchCatalogItems("living-room", "warm-collected", "warm-minimal");
-    expect(result.map((r) => r.name)).toContain("Fallback");
+    expect(result).toEqual([]);
   });
 
   it("caps results at the limit", async () => {

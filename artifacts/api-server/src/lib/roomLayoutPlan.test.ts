@@ -5,7 +5,9 @@ import {
   placementInstruction,
   validateRoomLayoutPlan,
   preferSmallerSnapshotVariants,
+  planCatalogSnapshotWithRecovery,
   reduceProductsForSafeLayout,
+  CatalogExhaustedError,
   RoomLayoutPlanningError,
   type LayoutProduct,
 } from "./roomLayoutPlan.js";
@@ -307,6 +309,97 @@ describe("validateRoomLayoutPlan", () => {
       expect(request.response_format.json_schema.schema.properties.roomSummary.required)
         .toEqual(expect.arrayContaining(["walls", "doors", "windows", "noPlacementZones", "recommendedFurnitureZones"]));
       expect(plan.version).toBe(2);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("accepts a validated partial Play Room layout when only the rug can be placed safely", async () => {
+    const rug: LayoutProduct = {
+      id: "play-rug",
+      name: "Washable Play Rug",
+      category: "area rug",
+      requiredCategory: "area-rug",
+      widthIn: 36,
+      depthIn: 48,
+      heightIn: 0.25,
+    };
+    const raw = deliberatePlayroomPlan();
+    raw.placements = [{
+      productId: "play-rug",
+      zoneId: "activity-zone",
+      intendedZone: "open play zone",
+      surface: "floor",
+      wallId: null,
+      x: 0.68,
+      y: 0.42,
+      width: 0.25,
+      depth: 0.333,
+      orientation: "front-facing",
+      frontClearanceIn: 30,
+      sideClearanceIn: 12,
+      mainWalkwayIn: 36,
+      reason: "Defines a safe play zone while preserving circulation.",
+    }];
+    vi.stubEnv("REPLICATE_API_TOKEN", "");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "managed-test-key");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "https://ai.example.test/v1");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      choices: [{ message: { content: JSON.stringify(raw) } }],
+    }), { status: 200 })));
+    try {
+      const recovered = await planCatalogSnapshotWithRecovery(
+        "https://storage.example.test/room.jpg",
+        "play-room",
+        {
+          version: 1,
+          requirements: [
+            { requiredCategory: "area-rug", label: "area rug", alternatives: [rug] },
+            { requiredCategory: "toy-storage", label: "toy storage", alternatives: [cubby] },
+          ],
+          initialSelections: [
+            { requiredCategory: "area-rug", productId: "play-rug" },
+            { requiredCategory: "toy-storage", productId: "cubby" },
+          ],
+          initialProductIds: ["play-rug", "cubby"],
+        },
+        undefined,
+        { info: vi.fn() },
+      );
+      expect(recovered.products).toEqual([expect.objectContaining({ id: "play-rug" })]);
+      expect(recovered.layoutPlan.placements.map((item) => item.productId)).toEqual(["play-rug"]);
+      expect(recovered.layoutPlan.omittedProducts).toEqual(expect.arrayContaining([
+        expect.objectContaining({ productId: "cubby" }),
+      ]));
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("still fails closed when no catalog product can be placed safely", async () => {
+    const raw = deliberatePlayroomPlan();
+    raw.placements = [];
+    vi.stubEnv("REPLICATE_API_TOKEN", "");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "managed-test-key");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "https://ai.example.test/v1");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      choices: [{ message: { content: JSON.stringify(raw) } }],
+    }), { status: 200 })));
+    try {
+      await expect(planCatalogSnapshotWithRecovery(
+        "https://storage.example.test/room.jpg",
+        "play-room",
+        {
+          version: 1,
+          requirements: [{ requiredCategory: "toy-storage", label: "toy storage", alternatives: [cubby] }],
+          initialSelections: [{ requiredCategory: "toy-storage", productId: "cubby" }],
+          initialProductIds: ["cubby"],
+        },
+        undefined,
+        { info: vi.fn() },
+      )).rejects.toBeInstanceOf(CatalogExhaustedError);
     } finally {
       vi.unstubAllGlobals();
       vi.unstubAllEnvs();

@@ -291,7 +291,9 @@ describe("POST /home-images/:id/restyle", () => {
       .set(AUTH_HEADER)
       .send({ imageKey: "concept1", roomType: "living-room" });
     expect(res.status).toBe(201);
-    expect(mockMatchCatalogItems).toHaveBeenCalledWith("living-room", "warm-collected", undefined);
+    expect(mockMatchCatalogItems).toHaveBeenCalledWith(
+      "living-room", "warm-collected", undefined, 24, expect.anything(),
+    );
   });
 
   it("returns 400 for an unknown roomType", async () => {
@@ -303,14 +305,14 @@ describe("POST /home-images/:id/restyle", () => {
     expect(res.body.error).toMatch(/unknown roomtype/i);
   });
 
-  it("returns 409 when the catalog is empty", async () => {
+  it("returns 409 when no room-compatible products are found", async () => {
     mockMatchCatalogItems.mockResolvedValue([]);
     const res = await request(app)
       .post("/home-images/img-1/restyle")
       .set(AUTH_HEADER)
       .send({ imageKey: "concept1", styleId: "warm-minimal" });
     expect(res.status).toBe(409);
-    expect(res.body.error).toMatch(/catalog is empty/i);
+    expect(res.body.error).toMatch(/no compatible products found/i);
   });
 
   it("returns 503 when the catalog DB is unavailable", async () => {
@@ -371,10 +373,47 @@ describe("POST /home-images/:id/restyle", () => {
         products: expect.arrayContaining([expect.objectContaining({ id: placed.id })]),
       }),
     );
-    expect(mockCallInteriorDesign.mock.calls[0]?.[3]?.products).toHaveLength(1);
+    expect(mockCallInteriorDesign.mock.calls[0]?.[3]?.products).toEqual([
+      expect.objectContaining({ id: placed.id, shoppable: true }),
+      ...Array(5).fill(expect.objectContaining({ isPlaceholder: true, shoppable: false })),
+    ]);
     expect(mockRecordGeneratedImageProducts).toHaveBeenCalledWith(
       "/objects/generated/restyle.jpg",
       [expect.objectContaining({ id: placed.id })],
+    );
+  });
+
+  it("generates a Play Room from one valid rug and keeps fillers out of Shop the Look", async () => {
+    const rug = {
+      id: "play-rug",
+      name: "Washable Play Rug",
+      category: "area rug",
+      widthIn: 60,
+      depthIn: 84,
+      heightIn: 0.25,
+      notes: null,
+    };
+    mockMatchCatalogItems.mockResolvedValue([rug]);
+    mockPlanCatalogSnapshotWithRecovery.mockResolvedValue({
+      layoutPlan: { ...VALIDATED_LAYOUT, placements: [{ productId: rug.id }], omittedProducts: [] },
+      products: [{ ...rug, requiredCategory: "area-rug", shoppable: true }],
+      attempts: [],
+    });
+
+    const res = await request(app)
+      .post("/home-images/img-1/restyle")
+      .set(AUTH_HEADER)
+      .send({ imageKey: "concept1", styleId: "warm-minimal", roomType: "play-room" });
+
+    expect(res.status).toBe(201);
+    const generatedProducts = mockCallInteriorDesign.mock.calls[0]?.[3]?.products;
+    expect(generatedProducts.filter((item: { isPlaceholder?: boolean }) => !item.isPlaceholder))
+      .toEqual([expect.objectContaining({ id: rug.id, requiredCategory: "area-rug" })]);
+    expect(generatedProducts.filter((item: { isPlaceholder?: boolean }) => item.isPlaceholder))
+      .toHaveLength(7);
+    expect(mockRecordGeneratedImageProducts).toHaveBeenCalledWith(
+      "/objects/generated/restyle.jpg",
+      [expect.objectContaining({ id: rug.id })],
     );
   });
 

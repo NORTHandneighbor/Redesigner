@@ -11,6 +11,7 @@ import {
   callInteriorDesign,
   buildRestylePrompt,
   buildFurnishingCandidateSnapshot,
+  planRoomFurnishings,
   selectShoppableCatalogItems,
   type CatalogPromptItem,
   type PipelineLogger,
@@ -109,7 +110,7 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
           },
         );
     const layoutPlan = recovered.layoutPlan;
-    products = recovered.products;
+    products = planRoomFurnishings(job.roomType, recovered.products, job.roomDimensions ?? undefined).items;
     const prompt = buildRestylePrompt(job.styleId ?? undefined, job.roomType, job.roomDimensions ?? undefined, products);
     await db
       .update(restyleJobsTable)
@@ -123,7 +124,13 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
         updatedAt: new Date(),
       })
       .where(eq(restyleJobsTable.id, jobId));
-    log.info({ jobId, productCount: products.length }, "Starting durable room redesign");
+    log.info({
+      jobId,
+      usedProducts: selectShoppableCatalogItems(products).map((item) => ({
+        id: item.id, name: item.name, category: item.requiredCategory ?? item.category,
+      })),
+      fillerCategories: products.filter((item) => item.isPlaceholder).map((item) => item.requiredCategory),
+    }, "Starting durable room redesign");
 
     const { buffer: generatedBuffer, graded } = await callInteriorDesign(sourceUrl, prompt, log, {
       products,

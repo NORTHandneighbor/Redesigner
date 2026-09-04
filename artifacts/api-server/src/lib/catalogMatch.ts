@@ -1,6 +1,6 @@
 import { db, catalogItems } from "@workspace/db";
 import { desc } from "drizzle-orm";
-import type { CatalogPromptItem } from "./interiorRestyle.js";
+import type { CatalogPromptItem, PipelineLogger } from "./interiorRestyle.js";
 import { ObjectStorageService } from "./objectStorage.js";
 
 const objectStorageService = new ObjectStorageService();
@@ -29,6 +29,7 @@ export async function matchCatalogItems(
   designDirection = "warm-collected",
   styleId?: string,
   limit = 24,
+  log?: PipelineLogger,
 ): Promise<CatalogPromptItem[]> {
   let rows;
   try {
@@ -37,15 +38,18 @@ export async function matchCatalogItems(
     throw new CatalogUnavailableError();
   }
 
-  const fitsRoom = (r: (typeof rows)[number]) => {
+  const roomCompatibility = (r: (typeof rows)[number]): { matches: boolean; reason?: string } => {
     try {
       const rooms = JSON.parse(r.roomTypes || "[]");
-      if (!Array.isArray(rooms)) return true;
-      return rooms.length === 0 || rooms.includes(roomType);
+      if (!Array.isArray(rooms)) return { matches: false, reason: "roomTypes is not an array" };
+      return rooms.length === 0 || rooms.includes(roomType)
+        ? { matches: true }
+        : { matches: false, reason: `not tagged for ${roomType}` };
     } catch {
-      return true;
+      return { matches: false, reason: "roomTypes is malformed" };
     }
   };
+  const fitsRoom = (r: (typeof rows)[number]) => roomCompatibility(r).matches;
 
   // Items may be tagged with the app styles they align with; an untagged
   // item ([] styles) suits any style within its design direction.
@@ -60,9 +64,8 @@ export async function matchCatalogItems(
     }
   };
 
-  // Rank the whole available catalog in widening tiers. The room planner may
-  // need a lower-ranked category even when one exact-match item exists; stopping
-  // at the first non-empty tier creates incomplete rooms.
+  // Room compatibility is a hard boundary. Within that safe subset, widen
+  // direction/style preferences so every room-compatible role remains available.
   const fitsDirection = (r: (typeof rows)[number]) => {
     try {
       const dirs = JSON.parse(r.designDirections || "[]");
@@ -76,8 +79,6 @@ export async function matchCatalogItems(
     rows.filter((r) => fitsDirection(r) && fitsRoom(r) && fitsStyle(r)),
     rows.filter((r) => fitsDirection(r) && fitsRoom(r)),
     rows.filter(fitsRoom),
-    rows.filter(fitsDirection),
-    rows,
   ];
   const seen = new Set<(typeof rows)[number]>();
   const matched = rankedTiers.flatMap((tier) =>
@@ -87,6 +88,21 @@ export async function matchCatalogItems(
       return true;
     }),
   );
+  const rejected = rows.flatMap((row) => {
+    const compatibility = roomCompatibility(row);
+    return compatibility.matches ? [] : [{
+      id: row.id,
+      name: row.name,
+      category: row.category,
+      reason: compatibility.reason,
+    }];
+  });
+  log?.info({
+    roomType,
+    compatibleProductCount: matched.length,
+    categoriesFound: [...new Set(matched.map((row) => row.category))],
+    rejectedProducts: rejected,
+  }, "Filtered catalog products by room compatibility");
 
   return Promise.all(
     matched.slice(0, limit).map(async (r) => {
