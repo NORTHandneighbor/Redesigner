@@ -17,3 +17,4 @@
 - [Atelier image masters](atelier-image-masters.md) — keep provider passes lossless, save one full PNG master, use separate WebP thumbnails, and quality-gate before completion.
 - [Primary room-image display](room-image-display.md) — source and redesign previews must show every edge at intrinsic ratio; only explicit thumbnail cards may crop.
 - [Room layout planning](room-layout-planning.md) — vision proposes geometry, deterministic checks own fit; fail closed before rendering and never precision-place unsized variants.
+- [Guest redesign persistence](guest-redesign-persistence.md) — persist only compact job capabilities; completed image URLs are refreshed by polling and must not be written to browser storage.

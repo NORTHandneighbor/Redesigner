@@ -122,7 +122,7 @@ export default function RoomMeasurementsScreen() {
         <View style={[ss.note, { backgroundColor: colors.secondary, borderColor: colors.border, borderRadius: colors.radius }]}>
           <Ionicons name="resize-outline" size={22} color={colors.primary} />
           <View style={ss.noteCopy}>
-            <Text style={[ss.noteTitle, { color: colors.foreground }]}>Optional — add measurements for a more accurate layout.</Text>
+            <Text style={[ss.noteTitle, { color: colors.foreground }]}>Optional — add measurements anytime for a more precise furniture fit.</Text>
             <Text style={[ss.noteText, { color: colors.mutedForeground }]}>
               Add only what you know. You can continue without measurements.
             </Text>
@@ -140,7 +140,7 @@ export default function RoomMeasurementsScreen() {
           <Text style={ss.primaryText}>CONTINUE TO REDESIGN</Text>
         </Pressable>
         <Pressable testID="measurements-skip" onPress={() => finish(true)} style={ss.skipBtn}>
-          <Text style={[ss.skipText, { color: colors.mutedForeground }]}>Skip for now</Text>
+          <Text style={[ss.skipText, { color: colors.mutedForeground }]}>SKIP FOR NOW</Text>
         </Pressable>
       </View>
     </View>

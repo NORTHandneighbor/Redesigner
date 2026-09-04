@@ -163,7 +163,10 @@ export default function DesignsScreen() {
     let cancelled = false;
 
     (async () => {
-      const design = { ...GENERATED_DESIGN };
+      const design: Design = {
+        ...GENERATED_DESIGN,
+        layoutProvenance: hasCompleteRoomMeasurements(roomDimensions) ? 'measured' : 'estimated',
+      };
       const newDesigns = [design];
       if (!cancelled) setDesigns(newDesigns);
       const newId = await saveProject(newDesigns);
@@ -291,10 +294,9 @@ export default function DesignsScreen() {
         if (isCancelled()) return false;
         if (status.status === 'completed' && status.result) {
           const outputUrl = status.result.outputUrl;
-          job = { ...job, outputUrl };
-          // Persist completion before state. The screen can be closed at any
-          // point after this response and still recover the finished design.
-          await AsyncStorage.setItem(storageKey, JSON.stringify(job));
+          // Keep only the small polling capability in durable storage. The
+          // output URL may be large and is intentionally refreshed by polling
+          // again after a remount, so persisting it can exhaust browser storage.
           if (isCancelled()) return false;
            setGuestResults(prev => ({
              ...prev,
@@ -426,6 +428,7 @@ export default function DesignsScreen() {
       id: `${original.id}-refined-${Date.now()}`,
       name: `${original.name} — Refined`,
       isFavorite: false,
+      layoutProvenance: 'measured',
     };
     addDesign(project.id, refined);
     setDesigns(previous => [...previous, refined]);
@@ -797,7 +800,10 @@ export default function DesignsScreen() {
             {designs.map(design => {
               const isSaved = !!activeProject?.variants[design.id];
               const variant = activeProject?.variants[design.id];
-               const provenance = variant?.layoutProvenance ?? guestResults[design.id]?.layoutProvenance;
+               const provenance =
+                 variant?.layoutProvenance ??
+                 guestResults[design.id]?.layoutProvenance ??
+                 design.layoutProvenance;
               // Use the real AI-generated image when available (stored in object storage).
               // On web, browsers can't send Authorization headers with <img> so this only
               // works reliably on native — the error fallback shows the static placeholder.

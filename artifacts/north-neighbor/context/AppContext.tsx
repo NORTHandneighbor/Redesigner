@@ -23,6 +23,8 @@ export interface Design {
   name: string;
   imageKey: 'concept1' | 'concept2';
   isFavorite: boolean;
+  /** Measurement provenance captured when this specific design was generated. */
+  layoutProvenance?: 'estimated' | 'measured';
 }
 
 export interface ImageVariant {
