@@ -136,10 +136,17 @@
       "breakpoints": true
     },
     {
-      "idx": 18,
+      "idx": 19,
       "version": "7",
       "when": 1788489600000,
       "tag": "0019_restyle_job_candidate_recovery",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1788493200000,
+      "tag": "0020_catalog_design_directions_rename",
       "breakpoints": true
     }
   ]
