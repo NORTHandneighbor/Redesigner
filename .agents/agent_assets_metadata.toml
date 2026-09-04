@@ -6,3 +6,18 @@ id = "O9vJ-ju87FOYFkyACKpTD"
 uri = "file://artifacts/north-neighbor/assets/images/icon.png"
 type = "image"
 title = "N+N App Icon — Dark Green/Gray"
+logical_id = "c98bb2b4-c8b8-4173-9628-c16e5d6e9611"
+
+[[outputs]]
+id = "9enN8sRAZ9ZV8nahZldM2"
+uri = "file://screenshots/upload-space-loaded-after-parent-fix.png"
+type = "image"
+title = "Upload Your Space — full source-room preview"
+description = "Live Expo browser verification at 402×874 showing the complete uploaded room before Continue."
+logical_id = "b1d72a0a-c097-48c2-8723-7053a5d8f8ff"
+content_hash = "sha256:e1cb5b7c8c223a333dd18606876bd8800466ee6665e887dd8cf34c8ac4fcfdf9"
+size = 274489
+mtime_ms = 1788488425616
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/b1d72a0a-c097-48c2-8723-7053a5d8f8ff/1433fdab-0c3e-4c03-b1aa-7808d2a4b9f8"
+storage_version_token = "1788488460647803"
+content_type = "image/png"

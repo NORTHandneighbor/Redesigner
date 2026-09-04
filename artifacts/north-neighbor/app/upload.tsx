@@ -273,7 +273,11 @@ export default function UploadScreen() {
           disabled={isUploading}
           style={({ pressed }) => [
             ss.imageArea,
-            imageUri ? { aspectRatio: imageAspectRatio } : ss.emptyImageArea,
+            imageUri
+              ? Platform.OS === 'web'
+                ? ss.webImageArea
+                : { aspectRatio: imageAspectRatio }
+              : ss.emptyImageArea,
             {
               backgroundColor: colors.secondary,
               borderColor: imageUri ? colors.primary : colors.border,
@@ -283,7 +287,20 @@ export default function UploadScreen() {
           ]}
         >
           {imageUri ? (
-            <Image source={{ uri: imageUri }} style={ss.previewImage} resizeMode="contain" />
+            Platform.OS === 'web' ? (
+              React.createElement('img', {
+                src: imageUri,
+                alt: 'Source room preview',
+                style: {
+                  display: 'block',
+                  width: '100%',
+                  height: 'auto',
+                  objectFit: 'contain',
+                },
+              })
+            ) : (
+              <Image source={{ uri: imageUri }} style={ss.previewImage} resizeMode="contain" />
+            )
           ) : (
             <View style={ss.placeholder}>
               <View style={[ss.cameraBtn, { backgroundColor: colors.card }]}>
@@ -434,6 +451,9 @@ const ss = StyleSheet.create({
     borderWidth: 1.5,
     overflow: 'hidden',
     borderStyle: 'dashed',
+  },
+  webImageArea: {
+    overflow: 'visible',
   },
   emptyImageArea: {
     height: 240,
