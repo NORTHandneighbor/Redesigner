@@ -11,14 +11,14 @@ import {
   Text,
   View,
 } from 'react-native';
-import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
-import { useAppContext, Design, ImageVariant } from '@/context/AppContext';
+import { useAppContext, Design, ImageVariant, type RoomDimensions } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
 import { buildStorageUrl } from '@/hooks/useStorageUrl';
 import { requestUploadUrl, createHomeImage, getRestyleJobStatus, restyleHomeImage, restyleRoom } from '@workspace/api-client-react';
@@ -28,6 +28,7 @@ import { VariantStrip } from '@/components/VariantStrip';
 import { VariantCompareModal } from '@/components/VariantCompareModal';
 import { ShimmerBox } from '@/components/ShimmerBox';
 import { CropModal } from '@/components/CropModal';
+import { MeasurementPauseModal } from '@/components/MeasurementPauseModal';
 
 const CONCEPT_IMAGES = {
   concept1: require('../assets/images/design-concept.jpg'),
@@ -87,7 +88,7 @@ export default function DesignsScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ projectId?: string }>();
   const { token, user } = useAuth();
-  const { projects, currentProject, saveProject, toggleFavoriteDesign, saveVariant, addGeneratedVariant, loadVariants, deleteVariant, renameVariant, reorderVariants, updateProjectRoomImage } = useAppContext();
+  const { projects, currentProject, saveProject, toggleFavoriteDesign, saveVariant, addGeneratedVariant, loadVariants, deleteVariant, renameVariant, reorderVariants, updateProjectRoomImage, setRoomDimensions, updateProjectRoomDimensions } = useAppContext();
 
   const [loading, setLoading] = useState(!params.projectId);
   const [designs, setDesigns] = useState<Design[]>([]);
@@ -103,6 +104,7 @@ export default function DesignsScreen() {
   // Authenticated mode: restyle error + retry support
   const [authRestyleError, setAuthRestyleError] = useState<string | null>(null);
   const [isRetryingAuth, setIsRetryingAuth] = useState(false);
+  const [measurementPromptDismissed, setMeasurementPromptDismissed] = useState(false);
   const failedAuthDesignId = useRef<string | null>(null);
   const guestGenMeta = useRef<{
     roomStorageKey: string;
@@ -118,6 +120,11 @@ export default function DesignsScreen() {
   const [heroLoaded, setHeroLoaded] = useState(false);
   const [heroError, setHeroError] = useState(false);
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
+  const measurementError = needsMeasurements(guestGenError) ? guestGenError : needsMeasurements(authRestyleError) ? authRestyleError : null;
+
+  useEffect(() => {
+    if (measurementError) setMeasurementPromptDismissed(false);
+  }, [measurementError]);
 
   useEffect(() => {
     if (params.projectId) {
@@ -222,6 +229,7 @@ export default function DesignsScreen() {
   const runGuestRestyle = async (
     design: Design,
     isCancelled: () => boolean = () => false,
+    dimensionsOverride?: RoomDimensions,
   ): Promise<boolean> => {
     const meta = guestGenMeta.current;
     if (!meta) return false;
@@ -244,7 +252,7 @@ export default function DesignsScreen() {
           roomType: meta.roomType,
           sourceToken: meta.sourceToken,
           requestId: job.requestId,
-          dimensions: activeProject?.roomDimensions ?? currentProject.roomDimensions ?? undefined,
+          dimensions: dimensionsOverride ?? activeProject?.roomDimensions ?? currentProject.roomDimensions ?? undefined,
         });
         job = { ...job, jobId: queued.jobId, jobToken: queued.jobToken };
         // Store the capability before polling so a remounted screen resumes
@@ -303,7 +311,7 @@ export default function DesignsScreen() {
     }
   };
 
-  const handleRetryGuestGeneration = async () => {
+  const handleRetryGuestGeneration = async (dimensionsOverride?: RoomDimensions) => {
     if (isRetryingGuest) return;
     const missing = designs.find(d => !guestResults[d.id]);
     if (!missing) {
@@ -312,14 +320,14 @@ export default function DesignsScreen() {
     }
     setIsRetryingGuest(true);
     try {
-      const succeeded = await runGuestRestyle(missing);
+      const succeeded = await runGuestRestyle(missing, () => false, dimensionsOverride);
       if (succeeded) setShowSignupPrompt(true);
     } finally {
       setIsRetryingGuest(false);
     }
   };
 
-  const handleRetryAuthGeneration = async () => {
+  const handleRetryAuthGeneration = async (dimensionsOverride?: RoomDimensions) => {
     if (isRetryingAuth || !projectId) return;
     const failedId = failedAuthDesignId.current;
     const target = designs.find(d => d.id === failedId);
@@ -339,7 +347,7 @@ export default function DesignsScreen() {
         imageKey: target.imageKey,
         roomType: activeProj?.roomType ?? undefined,
         moodId: activeProj?.moodId ?? undefined,
-        dimensions: activeProj?.roomDimensions ?? undefined,
+        dimensions: dimensionsOverride ?? activeProj?.roomDimensions ?? undefined,
         label: target.name,
       });
       addGeneratedVariant(projectId, target.id, {
@@ -366,9 +374,12 @@ export default function DesignsScreen() {
     }
   };
 
-  const handleAddMeasurements = () => {
-    const query = projectId ? `?projectId=${encodeURIComponent(projectId)}&returnToDesigns=1` : '';
-    router.push(`/room-measurements${query}` as Href);
+  const handleSavePausedMeasurements = async (dimensions: RoomDimensions) => {
+    setRoomDimensions(dimensions);
+    if (projectId) updateProjectRoomDimensions(projectId, dimensions);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    if (user) await handleRetryAuthGeneration(dimensions);
+    else await handleRetryGuestGeneration(dimensions);
   };
 
   const rotate = spinAnim.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
@@ -676,52 +687,32 @@ export default function DesignsScreen() {
               Here is your AI design
             </Text>
             {/* Guest generation error (e.g. rate limit) with retry */}
-            {!user && guestGenError && (
+            {!user && guestGenError && !needsMeasurements(guestGenError) && (
               <View style={[ss.genErrorBanner, { backgroundColor: colors.secondary }]}>
                 <Ionicons name="alert-circle-outline" size={20} color={colors.destructive} />
                 <Text style={[ss.genErrorText, { color: colors.foreground }]}>{guestGenError}</Text>
-                {needsMeasurements(guestGenError) ? (
-                  <Pressable onPress={handleAddMeasurements} style={[ss.genErrorRetryBtn, { backgroundColor: colors.primary }]}>
-                    <Text style={ss.genErrorRetryText}>Add measurements</Text>
-                  </Pressable>
-                ) : (
-                  <Pressable
-                    onPress={handleRetryGuestGeneration}
-                    disabled={isRetryingGuest}
-                    style={[ss.genErrorRetryBtn, { backgroundColor: colors.primary, opacity: isRetryingGuest ? 0.6 : 1 }]}
-                  >
-                    {isRetryingGuest ? (
-                      <ActivityIndicator size="small" color="#fff" />
-                    ) : (
-                      <Text style={ss.genErrorRetryText}>Retry</Text>
-                    )}
-                  </Pressable>
-                )}
+                <Pressable
+                  onPress={() => handleRetryGuestGeneration()}
+                  disabled={isRetryingGuest}
+                  style={[ss.genErrorRetryBtn, { backgroundColor: colors.primary, opacity: isRetryingGuest ? 0.6 : 1 }]}
+                >
+                  {isRetryingGuest ? <ActivityIndicator size="small" color="#fff" /> : <Text style={ss.genErrorRetryText}>Retry</Text>}
+                </Pressable>
               </View>
             )}
 
             {/* Authenticated restyle error with retry */}
-            {user && authRestyleError && (
+            {user && authRestyleError && !needsMeasurements(authRestyleError) && (
               <View style={[ss.genErrorBanner, { backgroundColor: colors.secondary }]}>
                 <Ionicons name="alert-circle-outline" size={20} color={colors.destructive} />
                 <Text style={[ss.genErrorText, { color: colors.foreground }]}>{authRestyleError}</Text>
-                {needsMeasurements(authRestyleError) ? (
-                  <Pressable onPress={handleAddMeasurements} style={[ss.genErrorRetryBtn, { backgroundColor: colors.primary }]}>
-                    <Text style={ss.genErrorRetryText}>Add measurements</Text>
-                  </Pressable>
-                ) : (
-                  <Pressable
-                    onPress={handleRetryAuthGeneration}
-                    disabled={isRetryingAuth}
-                    style={[ss.genErrorRetryBtn, { backgroundColor: colors.primary, opacity: isRetryingAuth ? 0.6 : 1 }]}
-                  >
-                    {isRetryingAuth ? (
-                      <ActivityIndicator size="small" color="#fff" />
-                    ) : (
-                      <Text style={ss.genErrorRetryText}>Retry</Text>
-                    )}
-                  </Pressable>
-                )}
+                <Pressable
+                  onPress={() => handleRetryAuthGeneration()}
+                  disabled={isRetryingAuth}
+                  style={[ss.genErrorRetryBtn, { backgroundColor: colors.primary, opacity: isRetryingAuth ? 0.6 : 1 }]}
+                >
+                  {isRetryingAuth ? <ActivityIndicator size="small" color="#fff" /> : <Text style={ss.genErrorRetryText}>Retry</Text>}
+                </Pressable>
               </View>
             )}
 
@@ -874,6 +865,13 @@ export default function DesignsScreen() {
           doUploadSwap(croppedUri);
         }}
         onCancel={() => setPendingSwapUri(null)}
+      />
+      <MeasurementPauseModal
+        visible={!!measurementError && !measurementPromptDismissed}
+        initialDimensions={activeProject?.roomDimensions ?? currentProject.roomDimensions}
+        saving={isRetryingGuest || isRetryingAuth}
+        onCancel={() => setMeasurementPromptDismissed(true)}
+        onSave={handleSavePausedMeasurements}
       />
     </View>
   );
