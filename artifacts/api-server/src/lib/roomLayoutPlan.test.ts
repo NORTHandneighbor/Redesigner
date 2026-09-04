@@ -364,12 +364,12 @@ describe("validateRoomLayoutPlan", () => {
           ],
           initialProductIds: ["play-rug", "cubby"],
         },
-        undefined,
+        { widthFt: 12, lengthFt: 12, ceilingHeightFt: 8 },
         { info: vi.fn() },
       );
       expect(recovered.products).toEqual([expect.objectContaining({ id: "play-rug" })]);
-      expect(recovered.layoutPlan.placements.map((item) => item.productId)).toEqual(["play-rug"]);
-      expect(recovered.layoutPlan.omittedProducts).toEqual(expect.arrayContaining([
+      expect(recovered.layoutPlan!.placements.map((item) => item.productId)).toEqual(["play-rug"]);
+      expect(recovered.layoutPlan!.omittedProducts).toEqual(expect.arrayContaining([
         expect.objectContaining({ productId: "cubby" }),
       ]));
     } finally {
@@ -397,12 +397,41 @@ describe("validateRoomLayoutPlan", () => {
           initialSelections: [{ requiredCategory: "toy-storage", productId: "cubby" }],
           initialProductIds: ["cubby"],
         },
-        undefined,
+        { widthFt: 12, lengthFt: 12, ceilingHeightFt: 8 },
         { info: vi.fn() },
       )).rejects.toBeInstanceOf(CatalogExhaustedError);
     } finally {
       vi.unstubAllGlobals();
       vi.unstubAllEnvs();
+    }
+  });
+
+  it("uses room-compatible products without strict placement analysis when measurements are blank", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const recovered = await planCatalogSnapshotWithRecovery(
+        "https://storage.example.test/room.jpg",
+        "play-room",
+        {
+          version: 1,
+          requirements: [{ requiredCategory: "area-rug", label: "area rug", alternatives: [{
+            id: "play-rug",
+            name: "Washable Play Rug",
+            category: "area rug",
+            requiredCategory: "area-rug",
+          }] }],
+          initialSelections: [{ requiredCategory: "area-rug", productId: "play-rug" }],
+          initialProductIds: ["play-rug"],
+        },
+        undefined,
+        { info: vi.fn() },
+      );
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(recovered.layoutPlan).toBeUndefined();
+      expect(recovered.products).toEqual([expect.objectContaining({ id: "play-rug" })]);
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 });

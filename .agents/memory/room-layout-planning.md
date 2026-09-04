@@ -7,13 +7,13 @@ Vision-estimated coordinates are planning guidance, not verified physical measur
 
 **Why:** A single room photograph cannot establish verified real-world measurements, and presenting inferred geometry as verified fit would be misleading. The real playroom catalog also includes variable-size configurations that cannot safely drive true-scale placement.
 
-**How to apply:** Every durable Atelier generation must persist a validated plan before image generation and pass it to every insertion. When a catalog candidate fails, automatically try smaller same-role snapshot alternatives; never ask users to remove auto-selected products. Keep measured Fit Check as the only source of verified fit claims.
+**How to apply:** Complete width + length + ceiling height uses a persisted validated plan for every insertion; automatically try smaller same-role alternatives when a measured candidate fails. Estimated jobs do not claim or require verified placement.
 
 User-entered room width, length, and ceiling height are authoritative solver constraints. Vision may still estimate normalized opening and usable-wall locations inside those known dimensions; optional opening widths refine those estimates without requiring exhaustive wall measurements.
 
 **Why:** Source photos often cannot establish reliable scale, but asking users to measure every wall or object would make redesign setup impractical.
 
-**How to apply:** Measurements must never block a first redesign. With any core dimension missing, produce an explicitly labeled Estimated Layout using conservative vision estimates, smaller catalog candidates, and unchanged safety checks. Only width + length + ceiling height together qualify a result as measured. Preserve the original photo, room type, direction, and result when users later add measurements; create a refined result rather than replacing the estimate.
+**How to apply:** Measurements must never block a first redesign. With any core dimension missing, bypass strict size/clearance rejection, use role-compatible room products plus non-shoppable fillers, and label the result Estimated Layout. Only complete width + length + ceiling height enables strict measured validation and smaller-alternative recovery. Preserve the original estimate when users later refine it.
 
 Catalog recovery snapshots are immutable per accepted job and retain role-specific candidate ordering plus an append-only attempt log.
 

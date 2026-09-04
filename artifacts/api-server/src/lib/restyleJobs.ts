@@ -90,32 +90,38 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
 
     const sourceUrl = await objectStorageService.getSignedDownloadUrl(job.sourceStorageKey, 3600);
     let products = asCatalogItems(job.products);
+    const roomDimensions = job.roomDimensions && typeof job.roomDimensions === "object" && !Array.isArray(job.roomDimensions)
+      ? job.roomDimensions as Parameters<typeof planCatalogSnapshotWithRecovery>[3]
+      : undefined;
     await setProgress(jobId, "Planning furniture layout");
     const storedPlan = job.layoutPlan && typeof job.layoutPlan === "object" && !Array.isArray(job.layoutPlan)
       ? job.layoutPlan as Record<string, unknown>
       : null;
     const candidateSnapshot = job.candidateSnapshot && typeof job.candidateSnapshot === "object"
       ? job.candidateSnapshot as Parameters<typeof planCatalogSnapshotWithRecovery>[2]
-      : buildFurnishingCandidateSnapshot(job.roomType, products, job.roomDimensions ?? undefined);
-    const recovered = storedPlan?.version === 2
+      : buildFurnishingCandidateSnapshot(job.roomType, products, roomDimensions);
+    const hasCompleteMeasurements = Boolean(
+      roomDimensions?.widthFt && roomDimensions.lengthFt && roomDimensions.ceilingHeightFt,
+    );
+    const recovered = hasCompleteMeasurements && storedPlan?.version === 2
       ? {
-          layoutPlan: validateRoomLayoutPlan(job.layoutPlan, products, job.roomDimensions ?? undefined),
+          layoutPlan: validateRoomLayoutPlan(job.layoutPlan, products, roomDimensions),
           products,
           attempts: Array.isArray(job.attemptLog) ? job.attemptLog : [],
         }
       : await planCatalogSnapshotWithRecovery(
-          sourceUrl, job.roomType, candidateSnapshot, job.roomDimensions ?? undefined, log,
+          sourceUrl, job.roomType, candidateSnapshot, roomDimensions, log,
           async (attemptLog) => {
             await db.update(restyleJobsTable).set({ attemptLog, updatedAt: new Date() }).where(eq(restyleJobsTable.id, jobId));
           },
         );
     const layoutPlan = recovered.layoutPlan;
-    products = planRoomFurnishings(job.roomType, recovered.products, job.roomDimensions ?? undefined).items;
-    const prompt = buildRestylePrompt(job.styleId ?? undefined, job.roomType, job.roomDimensions ?? undefined, products);
+    products = planRoomFurnishings(job.roomType, recovered.products, roomDimensions).items;
+    const prompt = buildRestylePrompt(job.styleId ?? undefined, job.roomType, roomDimensions, products);
     await db
       .update(restyleJobsTable)
       .set({
-        layoutPlan,
+        ...(layoutPlan ? { layoutPlan } : {}),
         products,
         candidateSnapshot,
         attemptLog: recovered.attempts,
@@ -136,7 +142,7 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
       products,
       styleId: job.styleId ?? undefined,
       roomType: job.roomType,
-      layoutPlan: layoutPlan as RoomLayoutPlan,
+      ...(layoutPlan ? { layoutPlan: layoutPlan as RoomLayoutPlan } : {}),
       onProgress: (progress) => setProgress(jobId, progress),
     });
     const buffer = await applyRedesignWatermark(generatedBuffer);

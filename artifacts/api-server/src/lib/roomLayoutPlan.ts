@@ -277,8 +277,8 @@ export class CatalogExhaustedError extends RoomLayoutPlanningError {
   readonly attempts: CatalogRecoveryAttempt[];
   constructor(attempts: CatalogRecoveryAttempt[], planningError?: RoomLayoutPlanningFailure) {
     super(
-      "No compatible furniture combination could be found for this room size.",
-      "No compatible furniture combination could be found for this room size.",
+      "No compatible furniture combination could be validated against the provided room measurements.",
+      "No compatible furniture combination could be validated against the provided room measurements.",
       planningError,
     );
     this.name = "CatalogExhaustedError";
@@ -940,8 +940,39 @@ export async function planCatalogSnapshotWithRecovery(
   roomDimensions: PlannerDimensions | undefined,
   log: PipelineLogger,
   onAttempt?: (attempts: CatalogRecoveryAttempt[]) => Promise<void>,
-): Promise<{ layoutPlan: RoomLayoutPlan; products: CatalogPromptItem[]; attempts: CatalogRecoveryAttempt[] }> {
+): Promise<{ layoutPlan?: RoomLayoutPlan; products: CatalogPromptItem[]; attempts: CatalogRecoveryAttempt[] }> {
   let selected = snapshotInitialProducts(snapshot);
+  const hasCompleteMeasurements = Boolean(
+    roomDimensions?.widthFt && roomDimensions.lengthFt && roomDimensions.ceilingHeightFt,
+  );
+  if (!hasCompleteMeasurements) {
+    if (selected.length === 0) {
+      throw new RoomLayoutPlanningError(
+        `No role-compatible catalog products were selected for ${roomType}.`,
+        `No compatible products found for ${roomType.replace(/-/g, " ")}.`,
+      );
+    }
+    const estimatedAttempt: CatalogRecoveryAttempt = {
+      attemptNumber: 1,
+      productIds: selected.flatMap((item) => item.id ? [item.id] : []),
+      products: selected.map((item) => ({
+        id: item.id ?? "",
+        name: item.name,
+        requiredCategory: item.requiredCategory,
+      })),
+      replacements: [],
+    };
+    const attempts = [estimatedAttempt];
+    await onAttempt?.(attempts);
+    log.info({
+      roomType,
+      mode: "estimated",
+      usedProducts: selected.map((item) => ({
+        id: item.id, name: item.name, category: item.requiredCategory ?? item.category,
+      })),
+    }, "Accepted room-type catalog products without measured fit rejection");
+    return { products: selected, attempts };
+  }
   const attemptedInvalid = new Set<string>();
   const attempts: CatalogRecoveryAttempt[] = [];
   let lastPlanningError: RoomLayoutPlanningError | undefined;
@@ -975,7 +1006,7 @@ export async function planCatalogSnapshotWithRecovery(
       attempt.rejectionReason = reasons.map((item) => `${item.productName}: ${item.reason}`).join("; ").slice(0, 1200)
         || "The planner did not validate every required product.";
       lastPlanningError = new RoomLayoutPlanningError(attempt.rejectionReason,
-        "No compatible furniture combination could be found for this room size.",
+        "No compatible furniture combination could be validated against the provided room measurements.",
         planningFailureFromOmissions(reasons, selected));
     } catch (error) {
       if (error instanceof RoomLayoutPlanningError) {
