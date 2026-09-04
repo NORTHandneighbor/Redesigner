@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowDown, ArrowUpRight, Check, ChevronRight, X } from "lucide-react";
+import { Armchair, ArrowDown, ArrowUpRight, Check, ChevronRight, Heart, House, ShoppingBag, X } from "lucide-react";
 
 export function HomepageApproval() {
   const [loginOpen, setLoginOpen] = useState(false);
@@ -26,6 +26,7 @@ export function HomepageApproval() {
         .nn-hero:after { content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(180deg,rgba(19,15,11,.57) 0%,rgba(19,15,11,.06) 30%,rgba(19,15,11,.14) 51%,rgba(19,15,11,.82) 100%); }
         .nn-topbar { display:flex; align-items:center; justify-content:space-between; padding:24px 21px; position:relative; z-index:1; animation: nn-rise .8s .1s both; }
         .nn-mark { color:inherit; text-decoration:none; font-size:14px; font-weight:600; letter-spacing:.04em; line-height:1.03; }
+        .nn-mark strong { display:block; font:400 25px/1 'Instrument Serif',serif; letter-spacing:.12em; }
         .nn-mark span { display:block; font-size:9px; font-weight:500; letter-spacing:.18em; margin-top:5px; opacity:.72; }
         .nn-login { border:0; background:none; color:inherit; font:inherit; font-size:11px; letter-spacing:.16em; padding:8px 0; cursor:pointer; }
         .nn-login:after { content:""; display:block; height:1px; background:currentColor; transform:scaleX(0); transform-origin:right; transition:transform .25s ease; }
@@ -39,8 +40,11 @@ export function HomepageApproval() {
         .nn-primary svg { transition:transform .25s; }
         .nn-primary:hover,.nn-primary:focus-visible { background:#c27a58; transform:translateY(-2px); }
         .nn-primary:hover svg { transform:translateX(3px); }
+        .nn-secondary { display:block; width:100%; min-height:46px; margin-top:14px; border:1px solid rgba(249,244,236,.72); background:rgba(24,20,15,.15); color:#fff8ef; font:500 10px 'DM Sans',sans-serif; letter-spacing:.2em; cursor:pointer; transition:background .25s, color .25s; }
+        .nn-secondary:hover,.nn-secondary:focus-visible { background:rgba(249,244,236,.9); color:var(--ink); }
         .nn-scroll { position:absolute; right:21px; bottom:51px; display:flex; flex-direction:column; align-items:center; gap:10px; color:rgba(249,244,236,.65); font-size:9px; letter-spacing:.17em; writing-mode:vertical-rl; }
         .nn-scroll svg { animation: nn-bob 1.8s ease-in-out infinite; }
+        .nn-value-strip { display:none; }
         .nn-intro { padding:78px 21px 84px; background:var(--cream); }
         .nn-intro-label { font-size:10px; letter-spacing:.18em; color:var(--clay); text-transform:uppercase; margin:0 0 25px; }
         .nn-intro h2 { font:400 44px/.98 'Instrument Serif',serif; letter-spacing:-.035em; max-width:340px; margin:0 0 22px; }
@@ -76,15 +80,26 @@ export function HomepageApproval() {
           .nn-shell { max-width:none; margin:0; box-shadow:none; }
           .nn-hero { height:800px; min-height:800px; max-height:none; }
           .nn-hero img { object-position:center center; }
-          .nn-hero:after { background:linear-gradient(180deg,rgba(19,15,11,.42) 0%,rgba(19,15,11,.02) 25%,rgba(19,15,11,.16) 65%,rgba(19,15,11,.36) 100%); }
-          .nn-topbar { padding:34px 54px; }
-          .nn-mark { font-size:21px; letter-spacing:.06em; text-shadow:0 1px 12px rgba(19,15,11,.35); }
-          .nn-mark span { font-size:10px; margin-top:7px; letter-spacing:.22em; }
-          .nn-login { font-size:11px; letter-spacing:.19em; text-shadow:0 1px 10px rgba(19,15,11,.35); }
-          .nn-hero-copy { left:50%; right:auto; top:47px; bottom:auto; width:326px; max-width:none; margin-left:-163px; padding:18px 17px 19px; text-align:center; background:radial-gradient(ellipse at center,rgba(39,27,18,.34),rgba(39,27,18,0) 74%); }
-          .nn-kicker { font-size:10px; margin-bottom:14px; white-space:nowrap; }
-          .nn-title { font-size:clamp(54px,5vw,66px); line-height:.86; max-width:326px; margin:0 auto 17px; }
-          .nn-subtitle { font-size:13px; max-width:260px; margin:0 auto 20px; }
+          .nn-hero:after { background:linear-gradient(90deg,rgba(19,15,11,.74) 0%,rgba(19,15,11,.43) 28%,rgba(19,15,11,.08) 59%),linear-gradient(180deg,rgba(19,15,11,.35) 0%,rgba(19,15,11,.01) 31%,rgba(19,15,11,.3) 100%); }
+          .nn-topbar { padding:37px 74px; }
+          .nn-mark { text-shadow:0 1px 12px rgba(19,15,11,.45); }
+          .nn-mark strong { font-size:31px; letter-spacing:.16em; }
+          .nn-mark span { font-size:11px; margin-top:10px; letter-spacing:.24em; }
+          .nn-login { display:none; }
+          .nn-hero-copy { left:74px; right:auto; top:188px; bottom:auto; width:355px; max-width:none; padding:0; text-align:left; background:radial-gradient(ellipse at 42% 35%,rgba(31,22,15,.30),rgba(31,22,15,0) 76%); }
+          .nn-kicker { font-size:10px; margin-bottom:17px; white-space:nowrap; opacity:.75; }
+          .nn-title { font-size:clamp(43px,4vw,56px); line-height:.96; max-width:355px; margin:0 0 21px; letter-spacing:-.035em; }
+          .nn-title em { color:inherit; }
+          .nn-subtitle { font-size:14px; line-height:1.45; max-width:350px; margin:0 0 25px; }
+          .nn-primary,.nn-secondary { width:252px; }
+          .nn-primary { min-height:47px; padding:0 18px; }
+          .nn-secondary { min-height:46px; margin-top:14px; }
+          .nn-scroll { display:none; }
+          .nn-value-strip { position:absolute; z-index:2; left:0; right:0; bottom:0; height:80px; display:flex; align-items:center; justify-content:center; gap:0; background:rgba(27,28,23,.86); color:#ded0bb; }
+          .nn-value-strip > div { width:190px; min-height:43px; display:flex; align-items:center; justify-content:center; gap:14px; border-right:1px solid rgba(222,208,187,.22); }
+          .nn-value-strip > div:last-child { border-right:0; }
+          .nn-value-strip svg { width:27px; height:27px; stroke-width:1; color:#d7b995; }
+          .nn-value-strip span { font-size:10px; line-height:1.45; letter-spacing:.14em; color:rgba(240,229,214,.74); }
           .nn-primary { min-height:54px; padding:0 21px 0 24px; }
           .nn-scroll { right:64px; bottom:74px; }
           .nn-intro { padding-left:64px; padding-right:64px; }
@@ -95,16 +110,23 @@ export function HomepageApproval() {
       <section className="nn-hero" aria-label="North + Neighbor introduction">
         <img src="/__mockup/images/north-neighbor-homepage-hero.png" alt="Warm living room with fireplace, built-in shelves, and deep seating" />
         <header className="nn-topbar">
-          <a className="nn-mark" href="#top" aria-label="North and Neighbor home">NORTH +<span>NEIGHBOR</span></a>
+          <a className="nn-mark" href="#top" aria-label="North and Neighbor home"><strong>N + N</strong><span>NORTH + NEIGHBOR</span></a>
           <button className="nn-login" onClick={() => setLoginOpen(true)}>LOG IN</button>
         </header>
         <div className="nn-hero-copy" id="top">
           <p className="nn-kicker">Rooms with a point of view</p>
-          <h1 className="nn-title">Make room<br /><em>for living.</em></h1>
-          <p className="nn-subtitle">A considered way to make your home feel more like the place you already love being.</p>
+          <h1 className="nn-title">Design a home<br />that feels like you.</h1>
+          <p className="nn-subtitle">Thoughtful design. Curated pieces. Spaces that feel warm, livable, and timeless.</p>
           <button className="nn-primary" onClick={startDesign}>DESIGN MY SPACE <ArrowUpRight size={15} strokeWidth={1.7} /></button>
+          <button className="nn-secondary" onClick={() => setLoginOpen(true)}>LOG IN</button>
         </div>
         <div className="nn-scroll" aria-hidden="true"><span>SCROLL TO SETTLE IN</span><ArrowDown size={13} /></div>
+        <div className="nn-value-strip" aria-label="North and Neighbor values">
+          <div><Armchair /><span>REAL ROOM<br />DESIGN</span></div>
+          <div><ShoppingBag /><span>CURATED<br />PIECES</span></div>
+          <div><Heart /><span>TIMELESS<br />STYLE</span></div>
+          <div><House /><span>MADE FOR<br />REAL LIFE</span></div>
+        </div>
       </section>
       <section className="nn-intro" id="how-it-works">
         <p className="nn-intro-label">A different kind of design tool</p>
