@@ -1,0 +1,1 @@
+ALTER TABLE "restyle_jobs" ADD COLUMN "layout_plan" jsonb;

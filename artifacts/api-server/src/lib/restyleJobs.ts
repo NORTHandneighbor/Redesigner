@@ -18,6 +18,12 @@ import { ObjectStorageService } from "./objectStorage.js";
 import { recordGeneratedImageProducts } from "./generatedImageProducts.js";
 import { applyRedesignWatermark } from "./redesignWatermark.js";
 import { ImageQualityError, validateGeneratedImage } from "./imageQuality.js";
+import {
+  analyzeRoomLayout,
+  RoomLayoutPlanningError,
+  validateRoomLayoutPlan,
+  type RoomLayoutPlan,
+} from "./roomLayoutPlan.js";
 
 const objectStorageService = new ObjectStorageService();
 const activeJobIds = new Set<string>();
@@ -79,13 +85,35 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
     if (!job) return;
 
     const sourceUrl = await objectStorageService.getSignedDownloadUrl(job.sourceStorageKey, 3600);
-    const products = asCatalogItems(job.products);
+    let products = asCatalogItems(job.products);
+    await setProgress(jobId, "Planning furniture layout");
+    const layoutPlan = job.layoutPlan
+      ? validateRoomLayoutPlan(job.layoutPlan, products, job.roomDimensions ?? undefined)
+      : await analyzeRoomLayout(
+          sourceUrl,
+          job.roomType,
+          products,
+          job.roomDimensions ?? undefined,
+          log,
+        );
+    const placedIds = new Set(layoutPlan.placements.map((placement) => placement.productId));
+    products = products.filter((product) => product.id && placedIds.has(product.id));
+    await db
+      .update(restyleJobsTable)
+      .set({
+        layoutPlan,
+        products,
+        progress: "Layout validated",
+        updatedAt: new Date(),
+      })
+      .where(eq(restyleJobsTable.id, jobId));
     log.info({ jobId, productCount: products.length }, "Starting durable room redesign");
 
     const { buffer: generatedBuffer, graded } = await callInteriorDesign(sourceUrl, job.prompt, log, {
       products,
       styleId: job.styleId ?? undefined,
       roomType: job.roomType,
+      layoutPlan: layoutPlan as RoomLayoutPlan,
       onProgress: (progress) => setProgress(jobId, progress),
     });
     const buffer = await applyRedesignWatermark(generatedBuffer);
@@ -142,7 +170,7 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
       .where(eq(restyleJobsTable.id, jobId));
     log.info({ jobId, outputStorageKey }, "Durable room redesign complete (pending review)");
   } catch (err) {
-    const errorMessage = err instanceof ProviderError || err instanceof ImageQualityError
+    const errorMessage = err instanceof ProviderError || err instanceof ImageQualityError || err instanceof RoomLayoutPlanningError
       ? err.userMessage
       : "Restyle failed — please try again.";
     log.info({ err, jobId }, "Durable room redesign failed");

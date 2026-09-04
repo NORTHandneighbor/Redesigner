@@ -489,6 +489,7 @@ router.post("/image-gen/saved-designs/:id/regenerate", async (req: Request, res:
         styleId: sourceJob.styleId,
         roomType: sourceJob.roomType,
         roomDimensions: sourceJob.roomDimensions,
+          layoutPlan: sourceJob.layoutPlan,
       })
       .returning({
         id: restyleJobsTable.id,

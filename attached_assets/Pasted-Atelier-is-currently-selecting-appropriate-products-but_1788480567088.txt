@@ -1,0 +1,79 @@
+Atelier is currently selecting appropriate products but placing them arbitrarily in the room. I need to change the redesign pipeline so it performs professional interior space planning BEFORE generating the final image.
+
+Add a mandatory Room Layout Planning stage between room analysis and image generation.
+
+Before placing any Product Catalog item, analyze the source room and identify:
+
+* room boundaries and approximate floor area
+* individual walls
+* corners
+* doors and their swing/clearance areas
+* windows
+* closets
+* built-ins
+* vents/registers when visible
+* existing architectural features
+* usable wall space
+* usable floor space
+* circulation paths
+* major focal walls
+
+Then create a placement plan for every selected catalog product BEFORE rendering.
+
+Follow professional interior design and space-planning rules:
+
+2. Do not simply distribute furniture into empty areas.
+4. Every item must have a deliberate functional location.
+6. Large furniture and storage pieces must anchor to an appropriate wall or defined zone.
+8. Do not float wall-storage systems, shelves, mirrors, basketball hoops, artwork, or sconces away from walls.
+10. Tables and desks must have realistic usable clearance around seating.
+12. Do not block doors, windows, closets, vents, or natural circulation paths.
+14. Preserve comfortable walking paths through the room.
+16. Place furniture according to its intended use and relationship to nearby pieces.
+18. Use symmetry, visual balance, focal points, and functional zones where appropriate.
+20. Avoid unnecessary furniture crowding.
+22. If the room cannot realistically fit all selected products, use fewer products instead of forcing everything into the room.
+24. Product dimensions from the Product Catalog must constrain placement. Do not place an item where its true dimensions would not fit.
+26. Products with uncertain or variable dimensions should not be used for precision placement unless a specific size/variant has been selected.
+28. Wall-mounted products must be attached to a detected wall plane at an appropriate real-world height.
+30. Rugs should be centered intentionally within the furniture zone and sized appropriately for that grouping.
+32. Lighting should be located according to its actual type: ceiling fixtures on ceilings, floor lamps on floors, sconces on walls, table lamps on suitable furniture.
+
+For children’s bedrooms and playrooms specifically:
+
+* create clear play, storage, reading/lounge, and activity zones when the room supports them
+* place storage against walls rather than in circulation space
+* position activity tables where chairs can actually be pulled out
+* keep active play space reasonably open
+* do not place furniture directly in front of doors or closets
+
+Before image generation, produce an internal structured placement plan for each selected product containing:
+
+* product ID
+* product name
+* intended wall or room zone
+* floor vs wall vs ceiling placement
+* approximate position
+* orientation
+* true width/depth/height used
+* clearance requirements
+* reason for placement
+
+Pass this layout plan into the image-generation prompt so the renderer follows the planned arrangement rather than inventing placement.
+
+IMPORTANT: the renderer may make small visual adjustments for perspective, but it should NOT relocate products from their planned zones or add duplicate/random furniture.
+
+Also add a placement validation step before generation. Reject or revise a layout when:
+
+* objects overlap
+* furniture blocks a door/window/closet
+* required clearance is missing
+* products extend beyond room boundaries
+* wall-mounted items are not against walls
+* circulation is obviously obstructed
+
+If a room is too small for all chosen products, automatically reduce the product count and choose the strongest layout rather than squeezing everything in.
+
+Keep existing Product Catalog data, Saved Designs, image-quality improvements, authentication, and prior designs unchanged.
+
+Test this using the same playroom source image we’ve been using and confirm the Carolina Craft Table and storage pieces are placed according to an intentional room layout rather than simply inserted into available space.

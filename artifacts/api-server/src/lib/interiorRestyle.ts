@@ -8,6 +8,11 @@ import {
   type GeneratedImage,
   type ImageEditSource,
 } from "./openaiImage.js";
+import {
+  describeRoomLayout,
+  placementInstruction,
+  type RoomLayoutPlan,
+} from "./roomLayoutPlan.js";
 
 /**
  * Shared interior-restyle pipeline used by both the web app (imageGen routes)
@@ -1138,6 +1143,7 @@ export async function callInteriorDesign(
     styleId?: string;
     roomType?: string;
     onProgress?: (progress: string) => void | Promise<void>;
+    layoutPlan?: RoomLayoutPlan;
   } = {},
 ): Promise<{ buffer: Buffer; graded: boolean }> {
   const plannedItems = (options.products ?? []).slice(0, 10);
@@ -1156,6 +1162,7 @@ export async function callInteriorDesign(
   try {
     let firstEditedImage: GeneratedImage;
     if (plannedItems.length > 0) {
+      const layoutSummary = options.layoutPlan ? describeRoomLayout(options.layoutPlan) : "";
       const style = options.styleId ? STYLE_ADDITIONS[options.styleId] : undefined;
       const rules = loadRoomRulesGuidance();
       const styleName = style?.name ?? options.styleId?.replace(/-/g, " ") ?? "North + Neighbor rules-led";
@@ -1176,6 +1183,7 @@ export async function callInteriorDesign(
         [sourceUrl],
         `Edit this photograph of a ${room}: remove all movable furniture, area rugs, floor and table lamps, wall art, ` +
           `plants, and decorative objects, leaving the room empty. ` +
+          layoutSummary + " " +
           KEEP_EVERYTHING_ELSE,
       );
 
@@ -1203,6 +1211,8 @@ export async function callInteriorDesign(
               `the room, arranged as a designer would for a ${styleName} ${room}.${rulesDirection} Do not redesign, recolor, or ` +
               `reinterpret the product, and do not copy anything else from the product photo — no backgrounds, walls, ` +
               `windows, or flooring. ` +
+              (options.layoutPlan ? placementInstruction(options.layoutPlan, item.id!) : "") +
+              layoutSummary + " " +
               KEEP_EVERYTHING_ELSE,
           );
         } else {
@@ -1227,7 +1237,7 @@ export async function callInteriorDesign(
     const { image, graded } = await runGeneratedImageWithGradeCheck(
       firstEditedImage,
       sourceUrl,
-      prompt,
+      options.layoutPlan ? `${prompt} ${describeRoomLayout(options.layoutPlan)}` : prompt,
       log,
       (narrowedPrompt) => editWithRetry([sourceUrl], narrowedPrompt),
     );

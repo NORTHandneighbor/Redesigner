@@ -1,0 +1,16 @@
+---
+name: Room layout planning
+description: Durable safety and provider rules for Atelier's pre-generation spatial planning stage.
+---
+
+Vision-estimated coordinates are planning guidance, not verified physical measurements. Product dimensions and deterministic boundary, obstruction, overlap, mounting, and clearance checks are authoritative. Unsized or variable-size catalog variants must be omitted rather than precision-placed.
+
+**Why:** A single room photograph cannot establish verified real-world measurements, and presenting inferred geometry as verified fit would be misleading. The real playroom catalog also includes variable-size configurations that cannot safely drive true-scale placement.
+
+**How to apply:** Every durable Atelier generation must persist a validated plan before image generation, pass it to every insertion and retry, and reduce the product count when validation rejects an item. Keep the separate measured Fit Check flow as the only source of verified fit claims.
+
+Replicate Llama Scout may repeatedly return its canned “My name is Meta AI” response instead of JSON for one-image planning requests, even when the envelope works for two-image grading. Keep bounded, serialized retries and use the managed structured-vision fallback; fail closed if neither provider returns a valid plan.
+
+**Why:** This occurred consistently during a live source-only playroom probe, while the Replit-managed OpenAI vision fallback returned usable room geometry.
+
+**How to apply:** Never parse or accept the canned response, never start image generation after invalid planning output, and preserve deterministic validation across providers.
