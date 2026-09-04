@@ -4,7 +4,9 @@ export type ImageQualityReason =
   | "corrupt"
   | "low_resolution"
   | "extreme_aspect_ratio"
-  | "extreme_blur";
+  | "extreme_blur"
+  | "low_detail"
+  | "washed_out";
 
 export class ImageQualityError extends Error {
   readonly reason: ImageQualityReason;
@@ -24,6 +26,8 @@ export interface ImageQualityMetrics {
   pixels: number;
   aspectRatio: number;
   focusVariance: number;
+  contrastStdDev: number;
+  generationQualityScore: number;
 }
 
 function laplacianVariance(pixels: Buffer, width: number, height: number): number {
@@ -82,7 +86,39 @@ export async function validateGeneratedImage(buffer: Buffer): Promise<ImageQuali
     if (focusVariance < 1) {
       throw new ImageQualityError("extreme_blur", `Generated image focus variance is abnormally low (${focusVariance})`);
     }
-    return { width, height, pixels: width * height, aspectRatio, focusVariance };
+    if (focusVariance < 12) {
+      throw new ImageQualityError("low_detail", `Generated image is too soft or low-detail (${focusVariance})`);
+    }
+    const { channels } = await sharp(decoded.data, {
+      raw: {
+        width: decoded.info.width,
+        height: decoded.info.height,
+        channels: decoded.info.channels,
+      },
+    }).stats();
+    const contrastStdDev = channels[0]?.stdev ?? 0;
+    if (contrastStdDev < 15) {
+      throw new ImageQualityError("washed_out", `Generated image has insufficient tonal contrast (${contrastStdDev})`);
+    }
+    const focusScore = Math.min(55, Math.max(0, ((focusVariance - 12) / 88) * 55));
+    const contrastScore = Math.min(20, Math.max(0, ((contrastStdDev - 15) / 30) * 20));
+    const resolutionScore = Math.min(25, ((width * height) / (2048 * 2048)) * 25);
+    const generationQualityScore = Math.round(focusScore + contrastScore + resolutionScore);
+    if (generationQualityScore < 55) {
+      throw new ImageQualityError(
+        "low_detail",
+        `Generated image quality score is below the completion threshold (${generationQualityScore}/100)`,
+      );
+    }
+    return {
+      width,
+      height,
+      pixels: width * height,
+      aspectRatio,
+      focusVariance,
+      contrastStdDev,
+      generationQualityScore,
+    };
   } catch (error) {
     if (error instanceof ImageQualityError) throw error;
     throw new ImageQualityError("corrupt", `Generated image could not be decoded: ${String(error)}`);

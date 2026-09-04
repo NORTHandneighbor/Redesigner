@@ -10,10 +10,18 @@ import sharp from "sharp";
 export const OPENAI_IMAGE_MODEL = "openai/gpt-image-2";
 const REPLICATE_GPT_IMAGE_URL =
   "https://api.replicate.com/v1/models/openai/gpt-image-2/predictions";
-const SUPPORTED_ASPECT_RATIOS = [
-  { value: "1:1", ratio: 1 },
-  { value: "3:2", ratio: 3 / 2 },
-  { value: "2:3", ratio: 2 / 3 },
+// GPT Image 2's live Replicate schema also offers experimental 4K sizes.
+// Use the largest stable 2048-class size nearest the source ratio instead:
+// this improves the provider's actual generated detail without upscaling or
+// forcing every room into a square crop.
+const SUPPORTED_OUTPUT_SIZES = [
+  { value: "2048x2048", ratio: 1 },
+  { value: "2048x1152", ratio: 16 / 9 },
+  { value: "1152x2048", ratio: 9 / 16 },
+  { value: "1536x1152", ratio: 4 / 3 },
+  { value: "1152x1536", ratio: 3 / 4 },
+  { value: "1536x1024", ratio: 3 / 2 },
+  { value: "1024x1536", ratio: 2 / 3 },
 ] as const;
 
 export type ImageEditSource =
@@ -89,12 +97,12 @@ async function sourceBufferForMetadata(source: ImageEditSource): Promise<Buffer>
   return Buffer.from(await response.arrayBuffer());
 }
 
-async function aspectRatioForSource(source: ImageEditSource): Promise<(typeof SUPPORTED_ASPECT_RATIOS)[number]["value"]> {
+async function outputSizeForSource(source: ImageEditSource): Promise<(typeof SUPPORTED_OUTPUT_SIZES)[number]["value"]> {
   try {
     const metadata = await sharp(await sourceBufferForMetadata(source)).metadata();
     if (!metadata.width || !metadata.height) throw new Error("image dimensions unavailable");
     const sourceRatio = metadata.width / metadata.height;
-    return SUPPORTED_ASPECT_RATIOS.reduce((closest, candidate) =>
+    return SUPPORTED_OUTPUT_SIZES.reduce((closest, candidate) =>
       Math.abs(candidate.ratio - sourceRatio) < Math.abs(closest.ratio - sourceRatio)
         ? candidate
         : closest,
@@ -183,7 +191,7 @@ export async function editWithGptImage(
     throw new Error("At least one image source is required for an image edit");
   }
 
-  const aspectRatio = await aspectRatioForSource(sources[0]);
+  const outputSize = await outputSizeForSource(sources[0]);
   let response: Response;
   try {
     response = await fetch(REPLICATE_GPT_IMAGE_URL, {
@@ -197,10 +205,10 @@ export async function editWithGptImage(
         input: {
           prompt,
           input_images: sources.map(sourceToReplicateReference),
-          aspect_ratio: aspectRatio,
+          aspect_ratio: outputSize,
           quality: "high",
           number_of_images: 1,
-          output_format: "webp",
+          output_format: "png",
           background: "opaque",
         },
       }),

@@ -280,9 +280,11 @@ SELECTED MOOD — [MOOD LABEL]
 Mood affects brightness and contrast only. It does not override the selected style.
 
 NORTH + NEIGHBOR QUALITY
+Create a high-fidelity photorealistic interior photograph with crisp furniture edges, clear product details, realistic wood grain and fabric weave, smooth clean painted walls, sharp straight architectural lines, natural daylight, balanced contrast, realistic shadows, accurate proportions, and true material texture. Generate these details natively at the provider's highest practical quality and resolution; do not upscale or sharpen a soft render.
 Create a timeless, warm, collected, elevated, approachable, layered and livable result. Diagnose scale and function before decorating. Use realistic furniture scale, believable construction, natural material behavior, coherent lighting, intentional negative space, and restrained styling. The room should look professionally photographed and realistically buildable.
 
 NEGATIVE CONSTRAINTS
+No grain, haze, blur, smeared textures, painterly effects, artificial sharpening halos, washed-out colors, muddy gray surfaces, warped furniture, melted decor, distorted shelves, fake texture overlays, excessive denoising, or generic AI-render artifacts.
 Do not move, remove, resize, add, or duplicate windows, doors, walls, openings, fireplaces, vents, or permanent architecture. Do not enlarge the room, change the camera, distort perspective, copy a reference layout, add unapproved construction, block circulation, create a matching furniture set, over-accessorize, default to generic beige, or repeat North + Neighbor signature props mechanically. No collage, split image, before-and-after graphic, labels, text, logos, or watermarks.
 
 OUTPUT CONTRACT

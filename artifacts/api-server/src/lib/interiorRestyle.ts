@@ -992,9 +992,13 @@ export function buildRestylePrompt(
     `North + Neighbor visual standard: ${rules.visualQuality} ` +
     `Apply this direction: ${moodText} ` +
     describeDimensions(dimensions) +
-    `Style notes: this must look like a clear, sharp, unedited photograph taken with a real camera — ` +
-    `photorealistic materials, correct scale, believable natural shadows, crisp focus, high resolution, ` +
-    `real-world lived-in warmth, not a catalog showroom and not a digital rendering. ` +
+    `OUTPUT QUALITY — create a high-fidelity photorealistic interior photograph, not a digital rendering. ` +
+    `Resolve crisp furniture edges, clear product details, realistic wood grain and fabric weave, smooth clean ` +
+    `painted walls, sharp straight architectural lines, natural daylight, balanced contrast, realistic contact ` +
+    `shadows, accurate proportions, and true material texture. Keep colors clean and naturally saturated. ` +
+    `Explicitly avoid grain, haze, blur, smeared or muddy textures, painterly effects, sharpening halos, washed-out ` +
+    `colors, muddy gray surfaces, warped furniture, melted decor, distorted shelves, fake texture overlays, and ` +
+    `excessive denoising. Render these details natively; do not simulate quality with an upscale or sharpening filter. ` +
     rules.avoidList +
     ` Final rule, highest priority: the room's structure is locked — identical walls, windows, doors, ` +
     `flooring, ceiling, trim, built-ins, camera angle, and proportions as the original photo. ` +
@@ -1004,11 +1008,15 @@ export function buildRestylePrompt(
 
 /** The instruction every sequential edit ends with — keeps the room fixed. */
 const KEEP_EVERYTHING_ELSE =
-  "Keep absolutely everything else in the first image unchanged: walls, windows, window treatments, doors, " +
-  "artwork, flooring, ceiling, trim, built-ins, other furniture, plants, camera position, perspective, and crop. " +
-  "Same room, same viewpoint. Preserve exact product proportions without stretching, warping, melting, or blur. " +
-  "The result must be clean high-end interior photography: sharp natural detail, smooth walls, accurate textiles, " +
-  "realistic lighting, and no grain, noise, painterly texture, artificial sharpening, smudging, or AI artifacts.";
+  "Keep absolutely everything else in the first image pixel-faithful and geometrically stable: walls, windows, " +
+  "window treatments, doors, wall corners, floor lines, ceiling, trim, vents, built-ins, artwork, other furniture, " +
+  "plants, camera position, lens perspective, and crop. Same physical room and viewpoint. Preserve the catalog " +
+  "product's exact silhouette, construction, finish, and proportions without stretching, warping, melting, or blur. " +
+  "Output a high-fidelity photorealistic interior photograph with crisp furniture edges, clear product details, " +
+  "realistic wood grain and fabric weave, smooth clean painted walls, sharp architectural lines, natural daylight, " +
+  "balanced contrast, realistic shadows, and clean natural color. Avoid grain, haze, blur, smeared textures, painterly " +
+  "effects, sharpening halos, washed-out colors, muddy gray surfaces, warped furniture, melted decor, distorted shelves, " +
+  "fake texture overlays, excessive denoising, and every other AI artifact. Generate detail natively; never upscale or sharpen.";
 
 /**
  * Run the restyle pipeline.
@@ -1252,6 +1260,8 @@ export const SCORE_BOUNDS: Readonly<Record<keyof StructuralGradeScores, number>>
 export const GRADE_TOTAL_PASS = 85;
 export const GRADE_ARCH_PASS = 27; // out of 30
 export const GRADE_STYLE_PASS = 16; // out of 20
+export const GRADE_PHOTOREALISM_PASS = 4; // out of 5
+export const GRADE_BUILDABILITY_PASS = 4; // out of 5
 
 /** Grading result matching Room_Rules.md §12 vision-grader response schema. */
 export interface StructuralGradeResult {
@@ -1321,7 +1331,9 @@ export function isGradePassing(grade: StructuralGradeResult): boolean {
     !grade.hard_fail &&
     grade.total >= GRADE_TOTAL_PASS &&
     grade.scores.architecture_camera >= GRADE_ARCH_PASS &&
-    grade.scores.style_legibility >= GRADE_STYLE_PASS
+    grade.scores.style_legibility >= GRADE_STYLE_PASS &&
+    grade.scores.photorealism >= GRADE_PHOTOREALISM_PASS &&
+    grade.scores.buildability >= GRADE_BUILDABILITY_PASS
   );
 }
 
@@ -1396,7 +1408,7 @@ export function buildQualityRetryPrompt(
     : "";
   const focus = styleWeak
     ? "Strengthen only the selected style's required signals, materials, forms, and contrast so the style is unmistakable. "
-    : "Improve only the weak photorealism, material realism, scale, layout, and North + Neighbor finish quality. ";
+    : "Improve only the weak photographic fidelity: crisp natural edges, clean architectural lines, realistic wood grain and fabric weave, smooth painted walls, clear product details, natural daylight, balanced contrast, accurate contact shadows, material realism, scale, and layout. Remove blur, haze, grain, smeared or muddy textures, washed-out color, painterly artifacts, sharpening halos, warped furniture, melted decor, fake texture overlays, and excessive denoising. Generate real detail natively rather than upscaling or sharpening. ";
   return (
     "QUALITY CORRECTION RETRY — preserve the successful room geometry exactly: identical camera, crop, perspective, walls, windows, doors, floor, ceiling, trim, built-ins, and circulation. " +
     focus +

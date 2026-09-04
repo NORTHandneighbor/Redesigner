@@ -68,19 +68,19 @@ describe("editWithGptImage", () => {
           "https://storage.example.com/room.jpg",
           "https://storage.example.com/product.png",
         ],
-        aspect_ratio: "3:2",
+        aspect_ratio: "1536x1024",
         quality: "high",
         number_of_images: 1,
-        output_format: "webp",
+        output_format: "png",
         background: "opaque",
       },
     });
   });
 
   it.each([
-    [300, 200, "3:2"],
-    [200, 200, "1:1"],
-    [200, 300, "2:3"],
+    [300, 200, "1536x1024"],
+    [200, 200, "2048x2048"],
+    [200, 300, "1024x1536"],
   ])("uses %s for a %ix%i in-memory room image", async (width, height, expectedRatio) => {
     vi.stubEnv("REPLICATE_API_TOKEN", "test-token");
     const source = await imageBuffer(width, height);
