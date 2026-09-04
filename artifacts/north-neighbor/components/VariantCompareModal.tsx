@@ -214,7 +214,7 @@ export function VariantCompareModal({
               <Image
                 source={afterSource}
                 style={ss.baseImage}
-                resizeMode="cover"
+                resizeMode="contain"
                 onLoadStart={() => setAfterLoading(true)}
                 onLoadEnd={() => setAfterLoading(false)}
               />
@@ -230,7 +230,7 @@ export function VariantCompareModal({
               <Image
                 source={beforeSource}
                 style={[ss.baseImage, { width: SCREEN_W }]}
-                resizeMode="cover"
+                resizeMode="contain"
                 onLoadStart={() => setBeforeLoading(true)}
                 onLoadEnd={() => setBeforeLoading(false)}
               />

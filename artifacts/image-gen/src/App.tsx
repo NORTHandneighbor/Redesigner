@@ -1360,8 +1360,8 @@ function MainStudio() {
             </div>
             
             {sourceImage ? (
-              <div className="relative group rounded-xl overflow-hidden border border-border bg-muted/30 aspect-[4/3] flex items-center justify-center shadow-inner">
-                <img src={sourceImage.previewUrl} alt="Source" className="w-full h-full object-cover" />
+              <div className="relative group rounded-xl overflow-hidden border border-border bg-muted/30 flex items-center justify-center shadow-inner">
+                <img src={sourceImage.previewUrl} alt="Source" className="block h-auto w-full object-contain" />
                 <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                   <Button variant="secondary" className="shadow-lg uppercase tracking-widest text-[10px] font-bold h-9 px-6" onClick={() => { setSourceImage(null); setRoomDimensions(EMPTY_ROOM_DIMENSIONS); setRoomDimensionsError(null); setFailedRestyle(null); setCurrentEntryId(null); }}>
                     Replace Photo
@@ -1628,8 +1628,8 @@ function MainStudio() {
              );
            })() : sourceImage ? (
              <div className="flex-1 flex flex-col items-center justify-center relative z-10 animate-in fade-in duration-500 w-full max-w-5xl mx-auto p-4">
-               <div className="relative w-full aspect-[4/3] lg:aspect-[16/9] rounded-2xl overflow-hidden border border-border/50 shadow-2xl bg-card ring-1 ring-black/5">
-                 <img src={sourceImage.previewUrl} alt="Ready" className="w-full h-full object-cover opacity-90" />
+               <div className="relative w-full rounded-2xl overflow-hidden border border-border/50 shadow-2xl bg-card ring-1 ring-black/5">
+                 <img src={sourceImage.previewUrl} alt="Ready" className="block h-auto w-full object-contain opacity-90" />
                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-end p-6 lg:p-10">
                     <div className="bg-background/95 backdrop-blur-md px-5 py-3 lg:px-6 lg:py-4 rounded-xl border border-white/10 shadow-xl flex items-center gap-4 self-start">
                       <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.8)] animate-pulse" />

@@ -15,4 +15,5 @@
 - [Playwright on Replit Nix](playwright-replit-nix.md) — browser tests should launch Nix Chromium; Playwright-downloaded binaries can miss runtime libraries.
 - [Atelier Saved Designs](atelier-saved-designs.md) — restyle jobs are canonical; a browser-library capability owns permanent guest designs without duplicating generated images.
 - [Atelier image masters](atelier-image-masters.md) — keep provider passes lossless, save one full PNG master, use separate WebP thumbnails, and quality-gate before completion.
+- [Primary room-image display](room-image-display.md) — source and redesign previews must show every edge at intrinsic ratio; only explicit thumbnail cards may crop.
 - [Room layout planning](room-layout-planning.md) — vision proposes geometry, deterministic checks own fit; fail closed before rendering and never precision-place unsized variants.

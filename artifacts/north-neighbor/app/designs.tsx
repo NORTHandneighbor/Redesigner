@@ -27,7 +27,6 @@ import { DesignCard } from '@/components/DesignCard';
 import { VariantStrip } from '@/components/VariantStrip';
 import { VariantCompareModal } from '@/components/VariantCompareModal';
 import { ShimmerBox } from '@/components/ShimmerBox';
-import { CropModal } from '@/components/CropModal';
 import { MeasurementPauseModal } from '@/components/MeasurementPauseModal';
 import { TransformationPausedModal, type ClearanceFailure } from '@/components/TransformationPausedModal';
 
@@ -116,12 +115,12 @@ export default function DesignsScreen() {
   } | null>(null);
   const [showSignupPrompt, setShowSignupPrompt] = useState(false);
   const [isSwapping, setIsSwapping] = useState(false);
-  const [pendingSwapUri, setPendingSwapUri] = useState<string | null>(null);
   const spinAnim = useRef(new Animated.Value(0)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const heroFadeAnim = useRef(new Animated.Value(0)).current;
   const [heroLoaded, setHeroLoaded] = useState(false);
   const [heroError, setHeroError] = useState(false);
+  const [heroAspectRatio, setHeroAspectRatio] = useState(4 / 3);
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
   const measurementError = needsMeasurements(guestGenError) ? guestGenError : needsMeasurements(authRestyleError) ? authRestyleError : null;
 
@@ -446,10 +445,7 @@ export default function DesignsScreen() {
     reorderVariants(projectId, newOrderDesignIds);
   };
 
-  /**
-   * Upload a (possibly cropped) URI and update the project's room image.
-   * Called either directly (web / unauthenticated) or from the CropModal callback.
-   */
+  /** Upload the original URI without changing its composition or aspect ratio. */
   const doUploadSwap = async (newUri: string) => {
     if (!projectId) return;
 
@@ -489,10 +485,7 @@ export default function DesignsScreen() {
     }
   };
 
-  /**
-   * Let the user swap the room photo from the designs screen.
-   * On native, routes through CropModal before uploading.
-   */
+  /** Let the user swap the room photo without forcing it through a crop step. */
   const handleSwapPhoto = () => {
     if (!projectId) return;
 
@@ -509,8 +502,8 @@ export default function DesignsScreen() {
         ? await ImagePicker.launchCameraAsync({ quality: 1 })
         : await ImagePicker.launchImageLibraryAsync({
             mediaTypes: ['images'],
-            quality: Platform.OS === 'web' ? 0.85 : 1,
-            ...(Platform.OS === 'web' ? { allowsEditing: true, aspect: [4, 3] as [number, number] } : {}),
+            quality: 1,
+            allowsEditing: false,
           });
 
       if (result.canceled || !result.assets[0]) return;
@@ -518,13 +511,7 @@ export default function DesignsScreen() {
       const rawUri = result.assets[0].uri;
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
-      if (Platform.OS === 'web') {
-        // Web: no gesture-based crop modal; upload directly
-        doUploadSwap(rawUri);
-      } else {
-        // Native: open crop modal; upload happens after user confirms
-        setPendingSwapUri(rawUri);
-      }
+      doUploadSwap(rawUri);
     };
 
     Alert.alert(
@@ -645,7 +632,7 @@ export default function DesignsScreen() {
             showsVerticalScrollIndicator={false}
           >
             {/* Room photo hero with shimmer placeholder and fade-in */}
-            <View style={ss.heroImage}>
+            <View style={[ss.heroImage, { aspectRatio: heroAspectRatio }]}>
               {/* Shimmer shown until the image finishes loading */}
               {!heroLoaded && !heroError && (
                 <ShimmerBox width="100%" height={220} borderRadius={0} />
@@ -664,8 +651,13 @@ export default function DesignsScreen() {
                       }
                 }
                 style={[ss.heroImageInner, { opacity: heroError ? 1 : heroFadeAnim }]}
-                resizeMode="cover"
-                onLoad={() => {
+                resizeMode="contain"
+                onLoad={({ nativeEvent }) => {
+                  const loadedWidth = nativeEvent.source?.width;
+                  const loadedHeight = nativeEvent.source?.height;
+                  if (loadedWidth && loadedHeight) {
+                    setHeroAspectRatio(loadedWidth / loadedHeight);
+                  }
                   setHeroLoaded(true);
                   Animated.timing(heroFadeAnim, {
                     toValue: 1,
@@ -868,16 +860,6 @@ export default function DesignsScreen() {
         </View>
       )}
 
-      {/* Crop/adjust modal — shown after picking a swap photo on native */}
-      <CropModal
-        visible={!!pendingSwapUri}
-        imageUri={pendingSwapUri}
-        onConfirm={croppedUri => {
-          setPendingSwapUri(null);
-          doUploadSwap(croppedUri);
-        }}
-        onCancel={() => setPendingSwapUri(null)}
-      />
       <TransformationPausedModal
         visible={!!clearanceFailure}
         failure={clearanceFailure}
@@ -934,7 +916,6 @@ const ss = StyleSheet.create({
   },
   heroImage: {
     width: '100%',
-    height: 220,
     overflow: 'hidden',
   },
   heroImageInner: {
@@ -944,7 +925,7 @@ const ss = StyleSheet.create({
     right: 0,
     bottom: 0,
     width: '100%',
-    height: 220,
+    height: '100%',
   },
   swapBtn: {
     position: 'absolute',

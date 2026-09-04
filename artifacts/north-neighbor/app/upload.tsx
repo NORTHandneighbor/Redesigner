@@ -6,6 +6,7 @@ import {
   Image,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -20,7 +21,6 @@ import { useColors } from '@/hooks/useColors';
 import { useAppContext } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
 import { requestUploadUrl, createHomeImage, getBaseUrl } from '@workspace/api-client-react';
-import { CropModal } from '@/components/CropModal';
 
 const PHOTO_SOURCE_KEY = '@north_neighbor/last_photo_source';
 type PhotoSource = 'library' | 'camera';
@@ -31,7 +31,7 @@ export default function UploadScreen() {
   const { setCurrentRoomImage } = useAppContext();
   const { user } = useAuth();
   const [imageUri, setImageUri] = useState<string | null>(null);
-  const [pendingCropUri, setPendingCropUri] = useState<string | null>(null);
+  const [imageAspectRatio, setImageAspectRatio] = useState(4 / 3);
   const [isUploading, setIsUploading] = useState(false);
   const [lastSource, setLastSource] = useState<PhotoSource | null>(null);
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
@@ -48,17 +48,23 @@ export default function UploadScreen() {
     AsyncStorage.setItem(PHOTO_SOURCE_KEY, source);
   };
 
+  const selectImage = (asset: ImagePicker.ImagePickerAsset) => {
+    setImageUri(asset.uri);
+    if (asset.width > 0 && asset.height > 0) {
+      setImageAspectRatio(asset.width / asset.height);
+    }
+  };
+
   const pickImage = async () => {
     if (Platform.OS === 'web') {
-      // Web: use built-in editing since CropModal relies on native gestures
+      // Keep the original composition; the room boundaries are needed for planning.
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
-        quality: 0.85,
-        allowsEditing: true,
-        aspect: [4, 3],
+        quality: 1,
+        allowsEditing: false,
       });
       if (!result.canceled && result.assets[0]) {
-        setImageUri(result.assets[0].uri);
+        selectImage(result.assets[0]);
       }
       return;
     }
@@ -79,7 +85,7 @@ export default function UploadScreen() {
 
     if (!result.canceled && result.assets[0]) {
       saveSource('library');
-      setPendingCropUri(result.assets[0].uri);
+      selectImage(result.assets[0]);
     }
   };
 
@@ -99,7 +105,7 @@ export default function UploadScreen() {
     const result = await ImagePicker.launchCameraAsync({ quality: 1 });
     if (!result.canceled && result.assets[0]) {
       saveSource('camera');
-      setPendingCropUri(result.assets[0].uri);
+      selectImage(result.assets[0]);
     }
   };
 
@@ -252,7 +258,11 @@ export default function UploadScreen() {
         <View style={{ width: 24 }} />
       </View>
 
-      <View style={ss.body}>
+      <ScrollView
+        style={ss.scrollView}
+        contentContainerStyle={ss.body}
+        showsVerticalScrollIndicator={false}
+      >
         <Text style={[ss.subtitle, { color: colors.mutedForeground }]}>
           Take a photo of your room to get started
         </Text>
@@ -263,6 +273,7 @@ export default function UploadScreen() {
           disabled={isUploading}
           style={({ pressed }) => [
             ss.imageArea,
+            imageUri ? { aspectRatio: imageAspectRatio } : ss.emptyImageArea,
             {
               backgroundColor: colors.secondary,
               borderColor: imageUri ? colors.primary : colors.border,
@@ -272,7 +283,7 @@ export default function UploadScreen() {
           ]}
         >
           {imageUri ? (
-            <Image source={{ uri: imageUri }} style={ss.previewImage} resizeMode="cover" />
+            <Image source={{ uri: imageUri }} style={ss.previewImage} resizeMode="contain" />
           ) : (
             <View style={ss.placeholder}>
               <View style={[ss.cameraBtn, { backgroundColor: colors.card }]}>
@@ -351,7 +362,7 @@ export default function UploadScreen() {
             </View>
           ))}
         </View>
-      </View>
+      </ScrollView>
 
       {/* Continue button */}
       <View style={[ss.footer, { paddingBottom: bottomPad + 20 }]}>
@@ -383,17 +394,6 @@ export default function UploadScreen() {
         </Pressable>
       </View>
 
-      {/* Crop/adjust modal — shown after picking an image on native */}
-      <CropModal
-        visible={!!pendingCropUri}
-        imageUri={pendingCropUri}
-        onConfirm={croppedUri => {
-          setImageUri(croppedUri);
-          setPendingCropUri(null);
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        }}
-        onCancel={() => setPendingCropUri(null)}
-      />
     </View>
   );
 }
@@ -412,10 +412,14 @@ const ss = StyleSheet.create({
     fontFamily: 'Inter_600SemiBold',
     letterSpacing: 0.2,
   },
-  body: {
+  scrollView: {
     flex: 1,
+  },
+  body: {
+    flexGrow: 1,
     paddingHorizontal: 20,
     paddingTop: 8,
+    paddingBottom: 12,
     gap: 16,
   },
   subtitle: {
@@ -424,10 +428,15 @@ const ss = StyleSheet.create({
     lineHeight: 20,
   },
   imageArea: {
-    height: 240,
+    width: '100%',
+    maxWidth: 900,
+    alignSelf: 'center',
     borderWidth: 1.5,
     overflow: 'hidden',
     borderStyle: 'dashed',
+  },
+  emptyImageArea: {
+    height: 240,
   },
   previewImage: {
     width: '100%',
