@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster, toast } from 'sonner';
 import { Upload, Loader2, Download, Image as ImageIcon, Check, ShoppingBag, ArrowLeft, ExternalLink, X, Images } from 'lucide-react';
@@ -342,8 +342,13 @@ function persistActiveRestyleJob(job: ActiveRestyleJob | null): void {
 // --- Components ---
 function CompareSlider({ before, after }: { before: string, after: string }) {
   const [position, setPosition] = useState(50);
+  const [aspectRatio, setAspectRatio] = useState<number | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const isDragging = useRef(false);
+
+  useEffect(() => {
+    setAspectRatio(null);
+  }, [after]);
 
   const handleMove = (clientX: number) => {
     if (!containerRef.current) return;
@@ -371,21 +376,33 @@ function CompareSlider({ before, after }: { before: string, after: string }) {
   return (
     <div
       ref={containerRef}
-      className="relative w-full h-full overflow-hidden select-none touch-none cursor-ew-resize rounded-xl border border-border shadow-2xl bg-muted/50 group"
+      className="relative w-full overflow-hidden select-none touch-none cursor-ew-resize rounded-xl border border-border shadow-2xl bg-muted/50 group"
+      style={{ aspectRatio: aspectRatio ?? 4 / 3 }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
     >
       {/* After image (full width, sits at back) */}
-      <img src={after} alt="After" className="absolute inset-0 w-full h-full object-cover pointer-events-none" draggable={false} />
+      <img
+        src={after}
+        alt="After"
+        className="absolute inset-0 h-full w-full object-contain pointer-events-none"
+        draggable={false}
+        onLoad={(event) => {
+          const image = event.currentTarget;
+          if (image.naturalWidth > 0 && image.naturalHeight > 0) {
+            setAspectRatio(image.naturalWidth / image.naturalHeight);
+          }
+        }}
+      />
 
       {/* Before image (clipped, sits on top) */}
       <div
         className="absolute inset-0 overflow-hidden pointer-events-none"
         style={{ clipPath: `inset(0 ${100 - position}% 0 0)` }}
       >
-        <img src={before} alt="Before" className="absolute inset-0 w-full h-full object-cover pointer-events-none bg-background" draggable={false} />
+        <img src={before} alt="Before" className="absolute inset-0 h-full w-full object-contain pointer-events-none bg-background" draggable={false} />
       </div>
 
       {/* Slider line & handle */}
@@ -563,7 +580,7 @@ function SavedDesignsPage({
           </div>
 
           {selected.status === 'completed' && selected.sourceUrl && selected.outputUrl ? (
-            <div className="mt-8 aspect-[4/3] overflow-hidden rounded-xl border bg-card shadow-xl lg:aspect-[16/9]">
+            <div className="mt-8 w-full overflow-hidden rounded-xl bg-card shadow-xl">
               <CompareSlider before={selected.sourceUrl} after={selected.outputUrl} />
             </div>
           ) : selected.status === 'failed' ? (
@@ -1511,7 +1528,7 @@ function MainStudio() {
           </svg>
         </div>
 
-        <div className="flex-1 p-6 lg:p-12 flex flex-col relative overflow-hidden items-center justify-center">
+        <div className="flex-1 min-h-0 p-4 sm:p-6 lg:p-10 flex flex-col relative overflow-x-hidden overflow-y-auto items-center justify-center">
            
            {isGenerating ? (
              <div className="flex-1 flex flex-col items-center justify-center text-center space-y-8 relative z-10 animate-in fade-in zoom-in-95 duration-700 p-4">
@@ -1562,7 +1579,7 @@ function MainStudio() {
              if (!entry) return null;
               const savedDesign = savedDesigns.find((design) => `job-${design.id}` === entry.id);
              return (
-               <div className="w-full h-full flex flex-col relative z-10 animate-in fade-in zoom-in-[0.98] duration-700">
+                <div className="w-full min-h-full flex flex-col relative z-10 animate-in fade-in zoom-in-[0.98] duration-700">
                  <div className="absolute top-0 right-0 z-20 flex gap-3">
                    {savedDesign && (
                      <Button
@@ -1602,8 +1619,8 @@ function MainStudio() {
                      </div>
                    )}
                  </div>
-                 <div className="flex-1 flex items-center justify-center w-full mt-14 lg:mt-0">
-                   <div className="w-full max-w-6xl aspect-[4/3] lg:aspect-[16/9] mx-auto shadow-2xl rounded-xl ring-1 ring-border/50 bg-card">
+                  <div className="flex-1 flex items-center justify-center w-full mt-14 lg:mt-12 py-4">
+                    <div className="w-full max-w-[1400px] mx-auto rounded-xl ring-1 ring-border/50 bg-card">
                      <CompareSlider before={entry.sourcePreviewUrl} after={entry.result.outputUrl} />
                    </div>
                  </div>

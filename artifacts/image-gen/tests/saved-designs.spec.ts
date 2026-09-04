@@ -58,7 +58,7 @@ test('saved redesigns persist after refresh and completed or failed jobs reopen'
   await page.route('https://cdn.example/**', async (route) => {
     await route.fulfill({
       contentType: 'image/svg+xml',
-      body: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="75"><rect width="100" height="75" fill="#ddd"/></svg>',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200"><rect width="900" height="1200" fill="#ddd"/></svg>',
     });
   });
   await page.route(`**/api/image-gen/saved-designs/${completedId}/regenerate`, async (route) => {
@@ -99,6 +99,20 @@ test('saved redesigns persist after refresh and completed or failed jobs reopen'
   await expect(page.getByText('14 ft wide × 18 ft long × 9 ft ceiling')).toBeVisible();
   await expect(page.getByText('Oak Console')).toBeVisible();
   await expect(page.getByRole('link', { name: 'View Product' })).toHaveAttribute('href', 'https://retailer.example/oak-console');
+  const afterImage = page.getByRole('img', { name: 'After' });
+  await expect(afterImage).toHaveCSS('object-fit', 'contain');
+  const afterBox = await afterImage.boundingBox();
+  expect(afterBox).not.toBeNull();
+  expect(afterBox!.width / afterBox!.height).toBeCloseTo(0.75, 2);
+  const viewport = page.viewportSize();
+  if (viewport && viewport.width >= 900) {
+    expect(afterBox!.height).toBeGreaterThan(900);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight > document.documentElement.clientHeight)).toBe(true);
+  } else {
+    expect(afterBox!.width).toBeLessThanOrEqual(viewport?.width ?? 390);
+    expect(afterBox!.width).toBeGreaterThan(300);
+    expect(afterBox!.height).toBeGreaterThan(afterBox!.width);
+  }
   await page.getByRole('button', { name: 'Regenerate Design' }).click();
   await expect(page.getByText('Synthesizing Design')).toBeVisible();
   expect(regenerationRequest?.libraryToken).toBe(libraryToken);
