@@ -9,8 +9,8 @@ Apply schema changes to the development database with Drizzle schema push, and a
 
 **How to apply:** For future database changes, update the Drizzle schema, push it to development, add the next migration SQL and journal entry under the existing migration history, and rely on Publish—not startup DDL or a custom production script—to update production.
 
-Migration journal indexes must be unique and contiguous. Column renames must be recorded as guarded `RENAME COLUMN` migrations, never modeled as add-new/drop-old.
+Migration journal indexes must be unique and contiguous. Column renames must be recorded as direct, top-level `RENAME COLUMN` migrations, never modeled as add-new/drop-old or hidden inside procedural wrappers.
 
 **Why:** Duplicate journal indexes fail preview migration validation, while add/drop interpretation can create an empty duplicate and discard the original column's values.
 
-**How to apply:** Before publishing, validate journal ordering and test the rename transactionally with row/value counts unchanged. If both old and new columns exist, fail explicitly instead of guessing or merging destructively.
+**How to apply:** Before publishing, validate journal ordering and test the rename transactionally with row/value counts unchanged. Preview validation must be able to inspect the DDL directly; resolve ambiguous schemas before creating the migration rather than with a `DO` block.
