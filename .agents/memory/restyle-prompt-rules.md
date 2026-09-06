@@ -19,6 +19,12 @@ The cohesive render prompt has a fixed order: Image 1 authority; architecture lo
 
 **How to apply:** Continue extracting the named production-template sections from Room_Rules.md, but include only bounded render-relevant guidance. Number selected primary product references from Image 2 onward, state exact catalog identity, and have the cohesive render consume this contract directly rather than reconstructing a second prompt.
 
+The prompt must also state three independent permissions: `architectureLock: strict`, `existingFurnitureFreedom: high`, and `stylingFreedom: high`.
+
+**Why:** A successful redesign must remain unmistakably the same photographed room without treating its movable furnishings or styling as immutable.
+
+**How to apply:** Define architecture as camera, perspective, walls, openings, ceiling, permanent built-ins, and room proportions. Movable furniture may be replaced unless explicitly kept or function-critical without a same-role replacement; styling may change freely within catalog, layout, and brand constraints.
+
 ## Rules-led customer flow
 
 New redesigns must not ask customers to choose a style, mood, or room dimensions. The customer supplies only a room photo and room type; the server reads the shared North + Neighbor design DNA and default mood from the current Room_Rules.md. Legacy saved records may retain and display their old style/mood/dimension metadata, but clients must not silently reapply those values to a new upload.
