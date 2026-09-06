@@ -4,7 +4,7 @@
  * Verifies:
  *  - DB failure → CatalogUnavailableError (callers should 503)
  *  - Empty catalog → returns [] (callers should 409, never invent furniture)
- *  - Matching tiers: style+direction+room → direction+room → direction → room → all
+ *  - Matching tiers: style+direction+room → direction+room, never room-only
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
@@ -19,7 +19,7 @@ vi.mock("@workspace/db", () => ({
   catalogItems: {},
 }));
 
-vi.mock("drizzle-orm", () => ({ desc: vi.fn() }));
+vi.mock("drizzle-orm", () => ({ asc: vi.fn() }));
 
 // Import after mocks are registered.
 import { matchCatalogItems, CatalogUnavailableError } from "./catalogMatch.js";
@@ -144,7 +144,7 @@ describe("matchCatalogItems", () => {
     }
   });
 
-  it("tier 4: falls back to room match when no direction match", async () => {
+  it("does not fall back to a room-only match when direction differs", async () => {
     const roomItem = makeRow({
       name: "RoomItem",
       designDirections: ["light-timeless"], // different direction
@@ -154,8 +154,7 @@ describe("matchCatalogItems", () => {
     mockOrderBy.mockResolvedValue([roomItem]);
 
     const result = await matchCatalogItems("living-room", "warm-collected", "warm-minimal");
-    // Tiers 1-3 yield nothing (direction mismatch), tier 4 falls back to room
-    expect(result.map((r) => r.name)).toContain("RoomItem");
+    expect(result).toEqual([]);
   });
 
   it("never widens beyond the requested room", async () => {

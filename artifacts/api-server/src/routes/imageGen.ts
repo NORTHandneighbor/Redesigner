@@ -13,7 +13,7 @@ import {
   parseMoodId,
   STYLE_ADDITIONS,
   ROOM_LABELS,
-  designDirectionForStyle,
+  defaultDesignDirection,
   buildFurnishingCandidateSnapshot,
   type CatalogPromptItem,
 } from "../lib/interiorRestyle.js";
@@ -204,7 +204,13 @@ router.post(
     // rather than let the model invent furniture.
     let matchedItems;
     try {
-      matchedItems = await matchCatalogItems(roomType, designDirectionForStyle(styleId), styleId, 24, req.log);
+      matchedItems = await matchCatalogItems(
+        roomType,
+        parsedMood.moodId ?? defaultDesignDirection(),
+        styleId,
+        24,
+        req.log,
+      );
     } catch (err) {
       if (err instanceof CatalogUnavailableError) {
         res.status(503).json({ error: "The product catalog is temporarily unavailable. Please try again in a moment." });

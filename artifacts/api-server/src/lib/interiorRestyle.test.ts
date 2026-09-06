@@ -17,6 +17,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import sharp from "sharp";
 import {
   buildRestylePrompt,
+  buildDesignBrief,
   loadRoomRulesGuidance,
   callInteriorDesign,
   describeCatalogItems,
@@ -149,7 +150,7 @@ describe("planRoomFurnishings", () => {
       { id: "seat-1", name: "Kids Reading Chair", category: "children chair", imageUrls: ["chair.jpg"] },
     ];
 
-    const plan = planRoomFurnishings("play-room", candidates);
+    const plan = planRoomFurnishings("play-room", candidates, { widthFt: 10, lengthFt: 12 });
 
     expect(plan.requirements.map((requirement) => requirement.id)).toEqual([
       "area-rug",
@@ -183,7 +184,7 @@ describe("planRoomFurnishings", () => {
       { id: "adult-chair", name: "Adult Club Chair", category: "chair" },
       { id: "dresser", name: "Walnut Dresser", category: "storage furniture" },
       { id: "bowl", name: "Ceramic Bowl", category: "decor" },
-    ]);
+    ], { widthFt: 10, lengthFt: 12 });
 
     for (const category of ["toy-storage", "child-seating", "reading-nook", "wall-decor"]) {
       expect(plan.items.find((item) => item.requiredCategory === category)).toMatchObject({
@@ -198,7 +199,7 @@ describe("planRoomFurnishings", () => {
       { id: "coffee", name: "Oak Coffee Table", category: "table" },
       { id: "dining", name: "Dining Table", category: "table" },
       { id: "console", name: "Entry Console Table", category: "table" },
-    ]);
+    ], { widthFt: 10, lengthFt: 12 });
     expect(unrelated.items.find((item) => item.requiredCategory === "activity-table")).toMatchObject({
       isPlaceholder: true,
       shoppable: false,
@@ -206,7 +207,7 @@ describe("planRoomFurnishings", () => {
 
     const suitable = planRoomFurnishings("play-room", [
       { id: "activity", name: "Kids Craft Table", category: "activity table" },
-    ]);
+    ], { widthFt: 10, lengthFt: 12 });
     expect(suitable.items.find((item) => item.requiredCategory === "activity-table")).toMatchObject({
       id: "activity",
       shoppable: true,
@@ -215,8 +216,17 @@ describe("planRoomFurnishings", () => {
 
   it("defines a required plan for every supported room type", () => {
     for (const roomType of ["living-room", "kitchen", "dining-room", "bedroom", "bathroom", "play-room", "home-office"]) {
-      expect(planRoomFurnishings(roomType, []).requirements.length).toBeGreaterThanOrEqual(5);
+      expect(planRoomFurnishings(roomType, [], { widthFt: 12, lengthFt: 14 }).requirements.length).toBeGreaterThanOrEqual(5);
     }
+  });
+
+  it("keeps only priority-one roles when room dimensions are missing", () => {
+    const plan = planRoomFurnishings("play-room", []);
+    expect(plan.requirements.map((requirement) => requirement.id)).toEqual([
+      "area-rug",
+      "toy-storage",
+      "child-seating",
+    ]);
   });
 });
 
@@ -268,8 +278,8 @@ describe("buildRestylePrompt — catalog items present", () => {
   it("requires a complete playroom instead of stopping after a few pieces", () => {
     const planned = planRoomFurnishings("play-room", [
       { id: "rug", name: "Plaid Area Rug", category: "rug", imageUrls: ["rug.jpg"] },
-    ]).items;
-    const prompt = buildRestylePrompt(undefined, "play-room", undefined, planned);
+    ], { widthFt: 10, lengthFt: 12 }).items;
+    const prompt = buildRestylePrompt(undefined, "play-room", { widthFt: 10, lengthFt: 12 }, planned);
     expect(prompt).toMatch(/activity or play table/i);
     expect(prompt).toMatch(/Do not stop after adding only two or three pieces/i);
     expect(prompt).toMatch(/NOT SHOPPABLE/i);
@@ -278,7 +288,7 @@ describe("buildRestylePrompt — catalog items present", () => {
 
   it("uses the shared Room_Rules design DNA when no legacy style is supplied", () => {
     const prompt = buildRestylePrompt(undefined, "living-room", undefined, items);
-    expect(prompt).toContain("Follow the current North + Neighbor design rules");
+    expect(prompt).toContain("Follow the current North + Neighbor design direction");
     expect(prompt).toMatch(/warm American traditional|organic texture|restrained modern simplicity/i);
     expect(prompt).not.toContain("Warm Minimal");
   });
@@ -298,6 +308,13 @@ describe("buildRestylePrompt — catalog items present", () => {
     const prompt = buildRestylePrompt("transitional", "living-room", undefined, items);
     expect(prompt).toContain("North + Neighbor visual standard");
     expect(prompt).toMatch(/realistic exposure/i);
+  });
+
+  it("includes style palette materials and forms in the shared design brief", () => {
+    const brief = buildDesignBrief("warm-minimal");
+    expect(brief).toContain("Palette and materials:");
+    expect(brief).toContain("Forms:");
+    expect(brief).toContain("Required signals:");
   });
 });
 
@@ -979,6 +996,9 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
     expect(mockEditWithGptImage.mock.calls[1][0][1]).toBe("https://storage.example.com/chair.jpg");
     expect(mockEditWithGptImage.mock.calls[2][0]).toHaveLength(2);
     expect(mockEditWithGptImage.mock.calls[2][0][1]).toBe("https://storage.example.com/table.jpg");
+    for (const call of mockEditWithGptImage.mock.calls) {
+      expect(call[1]).toContain("DESIGN BRIEF");
+    }
   });
 
   it("adds a missing required category as a separate non-shoppable filler pass", async () => {
@@ -1044,6 +1064,71 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
     expect(mockEditWithGptImage.mock.calls[1][1]).toMatch(/ARCHITECTURE CORRECTION RETRY/i);
     expect(result.graded).toBe(true);
     expect(fetchMock.mock.calls.every(([url]) => String(url).includes("meta/llama-4-scout-instruct"))).toBe(true);
+  });
+
+  it("preserves inserted products when a non-architectural quality retry runs", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "grader-token");
+    const failing = makeGrade({ regeneration_instruction: "Make the selected style more legible." });
+    failing.scores.style_legibility = 12;
+    failing.total = 80;
+    const graderResponse = (grade: StructuralGradeResult) => new Response(JSON.stringify({
+      id: "grader-test",
+      status: "succeeded",
+      output: [JSON.stringify(grade)],
+      urls: { get: "https://api.replicate.com/v1/predictions/grader-test" },
+    }), { status: 200 });
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(graderResponse(failing))
+      .mockResolvedValueOnce(graderResponse(makeGrade())));
+
+    const product = {
+      ...makeCatalogItem("Oak Chair"),
+      imageUrls: ["https://storage.example.com/chair.jpg"],
+    };
+    await callInteriorDesign(
+      "https://storage.example.com/source.jpg",
+      buildRestylePrompt("warm-minimal", "living-room", undefined, [product]),
+      log,
+      { products: [product], styleId: "warm-minimal", roomType: "living-room" },
+    );
+
+    expect(mockEditWithGptImage).toHaveBeenCalledTimes(3);
+    expect(mockEditWithGptImage.mock.calls[2][0]).toHaveLength(1);
+    expect(mockEditWithGptImage.mock.calls[2][0][0]).not.toBe("https://storage.example.com/source.jpg");
+    expect(mockEditWithGptImage.mock.calls[2][1]).toMatch(/QUALITY CORRECTION RETRY/i);
+  });
+
+  it("rebuilds the complete product chain after an architecture failure", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "grader-token");
+    const failing = makeGrade({ hard_fail: true, regeneration_instruction: "Restore the original window." });
+    failing.scores.architecture_camera = 20;
+    failing.total = 78;
+    const graderResponse = (grade: StructuralGradeResult) => new Response(JSON.stringify({
+      id: "grader-test",
+      status: "succeeded",
+      output: [JSON.stringify(grade)],
+      urls: { get: "https://api.replicate.com/v1/predictions/grader-test" },
+    }), { status: 200 });
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(graderResponse(failing))
+      .mockResolvedValueOnce(graderResponse(makeGrade())));
+
+    const product = {
+      ...makeCatalogItem("Oak Chair"),
+      imageUrls: ["https://storage.example.com/chair.jpg"],
+    };
+    await callInteriorDesign(
+      "https://storage.example.com/source.jpg",
+      buildRestylePrompt("warm-minimal", "living-room", undefined, [product]),
+      log,
+      { products: [product], styleId: "warm-minimal", roomType: "living-room" },
+    );
+
+    expect(mockEditWithGptImage).toHaveBeenCalledTimes(4);
+    expect(mockEditWithGptImage.mock.calls[2][0]).toEqual(["https://storage.example.com/source.jpg"]);
+    expect(mockEditWithGptImage.mock.calls[2][1]).toMatch(/ARCHITECTURE CORRECTION RETRY/i);
+    expect(mockEditWithGptImage.mock.calls[3][0][1]).toBe("https://storage.example.com/chair.jpg");
+    expect(mockEditWithGptImage.mock.calls[3][1]).toMatch(/ARCHITECTURE CORRECTION RETRY/i);
   });
 });
 

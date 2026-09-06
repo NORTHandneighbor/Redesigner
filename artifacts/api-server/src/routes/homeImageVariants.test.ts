@@ -375,7 +375,7 @@ describe("POST /home-images/:id/restyle", () => {
     );
     expect(mockCallInteriorDesign.mock.calls[0]?.[3]?.products).toEqual([
       expect.objectContaining({ id: placed.id, shoppable: true }),
-      ...Array(5).fill(expect.objectContaining({ isPlaceholder: true, shoppable: false })),
+      ...Array(2).fill(expect.objectContaining({ isPlaceholder: true, shoppable: false })),
     ]);
     expect(mockRecordGeneratedImageProducts).toHaveBeenCalledWith(
       "/objects/generated/restyle.jpg",
@@ -410,7 +410,7 @@ describe("POST /home-images/:id/restyle", () => {
     expect(generatedProducts.filter((item: { isPlaceholder?: boolean }) => !item.isPlaceholder))
       .toEqual([expect.objectContaining({ id: rug.id, requiredCategory: "area-rug" })]);
     expect(generatedProducts.filter((item: { isPlaceholder?: boolean }) => item.isPlaceholder))
-      .toHaveLength(7);
+      .toHaveLength(2);
     expect(mockRecordGeneratedImageProducts).toHaveBeenCalledWith(
       "/objects/generated/restyle.jpg",
       [expect.objectContaining({ id: rug.id })],

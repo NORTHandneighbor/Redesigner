@@ -2,7 +2,7 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { db, catalogItems } from "@workspace/db";
 import { eq, desc } from "drizzle-orm";
 import { ObjectStorageService } from "../lib/objectStorage.js";
-import { STYLE_DESIGN_DIRECTIONS } from "../lib/interiorRestyle.js";
+import { STYLE_ADDITIONS } from "../lib/interiorRestyle.js";
 import { inspectProductUrl, ProductImportError } from "../lib/catalogImport.js";
 import {
   PreviewCatalogProductImportBody,
@@ -141,16 +141,12 @@ function parseBody(
     styles = b.styles as string[];
   }
 
-  // Existing metadata can be preserved as-is. Validate style alignment only
-  // when this request explicitly changes styles or directions.
+  // Style and mood/design direction are independent axes. Validate only that
+  // explicit style IDs exist; do not force styles into a mood bucket.
   if (b.styles !== undefined || b.designDirections !== undefined) {
-    const unknown = styles.filter((s) => !STYLE_DESIGN_DIRECTIONS[s]);
+    const unknown = styles.filter((s) => !STYLE_ADDITIONS[s]);
     if (unknown.length > 0) {
-      return { ok: false, error: `Unknown styles: ${unknown.join(", ")}. Valid styles: ${Object.keys(STYLE_DESIGN_DIRECTIONS).join(", ")}` };
-    }
-    const misaligned = styles.filter((s) => !designDirections.includes(STYLE_DESIGN_DIRECTIONS[s]));
-    if (misaligned.length > 0) {
-      return { ok: false, error: `Styles must belong to one of the selected design directions (${designDirections.join(", ")}); these don't: ${misaligned.join(", ")}` };
+      return { ok: false, error: `Unknown styles: ${unknown.join(", ")}. Valid styles: ${Object.keys(STYLE_ADDITIONS).join(", ")}` };
     }
   }
   const numbers: Record<string, number | null> = {};

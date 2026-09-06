@@ -16,7 +16,7 @@ import {
   STYLE_ADDITIONS,
   type RoomDimensions,
   type CatalogPromptItem,
-  designDirectionForStyle,
+  defaultDesignDirection,
   ProviderError,
 } from "../lib/interiorRestyle.js";
 import { shopTokenFor } from "../lib/shopToken.js";
@@ -80,7 +80,7 @@ async function buildMobileRestylePrompt(
 
   const resolvedRoomType = roomType ?? "room";
   const catalogCandidates = await matchCatalogItems(
-    resolvedRoomType, designDirectionForStyle(resolvedStyleId), resolvedStyleId, 24, log,
+    resolvedRoomType, moodId ?? defaultDesignDirection(), resolvedStyleId, 24, log,
   );
   if (catalogCandidates.length === 0) {
     throw new EmptyCatalogError(resolvedRoomType);

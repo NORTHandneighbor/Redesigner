@@ -1,5 +1,5 @@
 import { db, catalogItems } from "@workspace/db";
-import { desc } from "drizzle-orm";
+import { asc } from "drizzle-orm";
 import type { CatalogPromptItem, PipelineLogger } from "./interiorRestyle.js";
 import { ObjectStorageService } from "./objectStorage.js";
 
@@ -33,7 +33,7 @@ export async function matchCatalogItems(
 ): Promise<CatalogPromptItem[]> {
   let rows;
   try {
-    rows = await db.select().from(catalogItems).orderBy(desc(catalogItems.createdAt));
+    rows = await db.select().from(catalogItems).orderBy(asc(catalogItems.id));
   } catch {
     throw new CatalogUnavailableError();
   }
@@ -64,8 +64,9 @@ export async function matchCatalogItems(
     }
   };
 
-  // Room compatibility is a hard boundary. Within that safe subset, widen
-  // direction/style preferences so every room-compatible role remains available.
+  // Room compatibility and design direction are hard boundaries. Style is a
+  // separate preference axis: explicitly matching or untagged products rank
+  // first, then other products in the same room + direction may fill gaps.
   const fitsDirection = (r: (typeof rows)[number]) => {
     try {
       const dirs = JSON.parse(r.designDirections || "[]");
@@ -78,7 +79,6 @@ export async function matchCatalogItems(
   const rankedTiers = [
     rows.filter((r) => fitsDirection(r) && fitsRoom(r) && fitsStyle(r)),
     rows.filter((r) => fitsDirection(r) && fitsRoom(r)),
-    rows.filter(fitsRoom),
   ];
   const seen = new Set<(typeof rows)[number]>();
   const matched = rankedTiers.flatMap((tier) =>
