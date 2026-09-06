@@ -1,12 +1,20 @@
 import type { PipelineLogger } from "./interiorRestyle.js";
-import type { CatalogPromptItem, FurnishingCandidateSnapshot } from "./interiorRestyle.js";
+import type {
+  CatalogPromptItem,
+  FurnishingCandidateSnapshot,
+} from "./interiorRestyle.js";
 
-const PLANNER_URL = "https://api.replicate.com/v1/models/meta/llama-4-scout-instruct/predictions";
+const PLANNER_URL =
+  "https://api.replicate.com/v1/models/meta/llama-4-scout-instruct/predictions";
 const PLANNER_ATTEMPTS = 2;
 const MIN_MAIN_WALKWAY_IN = 30;
 
 export type PlacementSurface = "floor" | "wall" | "ceiling";
-export type PlacementOrientation = "front-facing" | "left-facing" | "right-facing" | "diagonal";
+export type PlacementOrientation =
+  | "front-facing"
+  | "left-facing"
+  | "right-facing"
+  | "diagonal";
 
 export interface LayoutProduct {
   id?: string;
@@ -47,7 +55,16 @@ export interface UsableWallSegment extends NormalizedRect {
 
 export interface RoomLayoutFeature extends NormalizedRect {
   id: string;
-  type: "wall" | "corner" | "door" | "window" | "closet" | "built-in" | "vent" | "focal-wall" | "other";
+  type:
+    | "wall"
+    | "corner"
+    | "door"
+    | "window"
+    | "closet"
+    | "built-in"
+    | "vent"
+    | "focal-wall"
+    | "other";
   label: string;
   wallId: string | null;
 }
@@ -98,7 +115,11 @@ export interface RoomLayoutPlan {
     features: RoomLayoutFeature[];
   };
   placements: ProductPlacement[];
-  omittedProducts: Array<{ productId: string | null; productName: string; reason: string }>;
+  omittedProducts: Array<{
+    productId: string | null;
+    productName: string;
+    reason: string;
+  }>;
   validationNotes: string[];
 }
 
@@ -125,7 +146,11 @@ export interface CatalogRecoveryAttempt {
   attemptNumber: number;
   productIds: string[];
   products: Array<{ id: string; name: string; requiredCategory?: string }>;
-  replacements: Array<{ requiredCategory: string; replacedProductId: string; replacementProductId: string }>;
+  replacements: Array<{
+    requiredCategory: string;
+    replacedProductId: string;
+    replacementProductId: string;
+  }>;
   rejectionReason?: string;
 }
 
@@ -154,7 +179,20 @@ const FEATURE_SCHEMA = {
   required: ["id", "type", "label", "wallId", "x", "y", "width", "depth"],
   properties: {
     id: { type: "string" },
-    type: { type: "string", enum: ["wall", "corner", "door", "window", "closet", "built-in", "vent", "focal-wall", "other"] },
+    type: {
+      type: "string",
+      enum: [
+        "wall",
+        "corner",
+        "door",
+        "window",
+        "closet",
+        "built-in",
+        "vent",
+        "focal-wall",
+        "other",
+      ],
+    },
     label: { type: "string" },
     wallId: { type: ["string", "null"] },
     ...RECT_PROPERTIES,
@@ -170,17 +208,32 @@ const ROOM_LAYOUT_JSON_SCHEMA = {
       type: "object",
       additionalProperties: false,
       required: [
-        "floorAreaSqFt", "boundaryDescription", "approximateWidthFt", "approximateDepthFt",
-        "dimensionSource", "dimensionsConfidence", "walls", "doors", "windows", "closetsBuiltIns",
-        "usableWallSegments", "circulationZones", "noPlacementZones", "focalWall",
-        "recommendedFurnitureZones", "features",
+        "floorAreaSqFt",
+        "boundaryDescription",
+        "approximateWidthFt",
+        "approximateDepthFt",
+        "dimensionSource",
+        "dimensionsConfidence",
+        "walls",
+        "doors",
+        "windows",
+        "closetsBuiltIns",
+        "usableWallSegments",
+        "circulationZones",
+        "noPlacementZones",
+        "focalWall",
+        "recommendedFurnitureZones",
+        "features",
       ],
       properties: {
         floorAreaSqFt: { type: ["number", "null"] },
         boundaryDescription: { type: "string" },
         approximateWidthFt: { type: ["number", "null"] },
         approximateDepthFt: { type: ["number", "null"] },
-        dimensionSource: { type: "string", enum: ["provided", "vision-estimate"] },
+        dimensionSource: {
+          type: "string",
+          enum: ["provided", "vision-estimate"],
+        },
         dimensionsConfidence: { type: "number", minimum: 0, maximum: 1 },
         walls: {
           type: "array",
@@ -192,7 +245,18 @@ const ROOM_LAYOUT_JSON_SCHEMA = {
             properties: {
               id: { type: "string" },
               label: { type: "string" },
-              plane: { type: "string", enum: ["left", "right", "back", "front", "ceiling", "floor", "unknown"] },
+              plane: {
+                type: "string",
+                enum: [
+                  "left",
+                  "right",
+                  "back",
+                  "front",
+                  "ceiling",
+                  "floor",
+                  "unknown",
+                ],
+              },
               ...RECT_PROPERTIES,
             },
           },
@@ -220,9 +284,16 @@ const ROOM_LAYOUT_JSON_SCHEMA = {
           type: "object",
           additionalProperties: false,
           required: ["wallId", "reason"],
-          properties: { wallId: { type: "string" }, reason: { type: "string" } },
+          properties: {
+            wallId: { type: "string" },
+            reason: { type: "string" },
+          },
         },
-        recommendedFurnitureZones: { type: "array", minItems: 1, items: ZONE_SCHEMA },
+        recommendedFurnitureZones: {
+          type: "array",
+          minItems: 1,
+          items: ZONE_SCHEMA,
+        },
         features: { type: "array", items: FEATURE_SCHEMA },
       },
     },
@@ -232,8 +303,20 @@ const ROOM_LAYOUT_JSON_SCHEMA = {
         type: "object",
         additionalProperties: false,
         required: [
-          "productId", "zoneId", "intendedZone", "surface", "wallId", "x", "y", "width", "depth",
-          "orientation", "frontClearanceIn", "sideClearanceIn", "mainWalkwayIn", "reason",
+          "productId",
+          "zoneId",
+          "intendedZone",
+          "surface",
+          "wallId",
+          "x",
+          "y",
+          "width",
+          "depth",
+          "orientation",
+          "frontClearanceIn",
+          "sideClearanceIn",
+          "mainWalkwayIn",
+          "reason",
         ],
         properties: {
           productId: { type: "string" },
@@ -242,7 +325,10 @@ const ROOM_LAYOUT_JSON_SCHEMA = {
           surface: { type: "string", enum: ["floor", "wall", "ceiling"] },
           wallId: { type: ["string", "null"] },
           ...RECT_PROPERTIES,
-          orientation: { type: "string", enum: ["front-facing", "left-facing", "right-facing", "diagonal"] },
+          orientation: {
+            type: "string",
+            enum: ["front-facing", "left-facing", "right-facing", "diagonal"],
+          },
           frontClearanceIn: { type: "number", minimum: 0 },
           sideClearanceIn: { type: "number", minimum: 0 },
           mainWalkwayIn: { type: "number", minimum: 0 },
@@ -257,25 +343,39 @@ export class RoomLayoutPlanningError extends Error {
   readonly userMessage: string;
   readonly planningError: RoomLayoutPlanningFailure;
 
-  constructor(detail: string, userMessage?: string, planningError?: RoomLayoutPlanningFailure) {
+  constructor(
+    detail: string,
+    userMessage?: string,
+    planningError?: RoomLayoutPlanningFailure,
+  ) {
     super(detail);
     this.name = "RoomLayoutPlanningError";
     const lower = detail.toLowerCase();
-    this.userMessage = userMessage ??
+    this.userMessage =
+      userMessage ??
       (lower.includes("usable wall segment")
         ? "We couldn't find a valid wall segment for the automatically selected catalog furniture. Please try a clearer room photo or provide room measurements."
-        : lower.includes("clearance") || lower.includes("activity-table") || lower.includes("table")
+        : lower.includes("clearance") ||
+            lower.includes("activity-table") ||
+            lower.includes("table")
           ? "The automatically selected catalog furniture does not have enough safe operating clearance in this room. Please provide measurements."
-          : lower.includes("no selected catalog product") || lower.includes("overlap")
+          : lower.includes("no selected catalog product") ||
+              lower.includes("overlap")
             ? "The automatically selected catalog furniture cannot fit safely in this room. Please provide measurements."
             : "The room layout could not be planned safely. Please verify the room dimensions or try a clearer room photo.");
-    this.planningError = planningError ?? { cause: planningFailureCause(detail), problemProducts: [] };
+    this.planningError = planningError ?? {
+      cause: planningFailureCause(detail),
+      problemProducts: [],
+    };
   }
 }
 
 export class CatalogExhaustedError extends RoomLayoutPlanningError {
   readonly attempts: CatalogRecoveryAttempt[];
-  constructor(attempts: CatalogRecoveryAttempt[], planningError?: RoomLayoutPlanningFailure) {
+  constructor(
+    attempts: CatalogRecoveryAttempt[],
+    planningError?: RoomLayoutPlanningFailure,
+  ) {
     super(
       "No compatible furniture combination could be validated against the provided room measurements.",
       "No compatible furniture combination could be validated against the provided room measurements.",
@@ -288,23 +388,43 @@ export class CatalogExhaustedError extends RoomLayoutPlanningError {
 
 function planningFailureCause(detail: string): RoomLayoutPlanningCause {
   const lower = detail.toLowerCase();
-  if (/usable wall segment|wall-attached|detected wall/.test(lower)) return "wall-segment";
-  if (/room boundary|inconsistent with.*true dimensions|room (?:is )?too (?:small|narrow)|does not fit/.test(lower)) return "room-size";
-  if (/clearance|circulation|opening|obstruct/.test(lower)) return "minimum-clearance";
-  if (/no selected catalog product|overlap|too many|product count/.test(lower)) return "too-many-items";
+  if (/usable wall segment|wall-attached|detected wall/.test(lower))
+    return "wall-segment";
+  if (
+    /room boundary|inconsistent with.*true dimensions|room (?:is )?too (?:small|narrow)|does not fit/.test(
+      lower,
+    )
+  )
+    return "room-size";
+  if (/clearance|circulation|opening|obstruct/.test(lower))
+    return "minimum-clearance";
+  if (/no selected catalog product|overlap|too many|product count/.test(lower))
+    return "too-many-items";
   return "unknown";
 }
 
 function planningFailureFromOmissions(
-  omissions: Array<{ productId: string | null; productName: string; reason: string }>,
+  omissions: Array<{
+    productId: string | null;
+    productName: string;
+    reason: string;
+  }>,
   products: LayoutProduct[],
 ): RoomLayoutPlanningFailure {
-  const productById = new Map(products.filter((product) => product.id).map((product) => [product.id!, product]));
-  const cause = planningFailureCause(omissions.map((item) => item.reason).join(" "));
+  const productById = new Map(
+    products
+      .filter((product) => product.id)
+      .map((product) => [product.id!, product]),
+  );
+  const cause = planningFailureCause(
+    omissions.map((item) => item.reason).join(" "),
+  );
   return {
     cause,
     problemProducts: omissions
-      .filter((item): item is typeof item & { productId: string } => Boolean(item.productId))
+      .filter((item): item is typeof item & { productId: string } =>
+        Boolean(item.productId),
+      )
       .map((item) => {
         const product = productById.get(item.productId);
         const front = product ? requiredFrontClearance(product) : 0;
@@ -343,9 +463,13 @@ function finite(value: unknown): value is number {
 
 function cleanStrings(value: unknown, max = 12): string[] {
   return Array.isArray(value)
-    ? value.filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0)
-      .slice(0, max)
-      .map((entry) => entry.trim().slice(0, 180))
+    ? value
+        .filter(
+          (entry): entry is string =>
+            typeof entry === "string" && entry.trim().length > 0,
+        )
+        .slice(0, max)
+        .map((entry) => entry.trim().slice(0, 180))
     : [];
 }
 
@@ -360,44 +484,72 @@ function rect(value: unknown): NormalizedRect | null {
     depth: item.depth as number,
   };
   if (
-    result.x < 0 || result.y < 0 || result.width <= 0 || result.depth <= 0 ||
-    result.x + result.width > 1 || result.y + result.depth > 1
-  ) return null;
+    result.x < 0 ||
+    result.y < 0 ||
+    result.width <= 0 ||
+    result.depth <= 0 ||
+    result.x + result.width > 1 ||
+    result.y + result.depth > 1
+  )
+    return null;
   return result;
 }
 
 function overlaps(a: NormalizedRect, b: NormalizedRect): boolean {
-  return a.x < b.x + b.width && a.x + a.width > b.x &&
-    a.y < b.y + b.depth && a.y + a.depth > b.y;
+  return (
+    a.x < b.x + b.width &&
+    a.x + a.width > b.x &&
+    a.y < b.y + b.depth &&
+    a.y + a.depth > b.y
+  );
 }
 
 function overlapFraction(a: NormalizedRect, b: NormalizedRect): number {
-  const width = Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x));
-  const depth = Math.max(0, Math.min(a.y + a.depth, b.y + b.depth) - Math.max(a.y, b.y));
+  const width = Math.max(
+    0,
+    Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x),
+  );
+  const depth = Math.max(
+    0,
+    Math.min(a.y + a.depth, b.y + b.depth) - Math.max(a.y, b.y),
+  );
   return (width * depth) / (a.width * a.depth);
 }
 
-function touchesWithTolerance(a: NormalizedRect, b: NormalizedRect, tolerance = 0.03): boolean {
-  return a.x <= b.x + b.width + tolerance && a.x + a.width + tolerance >= b.x &&
-    a.y <= b.y + b.depth + tolerance && a.y + a.depth + tolerance >= b.y;
+function touchesWithTolerance(
+  a: NormalizedRect,
+  b: NormalizedRect,
+  tolerance = 0.03,
+): boolean {
+  return (
+    a.x <= b.x + b.width + tolerance &&
+    a.x + a.width + tolerance >= b.x &&
+    a.y <= b.y + b.depth + tolerance &&
+    a.y + a.depth + tolerance >= b.y
+  );
 }
 
 function requiresWall(product: LayoutProduct): boolean {
-  return /\b(sconce|mirror|art|print|painting|hoop|wall-mounted|wall hanging)\b/i
-    .test(`${product.category} ${product.name} ${product.notes ?? ""}`);
+  return /\b(sconce|mirror|art|print|painting|hoop|wall-mounted|wall hanging)\b/i.test(
+    `${product.category} ${product.name} ${product.notes ?? ""}`,
+  );
 }
 
 function requiresWallAnchor(product: LayoutProduct): boolean {
-  return /\b(storage|cubby|bookcase|cabinet|shelf|shelving)\b/i
-    .test(`${product.requiredCategory ?? ""} ${product.category} ${product.name}`);
+  return /\b(storage|cubby|bookcase|cabinet|shelf|shelving)\b/i.test(
+    `${product.requiredCategory ?? ""} ${product.category} ${product.name}`,
+  );
 }
 
 function requiresCeiling(product: LayoutProduct): boolean {
-  return /\b(ceiling|pendant|chandelier)\b/i.test(`${product.category} ${product.name}`);
+  return /\b(ceiling|pendant|chandelier)\b/i.test(
+    `${product.category} ${product.name}`,
+  );
 }
 
 function requiredFrontClearance(product: LayoutProduct): number {
-  const text = `${product.requiredCategory ?? ""} ${product.category} ${product.name}`.toLowerCase();
+  const text =
+    `${product.requiredCategory ?? ""} ${product.category} ${product.name}`.toLowerCase();
   if (/(activity-table|desk|dining|table)/.test(text)) return 30;
   if (/(storage|dresser|cabinet|closet)/.test(text)) return 24;
   return 12;
@@ -416,124 +568,248 @@ export function validateRoomLayoutPlan(
     throw new RoomLayoutPlanningError("Planner response is not an object");
   }
   const input = raw as Record<string, unknown>;
-  if (!input.roomSummary || typeof input.roomSummary !== "object" || Array.isArray(input.roomSummary)) {
+  if (
+    !input.roomSummary ||
+    typeof input.roomSummary !== "object" ||
+    Array.isArray(input.roomSummary)
+  ) {
     throw new RoomLayoutPlanningError("Planner response has no room summary");
   }
   const summary = input.roomSummary as Record<string, unknown>;
   const requiredArrays = [
-    "walls", "doors", "windows", "closetsBuiltIns", "usableWallSegments",
-    "circulationZones", "noPlacementZones", "recommendedFurnitureZones", "features",
+    "walls",
+    "doors",
+    "windows",
+    "closetsBuiltIns",
+    "usableWallSegments",
+    "circulationZones",
+    "noPlacementZones",
+    "recommendedFurnitureZones",
+    "features",
   ];
   if (requiredArrays.some((key) => !Array.isArray(summary[key]))) {
-    throw new RoomLayoutPlanningError("Planner response is missing required structured spatial arrays");
+    throw new RoomLayoutPlanningError(
+      "Planner response is missing required structured spatial arrays",
+    );
   }
 
-  const parseFeatures = (value: unknown, allowedTypes?: RoomLayoutFeature["type"][]): RoomLayoutFeature[] =>
+  const parseFeatures = (
+    value: unknown,
+    allowedTypes?: RoomLayoutFeature["type"][],
+  ): RoomLayoutFeature[] =>
     (value as unknown[]).flatMap((candidate, index) => {
       const box = rect(candidate);
       if (!box || !candidate || typeof candidate !== "object") return [];
       const item = candidate as Record<string, unknown>;
-      const allTypes = new Set(["wall", "corner", "door", "window", "closet", "built-in", "vent", "focal-wall", "other"]);
+      const allTypes = new Set([
+        "wall",
+        "corner",
+        "door",
+        "window",
+        "closet",
+        "built-in",
+        "vent",
+        "focal-wall",
+        "other",
+      ]);
       if (typeof item.type !== "string" || !allTypes.has(item.type)) return [];
       const type = item.type as RoomLayoutFeature["type"];
       if (allowedTypes && !allowedTypes.includes(type)) return [];
-      if (typeof item.id !== "string" || typeof item.label !== "string") return [];
-      return [{
-        ...box,
-        id: item.id.trim().slice(0, 80) || `feature-${index + 1}`,
-        type,
-        label: item.label.trim().slice(0, 140),
-        wallId: typeof item.wallId === "string" ? item.wallId.slice(0, 80) : null,
-      }];
+      if (typeof item.id !== "string" || typeof item.label !== "string")
+        return [];
+      return [
+        {
+          ...box,
+          id: item.id.trim().slice(0, 80) || `feature-${index + 1}`,
+          type,
+          label: item.label.trim().slice(0, 140),
+          wallId:
+            typeof item.wallId === "string" ? item.wallId.slice(0, 80) : null,
+        },
+      ];
     });
   const parseZones = (value: unknown): SpatialZone[] =>
     (value as unknown[]).flatMap((candidate, index) => {
       const box = rect(candidate);
       if (!box || !candidate || typeof candidate !== "object") return [];
       const item = candidate as Record<string, unknown>;
-      if (typeof item.id !== "string" || typeof item.label !== "string" || typeof item.reason !== "string") return [];
-      return [{
-        ...box,
-        id: item.id.trim().slice(0, 80) || `zone-${index + 1}`,
-        label: item.label.trim().slice(0, 160),
-        reason: item.reason.trim().slice(0, 300),
-      }];
+      if (
+        typeof item.id !== "string" ||
+        typeof item.label !== "string" ||
+        typeof item.reason !== "string"
+      )
+        return [];
+      return [
+        {
+          ...box,
+          id: item.id.trim().slice(0, 80) || `zone-${index + 1}`,
+          label: item.label.trim().slice(0, 160),
+          reason: item.reason.trim().slice(0, 300),
+        },
+      ];
     });
-  const planes = new Set(["left", "right", "back", "front", "ceiling", "floor", "unknown"]);
-  const walls: DetectedWall[] = (summary.walls as unknown[]).flatMap((candidate, index) => {
-    const box = rect(candidate);
-    if (!box || !candidate || typeof candidate !== "object") return [];
-    const item = candidate as Record<string, unknown>;
-    if (typeof item.id !== "string" || typeof item.label !== "string" || !planes.has(String(item.plane))) return [];
-    return [{
-      ...box,
-      id: item.id.trim().slice(0, 80) || `wall-${index + 1}`,
-      label: item.label.trim().slice(0, 160),
-      plane: item.plane as DetectedWall["plane"],
-    }];
-  });
-  if (walls.length < 2) throw new RoomLayoutPlanningError("Planner must return at least two labeled detected walls");
+  const planes = new Set([
+    "left",
+    "right",
+    "back",
+    "front",
+    "ceiling",
+    "floor",
+    "unknown",
+  ]);
+  const walls: DetectedWall[] = (summary.walls as unknown[]).flatMap(
+    (candidate, index) => {
+      const box = rect(candidate);
+      if (!box || !candidate || typeof candidate !== "object") return [];
+      const item = candidate as Record<string, unknown>;
+      if (
+        typeof item.id !== "string" ||
+        typeof item.label !== "string" ||
+        !planes.has(String(item.plane))
+      )
+        return [];
+      return [
+        {
+          ...box,
+          id: item.id.trim().slice(0, 80) || `wall-${index + 1}`,
+          label: item.label.trim().slice(0, 160),
+          plane: item.plane as DetectedWall["plane"],
+        },
+      ];
+    },
+  );
+  if (walls.length < 2)
+    throw new RoomLayoutPlanningError(
+      "Planner must return at least two labeled detected walls",
+    );
   const wallIds = new Set(walls.map((wall) => wall.id));
   const doors = parseFeatures(summary.doors, ["door"]);
   const windows = parseFeatures(summary.windows, ["window"]);
-  const closetsBuiltIns = parseFeatures(summary.closetsBuiltIns, ["closet", "built-in"]);
+  const closetsBuiltIns = parseFeatures(summary.closetsBuiltIns, [
+    "closet",
+    "built-in",
+  ]);
   const features = parseFeatures(summary.features);
-  const usableWallSegments: UsableWallSegment[] = (summary.usableWallSegments as unknown[]).flatMap((candidate, index) => {
+  const usableWallSegments: UsableWallSegment[] = (
+    summary.usableWallSegments as unknown[]
+  ).flatMap((candidate, index) => {
     const box = rect(candidate);
     if (!box || !candidate || typeof candidate !== "object") return [];
     const item = candidate as Record<string, unknown>;
-    if (typeof item.id !== "string" || typeof item.label !== "string" ||
-        typeof item.wallId !== "string" || !wallIds.has(item.wallId)) return [];
-    return [{
-      ...box,
-      id: item.id.trim().slice(0, 80) || `wall-segment-${index + 1}`,
-      wallId: item.wallId,
-      label: item.label.trim().slice(0, 160),
-    }];
+    if (
+      typeof item.id !== "string" ||
+      typeof item.label !== "string" ||
+      typeof item.wallId !== "string" ||
+      !wallIds.has(item.wallId)
+    )
+      return [];
+    return [
+      {
+        ...box,
+        id: item.id.trim().slice(0, 80) || `wall-segment-${index + 1}`,
+        wallId: item.wallId,
+        label: item.label.trim().slice(0, 160),
+      },
+    ];
   });
   const circulationZones = parseZones(summary.circulationZones);
   const noPlacementZones = parseZones(summary.noPlacementZones);
-  const recommendedFurnitureZones = parseZones(summary.recommendedFurnitureZones);
+  const recommendedFurnitureZones = parseZones(
+    summary.recommendedFurnitureZones,
+  );
   if (circulationZones.length === 0 || recommendedFurnitureZones.length === 0) {
-    throw new RoomLayoutPlanningError("Planner must return circulation and recommended furniture zones");
+    throw new RoomLayoutPlanningError(
+      "Planner must return circulation and recommended furniture zones",
+    );
   }
-  if (!summary.focalWall || typeof summary.focalWall !== "object" || Array.isArray(summary.focalWall)) {
-    throw new RoomLayoutPlanningError("Planner must return one structured focal wall");
+  if (
+    !summary.focalWall ||
+    typeof summary.focalWall !== "object" ||
+    Array.isArray(summary.focalWall)
+  ) {
+    throw new RoomLayoutPlanningError(
+      "Planner must return one structured focal wall",
+    );
   }
   const focalRaw = summary.focalWall as Record<string, unknown>;
-  if (typeof focalRaw.wallId !== "string" || !wallIds.has(focalRaw.wallId) || typeof focalRaw.reason !== "string") {
-    throw new RoomLayoutPlanningError("Planner focal wall must reference a detected wall");
+  if (
+    typeof focalRaw.wallId !== "string" ||
+    !wallIds.has(focalRaw.wallId) ||
+    typeof focalRaw.reason !== "string"
+  ) {
+    throw new RoomLayoutPlanningError(
+      "Planner focal wall must reference a detected wall",
+    );
   }
-  const focalWall = { wallId: focalRaw.wallId, reason: focalRaw.reason.slice(0, 300) };
-  const approximateWidthFt = finite(summary.approximateWidthFt) && summary.approximateWidthFt > 0
-    ? summary.approximateWidthFt : null;
-  const approximateDepthFt = finite(summary.approximateDepthFt) && summary.approximateDepthFt > 0
-    ? summary.approximateDepthFt : null;
-  if (!finite(summary.dimensionsConfidence) || summary.dimensionsConfidence < 0 || summary.dimensionsConfidence > 1) {
-    throw new RoomLayoutPlanningError("Planner must return dimensionsConfidence from 0 to 1");
+  const focalWall = {
+    wallId: focalRaw.wallId,
+    reason: focalRaw.reason.slice(0, 300),
+  };
+  const approximateWidthFt =
+    finite(summary.approximateWidthFt) && summary.approximateWidthFt > 0
+      ? summary.approximateWidthFt
+      : null;
+  const approximateDepthFt =
+    finite(summary.approximateDepthFt) && summary.approximateDepthFt > 0
+      ? summary.approximateDepthFt
+      : null;
+  if (
+    !finite(summary.dimensionsConfidence) ||
+    summary.dimensionsConfidence < 0 ||
+    summary.dimensionsConfidence > 1
+  ) {
+    throw new RoomLayoutPlanningError(
+      "Planner must return dimensionsConfidence from 0 to 1",
+    );
   }
-  const blockerFeatures = [...doors, ...windows, ...closetsBuiltIns, ...features.filter((item) =>
-    ["door", "window", "closet", "built-in", "vent"].includes(item.type)
-  )];
-  const zoneMap = new Map(recommendedFurnitureZones.map((zone) => [zone.id, zone]));
+  const blockerFeatures = [
+    ...doors,
+    ...windows,
+    ...closetsBuiltIns,
+    ...features.filter((item) =>
+      ["door", "window", "closet", "built-in", "vent"].includes(item.type),
+    ),
+  ];
+  const zoneMap = new Map(
+    recommendedFurnitureZones.map((zone) => [zone.id, zone]),
+  );
 
-  const productMap = new Map(products.filter((item) => item.id).map((item) => [item.id!, item]));
+  const productMap = new Map(
+    products.filter((item) => item.id).map((item) => [item.id!, item]),
+  );
   const rawPlacements = Array.isArray(input.placements) ? input.placements : [];
   const accepted: ProductPlacement[] = [];
-  const omitted = new Map<string, { productId: string | null; productName: string; reason: string }>();
+  const omitted = new Map<
+    string,
+    { productId: string | null; productName: string; reason: string }
+  >();
   const seen = new Set<string>();
   const notes: string[] = [];
   const omit = (product: LayoutProduct, reason: string) => {
     if (!omitted.has(product.id ?? product.name)) {
-      omitted.set(product.id ?? product.name, { productId: product.id ?? null, productName: product.name, reason });
+      omitted.set(product.id ?? product.name, {
+        productId: product.id ?? null,
+        productName: product.name,
+        reason,
+      });
     }
   };
 
   for (const product of products) {
     if (product.isPlaceholder || !product.id) {
-      omit(product, "No exact catalog product identity is available for precision placement.");
-    } else if (![product.widthIn, product.depthIn, product.heightIn].every((value) => finite(value) && value > 0)) {
-      omit(product, "A specific product size or variant is required before precision placement.");
+      omit(
+        product,
+        "No exact catalog product identity is available for precision placement.",
+      );
+    } else if (
+      ![product.widthIn, product.depthIn, product.heightIn].every(
+        (value) => finite(value) && value > 0,
+      )
+    ) {
+      omit(
+        product,
+        "A specific product size or variant is required before precision placement.",
+      );
     }
   }
 
@@ -551,71 +827,135 @@ export function validateRoomLayoutPlan(
       continue;
     }
     const surfaces = new Set(["floor", "wall", "ceiling"]);
-    const orientations = new Set(["front-facing", "left-facing", "right-facing", "diagonal"]);
-    if (!surfaces.has(String(item.surface)) || !orientations.has(String(item.orientation))) {
+    const orientations = new Set([
+      "front-facing",
+      "left-facing",
+      "right-facing",
+      "diagonal",
+    ]);
+    if (
+      !surfaces.has(String(item.surface)) ||
+      !orientations.has(String(item.orientation))
+    ) {
       omit(product, "The proposed attachment type or orientation is invalid.");
       continue;
     }
     const surface = item.surface as PlacementSurface;
-    const wallId = typeof item.wallId === "string" ? item.wallId.slice(0, 80) : null;
+    const wallId =
+      typeof item.wallId === "string" ? item.wallId.slice(0, 80) : null;
     if (requiresCeiling(product) && surface !== "ceiling") {
       omit(product, "The fixture was not attached to the ceiling plane.");
       continue;
     }
     if (requiresWall(product) && surface !== "wall") {
-      omit(product, "The wall-mounted product was not attached to a detected wall plane.");
+      omit(
+        product,
+        "The wall-mounted product was not attached to a detected wall plane.",
+      );
       continue;
     }
     if (surface === "wall" && (!wallId || !wallIds.has(wallId))) {
-      omit(product, "The wall-mounted product does not reference a detected wall.");
+      omit(
+        product,
+        "The wall-mounted product does not reference a detected wall.",
+      );
       continue;
     }
-    if (surface === "floor" && requiresWallAnchor(product) && (!wallId || !wallIds.has(wallId))) {
-      omit(product, "The storage footprint was not anchored to a detected wall.");
+    if (
+      surface === "floor" &&
+      requiresWallAnchor(product) &&
+      (!wallId || !wallIds.has(wallId))
+    ) {
+      omit(
+        product,
+        "The storage footprint was not anchored to a detected wall.",
+      );
       continue;
     }
-    if ((surface === "wall" || requiresWallAnchor(product)) &&
-        !usableWallSegments.some((segment) => segment.wallId === wallId && touchesWithTolerance(box, segment))) {
-      omit(product, "The wall-attached product does not align with a usable wall segment.");
+    if (
+      (surface === "wall" || requiresWallAnchor(product)) &&
+      !usableWallSegments.some(
+        (segment) =>
+          segment.wallId === wallId && touchesWithTolerance(box, segment),
+      )
+    ) {
+      omit(
+        product,
+        "The wall-attached product does not align with a usable wall segment.",
+      );
       continue;
     }
-    const frontClearanceIn = finite(item.frontClearanceIn) ? item.frontClearanceIn : -1;
-    const sideClearanceIn = finite(item.sideClearanceIn) ? item.sideClearanceIn : -1;
+    const frontClearanceIn = finite(item.frontClearanceIn)
+      ? item.frontClearanceIn
+      : -1;
+    const sideClearanceIn = finite(item.sideClearanceIn)
+      ? item.sideClearanceIn
+      : -1;
     const mainWalkwayIn = finite(item.mainWalkwayIn) ? item.mainWalkwayIn : -1;
     const frontRequirement = requiredFrontClearance(product);
     const sideRequirement = requiresWallAnchor(product) ? 6 : 0;
     if (
-      mainWalkwayIn < MIN_MAIN_WALKWAY_IN || frontClearanceIn < frontRequirement ||
+      mainWalkwayIn < MIN_MAIN_WALKWAY_IN ||
+      frontClearanceIn < frontRequirement ||
       sideClearanceIn < sideRequirement
     ) {
-      omit(product, "The proposed location does not preserve required operating or walking clearance.");
+      omit(
+        product,
+        "The proposed location does not preserve required operating or walking clearance.",
+      );
       continue;
     }
-    if (surface === "floor" && circulationZones.some((path) => overlapFraction(box, path) > 0.25)) {
-      omit(product, "The proposed footprint obstructs a primary circulation zone.");
+    if (
+      surface === "floor" &&
+      circulationZones.some((path) => overlapFraction(box, path) > 0.25)
+    ) {
+      omit(
+        product,
+        "The proposed footprint obstructs a primary circulation zone.",
+      );
       continue;
     }
-    if (blockerFeatures.some((feature) => overlaps(box, feature)) ||
-        noPlacementZones.some((zone) => overlaps(box, zone))) {
-      omit(product, "The proposed location blocks an opening, built-in, vent, or no-placement zone.");
+    if (
+      blockerFeatures.some((feature) => overlaps(box, feature)) ||
+      noPlacementZones.some((zone) => overlaps(box, zone))
+    ) {
+      omit(
+        product,
+        "The proposed location blocks an opening, built-in, vent, or no-placement zone.",
+      );
       continue;
     }
-    if (surface === "floor" && accepted.some((other) => other.surface === "floor" && overlaps(box, other))) {
+    if (
+      surface === "floor" &&
+      accepted.some(
+        (other) => other.surface === "floor" && overlaps(box, other),
+      )
+    ) {
       omit(product, "The proposed footprint overlaps another product.");
       continue;
     }
     const zoneId = typeof item.zoneId === "string" ? item.zoneId : "";
     const plannedZone = zoneMap.get(zoneId);
     if (!plannedZone || overlapFraction(box, plannedZone) < 0.8) {
-      omit(product, "The product does not have a valid recommended furniture zone.");
+      omit(
+        product,
+        "The product does not have a valid recommended furniture zone.",
+      );
       continue;
     }
     if (roomDimensions?.widthFt && roomDimensions.lengthFt) {
-      const expectedWidth = (product.widthIn! / 12) / roomDimensions.widthFt;
-      const expectedDepth = (product.depthIn! / 12) / roomDimensions.lengthFt;
-      if (Math.abs(box.width - expectedWidth) > Math.max(0.12, expectedWidth * 0.6) ||
-          Math.abs(box.depth - expectedDepth) > Math.max(0.12, expectedDepth * 0.6)) {
-        omit(product, "The proposed footprint is inconsistent with the product's true dimensions.");
+      const expectedWidth = product.widthIn! / 12 / roomDimensions.widthFt;
+      const expectedDepth = product.depthIn! / 12 / roomDimensions.lengthFt;
+      if (
+        Math.abs(box.width - expectedWidth) >
+          Math.max(0.12, expectedWidth * 0.6) ||
+        Math.abs(box.depth - expectedDepth) >
+          Math.max(0.12, expectedDepth * 0.6)
+      ) {
+        omit(
+          product,
+          "The proposed footprint is inconsistent with the product's true dimensions.",
+        );
         continue;
       }
     }
@@ -624,9 +964,10 @@ export function validateRoomLayoutPlan(
       productId,
       productName: product.name,
       zoneId,
-      intendedZone: typeof item.intendedZone === "string" && item.intendedZone.trim()
-        ? item.intendedZone.slice(0, 160)
-        : plannedZone.label,
+      intendedZone:
+        typeof item.intendedZone === "string" && item.intendedZone.trim()
+          ? item.intendedZone.slice(0, 160)
+          : plannedZone.label,
       surface,
       wallId,
       orientation: item.orientation as PlacementOrientation,
@@ -636,11 +977,26 @@ export function validateRoomLayoutPlan(
       frontClearanceIn,
       sideClearanceIn,
       mainWalkwayIn,
-      reason: typeof item.reason === "string" ? item.reason.slice(0, 300) : "Supports the room's intended function.",
+      reason:
+        typeof item.reason === "string"
+          ? item.reason.slice(0, 300)
+          : "Supports the room's intended function.",
       clearanceChecks: {
-        front: { requiredIn: frontRequirement, plannedIn: frontClearanceIn, passes: true },
-        side: { requiredIn: sideRequirement, plannedIn: sideClearanceIn, passes: true },
-        mainWalkway: { requiredIn: MIN_MAIN_WALKWAY_IN, plannedIn: mainWalkwayIn, passes: true },
+        front: {
+          requiredIn: frontRequirement,
+          plannedIn: frontClearanceIn,
+          passes: true,
+        },
+        side: {
+          requiredIn: sideRequirement,
+          plannedIn: sideClearanceIn,
+          passes: true,
+        },
+        mainWalkway: {
+          requiredIn: MIN_MAIN_WALKWAY_IN,
+          plannedIn: mainWalkwayIn,
+          passes: true,
+        },
         boundarySafe: true,
         overlapFree: true,
         obstructionFree: true,
@@ -649,49 +1005,73 @@ export function validateRoomLayoutPlan(
   }
 
   for (const product of products) {
-    if (product.id && !accepted.some((placement) => placement.productId === product.id) && !omitted.has(product.id)) {
-      omit(product, "The planner could not find a validated, collision-free location.");
+    if (
+      product.id &&
+      !accepted.some((placement) => placement.productId === product.id) &&
+      !omitted.has(product.id)
+    ) {
+      omit(
+        product,
+        "The planner could not find a validated, collision-free location.",
+      );
     }
   }
   if (accepted.length === 0) {
     const orderedOmissions = [...omitted.values()].sort((a, b) => {
-      const uncertain = (item: typeof a) => /specific product size|exact catalog product identity/i.test(item.reason) ? 1 : 0;
+      const uncertain = (item: typeof a) =>
+        /specific product size|exact catalog product identity/i.test(
+          item.reason,
+        )
+          ? 1
+          : 0;
       return uncertain(a) - uncertain(b);
     });
     throw new RoomLayoutPlanningError(
-      `No selected catalog product has a validated placement: ${
-        orderedOmissions.map((item) => `${item.productName}: ${item.reason}`).join("; ").slice(0, 800)
-      }`,
+      `No selected catalog product has a validated placement: ${orderedOmissions
+        .map((item) => `${item.productName}: ${item.reason}`)
+        .join("; ")
+        .slice(0, 800)}`,
       undefined,
       planningFailureFromOmissions(orderedOmissions, products),
     );
   }
-  if (omitted.size > 0) notes.push("The product count was reduced to preserve fit, circulation, and architectural clearances.");
-  const hasMeasuredFootprint = Boolean(roomDimensions?.widthFt && roomDimensions.lengthFt);
+  if (omitted.size > 0)
+    notes.push(
+      "The product count was reduced to preserve fit, circulation, and architectural clearances.",
+    );
+  const hasMeasuredFootprint = Boolean(
+    roomDimensions?.widthFt && roomDimensions.lengthFt,
+  );
   const hasCompleteMeasurements = Boolean(
     roomDimensions?.widthFt &&
-    roomDimensions.lengthFt &&
-    roomDimensions.ceilingHeightFt,
+      roomDimensions.lengthFt &&
+      roomDimensions.ceilingHeightFt,
   );
   if (!hasCompleteMeasurements) {
     notes.push(
       "ESTIMATED LAYOUT: room dimensions were inferred from the source image. Conservative sizing and placement were used; this is not a verified measured fit.",
     );
   }
-  const inferredArea = finite(summary.floorAreaSqFt) && summary.floorAreaSqFt > 0 ? summary.floorAreaSqFt : null;
+  const inferredArea =
+    finite(summary.floorAreaSqFt) && summary.floorAreaSqFt > 0
+      ? summary.floorAreaSqFt
+      : null;
   return {
     version: 2,
     roomSummary: {
       floorAreaSqFt: hasMeasuredFootprint
         ? Math.round(roomDimensions!.widthFt! * roomDimensions!.lengthFt!)
         : inferredArea,
-      boundaryDescription: typeof summary.boundaryDescription === "string"
-        ? summary.boundaryDescription.slice(0, 400)
-        : "Room boundaries inferred from the source photograph.",
+      boundaryDescription:
+        typeof summary.boundaryDescription === "string"
+          ? summary.boundaryDescription.slice(0, 400)
+          : "Room boundaries inferred from the source photograph.",
       approximateWidthFt: roomDimensions?.widthFt ?? approximateWidthFt,
       approximateDepthFt: roomDimensions?.lengthFt ?? approximateDepthFt,
       dimensionSource: hasCompleteMeasurements ? "provided" : "vision-estimate",
-      dimensionsConfidence: hasCompleteMeasurements ? 1 : summary.dimensionsConfidence,
+      dimensionsConfidence: hasCompleteMeasurements
+        ? 1
+        : summary.dimensionsConfidence,
       walls,
       doors,
       windows,
@@ -712,12 +1092,17 @@ export function validateRoomLayoutPlan(
 function extractJson(raw: string): unknown {
   const match = /\{[\s\S]*\}/.exec(raw);
   if (!match) {
-    throw new RoomLayoutPlanningError(`Planner returned no JSON object: ${raw.slice(0, 300)}`);
+    throw new RoomLayoutPlanningError(
+      `Planner returned no JSON object: ${raw.slice(0, 300)}`,
+    );
   }
   return JSON.parse(match[0]);
 }
 
-async function waitForPlanner(prediction: Record<string, unknown>, token: string): Promise<string> {
+async function waitForPlanner(
+  prediction: Record<string, unknown>,
+  token: string,
+): Promise<string> {
   let current = prediction;
   for (let attempt = 0; attempt < 90; attempt += 1) {
     if (current.status === "succeeded") {
@@ -725,17 +1110,23 @@ async function waitForPlanner(prediction: Record<string, unknown>, token: string
       return Array.isArray(output) ? output.join("") : String(output ?? "");
     }
     if (current.status === "failed" || current.status === "canceled") {
-      throw new RoomLayoutPlanningError(`Room planner prediction ${String(current.status)}`);
+      throw new RoomLayoutPlanningError(
+        `Room planner prediction ${String(current.status)}`,
+      );
     }
     const urls = current.urls as { get?: string } | undefined;
-    if (!urls?.get) throw new RoomLayoutPlanningError("Room planner returned no polling URL");
+    if (!urls?.get)
+      throw new RoomLayoutPlanningError("Room planner returned no polling URL");
     await new Promise((resolve) => setTimeout(resolve, 2_000));
     const response = await fetch(urls.get, {
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(30_000),
     });
-    if (!response.ok) throw new RoomLayoutPlanningError(`Room planner polling failed (${response.status})`);
-    current = await response.json() as Record<string, unknown>;
+    if (!response.ok)
+      throw new RoomLayoutPlanningError(
+        `Room planner polling failed (${response.status})`,
+      );
+    current = (await response.json()) as Record<string, unknown>;
   }
   throw new RoomLayoutPlanningError("Room planner timed out");
 }
@@ -751,7 +1142,9 @@ async function analyzeRoomLayoutOnce(
   const openAiToken = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
   const openAiBaseUrl = process.env.AI_INTEGRATIONS_OPENAI_BASE_URL;
   if (!token && (!openAiToken || !openAiBaseUrl)) {
-    throw new RoomLayoutPlanningError("No room-layout vision provider is configured");
+    throw new RoomLayoutPlanningError(
+      "No room-layout vision provider is configured",
+    );
   }
   const productFacts = products.map((product) => ({
     productId: product.id ?? null,
@@ -762,7 +1155,10 @@ async function analyzeRoomLayoutOnce(
     depthIn: product.depthIn ?? null,
     heightIn: product.heightIn ?? null,
     precisionPlacementAllowed: Boolean(
-      product.id && finite(product.widthIn) && finite(product.depthIn) && finite(product.heightIn),
+      product.id &&
+        finite(product.widthIn) &&
+        finite(product.depthIn) &&
+        finite(product.heightIn),
     ),
   }));
   const prompt =
@@ -784,11 +1180,14 @@ async function analyzeRoomLayoutOnce(
     "Coordinates are normalized top-down room-plane coordinates from 0 to 1; x/y are top-left and width/depth are extents. " +
     "Represent walls and image-plane openings as thin non-zero rectangles. Use empty arrays when a feature type is not visible; " +
     "never omit a required field. Return strict JSON matching this JSON Schema exactly: " +
-    JSON.stringify(ROOM_LAYOUT_JSON_SCHEMA) + ". " +
+    JSON.stringify(ROOM_LAYOUT_JSON_SCHEMA) +
+    ". " +
     `Room type: ${roomType}. Authoritative provided dimensions (do not override): ${JSON.stringify(roomDimensions ?? null)}. ` +
     `Catalog facts: ${JSON.stringify(productFacts)}. Products marked precisionPlacementAllowed:false must not appear in placements.`;
 
-  let lastError: unknown = new RoomLayoutPlanningError("No room planner returned a result");
+  let lastError: unknown = new RoomLayoutPlanningError(
+    "No room planner returned a result",
+  );
   if (token) {
     for (let attempt = 1; attempt <= PLANNER_ATTEMPTS; attempt += 1) {
       const response = await fetch(PLANNER_URL, {
@@ -819,30 +1218,48 @@ async function analyzeRoomLayoutOnce(
         signal: AbortSignal.timeout(60_000),
       });
       if (response.status === 429 && attempt < PLANNER_ATTEMPTS) {
-        log.info({ attempt }, "Room layout planner rate-limited; waiting before serialized retry");
+        log.info(
+          { attempt },
+          "Room layout planner rate-limited; waiting before serialized retry",
+        );
         await new Promise((resolve) => setTimeout(resolve, 12_000));
         continue;
       }
       if (!response.ok) {
-        lastError = new RoomLayoutPlanningError(`Replicate room planner unavailable (${response.status})`);
+        lastError = new RoomLayoutPlanningError(
+          `Replicate room planner unavailable (${response.status})`,
+        );
         break;
       }
       try {
-        const prediction = await response.json() as Record<string, unknown>;
-        const raw = prediction.status === "succeeded"
-          ? (Array.isArray(prediction.output) ? prediction.output.join("") : String(prediction.output ?? ""))
-          : await waitForPlanner(prediction, token);
-        const plan = validateRoomLayoutPlan(extractJson(raw), products, roomDimensions);
-        log.info({
-          provider: "replicate-llama-scout",
-          attempt,
-          placed: plan.placements.length,
-          omitted: plan.omittedProducts.length,
-        }, "Validated professional room layout plan");
+        const prediction = (await response.json()) as Record<string, unknown>;
+        const raw =
+          prediction.status === "succeeded"
+            ? Array.isArray(prediction.output)
+              ? prediction.output.join("")
+              : String(prediction.output ?? "")
+            : await waitForPlanner(prediction, token);
+        const plan = validateRoomLayoutPlan(
+          extractJson(raw),
+          products,
+          roomDimensions,
+        );
+        log.info(
+          {
+            provider: "replicate-llama-scout",
+            attempt,
+            placed: plan.placements.length,
+            omitted: plan.omittedProducts.length,
+          },
+          "Validated professional room layout plan",
+        );
         return plan;
       } catch (error) {
         lastError = error;
-        log.info({ attempt, err: String(error) }, "Replicate room layout plan was unusable");
+        log.info(
+          { attempt, err: String(error) },
+          "Replicate room layout plan was unusable",
+        );
         if (attempt < PLANNER_ATTEMPTS) {
           await new Promise((resolve) => setTimeout(resolve, 12_000));
         }
@@ -851,75 +1268,107 @@ async function analyzeRoomLayoutOnce(
   }
 
   if (openAiToken && openAiBaseUrl) {
-    log.info({ replicateError: String(lastError) }, "Trying backup structured room-layout vision provider");
-    const response = await fetch(`${openAiBaseUrl.replace(/\/$/, "")}/chat/completions`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${openAiToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "gpt-5.4-mini",
-        messages: [
-          { role: "system", content: prompt },
-          {
-            role: "user",
-            content: [
-              {
-                type: "text",
-                text: "Analyze this exact room photograph and return the requested strict JSON room layout plan only.",
-              },
-              { type: "image_url", image_url: { url: sourceUrl, detail: "high" } },
-            ],
-          },
-        ],
-        response_format: {
-          type: "json_schema",
-          json_schema: {
-            name: "room_layout_plan",
-            strict: true,
-            schema: ROOM_LAYOUT_JSON_SCHEMA,
-          },
+    log.info(
+      { replicateError: String(lastError) },
+      "Trying backup structured room-layout vision provider",
+    );
+    const response = await fetch(
+      `${openAiBaseUrl.replace(/\/$/, "")}/chat/completions`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${openAiToken}`,
+          "Content-Type": "application/json",
         },
-        max_completion_tokens: 3000,
-        temperature: 0,
-      }),
-      signal: AbortSignal.timeout(90_000),
-    });
+        body: JSON.stringify({
+          model: "gpt-5.4-mini",
+          messages: [
+            { role: "system", content: prompt },
+            {
+              role: "user",
+              content: [
+                {
+                  type: "text",
+                  text: "Analyze this exact room photograph and return the requested strict JSON room layout plan only.",
+                },
+                {
+                  type: "image_url",
+                  image_url: { url: sourceUrl, detail: "high" },
+                },
+              ],
+            },
+          ],
+          response_format: {
+            type: "json_schema",
+            json_schema: {
+              name: "room_layout_plan",
+              strict: true,
+              schema: ROOM_LAYOUT_JSON_SCHEMA,
+            },
+          },
+          max_completion_tokens: 3000,
+          temperature: 0,
+        }),
+        signal: AbortSignal.timeout(90_000),
+      },
+    );
     if (!response.ok) {
-      throw new RoomLayoutPlanningError(`Backup room planner unavailable (${response.status}); ${String(lastError)}`);
+      throw new RoomLayoutPlanningError(
+        `Backup room planner unavailable (${response.status}); ${String(lastError)}`,
+      );
     }
-    const payload = await response.json() as {
+    const payload = (await response.json()) as {
       choices?: Array<{ message?: { content?: string } }>;
     };
     const raw = payload.choices?.[0]?.message?.content ?? "";
-    const plan = validateRoomLayoutPlan(extractJson(raw), products, roomDimensions);
-    log.info({
-      provider: "replit-openai-gpt-5.4-mini",
-      placed: plan.placements.length,
-      omitted: plan.omittedProducts.length,
-    }, "Validated professional room layout plan");
+    const plan = validateRoomLayoutPlan(
+      extractJson(raw),
+      products,
+      roomDimensions,
+    );
+    log.info(
+      {
+        provider: "replit-openai-gpt-5.4-mini",
+        placed: plan.placements.length,
+        omitted: plan.omittedProducts.length,
+      },
+      "Validated professional room layout plan",
+    );
     return plan;
   }
   throw lastError;
 }
 
 function footprint(item: LayoutProduct): number {
-  return finite(item.widthIn) && finite(item.depthIn) ? item.widthIn * item.depthIn : Number.POSITIVE_INFINITY;
+  return finite(item.widthIn) && finite(item.depthIn)
+    ? item.widthIn * item.depthIn
+    : Number.POSITIVE_INFINITY;
 }
 
-function snapshotInitialProducts(snapshot: FurnishingCandidateSnapshot): CatalogPromptItem[] {
+function snapshotInitialProducts(
+  snapshot: FurnishingCandidateSnapshot,
+): CatalogPromptItem[] {
   if (Array.isArray(snapshot.initialSelections)) {
     return snapshot.initialSelections.flatMap((selection) => {
-      const requirement = snapshot.requirements.find((entry) => entry.requiredCategory === selection.requiredCategory);
-      const item = requirement?.alternatives.find((candidate) => candidate.id === selection.productId);
-      return item ? [{ ...item, requiredCategory: selection.requiredCategory }] : [];
+      const requirement = snapshot.requirements.find(
+        (entry) => entry.requiredCategory === selection.requiredCategory,
+      );
+      const item = requirement?.alternatives.find(
+        (candidate) => candidate.id === selection.productId,
+      );
+      return item
+        ? [{ ...item, requiredCategory: selection.requiredCategory }]
+        : [];
     });
   }
   // Snapshots written before initialSelections used only IDs. Keep them
   // readable with the historical global lookup behavior.
-  const byId = new Map(snapshot.requirements.flatMap((requirement) => requirement.alternatives)
-    .filter((item) => item.id).map((item) => [item.id!, item]));
+  const byId = new Map(
+    snapshot.requirements
+      .flatMap((requirement) => requirement.alternatives)
+      .filter((item) => item.id)
+      .map((item) => [item.id!, item]),
+  );
   return snapshot.initialProductIds.flatMap((id) => {
     const item = byId.get(id);
     return item ? [item] : [];
@@ -940,10 +1389,16 @@ export async function planCatalogSnapshotWithRecovery(
   roomDimensions: PlannerDimensions | undefined,
   log: PipelineLogger,
   onAttempt?: (attempts: CatalogRecoveryAttempt[]) => Promise<void>,
-): Promise<{ layoutPlan?: RoomLayoutPlan; products: CatalogPromptItem[]; attempts: CatalogRecoveryAttempt[] }> {
+): Promise<{
+  layoutPlan?: RoomLayoutPlan;
+  products: CatalogPromptItem[];
+  attempts: CatalogRecoveryAttempt[];
+}> {
   let selected = snapshotInitialProducts(snapshot);
   const hasCompleteMeasurements = Boolean(
-    roomDimensions?.widthFt && roomDimensions.lengthFt && roomDimensions.ceilingHeightFt,
+    roomDimensions?.widthFt &&
+      roomDimensions.lengthFt &&
+      roomDimensions.ceilingHeightFt,
   );
   if (!hasCompleteMeasurements) {
     if (selected.length === 0) {
@@ -954,7 +1409,7 @@ export async function planCatalogSnapshotWithRecovery(
     }
     const estimatedAttempt: CatalogRecoveryAttempt = {
       attemptNumber: 1,
-      productIds: selected.flatMap((item) => item.id ? [item.id] : []),
+      productIds: selected.flatMap((item) => (item.id ? [item.id] : [])),
       products: selected.map((item) => ({
         id: item.id ?? "",
         name: item.name,
@@ -964,13 +1419,18 @@ export async function planCatalogSnapshotWithRecovery(
     };
     const attempts = [estimatedAttempt];
     await onAttempt?.(attempts);
-    log.info({
-      roomType,
-      mode: "estimated",
-      usedProducts: selected.map((item) => ({
-        id: item.id, name: item.name, category: item.requiredCategory ?? item.category,
-      })),
-    }, "Accepted room-type catalog products without measured fit rejection");
+    log.info(
+      {
+        roomType,
+        mode: "estimated",
+        usedProducts: selected.map((item) => ({
+          id: item.id,
+          name: item.name,
+          category: item.requiredCategory ?? item.category,
+        })),
+      },
+      "Accepted room-type catalog products without measured fit rejection",
+    );
     return { products: selected, attempts };
   }
   const attemptedInvalid = new Set<string>();
@@ -983,138 +1443,227 @@ export async function planCatalogSnapshotWithRecovery(
   while (selected.length > 0) {
     const attempt: CatalogRecoveryAttempt = {
       attemptNumber: attempts.length + 1,
-      productIds: selected.flatMap((item) => item.id ? [item.id] : []),
-      products: selected.map((item) => ({ id: item.id ?? "", name: item.name, requiredCategory: item.requiredCategory })),
+      productIds: selected.flatMap((item) => (item.id ? [item.id] : [])),
+      products: selected.map((item) => ({
+        id: item.id ?? "",
+        name: item.name,
+        requiredCategory: item.requiredCategory,
+      })),
       replacements,
     };
     try {
-      const layoutPlan = await analyzeRoomLayoutOnce(sourceUrl, roomType, selected, roomDimensions, log);
-      if (layoutPlan.omittedProducts.length === 0 && layoutPlan.placements.length === selected.length) {
+      const layoutPlan = await analyzeRoomLayoutOnce(
+        sourceUrl,
+        roomType,
+        selected,
+        roomDimensions,
+        log,
+      );
+      if (
+        layoutPlan.omittedProducts.length === 0 &&
+        layoutPlan.placements.length === selected.length
+      ) {
         attempts.push(attempt);
         await onAttempt?.(attempts);
-        log.info({
-          attemptNumber: attempt.attemptNumber,
-          products: attempt.products,
-          replacements: attempt.replacements,
-        }, "Catalog layout attempt validated");
+        log.info(
+          {
+            attemptNumber: attempt.attemptNumber,
+            products: attempt.products,
+            replacements: attempt.replacements,
+          },
+          "Catalog layout attempt validated",
+        );
         return { layoutPlan, products: selected, attempts };
       }
-      const placedIds = new Set(layoutPlan.placements.map((placement) => placement.productId));
-      partialProducts = selected.filter((item) => item.id && placedIds.has(item.id));
+      const placedIds = new Set(
+        layoutPlan.placements.map((placement) => placement.productId),
+      );
+      partialProducts = selected.filter(
+        (item) => item.id && placedIds.has(item.id),
+      );
       partialLayoutPlan = partialProducts.length > 0 ? layoutPlan : undefined;
       const reasons = layoutPlan.omittedProducts;
-      attempt.rejectionReason = reasons.map((item) => `${item.productName}: ${item.reason}`).join("; ").slice(0, 1200)
-        || "The planner did not validate every required product.";
-      lastPlanningError = new RoomLayoutPlanningError(attempt.rejectionReason,
+      attempt.rejectionReason =
+        reasons
+          .map((item) => `${item.productName}: ${item.reason}`)
+          .join("; ")
+          .slice(0, 1200) ||
+        "The planner did not validate every required product.";
+      lastPlanningError = new RoomLayoutPlanningError(
+        attempt.rejectionReason,
         "No compatible furniture combination could be validated against the provided room measurements.",
-        planningFailureFromOmissions(reasons, selected));
+        planningFailureFromOmissions(reasons, selected),
+      );
     } catch (error) {
       if (error instanceof RoomLayoutPlanningError) {
         // Missing authoritative measurements is not a catalog rejection. Do
         // not burn through candidates or mislabel this as catalog exhaustion.
         if (error.userMessage.startsWith("We need measurements")) throw error;
         lastPlanningError = error;
-        attempt.rejectionReason = error.planningError.problemProducts.map((item) => `${item.name}: ${item.reason}`).join("; ")
-          || error.message.slice(0, 1200);
+        attempt.rejectionReason =
+          error.planningError.problemProducts
+            .map((item) => `${item.name}: ${item.reason}`)
+            .join("; ") || error.message.slice(0, 1200);
       } else {
         throw error;
       }
     }
-    const problemIds = new Set(lastPlanningError.planningError.problemProducts.map((item) => item.id));
+    const problemIds = new Set(
+      lastPlanningError.planningError.problemProducts.map((item) => item.id),
+    );
     // Provider/malformed-geometry errors are not catalog evidence. Only a
     // structured, exact failed product can be invalidated or substituted.
     if (problemIds.size === 0) {
       if (partialLayoutPlan && partialProducts.length > 0) {
         attempts.push(attempt);
         await onAttempt?.(attempts);
-        log.info({
-          attemptNumber: attempt.attemptNumber,
-          usedProducts: partialProducts.map((item) => ({
-            id: item.id, name: item.name, category: item.requiredCategory ?? item.category,
-          })),
-          rejectedProducts: partialLayoutPlan.omittedProducts.map((item) => ({
-            id: item.productId, name: item.productName, reason: item.reason,
-          })),
-        }, "Accepted validated partial catalog layout");
-        return { layoutPlan: partialLayoutPlan, products: partialProducts, attempts };
+        log.info(
+          {
+            attemptNumber: attempt.attemptNumber,
+            usedProducts: partialProducts.map((item) => ({
+              id: item.id,
+              name: item.name,
+              category: item.requiredCategory ?? item.category,
+            })),
+            rejectedProducts: partialLayoutPlan.omittedProducts.map((item) => ({
+              id: item.productId,
+              name: item.productName,
+              reason: item.reason,
+            })),
+          },
+          "Accepted validated partial catalog layout",
+        );
+        return {
+          layoutPlan: partialLayoutPlan,
+          products: partialProducts,
+          attempts,
+        };
       }
       attempts.push(attempt);
       await onAttempt?.(attempts);
       throw lastPlanningError;
     }
-    const rejected = selected.filter((item) => item.id && problemIds.has(item.id));
+    const rejected = selected.filter(
+      (item) => item.id && problemIds.has(item.id),
+    );
     const candidateReplacement = [...rejected]
       .sort((a, b) => footprint(b) - footprint(a))
       .map((current) => {
-        const requirement = snapshot.requirements.find((entry) => entry.requiredCategory === current.requiredCategory);
+        const requirement = snapshot.requirements.find(
+          (entry) => entry.requiredCategory === current.requiredCategory,
+        );
         const replacement = requirement?.alternatives
-          .filter((candidate) => candidate.id && !attemptedInvalid.has(candidate.id) &&
-            candidate.id !== current.id && footprint(candidate) < footprint(current))
+          .filter(
+            (candidate) =>
+              candidate.id &&
+              !attemptedInvalid.has(candidate.id) &&
+              candidate.id !== current.id &&
+              footprint(candidate) < footprint(current),
+          )
           .sort((a, b) => footprint(b) - footprint(a))[0];
         return { current, replacement };
       })
-      .find((entry) => Boolean(entry.current.id && entry.current.requiredCategory && entry.replacement));
-    if (!candidateReplacement?.current.id || !candidateReplacement.current.requiredCategory || !candidateReplacement.replacement) {
+      .find((entry) =>
+        Boolean(
+          entry.current.id &&
+            entry.current.requiredCategory &&
+            entry.replacement,
+        ),
+      );
+    if (
+      !candidateReplacement?.current.id ||
+      !candidateReplacement.current.requiredCategory ||
+      !candidateReplacement.replacement
+    ) {
       attempts.push(attempt);
       await onAttempt?.(attempts);
       if (partialLayoutPlan && partialProducts.length > 0) {
-        log.info({
-          attemptNumber: attempt.attemptNumber,
-          usedProducts: partialProducts.map((item) => ({
-            id: item.id, name: item.name, category: item.requiredCategory ?? item.category,
-          })),
-          rejectedProducts: partialLayoutPlan.omittedProducts.map((item) => ({
-            id: item.productId, name: item.productName, reason: item.reason,
-          })),
-        }, "Accepted validated partial catalog layout");
-        return { layoutPlan: partialLayoutPlan, products: partialProducts, attempts };
+        log.info(
+          {
+            attemptNumber: attempt.attemptNumber,
+            usedProducts: partialProducts.map((item) => ({
+              id: item.id,
+              name: item.name,
+              category: item.requiredCategory ?? item.category,
+            })),
+            rejectedProducts: partialLayoutPlan.omittedProducts.map((item) => ({
+              id: item.productId,
+              name: item.productName,
+              reason: item.reason,
+            })),
+          },
+          "Accepted validated partial catalog layout",
+        );
+        return {
+          layoutPlan: partialLayoutPlan,
+          products: partialProducts,
+          attempts,
+        };
       }
-      log.info({
-        attemptNumber: attempt.attemptNumber,
-        products: attempt.products,
-        replacements: attempt.replacements,
-        rejectionReason: attempt.rejectionReason,
-      }, "Catalog layout attempt rejected");
+      log.info(
+        {
+          attemptNumber: attempt.attemptNumber,
+          products: attempt.products,
+          replacements: attempt.replacements,
+          rejectionReason: attempt.rejectionReason,
+        },
+        "Catalog layout attempt rejected",
+      );
       break;
     }
     attempts.push(attempt);
     await onAttempt?.(attempts);
-    log.info({
-      attemptNumber: attempt.attemptNumber,
-      products: attempt.products,
-      replacements: attempt.replacements,
-      rejectionReason: attempt.rejectionReason,
-    }, "Catalog layout attempt rejected");
+    log.info(
+      {
+        attemptNumber: attempt.attemptNumber,
+        products: attempt.products,
+        replacements: attempt.replacements,
+        rejectionReason: attempt.rejectionReason,
+      },
+      "Catalog layout attempt rejected",
+    );
     const current = candidateReplacement.current;
     const replacement = candidateReplacement.replacement;
     const currentId = current.id!;
     const requiredCategory = current.requiredCategory!;
     attemptedInvalid.add(currentId);
-    selected = selected.map((item) => item.id === current.id ? replacement : item);
-    replacements = [{
-      requiredCategory,
-      replacedProductId: currentId,
-      replacementProductId: replacement.id!,
-    }];
-    log.info({
-      attemptNumber: attempts.length + 1,
-      replacedProductId: current.id,
-      replacementProductId: replacement.id,
-      requiredCategory,
-      rejectionReason: attempt.rejectionReason,
-    }, "Replacing invalid catalog candidate with smaller same-category alternative");
+    selected = selected.map((item) =>
+      item.id === current.id ? replacement : item,
+    );
+    replacements = [
+      {
+        requiredCategory,
+        replacedProductId: currentId,
+        replacementProductId: replacement.id!,
+      },
+    ];
+    log.info(
+      {
+        attemptNumber: attempts.length + 1,
+        replacedProductId: current.id,
+        replacementProductId: replacement.id,
+        requiredCategory,
+        rejectionReason: attempt.rejectionReason,
+      },
+      "Replacing invalid catalog candidate with smaller same-category alternative",
+    );
   }
   throw new CatalogExhaustedError(attempts, lastPlanningError?.planningError);
 }
 
 function isNonessentialDecor(product: LayoutProduct): boolean {
-  return /\b(decor|accessory|art|print|painting|mirror|lamp|sconce|rug|plant|pillow|throw)\b/i
-    .test(`${product.requiredCategory ?? ""} ${product.category} ${product.name}`);
+  return /\b(decor|accessory|art|print|painting|mirror|lamp|sconce|rug|plant|pillow|throw)\b/i.test(
+    `${product.requiredCategory ?? ""} ${product.category} ${product.name}`,
+  );
 }
 
 /** Keep core furnishings first; this is deterministic and never invents an item. */
-export function reduceProductsForSafeLayout(products: LayoutProduct[]): LayoutProduct[] {
-  const essentials = products.filter((product) => !isNonessentialDecor(product));
+export function reduceProductsForSafeLayout(
+  products: LayoutProduct[],
+): LayoutProduct[] {
+  const essentials = products.filter(
+    (product) => !isNonessentialDecor(product),
+  );
   return essentials.length > 0 ? essentials : products.slice(0, 1);
 }
 
@@ -1128,20 +1677,34 @@ function reduceSelectedProducts(products: LayoutProduct[]): LayoutProduct[] {
  * A "variant" can only be another real item captured in this immutable job
  * snapshot, with the same stable requirement/category and a smaller footprint.
  */
-export function preferSmallerSnapshotVariants(products: LayoutProduct[], snapshot = products): LayoutProduct[] {
-  return products.map((product) => {
-    if (!finite(product.widthIn) || !finite(product.depthIn)) return product;
-    const replacement = snapshot
-      .filter((candidate) =>
-        candidate.id && candidate.id !== product.id &&
-        (candidate.requiredCategory === product.requiredCategory || candidate.category === product.category) &&
-        finite(candidate.widthIn) && finite(candidate.depthIn) &&
-        candidate.widthIn! <= product.widthIn! && candidate.depthIn! <= product.depthIn! &&
-        (candidate.widthIn! < product.widthIn! || candidate.depthIn! < product.depthIn!),
-      )
-      .sort((a, b) => (a.widthIn! * a.depthIn!) - (b.widthIn! * b.depthIn!))[0];
-    return replacement ?? product;
-  }).filter((product, index, selected) => selected.findIndex((item) => item.id === product.id) === index);
+export function preferSmallerSnapshotVariants(
+  products: LayoutProduct[],
+  snapshot = products,
+): LayoutProduct[] {
+  return products
+    .map((product) => {
+      if (!finite(product.widthIn) || !finite(product.depthIn)) return product;
+      const replacement = snapshot
+        .filter(
+          (candidate) =>
+            candidate.id &&
+            candidate.id !== product.id &&
+            (candidate.requiredCategory === product.requiredCategory ||
+              candidate.category === product.category) &&
+            finite(candidate.widthIn) &&
+            finite(candidate.depthIn) &&
+            candidate.widthIn! <= product.widthIn! &&
+            candidate.depthIn! <= product.depthIn! &&
+            (candidate.widthIn! < product.widthIn! ||
+              candidate.depthIn! < product.depthIn!),
+        )
+        .sort((a, b) => a.widthIn! * a.depthIn! - b.widthIn! * b.depthIn!)[0];
+      return replacement ?? product;
+    })
+    .filter(
+      (product, index, selected) =>
+        selected.findIndex((item) => item.id === product.id) === index,
+    );
 }
 
 /**
@@ -1157,15 +1720,29 @@ export async function analyzeRoomLayout(
 ): Promise<RoomLayoutPlan> {
   const reduced = reduceSelectedProducts(products);
   const smaller = preferSmallerSnapshotVariants(reduced, products);
-  const minimal = reduceProductsForSafeLayout(smaller).filter((product) => !isNonessentialDecor(product));
-  const attempts = [products, reduced, smaller, minimal]
-    .filter((attempt, index, all) => attempt.length > 0 &&
-      all.findIndex((other) => other.map((item) => item.id).join(",") === attempt.map((item) => item.id).join(",")) === index);
+  const minimal = reduceProductsForSafeLayout(smaller).filter(
+    (product) => !isNonessentialDecor(product),
+  );
+  const attempts = [products, reduced, smaller, minimal].filter(
+    (attempt, index, all) =>
+      attempt.length > 0 &&
+      all.findIndex(
+        (other) =>
+          other.map((item) => item.id).join(",") ===
+          attempt.map((item) => item.id).join(","),
+      ) === index,
+  );
   let lastError: unknown;
   let concreteSafetyError: RoomLayoutPlanningError | undefined;
   for (const [index, attempt] of attempts.entries()) {
     try {
-      const plan = await analyzeRoomLayoutOnce(sourceUrl, roomType, attempt, roomDimensions, log);
+      const plan = await analyzeRoomLayoutOnce(
+        sourceUrl,
+        roomType,
+        attempt,
+        roomDimensions,
+        log,
+      );
       if (index > 0) {
         plan.validationNotes.unshift(
           index === 1
@@ -1180,12 +1757,16 @@ export async function analyzeRoomLayout(
       lastError = error;
       if (
         error instanceof RoomLayoutPlanningError &&
-        error.userMessage !== "The room layout could not be planned safely. Please verify the room dimensions or try a clearer room photo." &&
+        error.userMessage !==
+          "The room layout could not be planned safely. Please verify the room dimensions or try a clearer room photo." &&
         !error.userMessage.startsWith("We need measurements")
       ) {
         concreteSafetyError = error;
       }
-      log.info({ attempt: index + 1, productCount: attempt.length }, "Safe layout attempt did not validate; trying ordered recovery");
+      log.info(
+        { attempt: index + 1, productCount: attempt.length },
+        "Safe layout attempt did not validate; trying ordered recovery",
+      );
     }
   }
   // Report the actual deterministic safety
@@ -1193,16 +1774,27 @@ export async function analyzeRoomLayout(
   // provider-format failure.
   if (concreteSafetyError) throw concreteSafetyError;
   if (lastError instanceof RoomLayoutPlanningError) throw lastError;
-  throw new RoomLayoutPlanningError("All deterministic room-layout recovery attempts failed");
+  throw new RoomLayoutPlanningError(
+    "All deterministic room-layout recovery attempts failed",
+  );
 }
 
-export function placementInstruction(plan: RoomLayoutPlan, productId: string): string {
-  const placement = plan.placements.find((candidate) => candidate.productId === productId);
-  if (!placement) throw new RoomLayoutPlanningError(`No validated placement for product ${productId}`);
+export function placementInstruction(
+  plan: RoomLayoutPlan,
+  productId: string,
+): string {
+  const placement = plan.placements.find(
+    (candidate) => candidate.productId === productId,
+  );
+  if (!placement)
+    throw new RoomLayoutPlanningError(
+      `No validated placement for product ${productId}`,
+    );
   const wall = placement.wallId ? ` anchored to ${placement.wallId}` : "";
-  const clearanceStatus = plan.roomSummary.dimensionSource === "provided"
-    ? "Server clearance checks passed: boundary, overlap, obstruction, front, side, and main walkway."
-    : "This is a conservative image-estimated placement, not a verified measured fit; preserve generous clearance and do not claim fit verification.";
+  const clearanceStatus =
+    plan.roomSummary.dimensionSource === "provided"
+      ? "Server clearance checks passed: boundary, overlap, obstruction, front, side, and main walkway."
+      : "This is a conservative image-estimated placement, not a verified measured fit; preserve generous clearance and do not claim fit verification.";
   return (
     `MANDATORY PLACEMENT: put this product in zone ${placement.zoneId} ("${placement.intendedZone}") on the ${placement.surface}${wall}, ` +
     `at normalized top-down position x=${placement.x.toFixed(3)}, y=${placement.y.toFixed(3)}, occupying ` +
@@ -1215,7 +1807,9 @@ export function placementInstruction(plan: RoomLayoutPlan, productId: string): s
 
 export function describeRoomLayout(plan: RoomLayoutPlan): string {
   const placed = plan.placements.map((item) => item.productName).join(", ");
-  const omitted = plan.omittedProducts.map((item) => item.productName).join(", ");
+  const omitted = plan.omittedProducts
+    .map((item) => item.productName)
+    .join(", ");
   return (
     `MANDATORY ROOM LAYOUT PLAN: ${plan.roomSummary.boundaryDescription} ` +
     `Approximate plane: ${plan.roomSummary.approximateWidthFt ?? "unknown"}ft wide × ` +
