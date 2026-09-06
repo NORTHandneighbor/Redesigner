@@ -54,7 +54,6 @@ function item(
     depthIn: 24,
     notes: "",
     styles: ["modern"],
-    designDirections: ["warm-collected"],
     ...overrides,
   };
 }
@@ -219,7 +218,6 @@ describe("catalog casting", () => {
     const exact = item("z-exact", "Walnut table");
     const mismatch = item("a-mismatch", "Walnut table", {
       styles: ["coastal"],
-      designDirections: ["light-timeless"],
     });
     expect(rankCatalogCandidatesForRole(tableRole, [mismatch, exact], [], program)[0].id)
       .toBe("a-mismatch");

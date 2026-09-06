@@ -12,11 +12,11 @@ import {
   parseRoomDimensions,
   parseMoodId,
   EARTHY_MODERN_STYLE_ID,
+  DEFAULT_MOOD_ID,
   LEGACY_STYLE_IDS,
   normalizeNewStyleId,
   loadRoomRulesGuidance,
   ROOM_LABELS,
-  defaultDesignDirection,
   buildFurnishingCandidateSnapshot,
   type CatalogPromptItem,
 } from "../lib/interiorRestyle.js";
@@ -241,7 +241,7 @@ router.post(
       roomAnalysis,
       roomType,
        normalizedStyleId,
-      parsedMood.moodId ?? defaultDesignDirection(),
+      parsedMood.moodId ?? DEFAULT_MOOD_ID,
       parsedDims.dims,
       req.log,
     );

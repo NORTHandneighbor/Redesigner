@@ -77,8 +77,8 @@ export async function matchCatalogItems(
     (hasImage(row) ? 4 : 0) +
     dimensionCount(row);
 
-  // designDirections remains catalog metadata for legacy records, but it is
-  // deliberately absent from matching and ranking.
+  // Legacy designDirections metadata is deliberately absent from matching,
+  // ranking, and the generation-facing candidate shape.
   const matched = rows
     .filter(fitsRoom)
     .sort((left, right) => {
@@ -155,7 +155,6 @@ export async function matchCatalogItems(
         heightIn: r.heightIn,
         notes: r.notes,
         styles: parseStringArray(r.styles),
-        designDirections: parseStringArray(r.designDirections),
         visualAttributes: parseProductVisualAttributes(r.visualAttributes),
         imageUrls,
       };

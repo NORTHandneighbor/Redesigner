@@ -93,8 +93,8 @@ incomplete rows; accepted values are reused rather than silently recomputed.
 4. Uses all remaining room-compatible products as the fallback tier.
 5. Uses category presence, image availability, and dimension completeness as
    deterministic ranking signals within each tier.
-6. Retains `designDirections` only as returned legacy metadata; it is not a
-   required or preferred matching criterion.
+6. Does not copy legacy `designDirections` metadata into generation
+   candidates; it is not a required or preferred matching criterion.
 7. Signs catalog image references, with controlled external-image fallback.
 
 The route maps catalog failures to a `503` and an empty/ineligible catalog to a

@@ -370,7 +370,7 @@ function programPrompt(
     "Honor anti-sameness: do not default every room to olive, greige, brass, vintage rugs, linen curtains, or muted " +
     "landscapes. Choose art only when this room needs it and rotate among botanicals, abstracts, architectural drawings, " +
     "photography, antique sketches, textile art, landscapes, sculpture, and intentional negative space. " +
-    `Brand direction: ${rules.designDirection} Visual standard: ${rules.visualQuality} Avoid: ${rules.avoidList} ` +
+    `House style: ${rules.houseStyle} Visual standard: ${rules.visualQuality} Avoid: ${rules.avoidList} ` +
     `Earthy Modern: ${rules.designThesis} Allowed materialStory values must be drawn only from this exact ` +
       `Palette and materials list: ${JSON.stringify(rules.paletteMaterials)}. Forms: ${rules.forms.join(", ")}. Avoid: ${rules.styleAvoid.join(", ")}. ` +
     `Mood ${MOODS[moodId]?.label ?? moodId}: ${MOODS[moodId]?.direction ?? rules.moodFragment} ` +

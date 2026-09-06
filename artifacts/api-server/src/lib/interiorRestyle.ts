@@ -602,7 +602,7 @@ function findRoomRulesFile(): string | null {
 export interface RoomRulesGuidance {
   architectureClause: string;
   functionMustKeep: string;
-  designDirection: string;
+  houseStyle: string;
   visualQuality: string;
   defaultMoodId: string;
   moodFragment: string;
@@ -667,7 +667,7 @@ export function loadRoomRulesGuidance(): RoomRulesGuidance {
       "the same room after a designer made only that change — not a different room.",
     functionMustKeep:
       "Preserve room function, required circulation, and must-keep movable items. Do not remove an item required for the room's stated use unless an authorized replacement serves the exact same role.",
-    designDirection:
+    houseStyle:
       "North + Neighbor is warm American traditional with organic texture, restrained modern simplicity, " +
       "and intentional mood. Create a timeless, warm, collected, cozy, elevated, approachable, layered, " +
       "livable, photorealistic, and physically buildable room using fewer, better choices instead of clutter.",
@@ -720,7 +720,7 @@ export function loadRoomRulesGuidance(): RoomRulesGuidance {
     // does not name a legacy style. Read it fresh rather than substituting a
     // hidden style in code.
     const sharedSection = /##\s+(?:\d+\.\s+)?Shared North \+ Neighbor design DNA\s*\n([\s\S]*?)(?=\n##\s|\s*$)/i.exec(md)?.[1];
-    const designDirection = sharedSection
+    const houseStyle = sharedSection
       ? sharedSection
           .replace(/###\s+Reference visual standard[\s\S]*?(?=\n###|\n##|\s*$)/i, "")
           .replace(/###\s+Important anti-sameness rule[\s\S]*$/i, "")
@@ -732,8 +732,8 @@ export function loadRoomRulesGuidance(): RoomRulesGuidance {
       sharedSection ?? "",
     )?.[1]?.replace(/\s+/g, " ").trim() || null;
 
-    // Read the default mood from the rules table. Catalog matching uses the
-    // same slug, so changing the rules file changes the rules-led direction.
+    // Read the default atmosphere from the rules table. Mood controls only
+    // light, exposure, warmth, and contrast; it is not catalog taxonomy.
     const defaultMoodRow = /\|\s*\d+\s*\|\s*([^|\n]+)\|\s*([^|\n]*\bDefault\b[^|\n]*)\|/i.exec(md);
     const defaultMoodId = defaultMoodRow
       ? defaultMoodRow[1].trim().toLowerCase().replace(/\s*\+\s*/g, "-").replace(/\s+/g, "-")
@@ -765,7 +765,7 @@ export function loadRoomRulesGuidance(): RoomRulesGuidance {
     return {
       architectureClause: architectureClause ?? fallback.architectureClause,
       functionMustKeep: functionMustKeep ?? fallback.functionMustKeep,
-      designDirection: designDirection ?? fallback.designDirection,
+      houseStyle: houseStyle ?? fallback.houseStyle,
       visualQuality: visualQuality ?? fallback.visualQuality,
       defaultMoodId: MOODS[defaultMoodId] ? defaultMoodId : fallback.defaultMoodId,
       moodFragment: moodFragment ?? fallback.moodFragment,
@@ -783,11 +783,6 @@ export function loadRoomRulesGuidance(): RoomRulesGuidance {
   }
 }
 
-/** Mood/design direction and style are independent catalog axes. */
-export function defaultDesignDirection(): string {
-  return loadRoomRulesGuidance().defaultMoodId;
-}
-
 /** A real catalog product to render into the room at true scale. */
 export interface CatalogPromptItem {
   /** Catalog item UUID — used to record which products furnished a generated image. */
@@ -802,7 +797,6 @@ export interface CatalogPromptItem {
   /** Signed URLs of product photos (primary + extra angles) fed to the model as visual reference. */
   imageUrls?: string[];
   styles?: string[];
-  designDirections?: string[];
   visualAttributes?: ProductVisualAttributes;
   /** True when the plan could not find a shoppable catalog item for this need. */
   isPlaceholder?: boolean;

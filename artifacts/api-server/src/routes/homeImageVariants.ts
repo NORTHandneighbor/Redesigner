@@ -15,11 +15,11 @@ import {
   ROOM_LABELS,
   STYLE_ADDITIONS,
   EARTHY_MODERN_STYLE_ID,
+  DEFAULT_MOOD_ID,
   LEGACY_STYLE_IDS,
   normalizeNewStyleId,
   type RoomDimensions,
   type CatalogPromptItem,
-  defaultDesignDirection,
   ProviderError,
 } from "../lib/interiorRestyle.js";
 import { shopTokenFor } from "../lib/shopToken.js";
@@ -271,7 +271,7 @@ router.post(
         roomAnalysis,
         resolvedRoomType,
         resolvedStyleForProgram,
-        parsedMood.moodId ?? defaultDesignDirection(),
+        parsedMood.moodId ?? DEFAULT_MOOD_ID,
         parsedDims.dims,
         req.log,
       );

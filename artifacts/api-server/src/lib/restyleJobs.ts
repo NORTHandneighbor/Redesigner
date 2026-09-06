@@ -13,7 +13,7 @@ import {
   buildFurnishingCandidateSnapshot,
   planRoomFurnishings,
   selectShoppableCatalogItems,
-  defaultDesignDirection,
+  DEFAULT_MOOD_ID,
   type CatalogPromptItem,
   type PipelineLogger,
   type StructuralGradeResult,
@@ -225,7 +225,7 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
         roomAnalysis,
         job.roomType,
         job.styleId ?? undefined,
-        defaultDesignDirection(),
+        DEFAULT_MOOD_ID,
         roomDimensions,
         log,
       );
@@ -270,7 +270,7 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
       job.roomType,
       roomDimensions,
       products,
-      roomProgram?.moodId ?? defaultDesignDirection(),
+      roomProgram?.moodId ?? DEFAULT_MOOD_ID,
       roomAnalysis,
       roomProgram,
     );
