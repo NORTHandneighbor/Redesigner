@@ -27,6 +27,8 @@ export const restyleJobsTable = pgTable("restyle_jobs", {
   styleId: text("style_id"),
   roomType: text("room_type").notNull(),
   roomDimensions: jsonb("room_dimensions"),
+  /** Immutable request-time design program derived before catalog matching. */
+  roomProgram: jsonb("room_program"),
   layoutPlan: jsonb("layout_plan"),
   outputStorageKey: text("output_storage_key"),
   outputThumbnailStorageKey: text("output_thumbnail_storage_key"),

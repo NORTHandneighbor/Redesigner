@@ -14,6 +14,7 @@ import {
   type RoomLayoutPlan,
 } from "./roomLayoutPlan.js";
 import { describeRoomAnalysis, type RoomAnalysis } from "./roomAnalysis.js";
+import { describeRoomProgram, type RoomProgram } from "./roomProgram.js";
 
 /**
  * Shared interior-restyle pipeline used by both the web app (imageGen routes)
@@ -734,11 +735,15 @@ export interface FurnishingRequirement {
   label: string;
   matchTerms: string[];
   /** Essential roles retained while the room size is still unknown. */
-  priority?: 1 | 2;
+  priority?: 1 | 2 | 3;
   /** At least one qualifier must also match for semantically specific requirements. */
   qualifierTerms?: string[];
   /** Optional requirements are omitted only when known dimensions leave too little floor area. */
   optional?: boolean;
+  rationale?: string;
+  materialBrief?: string;
+  placementIntent?: string;
+  targetFootprintIn?: { maxWidth: number; maxDepth: number };
 }
 
 export interface RoomFurnishingPlan {
@@ -894,8 +899,21 @@ export function planRoomFurnishings(
   roomType: string,
   candidates: CatalogPromptItem[],
   dimensions?: RoomDimensions,
+  roomProgram?: RoomProgram | null,
 ): RoomFurnishingPlan {
-  const requirements = (FURNISHING_PLANS[roomType] ?? DEFAULT_FURNISHING_PLAN)
+  const programRequirements: FurnishingRequirement[] | null = roomProgram
+    ? roomProgram.roles.map((role) => ({
+        id: role.id,
+        label: role.label,
+        matchTerms: role.matchTerms,
+        priority: role.priority,
+        rationale: role.rationale,
+        materialBrief: role.materialBrief,
+        placementIntent: role.placementIntent,
+        ...(role.targetFootprintIn ? { targetFootprintIn: role.targetFootprintIn } : {}),
+      }))
+    : null;
+  const requirements = (programRequirements ?? FURNISHING_PLANS[roomType] ?? DEFAULT_FURNISHING_PLAN)
     .filter((requirement) => shouldIncludeRequirement(requirement, dimensions));
   const usedIds = new Set<string>();
   const items: CatalogPromptItem[] = [];
@@ -927,7 +945,9 @@ export function planRoomFurnishings(
   }
 
   const room = ROOM_LABELS[roomType] ?? roomType.replace(/-/g, " ");
-  const openFloorGuidance = roomType === "play-room"
+  const openFloorGuidance = roomProgram
+    ? roomProgram.compositionNotes
+    : roomType === "play-room"
     ? "Keep a generous, unobstructed central floor area for active play; place storage against walls and preserve clear paths to doors and windows."
     : `Keep clear circulation for the ${room}'s primary use; do not overcrowd the room or block doors, windows, or built-ins.`;
   return { roomType, requirements, items, missingCategories, openFloorGuidance };
@@ -942,14 +962,16 @@ export function buildFurnishingCandidateSnapshot(
   roomType: string,
   candidates: CatalogPromptItem[],
   dimensions?: RoomDimensions,
+  roomProgram?: RoomProgram | null,
 ): FurnishingCandidateSnapshot {
-  const plan = planRoomFurnishings(roomType, candidates, dimensions);
+  const plan = planRoomFurnishings(roomType, candidates, dimensions, roomProgram);
   const requirements = plan.requirements.map((requirement) => ({
     requiredCategory: requirement.id,
     label: requirement.label,
     alternatives: rankRequirementCandidates(
       candidates.filter((candidate) => !candidate.isPlaceholder && requirementMatches(candidate, requirement)),
       dimensions,
+      requirement.targetFootprintIn,
     ).map((candidate) => ({ ...candidate, requiredCategory: requirement.id, shoppable: true })),
   }));
   const usedIds = new Set<string>();
@@ -998,7 +1020,11 @@ function snapshotFrontClearance(item: CatalogPromptItem): number {
  * the layout planner's authority. This rank prevents an obviously oversized or
  * unmeasured product from becoming the first request-time choice.
  */
-function rankRequirementCandidates(candidates: CatalogPromptItem[], dimensions?: RoomDimensions): CatalogPromptItem[] {
+function rankRequirementCandidates(
+  candidates: CatalogPromptItem[],
+  dimensions?: RoomDimensions,
+  targetFootprintIn?: { maxWidth: number; maxDepth: number },
+): CatalogPromptItem[] {
   const roomWidth = dimensions?.widthFt ? dimensions.widthFt * 12 : null;
   const roomDepth = dimensions?.lengthFt ? dimensions.lengthFt * 12 : null;
   const ceiling = dimensions?.ceilingHeightFt ? dimensions.ceilingHeightFt * 12 : null;
@@ -1014,7 +1040,9 @@ function rankRequirementCandidates(candidates: CatalogPromptItem[], dimensions?:
         (requiredWidth <= roomWidth && requiredDepth <= roomDepth) ||
         (requiredWidth <= roomDepth && requiredDepth <= roomWidth);
       const heightFits = !ceiling || item.heightIn <= ceiling;
-      const fit = floorFits && heightFits ? 0 : 1;
+      const roleFits = !targetFootprintIn ||
+        (item.widthIn <= targetFootprintIn.maxWidth && item.depthIn <= targetFootprintIn.maxDepth);
+      const fit = floorFits && heightFits && roleFits ? 0 : 1;
       const roomArea = roomWidth && roomDepth ? roomWidth * roomDepth : null;
       const occupiedFraction = roomArea ? (requiredWidth * requiredDepth) / roomArea : 0.18;
       // Around 18% of a room per primary furnishing is a useful scale prior;
@@ -1081,6 +1109,7 @@ export function buildDesignBrief(
   styleId?: string,
   moodId?: string,
   roomAnalysis?: RoomAnalysis | null,
+  roomProgram?: RoomProgram | null,
 ): string {
   const rules = loadRoomRulesGuidance();
   const style = styleId ? STYLE_ADDITIONS[styleId] : undefined;
@@ -1095,6 +1124,7 @@ export function buildDesignBrief(
     `DESIGN BRIEF — ${styleDirection} ` +
     `Mood and lighting: ${moodDirection} ` +
     (roomAnalysis ? `${describeRoomAnalysis(roomAnalysis)} ` : "") +
+    (roomProgram ? `${describeRoomProgram(roomProgram)} ` : "") +
     `North + Neighbor visual standard: ${rules.visualQuality} ` +
     `${rules.avoidList} — END DESIGN BRIEF.`
   );
@@ -1119,6 +1149,7 @@ export function buildRestylePrompt(
   catalogItems: CatalogPromptItem[] = [],
   moodId?: string,
   roomAnalysis?: RoomAnalysis | null,
+  roomProgram?: RoomProgram | null,
 ): string {
   const room = ROOM_LABELS[roomType] ?? roomType.replace(/-/g, " ");
   const style = styleId ? STYLE_ADDITIONS[styleId] : undefined;
@@ -1126,12 +1157,15 @@ export function buildRestylePrompt(
   const name = style?.name ?? "North + Neighbor";
   const furnishings = style?.furnishings ?? "room-appropriate furniture, rugs, lighting, art, and decor";
   const catalogText = describeCatalogItems(catalogItems);
-  const plan = planRoomFurnishings(roomType, [], dimensions);
-  const designBrief = buildDesignBrief(styleId, moodId, roomAnalysis);
+  const plan = planRoomFurnishings(roomType, [], dimensions, roomProgram);
+  const designBrief = buildDesignBrief(styleId, moodId, roomAnalysis, roomProgram);
   const furnishingText = catalogText
     ? catalogText +
       `Complete the ${room} according to this required furnishing plan: ` +
-      `${plan.requirements.map((requirement) => requirement.label).join("; ")}. ` +
+      `${plan.requirements.map((requirement) =>
+        `${requirement.label}${requirement.materialBrief ? ` — ${requirement.materialBrief}` : ""}` +
+        `${requirement.placementIntent ? `; placement: ${requirement.placementIntent}` : ""}`,
+      ).join("; ")}. ` +
       `${plan.openFloorGuidance} Do not stop after adding only two or three pieces when required functions are still missing. ` +
       `Do not add any unlisted objects except the explicitly identified non-shoppable placeholders. ` +
       `Remove existing furniture and decor that the planned pieces replace. `

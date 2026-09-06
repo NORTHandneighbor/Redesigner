@@ -28,6 +28,7 @@ import { startRestyleJob } from "../lib/restyleJobs.js";
 import { applyRedesignWatermark } from "../lib/redesignWatermark.js";
 import { ImageQualityError, validateGeneratedImage } from "../lib/imageQuality.js";
 import { analyzeSourceRoom } from "../lib/roomAnalysis.js";
+import { generateRoomProgram, type RoomProgram } from "../lib/roomProgram.js";
 
 // ---------------------------------------------------------------------------
 // Router
@@ -210,6 +211,14 @@ router.post(
     } catch (err) {
       req.log.info({ err, storageKey, roomType }, "Could not prepare source room analysis; continuing");
     }
+    const roomProgram = await generateRoomProgram(
+      roomAnalysis,
+      roomType,
+      styleId,
+      parsedMood.moodId ?? defaultDesignDirection(),
+      parsedDims.dims,
+      req.log,
+    );
 
     // Redesigns furnish exclusively from the product catalog — fail closed
     // rather than let the model invent furniture.
@@ -234,8 +243,9 @@ router.post(
       return;
     }
     const candidateSnapshot = {
-      ...buildFurnishingCandidateSnapshot(roomType, matchedItems, parsedDims.dims),
+      ...buildFurnishingCandidateSnapshot(roomType, matchedItems, parsedDims.dims, roomProgram),
       roomAnalysis,
+      roomProgram,
     };
     const roleCompatibleIds = new Set(candidateSnapshot.requirements.flatMap((requirement) =>
       requirement.alternatives.flatMap((item) => item.id ? [item.id] : []),
@@ -294,6 +304,7 @@ router.post(
           prompt,
           products: matchedItems,
           candidateSnapshot,
+          roomProgram,
           ...(styleId ? { styleId } : {}),
           roomType,
           ...(parsedDims.dims ? { roomDimensions: parsedDims.dims } : {}),
@@ -575,13 +586,19 @@ router.post("/image-gen/saved-designs/:id/regenerate", async (req: Request, res:
           sourceJob.roomType,
           roomDimensions,
           sourceProducts,
-          undefined,
+          sourceJob.roomProgram && typeof sourceJob.roomProgram === "object"
+            ? (sourceJob.roomProgram as RoomProgram).moodId
+            : undefined,
           sourceJob.candidateSnapshot && typeof sourceJob.candidateSnapshot === "object"
             ? (sourceJob.candidateSnapshot as { roomAnalysis?: Parameters<typeof buildRestylePrompt>[5] }).roomAnalysis
+            : undefined,
+          sourceJob.roomProgram && typeof sourceJob.roomProgram === "object"
+            ? sourceJob.roomProgram as RoomProgram
             : undefined,
         ),
         products: sourceJob.products,
           candidateSnapshot: sourceJob.candidateSnapshot,
+          roomProgram: sourceJob.roomProgram,
           attemptLog: [],
         styleId: sourceJob.styleId,
         roomType: sourceJob.roomType,

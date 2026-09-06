@@ -148,6 +148,13 @@
       "when": 1788493200000,
       "tag": "0020_catalog_design_directions_rename",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1788714000000,
+      "tag": "0021_room_program",
+      "breakpoints": true
     }
   ]
 }

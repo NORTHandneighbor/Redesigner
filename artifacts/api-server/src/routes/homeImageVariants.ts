@@ -27,6 +27,7 @@ import { requireAdmin } from "../lib/adminAccess.js";
 import { REVIEW_STATUSES, type ReviewStatus } from "@workspace/db";
 import { analyzeRoomLayout, planCatalogSnapshotWithRecovery, RoomLayoutPlanningError } from "../lib/roomLayoutPlan.js";
 import { analyzeSourceRoom, type RoomAnalysis } from "../lib/roomAnalysis.js";
+import { generateRoomProgram, type RoomProgram } from "../lib/roomProgram.js";
 
 /**
  * Attach a shop-the-look token to a variant record when its storage key is a
@@ -80,6 +81,7 @@ async function buildMobileRestylePrompt(
   dimensions?: RoomDimensions,
   moodId?: string,
   roomAnalysis?: RoomAnalysis | null,
+  roomProgram?: RoomProgram | null,
   log?: Request["log"],
 ): Promise<{ prompt: string; resolvedStyleId?: string; matchedItems: CatalogPromptItem[]; candidateSnapshot: ReturnType<typeof buildFurnishingCandidateSnapshot> }> {
   const resolvedStyleId = resolveStyleId(styleLabel, styleId);
@@ -92,7 +94,7 @@ async function buildMobileRestylePrompt(
     throw new EmptyCatalogError(resolvedRoomType);
   }
   const candidateSnapshot = {
-    ...buildFurnishingCandidateSnapshot(resolvedRoomType, catalogCandidates, dimensions),
+    ...buildFurnishingCandidateSnapshot(resolvedRoomType, catalogCandidates, dimensions, roomProgram),
     roomAnalysis,
   };
   const roleCompatibleIds = new Set(candidateSnapshot.requirements.flatMap((requirement) =>
@@ -128,6 +130,7 @@ async function buildMobileRestylePrompt(
       matchedItems,
       moodId,
       roomAnalysis,
+      roomProgram,
     ),
     resolvedStyleId,
     matchedItems,
@@ -256,6 +259,15 @@ router.post(
         resolvedRoomType,
         req.log,
       );
+      const resolvedStyleForProgram = resolveStyleId(styleLabel, styleId);
+      const roomProgram = await generateRoomProgram(
+        roomAnalysis,
+        resolvedRoomType,
+        resolvedStyleForProgram,
+        parsedMood.moodId ?? defaultDesignDirection(),
+        parsedDims.dims,
+        req.log,
+      );
 
       let prompt;
       let resolvedStyleId: string | undefined;
@@ -270,6 +282,7 @@ router.post(
           parsedDims.dims,
           parsedMood.moodId,
           roomAnalysis,
+          roomProgram,
           req.log,
         ));
       } catch (err) {
@@ -294,7 +307,9 @@ router.post(
         : analyzeRoomLayout(sourceUrl, roomType ?? "room", matchedItems, parsedDims.dims, req.log)
           .then((layoutPlan) => ({ layoutPlan, products: matchedItems })));
       const layoutPlan = recovered.layoutPlan;
-      matchedItems = planRoomFurnishings(roomType ?? "room", recovered.products, parsedDims.dims).items;
+      matchedItems = planRoomFurnishings(
+        roomType ?? "room", recovered.products, parsedDims.dims, roomProgram,
+      ).items;
       // Rebuild after deterministic planning so the image model sees only the
       // successfully validated immutable catalog subset.
       prompt = buildRestylePrompt(
@@ -304,6 +319,7 @@ router.post(
         matchedItems,
         parsedMood.moodId,
         roomAnalysis,
+        roomProgram,
       );
 
       req.log.info(

@@ -28,6 +28,7 @@ import {
   validateRoomLayoutPlan,
   type RoomLayoutPlan,
 } from "./roomLayoutPlan.js";
+import type { RoomProgram } from "./roomProgram.js";
 
 const objectStorageService = new ObjectStorageService();
 const activeJobIds = new Set<string>();
@@ -103,6 +104,9 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
     const roomAnalysis = "roomAnalysis" in candidateSnapshot
       ? candidateSnapshot.roomAnalysis
       : undefined;
+    const roomProgram = job.roomProgram && typeof job.roomProgram === "object" && !Array.isArray(job.roomProgram)
+      ? job.roomProgram as RoomProgram
+      : undefined;
     const hasCompleteMeasurements = Boolean(
       roomDimensions?.widthFt && roomDimensions.lengthFt && roomDimensions.ceilingHeightFt,
     );
@@ -119,14 +123,15 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
           },
         );
     const layoutPlan = recovered.layoutPlan;
-    products = planRoomFurnishings(job.roomType, recovered.products, roomDimensions).items;
+    products = planRoomFurnishings(job.roomType, recovered.products, roomDimensions, roomProgram).items;
     const prompt = buildRestylePrompt(
       job.styleId ?? undefined,
       job.roomType,
       roomDimensions,
       products,
-      undefined,
+      roomProgram?.moodId,
       roomAnalysis,
+      roomProgram,
     );
     await db
       .update(restyleJobsTable)
