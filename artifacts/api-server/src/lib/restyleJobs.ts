@@ -10,6 +10,7 @@ import {
 import {
   callInteriorDesign,
   buildRestylePrompt,
+  buildImageRoleManifest,
   buildFurnishingCandidateSnapshot,
   planRoomFurnishings,
   selectShoppableCatalogItems,
@@ -265,6 +266,14 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
     const layoutPlan = recovered.layoutPlan;
     const layoutOutcome = recovered.layoutOutcome;
     products = planRoomFurnishings(job.roomType, recovered.products, roomDimensions, roomProgram ?? undefined).items;
+    const placedProductIds = layoutPlan
+      ? new Set(layoutPlan.placements.map((placement) => placement.productId))
+      : null;
+    const finalRenderProducts = placedProductIds
+      ? products.filter((product) =>
+          product.isPlaceholder || (Boolean(product.id) && placedProductIds.has(product.id!)))
+      : products;
+    const imageRoleManifest = buildImageRoleManifest(finalRenderProducts);
     const prompt = buildRestylePrompt(
       job.styleId ?? undefined,
       job.roomType,
@@ -274,6 +283,7 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
       roomAnalysis,
       roomProgram,
       layoutPlan,
+      imageRoleManifest,
     );
     await db
       .update(restyleJobsTable)
@@ -301,6 +311,14 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
       usedProducts: selectShoppableCatalogItems(products).map((item) => ({
         id: item.id, name: item.name, category: item.requiredCategory ?? item.category,
       })),
+      imageRoleManifest: imageRoleManifest.map((entry) => ({
+        imageNumber: entry.imageNumber,
+        productId: entry.productId,
+        productName: entry.productName,
+        requiredRole: entry.requiredRole,
+        referenceKind: entry.referenceKind,
+        catalogImageIndex: entry.catalogImageIndex,
+      })),
       fillerCategories: products.filter((item) => item.isPlaceholder).map((item) => item.requiredCategory),
       roomAnalysis,
       roomProgram,
@@ -310,6 +328,7 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
     const { buffer: generatedBuffer, graded, structuralGrade } = await callInteriorDesign(sourceUrl, prompt, log, {
       products,
       candidateCount: 2,
+      imageRoleManifest,
       styleId: job.styleId ?? undefined,
       roomType: job.roomType,
       roomProgram,
@@ -317,9 +336,9 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
       ...(layoutPlan ? { layoutPlan: layoutPlan as RoomLayoutPlan } : {}),
       onProgress: (progress) => setProgress(jobId, progress),
     });
-    const buffer = await applyRedesignWatermark(generatedBuffer);
-    const quality = await validateGeneratedImage(buffer);
+    const quality = await validateGeneratedImage(generatedBuffer);
     log.info({ jobId, quality }, "Generated redesign passed deterministic image-quality checks");
+    const buffer = await applyRedesignWatermark(generatedBuffer);
 
     await setProgress(jobId, "Saving your redesign");
     // Reserve the output key before upload. If the process stops after the
@@ -374,6 +393,7 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
           (structuralGrade?.catalog_product_fidelity_details ?? [])
             .map((finding) => [finding.product_id, finding]),
         ),
+        imageRoleManifest,
       );
     } catch (err) {
       log.info({ err, outputStorageKey }, "Could not record generated-image products");

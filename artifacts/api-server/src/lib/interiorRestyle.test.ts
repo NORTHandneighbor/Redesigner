@@ -36,11 +36,53 @@ import {
   ProviderError,
   selectPrimaryReferenceProducts,
   selectProductReferenceImages,
+  buildImageRoleManifest,
   selectNarrowProductRepairTarget,
   type CatalogPromptItem,
   type StructuralGradeResult,
   type PipelineLogger,
 } from "./interiorRestyle.js";
+
+describe("image-role manifest", () => {
+  it("freezes labeled image roles and reference order for cohesive rendering", () => {
+    const chair: CatalogPromptItem = {
+      id: "chair-1",
+      name: "Oak Chair",
+      category: "chair",
+      requiredCategory: "seating",
+      shoppable: true,
+      imageUrls: ["https://example.com/chair.jpg"],
+    };
+    const table: CatalogPromptItem = {
+      id: "table-1",
+      name: "Oak Table",
+      category: "table",
+      requiredCategory: "surface",
+      shoppable: true,
+      imageUrls: ["https://example.com/table.jpg"],
+    };
+    expect(buildImageRoleManifest([chair, table])).toEqual([
+      {
+        imageNumber: 2,
+        productId: "chair-1",
+        productName: "Oak Chair",
+        requiredRole: "seating",
+        referenceUrl: "https://example.com/chair.jpg",
+        referenceKind: "hero",
+        catalogImageIndex: 0,
+      },
+      {
+        imageNumber: 3,
+        productId: "table-1",
+        productName: "Oak Table",
+        requiredRole: "surface",
+        referenceUrl: "https://example.com/table.jpg",
+        referenceKind: "hero",
+        catalogImageIndex: 0,
+      },
+    ]);
+  });
+});
 import type { RoomAnalysis } from "./roomAnalysis.js";
 import type { RoomProgram } from "./roomProgram.js";
 import type { RoomLayoutPlan } from "./roomLayoutPlan.js";

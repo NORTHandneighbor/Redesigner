@@ -17,4 +17,7 @@ gate.
 stable catalog-image index, final prompt image number, and nullable product
 fidelity score when a generation is recorded. Never persist expiring signed
 reference URLs. The semantic/design grader compares exact hero references and
-populates per-product scores without changing Shop the Look membership.
+populates per-product scores without changing Shop the Look membership. Build
+one ephemeral image-role manifest after layout validation and reuse it for
+prompt labels, rendering inputs, semantic grading, and recorded provenance;
+never independently reselect references at those stages.

@@ -4,6 +4,7 @@ import {
   selectProductReferenceImages,
   selectShoppableCatalogItems,
   type CatalogPromptItem,
+  type ImageRoleManifestEntry,
 } from "./interiorRestyle.js";
 import type { CatalogProductFidelityFinding } from "./designImageQuality.js";
 import { ObjectStorageService } from "./objectStorage.js";
@@ -26,24 +27,32 @@ export interface GeneratedImageRenderProductMetadata {
 export function buildGeneratedImageRenderMetadata(
   renderedItems: CatalogPromptItem[],
   productFidelityFindings: Readonly<Record<string, CatalogProductFidelityFinding>> = {},
+  imageRoleManifest?: ImageRoleManifestEntry[],
 ): GeneratedImageRenderProductMetadata[] {
   const catalogItems = selectShoppableCatalogItems(renderedItems)
     .filter((item): item is CatalogPromptItem & { id: string } => typeof item.id === "string");
-  const selected = selectProductReferenceImages(catalogItems);
   const referencesById = new Map<string, {
     hero?: { catalogImageIndex: number | null; finalImageNumber: number };
     secondary?: { catalogImageIndex: number | null; finalImageNumber: number };
   }>();
-  selected.forEach((reference, index) => {
-    if (!reference.item.id) return;
-    const existing = referencesById.get(reference.item.id) ?? {};
+  const selected = imageRoleManifest ?? selectProductReferenceImages(catalogItems).flatMap((reference, index) =>
+    reference.item.id
+      ? [{
+          productId: reference.item.id,
+          referenceKind: reference.kind,
+          catalogImageIndex: reference.item.imageUrls?.indexOf(reference.url) ?? null,
+          imageNumber: index + 2,
+        }]
+      : []);
+  selected.forEach((reference) => {
+    const existing = referencesById.get(reference.productId) ?? {};
     const detail = {
-      catalogImageIndex: reference.item.imageUrls?.indexOf(reference.url) ?? null,
-      finalImageNumber: index + 2,
+      catalogImageIndex: reference.catalogImageIndex,
+      finalImageNumber: reference.imageNumber,
     };
     if (detail.catalogImageIndex === -1) detail.catalogImageIndex = null;
-    existing[reference.kind] = detail;
-    referencesById.set(reference.item.id, existing);
+    existing[reference.referenceKind] = detail;
+    referencesById.set(reference.productId, existing);
   });
 
   return catalogItems.map((item) => {
@@ -86,11 +95,16 @@ export async function recordGeneratedImageProducts(
   shopTheLookItems: CatalogPromptItem[],
   renderedItems: CatalogPromptItem[] = shopTheLookItems,
   productFidelityFindings: Readonly<Record<string, CatalogProductFidelityFinding>> = {},
+  imageRoleManifest?: ImageRoleManifestEntry[],
 ): Promise<void> {
   const ids = shopTheLookItems
     .map((i) => i.id)
     .filter((id): id is string => typeof id === "string");
-  const renderMetadata = buildGeneratedImageRenderMetadata(renderedItems, productFidelityFindings);
+  const renderMetadata = buildGeneratedImageRenderMetadata(
+    renderedItems,
+    productFidelityFindings,
+    imageRoleManifest,
+  );
   await db
     .insert(generatedImageProducts)
     .values({ storageKey, catalogItemIds: JSON.stringify(ids), renderMetadata })

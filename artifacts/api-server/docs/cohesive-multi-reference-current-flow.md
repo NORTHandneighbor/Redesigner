@@ -174,6 +174,13 @@ The builder still parses the named production-template sections from
 copying the rulebook into the image request. The cohesive GPT Image 2 render
 consumes this production contract directly.
 
+After layout validation, the durable worker freezes one image-role manifest
+from the final planned products. Each entry binds the final image number,
+catalog product ID and name, furnishing role, hero/secondary role, selected
+catalog-image index, and ephemeral signed reference URL. Prompt assembly,
+candidate generation, semantic grading, and renderer-provenance recording all
+reuse this same manifest. Signed URLs are never persisted.
+
 The route inserts a `restyle_jobs` row with the finalized prompt and durable
 capabilities. The job stores:
 
@@ -334,7 +341,9 @@ verifier-approved Shop the Look membership.
 
 ## 9. Master, thumbnail, product verification, and review gate
 
-Before uploading image bytes, the worker reserves random master and thumbnail
+After winner selection and any eligible targeted repair, the worker validates
+the unwatermarked generated master deterministically and then applies the
+watermark. Before uploading image bytes, it reserves random master and thumbnail
 object keys on the job. This checkpoint lets startup recovery finish a job
 after a process interruption without repeating paid generation.
 
@@ -348,7 +357,8 @@ It then:
    verification, or otherwise unproven.
 5. Appends compact product-verification findings to `attemptLog`.
 6. Records only verified product IDs through
-   `recordGeneratedImageProducts()`.
+   `recordGeneratedImageProducts()`, while reusing the frozen image-role
+   manifest for exact catalog-image indices and final prompt image numbers.
 7. Creates an idempotent `render_reviews` row with `reviewStatus: pending` and
    the final grading status.
 8. Marks the durable job `completed` with `Redesign complete`.

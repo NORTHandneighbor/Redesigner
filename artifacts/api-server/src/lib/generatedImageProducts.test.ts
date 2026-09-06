@@ -29,6 +29,30 @@ describe("generated image product render metadata", () => {
     mockValues.mockReturnValue({ onConflictDoNothing: mockOnConflictDoNothing });
   });
 
+  it("records the frozen image-role manifest instead of reselecting references", () => {
+    const chair: CatalogPromptItem = {
+      id: "chair-1",
+      name: "Oak Chair",
+      category: "chair",
+      requiredCategory: "seating",
+      shoppable: true,
+      imageUrls: ["default.jpg", "frozen.jpg"],
+    };
+    const metadata = buildGeneratedImageRenderMetadata([chair], {}, [{
+      imageNumber: 6,
+      productId: "chair-1",
+      productName: "Oak Chair",
+      requiredRole: "seating",
+      referenceUrl: "frozen.jpg",
+      referenceKind: "hero",
+      catalogImageIndex: 1,
+    }]);
+    expect(metadata[0].referenceImageUsed).toEqual({
+      hero: { catalogImageIndex: 1, finalImageNumber: 6 },
+    });
+    expect(metadata[0].includedInFinalImageReferenceSet).toBe(true);
+  });
+
   it("records roles, supplied reference images, final image numbers, and null fidelity scores", () => {
     const sectional: CatalogPromptItem = {
       id: "sectional-1",

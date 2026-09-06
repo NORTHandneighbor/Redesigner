@@ -240,6 +240,16 @@ export interface SelectedProductReference {
   kind: "hero" | "secondary";
 }
 
+export interface ImageRoleManifestEntry {
+  imageNumber: number;
+  productId: string;
+  productName: string;
+  requiredRole: string;
+  referenceUrl: string;
+  referenceKind: "hero" | "secondary";
+  catalogImageIndex: number | null;
+}
+
 /** Spend reference budget on one hero per product first; rare second angles use only spare slots. */
 export function selectProductReferenceImages(
   items: CatalogPromptItem[],
@@ -257,6 +267,40 @@ export function selectProductReferenceImages(
       : []
   );
   return heroes.concat(secondaries.slice(0, cap - heroes.length));
+}
+
+export function buildImageRoleManifest(
+  items: CatalogPromptItem[],
+  cap = MAX_PRODUCT_REFERENCES,
+): ImageRoleManifestEntry[] {
+  return selectProductReferenceImages(items, cap)
+    .filter((reference): reference is SelectedProductReference & {
+      item: CatalogPromptItem & { id: string };
+    } => Boolean(reference.item.id))
+    .map((reference, index) => ({
+      imageNumber: index + 2,
+      productId: reference.item.id,
+      productName: reference.item.name,
+      requiredRole: reference.item.requiredCategory ?? reference.item.category,
+      referenceUrl: reference.url,
+      referenceKind: reference.kind,
+      catalogImageIndex: reference.item.imageUrls?.indexOf(reference.url) ?? null,
+    }));
+}
+
+function resolveImageRoleManifest(
+  items: CatalogPromptItem[],
+  manifest: ImageRoleManifestEntry[],
+): SelectedProductReference[] {
+  return manifest.map((entry) => {
+    const item = items.find((candidate) => candidate.id === entry.productId);
+    if (!item) {
+      throw new RoomLayoutPlanningError(
+        `Image-role manifest references unavailable product ${entry.productId}`,
+      );
+    }
+    return { item, url: entry.referenceUrl, kind: entry.referenceKind };
+  });
 }
 
 /** Per-category scores from Room_Rules.md §12 vision-grader response schema. */
@@ -1457,6 +1501,7 @@ export function buildRestylePrompt(
   roomAnalysis?: RoomAnalysis | null,
   roomProgram?: RoomProgram | null,
   layoutPlan?: RoomLayoutPlan,
+  imageRoleManifest?: ImageRoleManifestEntry[],
 ): string {
   const room = ROOM_LABELS[roomType] ?? roomType.replace(/-/g, " ");
   const rules = loadRoomRulesGuidance();
@@ -1466,7 +1511,9 @@ export function buildRestylePrompt(
   const renderableCatalogItems = placementIds
     ? catalogItems.filter((item) => item.isPlaceholder || (item.id && placementIds.has(item.id)))
     : catalogItems;
-  const selectedReferences = selectProductReferenceImages(renderableCatalogItems);
+  const selectedReferences = imageRoleManifest
+    ? resolveImageRoleManifest(renderableCatalogItems, imageRoleManifest)
+    : selectProductReferenceImages(renderableCatalogItems);
   const referenceProducts = selectedReferences
     .filter((reference) => reference.kind === "hero")
     .map((reference) => reference.item);
@@ -1820,6 +1867,7 @@ export async function callInteriorDesign(
     roomType?: string;
     onProgress?: (progress: string) => void | Promise<void>;
     candidateCount?: 1 | 2;
+    imageRoleManifest?: ImageRoleManifestEntry[];
     layoutPlan?: RoomLayoutPlan;
     roomProgram?: RoomProgram | null;
     roomAnalysis?: RoomAnalysis | null;
@@ -1895,8 +1943,11 @@ export async function callInteriorDesign(
           })()
         : "";
 
-      const selectedReferences = selectProductReferenceImages(plannedItems)
-        .map(({ item, url: photo, kind }) => ({ item, photo, kind }));
+      const selectedReferences = (
+        options.imageRoleManifest
+          ? resolveImageRoleManifest(plannedItems, options.imageRoleManifest)
+          : selectProductReferenceImages(plannedItems)
+      ).map(({ item, url: photo, kind }) => ({ item, photo, kind }));
       const referenceNumberByItem = new Map(
         selectedReferences
           .map((reference, index) => ({ reference, imageNumber: index + 2 }))
