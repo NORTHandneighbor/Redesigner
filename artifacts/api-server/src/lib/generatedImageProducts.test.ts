@@ -55,7 +55,7 @@ describe("generated image product render metadata", () => {
       shoppable: true,
     };
 
-    expect(buildGeneratedImageRenderMetadata([sectional, table])).toEqual([
+    expect(buildGeneratedImageRenderMetadata([sectional, table], { "sectional-1": 86 })).toEqual([
       {
         productId: "sectional-1",
         requiredFurnishingRole: "seating",
@@ -64,7 +64,7 @@ describe("generated image product render metadata", () => {
           secondary: { catalogImageIndex: 2, finalImageNumber: 4 },
         },
         includedInFinalImageReferenceSet: true,
-        productFidelityScore: null,
+        productFidelityScore: 86,
       },
       {
         productId: "table-1",

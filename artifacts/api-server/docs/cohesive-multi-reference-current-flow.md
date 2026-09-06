@@ -251,33 +251,43 @@ up to seven hero-product references. Its prompt:
 classified into user-safe messages. The stored master remains lossless PNG;
 provider-only derivatives are not used as masters.
 
-## 8. Deterministic quality and structural grading
+## 8. Technical QC and semantic/design grading
 
-After generation, the worker applies the output watermark and runs
-`validateGeneratedImage()` from `src/lib/imageQuality.ts`. This catches
-deterministic image problems such as invalid bytes, unusable dimensions, and
-quality thresholds.
+After generation, `technicalImageQuality.ts` runs deterministic Sharp-based QC.
+It catches corrupt or undecodable output, unusable dimensions and aspect ratio,
+extreme blur, low detail/focus, weak contrast, and insufficient technical
+quality. `imageQuality.ts` remains a compatibility barrel only.
 
-Structural grading in `interiorRestyle.ts`:
+Semantic/design grading uses the separate contracts in
+`designImageQuality.ts`:
 
 1. Prepares bounded JPEG derivatives of both original and generated images for
    the grader.
-2. Tries the Replicate Scout vision grader first.
-3. Falls back to the managed structured vision provider if Scout is unavailable
+2. Supplies each selected catalog hero reference with product ID, name, and
+   required role.
+3. Tries the Replicate Scout vision grader first.
+4. Falls back to the managed structured vision provider if Scout is unavailable
    or returns unusable non-JSON/schema-invalid responses.
-4. Validates the complete structural scorecard.
+5. Validates the complete semantic scorecard and requires exactly one
+   per-product fidelity finding for every supplied catalog hero.
 
 Hard grading rules include architecture/camera drift and invented or changed
-openings. A passing grade requires:
+openings. The expanded 120-point rubric retains architecture/camera, function,
+style legibility, style separation, scale/layout, buildability, photorealism,
+and brand quality, and adds a substantial 20-point
+`catalog_product_fidelity` category. A passing grade requires:
 
 - no hard failure
-- total score at least `85`
+- total score at least `102`
 - architecture/camera score at least `27`
+- catalog-product fidelity at least `15/20` when references are supplied
 - the remaining configured style, buildability, and photorealism minimums
 
 If the first grade fails, the worker performs one targeted retry:
 
 - architecture failure uses a narrowed architecture-lock prompt
+- catalog-product failure re-renders from the original room with the same
+  catalog-reference set
 - other quality failure uses a quality retry that preserves geometry
 
 The retry must pass. A second graded failure throws a provider error instead
@@ -286,6 +296,8 @@ be served as `ungraded`, but it is marked for human review and is not an
 automated acceptance pass.
 
 The final scorecard and `graded`/`ungraded` outcome are persisted on the job.
+Per-product 0–100 fidelity findings also populate the product traceability
+metadata without changing verifier-approved Shop the Look membership.
 
 ## 9. Master, thumbnail, product verification, and review gate
 

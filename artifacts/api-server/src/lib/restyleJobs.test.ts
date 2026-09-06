@@ -78,8 +78,10 @@ describe("buildRestyleJobGradingCheckpoint", () => {
       buildability: 4,
       photorealism: 4,
       brand_quality: 4,
+      catalog_product_fidelity: 20,
     },
-    total: 90,
+    catalog_product_fidelity_details: [],
+    total: 110,
     detected_style: "warm minimal",
     regeneration_instruction: "",
   };

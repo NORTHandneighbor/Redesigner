@@ -115,7 +115,7 @@ vi.mock("./openaiImage.js", () => {
 
 // Pipeline orchestration tests use tiny image doubles; deterministic byte
 // quality is covered independently in imageQuality.test.ts.
-vi.mock("./imageQuality.js", () => ({
+vi.mock("./technicalImageQuality.js", () => ({
   validateGeneratedImage: vi.fn().mockResolvedValue({
     width: 1024,
     height: 1024,
@@ -730,8 +730,10 @@ function makeGrade(overrides: Partial<StructuralGradeResult> = {}): StructuralGr
       buildability: 4,
       photorealism: 4,
       brand_quality: 4,
+      catalog_product_fidelity: 20,
     },
-    total: 90,
+    catalog_product_fidelity_details: [],
+    total: 110,
     detected_style: "warm-minimal",
     regeneration_instruction: "",
     ...overrides,
@@ -801,8 +803,8 @@ describe("isGradePassing", () => {
     expect(isGradePassing(g)).toBe(false);
   });
 
-  it("returns true when total=85, arch=27, and style=16 exactly (boundary)", () => {
-    const g = makeGrade({ total: 85 });
+  it("returns true when total=102, arch=27, and style=16 exactly (boundary)", () => {
+    const g = makeGrade({ total: 102 });
     g.scores.architecture_camera = 27;
     g.scores.style_legibility = 16;
     expect(isGradePassing(g)).toBe(true);
@@ -881,8 +883,10 @@ function makeRawGrade(overrides: Record<string, unknown> = {}): Record<string, u
       buildability: 4,
       photorealism: 4,
       brand_quality: 4,
+      catalog_product_fidelity: 20,
     },
-    total: 90,
+    catalog_product_fidelity_details: [],
+    total: 110,
     detected_style: "warm-minimal",
     regeneration_instruction: "",
     ...overrides,
@@ -894,27 +898,28 @@ describe("normaliseGrade — valid responses", () => {
     const result = normaliseGrade(makeRawGrade());
     expect(result).not.toBeNull();
     expect(result!.scores.architecture_camera).toBe(28);
-    expect(result!.total).toBe(90);
+    expect(result!.total).toBe(110);
     expect(result!.detected_style).toBe("warm-minimal");
   });
 
   it("recomputes total from scores when model total is out of [0,100]", () => {
     const result = normaliseGrade(makeRawGrade({ total: 999 }));
     expect(result).not.toBeNull();
-    // sum of scores = 28+14+18+9+9+4+4+4 = 90
-    expect(result!.total).toBe(90);
+    // sum includes the 20-point catalog-product-fidelity category.
+    expect(result!.total).toBe(110);
   });
 
   it("recomputes total from scores when model total is negative", () => {
     const result = normaliseGrade(makeRawGrade({ total: -1 }));
     expect(result).not.toBeNull();
-    expect(result!.total).toBe(90);
+    expect(result!.total).toBe(110);
   });
 
   it("accepts total=0 from the model when all scores are zero", () => {
     const zeroScores = {
       architecture_camera: 0, function_must_keep: 0, style_legibility: 0,
       style_separation: 0, scale_layout: 0, buildability: 0, photorealism: 0, brand_quality: 0,
+      catalog_product_fidelity: 0,
     };
     const result = normaliseGrade({ ...makeRawGrade(), scores: zeroScores, total: 0 });
     expect(result).not.toBeNull();
@@ -1019,8 +1024,10 @@ function passingGrade(): StructuralGradeResult {
     scores: {
       architecture_camera: 28, function_must_keep: 14, style_legibility: 18,
       style_separation: 9, scale_layout: 9, buildability: 4, photorealism: 4, brand_quality: 4,
+      catalog_product_fidelity: 20,
     },
-    total: 90,
+    catalog_product_fidelity_details: [],
+    total: 110,
     detected_style: "warm-minimal",
     regeneration_instruction: "",
   };
@@ -1034,8 +1041,10 @@ function failingGrade(arch = 20, regen = "Preserve the window on the left wall."
     scores: {
       architecture_camera: arch, function_must_keep: 12, style_legibility: 16,
       style_separation: 8, scale_layout: 8, buildability: 3, photorealism: 3, brand_quality: 3,
+      catalog_product_fidelity: 12,
     },
-    total: arch + 12 + 16 + 8 + 8 + 3 + 3 + 3,
+    catalog_product_fidelity_details: [],
+    total: arch + 12 + 16 + 8 + 8 + 3 + 3 + 3 + 12,
     detected_style: "coastal",
     regeneration_instruction: regen,
   };
@@ -1129,9 +1138,11 @@ describe("runWithGradeCheck — real function, mocked fetch", () => {
     expect(regenFn.mock.calls[0][0]).toMatch(/ARCHITECTURE CORRECTION RETRY/i);
   });
 
-  it("retries a total=84 result with a quality-only prompt and does not mark the first image graded", async () => {
+  it("retries a below-threshold result with a quality-only prompt and does not mark the first image graded", async () => {
     const lowTotal = passingGrade();
-    lowTotal.total = 84;
+    lowTotal.scores.style_separation = 0;
+    lowTotal.scores.scale_layout = 0;
+    lowTotal.total = 92;
     lowTotal.regeneration_instruction = "Improve material realism and lighting.";
     stubFetchQueue([graderOkResponse(lowTotal), graderOkResponse(passingGrade())]);
     const regenFn = vi.fn().mockResolvedValue("retry-url");
@@ -1699,8 +1710,10 @@ describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model o
         buildability: 4,
         photorealism: 4,
         brand_quality: 4,
+          catalog_product_fidelity: 20,
       },
-      total: 90,
+        catalog_product_fidelity_details: [],
+        total: 110,
       detected_style: "coastal",
       regeneration_instruction: "",
     };
@@ -1724,7 +1737,7 @@ describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model o
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(graderResponseWithOutput(JSON.stringify(grade))));
     const result = await gradeStructuralFidelity(TEST_IMAGE_DATA_URL, TEST_IMAGE_DATA_URL, silentLog);
     expect(result).not.toBeNull();
-    expect(result!.total).toBe(90);
+    expect(result!.total).toBe(110);
     expect(result!.detected_style).toBe("coastal");
   });
 
@@ -1784,7 +1797,7 @@ describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model o
     }));
     const result = await gradeStructuralFidelity(TEST_IMAGE_DATA_URL, TEST_IMAGE_DATA_URL, capLog);
     expect(result).not.toBeNull();
-    expect(result!.total).toBe(90);
+    expect(result!.total).toBe(110);
     // Should have logged the per-attempt retry note and then "ran"
     const retryEntry = logEntries.find(
       (e) => (e.obj as Record<string, unknown>).grader_outcome === "retrying",
@@ -1849,7 +1862,7 @@ describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model o
       (e) => (e.obj as Record<string, unknown>).grader_outcome === "ran",
     );
     expect(ranEntry).toBeDefined();
-    expect((ranEntry!.obj as Record<string, unknown>).total).toBe(90);
+    expect((ranEntry!.obj as Record<string, unknown>).total).toBe(110);
     // On first-attempt success, attempt=1 is logged.
     expect((ranEntry!.obj as Record<string, unknown>).attempt).toBe(1);
   });
@@ -1881,7 +1894,7 @@ describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model o
       silentLog,
     );
 
-    expect(result?.total).toBe(90);
+    expect(result?.total).toBe(110);
     const imageUrls = requestBody!.input.messages
       .flatMap((message) => message.content ?? [])
       .filter((part) => part.type === "image_url")

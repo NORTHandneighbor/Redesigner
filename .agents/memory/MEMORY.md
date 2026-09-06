@@ -22,3 +22,4 @@
 - [Redesign wiring invariants](redesign-wiring-invariants.md) — style and mood stay independent; every image pass keeps the brand brief, and retries must preserve the catalog chain.
 - [Immutable room programs](immutable-room-programs.md) — derive per-room roles before catalog matching; freeze palette, capacity, role intent, exclusions, style, and mood with the accepted job.
 - [Render product traceability](render-product-traceability.md) — Shop IDs stay verifier-approved; separate metadata records every catalog product and reference actually supplied to rendering.
+- [Image quality layers](image-quality-layers.md) — Sharp owns technical defects; vision grading owns room/design semantics and exact catalog-product fidelity.

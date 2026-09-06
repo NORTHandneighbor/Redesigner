@@ -16,5 +16,5 @@ gate.
 **How to apply:** Freeze product ID, required role, reference-set inclusion,
 stable catalog-image index, final prompt image number, and nullable product
 fidelity score when a generation is recorded. Never persist expiring signed
-reference URLs. Future product-fidelity grading should update the reserved score
-without changing Shop the Look membership.
+reference URLs. The semantic/design grader compares exact hero references and
+populates per-product scores without changing Shop the Look membership.

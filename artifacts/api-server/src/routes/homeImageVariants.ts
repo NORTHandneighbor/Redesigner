@@ -358,7 +358,7 @@ router.post(
 
       // Run the shared GPT Image 2 photo-edit pipeline. Walls, floors,
       // ceilings, and windows keep the original photo's pixels.
-      const { buffer: generatedBuffer, graded } = await callInteriorDesign(sourceUrl, prompt, req.log, {
+      const { buffer: generatedBuffer, graded, structuralGrade } = await callInteriorDesign(sourceUrl, prompt, req.log, {
         products: matchedItems,
         styleId: resolvedStyleId,
         roomType,
@@ -392,7 +392,15 @@ router.post(
           selectShoppableCatalogItems(matchedItems),
           req.log,
         );
-        await recordGeneratedImageProducts(storageKey, presence.verifiedItems, matchedItems);
+        await recordGeneratedImageProducts(
+          storageKey,
+          presence.verifiedItems,
+          matchedItems,
+          Object.fromEntries(
+            (structuralGrade?.catalog_product_fidelity_details ?? [])
+              .map((finding) => [finding.product_id, finding.score]),
+          ),
+        );
       } catch (err) {
         req.log.warn({ err, storageKey }, "Could not record generated-image products");
       }

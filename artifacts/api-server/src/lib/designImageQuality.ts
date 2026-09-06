@@ -1,0 +1,178 @@
+export interface CatalogProductFidelityFinding {
+  product_id: string;
+  score: number;
+  evidence: string;
+}
+
+export interface CatalogGradeReference {
+  productId: string;
+  productName: string;
+  requiredRole: string;
+  url: string;
+}
+
+export const SCORE_BOUNDS: Readonly<Record<keyof StructuralGradeScores, number>> = {
+  architecture_camera: 30,
+  function_must_keep: 15,
+  style_legibility: 20,
+  style_separation: 10,
+  scale_layout: 10,
+  buildability: 5,
+  photorealism: 5,
+  brand_quality: 5,
+  catalog_product_fidelity: 20,
+};
+
+export const STRUCTURAL_GRADE_JSON_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: [
+    "hard_fail", "hard_fail_reasons", "scores",
+    "catalog_product_fidelity_details", "total",
+    "detected_style", "regeneration_instruction",
+  ],
+  properties: {
+    hard_fail: { type: "boolean" },
+    hard_fail_reasons: { type: "array", items: { type: "string" } },
+    scores: {
+      type: "object",
+      additionalProperties: false,
+      required: Object.keys(SCORE_BOUNDS),
+      properties: Object.fromEntries(Object.entries(SCORE_BOUNDS).map(([name, maximum]) => [
+        name, { type: "integer", minimum: 0, maximum },
+      ])),
+    },
+    catalog_product_fidelity_details: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["product_id", "score", "evidence"],
+        properties: {
+          product_id: { type: "string" },
+          score: { type: "integer", minimum: 0, maximum: 100 },
+          evidence: { type: "string", maxLength: 500 },
+        },
+      },
+    },
+    total: { type: "integer", minimum: 0, maximum: 120 },
+    detected_style: { type: "string" },
+    regeneration_instruction: { type: "string" },
+  },
+} as const;
+
+export function buildDesignQualitySystemPrompt(hasCatalogReferences: boolean): string {
+  return (
+    "You are a professional interior-design semantic and design quality-control grader. " +
+    "Compare the original room (Image 1) to the AI redesign (Image 2), then compare every named catalog product reference (Images 3+) to the corresponding visible product in Image 2. " +
+    "Return strict JSON only. Scores: architecture_camera 0-30, function_must_keep 0-15, style_legibility 0-20, style_separation 0-10, scale_layout 0-10, buildability 0-5, photorealism 0-5, brand_quality 0-5, catalog_product_fidelity 0-20. Total is their sum, maximum 120. " +
+    "Catalog fidelity is identity fidelity, not category similarity: compare silhouette, proportions, upholstery or material, color, arms, legs/base, cushions, seams, and distinctive construction. " +
+    (hasCatalogReferences
+      ? "Return exactly one catalog_product_fidelity_details entry per named product. Weight major furniture heavily; a substituted or materially altered product must score poorly. "
+      : "No catalog product references are supplied: set catalog_product_fidelity to 20 as a neutral non-applicable score and return an empty catalog_product_fidelity_details array. ") +
+    "Hard fail architecture moved/added/removed openings, materially changed camera/crop/perspective, changed room type, collage/text/watermark, or materially changed room proportions. " +
+    "Passing requires total>=102 and architecture_camera>=27; when catalog references exist catalog_product_fidelity must be >=15. " +
+    "If failing, give one short targeted regeneration_instruction; otherwise use an empty string."
+  );
+}
+
+export interface StructuralGradeScores {
+  architecture_camera: number;
+  function_must_keep: number;
+  style_legibility: number;
+  style_separation: number;
+  scale_layout: number;
+  buildability: number;
+  photorealism: number;
+  brand_quality: number;
+  catalog_product_fidelity: number;
+}
+
+export interface StructuralGradeResult {
+  hard_fail: boolean;
+  hard_fail_reasons: string[];
+  scores: StructuralGradeScores;
+  catalog_product_fidelity_details: CatalogProductFidelityFinding[];
+  total: number;
+  detected_style: string;
+  regeneration_instruction: string;
+}
+
+export const GRADE_TOTAL_PASS = 102;
+export const GRADE_ARCH_PASS = 27;
+export const GRADE_STYLE_PASS = 16;
+export const GRADE_PHOTOREALISM_PASS = 4;
+export const GRADE_BUILDABILITY_PASS = 4;
+export const GRADE_CATALOG_PRODUCT_PASS = 15;
+
+export function normaliseGrade(raw: unknown): StructuralGradeResult | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const g = raw as Record<string, unknown>;
+  if (!g.scores || typeof g.scores !== "object" || Array.isArray(g.scores)) return null;
+  const s = g.scores as Record<string, unknown>;
+  const parsedScores = {} as StructuralGradeScores;
+  for (const [key, maxVal] of Object.entries(SCORE_BOUNDS) as [keyof StructuralGradeScores, number][]) {
+    const value = s[key];
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > maxVal) return null;
+    parsedScores[key] = value;
+  }
+  const detailsRaw = g.catalog_product_fidelity_details;
+  if (!Array.isArray(detailsRaw)) return null;
+  const details: CatalogProductFidelityFinding[] = [];
+  const seen = new Set<string>();
+  for (const rawDetail of detailsRaw) {
+    if (!rawDetail || typeof rawDetail !== "object" || Array.isArray(rawDetail)) return null;
+    const detail = rawDetail as Record<string, unknown>;
+    if (
+      typeof detail.product_id !== "string" || !detail.product_id ||
+      seen.has(detail.product_id) ||
+      typeof detail.score !== "number" || !Number.isFinite(detail.score) ||
+      detail.score < 0 || detail.score > 100 ||
+      typeof detail.evidence !== "string"
+    ) return null;
+    seen.add(detail.product_id);
+    details.push({
+      product_id: detail.product_id,
+      score: detail.score,
+      evidence: detail.evidence.slice(0, 500),
+    });
+  }
+  const sum = (Object.values(parsedScores) as number[]).reduce((a, b) => a + b, 0);
+  const total = sum;
+  const reasons = Array.isArray(g.hard_fail_reasons)
+    ? g.hard_fail_reasons.filter((r): r is string => typeof r === "string") : [];
+  const inventedOpening = reasons.some((reason) =>
+    /\b(invented|added|new|appeared|extra|duplicate[ds]?)\b[\s\S]{0,40}\b(window|door|opening)\b|\b(window|door|opening)\b[\s\S]{0,40}\b(invented|added|new|appeared|extra|duplicate[ds]?)\b/i.test(reason));
+  return {
+    hard_fail: (typeof g.hard_fail === "boolean" ? g.hard_fail : false) || inventedOpening,
+    hard_fail_reasons: reasons,
+    scores: parsedScores,
+    catalog_product_fidelity_details: details,
+    total,
+    detected_style: typeof g.detected_style === "string" ? g.detected_style : "",
+    regeneration_instruction: typeof g.regeneration_instruction === "string" ? g.regeneration_instruction : "",
+  };
+}
+
+export function isGradePassing(grade: StructuralGradeResult, hasCatalogReferences = false): boolean {
+  return !grade.hard_fail &&
+    grade.total >= GRADE_TOTAL_PASS &&
+    grade.scores.architecture_camera >= GRADE_ARCH_PASS &&
+    grade.scores.style_legibility >= GRADE_STYLE_PASS &&
+    grade.scores.photorealism >= GRADE_PHOTOREALISM_PASS &&
+    grade.scores.buildability >= GRADE_BUILDABILITY_PASS &&
+    (!hasCatalogReferences || grade.scores.catalog_product_fidelity >= GRADE_CATALOG_PRODUCT_PASS);
+}
+
+export function isGradeFailing(grade: StructuralGradeResult, hasCatalogReferences = false): boolean {
+  return !isGradePassing(grade, hasCatalogReferences);
+}
+
+export function hasCompleteCatalogFidelityDetails(
+  grade: StructuralGradeResult,
+  references: CatalogGradeReference[],
+): boolean {
+  const expected = new Set(references.map((reference) => reference.productId));
+  const actual = new Set(grade.catalog_product_fidelity_details.map((finding) => finding.product_id));
+  return expected.size === actual.size && [...expected].every((productId) => actual.has(productId));
+}

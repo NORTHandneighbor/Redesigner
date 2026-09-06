@@ -23,6 +23,7 @@ export interface GeneratedImageRenderProductMetadata {
 
 export function buildGeneratedImageRenderMetadata(
   renderedItems: CatalogPromptItem[],
+  productFidelityScores: Readonly<Record<string, number>> = {},
 ): GeneratedImageRenderProductMetadata[] {
   const catalogItems = selectShoppableCatalogItems(renderedItems)
     .filter((item): item is CatalogPromptItem & { id: string } => typeof item.id === "string");
@@ -55,7 +56,9 @@ export function buildGeneratedImageRenderMetadata(
           }
         : null,
       includedInFinalImageReferenceSet: Boolean(references?.hero),
-      productFidelityScore: null,
+      productFidelityScore: Number.isFinite(productFidelityScores[item.id])
+        ? productFidelityScores[item.id]
+        : null,
     };
   });
 }
@@ -68,11 +71,12 @@ export async function recordGeneratedImageProducts(
   storageKey: string,
   shopTheLookItems: CatalogPromptItem[],
   renderedItems: CatalogPromptItem[] = shopTheLookItems,
+  productFidelityScores: Readonly<Record<string, number>> = {},
 ): Promise<void> {
   const ids = shopTheLookItems
     .map((i) => i.id)
     .filter((id): id is string => typeof id === "string");
-  const renderMetadata = buildGeneratedImageRenderMetadata(renderedItems);
+  const renderMetadata = buildGeneratedImageRenderMetadata(renderedItems, productFidelityScores);
   await db
     .insert(generatedImageProducts)
     .values({ storageKey, catalogItemIds: JSON.stringify(ids), renderMetadata })

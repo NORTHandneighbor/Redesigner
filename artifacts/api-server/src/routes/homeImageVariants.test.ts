@@ -466,6 +466,7 @@ describe("POST /home-images/:id/restyle", () => {
         expect.objectContaining({ id: placed.id, requiredCategory: "seating" }),
         expect.objectContaining({ isPlaceholder: true }),
       ]),
+      {},
     );
   });
 
@@ -487,6 +488,7 @@ describe("POST /home-images/:id/restyle", () => {
       expect.arrayContaining([
         expect.objectContaining({ id: "catalog-chair", requiredCategory: "seating" }),
       ]),
+      {},
     );
   });
 
@@ -537,6 +539,7 @@ describe("POST /home-images/:id/restyle", () => {
         expect.objectContaining({ id: rug.id, requiredCategory: "area-rug" }),
         expect.objectContaining({ isPlaceholder: true }),
       ]),
+      {},
     );
   });
 

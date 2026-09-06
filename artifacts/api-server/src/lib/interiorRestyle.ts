@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import { validateGeneratedImage } from "./imageQuality.js";
+import { validateGeneratedImage } from "./technicalImageQuality.js";
 import fs from "fs";
 import path from "path";
 import {
@@ -19,6 +19,36 @@ import {
 } from "./roomLayoutPlan.js";
 import type { RoomAnalysis } from "./roomAnalysis.js";
 import type { RoomProgram } from "./roomProgram.js";
+import {
+  GRADE_ARCH_PASS,
+  GRADE_CATALOG_PRODUCT_PASS,
+  GRADE_STYLE_PASS,
+  GRADE_TOTAL_PASS,
+  SCORE_BOUNDS,
+  STRUCTURAL_GRADE_JSON_SCHEMA,
+  buildDesignQualitySystemPrompt,
+  hasCompleteCatalogFidelityDetails,
+  isGradeFailing,
+  isGradePassing,
+  normaliseGrade,
+  type StructuralGradeResult,
+  type CatalogGradeReference,
+} from "./designImageQuality.js";
+export {
+  GRADE_ARCH_PASS,
+  GRADE_CATALOG_PRODUCT_PASS,
+  GRADE_STYLE_PASS,
+  GRADE_TOTAL_PASS,
+  SCORE_BOUNDS,
+  STRUCTURAL_GRADE_JSON_SCHEMA,
+  buildDesignQualitySystemPrompt,
+  hasCompleteCatalogFidelityDetails,
+  isGradeFailing,
+  isGradePassing,
+  normaliseGrade,
+  type StructuralGradeResult,
+  type CatalogGradeReference,
+} from "./designImageQuality.js";
 import {
   rankCatalogCandidatesForRole,
   catalogReadiness,
@@ -1583,9 +1613,11 @@ async function runGeneratedImageWithGradeCheck(
   regenerate: {
     architecture: (narrowedPrompt: string) => Promise<GeneratedImage>;
     quality: (narrowedPrompt: string) => Promise<GeneratedImage>;
+    catalog: (narrowedPrompt: string) => Promise<GeneratedImage>;
   },
+  catalogReferences: CatalogGradeReference[] = [],
 ): Promise<{ image: GeneratedImage; graded: boolean; structuralGrade: StructuralGradeResult | null }> {
-  const grade = await gradeStructuralFidelity(sourceUrl, imageAsDataUrl(firstImage), log);
+  const grade = await gradeStructuralFidelity(sourceUrl, imageAsDataUrl(firstImage), log, catalogReferences);
   if (grade === null) {
     log.info({}, "Structural grader unavailable — serving first GPT Image result without grade check");
     return { image: firstImage, graded: false, structuralGrade: null };
@@ -1599,17 +1631,20 @@ async function runGeneratedImageWithGradeCheck(
       total: grade.total,
       detected_style: grade.detected_style,
       structural_drift: grade.hard_fail || grade.scores.architecture_camera < GRADE_ARCH_PASS,
-      acceptance_failure: isGradeFailing(grade),
+      acceptance_failure: isGradeFailing(grade, catalogReferences.length > 0),
       attempt: 1,
     },
-    isGradePassing(grade)
+    isGradePassing(grade, catalogReferences.length > 0)
       ? "Structural grade passed"
       : `Structural grade failed (arch=${grade.scores.architecture_camera}/30, total=${grade.total}/100, hard_fail=${grade.hard_fail})`,
   );
-  if (isGradePassing(grade)) return { image: firstImage, graded: true, structuralGrade: grade };
+  if (isGradePassing(grade, catalogReferences.length > 0)) return { image: firstImage, graded: true, structuralGrade: grade };
 
   const requiresArchitectureRetry =
     grade.hard_fail || grade.scores.architecture_camera < GRADE_ARCH_PASS;
+  const requiresCatalogRetry =
+    catalogReferences.length > 0 &&
+    grade.scores.catalog_product_fidelity < GRADE_CATALOG_PRODUCT_PASS;
   const retryPrompt = requiresArchitectureRetry
     ? buildNarrowedArchitecturePrompt(prompt, grade.regeneration_instruction)
     : buildQualityRetryPrompt(prompt, grade);
@@ -1621,8 +1656,10 @@ async function runGeneratedImageWithGradeCheck(
   );
   const retryImage = requiresArchitectureRetry
     ? await regenerate.architecture(retryPrompt)
-    : await regenerate.quality(retryPrompt);
-  const retryGrade = await gradeStructuralFidelity(sourceUrl, imageAsDataUrl(retryImage), log);
+    : requiresCatalogRetry
+      ? await regenerate.catalog(retryPrompt)
+      : await regenerate.quality(retryPrompt);
+  const retryGrade = await gradeStructuralFidelity(sourceUrl, imageAsDataUrl(retryImage), log, catalogReferences);
 
   if (retryGrade === null) {
     log.info({ attempt: 2 }, "Retry structural grade unavailable — serving retry result (ungraded)");
@@ -1637,14 +1674,14 @@ async function runGeneratedImageWithGradeCheck(
       total: retryGrade.total,
       detected_style: retryGrade.detected_style,
       structural_drift: retryGrade.hard_fail || retryGrade.scores.architecture_camera < GRADE_ARCH_PASS,
-      acceptance_failure: isGradeFailing(retryGrade),
+      acceptance_failure: isGradeFailing(retryGrade, catalogReferences.length > 0),
       attempt: 2,
     },
-    isGradePassing(retryGrade)
+    isGradePassing(retryGrade, catalogReferences.length > 0)
       ? "Retry structural grade passed"
       : `Retry structural grade still failing (arch=${retryGrade.scores.architecture_camera}/30, total=${retryGrade.total}/100)`,
   );
-  if (!isGradePassing(retryGrade)) {
+  if (!isGradePassing(retryGrade, catalogReferences.length > 0)) {
     throw new ProviderError(
       "The AI redesign could not meet the required room and style quality after two attempts. Please try again.",
       `Repeated acceptance failure: attempt 1 total=${grade.total}/100, arch=${grade.scores.architecture_camera}/30, ` +
@@ -1813,7 +1850,18 @@ export async function callInteriorDesign(
             `Correct only the evaluated finish or image-quality weakness. ${correctionSummary(narrowedPrompt)} ` +
               initialDesignBrief + " " + layoutSummary + " " + passGuardrails,
           ),
+          catalog: (narrowedPrompt) =>
+            runMultiReferenceRender(initialDesignBrief, correctionSummary(narrowedPrompt)),
         },
+        selectedReferences
+          .filter(({ kind }) => kind === "hero")
+          .map(({ item, photo }) => ({
+            productId: item.id!,
+            productName: item.name,
+            requiredRole: item.requiredCategory ?? item.category,
+            url: photo,
+          }))
+          .filter((reference) => Boolean(reference.productId)),
       );
       return { buffer: image.buffer, graded, structuralGrade };
     } else {
@@ -1831,6 +1879,7 @@ export async function callInteriorDesign(
       {
         architecture: (narrowedPrompt) => editWithRetry(sourceUrl, [], narrowedPrompt),
         quality: (narrowedPrompt) => editWithRetry(firstEditedImage, [], narrowedPrompt),
+        catalog: (narrowedPrompt) => editWithRetry(sourceUrl, [], narrowedPrompt),
       },
     );
     return { buffer: image.buffer, graded, structuralGrade };
@@ -1840,117 +1889,6 @@ export async function callInteriorDesign(
     }
     throw error;
   }
-}
-
-/**
- * Maximum allowed value for each score field (Room_Rules.md §11 rubric).
- * Used by normaliseGrade to validate bounds. Total is the sum of all maxes.
- * Exported for unit-testing.
- */
-export const SCORE_BOUNDS: Readonly<Record<keyof StructuralGradeScores, number>> = {
-  architecture_camera: 30,
-  function_must_keep: 15,
-  style_legibility: 20,
-  style_separation: 10,
-  scale_layout: 10,
-  buildability: 5,
-  photorealism: 5,
-  brand_quality: 5,
-};
-
-/** Acceptance thresholds from Room_Rules.md §11. */
-export const GRADE_TOTAL_PASS = 85;
-export const GRADE_ARCH_PASS = 27; // out of 30
-export const GRADE_STYLE_PASS = 16; // out of 20
-export const GRADE_PHOTOREALISM_PASS = 4; // out of 5
-export const GRADE_BUILDABILITY_PASS = 4; // out of 5
-
-/** Grading result matching Room_Rules.md §12 vision-grader response schema. */
-export interface StructuralGradeResult {
-  hard_fail: boolean;
-  hard_fail_reasons: string[];
-  scores: StructuralGradeScores;
-  total: number;
-  detected_style: string;
-  regeneration_instruction: string;
-}
-
-/**
- * Strict validator: every score field must be a finite number within its
- * stated bound.  Returns null if any field is missing, non-finite, negative,
- * or above its maximum — fail-closed so a malformed grader response never
- * triggers a spurious retry.
- *
- * `total` is accepted from the model when it is a finite number in [0, 100];
- * otherwise it is recomputed from the validated score fields.
- *
- * Exported for unit-testing.
- */
-export function normaliseGrade(raw: unknown): StructuralGradeResult | null {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const g = raw as Record<string, unknown>;
-
-  const scoresRaw = g.scores;
-  if (!scoresRaw || typeof scoresRaw !== "object" || Array.isArray(scoresRaw)) return null;
-  const s = scoresRaw as Record<string, unknown>;
-
-  // Validate every score field — any missing, non-finite, or out-of-range
-  // value means the grader returned unusable output; fail closed to null.
-  const parsedScores = {} as StructuralGradeScores;
-  for (const [key, maxVal] of Object.entries(SCORE_BOUNDS) as [keyof StructuralGradeScores, number][]) {
-    const v = s[key];
-    if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > maxVal) return null;
-    parsedScores[key] = v;
-  }
-
-  // Total: accept from model only when it is a finite number in [0, 100].
-  const sumFromScores = (Object.values(parsedScores) as number[]).reduce((a, b) => a + b, 0);
-  const rawTotal = g.total;
-  const total =
-    typeof rawTotal === "number" && Number.isFinite(rawTotal) && rawTotal >= 0 && rawTotal <= 100
-      ? rawTotal
-      : sumFromScores;
-
-  const hardFailReasons = Array.isArray(g.hard_fail_reasons)
-      ? (g.hard_fail_reasons as unknown[]).filter((r): r is string => typeof r === "string")
-      : [];
-  // An evaluator occasionally reports this as prose without setting hard_fail;
-  // normalize that vocabulary to the Room Rules' mandatory architecture failure.
-  const inventedOpening = hardFailReasons.some((reason) =>
-    /\b(invented|added|new|appeared|extra|duplicate[ds]?)\b[\s\S]{0,40}\b(window|door|opening)\b|\b(window|door|opening)\b[\s\S]{0,40}\b(invented|added|new|appeared|extra|duplicate[ds]?)\b/i.test(reason),
-  );
-  return {
-    hard_fail: (typeof g.hard_fail === "boolean" ? g.hard_fail : false) || inventedOpening,
-    hard_fail_reasons: hardFailReasons,
-    scores: parsedScores,
-    total,
-    detected_style: typeof g.detected_style === "string" ? g.detected_style : "",
-    regeneration_instruction:
-      typeof g.regeneration_instruction === "string" ? g.regeneration_instruction : "",
-  };
-}
-
-/**
- * Returns true when the overall quality is acceptable (no hard fail, total
- * score ≥ 85, architecture score ≥ 27, and style legibility ≥ 16).
- */
-export function isGradePassing(grade: StructuralGradeResult): boolean {
-  return (
-    !grade.hard_fail &&
-    grade.total >= GRADE_TOTAL_PASS &&
-    grade.scores.architecture_camera >= GRADE_ARCH_PASS &&
-    grade.scores.style_legibility >= GRADE_STYLE_PASS &&
-    grade.scores.photorealism >= GRADE_PHOTOREALISM_PASS &&
-    grade.scores.buildability >= GRADE_BUILDABILITY_PASS
-  );
-}
-
-/**
- * Returns true when the grade fails any Room Rules acceptance threshold and
- * therefore warrants one targeted retry.
- */
-export function isGradeFailing(grade: StructuralGradeResult): boolean {
-  return !isGradePassing(grade);
 }
 
 /**
@@ -2010,10 +1948,13 @@ export function buildQualityRetryPrompt(
   grade: StructuralGradeResult,
 ): string {
   const styleWeak = grade.scores.style_legibility < GRADE_STYLE_PASS;
+  const productWeak = grade.scores.catalog_product_fidelity < GRADE_CATALOG_PRODUCT_PASS;
   const instruction = grade.regeneration_instruction
     ? ` Address this evaluation feedback: ${grade.regeneration_instruction}`
     : "";
-  const focus = styleWeak
+  const focus = productWeak
+    ? "Restore the exact supplied catalog product identities. Match each referenced product's silhouette, proportions, material, color, arms, base or legs, cushions, seams, and distinctive construction without substitution. "
+    : styleWeak
     ? "Strengthen only the selected style's required signals, materials, forms, and contrast so the style is unmistakable. "
     : "Improve only the weak photographic fidelity: crisp natural edges, clean architectural lines, realistic wood grain and fabric weave, smooth painted walls, clear product details, natural daylight, balanced contrast, accurate contact shadows, material realism, scale, and layout. Remove blur, haze, grain, smeared or muddy textures, washed-out color, painterly artifacts, sharpening halos, warped furniture, melted decor, fake texture overlays, and excessive denoising. Generate real detail natively rather than upscaling or sharpening. ";
   return (
@@ -2107,6 +2048,7 @@ async function invokeGraderOnce(
   systemPrompt: string,
   attempt: number,
   log: PipelineLogger,
+  catalogReferences: CatalogGradeReference[],
 ): Promise<{ grade: StructuralGradeResult } | { unusable: string } | null> {
   try {
     const createRes = await fetch(
@@ -2127,19 +2069,23 @@ async function invokeGraderOnce(
                 content: [
                   { type: "image_url", image_url: { url: originalUrl } },
                   { type: "image_url", image_url: { url: generatedUrl } },
+                  ...catalogReferences.flatMap((reference, index) => [
+                    {
+                      type: "text" as const,
+                      text: `Image ${index + 3}: catalog product ${reference.productId}, ${reference.productName}, required role ${reference.requiredRole}.`,
+                    },
+                    { type: "image_url" as const, image_url: { url: reference.url } },
+                  ]),
                   {
                     type: "text",
                     text:
-                      "Image 1 (first above) is the original room photograph. " +
-                      "Image 2 (second above) is the AI redesigned output.\n\n" +
-                      "Evaluate Image 2 against Image 1. Architecture, camera, and permanent " +
-                      "structure must be identical. Only furniture, soft furnishings, and decor " +
-                      "should have changed. Return strict JSON only.",
+                       "Image 1 is the original room and Image 2 is the redesign. " +
+                       "Evaluate semantic/design quality and exact identity fidelity for every named catalog reference. Return strict JSON only.",
                   },
                 ],
               },
             ],
-            max_tokens: 600,
+             max_tokens: 1400,
           },
         }),
         signal: AbortSignal.timeout(45_000),
@@ -2195,7 +2141,7 @@ async function invokeGraderOnce(
 
     const parsed = JSON.parse(jsonMatch[0]) as unknown;
     const grade = normaliseGrade(parsed);
-    if (grade === null) {
+    if (grade === null || !hasCompleteCatalogFidelityDetails(grade, catalogReferences)) {
       log.info(
         {
           grader_provider: "replicate_scout",
@@ -2230,37 +2176,6 @@ async function invokeGraderOnce(
  */
 const GRADER_MAX_ATTEMPTS = 3;
 const GRADER_IMAGE_MAX_DIMENSION = 1024;
-
-const STRUCTURAL_GRADE_JSON_SCHEMA = {
-  type: "object",
-  additionalProperties: false,
-  required: [
-    "hard_fail",
-    "hard_fail_reasons",
-    "scores",
-    "total",
-    "detected_style",
-    "regeneration_instruction",
-  ],
-  properties: {
-    hard_fail: { type: "boolean" },
-    hard_fail_reasons: { type: "array", items: { type: "string" } },
-    scores: {
-      type: "object",
-      additionalProperties: false,
-      required: Object.keys(SCORE_BOUNDS),
-      properties: Object.fromEntries(
-        Object.entries(SCORE_BOUNDS).map(([name, maximum]) => [
-          name,
-          { type: "integer", minimum: 0, maximum },
-        ]),
-      ),
-    },
-    total: { type: "integer", minimum: 0, maximum: 100 },
-    detected_style: { type: "string" },
-    regeneration_instruction: { type: "string" },
-  },
-} as const;
 
 async function graderImageBuffer(input: string): Promise<Buffer> {
   if (input.startsWith("data:")) {
@@ -2299,6 +2214,7 @@ async function invokeManagedGrader(
   generatedUrl: string,
   systemPrompt: string,
   log: PipelineLogger,
+  catalogReferences: CatalogGradeReference[],
 ): Promise<StructuralGradeResult | null> {
   const token = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
   const baseUrl = process.env.AI_INTEGRATIONS_OPENAI_BASE_URL;
@@ -2326,9 +2242,16 @@ async function invokeManagedGrader(
             content: [
               { type: "image_url", image_url: { url: originalUrl, detail: "high" } },
               { type: "image_url", image_url: { url: generatedUrl, detail: "high" } },
+              ...catalogReferences.flatMap((reference, index) => [
+                {
+                  type: "text" as const,
+                  text: `Image ${index + 3}: catalog product ${reference.productId}, ${reference.productName}, required role ${reference.requiredRole}.`,
+                },
+                { type: "image_url" as const, image_url: { url: reference.url, detail: "high" } },
+              ]),
               {
                 type: "text",
-                text: "Image 1 is the original room and Image 2 is the redesign. Compare them and return the structural scorecard.",
+                 text: "Evaluate Image 2 against Image 1 and every named catalog reference. Return the complete semantic/design scorecard.",
               },
             ],
           },
@@ -2358,8 +2281,10 @@ async function invokeManagedGrader(
               ? String((part as { text: string }).text) : "",
         ).join("")
       : String(content ?? "");
-    const grade = normaliseGrade(JSON.parse(raw));
-    if (!grade) throw new Error("Managed structural grader returned an invalid scorecard");
+     const grade = normaliseGrade(JSON.parse(raw));
+     if (!grade || !hasCompleteCatalogFidelityDetails(grade, catalogReferences)) {
+       throw new Error("Managed semantic grader returned an invalid or incomplete scorecard");
+     }
     log.info(
       {
         grader_provider: "managed_openai",
@@ -2383,6 +2308,7 @@ export async function gradeStructuralFidelity(
   originalUrl: string,
   generatedUrl: string,
   log: PipelineLogger,
+  catalogReferences: CatalogGradeReference[] = [],
 ): Promise<StructuralGradeResult | null> {
   const token = process.env.REPLICATE_API_TOKEN;
   const hasManagedFallback =
@@ -2424,24 +2350,7 @@ export async function gradeStructuralFidelity(
     return null;
   }
 
-  const systemPrompt =
-    "You are a professional interior-design quality-control grader. " +
-    "Compare the original room photograph (Image 1) to the AI-redesigned output (Image 2) " +
-    "and return ONLY valid JSON matching this exact schema — no markdown fence, no preamble:\n" +
-    '{"hard_fail":bool,"hard_fail_reasons":[str],"scores":{"architecture_camera":int,"function_must_keep":int,' +
-    '"style_legibility":int,"style_separation":int,"scale_layout":int,"buildability":int,' +
-    '"photorealism":int,"brand_quality":int},"total":int,"detected_style":str,"regeneration_instruction":str}\n\n' +
-    "Score ranges: architecture_camera 0-30, function_must_keep 0-15, style_legibility 0-20, " +
-    "style_separation 0-10, scale_layout 0-10, buildability 0-5, photorealism 0-5, brand_quality 0-5.\n\n" +
-    "Hard-fail triggers (set hard_fail:true and list reasons):\n" +
-    "- Any window, door, wall, opening, or fireplace moved, added, removed, or duplicated\n" +
-    "- Camera angle, crop logic, or perspective materially changed\n" +
-    "- Room became a different type or lost required function\n" +
-    "- Image is a collage, split image, watermarked, or contains labels/text\n" +
-    "- Room proportions or ceiling height materially changed\n\n" +
-    "Acceptance thresholds: total>=85, architecture_camera>=27.\n" +
-    "If the image passes, set regeneration_instruction to empty string.\n" +
-    "If it fails, regeneration_instruction must be a single short directive for the retry prompt.";
+  const systemPrompt = buildDesignQualitySystemPrompt(catalogReferences.length > 0);
 
   // ---------------------------------------------------------------------------
   // Bounded re-ask loop: retry on unusable replies (non-JSON, invalid schema,
@@ -2453,15 +2362,17 @@ export async function gradeStructuralFidelity(
       { grader_provider: "replicate_scout", grader_outcome: "skipped_no_token" },
       "Replicate Scout structural grader is not configured — trying managed fallback",
     );
-    return invokeManagedGrader(boundedOriginal, boundedGenerated, systemPrompt, log);
+    return invokeManagedGrader(boundedOriginal, boundedGenerated, systemPrompt, log, catalogReferences);
   }
 
   for (let attempt = 1; attempt <= GRADER_MAX_ATTEMPTS; attempt++) {
-    const result = await invokeGraderOnce(boundedOriginal, boundedGenerated, token, systemPrompt, attempt, log);
+    const result = await invokeGraderOnce(
+      boundedOriginal, boundedGenerated, token, systemPrompt, attempt, log, catalogReferences,
+    );
 
     if (result === null) {
       // HTTP-level failure — model is unavailable, stop immediately.
-      return invokeManagedGrader(boundedOriginal, boundedGenerated, systemPrompt, log);
+      return invokeManagedGrader(boundedOriginal, boundedGenerated, systemPrompt, log, catalogReferences);
     }
 
     if ("grade" in result) {
@@ -2501,7 +2412,7 @@ export async function gradeStructuralFidelity(
     { grader_provider: "replicate_scout", grader_outcome: "skipped_all_unusable", attempts: GRADER_MAX_ATTEMPTS },
     `Replicate Scout returned unusable output on all ${GRADER_MAX_ATTEMPTS} attempts — trying managed fallback`,
   );
-  return invokeManagedGrader(boundedOriginal, boundedGenerated, systemPrompt, log);
+  return invokeManagedGrader(boundedOriginal, boundedGenerated, systemPrompt, log, catalogReferences);
 }
 
 /**
