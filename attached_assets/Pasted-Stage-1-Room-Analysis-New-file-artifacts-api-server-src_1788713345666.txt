@@ -1,0 +1,51 @@
+Stage 1 — Room Analysis
+
+New file: artifacts/api-server/src/lib/roomAnalysis.ts
+
+One vision call against the source photo, run before any catalog work. This is the roomAnalysis parameter that Room_Rules.md §10 already assumes exists in composePrompt() but was never built.
+
+Use the same provider pattern as roomLayoutPlan.ts: meta/llama-4-scout-instruct on Replicate with the Replit-managed structured-vision fallback, bounded serialized retries, strict JSON parsing (join streamed chunks, strip markdown fences), and never accept the canned "My name is Meta AI" response.
+
+Output schema
+ts
+export interface RoomAnalysis {
+  version: 1;
+  observedRoomType: string;          // what the photo shows; log a mismatch with the selected type
+  shape: "rectangular" | "l-shaped" | "irregular" | "open-plan";
+  proportions: "narrow" | "balanced" | "wide";
+  estimatedFloorAreaSqFt: number;    // vision estimate — never authoritative
+  estimatedCeilingHeightFt: number;
+  confidence: "low" | "medium" | "high";
+
+  fixedElements: {
+    flooring:   { material: string; tone: "warm" | "neutral" | "cool"; value: "light" | "mid" | "dark"; description: string };
+    wallFinish: { color: string; value: "light" | "mid" | "dark"; undertone: "warm" | "neutral" | "cool" };
+    trimAndMillwork: string;
+    builtIns: string[];
+    permanentFeatures: string[];     // fireplace, columns, soffits, radiators, vents
+  };
+
+  naturalLight: { direction: string; strength: "dim" | "moderate" | "bright"; quality: "warm" | "neutral" | "cool" };
+
+  openings: {
+    windows: Array<{ wallId: string; normalizedX: number; normalizedWidth: number }>;
+    doors:   Array<{ wallId: string; normalizedX: number; normalizedWidth: number; swingsInto: boolean }>;
+  };
+
+  focalWall: { wallId: string; rationale: string };
+  circulationPaths: string[];
+  existingFurnishings: string[];     // present now; the clear-room pass removes these
+  constraints: string[];             // "low ceiling", "radiator under window", "door swings into the corner"
+
+  capacity: {
+    recommendedPieceCount: { min: number; max: number };
+    rationale: string;
+  };
+}
+
+fixedElements is the part that fixes "doesn't match my style" — you cannot choose a palette without knowing the floor tone and wall value. capacity is the part that fixes "too many items."
+
+Behaviour
+Fail soft. If both providers fail, return null and let the pipeline fall back to today's behaviour. Room analysis must never fail a job.
+Cache per sourceStorageKey so a regenerate does not pay for it twice.
+Log the full analysis at info level; it is a primary debugging surface.
