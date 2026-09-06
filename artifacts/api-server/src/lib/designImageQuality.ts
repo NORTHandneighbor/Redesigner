@@ -115,6 +115,7 @@ export interface StructuralGradeResult {
 }
 
 export const GRADE_TOTAL_PASS = 102;
+export const GRADE_TOTAL_NEAR_PASS = 100;
 export const GRADE_ARCH_PASS = 27;
 export const GRADE_STYLE_PASS = 16;
 export const GRADE_PHOTOREALISM_PASS = 4;
@@ -199,6 +200,32 @@ export function isGradePassing(
     : true;
   return !grade.hard_fail &&
     grade.total >= GRADE_TOTAL_PASS &&
+    grade.scores.architecture_camera >= GRADE_ARCH_PASS &&
+    grade.scores.style_legibility >= GRADE_STYLE_PASS &&
+    grade.scores.photorealism >= GRADE_PHOTOREALISM_PASS &&
+    grade.scores.buildability >= GRADE_BUILDABILITY_PASS &&
+    (!hasCatalogReferences || grade.scores.catalog_product_fidelity >= GRADE_CATALOG_PRODUCT_PASS) &&
+    prominentProductsPass;
+}
+
+/**
+ * Accept a marginal aggregate miss only when every independently enforced
+ * quality dimension already passes. This prevents a one- or two-point total
+ * variance from discarding an otherwise valid render without weakening any
+ * architecture, style, realism, buildability, or product-identity guardrail.
+ */
+export function isGradeNearThreshold(
+  grade: StructuralGradeResult,
+  catalogReferences: boolean | CatalogGradeReference[] = false,
+): boolean {
+  const hasCatalogReferences = catalogReferences === true ||
+    (Array.isArray(catalogReferences) && catalogReferences.length > 0);
+  const prominentProductsPass = Array.isArray(catalogReferences)
+    ? areProminentCatalogProductsPassing(grade, catalogReferences)
+    : true;
+  return !grade.hard_fail &&
+    grade.total >= GRADE_TOTAL_NEAR_PASS &&
+    grade.total < GRADE_TOTAL_PASS &&
     grade.scores.architecture_camera >= GRADE_ARCH_PASS &&
     grade.scores.style_legibility >= GRADE_STYLE_PASS &&
     grade.scores.photorealism >= GRADE_PHOTOREALISM_PASS &&

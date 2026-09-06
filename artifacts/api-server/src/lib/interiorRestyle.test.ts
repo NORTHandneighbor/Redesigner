@@ -38,6 +38,8 @@ import {
   selectProductReferenceImages,
   buildImageRoleManifest,
   selectNarrowProductRepairTarget,
+  describeGradeFailures,
+  isGradeNearThreshold,
   type CatalogPromptItem,
   type StructuralGradeResult,
   type PipelineLogger,
@@ -1714,8 +1716,77 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
       buffer: clearedImage,
       contentType: "image/png",
     });
-    expect(mockEditWithGptImage.mock.calls[1][1]).toEqual([]);
+    expect(mockEditWithGptImage.mock.calls[1][1]).toEqual([
+      "https://storage.example.com/chair.jpg",
+    ]);
     expect(mockEditWithGptImage.mock.calls[1][2]).toMatch(/QUALITY CORRECTION RETRY/i);
+    expect(mockEditWithGptImage.mock.calls[1][2]).toMatch(/same frozen catalog-product reference chain/i);
+  });
+
+  it("accepts a near-threshold total when every required quality dimension passes", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "grader-token");
+    const near = makeGrade();
+    near.scores = {
+      architecture_camera: 28,
+      function_must_keep: 13,
+      style_legibility: 17,
+      style_separation: 7,
+      scale_layout: 8,
+      buildability: 4,
+      photorealism: 4,
+      brand_quality: 4,
+      catalog_product_fidelity: 16,
+    };
+    near.total = Object.values(near.scores).reduce((sum, score) => sum + score, 0);
+    expect(near.total).toBe(101);
+    expect(isGradeNearThreshold(near)).toBe(true);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      id: "grader-test",
+      status: "succeeded",
+      output: [JSON.stringify(near)],
+      urls: { get: "https://api.replicate.com/v1/predictions/grader-test" },
+    }), { status: 200 })));
+
+    const result = await callInteriorDesign(TEST_IMAGE_DATA_URL, "Refresh this living room.", log);
+
+    expect(mockEditWithGptImage).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ graded: true, structuralGrade: near });
+  });
+
+  it("reports the actual dimensions that remain below threshold", () => {
+    const failing = makeGrade();
+    failing.scores.style_legibility = 12;
+    failing.scores.photorealism = 2;
+    failing.total = 95;
+    expect(describeGradeFailures(failing)).toEqual([
+      "style clarity (12/20)",
+      "photorealism (2/5)",
+      "overall design quality (95/120)",
+    ]);
+  });
+
+  it("returns a dimension-specific error after a genuine repeated style failure", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "grader-token");
+    const failing = makeGrade({ regeneration_instruction: "Strengthen the requested style." });
+    failing.scores.style_legibility = 12;
+    failing.total = Object.values(failing.scores).reduce((sum, score) => sum + score, 0);
+    const graderResponse = () => new Response(JSON.stringify({
+      id: "grader-test",
+      status: "succeeded",
+      output: [JSON.stringify(failing)],
+      urls: { get: "https://api.replicate.com/v1/predictions/grader-test" },
+    }), { status: 200 });
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(graderResponse())
+      .mockResolvedValueOnce(graderResponse()));
+
+    await expect(callInteriorDesign(
+      TEST_IMAGE_DATA_URL,
+      "Refresh this living room.",
+      log,
+    )).rejects.toMatchObject({
+      userMessage: expect.stringMatching(/style clarity \(12\/20\).*after two attempts/i),
+    });
   });
 
   it("repairs one wrong product from the accepted candidate using only its reference", async () => {

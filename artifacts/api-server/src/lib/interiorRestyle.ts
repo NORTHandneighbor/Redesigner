@@ -25,6 +25,7 @@ import {
   GRADE_CATALOG_PRODUCT_PASS,
   GRADE_PHOTOREALISM_PASS,
   GRADE_STYLE_PASS,
+  GRADE_TOTAL_NEAR_PASS,
   GRADE_TOTAL_PASS,
   PROMINENT_PRODUCT_FIDELITY_MIN,
   PROMINENT_PRODUCT_IDENTITY_CONFIDENCE_MIN,
@@ -34,6 +35,7 @@ import {
   hasCompleteCatalogFidelityDetails,
   areProminentCatalogProductsPassing,
   isGradeFailing,
+  isGradeNearThreshold,
   isGradePassing,
   normaliseGrade,
   type StructuralGradeResult,
@@ -46,6 +48,7 @@ export {
   GRADE_CATALOG_PRODUCT_PASS,
   GRADE_PHOTOREALISM_PASS,
   GRADE_STYLE_PASS,
+  GRADE_TOTAL_NEAR_PASS,
   GRADE_TOTAL_PASS,
   PROMINENT_PRODUCT_FIDELITY_MIN,
   PROMINENT_PRODUCT_IDENTITY_CONFIDENCE_MIN,
@@ -55,6 +58,7 @@ export {
   hasCompleteCatalogFidelityDetails,
   areProminentCatalogProductsPassing,
   isGradeFailing,
+  isGradeNearThreshold,
   isGradePassing,
   normaliseGrade,
   type StructuralGradeResult,
@@ -1639,6 +1643,49 @@ function isProminentFurnishingRole(role: string): boolean {
     .test(role);
 }
 
+export function describeGradeFailures(
+  grade: StructuralGradeResult,
+  catalogReferences: CatalogGradeReference[] = [],
+): string[] {
+  const failures: string[] = [];
+  if (grade.hard_fail || grade.scores.architecture_camera < GRADE_ARCH_PASS) {
+    failures.push(`room structure and camera (${grade.scores.architecture_camera}/30)`);
+  }
+  if (grade.scores.style_legibility < GRADE_STYLE_PASS) {
+    failures.push(`style clarity (${grade.scores.style_legibility}/20)`);
+  }
+  if (grade.scores.photorealism < GRADE_PHOTOREALISM_PASS) {
+    failures.push(`photorealism (${grade.scores.photorealism}/5)`);
+  }
+  if (grade.scores.buildability < GRADE_BUILDABILITY_PASS) {
+    failures.push(`practical layout quality (${grade.scores.buildability}/5)`);
+  }
+  if (
+    catalogReferences.length > 0 &&
+    (
+      grade.scores.catalog_product_fidelity < GRADE_CATALOG_PRODUCT_PASS ||
+      !areProminentCatalogProductsPassing(grade, catalogReferences)
+    )
+  ) {
+    failures.push(`selected-product fidelity (${grade.scores.catalog_product_fidelity}/20)`);
+  }
+  if (grade.total < GRADE_TOTAL_NEAR_PASS) {
+    failures.push(`overall design quality (${grade.total}/120)`);
+  }
+  return failures.length > 0 ? failures : [`overall design quality (${grade.total}/120)`];
+}
+
+function repeatedGradeFailureUserMessage(
+  grade: StructuralGradeResult,
+  catalogReferences: CatalogGradeReference[],
+): string {
+  const dimensions = describeGradeFailures(grade, catalogReferences);
+  const joined = dimensions.length === 1
+    ? dimensions[0]
+    : `${dimensions.slice(0, -1).join(", ")} and ${dimensions.at(-1)}`;
+  return `The AI redesign did not pass quality review for ${joined} after two attempts. Please try again.`;
+}
+
 function expectedOutputPixels(size: SupportedOutputSize): { width: number; height: number } {
   const [width, height] = size.split("x").map(Number);
   return { width, height };
@@ -1709,6 +1756,13 @@ async function runGeneratedImageWithGradeCheck(
       : `Structural grade failed (arch=${grade.scores.architecture_camera}/30, total=${grade.total}/120, hard_fail=${grade.hard_fail})`,
   );
   if (isGradePassing(grade, catalogReferences)) return { image: firstImage, graded: true, structuralGrade: grade };
+  if (isGradeNearThreshold(grade, catalogReferences)) {
+    log.info(
+      { total: grade.total, near_threshold_minimum: GRADE_TOTAL_NEAR_PASS },
+      "Accepted near-threshold grade because every required quality dimension passed",
+    );
+    return { image: firstImage, graded: true, structuralGrade: grade };
+  }
 
   const requiresArchitectureRetry =
     grade.hard_fail || grade.scores.architecture_camera < GRADE_ARCH_PASS;
@@ -1765,12 +1819,21 @@ async function runGeneratedImageWithGradeCheck(
       ? "Retry structural grade passed"
       : `Retry structural grade still failing (arch=${retryGrade.scores.architecture_camera}/30, total=${retryGrade.total}/120)`,
   );
-  if (!isGradePassing(retryGrade, catalogReferences)) {
+  if (
+    !isGradePassing(retryGrade, catalogReferences) &&
+    !isGradeNearThreshold(retryGrade, catalogReferences)
+  ) {
     throw new ProviderError(
-      "The AI redesign could not meet the required room and style quality after two attempts. Please try again.",
+      repeatedGradeFailureUserMessage(retryGrade, catalogReferences),
       `Repeated acceptance failure: attempt 1 total=${grade.total}/120, arch=${grade.scores.architecture_camera}/30, ` +
         `style=${grade.scores.style_legibility}/20; attempt 2 total=${retryGrade.total}/120, ` +
         `arch=${retryGrade.scores.architecture_camera}/30, style=${retryGrade.scores.style_legibility}/20`,
+    );
+  }
+  if (!isGradePassing(retryGrade, catalogReferences)) {
+    log.info(
+      { total: retryGrade.total, near_threshold_minimum: GRADE_TOTAL_NEAR_PASS, attempt: 2 },
+      "Accepted near-threshold retry because every required quality dimension passed",
     );
   }
   return { image: retryImage, graded: true, structuralGrade: retryGrade };
@@ -2056,9 +2119,12 @@ export async function callInteriorDesign(
             runMultiReferenceRender(initialDesignBrief, correctionSummary(narrowedPrompt)),
           quality: (narrowedPrompt) => editWithRetry(
             selectedCandidate.image,
-            [],
-            `Correct only the evaluated finish or image-quality weakness. ${correctionSummary(narrowedPrompt)} ` +
-              initialDesignBrief + " " + layoutSummary + " " + passGuardrails,
+            selectedReferences.map(({ photo }) => photo),
+            `QUALITY CORRECTION RETRY — Image 1 is the accepted room candidate. Preserve its camera, crop, ` +
+              `architecture, geometry, layout, and all correctly rendered furnishings. Images 2 onward are the ` +
+              `same frozen catalog-product reference chain used for the original candidate; preserve and restore ` +
+              `those exact product identities without substitution. ${productInstructions} ` +
+              `${correctionSummary(narrowedPrompt)} ${initialDesignBrief} ${layoutSummary} ${passGuardrails}`,
           ),
           catalog: (narrowedPrompt, target) =>
             editWithRetry(selectedCandidate.image, [target.url], narrowedPrompt),
