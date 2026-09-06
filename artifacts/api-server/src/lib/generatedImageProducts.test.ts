@@ -55,7 +55,19 @@ describe("generated image product render metadata", () => {
       shoppable: true,
     };
 
-    expect(buildGeneratedImageRenderMetadata([sectional, table], { "sectional-1": 86 })).toEqual([
+    expect(buildGeneratedImageRenderMetadata([sectional, table], {
+      "sectional-1": {
+        product_id: "sectional-1",
+        detected: true,
+        identity_confidence: 0.9,
+        shape_match: 0.88,
+        material_match: 0.84,
+        color_match: 0.92,
+        placement_match: 0.86,
+        score: 86,
+        evidence: "Distinctive sectional identity is visible.",
+      },
+    })).toEqual([
       {
         productId: "sectional-1",
         requiredFurnishingRole: "seating",
@@ -65,6 +77,16 @@ describe("generated image product render metadata", () => {
         },
         includedInFinalImageReferenceSet: true,
         productFidelityScore: 86,
+        productFidelity: {
+          detected: true,
+          identity_confidence: 0.9,
+          shape_match: 0.88,
+          material_match: 0.84,
+          color_match: 0.92,
+          placement_match: 0.86,
+          score: 86,
+          evidence: "Distinctive sectional identity is visible.",
+        },
       },
       {
         productId: "table-1",
@@ -74,6 +96,7 @@ describe("generated image product render metadata", () => {
         },
         includedInFinalImageReferenceSet: true,
         productFidelityScore: null,
+        productFidelity: null,
       },
     ]);
   });

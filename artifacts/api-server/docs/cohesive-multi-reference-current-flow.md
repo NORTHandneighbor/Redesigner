@@ -271,6 +271,20 @@ Semantic/design grading uses the separate contracts in
 5. Validates the complete semantic scorecard and requires exactly one
    per-product fidelity finding for every supplied catalog hero.
 
+Each product finding records:
+
+- `detected`
+- `identity_confidence`
+- `shape_match`
+- `material_match`
+- `color_match`
+- `placement_match`
+- an overall 0–100 product-fidelity score
+- concise visual evidence
+
+Confidence and component-match scores use a 0–1 range. Products are matched by
+their explicit catalog ID; category similarity is never sufficient.
+
 Hard grading rules include architecture/camera drift and invented or changed
 openings. The expanded 120-point rubric retains architecture/camera, function,
 style legibility, style separation, scale/layout, buildability, photorealism,
@@ -281,6 +295,8 @@ and brand quality, and adds a substantial 20-point
 - total score at least `102`
 - architecture/camera score at least `27`
 - catalog-product fidelity at least `15/20` when references are supplied
+- every prominent shoppable product detected with identity confidence at least
+  `0.75` and overall product fidelity at least `75/100`
 - the remaining configured style, buildability, and photorealism minimums
 
 If the first grade fails, the worker performs one targeted retry:
@@ -297,7 +313,8 @@ automated acceptance pass.
 
 The final scorecard and `graded`/`ungraded` outcome are persisted on the job.
 Per-product 0–100 fidelity findings also populate the product traceability
-metadata without changing verifier-approved Shop the Look membership.
+metadata, including the component match scores and evidence, without changing
+verifier-approved Shop the Look membership.
 
 ## 9. Master, thumbnail, product verification, and review gate
 

@@ -398,7 +398,7 @@ router.post(
           matchedItems,
           Object.fromEntries(
             (structuralGrade?.catalog_product_fidelity_details ?? [])
-              .map((finding) => [finding.product_id, finding.score]),
+              .map((finding) => [finding.product_id, finding]),
           ),
         );
       } catch (err) {

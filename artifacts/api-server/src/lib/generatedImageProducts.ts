@@ -5,6 +5,7 @@ import {
   selectShoppableCatalogItems,
   type CatalogPromptItem,
 } from "./interiorRestyle.js";
+import type { CatalogProductFidelityFinding } from "./designImageQuality.js";
 import { ObjectStorageService } from "./objectStorage.js";
 
 const objectStorageService = new ObjectStorageService();
@@ -19,11 +20,12 @@ export interface GeneratedImageRenderProductMetadata {
   includedInFinalImageReferenceSet: boolean;
   /** Reserved for a later product-identity grader; null means not yet scored. */
   productFidelityScore: number | null;
+  productFidelity: Omit<CatalogProductFidelityFinding, "product_id"> | null;
 }
 
 export function buildGeneratedImageRenderMetadata(
   renderedItems: CatalogPromptItem[],
-  productFidelityScores: Readonly<Record<string, number>> = {},
+  productFidelityFindings: Readonly<Record<string, CatalogProductFidelityFinding>> = {},
 ): GeneratedImageRenderProductMetadata[] {
   const catalogItems = selectShoppableCatalogItems(renderedItems)
     .filter((item): item is CatalogPromptItem & { id: string } => typeof item.id === "string");
@@ -56,8 +58,20 @@ export function buildGeneratedImageRenderMetadata(
           }
         : null,
       includedInFinalImageReferenceSet: Boolean(references?.hero),
-      productFidelityScore: Number.isFinite(productFidelityScores[item.id])
-        ? productFidelityScores[item.id]
+      productFidelityScore: Number.isFinite(productFidelityFindings[item.id]?.score)
+        ? productFidelityFindings[item.id].score
+        : null,
+      productFidelity: productFidelityFindings[item.id]
+        ? {
+            detected: productFidelityFindings[item.id].detected,
+            identity_confidence: productFidelityFindings[item.id].identity_confidence,
+            shape_match: productFidelityFindings[item.id].shape_match,
+            material_match: productFidelityFindings[item.id].material_match,
+            color_match: productFidelityFindings[item.id].color_match,
+            placement_match: productFidelityFindings[item.id].placement_match,
+            score: productFidelityFindings[item.id].score,
+            evidence: productFidelityFindings[item.id].evidence,
+          }
         : null,
     };
   });
@@ -71,12 +85,12 @@ export async function recordGeneratedImageProducts(
   storageKey: string,
   shopTheLookItems: CatalogPromptItem[],
   renderedItems: CatalogPromptItem[] = shopTheLookItems,
-  productFidelityScores: Readonly<Record<string, number>> = {},
+  productFidelityFindings: Readonly<Record<string, CatalogProductFidelityFinding>> = {},
 ): Promise<void> {
   const ids = shopTheLookItems
     .map((i) => i.id)
     .filter((id): id is string => typeof id === "string");
-  const renderMetadata = buildGeneratedImageRenderMetadata(renderedItems, productFidelityScores);
+  const renderMetadata = buildGeneratedImageRenderMetadata(renderedItems, productFidelityFindings);
   await db
     .insert(generatedImageProducts)
     .values({ storageKey, catalogItemIds: JSON.stringify(ids), renderMetadata })

@@ -28,6 +28,7 @@ import {
   STRUCTURAL_GRADE_JSON_SCHEMA,
   buildDesignQualitySystemPrompt,
   hasCompleteCatalogFidelityDetails,
+  areProminentCatalogProductsPassing,
   isGradeFailing,
   isGradePassing,
   normaliseGrade,
@@ -43,6 +44,7 @@ export {
   STRUCTURAL_GRADE_JSON_SCHEMA,
   buildDesignQualitySystemPrompt,
   hasCompleteCatalogFidelityDetails,
+  areProminentCatalogProductsPassing,
   isGradeFailing,
   isGradePassing,
   normaliseGrade,
@@ -1572,6 +1574,11 @@ function imageAsDataUrl(image: GeneratedImage): string {
   return `data:${image.contentType};base64,${image.buffer.toString("base64")}`;
 }
 
+function isProminentFurnishingRole(role: string): boolean {
+  return /\b(sofa|sectional|seating|chair|bed|table|desk|island|cabinet|console|dresser|bookcase|storage|rug)\b/i
+    .test(role);
+}
+
 function expectedOutputPixels(size: SupportedOutputSize): { width: number; height: number } {
   const [width, height] = size.split("x").map(Number);
   return { width, height };
@@ -1631,20 +1638,23 @@ async function runGeneratedImageWithGradeCheck(
       total: grade.total,
       detected_style: grade.detected_style,
       structural_drift: grade.hard_fail || grade.scores.architecture_camera < GRADE_ARCH_PASS,
-      acceptance_failure: isGradeFailing(grade, catalogReferences.length > 0),
+      acceptance_failure: isGradeFailing(grade, catalogReferences),
       attempt: 1,
     },
-    isGradePassing(grade, catalogReferences.length > 0)
+    isGradePassing(grade, catalogReferences)
       ? "Structural grade passed"
       : `Structural grade failed (arch=${grade.scores.architecture_camera}/30, total=${grade.total}/100, hard_fail=${grade.hard_fail})`,
   );
-  if (isGradePassing(grade, catalogReferences.length > 0)) return { image: firstImage, graded: true, structuralGrade: grade };
+  if (isGradePassing(grade, catalogReferences)) return { image: firstImage, graded: true, structuralGrade: grade };
 
   const requiresArchitectureRetry =
     grade.hard_fail || grade.scores.architecture_camera < GRADE_ARCH_PASS;
   const requiresCatalogRetry =
     catalogReferences.length > 0 &&
-    grade.scores.catalog_product_fidelity < GRADE_CATALOG_PRODUCT_PASS;
+    (
+      grade.scores.catalog_product_fidelity < GRADE_CATALOG_PRODUCT_PASS ||
+      !areProminentCatalogProductsPassing(grade, catalogReferences)
+    );
   const retryPrompt = requiresArchitectureRetry
     ? buildNarrowedArchitecturePrompt(prompt, grade.regeneration_instruction)
     : buildQualityRetryPrompt(prompt, grade);
@@ -1674,14 +1684,14 @@ async function runGeneratedImageWithGradeCheck(
       total: retryGrade.total,
       detected_style: retryGrade.detected_style,
       structural_drift: retryGrade.hard_fail || retryGrade.scores.architecture_camera < GRADE_ARCH_PASS,
-      acceptance_failure: isGradeFailing(retryGrade, catalogReferences.length > 0),
+      acceptance_failure: isGradeFailing(retryGrade, catalogReferences),
       attempt: 2,
     },
-    isGradePassing(retryGrade, catalogReferences.length > 0)
+    isGradePassing(retryGrade, catalogReferences)
       ? "Retry structural grade passed"
       : `Retry structural grade still failing (arch=${retryGrade.scores.architecture_camera}/30, total=${retryGrade.total}/100)`,
   );
-  if (!isGradePassing(retryGrade, catalogReferences.length > 0)) {
+  if (!isGradePassing(retryGrade, catalogReferences)) {
     throw new ProviderError(
       "The AI redesign could not meet the required room and style quality after two attempts. Please try again.",
       `Repeated acceptance failure: attempt 1 total=${grade.total}/100, arch=${grade.scores.architecture_camera}/30, ` +
@@ -1860,6 +1870,7 @@ export async function callInteriorDesign(
             productName: item.name,
             requiredRole: item.requiredCategory ?? item.category,
             url: photo,
+            prominent: isProminentFurnishingRole(item.requiredCategory ?? item.category),
           }))
           .filter((reference) => Boolean(reference.productId)),
       );
@@ -2072,7 +2083,7 @@ async function invokeGraderOnce(
                   ...catalogReferences.flatMap((reference, index) => [
                     {
                       type: "text" as const,
-                      text: `Image ${index + 3}: catalog product ${reference.productId}, ${reference.productName}, required role ${reference.requiredRole}.`,
+                      text: `Image ${index + 3}: catalog product ${reference.productId}, ${reference.productName}, required role ${reference.requiredRole}, prominent=${reference.prominent}.`,
                     },
                     { type: "image_url" as const, image_url: { url: reference.url } },
                   ]),
@@ -2245,7 +2256,7 @@ async function invokeManagedGrader(
               ...catalogReferences.flatMap((reference, index) => [
                 {
                   type: "text" as const,
-                  text: `Image ${index + 3}: catalog product ${reference.productId}, ${reference.productName}, required role ${reference.requiredRole}.`,
+                  text: `Image ${index + 3}: catalog product ${reference.productId}, ${reference.productName}, required role ${reference.requiredRole}, prominent=${reference.prominent}.`,
                 },
                 { type: "image_url" as const, image_url: { url: reference.url, detail: "high" } },
               ]),

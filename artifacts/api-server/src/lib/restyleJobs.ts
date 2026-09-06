@@ -371,7 +371,7 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
         products,
         Object.fromEntries(
           (structuralGrade?.catalog_product_fidelity_details ?? [])
-            .map((finding) => [finding.product_id, finding.score]),
+            .map((finding) => [finding.product_id, finding]),
         ),
       );
     } catch (err) {

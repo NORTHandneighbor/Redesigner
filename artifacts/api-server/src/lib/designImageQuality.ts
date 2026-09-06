@@ -1,5 +1,11 @@
 export interface CatalogProductFidelityFinding {
   product_id: string;
+  detected: boolean;
+  identity_confidence: number;
+  shape_match: number;
+  material_match: number;
+  color_match: number;
+  placement_match: number;
   score: number;
   evidence: string;
 }
@@ -9,6 +15,7 @@ export interface CatalogGradeReference {
   productName: string;
   requiredRole: string;
   url: string;
+  prominent: boolean;
 }
 
 export const SCORE_BOUNDS: Readonly<Record<keyof StructuralGradeScores, number>> = {
@@ -47,9 +54,18 @@ export const STRUCTURAL_GRADE_JSON_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["product_id", "score", "evidence"],
+        required: [
+          "product_id", "detected", "identity_confidence", "shape_match",
+          "material_match", "color_match", "placement_match", "score", "evidence",
+        ],
         properties: {
           product_id: { type: "string" },
+          detected: { type: "boolean" },
+          identity_confidence: { type: "number", minimum: 0, maximum: 1 },
+          shape_match: { type: "number", minimum: 0, maximum: 1 },
+          material_match: { type: "number", minimum: 0, maximum: 1 },
+          color_match: { type: "number", minimum: 0, maximum: 1 },
+          placement_match: { type: "number", minimum: 0, maximum: 1 },
           score: { type: "integer", minimum: 0, maximum: 100 },
           evidence: { type: "string", maxLength: 500 },
         },
@@ -68,7 +84,7 @@ export function buildDesignQualitySystemPrompt(hasCatalogReferences: boolean): s
     "Return strict JSON only. Scores: architecture_camera 0-30, function_must_keep 0-15, style_legibility 0-20, style_separation 0-10, scale_layout 0-10, buildability 0-5, photorealism 0-5, brand_quality 0-5, catalog_product_fidelity 0-20. Total is their sum, maximum 120. " +
     "Catalog fidelity is identity fidelity, not category similarity: compare silhouette, proportions, upholstery or material, color, arms, legs/base, cushions, seams, and distinctive construction. " +
     (hasCatalogReferences
-      ? "Return exactly one catalog_product_fidelity_details entry per named product. Weight major furniture heavily; a substituted or materially altered product must score poorly. "
+      ? "Return exactly one catalog_product_fidelity_details entry per named product with detected, identity_confidence, shape_match, material_match, color_match, placement_match, overall score, and concise evidence. Each confidence/match field is 0 to 1 and score is 0 to 100. Weight prominent major furniture heavily; a missing, substituted, or materially altered product must score poorly. "
       : "No catalog product references are supplied: set catalog_product_fidelity to 20 as a neutral non-applicable score and return an empty catalog_product_fidelity_details array. ") +
     "Hard fail architecture moved/added/removed openings, materially changed camera/crop/perspective, changed room type, collage/text/watermark, or materially changed room proportions. " +
     "Passing requires total>=102 and architecture_camera>=27; when catalog references exist catalog_product_fidelity must be >=15. " +
@@ -104,6 +120,8 @@ export const GRADE_STYLE_PASS = 16;
 export const GRADE_PHOTOREALISM_PASS = 4;
 export const GRADE_BUILDABILITY_PASS = 4;
 export const GRADE_CATALOG_PRODUCT_PASS = 15;
+export const PROMINENT_PRODUCT_FIDELITY_MIN = 75;
+export const PROMINENT_PRODUCT_IDENTITY_CONFIDENCE_MIN = 0.75;
 
 export function normaliseGrade(raw: unknown): StructuralGradeResult | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
@@ -126,6 +144,12 @@ export function normaliseGrade(raw: unknown): StructuralGradeResult | null {
     if (
       typeof detail.product_id !== "string" || !detail.product_id ||
       seen.has(detail.product_id) ||
+      typeof detail.detected !== "boolean" ||
+      !unitScore(detail.identity_confidence) ||
+      !unitScore(detail.shape_match) ||
+      !unitScore(detail.material_match) ||
+      !unitScore(detail.color_match) ||
+      !unitScore(detail.placement_match) ||
       typeof detail.score !== "number" || !Number.isFinite(detail.score) ||
       detail.score < 0 || detail.score > 100 ||
       typeof detail.evidence !== "string"
@@ -133,6 +157,12 @@ export function normaliseGrade(raw: unknown): StructuralGradeResult | null {
     seen.add(detail.product_id);
     details.push({
       product_id: detail.product_id,
+      detected: detail.detected,
+      identity_confidence: detail.identity_confidence as number,
+      shape_match: detail.shape_match as number,
+      material_match: detail.material_match as number,
+      color_match: detail.color_match as number,
+      placement_match: detail.placement_match as number,
       score: detail.score,
       evidence: detail.evidence.slice(0, 500),
     });
@@ -154,18 +184,51 @@ export function normaliseGrade(raw: unknown): StructuralGradeResult | null {
   };
 }
 
-export function isGradePassing(grade: StructuralGradeResult, hasCatalogReferences = false): boolean {
+function unitScore(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1;
+}
+
+export function isGradePassing(
+  grade: StructuralGradeResult,
+  catalogReferences: boolean | CatalogGradeReference[] = false,
+): boolean {
+  const hasCatalogReferences = catalogReferences === true ||
+    (Array.isArray(catalogReferences) && catalogReferences.length > 0);
+  const prominentProductsPass = Array.isArray(catalogReferences)
+    ? areProminentCatalogProductsPassing(grade, catalogReferences)
+    : true;
   return !grade.hard_fail &&
     grade.total >= GRADE_TOTAL_PASS &&
     grade.scores.architecture_camera >= GRADE_ARCH_PASS &&
     grade.scores.style_legibility >= GRADE_STYLE_PASS &&
     grade.scores.photorealism >= GRADE_PHOTOREALISM_PASS &&
     grade.scores.buildability >= GRADE_BUILDABILITY_PASS &&
-    (!hasCatalogReferences || grade.scores.catalog_product_fidelity >= GRADE_CATALOG_PRODUCT_PASS);
+    (!hasCatalogReferences || grade.scores.catalog_product_fidelity >= GRADE_CATALOG_PRODUCT_PASS) &&
+    prominentProductsPass;
 }
 
-export function isGradeFailing(grade: StructuralGradeResult, hasCatalogReferences = false): boolean {
-  return !isGradePassing(grade, hasCatalogReferences);
+export function areProminentCatalogProductsPassing(
+  grade: StructuralGradeResult,
+  references: CatalogGradeReference[],
+): boolean {
+  const findingById = new Map(
+    grade.catalog_product_fidelity_details.map((finding) => [finding.product_id, finding]),
+  );
+  return references.filter((reference) => reference.prominent).every((reference) => {
+    const finding = findingById.get(reference.productId);
+    return Boolean(
+      finding?.detected &&
+      finding.score >= PROMINENT_PRODUCT_FIDELITY_MIN &&
+      finding.identity_confidence >= PROMINENT_PRODUCT_IDENTITY_CONFIDENCE_MIN,
+    );
+  });
+}
+
+export function isGradeFailing(
+  grade: StructuralGradeResult,
+  catalogReferences: boolean | CatalogGradeReference[] = false,
+): boolean {
+  return !isGradePassing(grade, catalogReferences);
 }
 
 export function hasCompleteCatalogFidelityDetails(
