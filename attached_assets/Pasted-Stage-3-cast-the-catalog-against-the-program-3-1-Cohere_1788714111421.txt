@@ -1,0 +1,40 @@
+Stage 3 — cast the catalog against the program
+3.1 Coherence-ranked casting
+
+New file: artifacts/api-server/src/lib/catalogCasting.ts
+
+Replace the first-match-wins loop in planRoomFurnishings(). For each program role, score every room-compatible candidate on:
+
+Signal	Weight	Source
+Role fit	highest	requirementMatches() against role.matchTerms
+Coherence with already-cast items	high	wood tone, metal finish, value, formality — see 3.2
+Coherence with paletteAnchors	high	same attributes vs. the program
+Dimensional fit	high	widthIn/depthIn vs. role.targetFootprintIn
+Style / direction tags	medium	styles, designDirections
+Determinism tiebreak	lowest	id
+
+Cast roles in priority order so hero pieces set the palette and later pieces are scored against what is already in the room. This is the mechanism that fixes "they don't match well together": items are currently chosen independently, and coherence is a property of the set.
+
+Stop casting at program.maxPieces. Unfilled roles become non-shoppable fillers as today.
+
+3.2 Product visual attributes
+
+Coherence scoring needs attributes the catalog does not currently store. catalog_items has notes, category, name, and photos, but nothing structured about material or colour.
+
+Do not require manual re-tagging of the existing catalog. Instead add a nullable visualAttributes jsonb column, populated lazily by one vision call over the product's primary photo the first time an item is cast, then cached on the row:
+
+ts
+interface ProductVisualAttributes {
+  version: 1;
+  dominantColor: string;
+  colorValue: "light" | "mid" | "dark";
+  undertone: "warm" | "neutral" | "cool";
+  primaryMaterial: string;
+  woodTone?: string;
+  metalFinish?: string;
+  formality: "casual" | "tailored" | "formal";
+  visualWeight: "light" | "medium" | "substantial";
+  finish: "matte" | "satin" | "glossy";
+}
+
+Provide an admin endpoint to backfill the whole catalog in one pass so the first customer redesign after deploy is not paying for enrichment. Enrichment failure is non-fatal: fall back to text heuristics over name + notes.
