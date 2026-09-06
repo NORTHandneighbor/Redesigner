@@ -252,8 +252,7 @@ router.post(
     try {
       matchedItems = await matchCatalogItems(
         roomType,
-        parsedMood.moodId ?? defaultDesignDirection(),
-         normalizedStyleId,
+        normalizedStyleId,
         24,
         req.log,
       );

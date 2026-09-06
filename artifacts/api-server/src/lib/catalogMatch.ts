@@ -2,7 +2,7 @@ import { db, catalogItems } from "@workspace/db";
 import { asc } from "drizzle-orm";
 import type { CatalogPromptItem, PipelineLogger } from "./interiorRestyle.js";
 import { ObjectStorageService } from "./objectStorage.js";
-import { inferProductVisualAttributes, isEarthyModernEligible, parseProductVisualAttributes } from "./catalogCasting.js";
+import { parseProductVisualAttributes } from "./catalogCasting.js";
 
 const objectStorageService = new ObjectStorageService();
 
@@ -24,10 +24,9 @@ export class CatalogUnavailableError extends Error {
 }
 
 /**
- * Auto-pick catalog products for a redesign (Client Mode): items whose
- * design direction matches the active direction and whose room types
- * include the target room (or are unrestricted). Newest first, capped so
- * the prompt stays within budget.
+ * Return catalog candidates for a redesign. Room compatibility is the hard
+ * boundary. Within that boundary, explicit style matches rank first and all
+ * remaining room-compatible products form the fallback tier.
  *
  * Redesigns furnish exclusively from the catalog, so this fails loudly:
  * a DB error throws CatalogUnavailableError (callers should 503) and an
@@ -36,8 +35,7 @@ export class CatalogUnavailableError extends Error {
  */
 export async function matchCatalogItems(
   roomType: string,
-  _designDirection = "warm-collected",
-  _styleId?: string,
+  styleId?: string,
   limit = 24,
   log?: PipelineLogger,
 ): Promise<CatalogPromptItem[]> {
@@ -61,15 +59,37 @@ export async function matchCatalogItems(
   };
   const fitsRoom = (r: (typeof rows)[number]) => roomCompatibility(r).matches;
 
-  // Room is the hard boundary. Historic style/direction columns are retained
-  // as metadata only; deterministic visual eligibility is the new boundary.
-  const matched = rows.filter((row) => fitsRoom(row) && isEarthyModernEligible({
-    id: row.id, name: row.name, category: row.category, notes: row.notes,
-    styles: parseStringArray(row.styles), designDirections: parseStringArray(row.designDirections),
-    visualAttributes: parseProductVisualAttributes(row.visualAttributes) ?? inferProductVisualAttributes({
-      id: row.id, name: row.name, category: row.category, notes: row.notes,
-    }),
-  }));
+  const hasImage = (row: (typeof rows)[number]): boolean => {
+    if (row.imageStorageKey || row.externalImageUrl) return true;
+    return parseStringArray(row.extraImageKeys).length > 0 ||
+      parseStringArray(row.externalImageUrls).length > 0;
+  };
+  const dimensionCount = (row: (typeof rows)[number]): number =>
+    [row.widthIn, row.depthIn, row.heightIn]
+      .filter((value) => typeof value === "number" && Number.isFinite(value) && value > 0)
+      .length;
+  const hasCategory = (row: (typeof rows)[number]): boolean =>
+    typeof row.category === "string" && row.category.trim().length > 0;
+  const exactStyleMatch = (row: (typeof rows)[number]): boolean =>
+    Boolean(styleId && parseStringArray(row.styles).includes(styleId));
+  const metadataScore = (row: (typeof rows)[number]): number =>
+    (hasCategory(row) ? 8 : 0) +
+    (hasImage(row) ? 4 : 0) +
+    dimensionCount(row);
+
+  // designDirections remains catalog metadata for legacy records, but it is
+  // deliberately absent from matching and ranking.
+  const matched = rows
+    .filter(fitsRoom)
+    .sort((left, right) => {
+      const styleDifference = Number(exactStyleMatch(right)) - Number(exactStyleMatch(left));
+      if (styleDifference !== 0) return styleDifference;
+      const metadataDifference = metadataScore(right) - metadataScore(left);
+      if (metadataDifference !== 0) return metadataDifference;
+      const categoryDifference = (left.category ?? "").localeCompare(right.category ?? "");
+      if (categoryDifference !== 0) return categoryDifference;
+      return left.id.localeCompare(right.id);
+    });
   const rejected = rows.flatMap((row) => {
     const compatibility = roomCompatibility(row);
     return compatibility.matches ? [] : [{
@@ -81,10 +101,13 @@ export async function matchCatalogItems(
   });
   log?.info({
     roomType,
+    styleId: styleId ?? null,
     compatibleProductCount: matched.length,
+    exactStyleMatchCount: matched.filter(exactStyleMatch).length,
+    roomFallbackCount: matched.filter((row) => !exactStyleMatch(row)).length,
     categoriesFound: [...new Set(matched.map((row) => row.category))],
     rejectedProducts: rejected,
-  }, "Filtered catalog products by room compatibility");
+  }, "Ranked room-compatible catalog products");
 
   return Promise.all(
     matched.slice(0, limit).map(async (r) => {

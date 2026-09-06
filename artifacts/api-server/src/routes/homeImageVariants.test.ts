@@ -311,7 +311,7 @@ describe("POST /home-images/:id/restyle", () => {
       .send({ imageKey: "concept1", roomType: "living-room" });
     expect(res.status).toBe(201);
     expect(mockMatchCatalogItems).toHaveBeenCalledWith(
-      "living-room", "warm-collected", "earthy-modern", 24, expect.anything(),
+      "living-room", "earthy-modern", 24, expect.anything(),
     );
     expect(mockAnalyzeSourceRoom).toHaveBeenCalledWith(
       "https://storage.example.com/photo.jpg",

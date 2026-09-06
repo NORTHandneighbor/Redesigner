@@ -256,7 +256,7 @@ describe("POST /image-gen/restyle", () => {
       .send({ ...BASE_BODY, styleId: undefined });
     expect(res.status).toBe(202);
     expect(mockMatchCatalogItems).toHaveBeenCalledWith(
-      "living-room", "warm-collected", "earthy-modern", 24, expect.anything(),
+      "living-room", "earthy-modern", 24, expect.anything(),
     );
     expect(mockAnalyzeSourceRoom).toHaveBeenCalledWith(
       "https://storage.example.com/photo.jpg",

@@ -94,7 +94,7 @@ async function buildMobileRestylePrompt(
 
   const resolvedRoomType = roomType ?? "room";
   let catalogCandidates = await matchCatalogItems(
-    resolvedRoomType, moodId ?? defaultDesignDirection(), resolvedStyleId, 24, log,
+    resolvedRoomType, resolvedStyleId, 24, log,
   );
   if (catalogCandidates.length === 0) {
     throw new EmptyCatalogError(resolvedRoomType);
