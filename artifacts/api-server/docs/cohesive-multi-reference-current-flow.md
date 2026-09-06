@@ -128,14 +128,22 @@ the job before the paid image work begins.
 `buildRestylePrompt()` emits a compact production contract in a fixed order:
 
 1. Image 1 as the untouched room authority
-2. Architecture lock, opening inventory, and function-critical preservation
-3. Room goal, dimensions, and estimated-versus-verified fit language
-4. North + Neighbor / Earthy Modern style and independent mood
-5. Numbered catalog image references with exact product identities
-6. Authoritative placement instructions from the accepted layout plan
-7. Explicit non-shoppable filler instructions
-8. Photography and rendering standard
-9. Concise negative constraints
+2. Permission contract separating strict architecture from high furniture and styling freedom
+3. Architecture lock, opening inventory, and function-critical preservation
+4. Room goal, dimensions, and estimated-versus-verified fit language
+5. North + Neighbor / Earthy Modern style and independent mood
+6. Numbered catalog image references with exact product identities
+7. Authoritative placement instructions from the accepted layout plan
+8. Explicit non-shoppable filler instructions
+9. Photography and rendering standard
+10. Concise negative constraints
+
+The permission contract is explicit: `architectureLock: strict`,
+`existingFurnitureFreedom: high`, and `stylingFreedom: high`. Architecture
+includes the camera, perspective, walls, windows, doors, ceiling, permanent
+built-ins, and room proportions. Movable furniture may be replaced unless the
+user explicitly asked to keep it; styling may be substantially redesigned
+within the catalog, layout, and brand constraints.
 
 The builder still parses the named production-template sections from
 `Room_Rules.md`, but includes only bounded render-relevant guidance rather than

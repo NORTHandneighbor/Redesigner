@@ -549,6 +549,7 @@ describe("buildRestylePrompt — catalog items present", () => {
     );
     const headings = [
       "IMAGE 1 AUTHORITY —",
+      "PERMISSION CONTRACT —",
       "ARCHITECTURE LOCK —",
       "ROOM GOAL —",
       "NORTH + NEIGHBOR / EARTHY MODERN STYLE —",
@@ -567,6 +568,19 @@ describe("buildRestylePrompt — catalog items present", () => {
     expect(prompt).toContain("Do not substitute another design");
     expect(prompt).toContain('AUTHORITATIVE PRODUCT PLACEMENT — required role "seating"');
     expect(prompt.split(/\s+/).length).toBeLessThan(900);
+  });
+
+  it("separates strict architecture from high furniture and styling freedom", () => {
+    const prompt = buildRestylePrompt(undefined, "bedroom", undefined, []);
+
+    expect(prompt).toContain(
+      "architectureLock: strict; existingFurnitureFreedom: high; stylingFreedom: high",
+    );
+    expect(prompt).toMatch(/camera position, perspective, walls, windows, doors, ceiling/i);
+    expect(prompt).toMatch(/permanent built-ins.*room proportions/i);
+    expect(prompt).toMatch(/existing movable furniture may be replaced/i);
+    expect(prompt).toMatch(/styling can be freely redesigned/i);
+    expect(prompt).toMatch(/unless the user explicitly requested it be kept/i);
   });
 
   it("includes style palette materials and forms in the shared design brief", () => {

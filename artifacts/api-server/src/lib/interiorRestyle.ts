@@ -1354,9 +1354,12 @@ function architectureAndQualityClauses(
   analysis?: RoomAnalysis | null,
 ): string {
   return (
-    "ARCHITECTURE — preserve the exact camera, lens perspective, crop, room dimensions, walls, windows, doors, ceiling " +
-    "geometry, flooring, fireplaces, vents, and built-ins. Change only elements explicitly named in " +
-    "this pass; never move, resize, add, or remove architecture. " +
+    "RENDER CONTRACT — architectureLock: strict; existingFurnitureFreedom: high; stylingFreedom: high. " +
+    "ARCHITECTURE — preserve the exact camera, lens perspective, crop, room proportions, walls, windows, doors, ceiling " +
+    "geometry, flooring, fireplaces, vents, and permanent built-ins. Existing movable furniture may be replaced unless " +
+    "the user explicitly requested it be kept or it is identified as function-critical with no authorized replacement. " +
+    "Styling may be substantially redesigned within the stated catalog, layout, and brand constraints. Never move, resize, " +
+    "add, or remove architecture. " +
     `QUALITY — North + Neighbor visual standard: ${rules.visualQuality} Render crisp natural edges, true product detail, realistic material texture, ` +
     "clean straight lines, accurate scale, natural contact shadows, and photorealistic detail generated natively. " +
     `${describeOpeningInventory(analysis)} ${describeFunctionCriticalItems(analysis, rules)} ` +
@@ -1456,7 +1459,13 @@ export function buildRestylePrompt(
 
   return [
     `IMAGE 1 AUTHORITY — Image 1 is the untouched original ${room} and the sole authority for camera, perspective, crop, architecture, openings, fixed elements, and room geometry.`,
-    `ARCHITECTURE LOCK — ${rules.architectureClause} ${describeOpeningInventory(roomAnalysis)} ${describeFunctionCriticalItems(roomAnalysis, rules)} HARD FAIL: invented, removed, moved, or resized architecture or openings.`,
+    "PERMISSION CONTRACT — architectureLock: strict; existingFurnitureFreedom: high; stylingFreedom: high. " +
+      "Architecture includes camera position, perspective, walls, windows, doors, ceiling, permanent built-ins, and room proportions. " +
+      "Existing movable furniture may be replaced unless the user explicitly requested it be kept. Styling can be freely redesigned " +
+      "within the catalog, layout, and North + Neighbor constraints.",
+    `ARCHITECTURE LOCK — ${rules.architectureClause} ${describeOpeningInventory(roomAnalysis)} ${describeFunctionCriticalItems(roomAnalysis, rules)} ` +
+      "Preserve only explicitly requested or function-critical movable items when no authorized same-role replacement exists. " +
+      "HARD FAIL: invented, removed, moved, or resized architecture or openings.",
     `ROOM GOAL — ${roomGoal}`,
     `NORTH + NEIGHBOR / EARTHY MODERN STYLE — ${designBrief}`,
     `CATALOG REFERENCES — ${catalogReferences}${descriptionLedText}`,
