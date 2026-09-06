@@ -176,6 +176,13 @@
       "when": 1788718800000,
       "tag": "0024_restyle_job_structural_grades",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1788730800000,
+      "tag": "0025_generated_image_render_metadata",
+      "breakpoints": true
     }
   ]
 }

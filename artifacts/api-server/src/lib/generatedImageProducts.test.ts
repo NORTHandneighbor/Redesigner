@@ -1,0 +1,128 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { CatalogPromptItem } from "./interiorRestyle.js";
+
+const mockValues = vi.hoisted(() => vi.fn());
+const mockOnConflictDoNothing = vi.hoisted(() => vi.fn());
+
+vi.mock("@workspace/db", () => ({
+  db: {
+    insert: vi.fn(() => ({ values: mockValues })),
+    select: vi.fn(),
+  },
+  catalogItems: {},
+  generatedImageProducts: {},
+}));
+
+vi.mock("./objectStorage.js", () => ({
+  ObjectStorageService: class {},
+}));
+
+import {
+  buildGeneratedImageRenderMetadata,
+  recordGeneratedImageProducts,
+} from "./generatedImageProducts.js";
+
+describe("generated image product render metadata", () => {
+  beforeEach(() => {
+    mockValues.mockReset();
+    mockOnConflictDoNothing.mockReset();
+    mockValues.mockReturnValue({ onConflictDoNothing: mockOnConflictDoNothing });
+  });
+
+  it("records roles, supplied reference images, final image numbers, and null fidelity scores", () => {
+    const sectional: CatalogPromptItem = {
+      id: "sectional-1",
+      name: "Modular Sectional",
+      category: "sectional",
+      requiredCategory: "seating",
+      imageUrls: ["lifestyle.jpg", "hero.jpg", "side.jpg"],
+      heroReferenceImage: {
+        url: "hero.jpg",
+        score: 90,
+        reasons: ["three-quarter view"],
+        secondaryUrl: "side.jpg",
+        secondaryScore: 70,
+      },
+      shoppable: true,
+    };
+    const table: CatalogPromptItem = {
+      id: "table-1",
+      name: "Coffee Table",
+      category: "table",
+      requiredCategory: "coffee-table",
+      imageUrls: ["table.jpg"],
+      heroReferenceImage: { url: "table.jpg", score: 80, reasons: ["designated primary"] },
+      shoppable: true,
+    };
+
+    expect(buildGeneratedImageRenderMetadata([sectional, table])).toEqual([
+      {
+        productId: "sectional-1",
+        requiredFurnishingRole: "seating",
+        referenceImageUsed: {
+          hero: { catalogImageIndex: 1, finalImageNumber: 2 },
+          secondary: { catalogImageIndex: 2, finalImageNumber: 4 },
+        },
+        includedInFinalImageReferenceSet: true,
+        productFidelityScore: null,
+      },
+      {
+        productId: "table-1",
+        requiredFurnishingRole: "coffee-table",
+        referenceImageUsed: {
+          hero: { catalogImageIndex: 0, finalImageNumber: 3 },
+        },
+        includedInFinalImageReferenceSet: true,
+        productFidelityScore: null,
+      },
+    ]);
+  });
+
+  it("marks description-led products as supplied without claiming they consumed a reference slot", () => {
+    const products: CatalogPromptItem[] = Array.from({ length: 8 }, (_, index) => ({
+      id: `product-${index + 1}`,
+      name: `Product ${index + 1}`,
+      category: "chair",
+      requiredCategory: `role-${index + 1}`,
+      imageUrls: [`product-${index + 1}.jpg`],
+      shoppable: true,
+    }));
+
+    const metadata = buildGeneratedImageRenderMetadata(products);
+    expect(metadata).toHaveLength(8);
+    expect(metadata[6].includedInFinalImageReferenceSet).toBe(true);
+    expect(metadata[7]).toMatchObject({
+      productId: "product-8",
+      referenceImageUsed: null,
+      includedInFinalImageReferenceSet: false,
+    });
+  });
+
+  it("preserves verifier-approved Shop the Look IDs separately from all renderer-supplied products", async () => {
+    const verified: CatalogPromptItem[] = [
+      { id: "chair-1", name: "Chair", category: "chair", requiredCategory: "seating" },
+    ];
+    const rendered: CatalogPromptItem[] = [
+      ...verified,
+      {
+        id: "table-1",
+        name: "Table",
+        category: "table",
+        requiredCategory: "coffee-table",
+        imageUrls: ["table.jpg"],
+      },
+    ];
+
+    await recordGeneratedImageProducts("/objects/generated/room.png", verified, rendered);
+
+    expect(mockValues).toHaveBeenCalledWith(expect.objectContaining({
+      storageKey: "/objects/generated/room.png",
+      catalogItemIds: JSON.stringify(["chair-1"]),
+      renderMetadata: expect.arrayContaining([
+        expect.objectContaining({ productId: "chair-1", requiredFurnishingRole: "seating" }),
+        expect.objectContaining({ productId: "table-1", requiredFurnishingRole: "coffee-table" }),
+      ]),
+    }));
+    expect(mockOnConflictDoNothing).toHaveBeenCalledOnce();
+  });
+});

@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 /**
  * Maps an AI-generated (restyled) room image to the catalog items that were
@@ -9,6 +9,7 @@ import { pgTable, text, timestamp } from "drizzle-orm/pg-core";
 export const generatedImageProducts = pgTable("generated_image_products", {
   storageKey: text("storage_key").primaryKey(),
   catalogItemIds: text("catalog_item_ids").notNull().default("[]"), // JSON array of catalog item UUIDs, in match order
+  renderMetadata: jsonb("render_metadata").notNull().default([]),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

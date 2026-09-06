@@ -1,9 +1,64 @@
 import { db, catalogItems, generatedImageProducts } from "@workspace/db";
 import { eq, inArray } from "drizzle-orm";
-import type { CatalogPromptItem } from "./interiorRestyle.js";
+import {
+  selectProductReferenceImages,
+  selectShoppableCatalogItems,
+  type CatalogPromptItem,
+} from "./interiorRestyle.js";
 import { ObjectStorageService } from "./objectStorage.js";
 
 const objectStorageService = new ObjectStorageService();
+
+export interface GeneratedImageRenderProductMetadata {
+  productId: string;
+  requiredFurnishingRole: string;
+  referenceImageUsed: null | {
+    hero: { catalogImageIndex: number | null; finalImageNumber: number };
+    secondary?: { catalogImageIndex: number | null; finalImageNumber: number };
+  };
+  includedInFinalImageReferenceSet: boolean;
+  /** Reserved for a later product-identity grader; null means not yet scored. */
+  productFidelityScore: number | null;
+}
+
+export function buildGeneratedImageRenderMetadata(
+  renderedItems: CatalogPromptItem[],
+): GeneratedImageRenderProductMetadata[] {
+  const catalogItems = selectShoppableCatalogItems(renderedItems)
+    .filter((item): item is CatalogPromptItem & { id: string } => typeof item.id === "string");
+  const selected = selectProductReferenceImages(catalogItems);
+  const referencesById = new Map<string, {
+    hero?: { catalogImageIndex: number | null; finalImageNumber: number };
+    secondary?: { catalogImageIndex: number | null; finalImageNumber: number };
+  }>();
+  selected.forEach((reference, index) => {
+    if (!reference.item.id) return;
+    const existing = referencesById.get(reference.item.id) ?? {};
+    const detail = {
+      catalogImageIndex: reference.item.imageUrls?.indexOf(reference.url) ?? null,
+      finalImageNumber: index + 2,
+    };
+    if (detail.catalogImageIndex === -1) detail.catalogImageIndex = null;
+    existing[reference.kind] = detail;
+    referencesById.set(reference.item.id, existing);
+  });
+
+  return catalogItems.map((item) => {
+    const references = referencesById.get(item.id);
+    return {
+      productId: item.id,
+      requiredFurnishingRole: item.requiredCategory ?? item.category,
+      referenceImageUsed: references?.hero
+        ? {
+            hero: references.hero,
+            ...(references.secondary ? { secondary: references.secondary } : {}),
+          }
+        : null,
+      includedInFinalImageReferenceSet: Boolean(references?.hero),
+      productFidelityScore: null,
+    };
+  });
+}
 
 /**
  * Persist which catalog products furnished a generated image, so Shop This
@@ -11,14 +66,16 @@ const objectStorageService = new ObjectStorageService();
  */
 export async function recordGeneratedImageProducts(
   storageKey: string,
-  matchedItems: CatalogPromptItem[],
+  shopTheLookItems: CatalogPromptItem[],
+  renderedItems: CatalogPromptItem[] = shopTheLookItems,
 ): Promise<void> {
-  const ids = matchedItems
+  const ids = shopTheLookItems
     .map((i) => i.id)
     .filter((id): id is string => typeof id === "string");
+  const renderMetadata = buildGeneratedImageRenderMetadata(renderedItems);
   await db
     .insert(generatedImageProducts)
-    .values({ storageKey, catalogItemIds: JSON.stringify(ids) })
+    .values({ storageKey, catalogItemIds: JSON.stringify(ids), renderMetadata })
     .onConflictDoNothing();
 }
 

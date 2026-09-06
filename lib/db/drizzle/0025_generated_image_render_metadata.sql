@@ -1,0 +1,1 @@
+ALTER TABLE "generated_image_products" ADD COLUMN "render_metadata" jsonb DEFAULT '[]'::jsonb NOT NULL;

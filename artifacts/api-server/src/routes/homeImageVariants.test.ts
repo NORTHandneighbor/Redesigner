@@ -462,6 +462,10 @@ describe("POST /home-images/:id/restyle", () => {
     expect(mockRecordGeneratedImageProducts).toHaveBeenCalledWith(
       "/objects/generated/restyle.jpg",
       [expect.objectContaining({ id: placed.id })],
+      expect.arrayContaining([
+        expect.objectContaining({ id: placed.id, requiredCategory: "seating" }),
+        expect.objectContaining({ isPlaceholder: true }),
+      ]),
     );
   });
 
@@ -480,6 +484,9 @@ describe("POST /home-images/:id/restyle", () => {
     expect(mockRecordGeneratedImageProducts).toHaveBeenCalledWith(
       "/objects/generated/restyle.jpg",
       [expect.objectContaining({ id: "catalog-chair" })],
+      expect.arrayContaining([
+        expect.objectContaining({ id: "catalog-chair", requiredCategory: "seating" }),
+      ]),
     );
   });
 
@@ -526,6 +533,10 @@ describe("POST /home-images/:id/restyle", () => {
     expect(mockRecordGeneratedImageProducts).toHaveBeenCalledWith(
       "/objects/generated/restyle.jpg",
       [expect.objectContaining({ id: rug.id })],
+      expect.arrayContaining([
+        expect.objectContaining({ id: rug.id, requiredCategory: "area-rug" }),
+        expect.objectContaining({ isPlaceholder: true }),
+      ]),
     );
   });
 

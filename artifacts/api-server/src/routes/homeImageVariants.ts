@@ -392,7 +392,7 @@ router.post(
           selectShoppableCatalogItems(matchedItems),
           req.log,
         );
-        await recordGeneratedImageProducts(storageKey, presence.verifiedItems);
+        await recordGeneratedImageProducts(storageKey, presence.verifiedItems, matchedItems);
       } catch (err) {
         req.log.warn({ err, storageKey }, "Could not record generated-image products");
       }

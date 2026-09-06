@@ -114,6 +114,19 @@ only for unusually ambiguous furniture such as sectionals, modular or chaise
 seating, sleepers, bunk/canopy beds, extendable tables, recliners, and corner or
 L-shaped pieces, and only when reference budget remains after all heroes.
 
+## Generated-image product traceability
+
+`generated_image_products.catalog_item_ids` remains the verifier-approved,
+ordered source for Shop the Look. A separate `render_metadata` JSON snapshot
+records every shoppable catalog product actually supplied to the renderer,
+including description-led products beyond the seven-image cap.
+
+Each product snapshot stores its catalog ID, required furnishing role, whether
+it consumed a final image-reference slot, and—when applicable—the catalog image
+index and final prompt image number for its hero and secondary references.
+Signed URLs are deliberately not persisted. `productFidelityScore` is reserved
+as nullable metadata until a catalog-product identity grader is introduced.
+
 The route maps catalog failures to a `503` and an empty/ineligible catalog to a
 `409`. It does not invent shoppable products when the catalog is unavailable.
 

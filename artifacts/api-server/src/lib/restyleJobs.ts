@@ -365,7 +365,7 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
       updatedAt: new Date(),
     }).where(eq(restyleJobsTable.id, jobId));
     try {
-      await recordGeneratedImageProducts(outputStorageKey, presence.verifiedItems);
+      await recordGeneratedImageProducts(outputStorageKey, presence.verifiedItems, products);
     } catch (err) {
       log.info({ err, outputStorageKey }, "Could not record generated-image products");
     }
