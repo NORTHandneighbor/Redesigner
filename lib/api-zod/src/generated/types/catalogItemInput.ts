@@ -5,7 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { CatalogItemInputDesignDirectionsItem } from './catalogItemInputDesignDirectionsItem';
+import type { CatalogItemInputReferenceImagePreference } from './catalogItemInputReferenceImagePreference';
 import type { CatalogItemInputStylesItem } from './catalogItemInputStylesItem';
 
 export interface CatalogItemInput {
@@ -42,11 +42,18 @@ export interface CatalogItemInput {
   extraImageStorageKeys?: string[];
   /** Item category (sofa, rug, lamp, art, ...) */
   category: string;
-  /** Brand design directions this item belongs to. Omit for a new item to make it available in every direction. */
-  designDirections?: CatalogItemInputDesignDirectionsItem[];
+  /** Normalized product subtype used for furnishing-role matching */
+  productSubcategory?: string;
+  /**
+     * Composition-oriented tags such as low-profile, tailored, or organic-form
+     * @maxItems 20
+     */
+  styleTags?: string[];
+  /** Preferred product-photo policy for AI rendering */
+  referenceImagePreference?: CatalogItemInputReferenceImagePreference;
   /** Room type ids this item suits; empty = any room */
   roomTypes?: string[];
-  /** App style ids this item aligns with (each must belong to one of the item's design directions); omit or leave empty for any style within its directions */
+  /** Supported legacy app style ids; omit or leave empty when the product is not limited to a historical style label */
   styles?: CatalogItemInputStylesItem[];
   /** Width in inches */
   widthIn?: number | null;

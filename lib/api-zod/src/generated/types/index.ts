@@ -14,7 +14,7 @@ export * from './catalogImportPreviewInput';
 export * from './catalogImportPreviewResult';
 export * from './catalogItem';
 export * from './catalogItemInput';
-export * from './catalogItemInputDesignDirectionsItem';
+export * from './catalogItemInputReferenceImagePreference';
 export * from './catalogItemInputStylesItem';
 export * from './confirmEmailChangeParams';
 export * from './createHomeImageRequest';

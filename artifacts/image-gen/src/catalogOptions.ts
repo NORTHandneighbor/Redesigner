@@ -27,6 +27,23 @@ export const ROOM_TYPE_OPTIONS = [
   { id: 'home-office', label: 'Home Office' },
 ] as const;
 
+export const STYLE_OPTIONS = [
+  { id: 'classic', label: 'Classic Traditional' },
+  { id: 'coastal', label: 'Coastal Beach House' },
+  { id: 'modern', label: 'Contemporary Modern' },
+  { id: 'transitional', label: 'Transitional' },
+  { id: 'warm-minimal', label: 'Warm Minimalist Japandi' },
+  { id: 'organic', label: 'Organic Natural' },
+] as const;
+
+export const REFERENCE_IMAGE_PREFERENCES = [
+  { id: 'auto', label: 'Automatic — choose the strongest product photo' },
+  { id: 'primary', label: 'Preferred photo marked below' },
+  { id: 'three-quarter', label: 'Prefer three-quarter view' },
+  { id: 'front', label: 'Prefer front view' },
+  { id: 'side', label: 'Prefer side view' },
+] as const;
+
 /**
  * A catalog item with no room tags is usable in every room and should remain
  * visible under each room filter.

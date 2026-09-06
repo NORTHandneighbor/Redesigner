@@ -215,7 +215,11 @@ test('reviews single and bulk imports before creating a catalog product', async 
     'Retailer: Replacement Retailer',
     'Brand / Manufacturer: Northwood',
     'Category: Table',
+    'Product Subcategory: Console Table',
     'Rooms: Living Room, Dining Room',
+    'Supported Styles: Organic Natural',
+    'Style Tags: slim-profile, warm-wood',
+    'Preferred AI Reference: front',
     'Width: varies by configuration',
     'Depth: 18"',
     'Height: 30 in',
@@ -234,13 +238,20 @@ test('reviews single and bulk imports before creating a catalog product', async 
   // Fill Empty Fields preserves the retailer value already supplied by the URL importer.
   await expect(page.locator('input[placeholder="Retailer name"]')).toHaveValue('Retailer');
   await expect(page.locator('input[placeholder="Brand name"]')).toHaveValue('Northwood');
-  await expect(page.locator('select')).toHaveValue('table');
+  await expect(page.getByRole('combobox', { name: 'Category' })).toHaveValue('table');
+  await expect(page.locator('input[placeholder="swivel-accent-chair"]')).toHaveValue('Console Table');
+  await expect(page.getByRole('button', { name: 'Organic Natural' })).toHaveClass(/bg-primary/);
+  await expect(page.locator('input[placeholder*="low-profile"]')).toHaveValue('slim-profile, warm-wood');
+  await expect(page.getByRole('combobox', { name: 'AI Reference Preference' })).toHaveValue('front');
   await expect(page.locator('input[placeholder="84"]')).toHaveValue('');
   await expect(page.locator('input[placeholder="36"]')).toHaveValue('18');
   await expect(page.locator('input[placeholder="32"]')).toHaveValue('30');
   await expect(page.locator('input[placeholder="1299"]')).toHaveValue('1249.00');
   await expect(page.locator('input[placeholder="varies by size/configuration"]')).toHaveValue('Width: varies by configuration');
   await expect(page.locator('input[placeholder*="images/product.jpg"]')).toHaveValue('https://cdn.example/console.jpg');
+  await page.getByTitle('Make this the preferred AI reference').first().click();
+  await expect(page.locator('input[placeholder*="images/product.jpg"]')).toHaveValue('https://cdn.example/console-side.jpg');
+  await expect(page.getByRole('combobox', { name: 'AI Reference Preference' })).toHaveValue('primary');
   await expect(page.getByRole('button', { name: 'Living Room' })).toHaveClass(/bg-primary/);
   await expect(page.getByRole('button', { name: 'Dining Room' })).toHaveClass(/bg-primary/);
   expect(createRequests).toHaveLength(0);

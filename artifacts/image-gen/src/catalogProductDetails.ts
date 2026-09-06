@@ -4,7 +4,11 @@ export type ParsedProductDetails = {
   retailer?: string;
   brand?: string;
   category?: string;
+  productSubcategory?: string;
   roomTypes?: string[];
+  styles?: string[];
+  styleTags?: string[];
+  referenceImagePreference?: string;
   widthIn?: string;
   depthIn?: string;
   heightIn?: string;
@@ -28,7 +32,11 @@ const LABELS: Record<string, ParsedField> = {
   retailer: 'retailer',
   'brand / manufacturer': 'brand',
   category: 'category',
+  'product subcategory': 'productSubcategory',
   rooms: 'roomTypes',
+  'supported styles': 'styles',
+  'style tags': 'styleTags',
+  'preferred ai reference': 'referenceImagePreference',
   width: 'widthIn',
   depth: 'depthIn',
   height: 'heightIn',
@@ -66,6 +74,7 @@ export function parseProductDetails(
   text: string,
   categories: readonly Option[],
   rooms: readonly Option[],
+  styles: readonly Option[] = [],
 ): ParsedProductDetails {
   const raw: Partial<Record<ParsedField, string[]>> = {};
   let current: ParsedField | null = null;
@@ -91,6 +100,8 @@ export function parseProductDetails(
     ['name', 'Product Name'],
     ['retailer', 'Retailer'],
     ['brand', 'Brand / Manufacturer'],
+    ['productSubcategory', 'Product Subcategory'],
+    ['referenceImagePreference', 'Preferred AI Reference'],
     ['notes', 'Notes'],
     ['availableVariantsText', 'Available Sizes / Variants'],
   ] as const) {
@@ -135,6 +146,21 @@ export function parseProductDetails(
       return [match.id];
     });
   }
+
+  const styleValues = first('styles').split(',').map((value) => value.trim()).filter(Boolean);
+  if (styleValues.length) {
+    parsed.styles = styleValues.flatMap((style) => {
+      const match = styles.find((option) =>
+        normalized(option.id) === normalized(style) || normalized(option.label) === normalized(style));
+      if (!match) {
+        review(`Supported Styles (${style})`);
+        return [];
+      }
+      return [match.id];
+    });
+  }
+  const styleTags = first('styleTags').split(',').map((value) => value.trim()).filter(Boolean);
+  if (styleTags.length) parsed.styleTags = styleTags;
 
   const varyingDimensions: NonNullable<ParsedProductDetails['varyingDimensions']> = [];
   const dimensionNotes: string[] = [];

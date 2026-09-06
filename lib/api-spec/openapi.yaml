@@ -2118,12 +2118,19 @@ components:
         category:
           type: string
           description: "Item category (sofa, rug, lamp, art, ...)"
-        designDirections:
+        productSubcategory:
+          type: string
+          description: Normalized product subtype used for furnishing-role matching
+        styleTags:
           type: array
+          maxItems: 20
           items:
             type: string
-            enum: [light-timeless, warm-collected, moody-cozy]
-          description: Brand design directions this item belongs to. Omit for a new item to make it available in every direction.
+          description: Composition-oriented tags such as low-profile, tailored, or organic-form
+        referenceImagePreference:
+          type: string
+          enum: [auto, primary, three-quarter, front, side]
+          description: Preferred product-photo policy for AI rendering
         roomTypes:
           type: array
           items:
@@ -2134,7 +2141,7 @@ components:
           items:
             type: string
             enum: [classic, coastal, modern, transitional, warm-minimal, organic]
-          description: App style ids this item aligns with (each must belong to one of the item's design directions); omit or leave empty for any style within its directions
+          description: Supported legacy app style ids; omit or leave empty when the product is not limited to a historical style label
         widthIn:
           type: number
           nullable: true

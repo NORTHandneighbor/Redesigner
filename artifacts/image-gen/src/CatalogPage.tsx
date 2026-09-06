@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { toast } from 'sonner';
-import { ArrowLeft, ExternalLink, Link2, ListPlus, Loader2, LogIn, LogOut, Pencil, Plus, Trash2, Upload, X } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Link2, ListPlus, Loader2, LogIn, LogOut, Pencil, Plus, Star, Trash2, Upload, X } from 'lucide-react';
 import {
   useListCatalogItems,
   useCreateCatalogItem,
@@ -24,31 +24,17 @@ import {
   AlertDialogTitle,
 } from './components/ui/alert-dialog';
 import { getAdminEmail, setAdminSession, clearAdminSession } from './adminAuth';
-import { CATEGORIES, ROOM_TYPE_OPTIONS, matchesRoomFilter } from './catalogOptions';
+import {
+  CATEGORIES,
+  REFERENCE_IMAGE_PREFERENCES,
+  ROOM_TYPE_OPTIONS,
+  STYLE_OPTIONS,
+  matchesRoomFilter,
+} from './catalogOptions';
 import { parseProductDetails, type ParsedProductDetails } from './catalogProductDetails';
-
-const DIRECTIONS = [
-  { id: 'light-timeless', label: 'Light + Timeless', swatch: 'bg-[#EDE7DC]' },
-  { id: 'warm-collected', label: 'Warm + Collected', swatch: 'bg-[#B98E63]' },
-  { id: 'moody-cozy', label: 'Moody + Cozy', swatch: 'bg-[#3E4A3D]' },
-] as const;
 
 /** UI-side copy of the catalog admin allowlist (server enforces the real one). */
 const ADMIN_EMAILS = ['jaioee11@gmail.com', 'snludwig@gmail.com', 'northandneighbor@gmail.com'];
-
-/** App styles homeowners pick when uploading a room, grouped by the design direction they belong to (mirrors the server's STYLE_DESIGN_DIRECTIONS). */
-const STYLE_OPTIONS = [
-  { id: 'classic', label: 'Classic Traditional', direction: 'moody-cozy' },
-  { id: 'coastal', label: 'Coastal Beach House', direction: 'light-timeless' },
-  { id: 'modern', label: 'Contemporary Modern', direction: 'light-timeless' },
-  { id: 'transitional', label: 'Transitional', direction: 'warm-collected' },
-  { id: 'warm-minimal', label: 'Warm Minimalist Japandi', direction: 'warm-collected' },
-  { id: 'organic', label: 'Organic Natural', direction: 'warm-collected' },
-] as const;
-
-function directionLabel(id: string | undefined): string {
-  return DIRECTIONS.find((d) => d.id === id)?.label ?? id ?? '';
-}
 
 function formatDims(item: CatalogItem): string {
   const parts: string[] = [];
@@ -91,9 +77,11 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
   const [shopUrl, setShopUrl] = useState('');
   const [category, setCategory] = useState<string>('sofa');
   const [categoryTouched, setCategoryTouched] = useState(false);
-  const [directions, setDirections] = useState<string[]>([]);
+  const [productSubcategory, setProductSubcategory] = useState('');
   const [roomTypes, setRoomTypes] = useState<string[]>([]);
   const [styles, setStyles] = useState<string[]>([]);
+  const [styleTagsText, setStyleTagsText] = useState('');
+  const [referenceImagePreference, setReferenceImagePreference] = useState<'auto' | 'primary' | 'three-quarter' | 'front' | 'side'>('auto');
   const [price, setPrice] = useState('');
   const [widthIn, setWidthIn] = useState('');
   const [depthIn, setDepthIn] = useState('');
@@ -124,9 +112,10 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
   const [fieldsNeedingReview, setFieldsNeedingReview] = useState<string[]>([]);
 
   const resetForm = () => {
-    setName(''); setRetailer(''); setBrand(''); setShopUrl(''); setCategory('sofa'); setDirections([]);
+    setName(''); setRetailer(''); setBrand(''); setShopUrl(''); setCategory('sofa'); setProductSubcategory('');
     setCategoryTouched(false);
-    setRoomTypes([]); setStyles([]); setPrice(''); setWidthIn(''); setDepthIn(''); setHeightIn('');
+    setRoomTypes([]); setStyles([]); setStyleTagsText(''); setReferenceImagePreference('auto');
+    setPrice(''); setWidthIn(''); setDepthIn(''); setHeightIn('');
     setDiameterIn(''); setDimensionsNote(''); setAvailableVariantsText('');
     setNotes(''); setImageStorageKey(null); setExternalImageUrl(null); setExternalImageUrls([]);
     setImagePreview(null); setExtraImages([]); setEditingId(null); setReviewingImport(false);
@@ -270,8 +259,14 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
     setBrand(choose(draft.brand ?? '', parsed?.brand));
     setShopUrl(choose(draft.sourceUrl, parsed?.shopUrl));
     setCategory(choose(confirmedCategory, parsed?.category) || 'decor');
+    setProductSubcategory(parsed?.productSubcategory ?? '');
     setCategoryTouched(Boolean(parsed?.category) || Boolean(confirmedCategory));
     setRoomTypes(parsed?.roomTypes?.length ? parsed.roomTypes : []);
+    setStyles(parsed?.styles?.length ? parsed.styles : []);
+    setStyleTagsText(parsed?.styleTags?.join(', ') ?? '');
+    if (REFERENCE_IMAGE_PREFERENCES.some((option) => option.id === parsed?.referenceImagePreference)) {
+      setReferenceImagePreference(parsed!.referenceImagePreference as typeof referenceImagePreference);
+    }
     setPrice(choose(basePrice, parsed?.price));
     setWidthIn(dimensionValue('widthIn', parsed?.widthIn));
     setDepthIn(dimensionValue('depthIn', parsed?.depthIn));
@@ -303,7 +298,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
   };
 
   const applyParsedDetailsToForm = (replace: boolean) => {
-    const parsed = parseProductDetails(pastedProductDetails, CATEGORIES, ROOM_TYPE_OPTIONS);
+    const parsed = parseProductDetails(pastedProductDetails, CATEGORIES, ROOM_TYPE_OPTIONS, STYLE_OPTIONS);
     const fill = (current: string, incoming: string | undefined, setter: (value: string) => void) => {
       if (incoming !== undefined && (replace || !current)) setter(incoming);
     };
@@ -316,6 +311,16 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
       setCategoryTouched(true);
     }
     if (parsed.roomTypes?.length && (replace || roomTypes.length === 0)) setRoomTypes(parsed.roomTypes);
+    if (parsed.styles?.length && (replace || styles.length === 0)) setStyles(parsed.styles);
+    if (parsed.styleTags?.length && (replace || !styleTagsText)) setStyleTagsText(parsed.styleTags.join(', '));
+    fill(productSubcategory, parsed.productSubcategory, setProductSubcategory);
+    if (
+      parsed.referenceImagePreference &&
+      REFERENCE_IMAGE_PREFERENCES.some((option) => option.id === parsed.referenceImagePreference) &&
+      (replace || referenceImagePreference === 'auto')
+    ) {
+      setReferenceImagePreference(parsed.referenceImagePreference as typeof referenceImagePreference);
+    }
     for (const [key, current, incoming, setter] of [
       ['widthIn', widthIn, parsed.widthIn, setWidthIn],
       ['depthIn', depthIn, parsed.depthIn, setDepthIn],
@@ -347,7 +352,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
     replace: boolean,
   ) => {
     if (!item.draft) return;
-    const parsed = parseProductDetails(queueProductDetails[item.id] ?? '', CATEGORIES, ROOM_TYPE_OPTIONS);
+    const parsed = parseProductDetails(queueProductDetails[item.id] ?? '', CATEGORIES, ROOM_TYPE_OPTIONS, STYLE_OPTIONS);
     reviewImportDraft(item.id, item.draft, parsed, replace);
   };
 
@@ -359,9 +364,11 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
     setShopUrl(item.shopUrl);
     setCategory(item.category);
     setCategoryTouched(true);
-    setDirections(item.designDirections ?? []);
+    setProductSubcategory(item.productSubcategory ?? '');
     setRoomTypes(item.roomTypes ?? []);
     setStyles(item.styles ?? []);
+    setStyleTagsText((item.styleTags ?? []).join(', '));
+    setReferenceImagePreference(item.referenceImagePreference ?? 'auto');
     setPrice(item.price != null ? String(item.price) : '');
     setWidthIn(item.widthIn != null ? String(item.widthIn) : '');
     setDepthIn(item.depthIn != null ? String(item.depthIn) : '');
@@ -420,6 +427,41 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
     }
   };
 
+  const preferExternalImage = (index: number) => {
+    const selected = externalImageUrls[index];
+    if (!selected) return;
+    const remainingExternal = externalImageUrls.filter((_, itemIndex) => itemIndex !== index);
+    if (externalImageUrl) remainingExternal.push(externalImageUrl);
+    if (imageStorageKey) {
+      setExtraImages((current) => [
+        ...current,
+        { key: imageStorageKey, url: imagePreview ?? '' },
+      ]);
+    }
+    setImageStorageKey(null);
+    setExternalImageUrl(selected);
+    setExternalImageUrls(remainingExternal);
+    setImagePreview(selected);
+    setReferenceImagePreference('primary');
+  };
+
+  const preferUploadedImage = (index: number) => {
+    const selected = extraImages[index];
+    if (!selected) return;
+    const remainingUploads = extraImages.filter((_, itemIndex) => itemIndex !== index);
+    if (imageStorageKey) {
+      remainingUploads.push({ key: imageStorageKey, url: imagePreview ?? '' });
+    }
+    if (externalImageUrl) {
+      setExternalImageUrls((current) => [...current, externalImageUrl]);
+    }
+    setImageStorageKey(selected.key);
+    setExternalImageUrl(null);
+    setExtraImages(remainingUploads);
+    setImagePreview(selected.url);
+    setReferenceImagePreference('primary');
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) { toast.error('Please enter a product name.'); return; }
@@ -430,7 +472,11 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
       brand: brand.trim() || undefined,
       shopUrl,
       category,
+      productSubcategory: productSubcategory.trim() || undefined,
+      styleTags: styleTagsText.split(',').map((tag) => tag.trim()).filter(Boolean),
+      referenceImagePreference,
       roomTypes,
+      styles: styles as ('classic' | 'coastal' | 'modern' | 'transitional' | 'warm-minimal' | 'organic')[],
       imageStorageKey: imageStorageKey ?? undefined,
       externalImageUrl: externalImageUrl ?? undefined,
       externalImageUrls,
@@ -444,13 +490,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
       availableVariants: availableVariantsText.split(/\r?\n/).map((variant) => variant.trim()).filter(Boolean),
       notes: notes.trim() || undefined,
     };
-    const data = editingId
-      ? {
-          ...sharedData,
-          designDirections: directions as ('light-timeless' | 'warm-collected' | 'moody-cozy')[],
-          styles: styles as ('classic' | 'coastal' | 'modern' | 'transitional' | 'warm-minimal' | 'organic')[],
-        }
-      : sharedData;
+    const data = sharedData;
     const callbacks = {
       onSuccess: () => {
         toast.success(editingId ? 'Product updated' : 'Product added to catalog');
@@ -541,8 +581,8 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
         </div>
         <h1 className="font-serif text-3xl lg:text-4xl tracking-tight">Product Catalog</h1>
         <p className="text-sm text-muted-foreground mt-2 max-w-2xl">
-          Real, purchasable furniture and decor. When you redesign a room, products matching the room type and design
-          direction are automatically rendered into the result at their true dimensions.
+          Real, purchasable furniture and decor. Products with compatible room roles, dimensions, and reference
+          photography can be selected for redesigns and rendered at true scale.
         </p>
 
         {/* Admin sign-in */}
@@ -821,69 +861,77 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
               </div>
               <div>
                 <label className={labelCls}>Category *</label>
-                <select className={inputCls} value={category} onChange={(e) => { setCategory(e.target.value); setCategoryTouched(true); }}>
+                <select aria-label="Category" className={inputCls} value={category} onChange={(e) => { setCategory(e.target.value); setCategoryTouched(true); }}>
                   {CATEGORIES.map((categoryOption) => (
                     <option key={categoryOption.id} value={categoryOption.id}>{categoryOption.label}</option>
                   ))}
                 </select>
               </div>
-              {editingId && (
-                <div>
-                  <label className={labelCls}>Design Direction *</label>
-                  <div className="flex gap-2">
-                    {DIRECTIONS.map((d) => (
-                      <button
-                        key={d.id}
-                        type="button"
-                        onClick={() => {
-                          const active = directions.includes(d.id);
-                          // Keep at least one direction selected.
-                          const next = active ? directions.filter((x) => x !== d.id) : [...directions, d.id];
-                          if (next.length === 0) return;
-                          setDirections(next);
-                          // Styles belong to a direction — drop any that no longer align.
-                          setStyles((prev) => prev.filter((s) => {
-                            const dir = STYLE_OPTIONS.find((o) => o.id === s)?.direction;
-                            return dir !== undefined && next.includes(dir);
-                          }));
-                        }}
-                        className={cn(
-                          'flex-1 border rounded-md px-2 py-2 text-[11px] font-semibold transition-all',
-                          directions.includes(d.id) ? 'border-primary ring-1 ring-primary' : 'border-border hover:border-foreground/30',
-                        )}
-                      >
-                        <span className={cn('inline-block w-2.5 h-2.5 rounded-full mr-1.5 align-middle', d.swatch)} />
-                        {d.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
+              <div>
+                <label className={labelCls}>Product Subcategory</label>
+                <input
+                  className={inputCls}
+                  value={productSubcategory}
+                  onChange={(event) => setProductSubcategory(event.target.value)}
+                  placeholder="swivel-accent-chair"
+                />
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Use a precise product type so the room planner can match the right furnishing role.
+                </p>
+              </div>
             </div>
 
-            {editingId && (
-              <div>
-                <label className={labelCls}>Styles (leave empty for any style in the selected directions)</label>
-                <div className="flex flex-wrap gap-2">
-                  {STYLE_OPTIONS.filter((s) => directions.includes(s.direction)).map((s) => {
-                    const active = styles.includes(s.id);
-                    return (
-                      <button
-                        key={s.id}
-                        type="button"
-                        onClick={() => setStyles((prev) => (active ? prev.filter((x) => x !== s.id) : [...prev, s.id]))}
-                        className={cn(
-                          'border rounded-full px-3 py-1 text-[11px] font-semibold transition-all',
-                          active ? 'border-primary bg-primary/10 text-foreground' : 'border-border text-muted-foreground hover:border-foreground/30',
-                        )}
-                      >
-                        {s.label}
-                      </button>
-                    );
-                  })}
-                </div>
+            <div>
+              <label className={labelCls}>Supported Styles (leave empty when not restricted to a historical style label)</label>
+              <div className="flex flex-wrap gap-2">
+                {STYLE_OPTIONS.map((styleOption) => {
+                  const active = styles.includes(styleOption.id);
+                  return (
+                    <button
+                      key={styleOption.id}
+                      type="button"
+                      onClick={() => setStyles((prev) => (
+                        active ? prev.filter((id) => id !== styleOption.id) : [...prev, styleOption.id]
+                      ))}
+                      className={cn(
+                        'border rounded-full px-3 py-1 text-[11px] font-semibold transition-all',
+                        active ? 'border-primary bg-primary/10 text-foreground' : 'border-border text-muted-foreground hover:border-foreground/30',
+                      )}
+                    >
+                      {styleOption.label}
+                    </button>
+                  );
+                })}
               </div>
-            )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div>
+                <label className={labelCls}>Composition Tags</label>
+                <input
+                  className={inputCls}
+                  value={styleTagsText}
+                  onChange={(event) => setStyleTagsText(event.target.value)}
+                  placeholder="low-profile, tailored, organic-form"
+                />
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Add concrete visual traits, separated by commas—not broad design directions.
+                </p>
+              </div>
+              <div>
+                <label className={labelCls}>AI Reference Preference</label>
+                <select
+                  aria-label="AI Reference Preference"
+                  className={inputCls}
+                  value={referenceImagePreference}
+                  onChange={(event) => setReferenceImagePreference(event.target.value as typeof referenceImagePreference)}
+                >
+                  {REFERENCE_IMAGE_PREFERENCES.map((option) => (
+                    <option key={option.id} value={option.id}>{option.label}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
 
             <div>
               <label className={labelCls}>Rooms (leave empty for any room)</label>
@@ -956,7 +1004,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div>
-                <label className={labelCls}>Product Photo</label>
+                <label className={labelCls}>Primary Product Photo</label>
                 <label
                   className={cn(
                     'flex items-center gap-3 border border-dashed border-border rounded-md px-4 py-3 cursor-pointer hover:border-foreground/40 transition-colors',
@@ -980,6 +1028,12 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                     onChange={(e) => handleImageChange(e.target.files?.[0])}
                   />
                 </label>
+                {imagePreview && (
+                  <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-primary">
+                    <Star className="h-3 w-3 fill-current" />
+                    Preferred AI reference
+                  </div>
+                )}
               </div>
               <div className="mt-3">
                 <label className={labelCls}>Product Image URL</label>
@@ -1003,8 +1057,16 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                 <label className={labelCls}>Additional Photos (other angles / details for the AI, up to 6)</label>
                 <div className="flex flex-wrap items-center gap-2">
                   {externalImageUrls.map((url, idx) => (
-                    <div key={url + idx} className="relative">
+                    <div key={url + idx} className="relative group/reference">
                       <img src={url} alt="" className="w-12 h-12 rounded object-cover border border-border" />
+                      <button
+                        type="button"
+                        onClick={() => preferExternalImage(idx)}
+                        className="absolute inset-x-0 bottom-0 rounded-b bg-black/75 px-1 py-0.5 text-[8px] font-bold text-white opacity-0 transition-opacity group-hover/reference:opacity-100 group-focus-within/reference:opacity-100"
+                        title="Make this the preferred AI reference"
+                      >
+                        Prefer
+                      </button>
                       <button
                         type="button"
                         onClick={() => setExternalImageUrls((prev) => prev.filter((_, i) => i !== idx))}
@@ -1016,8 +1078,16 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                     </div>
                   ))}
                   {extraImages.map((img, idx) => (
-                    <div key={img.key + idx} className="relative">
+                    <div key={img.key + idx} className="relative group/reference">
                       <img src={img.url} alt="" className="w-12 h-12 rounded object-cover border border-border" />
+                      <button
+                        type="button"
+                        onClick={() => preferUploadedImage(idx)}
+                        className="absolute inset-x-0 bottom-0 rounded-b bg-black/75 px-1 py-0.5 text-[8px] font-bold text-white opacity-0 transition-opacity group-hover/reference:opacity-100 group-focus-within/reference:opacity-100"
+                        title="Make this the preferred AI reference"
+                      >
+                        Prefer
+                      </button>
                       <button
                         type="button"
                         onClick={() => setExtraImages((prev) => prev.filter((_, i) => i !== idx))}
@@ -1166,7 +1236,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                       {item.price != null && <span className="text-sm text-muted-foreground shrink-0">${item.price.toLocaleString()}</span>}
                     </div>
                     <div className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">
-                      {item.category} · {(item.designDirections ?? []).map((d) => directionLabel(d)).join(', ')}
+                      {item.productSubcategory || item.category}
                     </div>
                     {formatDims(item) && <div className="text-xs text-muted-foreground">{formatDims(item)}</div>}
                     {item.roomTypes && item.roomTypes.length > 0 && (
@@ -1179,6 +1249,11 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                         ? item.styles.map((s) => STYLE_OPTIONS.find((o) => o.id === s)?.label ?? s).join(', ')
                         : 'Any style'}
                     </div>
+                    {item.styleTags && item.styleTags.length > 0 && (
+                      <div className="text-xs text-muted-foreground">
+                        {item.styleTags.join(' · ')}
+                      </div>
+                    )}
                     <a
                       href={item.shopUrl}
                       target="_blank"

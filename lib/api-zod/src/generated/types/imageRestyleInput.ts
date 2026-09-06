@@ -13,7 +13,7 @@ import type { ImageRestyleInputStyleId } from './imageRestyleInputStyleId';
 export interface ImageRestyleInput {
   /** Storage key of the uploaded room photo */
   storageKey: string;
-  /** Legacy interior design style. New redesigns omit this so Room_Rules.md directs the design automatically. */
+  /** Earthy Modern is the active house style. Legacy values are accepted only to read older metadata and are normalized to Earthy Modern for new redesigns. */
   styleId?: ImageRestyleInputStyleId;
   /** Type of room in the photo — used to keep the generated image in the correct room context */
   roomType: ImageRestyleInputRoomType;

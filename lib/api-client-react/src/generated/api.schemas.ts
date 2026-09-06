@@ -203,7 +203,7 @@ export interface HomeImageVariant {
 }
 
 /**
- * Earthy Modern is the active house style; legacy values normalize for new redesigns.
+ * Earthy Modern is the active house style. Legacy values are accepted only to read older metadata and are normalized to Earthy Modern for new redesigns.
  */
 export type ImageRestyleInputStyleId = typeof ImageRestyleInputStyleId[keyof typeof ImageRestyleInputStyleId];
 
@@ -267,7 +267,7 @@ export const ImageRestyleInputMoodId = {
 export interface ImageRestyleInput {
   /** Storage key of the uploaded room photo */
   storageKey: string;
-  /** Legacy interior design style. New redesigns omit this so Room_Rules.md directs the design automatically. */
+  /** Earthy Modern is the active house style. Legacy values are accepted only to read older metadata and are normalized to Earthy Modern for new redesigns. */
   styleId?: ImageRestyleInputStyleId;
   /** Type of room in the photo — used to keep the generated image in the correct room context */
   roomType: ImageRestyleInputRoomType;
@@ -491,13 +491,18 @@ export interface ShopTheLookResult {
   items: ShopTheLookItem[];
 }
 
-export type CatalogItemInputDesignDirectionsItem = typeof CatalogItemInputDesignDirectionsItem[keyof typeof CatalogItemInputDesignDirectionsItem];
+/**
+ * Preferred product-photo policy for AI rendering
+ */
+export type CatalogItemInputReferenceImagePreference = typeof CatalogItemInputReferenceImagePreference[keyof typeof CatalogItemInputReferenceImagePreference];
 
 
-export const CatalogItemInputDesignDirectionsItem = {
-  'light-timeless': 'light-timeless',
-  'warm-collected': 'warm-collected',
-  'moody-cozy': 'moody-cozy',
+export const CatalogItemInputReferenceImagePreference = {
+  auto: 'auto',
+  primary: 'primary',
+  'three-quarter': 'three-quarter',
+  front: 'front',
+  side: 'side',
 } as const;
 
 export type CatalogItemInputStylesItem = typeof CatalogItemInputStylesItem[keyof typeof CatalogItemInputStylesItem];
@@ -546,11 +551,18 @@ export interface CatalogItemInput {
   extraImageStorageKeys?: string[];
   /** Item category (sofa, rug, lamp, art, ...) */
   category: string;
-  /** Brand design directions this item belongs to. Omit for a new item to make it available in every direction. */
-  designDirections?: CatalogItemInputDesignDirectionsItem[];
+  /** Normalized product subtype used for furnishing-role matching */
+  productSubcategory?: string;
+  /**
+     * Composition-oriented tags such as low-profile, tailored, or organic-form
+     * @maxItems 20
+     */
+  styleTags?: string[];
+  /** Preferred product-photo policy for AI rendering */
+  referenceImagePreference?: CatalogItemInputReferenceImagePreference;
   /** Room type ids this item suits; empty = any room */
   roomTypes?: string[];
-  /** App style ids this item aligns with (each must belong to one of the item's design directions); omit or leave empty for any style within its directions */
+  /** Supported legacy app style ids; omit or leave empty when the product is not limited to a historical style label */
   styles?: CatalogItemInputStylesItem[];
   /** Width in inches */
   widthIn?: number | null;
