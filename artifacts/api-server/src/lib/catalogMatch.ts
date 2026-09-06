@@ -2,8 +2,18 @@ import { db, catalogItems } from "@workspace/db";
 import { asc } from "drizzle-orm";
 import type { CatalogPromptItem, PipelineLogger } from "./interiorRestyle.js";
 import { ObjectStorageService } from "./objectStorage.js";
+import { parseProductVisualAttributes } from "./catalogCasting.js";
 
 const objectStorageService = new ObjectStorageService();
+
+function parseStringArray(raw: string | null | undefined): string[] {
+  try {
+    const value = JSON.parse(raw || "[]");
+    return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : [];
+  } catch {
+    return [];
+  }
+}
 
 /** Thrown when the catalog cannot be read (DB failure) — distinct from an empty catalog. */
 export class CatalogUnavailableError extends Error {
@@ -149,6 +159,9 @@ export async function matchCatalogItems(
         depthIn: r.depthIn,
         heightIn: r.heightIn,
         notes: r.notes,
+        styles: parseStringArray(r.styles),
+        designDirections: parseStringArray(r.designDirections),
+        visualAttributes: parseProductVisualAttributes(r.visualAttributes),
         imageUrls,
       };
     }),

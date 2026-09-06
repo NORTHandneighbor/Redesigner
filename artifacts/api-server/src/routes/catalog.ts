@@ -12,6 +12,7 @@ import {
 } from "@workspace/api-zod";
 // Shared admin allowlist (also gates render review) — see lib/adminAccess.ts.
 import { requireAdmin as requireCatalogAdmin } from "../lib/adminAccess.js";
+import { backfillCatalogVisualAttributes } from "../lib/catalogCasting.js";
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
@@ -92,6 +93,7 @@ async function toApi(row: CatalogRow) {
     measurementSource: row.measurementSource,
     dimensionsVerifiedAt: row.dimensionsVerifiedAt?.toISOString() ?? null,
     notes: row.notes,
+    visualAttributes: row.visualAttributes,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -304,6 +306,21 @@ router.post("/catalog/import-preview-bulk", requireCatalogAdmin, async (req: Req
   await Promise.all(Array.from({ length: Math.min(3, urls.length) }, () => worker()));
   res.status(200).json(PreviewBulkCatalogProductImportResponse.parse(results));
 });
+
+/** Enrich uncached product photos before customer casting needs them. */
+router.post(
+  "/catalog/backfill-visual-attributes",
+  requireCatalogAdmin,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const result = await backfillCatalogVisualAttributes(req.log);
+      res.status(200).json(result);
+    } catch (error) {
+      req.log.error({ err: error }, "Catalog visual-attribute backfill failed");
+      res.status(503).json({ error: "Catalog visual enrichment is temporarily unavailable." });
+    }
+  },
+);
 
 /** POST /catalog — add a product. */
 router.post("/catalog", requireCatalogAdmin, async (req: Request, res: Response) => {

@@ -28,6 +28,7 @@ import { REVIEW_STATUSES, type ReviewStatus } from "@workspace/db";
 import { analyzeRoomLayout, planCatalogSnapshotWithRecovery, RoomLayoutPlanningError } from "../lib/roomLayoutPlan.js";
 import { analyzeSourceRoom, type RoomAnalysis } from "../lib/roomAnalysis.js";
 import { generateRoomProgram, type RoomProgram } from "../lib/roomProgram.js";
+import { enrichCatalogCandidatesForProgram } from "../lib/catalogCasting.js";
 
 /**
  * Attach a shop-the-look token to a variant record when its storage key is a
@@ -87,12 +88,13 @@ async function buildMobileRestylePrompt(
   const resolvedStyleId = resolveStyleId(styleLabel, styleId);
 
   const resolvedRoomType = roomType ?? "room";
-  const catalogCandidates = await matchCatalogItems(
+  let catalogCandidates = await matchCatalogItems(
     resolvedRoomType, moodId ?? defaultDesignDirection(), resolvedStyleId, 24, log,
   );
   if (catalogCandidates.length === 0) {
     throw new EmptyCatalogError(resolvedRoomType);
   }
+  catalogCandidates = await enrichCatalogCandidatesForProgram(roomProgram, catalogCandidates, log);
   const candidateSnapshot = {
     ...buildFurnishingCandidateSnapshot(resolvedRoomType, catalogCandidates, dimensions, roomProgram),
     roomAnalysis,

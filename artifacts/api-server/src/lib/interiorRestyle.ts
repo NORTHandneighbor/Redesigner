@@ -15,6 +15,11 @@ import {
 } from "./roomLayoutPlan.js";
 import { describeRoomAnalysis, type RoomAnalysis } from "./roomAnalysis.js";
 import { describeRoomProgram, type RoomProgram } from "./roomProgram.js";
+import {
+  rankCatalogCandidatesForRole,
+  requirementMatches,
+  type ProductVisualAttributes,
+} from "./catalogCasting.js";
 
 /**
  * Shared interior-restyle pipeline used by both the web app (imageGen routes)
@@ -722,6 +727,9 @@ export interface CatalogPromptItem {
   notes?: string | null;
   /** Signed URLs of product photos (primary + extra angles) fed to the model as visual reference. */
   imageUrls?: string[];
+  styles?: string[];
+  designDirections?: string[];
+  visualAttributes?: ProductVisualAttributes;
   /** True when the plan could not find a shoppable catalog item for this need. */
   isPlaceholder?: boolean;
   /** Stable room-plan requirement satisfied by this item or placeholder. */
@@ -867,17 +875,6 @@ const DEFAULT_FURNISHING_PLAN: FurnishingRequirement[] = [
   { id: "wall-decor", label: "wall decor", matchTerms: ["art", "print", "painting", "mirror", "decor"] },
 ];
 
-function candidateText(item: CatalogPromptItem): string {
-  return `${item.category} ${item.name} ${item.notes ?? ""}`.toLowerCase();
-}
-
-function requirementMatches(item: CatalogPromptItem, requirement: FurnishingRequirement): boolean {
-  const text = candidateText(item);
-  if (!requirement.matchTerms.some((term) => text.includes(term))) return false;
-  return !requirement.qualifierTerms ||
-    requirement.qualifierTerms.some((term) => text.includes(term));
-}
-
 function shouldIncludeRequirement(
   requirement: FurnishingRequirement,
   dimensions?: RoomDimensions,
@@ -914,13 +911,17 @@ export function planRoomFurnishings(
       }))
     : null;
   const requirements = (programRequirements ?? FURNISHING_PLANS[roomType] ?? DEFAULT_FURNISHING_PLAN)
-    .filter((requirement) => shouldIncludeRequirement(requirement, dimensions));
+    .filter((requirement) => shouldIncludeRequirement(requirement, dimensions))
+    .slice(0, roomProgram?.maxPieces ?? Number.POSITIVE_INFINITY);
   const usedIds = new Set<string>();
   const items: CatalogPromptItem[] = [];
   const missingCategories: string[] = [];
 
   for (const requirement of requirements) {
-    const match = candidates.find((candidate) => {
+    const ranked = roomProgram
+      ? rankCatalogCandidatesForRole(requirement, candidates, items, roomProgram)
+      : candidates;
+    const match = ranked.find((candidate) => {
       if (candidate.isPlaceholder) return false;
       const identity = candidate.id ?? `${candidate.category}:${candidate.name}`;
       return !usedIds.has(identity) && requirementMatches(candidate, requirement);
@@ -965,15 +966,30 @@ export function buildFurnishingCandidateSnapshot(
   roomProgram?: RoomProgram | null,
 ): FurnishingCandidateSnapshot {
   const plan = planRoomFurnishings(roomType, candidates, dimensions, roomProgram);
-  const requirements = plan.requirements.map((requirement) => ({
-    requiredCategory: requirement.id,
-    label: requirement.label,
-    alternatives: rankRequirementCandidates(
-      candidates.filter((candidate) => !candidate.isPlaceholder && requirementMatches(candidate, requirement)),
-      dimensions,
-      requirement.targetFootprintIn,
-    ).map((candidate) => ({ ...candidate, requiredCategory: requirement.id, shoppable: true })),
-  }));
+  const requirements: FurnishingCandidateSnapshot["requirements"] = [];
+  const castForCoherence: CatalogPromptItem[] = [];
+  const rankingUsedIds = new Set<string>();
+  for (const requirement of plan.requirements) {
+    const ranked = roomProgram
+      ? rankCatalogCandidatesForRole(requirement, candidates, castForCoherence, roomProgram)
+      : rankRequirementCandidates(
+          candidates.filter((candidate) => !candidate.isPlaceholder && requirementMatches(candidate, requirement)),
+          dimensions,
+          requirement.targetFootprintIn,
+        );
+    const alternatives = ranked.map((candidate) => ({
+      ...candidate,
+      requiredCategory: requirement.id,
+      shoppable: true,
+    }));
+    requirements.push({ requiredCategory: requirement.id, label: requirement.label, alternatives });
+    const choice = alternatives.find((candidate) =>
+      candidate.id && !rankingUsedIds.has(candidate.id));
+    if (choice?.id) {
+      rankingUsedIds.add(choice.id);
+      castForCoherence.push(choice);
+    }
+  }
   const usedIds = new Set<string>();
   const initialProductIds: string[] = [];
   const initialSelections: Array<{ requiredCategory: string; productId: string }> = [];

@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, uuid, real } from "drizzle-orm/pg-core";
+import { jsonb, pgTable, text, timestamp, uuid, real } from "drizzle-orm/pg-core";
 
 /**
  * Product catalog for Client Mode redesigns (Room_Rules.md Section 7):
@@ -38,5 +38,6 @@ export const catalogItems = pgTable("catalog_items", {
   measurementSource: text("measurement_source"),
   dimensionsVerifiedAt: timestamp("dimensions_verified_at"),
   notes: text("notes"),
+  visualAttributes: jsonb("visual_attributes"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });

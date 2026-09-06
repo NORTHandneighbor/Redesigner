@@ -155,6 +155,13 @@
       "when": 1788714000000,
       "tag": "0021_room_program",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1788714300000,
+      "tag": "0022_catalog_visual_attributes",
+      "breakpoints": true
     }
   ]
 }

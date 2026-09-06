@@ -29,6 +29,7 @@ import { applyRedesignWatermark } from "../lib/redesignWatermark.js";
 import { ImageQualityError, validateGeneratedImage } from "../lib/imageQuality.js";
 import { analyzeSourceRoom } from "../lib/roomAnalysis.js";
 import { generateRoomProgram, type RoomProgram } from "../lib/roomProgram.js";
+import { enrichCatalogCandidatesForProgram } from "../lib/catalogCasting.js";
 
 // ---------------------------------------------------------------------------
 // Router
@@ -242,6 +243,7 @@ router.post(
       res.status(409).json({ error: `No compatible products found for ${ROOM_LABELS[roomType]}.` });
       return;
     }
+    matchedItems = await enrichCatalogCandidatesForProgram(roomProgram, matchedItems, req.log);
     const candidateSnapshot = {
       ...buildFurnishingCandidateSnapshot(roomType, matchedItems, parsedDims.dims, roomProgram),
       roomAnalysis,

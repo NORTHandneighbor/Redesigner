@@ -6,14 +6,12 @@ description: How real-product catalog items feed the restyle pipeline and its kn
 # Product catalog (Client Mode, Room_Rules Section 7)
 
 - Catalog items live in Postgres (`catalog_items`); managed only from the Atelier web studio; the mobile shop screen reads the same GET /catalog (bare array).
-- Matching is automatic: room compatibility is a hard boundary; within that subset, rank style/direction fits first and retain lower-ranked room-compatible candidates as alternatives.
-- Catalog matching must fail soft (return []) — the catalog must never break a restyle.
+- Matching is automatic: room and design direction are hard boundaries; within that subset, style is a preference and lower-ranked compatible products remain alternatives.
+- Catalog reads fail closed: unavailable catalogs return a service error and zero compatible products stop the redesign rather than allowing invented furniture.
 - Item image = uploaded storage key (signed URL) OR external URL; `imageUrl`/`price` are nullable in the API — mobile UI handles null.
 - Schema changes ship as drizzle migration files in `lib/db/drizzle` (this repo uses generate + journal, not just push); the 10 legacy items are seeded idempotently by a custom migration keyed on shop_url.
 
-**Known gap:** POST/PUT/DELETE /catalog are unauthenticated because the web studio has no login. Flagged by code review; needs a user decision before production.
-
-**Why:** user chose auto-matching (no manual pick) and web-studio-only management via AskQuestion Aug 2026.
+**Why:** user chose automatic catalog casting rather than manual product selection.
 
 ## Catalog-first room plans (user decision, Sep 2026)
 Rule: use every safely placeable room-compatible catalog product available; missing or unsafe roles receive explicit generic AI fillers, which are never shoppable. A complete category set is not required.
@@ -28,3 +26,10 @@ Rule: use every safely placeable room-compatible catalog product available; miss
 - Catalog items carry a primary photo + up to 6 extra_image_keys (JSON text array of storage keys) so the AI sees real angles.
 - Pipeline decision: preserve the room through sequential GPT Image 2 edits—clear movable furnishings, then add one catalog reference or one missing-category filler per pass. Never batch multiple product photos into one edit.
 - API contract: extraImageStorageKeys and extraImageUrls must stay positionally paired — drop failed signatures from both arrays; the web UI zips them by index.
+
+## Coherence-ranked casting
+Cast program roles in priority order. Hero pieces establish the visual vocabulary; later roles score against the already-cast set and the immutable room program before dimensions, style/direction tags, and deterministic ID tie-breaking.
+
+**Why:** Independently choosing the first role-compatible item produces rooms whose products technically fit but do not look intentionally selected together.
+
+**How to apply:** Cache structured visual attributes from one primary-photo vision call. Enrichment failure must not block casting: use deterministic name/notes heuristics, but do not cache that fallback as successful vision metadata. Stop at program capacity and use non-shoppable fillers for unfilled roles.

@@ -1,0 +1,373 @@
+import { db, catalogItems } from "@workspace/db";
+import { asc, eq, isNull } from "drizzle-orm";
+import type {
+  CatalogPromptItem,
+  FurnishingRequirement,
+  PipelineLogger,
+} from "./interiorRestyle.js";
+import type { RoomProgram } from "./roomProgram.js";
+import { ObjectStorageService } from "./objectStorage.js";
+
+export interface ProductVisualAttributes {
+  version: 1;
+  dominantColor: string;
+  colorValue: "light" | "mid" | "dark";
+  undertone: "warm" | "neutral" | "cool";
+  primaryMaterial: string;
+  woodTone?: string;
+  metalFinish?: string;
+  formality: "casual" | "tailored" | "formal";
+  visualWeight: "light" | "medium" | "substantial";
+  finish: "matte" | "satin" | "glossy";
+}
+
+const objectStorageService = new ObjectStorageService();
+
+const VISUAL_ATTRIBUTES_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: [
+    "version", "dominantColor", "colorValue", "undertone", "primaryMaterial",
+    "woodTone", "metalFinish", "formality", "visualWeight", "finish",
+  ],
+  properties: {
+    version: { type: "integer", enum: [1] },
+    dominantColor: { type: "string" },
+    colorValue: { type: "string", enum: ["light", "mid", "dark"] },
+    undertone: { type: "string", enum: ["warm", "neutral", "cool"] },
+    primaryMaterial: { type: "string" },
+    woodTone: { type: ["string", "null"] },
+    metalFinish: { type: ["string", "null"] },
+    formality: { type: "string", enum: ["casual", "tailored", "formal"] },
+    visualWeight: { type: "string", enum: ["light", "medium", "substantial"] },
+    finish: { type: "string", enum: ["matte", "satin", "glossy"] },
+  },
+} as const;
+
+function cleanText(value: unknown, field: string): string {
+  if (typeof value !== "string" || !value.trim()) {
+    throw new Error(`Product visual attribute ${field} is missing`);
+  }
+  return value.trim().slice(0, 120);
+}
+
+export function validateProductVisualAttributes(value: unknown): ProductVisualAttributes {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("Product visual attributes must be an object");
+  }
+  const raw = value as Record<string, unknown>;
+  if (raw.version !== 1) throw new Error("Product visual attributes version must be 1");
+  if (!["light", "mid", "dark"].includes(String(raw.colorValue))) {
+    throw new Error("Invalid product colorValue");
+  }
+  if (!["warm", "neutral", "cool"].includes(String(raw.undertone))) {
+    throw new Error("Invalid product undertone");
+  }
+  if (!["casual", "tailored", "formal"].includes(String(raw.formality))) {
+    throw new Error("Invalid product formality");
+  }
+  if (!["light", "medium", "substantial"].includes(String(raw.visualWeight))) {
+    throw new Error("Invalid product visualWeight");
+  }
+  if (!["matte", "satin", "glossy"].includes(String(raw.finish))) {
+    throw new Error("Invalid product finish");
+  }
+  return {
+    version: 1,
+    dominantColor: cleanText(raw.dominantColor, "dominantColor"),
+    colorValue: raw.colorValue as ProductVisualAttributes["colorValue"],
+    undertone: raw.undertone as ProductVisualAttributes["undertone"],
+    primaryMaterial: cleanText(raw.primaryMaterial, "primaryMaterial"),
+    ...(typeof raw.woodTone === "string" && raw.woodTone.trim()
+      ? { woodTone: raw.woodTone.trim().slice(0, 120) }
+      : {}),
+    ...(typeof raw.metalFinish === "string" && raw.metalFinish.trim()
+      ? { metalFinish: raw.metalFinish.trim().slice(0, 120) }
+      : {}),
+    formality: raw.formality as ProductVisualAttributes["formality"],
+    visualWeight: raw.visualWeight as ProductVisualAttributes["visualWeight"],
+    finish: raw.finish as ProductVisualAttributes["finish"],
+  };
+}
+
+export function parseProductVisualAttributes(value: unknown): ProductVisualAttributes | undefined {
+  try {
+    if (typeof value === "string") return validateProductVisualAttributes(JSON.parse(value));
+    return value == null ? undefined : validateProductVisualAttributes(value);
+  } catch {
+    return undefined;
+  }
+}
+
+function candidateText(item: CatalogPromptItem): string {
+  return `${item.category} ${item.name} ${item.notes ?? ""}`.toLowerCase();
+}
+
+export function requirementMatches(
+  item: CatalogPromptItem,
+  requirement: FurnishingRequirement,
+): boolean {
+  const text = candidateText(item);
+  if (!requirement.matchTerms.some((term) => text.includes(term.toLowerCase()))) return false;
+  return !requirement.qualifierTerms ||
+    requirement.qualifierTerms.some((term) => text.includes(term.toLowerCase()));
+}
+
+export function inferProductVisualAttributes(item: CatalogPromptItem): ProductVisualAttributes {
+  const text = candidateText(item);
+  const has = (...terms: string[]) => terms.some((term) => text.includes(term));
+  const dominantColor = [
+    "oxblood", "rust", "terracotta", "ochre", "olive", "moss", "navy", "blue",
+    "charcoal", "black", "espresso", "walnut", "oak", "cream", "ivory", "white",
+  ].find((color) => has(color)) ?? "neutral";
+  const primaryMaterial = [
+    "walnut", "oak", "wood", "linen", "wool", "leather", "marble", "stone",
+    "glass", "metal", "brass", "bronze", "steel", "ceramic", "cane", "seagrass",
+  ].find((material) => has(material)) ?? "unspecified material";
+  const dark = has("dark", "black", "charcoal", "espresso", "oxblood", "navy");
+  const light = has("light", "pale", "white", "ivory", "cream", "oat", "chalk");
+  const cool = has("cool", "gray", "grey", "chrome", "silver", "blue");
+  const warm = has(
+    "warm", "walnut", "oak", "cream", "camel", "rust", "terracotta",
+    "brass", "bronze", "tobacco", "ochre",
+  );
+  return {
+    version: 1,
+    dominantColor,
+    colorValue: dark ? "dark" : light ? "light" : "mid",
+    undertone: warm ? "warm" : cool ? "cool" : "neutral",
+    primaryMaterial,
+    ...(has("walnut", "oak", "mahogany", "wood", "driftwood")
+      ? { woodTone: ["walnut", "mahogany", "driftwood", "pale oak", "oak"]
+          .find((tone) => has(tone)) ?? "natural wood" }
+      : {}),
+    ...(has("brass", "bronze", "steel", "iron", "chrome", "metal")
+      ? { metalFinish: ["blackened steel", "brass", "bronze", "chrome", "iron"]
+          .find((finish) => has(finish)) ?? "metal" }
+      : {}),
+    formality: has("formal", "ornate", "carved")
+      ? "formal"
+      : has("casual", "relaxed", "slipcover")
+        ? "casual"
+        : "tailored",
+    visualWeight: has("substantial", "heavy", "chunky", "oversized")
+      ? "substantial"
+      : has("lightweight", "slender", "open", "airy", "pale")
+        ? "light"
+        : "medium",
+    finish: has("gloss", "lacquer", "polished") ? "glossy" : has("satin") ? "satin" : "matte",
+  };
+}
+
+function normalized(value: string | undefined): string {
+  return (value ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+function related(a: string | undefined, b: string | undefined): boolean {
+  const left = normalized(a);
+  const right = normalized(b);
+  return Boolean(left && right && (left.includes(right) || right.includes(left)));
+}
+
+function paletteScore(attributes: ProductVisualAttributes, program: RoomProgram): number {
+  const anchors = program.paletteAnchors;
+  let score = 0;
+  if (related(attributes.woodTone, anchors.dominantWood)) score += 28;
+  if (related(attributes.metalFinish, anchors.metalFinish)) score += 24;
+  if (related(attributes.dominantColor, anchors.accentColor)) score += 22;
+  if (related(attributes.dominantColor, anchors.groundingValue)) score += 18;
+  if (normalized(anchors.floorTone).includes(attributes.undertone)) score += 10;
+  if (program.materialStory.some((material) => related(attributes.primaryMaterial, material))) score += 18;
+  return score;
+}
+
+function setCoherenceScore(
+  attributes: ProductVisualAttributes,
+  cast: CatalogPromptItem[],
+): number {
+  return cast.reduce((score, item) => {
+    const other = item.visualAttributes ?? inferProductVisualAttributes(item);
+    if (attributes.undertone === other.undertone) score += 14;
+    if (attributes.formality === other.formality) score += 12;
+    if (related(attributes.woodTone, other.woodTone)) score += 18;
+    if (related(attributes.metalFinish, other.metalFinish)) score += 16;
+    if (attributes.colorValue !== other.colorValue) score += 4;
+    return score;
+  }, 0);
+}
+
+function dimensionalScore(
+  item: CatalogPromptItem,
+  requirement: FurnishingRequirement,
+): number {
+  const target = requirement.targetFootprintIn;
+  if (!target) return 0;
+  if (!item.widthIn || !item.depthIn) return -8;
+  if (item.widthIn <= target.maxWidth && item.depthIn <= target.maxDepth) return 42;
+  const widthOverflow = Math.max(0, item.widthIn - target.maxWidth) / target.maxWidth;
+  const depthOverflow = Math.max(0, item.depthIn - target.maxDepth) / target.maxDepth;
+  return -Math.round(80 * (1 + widthOverflow + depthOverflow));
+}
+
+export function scoreCatalogCandidate(
+  item: CatalogPromptItem,
+  requirement: FurnishingRequirement,
+  cast: CatalogPromptItem[],
+  program: RoomProgram,
+): number {
+  if (!requirementMatches(item, requirement)) return Number.NEGATIVE_INFINITY;
+  const attributes = item.visualAttributes ?? inferProductVisualAttributes(item);
+  let score = 1_000;
+  score += paletteScore(attributes, program);
+  score += setCoherenceScore(attributes, cast);
+  score += dimensionalScore(item, requirement);
+  if (!program.styleId || !item.styles?.length || item.styles.includes(program.styleId)) score += 20;
+  if (!item.designDirections?.length || item.designDirections.includes(program.moodId)) score += 14;
+  return score;
+}
+
+export function rankCatalogCandidatesForRole(
+  requirement: FurnishingRequirement,
+  candidates: CatalogPromptItem[],
+  cast: CatalogPromptItem[],
+  program: RoomProgram,
+): CatalogPromptItem[] {
+  return candidates
+    .filter((item) => !item.isPlaceholder && requirementMatches(item, requirement))
+    .map((item) => ({ item, score: scoreCatalogCandidate(item, requirement, cast, program) }))
+    .sort((a, b) => b.score - a.score || (a.item.id ?? "").localeCompare(b.item.id ?? ""))
+    .map(({ item }) => item);
+}
+
+async function analyzeProductPhoto(item: CatalogPromptItem): Promise<ProductVisualAttributes> {
+  const token = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
+  const baseUrl = process.env.AI_INTEGRATIONS_OPENAI_BASE_URL;
+  const imageUrl = item.imageUrls?.[0];
+  if (!token || !baseUrl || !imageUrl) throw new Error("No managed product-vision input");
+  const response = await fetch(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: "gpt-5.4-mini",
+      messages: [{
+        role: "user",
+        content: [
+          {
+            type: "text",
+            text: "Inspect only this catalog product. Describe visible color, value, undertone, primary material, optional wood/metal finish, formality, visual weight, and sheen. Return strict JSON.",
+          },
+          { type: "image_url", image_url: { url: imageUrl } },
+        ],
+      }],
+      response_format: {
+        type: "json_schema",
+        json_schema: {
+          name: "product_visual_attributes",
+          strict: true,
+          schema: VISUAL_ATTRIBUTES_SCHEMA,
+        },
+      },
+      max_completion_tokens: 1000,
+      temperature: 0,
+    }),
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!response.ok) throw new Error(`Product vision unavailable (${response.status})`);
+  const payload = await response.json() as {
+    choices?: Array<{ message?: { content?: unknown } }>;
+  };
+  const content = payload.choices?.[0]?.message?.content;
+  const raw = Array.isArray(content)
+    ? content.map((part) =>
+        typeof part === "string" ? part :
+          part && typeof part === "object" && typeof (part as { text?: unknown }).text === "string"
+            ? String((part as { text: string }).text) : "",
+      ).join("")
+    : String(content ?? "");
+  return validateProductVisualAttributes(JSON.parse(raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "")));
+}
+
+async function enrichOne(
+  item: CatalogPromptItem,
+  log?: PipelineLogger,
+): Promise<CatalogPromptItem> {
+  if (item.visualAttributes || !item.id) return item;
+  try {
+    const visualAttributes = await analyzeProductPhoto(item);
+    await db.update(catalogItems)
+      .set({ visualAttributes })
+      .where(eq(catalogItems.id, item.id));
+    return { ...item, visualAttributes };
+  } catch (error) {
+    log?.info(
+      { productId: item.id, productName: item.name, err: String(error) },
+      "Catalog visual enrichment failed; using deterministic text heuristics",
+    );
+    return { ...item, visualAttributes: inferProductVisualAttributes(item) };
+  }
+}
+
+/** Serialize product vision calls to respect provider burst limits. */
+export async function enrichCatalogCandidatesForProgram(
+  program: RoomProgram | null | undefined,
+  candidates: CatalogPromptItem[],
+  log?: PipelineLogger,
+): Promise<CatalogPromptItem[]> {
+  if (!program) return candidates;
+  const relevantIds = new Set(
+    candidates.filter((item) =>
+      program.roles.some((role) => requirementMatches(item, role)),
+    ).map((item) => item.id),
+  );
+  const enriched: CatalogPromptItem[] = [];
+  for (const item of candidates) {
+    enriched.push(relevantIds.has(item.id) ? await enrichOne(item, log) : item);
+  }
+  return enriched;
+}
+
+export async function backfillCatalogVisualAttributes(
+  log?: PipelineLogger,
+): Promise<{ attempted: number; enriched: number; failed: number }> {
+  const rows = await db.select()
+    .from(catalogItems)
+    .where(isNull(catalogItems.visualAttributes))
+    .orderBy(asc(catalogItems.id));
+  let enriched = 0;
+  let failed = 0;
+  for (const row of rows) {
+    let imageUrl: string | undefined;
+    if (row.imageStorageKey) {
+      try {
+        imageUrl = await objectStorageService.getSignedDownloadUrl(row.imageStorageKey, 3600);
+      } catch {
+        // External primary image remains eligible below.
+      }
+    }
+    imageUrl ??= row.externalImageUrl ?? undefined;
+    const item: CatalogPromptItem = {
+      id: row.id,
+      name: row.name,
+      category: row.category,
+      notes: row.notes,
+      imageUrls: imageUrl ? [imageUrl] : [],
+    };
+    try {
+      const visualAttributes = await analyzeProductPhoto(item);
+      await db.update(catalogItems)
+        .set({ visualAttributes })
+        .where(eq(catalogItems.id, row.id));
+      enriched += 1;
+    } catch (error) {
+      failed += 1;
+      log?.info(
+        { productId: row.id, productName: row.name, err: String(error) },
+        "Catalog backfill could not enrich product",
+      );
+    }
+  }
+  return { attempted: rows.length, enriched, failed };
+}
