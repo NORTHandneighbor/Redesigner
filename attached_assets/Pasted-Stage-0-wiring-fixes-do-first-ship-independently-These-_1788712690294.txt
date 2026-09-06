@@ -1,0 +1,65 @@
+Stage 0 — wiring fixes (do first, ship independently)
+
+These are bugs, not features. Each is a few lines and each measurably improves output today.
+
+0.1 The brand prompt is never used in the catalog path
+
+artifacts/api-server/src/lib/interiorRestyle.ts → callInteriorDesign()
+
+When plannedItems.length > 0, the function builds its own inline prompts and the prompt parameter is never passed to any editWithGptImage call. It is only handed to the grader afterwards. Every design instruction in buildRestylePrompt() — style thesis, required signals, mood, visual quality standard, avoid list — is discarded.
+
+Fix: extract a shared design-brief string (see Stage 3.2) and include it in every pass of the chain, including the clear-room pass.
+
+0.2 Selecting a style removes design guidance
+
+interiorRestyle.ts, in callInteriorDesign():
+
+ts
+const rulesDirection = style ? "" : ` Follow this design direction from Room_Rules.md: ${rules.designDirection}`;
+
+When a style is selected, the Room_Rules direction is suppressed — and the style's own thesis, palette, and signals are never added in this branch either. A styled run receives strictly less guidance than an unstyled one. Invert this: always send the design brief; the style block replaces the generic direction rather than blanking it.
+
+0.3 paletteMaterials and forms are dead data
+
+All six entries in STYLE_ADDITIONS define paletteMaterials and forms. Grep the repo: nothing reads either field. These carry the actual differentiation between styles. Include them in the design brief.
+
+0.4 Missing dimensions maximise item count
+
+interiorRestyle.ts → shouldIncludeRequirement():
+
+ts
+if (!dimensions || dimensions.widthFt === undefined || dimensions.lengthFt === undefined) return true;
+
+Invert the default. Until Stage 2 lands, when dimensions are absent include only roles marked priority: 1. After Stage 2, this function is replaced by the program's maxPieces.
+
+0.5 Style and mood are conflated
+
+interiorRestyle.ts → STYLE_DESIGN_DIRECTIONS maps the six styles onto the three mood slugs:
+
+ts
+classic: "moody-cozy", coastal: "light-timeless", modern: "light-timeless",
+transitional: "warm-collected", "warm-minimal": "warm-collected", organic: "warm-collected",
+
+matchCatalogItems then filters designDirections on that value, so three of six styles pull an identical product set. Room_Rules.md §6 (style) and §7 (mood) are separate axes. Separate them: match the catalog on styles and designDirections independently, and stop deriving a design direction from a style id.
+
+0.6 The room-only fallback tier destroys coherence
+
+artifacts/api-server/src/lib/catalogMatch.ts, third ranking tier:
+
+ts
+rows.filter(fitsRoom),   // drops design direction AND style entirely
+
+On a sparse catalog this mixes any aesthetic into one room. Remove this tier — an unfilled role should become a non-shoppable filler (which the pipeline already supports) rather than an off-brand product.
+
+Also change orderBy(desc(catalogItems.createdAt)). Recency ordering means each role is filled by whatever was uploaded most recently. Stage 3 replaces this with coherence ranking; in the interim, order deterministically by id so results are at least reproducible.
+
+0.7 The grader retry discards the whole design
+
+interiorRestyle.ts → runGeneratedImageWithGradeCheck() is called with:
+
+ts
+(narrowedPrompt) => editWithRetry([sourceUrl], narrowedPrompt)
+
+The retry regenerates from the original photo, discarding the chained image and every inserted catalog product. A style-legibility failure therefore produces a room containing none of the catalog — while Shop the Look still lists those products.
+
+Fix: the quality-retry path must resume from the chained result (firstEditedImage), not sourceUrl. Reserve full regeneration from source for hard architectural failure only, and when that happens, re-run the insertion chain rather than serving a productless render. If products cannot be re-inserted, fail the job rather than shipping a mismatched Shop the Look.
