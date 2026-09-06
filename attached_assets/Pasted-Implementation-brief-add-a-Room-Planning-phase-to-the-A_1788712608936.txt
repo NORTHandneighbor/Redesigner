@@ -1,0 +1,34 @@
+Implementation brief: add a Room Planning phase to the Atelier redesign pipeline
+
+Repo: NORTHandneighbor/Redesigner Audience: the Replit coding agent Goal: redesigns currently ignore the room when deciding what to add. Add a planning phase that reads the actual room, derives a room-specific design program from Room_Rules.md, and drives both catalog casting and image generation from that program.
+
+Work through the stages in order. Stage 0 is small and independently shippable — do it first and verify before starting Stage 1.
+
+Context: what is broken today
+
+The decision of what furniture to add is currently:
+
+room type → FURNISHING_PLANS[roomType]   // hardcoded 6 roles, identical for every room of that type
+          → requirementMatches(): substring match on category + name + notes, first match wins
+          → candidates arrive newest-first from matchCatalogItems()
+          → any unfilled role → generic AI placeholder
+
+Nothing reads the source photo before choosing contents. There are only two vision calls in the pipeline: analyzeRoomLayoutOnce (gated behind complete measurements, therefore off in the default flow) and gradeStructuralFidelity (runs after the image exists).
+
+Consequences, all reported by the product owner:
+
+Too many items for the space. shouldIncludeRequirement() returns true for every optional role when dimensions are missing, so no measurements produces the maximum item count.
+Items don't coordinate. Roles are filled independently by upload recency; nothing evaluates the set as a set.
+Designs don't match the brand style. In the catalog path, buildRestylePrompt()'s output is never sent to the image model.
+Guardrails — do not violate these
+
+These are existing product decisions recorded in .agents/memory/. The new stage must preserve all of them.
+
+Room_Rules.md stays the single source of brand truth. It is re-read per request by loadRoomRulesGuidance(). Do not hardcode style content in TypeScript, and do not add a second rules file. Specifically: do not add the north-neighbor-room-planner skill zip to this repo — it contradicts Room_Rules.md's six-style system and would create a third source of truth.
+Measurements must never block a first redesign. Missing dimensions degrade to estimated mode; they never fail the job.
+Estimated mode must never claim verified fit. Keep the ESTIMATED LAYOUT labeling and the vision-estimate/provided distinction (dimensionSource).
+Catalog-only. Redesigns furnish exclusively from catalog_items. Missing roles get explicit non-shoppable AI fillers. Never invent shoppable furniture.
+Fillers never enter Shop the Look, never get a product id, price, or shop URL.
+One reference photo per image-edit call. Multi-image calls make the model discard the room (nano-banana-structure.md). The sequential chain stays.
+Review gating is unchanged. New renders stay pending until admin approval.
+Fail soft on catalog match, fail closed on empty catalog. matchCatalogItems throws CatalogUnavailableError on DB failure; an empty result rejects rather than letting the model invent furniture.
