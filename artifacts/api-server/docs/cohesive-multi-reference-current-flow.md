@@ -125,17 +125,22 @@ the job before the paid image work begins.
 
 ## 5. Prompt construction and durable job admission
 
-`buildRestylePrompt()` combines:
+`buildRestylePrompt()` emits a compact production contract in a fixed order:
 
-- the original room as the structural authority
-- room type, dimensions, analysis, and program
-- the Earthy Modern house-style brief
-- the independent mood brief
-- opening inventory and function-critical preservation rules
-- catalog products and dimensions
-- explicit non-shoppable filler instructions
-- architecture and negative constraints
-- estimated or verified layout guidance when available
+1. Image 1 as the untouched room authority
+2. Architecture lock, opening inventory, and function-critical preservation
+3. Room goal, dimensions, and estimated-versus-verified fit language
+4. North + Neighbor / Earthy Modern style and independent mood
+5. Numbered catalog image references with exact product identities
+6. Authoritative placement instructions from the accepted layout plan
+7. Explicit non-shoppable filler instructions
+8. Photography and rendering standard
+9. Concise negative constraints
+
+The builder still parses the named production-template sections from
+`Room_Rules.md`, but includes only bounded render-relevant guidance rather than
+copying the rulebook into the image request. The cohesive GPT Image 2 render
+consumes this production contract directly.
 
 The route inserts a `restyle_jobs` row with the finalized prompt and durable
 capabilities. The job stores:

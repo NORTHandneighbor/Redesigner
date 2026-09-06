@@ -450,7 +450,10 @@ describe("planRoomFurnishings", () => {
 // ---------------------------------------------------------------------------
 
 describe("buildRestylePrompt — catalog items present", () => {
-  const items = [makeCatalogItem("Lumbar Armchair"), makeCatalogItem("Oak Coffee Table")];
+  const items = [
+    { ...makeCatalogItem("Lumbar Armchair"), id: "chair-1", imageUrls: ["chair.jpg"] },
+    { ...makeCatalogItem("Oak Coffee Table"), id: "table-1", category: "coffee table", imageUrls: ["table.jpg"] },
+  ];
 
   it("prompt prevents unplanned objects while allowing explicit missing-category filler", () => {
     const prompt = buildRestylePrompt("warm-minimal", "living-room", undefined, items);
@@ -459,7 +462,8 @@ describe("buildRestylePrompt — catalog items present", () => {
 
   it("prompt prioritizes listed catalog products", () => {
     const prompt = buildRestylePrompt("warm-minimal", "living-room", undefined, items);
-    expect(prompt).toContain("Use these specific real catalog products first");
+    expect(prompt).toContain("CATALOG REFERENCES —");
+    expect(prompt).toMatch(/IMAGE 2 — Lumbar Armchair/i);
   });
 
   it("prompt references the actual catalog item names", () => {
@@ -523,6 +527,46 @@ describe("buildRestylePrompt — catalog items present", () => {
     const prompt = buildRestylePrompt("transitional", "living-room", undefined, items);
     expect(prompt).toContain("North + Neighbor visual standard");
     expect(prompt).toMatch(/realistic exposure/i);
+  });
+
+  it("uses explicit image roles in the required compact production order", () => {
+    const product: CatalogPromptItem = {
+      ...makeCatalogItem("Oak Lounge Chair"),
+      id: "chair-123",
+      requiredCategory: "seating",
+      imageUrls: ["chair-primary.jpg"],
+    };
+    const layoutPlan = authoritativeLayout(product.id!, product.name);
+    const prompt = buildRestylePrompt(
+      undefined,
+      "living-room",
+      undefined,
+      [product],
+      "warm-collected",
+      null,
+      null,
+      layoutPlan,
+    );
+    const headings = [
+      "IMAGE 1 AUTHORITY —",
+      "ARCHITECTURE LOCK —",
+      "ROOM GOAL —",
+      "NORTH + NEIGHBOR / EARTHY MODERN STYLE —",
+      "CATALOG REFERENCES —",
+      "PLACEMENT INSTRUCTIONS —",
+      "NON-CATALOG FILLERS —",
+      "PHOTOGRAPHY / RENDERING STANDARD —",
+      "NEGATIVE CONSTRAINTS —",
+    ];
+
+    for (let index = 1; index < headings.length; index++) {
+      expect(prompt.indexOf(headings[index - 1])).toBeLessThan(prompt.indexOf(headings[index]));
+    }
+    expect(prompt).toContain("IMAGE 2 — Oak Lounge Chair, catalog ID chair-123");
+    expect(prompt).toContain("recognizable silhouette, proportions, material, finish, legs/base, upholstery");
+    expect(prompt).toContain("Do not substitute another design");
+    expect(prompt).toContain('AUTHORITATIVE PRODUCT PLACEMENT — required role "seating"');
+    expect(prompt.split(/\s+/).length).toBeLessThan(900);
   });
 
   it("includes style palette materials and forms in the shared design brief", () => {
@@ -1390,12 +1434,12 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
     expect(clearPrompt).toMatch(/trim and millwork/i);
     expect(clearPrompt).toMatch(/linen removable window treatments/i);
     expect(clearPrompt).toMatch(/keep the existing flooring/i);
-    expect(clearPrompt).toMatch(/function-critical existing items: desk, monitor/i);
+    expect(clearPrompt).toMatch(/Preserve these existing functional items exactly.*desk, monitor/i);
     for (const call of mockEditWithGptImage.mock.calls) {
       const passPrompt = String(call[2]);
       expect(passPrompt.match(/DESIGN BRIEF —/g)).toHaveLength(1);
-      expect(passPrompt.match(/ARCHITECTURE —/g)).toHaveLength(1);
-      expect(passPrompt.match(/QUALITY —/g)).toHaveLength(1);
+      expect(passPrompt.match(/ARCHITECTURE LOCK —/g)).toHaveLength(1);
+      expect(passPrompt.match(/PHOTOGRAPHY \/ RENDERING STANDARD —/g)).toHaveLength(1);
       expect(passPrompt.match(/NEGATIVE CONSTRAINTS —/g)).toHaveLength(1);
       expect(passPrompt).toContain("OPENING INVENTORY");
       expect(passPrompt).toContain("Exactly 0 door(s): 0 doors");

@@ -1,6 +1,6 @@
 ---
 name: Restyle prompt & Room_Rules integration
-description: How brand rules from Room_Rules.md feed the FLUX Fill restyle prompt, and the prompt-budget constraint
+description: How bounded brand rules from Room_Rules.md feed the compact production prompt
 ---
 
 Room_Rules.md (repo root) is the user's brand prompt playbook. `loadRoomRulesGuidance()` in the shared interior-restyle pipeline re-reads it on every redesign request and extracts structured fields (Section 2 architecture clause, Section 5 Mood 2 "Warm + Collected" fragment — the brand default, capped Section 4 avoid-list), assembled per the Section 6 master template.
@@ -10,6 +10,14 @@ Room_Rules.md (repo root) is the user's brand prompt playbook. `loadRoomRulesGui
 **Prompt budget:** FLUX T5 encoder ~512 tokens; keep the avoid-list capped and task-specific content early.
 
 **How to apply:** if the user edits Room_Rules.md, no code change is needed — it's read per request and fails soft (empty string) when missing. Any new prompt inputs should also be placed before the rules guidance.
+
+## Compact GPT Image 2 production contract
+
+The cohesive render prompt has a fixed order: Image 1 authority; architecture lock; room goal; North + Neighbor / Earthy Modern style; numbered catalog references; authoritative layout placements; explicit non-catalog fillers; photography/rendering standard; concise negative constraints.
+
+**Why:** Explicit image roles reduce ambiguity and keep the untouched room authoritative without dumping the full rulebook into a paid render request.
+
+**How to apply:** Continue extracting the named production-template sections from Room_Rules.md, but include only bounded render-relevant guidance. Number selected primary product references from Image 2 onward, state exact catalog identity, and have the cohesive render consume this contract directly rather than reconstructing a second prompt.
 
 ## Rules-led customer flow
 

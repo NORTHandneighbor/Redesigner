@@ -83,6 +83,9 @@ vi.mock("../lib/openaiImage.js", () => {
   }
   return {
     editWithGptImage: mockEditWithGptImage,
+    editRoomWithReferences: mockEditWithGptImage,
+    MAX_PRODUCT_REFERENCES: 7,
+    outputSizeForSource: vi.fn().mockResolvedValue("2048x2048"),
     OpenAiImageError,
     OPENAI_IMAGE_MODEL: "openai/gpt-image-2",
   };

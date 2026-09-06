@@ -1366,11 +1366,9 @@ function architectureAndQualityClauses(
 }
 
 /**
- * Build an instruction-style edit prompt for GPT Image 2 following the
- * Room_Rules.md Section 6 master template: edit instruction + architecture
- * clause, mood direction, requested changes, style notes, avoid list.
- * When catalog items are supplied (Client Mode), they take priority over the
- * generic style furnishings.
+ * Build the compact production contract sent to GPT Image 2. Room_Rules.md is
+ * still the source of the architecture, style, quality, and negative guidance,
+ * but only bounded render-relevant excerpts are included here.
  */
 export function buildRestylePrompt(
   styleId: string | undefined,
@@ -1384,41 +1382,89 @@ export function buildRestylePrompt(
 ): string {
   const room = ROOM_LABELS[roomType] ?? roomType.replace(/-/g, " ");
   const rules = loadRoomRulesGuidance();
-  const name = rules.styleName;
-  const furnishings = "room-appropriate Earthy Modern furniture, rugs, lighting, art, and decor";
   const placementIds = layoutPlan
     ? new Set(layoutPlan.placements.map((placement) => placement.productId))
     : null;
   const renderableCatalogItems = placementIds
-    ? catalogItems.filter((item) => item.id && placementIds.has(item.id))
+    ? catalogItems.filter((item) => item.isPlaceholder || (item.id && placementIds.has(item.id)))
     : catalogItems;
-  const catalogText = describeCatalogItems(renderableCatalogItems);
+  const referenceProducts = selectPrimaryReferenceProducts(renderableCatalogItems);
+  const referenceNumberByItem = new Map(
+    referenceProducts.map((item, index) => [item, index + 2]),
+  );
+  const clip = (value: string, max: number) =>
+    value.length > max ? `${value.slice(0, max - 1).trimEnd()}…` : value;
   const plan = planRoomFurnishings(roomType, [], dimensions, roomProgram);
   const designBrief = roomProgram && roomAnalysis
     ? buildDesignBrief(roomProgram, roomAnalysis, rules)
     : legacyDesignBrief(styleId, moodId, rules);
-  const furnishingText = catalogText
-    ? catalogText +
-      `Complete the ${room} according to this required furnishing plan: ` +
-      `${plan.requirements.map((requirement) =>
-        `${requirement.label}${requirement.materialBrief ? ` — ${requirement.materialBrief}` : ""}` +
-        `${requirement.placementIntent ? `; placement: ${requirement.placementIntent}` : ""}`,
-      ).join("; ")}. ` +
-      `${plan.openFloorGuidance} Do not stop after adding only two or three pieces when required functions are still missing. ` +
-      `Do not add any unlisted objects except the explicitly identified non-shoppable placeholders. ` +
-      `Remove existing furniture and decor that the planned pieces replace. `
-    : `Replace the furniture, soft furnishings, and decor with ${furnishings} that follow the ${name} design direction. `;
-  return (
-    `Edit this photograph of a ${room}. ` +
-    furnishingText +
-    designBrief + " " +
-    describeDimensions(dimensions) +
+  const catalogReferences = referenceProducts.length > 0
+    ? referenceProducts.map((item) => {
+        const imageNumber = referenceNumberByItem.get(item)!;
+        return (
+          `IMAGE ${imageNumber} — ${clip(item.name, 60)}, catalog ID ${item.id ?? "unavailable"}${describeItemSize(item)}. ` +
+          "Reproduce its recognizable silhouette, proportions, material, finish, legs/base, upholstery, and visible " +
+          "construction. Place it according to the layout plan. Do not substitute another design."
+        );
+      }).join(" ")
+    : "No catalog product images are attached.";
+  const descriptionLedProducts = selectShoppableCatalogItems(renderableCatalogItems)
+    .filter((item) => !referenceNumberByItem.has(item));
+  const descriptionLedText = descriptionLedProducts.length > 0
+    ? ` Products without an attached image remain exact catalog identities and are description-led only: ${
+        descriptionLedProducts.map((item) =>
+          `${clip(item.name, 50)} (catalog ID ${item.id ?? "unavailable"}, ${item.category}${describeItemSize(item)})`
+        ).join("; ")
+      }. Do not imply or substitute a different product.`
+    : "";
+  const placementText = layoutPlan
+    ? layoutPlan.placements.map((placement) =>
+        placementInstruction(layoutPlan, placement.productId)
+      ).join(" ")
+    : `${plan.openFloorGuidance} Use conservative, credible scale and preserve all circulation.`;
+  const placeholders = selectPlaceholderItems(renderableCatalogItems);
+  const placeholderText = placeholders.length > 0
+    ? placeholders.map((item) =>
+        `Add one restrained, unbranded ${item.category} for required role "${item.requiredCategory ?? item.category}". ` +
+        "This is an AI-generated filler, NOT SHOPPABLE, and must not imitate or imply a catalog product."
+      ).join(" ")
+    : "Do not invent non-catalog furniture or decor.";
+  const editableFinishes = roomProgram && roomAnalysis
+    ? (() => {
+        const textile = roomProgram.materialStory.find((material) =>
+          /linen|cotton|wool|woven|textile/i.test(material),
+        ) ?? roomProgram.materialStory[0];
+        return (
+          `Restyle only editable finishes: apply "${roomProgram.paletteAnchors.wallTreatment}" to existing wall surfaces; ` +
+          `refresh the existing ${roomAnalysis.fixedElements.trimAndMillwork} trim and millwork with a restrained finish ` +
+          `coordinated to ${roomProgram.paletteAnchors.dominantWood}, without changing profiles or dimensions; use tailored ` +
+          `${textile} removable window treatments only on existing windows; keep the existing flooring. `
+        );
+      })()
+    : "";
+  const roomGoal = (
+    `Create a complete, functional ${room}. Remove movable furnishings and decor replaced by this plan, then furnish only ` +
+    `with the listed catalog products and explicit fillers. Required roles: ${
+      plan.requirements.map((requirement) => requirement.label).join(", ") || "room-appropriate essentials"
+    }. ${editableFinishes}${plan.openFloorGuidance} Do not stop after adding only two or three pieces when required functions ` +
+    `are still missing. Do not add any unlisted objects except the explicitly identified non-shoppable fillers. ` +
+    `${describeDimensions(dimensions)}` +
     (!dimensions?.widthFt || !dimensions.lengthFt || !dimensions.ceilingHeightFt
-      ? "Room measurements are incomplete. This is an ESTIMATED LAYOUT, not a verified measured fit: use conservative smaller-scale pieces, generous clearance, perimeter placement, and fewer items; do not claim that any product fit is verified. "
-      : "") +
-    (layoutPlan ? describeRoomLayout(layoutPlan) + " " : "") +
-    architectureAndQualityClauses(rules, styleId, roomAnalysis)
-  );
+      ? "This is an ESTIMATED LAYOUT, not verified fit; use conservative scale and never claim measured fit."
+      : "")
+  ).replace(/\s+/g, " ").trim();
+
+  return [
+    `IMAGE 1 AUTHORITY — Image 1 is the untouched original ${room} and the sole authority for camera, perspective, crop, architecture, openings, fixed elements, and room geometry.`,
+    `ARCHITECTURE LOCK — ${rules.architectureClause} ${describeOpeningInventory(roomAnalysis)} ${describeFunctionCriticalItems(roomAnalysis, rules)} HARD FAIL: invented, removed, moved, or resized architecture or openings.`,
+    `ROOM GOAL — ${roomGoal}`,
+    `NORTH + NEIGHBOR / EARTHY MODERN STYLE — ${designBrief}`,
+    `CATALOG REFERENCES — ${catalogReferences}${descriptionLedText}`,
+    `PLACEMENT INSTRUCTIONS — ${placementText}`,
+    `NON-CATALOG FILLERS — ${placeholderText}`,
+    `PHOTOGRAPHY / RENDERING STANDARD — North + Neighbor visual standard: ${rules.visualQuality} Render true product detail, believable material texture, accurate scale, natural contact shadows, straight lines, and crisp photorealistic edges.`,
+    conciseNegativeConstraints(rules, styleId),
+  ].join("\n");
 }
 
 /**
@@ -1668,17 +1714,20 @@ export async function callInteriorDesign(
         retryCorrection = "",
       ): Promise<GeneratedImage> => {
         await options.onProgress?.("Rendering the complete room");
+        const isProductionPrompt = prompt.includes("IMAGE 1 AUTHORITY —");
         return editWithRetry(
           sourceUrl,
           selectedReferences.map(({ photo }) => photo),
-          `Edit this photograph of a ${room}: remove all movable furniture, area rugs, floor and table lamps, wall art, ` +
-            `plants, and decorative objects, leaving the room empty EXCEPT preserve these function-critical existing items: ` +
-            `${options.roomAnalysis?.functionCriticalItems?.join(", ") || "none observed"}. ${clearAndRestyle}` +
-            `Then furnish the room cohesively in this same generation using these exact instructions: ${productInstructions} ` +
-            (retryCorrection ? `RETRY CORRECTION — ${retryCorrection} ` : "") +
-            passDesignBrief + " " +
-            layoutSummary + " " +
-            passGuardrails,
+          isProductionPrompt
+            ? prompt + (retryCorrection ? `\nRETRY CORRECTION — ${retryCorrection}` : "")
+            : `Edit this photograph of a ${room}: remove all movable furniture, area rugs, floor and table lamps, wall art, ` +
+              `plants, and decorative objects, leaving the room empty EXCEPT preserve these function-critical existing items: ` +
+              `${options.roomAnalysis?.functionCriticalItems?.join(", ") || "none observed"}. ${clearAndRestyle}` +
+              `Then furnish the room cohesively in this same generation using these exact instructions: ${productInstructions} ` +
+              (retryCorrection ? `RETRY CORRECTION — ${retryCorrection} ` : "") +
+              passDesignBrief + " " +
+              layoutSummary + " " +
+              passGuardrails,
         );
       };
 
