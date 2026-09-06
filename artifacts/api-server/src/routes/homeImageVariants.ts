@@ -344,6 +344,8 @@ router.post(
             id: item.id, name: item.name, category: item.requiredCategory ?? item.category,
           })),
           fillerCategories: matchedItems.filter((item) => item.isPlaceholder).map((item) => item.requiredCategory),
+          roomAnalysis,
+          roomProgram,
         },
         "Starting GPT Image 2 restyle",
       );

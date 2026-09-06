@@ -283,6 +283,7 @@ router.post(
       matchedItems,
       parsedMood.moodId,
       roomAnalysis,
+      roomProgram,
     );
     req.log.info({
       count: matchedItems.length,
@@ -306,6 +307,7 @@ router.post(
           prompt,
           products: matchedItems,
           candidateSnapshot,
+          roomAnalysis,
           roomProgram,
           ...(styleId ? { styleId } : {}),
           roomType,

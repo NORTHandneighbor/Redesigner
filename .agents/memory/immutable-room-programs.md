@@ -7,7 +7,7 @@ Successful source analysis feeds one text-only room program before catalog match
 
 **Why:** A fixed six-role checklist ignores the photographed room's actual scale, openings, circulation, finishes, and focal wall. Generating the program first lets catalog matching and every later image pass work from one coherent room-specific thesis.
 
-**How to apply:** Persist the accepted program unchanged with the job and reuse it for layout recovery and regeneration. Live rule edits must not alter in-flight work. Retain the legacy static plan only as the fail-soft path when analysis or programming is unavailable.
+**How to apply:** Persist source analysis and the accepted program as dedicated job fields, then reuse them for casting, layout recovery, rendering, and regeneration. Generate only missing nullable stages. Retain the legacy static plan when analysis or programming is unavailable.
 
 Program capacity uses measured floor area when width and length are supplied; otherwise it uses the vision analysis and remains an estimate. The observed floor is immutable, material stories stay inside the selected style vocabulary, and every program requires both a saturated earth accent and a dark grounding value.
 

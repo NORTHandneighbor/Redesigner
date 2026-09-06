@@ -13,6 +13,7 @@ import {
   buildFurnishingCandidateSnapshot,
   planRoomFurnishings,
   selectShoppableCatalogItems,
+  defaultDesignDirection,
   type CatalogPromptItem,
   type PipelineLogger,
   ProviderError,
@@ -28,7 +29,9 @@ import {
   validateRoomLayoutPlan,
   type RoomLayoutPlan,
 } from "./roomLayoutPlan.js";
-import type { RoomProgram } from "./roomProgram.js";
+import { analyzeSourceRoom, type RoomAnalysis } from "./roomAnalysis.js";
+import { generateRoomProgram, type RoomProgram } from "./roomProgram.js";
+import { enrichCatalogCandidatesForProgram } from "./catalogCasting.js";
 
 const objectStorageService = new ObjectStorageService();
 const activeJobIds = new Set<string>();
@@ -94,19 +97,55 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
     const roomDimensions = job.roomDimensions && typeof job.roomDimensions === "object" && !Array.isArray(job.roomDimensions)
       ? job.roomDimensions as Parameters<typeof planCatalogSnapshotWithRecovery>[3]
       : undefined;
-    await setProgress(jobId, "Planning furniture layout");
     const storedPlan = job.layoutPlan && typeof job.layoutPlan === "object" && !Array.isArray(job.layoutPlan)
       ? job.layoutPlan as Record<string, unknown>
       : null;
-    const candidateSnapshot = job.candidateSnapshot && typeof job.candidateSnapshot === "object"
-      ? job.candidateSnapshot as Parameters<typeof planCatalogSnapshotWithRecovery>[2]
-      : buildFurnishingCandidateSnapshot(job.roomType, products, roomDimensions);
-    const roomAnalysis = "roomAnalysis" in candidateSnapshot
-      ? candidateSnapshot.roomAnalysis
-      : undefined;
-    const roomProgram = job.roomProgram && typeof job.roomProgram === "object" && !Array.isArray(job.roomProgram)
+    const storedSnapshot = job.candidateSnapshot && typeof job.candidateSnapshot === "object"
+      ? job.candidateSnapshot as Parameters<typeof planCatalogSnapshotWithRecovery>[2] & {
+          roomAnalysis?: RoomAnalysis | null;
+          roomProgram?: RoomProgram | null;
+        }
+      : null;
+    let roomAnalysis = job.roomAnalysis && typeof job.roomAnalysis === "object" && !Array.isArray(job.roomAnalysis)
+      ? job.roomAnalysis as RoomAnalysis
+      : storedSnapshot?.roomAnalysis ?? null;
+    let roomProgram = job.roomProgram && typeof job.roomProgram === "object" && !Array.isArray(job.roomProgram)
       ? job.roomProgram as RoomProgram
-      : undefined;
+      : storedSnapshot?.roomProgram ?? null;
+
+    await setProgress(jobId, "Reading your room");
+    if (!roomAnalysis) {
+      roomAnalysis = await analyzeSourceRoom(
+        sourceUrl,
+        job.sourceStorageKey,
+        job.roomType,
+        log,
+      );
+    }
+
+    await setProgress(jobId, "Planning the design");
+    if (!roomProgram && roomAnalysis) {
+      roomProgram = await generateRoomProgram(
+        roomAnalysis,
+        job.roomType,
+        job.styleId ?? undefined,
+        defaultDesignDirection(),
+        roomDimensions,
+        log,
+      );
+    }
+
+    let candidateSnapshot = storedSnapshot;
+    if (!candidateSnapshot) {
+      products = await enrichCatalogCandidatesForProgram(roomProgram, products, log);
+      candidateSnapshot = {
+        ...buildFurnishingCandidateSnapshot(job.roomType, products, roomDimensions, roomProgram),
+        roomAnalysis,
+        roomProgram,
+      };
+    }
+
+    await setProgress(jobId, "Planning furniture layout");
     const hasCompleteMeasurements = Boolean(
       roomDimensions?.widthFt && roomDimensions.lengthFt && roomDimensions.ceilingHeightFt,
     );
@@ -124,13 +163,13 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
         roomAnalysis,
         );
     const layoutPlan = recovered.layoutPlan;
-    products = planRoomFurnishings(job.roomType, recovered.products, roomDimensions, roomProgram).items;
+    products = planRoomFurnishings(job.roomType, recovered.products, roomDimensions, roomProgram ?? undefined).items;
     const prompt = buildRestylePrompt(
       job.styleId ?? undefined,
       job.roomType,
       roomDimensions,
       products,
-      roomProgram?.moodId,
+      roomProgram?.moodId ?? defaultDesignDirection(),
       roomAnalysis,
       roomProgram,
     );
@@ -140,6 +179,8 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
         ...(layoutPlan ? { layoutPlan } : {}),
         products,
         candidateSnapshot,
+        roomAnalysis,
+        roomProgram,
         attemptLog: recovered.attempts,
         prompt,
         progress: "Layout validated",
@@ -152,6 +193,8 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
         id: item.id, name: item.name, category: item.requiredCategory ?? item.category,
       })),
       fillerCategories: products.filter((item) => item.isPlaceholder).map((item) => item.requiredCategory),
+      roomAnalysis,
+      roomProgram,
     }, "Starting durable room redesign");
 
     const { buffer: generatedBuffer, graded } = await callInteriorDesign(sourceUrl, prompt, log, {
