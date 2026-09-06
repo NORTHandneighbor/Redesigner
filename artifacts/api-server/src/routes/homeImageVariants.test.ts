@@ -381,7 +381,7 @@ describe("POST /home-images/:id/restyle", () => {
         requirements: expect.arrayContaining([expect.objectContaining({
           alternatives: expect.arrayContaining([expect.objectContaining({ id: placed.id })]),
         })]),
-      }), undefined, expect.anything(),
+      }), undefined, expect.anything(), undefined, null,
     );
     expect(mockCallInteriorDesign).toHaveBeenCalledWith(
       "https://storage.example.com/photo.jpg", expect.any(String), expect.anything(),

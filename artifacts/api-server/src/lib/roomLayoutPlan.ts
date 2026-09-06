@@ -3,6 +3,7 @@ import type {
   CatalogPromptItem,
   FurnishingCandidateSnapshot,
 } from "./interiorRestyle.js";
+import type { RoomAnalysis } from "./roomAnalysis.js";
 
 const PLANNER_URL =
   "https://api.replicate.com/v1/models/meta/llama-4-scout-instruct/predictions";
@@ -1137,6 +1138,7 @@ async function analyzeRoomLayoutOnce(
   products: LayoutProduct[],
   roomDimensions: PlannerDimensions | undefined,
   log: PipelineLogger,
+  roomAnalysis?: RoomAnalysis | null,
 ): Promise<RoomLayoutPlan> {
   const token = process.env.REPLICATE_API_TOKEN;
   const openAiToken = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
@@ -1161,6 +1163,21 @@ async function analyzeRoomLayoutOnce(
         finite(product.heightIn),
     ),
   }));
+  const analysisGeometry = roomAnalysis
+    ? {
+        observedRoomType: roomAnalysis.observedRoomType,
+        shape: roomAnalysis.shape,
+        proportions: roomAnalysis.proportions,
+        estimatedFloorAreaSqFt: roomAnalysis.estimatedFloorAreaSqFt,
+        estimatedCeilingHeightFt: roomAnalysis.estimatedCeilingHeightFt,
+        openings: roomAnalysis.openings,
+        focalWall: roomAnalysis.focalWall,
+        circulationPaths: roomAnalysis.circulationPaths,
+        constraints: roomAnalysis.constraints,
+        builtIns: roomAnalysis.fixedElements.builtIns,
+        permanentFeatures: roomAnalysis.fixedElements.permanentFeatures,
+      }
+    : null;
   const prompt =
     "You are a professional residential interior space planner. Analyze the source room before rendering. " +
     "Return a spatial plan, not a descriptive room summary. Every detected wall must have an ID, label, plane, and normalized bounds. " +
@@ -1183,6 +1200,7 @@ async function analyzeRoomLayoutOnce(
     JSON.stringify(ROOM_LAYOUT_JSON_SCHEMA) +
     ". " +
     `Room type: ${roomType}. Authoritative provided dimensions (do not override): ${JSON.stringify(roomDimensions ?? null)}. ` +
+    `Previously analyzed source geometry (use as image-estimated planning context, never as verified measurements): ${JSON.stringify(analysisGeometry)}. ` +
     `Catalog facts: ${JSON.stringify(productFacts)}. Products marked precisionPlacementAllowed:false must not appear in placements.`;
 
   let lastError: unknown = new RoomLayoutPlanningError(
@@ -1389,6 +1407,7 @@ export async function planCatalogSnapshotWithRecovery(
   roomDimensions: PlannerDimensions | undefined,
   log: PipelineLogger,
   onAttempt?: (attempts: CatalogRecoveryAttempt[]) => Promise<void>,
+  roomAnalysis?: RoomAnalysis | null,
 ): Promise<{
   layoutPlan?: RoomLayoutPlan;
   products: CatalogPromptItem[];
@@ -1407,10 +1426,11 @@ export async function planCatalogSnapshotWithRecovery(
         `No compatible products found for ${roomType.replace(/-/g, " ")}.`,
       );
     }
+    const reducedForEstimate = reduceProductsForSafeLayout(selected);
     const estimatedAttempt: CatalogRecoveryAttempt = {
       attemptNumber: 1,
-      productIds: selected.flatMap((item) => (item.id ? [item.id] : [])),
-      products: selected.map((item) => ({
+      productIds: reducedForEstimate.flatMap((item) => (item.id ? [item.id] : [])),
+      products: reducedForEstimate.map((item) => ({
         id: item.id ?? "",
         name: item.name,
         requiredCategory: item.requiredCategory,
@@ -1418,20 +1438,61 @@ export async function planCatalogSnapshotWithRecovery(
       replacements: [],
     };
     const attempts = [estimatedAttempt];
-    await onAttempt?.(attempts);
-    log.info(
-      {
+    try {
+      const layoutPlan = await analyzeRoomLayoutOnce(
+        sourceUrl,
         roomType,
-        mode: "estimated",
-        usedProducts: selected.map((item) => ({
-          id: item.id,
-          name: item.name,
-          category: item.requiredCategory ?? item.category,
-        })),
-      },
-      "Accepted room-type catalog products without measured fit rejection",
-    );
-    return { products: selected, attempts };
+        reducedForEstimate,
+        roomDimensions,
+        log,
+        roomAnalysis,
+      );
+      const placedIds = new Set(
+        layoutPlan.placements.map((placement) => placement.productId),
+      );
+      const plannedProducts = reducedForEstimate.filter(
+        (item) => item.id && placedIds.has(item.id),
+      );
+      if (plannedProducts.length === 0) {
+        throw new RoomLayoutPlanningError(
+          "Estimated planner returned no conservatively placed catalog products",
+        );
+      }
+      await onAttempt?.(attempts);
+      log.info(
+        {
+          roomType,
+          mode: "estimated",
+          dimensionSource: layoutPlan.roomSummary.dimensionSource,
+          usedProducts: plannedProducts.map((item) => ({
+            id: item.id,
+            name: item.name,
+            category: item.requiredCategory ?? item.category,
+          })),
+          omittedProducts: layoutPlan.omittedProducts,
+        },
+        "Accepted conservative image-estimated room layout",
+      );
+      return { layoutPlan, products: plannedProducts, attempts };
+    } catch (error) {
+      estimatedAttempt.rejectionReason =
+        error instanceof Error ? error.message.slice(0, 1200) : "Estimated room-layout planning failed.";
+      await onAttempt?.(attempts);
+      log.info(
+        {
+          roomType,
+          mode: "estimated",
+          err: error,
+          usedProducts: selected.map((item) => ({
+            id: item.id,
+            name: item.name,
+            category: item.requiredCategory ?? item.category,
+          })),
+        },
+        "Estimated room-layout planning failed softly; continuing without a placement plan",
+      );
+      return { products: selected, attempts };
+    }
   }
   const attemptedInvalid = new Set<string>();
   const attempts: CatalogRecoveryAttempt[] = [];

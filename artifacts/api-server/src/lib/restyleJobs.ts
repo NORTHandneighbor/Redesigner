@@ -121,6 +121,7 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
           async (attemptLog) => {
             await db.update(restyleJobsTable).set({ attemptLog, updatedAt: new Date() }).where(eq(restyleJobsTable.id, jobId));
           },
+        roomAnalysis,
         );
     const layoutPlan = recovered.layoutPlan;
     products = planRoomFurnishings(job.roomType, recovered.products, roomDimensions, roomProgram).items;

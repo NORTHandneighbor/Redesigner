@@ -11,6 +11,7 @@ import {
   RoomLayoutPlanningError,
   type LayoutProduct,
 } from "./roomLayoutPlan.js";
+import type { RoomAnalysis } from "./roomAnalysis.js";
 
 const carolina: LayoutProduct = {
   id: "carolina",
@@ -121,6 +122,35 @@ function deliberatePlayroomPlan() {
         reason: "Creates a deliberate activity zone with chair pull-out clearance.",
       },
     ],
+  };
+}
+
+function analyzedPlayroomGeometry(): RoomAnalysis {
+  return {
+    version: 1,
+    observedRoomType: "play room",
+    shape: "rectangular",
+    proportions: "balanced",
+    estimatedFloorAreaSqFt: 144,
+    estimatedCeilingHeightFt: 8,
+    confidence: "medium",
+    fixedElements: {
+      flooring: { material: "oak", tone: "warm", value: "light", description: "oak floor" },
+      wallFinish: { color: "ivory", value: "light", undertone: "warm" },
+      trimAndMillwork: "painted wood",
+      builtIns: [],
+      permanentFeatures: ["floor vent"],
+    },
+    naturalLight: { direction: "north", strength: "moderate", quality: "neutral" },
+    openings: {
+      windows: [{ wallId: "north-wall", normalizedX: 0.35, normalizedWidth: 0.3 }],
+      doors: [{ wallId: "south-wall", normalizedX: 0.42, normalizedWidth: 0.16, swingsInto: true }],
+    },
+    focalWall: { wallId: "north-wall", rationale: "main sightline" },
+    circulationPaths: ["entry to open center"],
+    existingFurnishings: [],
+    constraints: ["keep center open"],
+    capacity: { recommendedPieceCount: { min: 2, max: 4 }, rationale: "preserve play space" },
   };
 }
 
@@ -406,8 +436,66 @@ describe("validateRoomLayoutPlan", () => {
     }
   });
 
-  it("uses room-compatible products without strict placement analysis when measurements are blank", async () => {
+  it("runs a conservative vision-estimated plan from RoomAnalysis when measurements are blank", async () => {
+    const decor: LayoutProduct = {
+      id: "decor",
+      name: "Decorative Floor Lamp",
+      category: "decor",
+      widthIn: 18,
+      depthIn: 18,
+      heightIn: 60,
+    };
+    const raw = deliberatePlayroomPlan();
+    raw.placements = [raw.placements[0]];
+    vi.stubEnv("REPLICATE_API_TOKEN", "");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "managed-test-key");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "https://ai.example.test/v1");
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      choices: [{ message: { content: JSON.stringify(raw) } }],
+    }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const recovered = await planCatalogSnapshotWithRecovery(
+        "https://storage.example.test/room.jpg",
+        "play-room",
+        {
+          version: 1,
+          requirements: [
+            { requiredCategory: "toy-storage", label: "toy storage", alternatives: [cubby] },
+            { requiredCategory: "decor", label: "decor", alternatives: [decor] },
+          ],
+          initialSelections: [
+            { requiredCategory: "toy-storage", productId: "cubby" },
+            { requiredCategory: "decor", productId: "decor" },
+          ],
+          initialProductIds: ["cubby", "decor"],
+        },
+        undefined,
+        { info: vi.fn() },
+        undefined,
+        analyzedPlayroomGeometry(),
+      );
+      expect(recovered.layoutPlan?.roomSummary.dimensionSource).toBe("vision-estimate");
+      expect(recovered.layoutPlan?.validationNotes).toEqual(expect.arrayContaining([
+        expect.stringMatching(/^ESTIMATED LAYOUT.*not a verified measured fit/i),
+      ]));
+      expect(recovered.products.map((item) => item.id)).toEqual(["cubby"]);
+      expect(placementInstruction(recovered.layoutPlan!, "cubby")).toMatch(/not a verified measured fit/i);
+      const request = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+      expect(request.messages[0].content).toContain("Previously analyzed source geometry");
+      expect(request.messages[0].content).toContain("entry to open center");
+      expect(request.messages[0].content).not.toContain("Decorative Floor Lamp");
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("falls back to the existing no-plan behavior when estimated planning is unavailable", async () => {
     const fetchMock = vi.fn();
+    vi.stubEnv("REPLICATE_API_TOKEN", "");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "");
     vi.stubGlobal("fetch", fetchMock);
     try {
       const recovered = await planCatalogSnapshotWithRecovery(
@@ -432,6 +520,7 @@ describe("validateRoomLayoutPlan", () => {
       expect(recovered.products).toEqual([expect.objectContaining({ id: "play-rug" })]);
     } finally {
       vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
     }
   });
 });

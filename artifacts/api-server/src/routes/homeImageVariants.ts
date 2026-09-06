@@ -305,7 +305,15 @@ router.post(
       // The compatibility branch supports deployments/tests that still expose
       // the prior planner module. Production exports the recovery planner.
       const recovered = await (typeof planCatalogSnapshotWithRecovery === "function"
-        ? await planCatalogSnapshotWithRecovery(sourceUrl, roomType ?? "room", candidateSnapshot!, parsedDims.dims, req.log)
+        ? await planCatalogSnapshotWithRecovery(
+            sourceUrl,
+            roomType ?? "room",
+            candidateSnapshot!,
+            parsedDims.dims,
+            req.log,
+            undefined,
+            roomAnalysis,
+          )
         : analyzeRoomLayout(sourceUrl, roomType ?? "room", matchedItems, parsedDims.dims, req.log)
           .then((layoutPlan) => ({ layoutPlan, products: matchedItems })));
       const layoutPlan = recovered.layoutPlan;

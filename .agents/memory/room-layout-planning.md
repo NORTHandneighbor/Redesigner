@@ -7,13 +7,13 @@ Vision-estimated coordinates are planning guidance, not verified physical measur
 
 **Why:** A single room photograph cannot establish verified real-world measurements, and presenting inferred geometry as verified fit would be misleading. The real playroom catalog also includes variable-size configurations that cannot safely drive true-scale placement.
 
-**How to apply:** Complete width + length + ceiling height uses a persisted validated plan for every insertion; automatically try smaller same-role alternatives when a measured candidate fails. Estimated jobs do not claim or require verified placement.
+**How to apply:** Complete width + length + ceiling height uses a persisted validated plan for every insertion and smaller same-role recovery. Estimated jobs use RoomAnalysis geometry for conservative zones and wall anchors but never claim verified fit.
 
 User-entered room width, length, and ceiling height are authoritative solver constraints. Vision may still estimate normalized opening and usable-wall locations inside those known dimensions; optional opening widths refine those estimates without requiring exhaustive wall measurements.
 
 **Why:** Source photos often cannot establish reliable scale, but asking users to measure every wall or object would make redesign setup impractical.
 
-**How to apply:** Measurements must never block a first redesign. With any core dimension missing, bypass strict size/clearance rejection, use role-compatible room products plus non-shoppable fillers, and label the result Estimated Layout. Only complete width + length + ceiling height enables strict measured validation and smaller-alternative recovery. Preserve the original estimate when users later refine it.
+**How to apply:** Measurements must never block a first redesign. With any core dimension missing, reduce to essential products and attempt a vision-estimated plan; omit unsized variants from precision placements and fail soft to the unplanned flow. Keep Estimated Layout labeling. Only complete measurements enable fail-closed validation and smaller-alternative recovery.
 
 Catalog recovery snapshots are immutable per accepted job and retain role-specific candidate ordering plus an append-only attempt log.
 
@@ -25,10 +25,10 @@ Replicate Llama Scout may repeatedly return its canned “My name is Meta AI” 
 
 **Why:** This occurred consistently during a live source-only playroom probe, while the Replit-managed OpenAI vision fallback returned usable room geometry.
 
-**How to apply:** Never parse or accept the canned response, never start image generation after invalid planning output, and preserve deterministic validation across providers.
+**How to apply:** Never parse or accept the canned response and preserve deterministic validation across providers. Measured planning fails closed; estimated planning logs the failure and continues with the established no-plan fallback.
 
-Source-room analysis and product-placement planning have different failure contracts. Source analysis runs once before catalog work, is cached with the immutable job snapshot, and fails soft; placement planning still owns deterministic safety and may fail closed.
+Source-room analysis and product-placement planning have mode-specific failure contracts. Analysis is cached with the immutable job snapshot and fails soft; measured placement fails closed, while estimated placement fails soft.
 
 **Why:** Finish, light, architecture, circulation, and capacity observations improve later design decisions, but an unavailable vision provider must never prevent a user from receiving the established fallback redesign.
 
-**How to apply:** Treat source estimates as descriptive context only, log the complete analysis and selected/observed room mismatch, and never let analysis override supplied measurements. Regenerations reuse the source-key result instead of buying another analysis.
+**How to apply:** Use source geometry for estimated zones, circulation, focal-wall, and wall-anchor guidance only; never let it override supplied measurements or become a verified-fit claim. Regenerations reuse the source-key result.
