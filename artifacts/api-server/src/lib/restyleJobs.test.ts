@@ -33,6 +33,7 @@ vi.mock("./objectStorage.js", () => ({
 vi.mock("./interiorRestyle.js", () => ({
   callInteriorDesign: mockCallInteriorDesign,
   selectInsertionProducts: vi.fn(),
+  selectPrimaryReferenceProducts: vi.fn(),
   selectShoppableCatalogItems: (items: Array<{ isPlaceholder?: boolean; shoppable?: boolean }>) =>
     items.filter((item) => !item.isPlaceholder && item.shoppable !== false),
   ProviderError: class ProviderError extends Error {},

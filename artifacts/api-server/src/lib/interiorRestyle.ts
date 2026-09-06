@@ -145,14 +145,51 @@ export async function pollReplicate(predictionId: string, getUrl: string): Promi
 export type PipelineLogger = { info: (obj: unknown, msg: string) => void };
 
 /**
- * Pick the products that get a photo-guided insertion pass, in catalog-match
- * order, keeping only products that actually have a photo. Capped because
- * each product costs one model call.
+ * Legacy selector retained for callers that still model rendering as separate
+ * product-insertion passes. New cohesive renders should use
+ * selectPrimaryReferenceProducts().
  */
 export function selectInsertionProducts(items: CatalogPromptItem[], cap = 10): CatalogPromptItem[] {
   return items
     .filter((i) => !i.isPlaceholder && (i.imageUrls ?? []).length > 0)
     .slice(0, cap);
+}
+
+/**
+ * Select hero products for a cohesive room render. Distinct furnishing roles
+ * are represented before duplicate-role products, while preserving the
+ * accepted plan/catalog order within both passes. Only shoppable products with
+ * a usable primary image are eligible; secondary angles are deliberately not
+ * used as hero references.
+ */
+export function selectPrimaryReferenceProducts(
+  items: CatalogPromptItem[],
+  cap = MAX_PRODUCT_REFERENCES,
+): CatalogPromptItem[] {
+  if (cap <= 0) return [];
+
+  const eligible = items.filter((item) =>
+    !item.isPlaceholder &&
+    item.shoppable !== false &&
+    typeof item.imageUrls?.[0] === "string" &&
+    item.imageUrls[0].trim().length > 0
+  );
+  const selected: CatalogPromptItem[] = [];
+  const deferred: CatalogPromptItem[] = [];
+  const representedRoles = new Set<string>();
+
+  for (const item of eligible) {
+    const role = (item.requiredCategory ?? item.category).trim().toLowerCase();
+    if (representedRoles.has(role)) {
+      deferred.push(item);
+      continue;
+    }
+    representedRoles.add(role);
+    selected.push(item);
+    if (selected.length === cap) return selected;
+  }
+
+  return selected.concat(deferred.slice(0, cap - selected.length));
 }
 
 /** Per-category scores from Room_Rules.md §12 vision-grader response schema. */
@@ -1601,18 +1638,8 @@ export async function callInteriorDesign(
           })()
         : "";
 
-      const selectedReferences = plannedItems
-        .map((item) => {
-          const placement = options.layoutPlan
-            ? options.layoutPlan.placements.find((candidate) => candidate.productId === item.id)
-            : undefined;
-          const photo = placement?.referenceImageIndex !== null && placement?.referenceImageIndex !== undefined
-            ? (item.imageUrls ?? [])[placement.referenceImageIndex]
-            : (item.imageUrls ?? [])[0];
-          return !item.isPlaceholder && photo ? { item, photo } : null;
-        })
-        .filter((entry): entry is { item: CatalogPromptItem; photo: string } => entry !== null)
-        .slice(0, MAX_PRODUCT_REFERENCES);
+      const selectedReferences = selectPrimaryReferenceProducts(plannedItems)
+        .map((item) => ({ item, photo: item.imageUrls![0] }));
       const referenceNumberByItem = new Map(
         selectedReferences.map(({ item }, index) => [item, index + 2]),
       );

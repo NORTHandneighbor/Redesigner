@@ -34,6 +34,7 @@ import {
   gradeStructuralFidelity,
   probeGraderHealth,
   ProviderError,
+  selectPrimaryReferenceProducts,
   type CatalogPromptItem,
   type StructuralGradeResult,
   type PipelineLogger,
@@ -250,6 +251,50 @@ function makeStage4Context(): { analysis: RoomAnalysis; program: RoomProgram } {
     },
   };
 }
+
+describe("selectPrimaryReferenceProducts", () => {
+  it("covers distinct furnishing roles before filling duplicate-role slots", () => {
+    const products: CatalogPromptItem[] = [
+      { ...makeCatalogItem("Sofa One"), requiredCategory: "seating", imageUrls: ["sofa-1.jpg"] },
+      { ...makeCatalogItem("Sofa Two"), requiredCategory: "seating", imageUrls: ["sofa-2.jpg"] },
+      { ...makeCatalogItem("Coffee Table"), category: "table", requiredCategory: "coffee-table", imageUrls: ["table.jpg"] },
+      { ...makeCatalogItem("Floor Lamp"), category: "lamp", requiredCategory: "lighting", imageUrls: ["lamp.jpg"] },
+    ];
+
+    expect(selectPrimaryReferenceProducts(products, 3).map((item) => item.name)).toEqual([
+      "Sofa One",
+      "Coffee Table",
+      "Floor Lamp",
+    ]);
+    expect(selectPrimaryReferenceProducts(products, 4).map((item) => item.name)).toEqual([
+      "Sofa One",
+      "Coffee Table",
+      "Floor Lamp",
+      "Sofa Two",
+    ]);
+  });
+
+  it("requires a strong primary image and excludes placeholders and non-shoppable products", () => {
+    const products: CatalogPromptItem[] = [
+      { ...makeCatalogItem("Secondary Only"), imageUrls: ["", "secondary.jpg"] },
+      { ...makeCatalogItem("Placeholder"), isPlaceholder: true, shoppable: false, imageUrls: ["placeholder.jpg"] },
+      { ...makeCatalogItem("Not Shoppable"), shoppable: false, imageUrls: ["private.jpg"] },
+      { ...makeCatalogItem("Primary Hero"), imageUrls: ["hero.jpg", "alternate.jpg"] },
+    ];
+
+    expect(selectPrimaryReferenceProducts(products)).toEqual([products[3]]);
+  });
+
+  it("caps primary references at seven by default", () => {
+    const products = Array.from({ length: 9 }, (_, index): CatalogPromptItem => ({
+      ...makeCatalogItem(`Product ${index + 1}`),
+      requiredCategory: `role-${index + 1}`,
+      imageUrls: [`product-${index + 1}.jpg`],
+    }));
+
+    expect(selectPrimaryReferenceProducts(products)).toHaveLength(7);
+  });
+});
 
 // ---------------------------------------------------------------------------
 // describeCatalogItems
