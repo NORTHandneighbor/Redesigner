@@ -1,0 +1,206 @@
+Brief 2: acceptance-failure triage + collapse to a single Earthy Modern style
+
+Repo: NORTHandneighbor/Redesigner Audience: the Replit coding agent Follows: ROOM_PROGRAM_IMPLEMENTATION_BRIEF.md
+
+Two independent workstreams. Part A fixes the §14 acceptance failures. Part B collapses the six-style system to one house style. They touch different files and can proceed in parallel, but Part A item A1 must land first — until grading works, nothing else can be measured.
+
+Line references are against the repo state before the role-matching fix; confirm each site before editing.
+
+Part A — acceptance triage
+A1. All six renders persisted ungraded — the grader is being sent a payload it cannot accept
+
+Priority: blocking. This is why every other criterion is unverifiable.
+
+interiorRestyle.ts:
+
+ts
+const grade = await gradeStructuralFidelity(sourceUrl, imageAsDataUrl(firstImage), log);
+
+imageAsDataUrl() base64-encodes the full-resolution PNG master. Per atelier-image-masters.md those are now 2048-class lossless PNGs — typically 5–8 MB, so roughly 7–11 MB once base64-encoded. That string is then JSON-stringified into the request body of:
+
+ts
+fetch(`${REPLICATE_BASE}/models/meta/llama-4-scout-instruct/predictions`, { ... image_url: { url: generatedUrl } ... })
+
+The request fails, createRes.ok is false, invokeGraderOnce returns null, gradeStructuralFidelity returns null, and runGeneratedImageWithGradeCheck logs "Structural grader unavailable" and serves the image ungraded.
+
+This exactly matches the observed symptom set: the startup probe passes (it only checks model reachability and sends no images), while every real grading call is skipped.
+
+Fix. Grade from a downscaled copy. Architectural and camera fidelity do not need 2048px:
+
+ts
+async function graderImageDataUrl(image: GeneratedImage): Promise<string> {
+  const jpeg = await sharp(image.buffer)
+    .resize({ width: 1024, height: 1024, fit: "inside", withoutEnlargement: true })
+    .jpeg({ quality: 80 })
+    .toBuffer();
+  return `data:image/jpeg;base64,${jpeg.toString("base64")}`;
+}
+
+This does not conflict with atelier-image-masters.md. That rule governs the bytes carried between chain passes and stored as the master; the grader copy is a throwaway that never touches the master or the delivered image.
+
+Also required — stop treating ungraded as acceptable (issue #195). Right now a null grade silently ships. Change the contract:
+
+Persist gradingStatus: "ungraded" as today, but never let an ungraded render satisfy an acceptance run.
+Add an acceptanceEligible boolean to the job row, false whenever gradingStatus !== "graded".
+Surface the grader_outcome value (skipped_unavailable, skipped_non_json, …) in the job log line so a grader outage is visible rather than silent.
+Retry the grader once on skipped_unavailable before giving up — the current code returns null immediately on HTTP failure, which was correct when the failure meant "model outage" but not when it means "payload too large."
+
+Verify before moving on: re-run one office photo and confirm the job persists gradingStatus: "graded" with a populated score object.
+
+A2. Outputs reframed and zoomed the source
+
+openaiImage.ts:
+
+ts
+const outputSize = await outputSizeForSource(sources[0]);
+
+Two problems.
+
+The ratio is re-derived on every pass. In the sequential chain, sources[0] is the previous generated image for passes 2..N, not the original photo. Per localized-hero-image-edits.md, GPT Image edits can return a different aspect ratio than requested. When pass 1 drifts, pass 2 re-derives from the drifted image and the error compounds across the chain instead of being corrected.
+
+The source is snapped to the nearest supported canvas with no padding. SUPPORTED_OUTPUT_SIZES offers 1:1, 16:9, 9:16, 4:3, 3:4, 3:2, 2:3. Any source that is not close to one of these gets reframed by the model to fit. Room_Rules.md §10 already prescribes the fix — "Prefer padding or an explicit capture guide in the app over cutting off architecture" — but no padding exists anywhere in the codebase; grep for .extend( returns nothing.
+
+Fix, in three parts:
+
+Pin the ratio for the whole chain. Compute outputSize once from the original photo in callInteriorDesign and pass it explicitly into every editWithGptImage call. Add an optional outputSize parameter rather than re-deriving from sources[0].
+Letterbox-pad the source to an exactly supported ratio before pass 1, record the pad insets, and crop them off after the final pass and before the watermark. Use sharp().extend() with a neutral mid-tone fill. Pad only when the ratio delta exceeds ~1%.
+Verify dimensions after every pass. If a returned image does not match the pinned ratio, treat it as architectural drift: log it, and do not silently feed it into the next pass. Per localized-hero-image-edits.md the existing rule is already "reject direct replacements that differ" — apply it here.
+
+If padding turns out to bleed design content into the bars, fall back to a deterministic centre-crop of the source to the target ratio, and use that same cropped image as the "before" side of the slider so the comparison stays honest.
+
+A3. Five of six outputs invented a window
+
+Two compounding causes, both fixable cheaply.
+
+The clear-room pass creates large blank walls with no constraints. It strips all movable furnishings and says only "keep everything else." A generative model handed a big empty wall and an instruction to design a room will add a window.
+
+Nothing ever tells the model how many openings the room has. Room_Rules.md's ARCHITECTURE LOCK says "every window, door, opening…" in the abstract. It never enumerates the actual ones.
+
+Fix. Once Brief 1 Stage 1 lands, RoomAnalysis.openings holds the real inventory. Render it into the architecture lock as an explicit count and position list on every pass:
+
+This room has exactly two windows, both on the left wall, and one door on the right wall. Add no windows, doors, or openings of any kind. Do not extend, widen, or duplicate an existing opening.
+
+An explicit negative count is far more reliable than a general preservation instruction. Add "invented an opening" to the grader's hard_fail_reasons vocabulary so this is caught automatically rather than by eye.
+
+A4. Several outputs removed the desk and monitor
+
+The clear-room pass removes all movable furniture. In a home office the desk and monitor are the room's function. When the catalog has no desk, the room's purpose is destroyed and never restored.
+
+Room_Rules.md §9 has a [MUST-KEEP FUNCTION] block in the production template. It is never populated — loadRoomRulesGuidance() only extracts ARCHITECTURE LOCK and NEGATIVE CONSTRAINTS.
+
+Fix.
+
+Add functionCriticalItems: string[] to the RoomAnalysis schema (Brief 1 Stage 1) — the existing items whose removal would destroy the room's stated purpose.
+The RoomProgram (Brief 1 Stage 2) must emit a role for every function-critical category. That role is filled by a catalog product, or by a non-shoppable filler — never omitted, and never dropped by the maxPieces truncation.
+The clear-room pass preserves function-critical items unless a cast product replaces that exact role.
+Extend loadRoomRulesGuidance() to extract the MUST-KEEP FUNCTION template section and include it in every pass.
+
+Room_Rules.md §3 already ranks homeowner constraints and room function above style. Honour that ordering: keeping the customer's existing desk is correct behaviour when the catalog cannot furnish one.
+
+A5. No accepted layout plan persisted
+
+This is Brief 1 Stage 5, unchanged. planCatalogSnapshotWithRecovery() returns early with no layoutPlan whenever width, length, or ceiling height is missing — which is now the default flow. Without a plan, describeRoomLayout() and placementInstruction() are never called, and estimated-layout labeling has nothing to attach to.
+
+Run the planner in estimated mode from RoomAnalysis geometry with dimensionSource: "vision-estimate", persist it, and label the result ESTIMATED LAYOUT while claiming no verified fit.
+
+A6. Shop the Look listed a product the image does not contain (issue #197)
+
+The role-matching defect you already fixed (a lampshade satisfying a desk-chair role) was the proximate cause of that specific case. The underlying invariant is still unenforced: Shop the Look is currently built from the products the pipeline planned, not the products the image actually contains.
+
+A chain pass can fail, be retried, or insert a product the model renders unrecognisably — and the listing is unaffected.
+
+Fix. Add a presence-verification step after the final render, run alongside the structural grade:
+
+One vision call: the final image plus the list of cast products (name + category), returning { productId, present: boolean, confidence } for each.
+Fail closed. Any product not confidently present is dropped from Shop the Look and logged with its role.
+If the drop empties Shop the Look entirely, the render still ships — it simply has no shoppable items, which is honest.
+
+This also gives a second, cheaper guard on A1's failure mode: if a product was planned but never inserted because a pass failed, the listing self-corrects.
+
+A7. Watch item — 18 compatible products, 2–3 cast
+
+The programs correctly capped the room at six pieces, but the final casts used only two or three of eighteen compatible home-office products. After the role-matching tightening this may now be over-strict.
+
+Add per-role diagnostics before tuning further: for each role, log the candidate count entering scoring, the winner, and the top three runners-up with their scores. Without that you are guessing at whether the matcher is too tight or the catalog is genuinely thin for those roles.
+
+Part B — collapse to a single Earthy Modern style
+
+Product decision: North + Neighbor ships one house look. The six selectable styles are retired.
+
+This removes a whole class of failure — the "six visibly distinct styles" and "no two alike" criteria disappear — and it eliminates the style/mood conflation bug from Brief 1 §0.5 outright.
+
+It does not fix anything in Part A. Camera drift, invented windows, the lost desk, ungraded renders, and Shop the Look drift are all orthogonal to how many styles exist. Do not expect the acceptance run to pass on the strength of this change.
+
+B1. Room_Rules.md becomes the single style definition
+
+The uploaded north-and-neighbor-earthy-modern-style.md content belongs inside Room_Rules.md, not alongside it. That file is already re-read per request by loadRoomRulesGuidance(), so putting the style there keeps one source of truth and keeps the look tunable without a deploy.
+
+Section	Change
+§2 rule 9	Reframe: anti-sameness now means across customers' rooms, not across styles
+§4 Shared design DNA	Replace with the Earthy Modern definition: core definition, hard visual rules, palette, materials, furniture language, texture and styling, lighting
+§6 The six app styles	Delete. Replace with one North + Neighbor Earthy Modern section carrying thesis, required signals, palette and materials, forms, and avoid — keep those exact field names so the extractor can read them
+§7 Mood scale	Keep unchanged. Mood is orthogonal — brightness, value, contrast only. warm-collected stays the default
+§8 Reference governance	Simplify from six style libraries to one approved library
+§13 Regeneration logic	Delete "All six results look alike." Replace with "Result looks generic" → strengthen palette anchors and enforce the contrast requirement
+§14 Acceptance test	Rewrite — see B4
+
+Add to the new §6 avoid list the specific tropes this acceptance run produced: white lacquer storage, cream-on-cream seating, green wall paneling, and generic designer-office styling. These are the model's defaults, and they are what it reverts to when brand signal is weak.
+
+B2. Extend the rules extractor
+
+interiorRestyle.ts → loadRoomRulesGuidance() currently pulls only ARCHITECTURE LOCK, NEGATIVE CONSTRAINTS, the Shared DNA section, the visual standard, and the default mood row.
+
+Extend RoomRulesGuidance with the style fields so STYLE_ADDITIONS is read from the file rather than hardcoded:
+
+ts
+export interface RoomRulesGuidance {
+  // ...existing fields
+  styleThesis: string;
+  styleRequiredSignals: string[];
+  stylePaletteMaterials: string[];   // note: currently defined in code and read by nothing
+  styleForms: string[];              // same
+  styleAvoid: string[];
+  mustKeepFunction: string;          // A4
+}
+
+Follow the existing extraction rules: match by named ALL-CAPS headers, never by section number (restyle-prompt-rules.md records the outage that caused), use (?![\s\S]) rather than $ for end-of-string, and keep a hardcoded fallback for every field so a malformed edit never breaks restyles.
+
+B3. Code changes
+Location	Change
+interiorRestyle.ts STYLE_ADDITIONS	Six entries → one, sourced from loadRoomRulesGuidance()
+interiorRestyle.ts STYLE_DESIGN_DIRECTIONS	Delete — this was the style→mood conflation
+interiorRestyle.ts designDirectionForStyle()	Delete
+interiorRestyle.ts MOODS, parseMoodId, DEFAULT_MOOD_ID	Unchanged
+catalogMatch.ts matchCatalogItems()	Drop the styleId parameter and fitsStyle(). Stop filtering on designDirections; rely on room compatibility plus coherence scoring (Brief 1 Stage 3)
+catalogMatch.ts ranking tiers	The room-only fallback tier disappears with the direction tiers — an unfilled role becomes a filler
+lib/api-spec/openapi.yaml	Keep styleId optional on imageRestyleInput for legacy records; accept no new values. Regenerate the zod and react clients via the Orval codegen script
+restyle_jobs.styleId, catalog_items.styles	Leave in place, stop reading. No migration needed
+artifacts/north-neighbor/	Remove the style picker if still wired: StyleCard.tsx, style-classic.jpg, style-coastal.jpg, style-modern.jpg
+
+Per restyle-prompt-rules.md, legacy saved records may still display their old style metadata; clients must not reapply it to a new upload.
+
+B4. Rewritten acceptance test (replaces §14)
+
+Run one clean home-office photo at warm-collected, three times with identical inputs, plus one small room and one large room.
+
+All runs preserve camera, crop, perspective, and room proportions.
+All runs preserve the exact opening inventory — no invented, widened, or removed windows or doors.
+All runs retain the room's stated function and its function-critical items.
+Every run persists gradingStatus: "graded" with architecture_camera ≥ 27/30 and total ≥ 85.
+Every output reads as Earthy Modern to a blinded reviewer against the §6 definition.
+Wall treatment, window treatments, or trim visibly change between source and output.
+Shop the Look lists only products visibly present in the image.
+The small room receives materially fewer pieces than the large room from the same catalog.
+The three identical runs are not interchangeable with each other, and the small and large rooms do not read as the same room. With one house style this replaces the old style-separation criteria and becomes the primary aesthetic risk: one style makes sameness more likely, not less.
+A run with no measurements completes, is labeled ESTIMATED LAYOUT, and claims no verified fit.
+Suggested order
+A1 — grader payload. Nothing is measurable until this works.
+A2 — pin the ratio, pad the source. Largest single cause of the reframing failures.
+A3 + A4 — enumerate openings, preserve function-critical items. Both consume Brief 1 Stage 1 output.
+B1 + B2 — Room_Rules rewrite and extractor. Independent of A; can run in parallel.
+B3 — code collapse.
+A5 — estimated-mode layout planning (Brief 1 Stage 5).
+A6 — Shop the Look presence verification.
+Re-run the rewritten §14 acceptance test.
+
+Do not re-run acceptance between steps 2 and 7 expecting a pass. Re-run it once after step 7, and use the per-criterion table to decide what remains.

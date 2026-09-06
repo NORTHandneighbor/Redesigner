@@ -1,0 +1,45 @@
+## Controlled acceptance result: **FAILED**
+
+I ran the uploaded real home-office photo through all six styles with the fixed `warm-collected` mood. All six produced 2048×2048 PNG masters, but the outputs do not satisfy the §14 acceptance criteria.
+
+| Criterion | Result | Finding |
+|---|---|---|
+| Six styles complete without job failure | Pass | Classic, Coastal, Modern, Transitional, Warm Minimal, and Organic completed |
+| Structural grade ≥85 | **Fail** | All six persisted as `ungraded`; deterministic image checks cannot substitute for structural grading |
+| Preserve camera and geometry | **Fail** | Outputs substantially reframed and zoomed the source |
+| Preserve architectural openings | **Fail** | Five outputs invented a window not visible in the source |
+| Preserve office function | **Fail** | Several outputs removed the desk and monitor |
+| Six visibly distinct styles | **Fail** | Repeated white storage, cream seating, green paneling, and similar compositions made several styles nearly indistinguishable |
+| Visible wall/window-treatment variation | **Fail** | Wall treatment remained largely unchanged; invented curtains/windows were not valid transformations |
+| No-measurement estimated-layout handling | **Fail** | Measurements were correctly absent, but no accepted layout plan was persisted, so estimated/unverified labeling and “no verified fit” could not be established |
+| Shop the Look contains only visible products | **Fail** | Coastal listed a lampshade as its desk-chair product; that product was not represented as listed in the output |
+| Compact-room piece limits | Partial | Programs capped the room at six pieces; final casts used two or three products |
+| Small-versus-large room comparison | Not evaluated | Stopped after the controlled baseline failed |
+| Different floor-tone palette comparison | Not evaluated | Stopped after the controlled baseline failed |
+
+### Defect fixed during the run
+
+The first request failed because exact generated role phrases rejected all 18 compatible home-office products. I corrected catalog role matching and then tightened it after the run exposed overly broad substring matching:
+
+- Canonical fallback now requires a compatible catalog category.
+- Curtains cannot satisfy lighting because they contain “light-filtering.”
+- Lampshades cannot satisfy chair roles.
+- Chandeliers cannot satisfy task-lamp roles.
+- Table lamps cannot satisfy floor-lamp roles.
+
+Verification passed:
+
+- **18 test files**
+- **284 tests**
+- API TypeScript typecheck
+- API rebuild and restart
+- Clean server startup
+- Atelier preview loads normally
+
+The structural-grader startup probe currently passes, but that does not change the six persisted acceptance jobs: they remain `ungraded`.
+
+I also proposed three focused follow-ups:
+
+- **#195:** Stop ungraded redesigns from being presented as acceptance-ready
+- **#196:** Preserve the original camera and architectural openings in every redesign
+- **#197:** Prevent Shop the Look from listing products the image does not contain
