@@ -103,6 +103,59 @@ function candidateText(item: CatalogPromptItem): string {
   return `${item.category} ${item.name} ${item.notes ?? ""}`.toLowerCase();
 }
 
+export function hasVerifiedProductDimensions(item: CatalogPromptItem): boolean {
+  return [item.widthIn, item.depthIn, item.heightIn].every(
+    (value) => typeof value === "number" && Number.isFinite(value) && value > 0,
+  );
+}
+
+function dimensionFieldCount(item: CatalogPromptItem): number {
+  return [item.widthIn, item.depthIn, item.heightIn].filter(
+    (value) => typeof value === "number" && Number.isFinite(value) && value > 0,
+  ).length;
+}
+
+export function isMajorFurnitureCandidate(
+  item: CatalogPromptItem,
+  requirement: FurnishingRequirement,
+): boolean {
+  const text = `${requirement.id} ${requirement.label} ${requirement.matchTerms.join(" ")} ${candidateText(item)}`;
+  return /\b(sofa|sectional|loveseat|bed|headboard|dresser|wardrobe|desk|dining table|dining-table|bookcase|cabinet|sideboard|credenza)\b/i.test(text);
+}
+
+/** Signed product references are the available proxy for useful catalog photography. */
+export function productReferenceQuality(item: CatalogPromptItem): number {
+  const unique = new Set((item.imageUrls ?? []).filter((url) => typeof url === "string" && url.trim()));
+  if (unique.size === 0) return 0;
+  return 1 + Math.min(unique.size - 1, 2);
+}
+
+export interface CatalogReadiness {
+  /** Only major furniture uses dimensions as a strict ranking boundary. */
+  majorDimensionTier: number;
+  referenceQuality: number;
+  dimensionCompleteness: number;
+  score: number;
+}
+
+export function catalogReadiness(
+  item: CatalogPromptItem,
+  requirement: FurnishingRequirement,
+): CatalogReadiness {
+  const major = isMajorFurnitureCandidate(item, requirement);
+  const dimensions = dimensionFieldCount(item);
+  const verified = dimensions === 3;
+  const references = productReferenceQuality(item);
+  return {
+    majorDimensionTier: major ? (verified ? 2 : dimensions > 0 ? 1 : 0) : 0,
+    referenceQuality: references,
+    dimensionCompleteness: dimensions,
+    score:
+      (major ? (verified ? 180 : dimensions > 0 ? 20 : -120) : dimensions * 4) +
+      references * 36,
+  };
+}
+
 function matchesCanonicalRole(text: string, requirement: FurnishingRequirement): boolean {
   const category = text.split(/\s+/, 1)[0] ?? "";
   const requirementText = [
@@ -298,6 +351,7 @@ export interface CatalogCandidateScoreBreakdown {
   dimensionalScore: number;
   styleScore: number;
   directionScore: number;
+  readinessScore: number;
 }
 
 export function scoreCatalogCandidateBreakdown(
@@ -314,22 +368,25 @@ export function scoreCatalogCandidateBreakdown(
       dimensionalScore: 0,
       styleScore: 0,
       directionScore: 0,
+      readinessScore: 0,
     };
   }
   const attributes = item.visualAttributes ?? inferProductVisualAttributes(item);
   const palette = paletteScore(attributes, program);
   const coherence = setCoherenceScore(attributes, cast);
   const dimensions = dimensionalScore(item, requirement);
+  const readiness = catalogReadiness(item, requirement);
   // Legacy metadata stays available for display but never directs new casts.
   const style = 0;
   const direction = 0;
   return {
-    totalScore: 1_000 + palette + coherence + dimensions + style + direction,
+    totalScore: 1_000 + palette + coherence + dimensions + style + direction + readiness.score,
     coherenceScore: coherence,
     paletteScore: palette,
     dimensionalScore: dimensions,
     styleScore: style,
     directionScore: direction,
+    readinessScore: readiness.score,
   };
 }
 
@@ -341,8 +398,18 @@ export function rankCatalogCandidatesForRole(
 ): CatalogPromptItem[] {
   return candidates
     .filter((item) => !item.isPlaceholder && isEarthyModernEligible(item) && requirementMatches(item, requirement))
-    .map((item) => ({ item, score: scoreCatalogCandidate(item, requirement, cast, program) }))
-    .sort((a, b) => b.score - a.score || (a.item.id ?? "").localeCompare(b.item.id ?? ""))
+    .map((item) => ({
+      item,
+      score: scoreCatalogCandidate(item, requirement, cast, program),
+      readiness: catalogReadiness(item, requirement),
+    }))
+    .sort((a, b) =>
+      b.readiness.majorDimensionTier - a.readiness.majorDimensionTier ||
+      b.readiness.referenceQuality - a.readiness.referenceQuality ||
+      b.readiness.dimensionCompleteness - a.readiness.dimensionCompleteness ||
+      b.score - a.score ||
+      (a.item.id ?? "").localeCompare(b.item.id ?? ""),
+    )
     .map(({ item }) => item);
 }
 

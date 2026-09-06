@@ -214,6 +214,62 @@ describe("catalog casting", () => {
     )[0].id).toBe("z-fit");
   });
 
+  it("strongly prefers fully measured major furniture over a photo-backed unmeasured alternative", () => {
+    const deskRole: FurnishingRequirement = {
+      id: "desk",
+      label: "work desk",
+      priority: 1,
+      matchTerms: ["desk"],
+    };
+    const measured = item("measured", "Walnut writing desk", {
+      category: "desk",
+      widthIn: 54,
+      depthIn: 28,
+      heightIn: 30,
+      imageUrls: [],
+    });
+    const unmeasured = item("unmeasured", "Walnut writing desk", {
+      category: "desk",
+      widthIn: null,
+      depthIn: null,
+      heightIn: null,
+      imageUrls: ["https://catalog.test/desk.jpg"],
+    });
+
+    expect(rankCatalogCandidatesForRole(deskRole, [unmeasured, measured], [], program)
+      .map((entry) => entry.id)).toEqual(["measured", "unmeasured"]);
+  });
+
+  it("keeps dimensionless small decor eligible and prefers its useful product photo", () => {
+    const decorRole: FurnishingRequirement = {
+      id: "wall-decor",
+      label: "small decorative object",
+      priority: 2,
+      matchTerms: ["decor"],
+    };
+    const photographed = item("photo", "Walnut decorative object", {
+      category: "decor",
+      widthIn: null,
+      depthIn: null,
+      heightIn: null,
+      imageUrls: ["https://catalog.test/decor.jpg"],
+    });
+    const measuredWithoutPhoto = item("measured", "Walnut decorative object", {
+      category: "decor",
+      widthIn: 8,
+      depthIn: 5,
+      heightIn: 10,
+      imageUrls: [],
+    });
+
+    expect(rankCatalogCandidatesForRole(
+      decorRole,
+      [measuredWithoutPhoto, photographed],
+      [],
+      program,
+    ).map((entry) => entry.id)).toEqual(["photo", "measured"]);
+  });
+
   it("ignores legacy style and direction tags, then uses ID as deterministic tie-break", () => {
     const exact = item("z-exact", "Walnut table");
     const mismatch = item("a-mismatch", "Walnut table", {

@@ -97,6 +97,12 @@ incomplete rows; accepted values are reused rather than silently recomputed.
    candidates; it is not a required or preferred matching criterion.
 7. Signs catalog image references, with controlled external-image fallback.
 
+Role casting then applies a role-aware readiness rank. Major furniture such as
+sofas, beds, dressers, desks, dining tables, bookcases, cabinets, sideboards,
+and credenzas strongly prefers complete verified width/depth/height. Across all
+roles, usable signed product photography ranks ahead of missing references.
+Dimensionless small decor remains eligible.
+
 The route maps catalog failures to a `503` and an empty/ineligible catalog to a
 `409`. It does not invent shoppable products when the catalog is unavailable.
 
@@ -108,6 +114,11 @@ The route maps catalog failures to a `503` and an empty/ineligible catalog to a
 - records runners-up and immutable catalog metadata
 - preserves non-shoppable placeholder roles when a safe catalog product is
   unavailable
+
+`planCatalogSnapshotWithRecovery()` continues to reject unsafe selections and
+try frozen alternatives without querying a changed live catalog. Missing roles
+remain explicit id-less, non-shoppable placeholders rather than invented
+catalog merchandise.
 
 The selected products, candidate snapshot, and diagnostics are persisted on
 the job before the paid image work begins.

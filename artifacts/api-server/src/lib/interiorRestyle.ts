@@ -20,6 +20,7 @@ import type { RoomAnalysis } from "./roomAnalysis.js";
 import type { RoomProgram } from "./roomProgram.js";
 import {
   rankCatalogCandidatesForRole,
+  catalogReadiness,
   requirementMatches,
   scoreCatalogCandidateBreakdown,
   type ProductVisualAttributes,
@@ -1060,6 +1061,7 @@ export function buildFurnishingCandidateSnapshot(
           candidates.filter((candidate) => !candidate.isPlaceholder && requirementMatches(candidate, requirement)),
           dimensions,
           requirement.targetFootprintIn,
+          requirement,
         );
     const alternatives = ranked.map((candidate) => ({
       ...candidate,
@@ -1148,13 +1150,21 @@ function rankRequirementCandidates(
   candidates: CatalogPromptItem[],
   dimensions?: RoomDimensions,
   targetFootprintIn?: { maxWidth: number; maxDepth: number },
+  requirement?: FurnishingRequirement,
 ): CatalogPromptItem[] {
   const roomWidth = dimensions?.widthFt ? dimensions.widthFt * 12 : null;
   const roomDepth = dimensions?.lengthFt ? dimensions.lengthFt * 12 : null;
   const ceiling = dimensions?.ceilingHeightFt ? dimensions.ceilingHeightFt * 12 : null;
   return candidates
     .map((item, catalogRank) => {
-      if (!hasVerifiedDimensions(item)) return { item, catalogRank, verified: 1, fit: 1, scale: Number.POSITIVE_INFINITY };
+      const readiness = catalogReadiness(item, requirement ?? {
+        id: item.requiredCategory ?? item.category,
+        label: item.category,
+        matchTerms: [item.category],
+      });
+      if (!hasVerifiedDimensions(item)) {
+        return { item, catalogRank, readiness, fit: 1, scale: Number.POSITIVE_INFINITY };
+      }
       const side = snapshotNeedsWallAnchor(item) ? 6 : 0;
       const requiredWidth = item.widthIn + side * 2;
       const requiredDepth = item.depthIn + snapshotFrontClearance(item) + SNAPSHOT_MAIN_WALKWAY_IN;
@@ -1176,9 +1186,16 @@ function rankRequirementCandidates(
       const scale = roomArea
         ? Math.abs(occupiedFraction - 0.18)
         : requiredWidth * requiredDepth;
-      return { item, catalogRank, verified: 0, fit, scale };
+      return { item, catalogRank, readiness, fit, scale };
     })
-    .sort((a, b) => a.verified - b.verified || a.fit - b.fit || a.scale - b.scale || a.catalogRank - b.catalogRank)
+    .sort((a, b) =>
+      b.readiness.majorDimensionTier - a.readiness.majorDimensionTier ||
+      b.readiness.referenceQuality - a.readiness.referenceQuality ||
+      b.readiness.dimensionCompleteness - a.readiness.dimensionCompleteness ||
+      a.fit - b.fit ||
+      a.scale - b.scale ||
+      a.catalogRank - b.catalogRank,
+    )
     .map(({ item }) => item);
 }
 
