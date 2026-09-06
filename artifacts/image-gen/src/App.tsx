@@ -28,7 +28,7 @@ type RestyleResult = {
   outputUrl: string;
   outputStorageKey: string;
   styleId?: StyleId;
-  /** Present only once the render is approved by human review. */
+  /** Authorizes Shop This Look for this generated render. */
   shopToken?: string;
   reviewStatus?: ReviewStatus;
   /** Capability for polling review status; issued for new (pending) renders. */
@@ -242,8 +242,8 @@ async function downloadJpeg(url: string, filename: string): Promise<void> {
   window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
 }
 
-// Check the human-review status of a render awaiting approval. Returns a
-// fresh output URL, and the shopToken once (and only once) approved.
+// Check the human-review status of a render awaiting approval. Returns a fresh
+// output URL and shop token; review continues to control download only.
 async function fetchRenderStatus(
   storageKey: string,
   statusToken: string,
@@ -890,7 +890,7 @@ function MainStudio() {
             result = { outputUrl: out.url, outputStorageKey: e.outputStorageKey, styleId: e.styleId, shopToken: out.token, reviewStatus: 'approved' };
           }
         } else if (e.statusToken) {
-          // Pending render: refresh URL + check whether it's been approved.
+          // Pending render: refresh its URL, shopping capability, and review status.
           const status = await fetchRenderStatus(e.outputStorageKey, e.statusToken);
           if (status?.outputUrl) {
             result = {
@@ -1098,8 +1098,8 @@ function MainStudio() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingRestyleSubmission?.input.requestId, activeRestyleJob, restyleMutation.isPending]);
 
-  // When a pending render is opened, re-check its review status so an
-  // admin approval unlocks Shop This Look without a page reload.
+  // When a pending render is opened, refresh its review status and shopping
+  // capability without requiring a page reload.
   React.useEffect(() => {
     if (!currentEntryId) return;
     const entry = history.find(e => e.id === currentEntryId);
@@ -1111,7 +1111,9 @@ function MainStudio() {
         setHistory(prev => prev.map(e => e.id === entry.id
           ? { ...e, result: { ...e.result, reviewStatus: status.reviewStatus, ...(status.shopToken ? { shopToken: status.shopToken } : {}) } }
           : e));
-        if (status.shopToken) toast.success('Your design was approved — Shop This Look is now available');
+        if (status.reviewStatus === 'approved' && entry.result.reviewStatus !== 'approved') {
+          toast.success('Your design was approved — full-quality download is now available');
+        }
       }
     });
     return () => { cancelled = true; };
@@ -1601,8 +1603,7 @@ function MainStudio() {
                        Regenerate Design
                      </Button>
                    )}
-                   {entry.result.shopToken ? (
-                     <>
+                    {entry.result.reviewStatus === undefined || entry.result.reviewStatus === 'approved' ? (
                         <Button
                           variant="outline"
                           size="sm"
@@ -1614,17 +1615,15 @@ function MainStudio() {
                         >
                           <Download className="w-4 h-4 mr-2" /> Download Full Quality
                         </Button>
+                    ) : (
+                      <div className="flex items-center gap-2 h-9 px-4 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold uppercase tracking-widest">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" /> Awaiting Review — Download Unlocks On Approval
+                      </div>
+                    )}
+                    {entry.result.shopToken && (
                        <Button size="sm" className="uppercase tracking-widest text-[10px] font-bold shadow-sm h-9 px-4" onClick={() => setShopEntryId(entry.id)}>
                          <ShoppingBag className="w-4 h-4 mr-2" /> Shop This Look
                        </Button>
-                     </>
-                   ) : (
-                     // Pending human review: no download, no shopping — the
-                     // creator can preview the design but can't export it
-                     // until an admin approves it.
-                     <div className="flex items-center gap-2 h-9 px-4 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold uppercase tracking-widest">
-                       <Loader2 className="w-3.5 h-3.5 animate-spin" /> Awaiting Review — Download &amp; Shop Unlock On Approval
-                     </div>
                    )}
                  </div>
                   <div className="flex-1 flex items-center justify-center w-full mt-14 lg:mt-12 py-4">

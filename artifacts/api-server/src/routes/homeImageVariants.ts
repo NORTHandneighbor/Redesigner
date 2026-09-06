@@ -36,15 +36,14 @@ import { verifyProductPresence } from "../lib/productPresenceVerification.js";
 
 /**
  * Attach a shop-the-look token to a variant record when its storage key is a
- * real generated object (mock/placeholder keys can't be analyzed).
- * Renders awaiting human review never get a token — Shop the Look, sharing,
- * and client-facing surfaces unlock only once a reviewer approves.
+ * real generated object (mock/placeholder keys can't be analyzed). Shopping is
+ * available to the authorized creator immediately; review status continues to
+ * control export and sharing separately.
  */
 function withShopToken<T extends { storageKey: string; reviewStatus?: string | null }>(
   variant: T,
 ): T & { shopToken?: string } {
   if (variant.storageKey.startsWith("mock/")) return variant;
-  if (variant.reviewStatus && variant.reviewStatus !== "approved") return variant;
   try {
     return { ...variant, shopToken: shopTokenFor(variant.storageKey) };
   } catch {
@@ -685,7 +684,8 @@ router.get(
 /**
  * PATCH /variants/:variantId/review
  * Approve or reject a generated render. Admin allowlist only — approval
- * unlocks sharing, gallery, client-final use, and Shop the Look.
+ * unlocks sharing, gallery, and client-final use. Shop the Look is available
+ * to the authorized creator before review.
  * Body: { status: "approved" | "rejected" | "pending" }
  */
 router.patch(

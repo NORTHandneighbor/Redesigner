@@ -17,6 +17,6 @@ export interface HomeImageVariant {
   createdAt: Date;
   /** Token authorizing shop-the-look analysis of this variant's generated image. Absent for mock/placeholder variants and for renders still awaiting review. */
   shopToken?: string;
-  /** Human-review status of this render. Only approved renders can be shared, shown to clients, or shopped. */
+  /** Human-review status of this render. Only approved renders can be saved, shared, or shown to clients; shopping is available to the creator before approval. */
   reviewStatus?: HomeImageVariantReviewStatus;
 }

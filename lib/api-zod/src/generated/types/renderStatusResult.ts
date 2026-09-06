@@ -11,6 +11,6 @@ export interface RenderStatusResult {
   reviewStatus: RenderStatusResultReviewStatus;
   /** Fresh signed URL for the render, so creators can keep seeing their pending design */
   outputUrl?: string;
-  /** Present only when the render is approved */
+  /** Present for generated renders regardless of review status */
   shopToken?: string;
 }

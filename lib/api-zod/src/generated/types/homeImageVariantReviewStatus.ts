@@ -7,7 +7,7 @@
  */
 
 /**
- * Human-review status of this render. Only approved renders can be shared, shown to clients, or shopped.
+ * Human-review status of this render. Only approved renders can be saved, shared, or shown to clients; shopping is available to the creator before approval.
  */
 export type HomeImageVariantReviewStatus = typeof HomeImageVariantReviewStatus[keyof typeof HomeImageVariantReviewStatus];
 

@@ -80,9 +80,9 @@ export function isValidGenerateToken(storageKey: string, token: string): boolean
 
 // ---------------------------------------------------------------------------
 // Status tokens — a narrow capability that lets the guest web studio check the
-// human-review status of a render it generated, and receive a shop token once
-// (and only once) the render is approved. Issued by the restyle endpoint;
-// grants no shop access by itself.
+// human-review status of a render it generated and refresh its signed output
+// URL and shop token. Issued by the restyle endpoint; grants no shop access by
+// itself.
 // ---------------------------------------------------------------------------
 
 function signStatusToken(storageKey: string, expiresAt: number): string {

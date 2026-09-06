@@ -417,6 +417,7 @@ router.post(
             outputUrl,
             outputStorageKey: job.outputStorageKey,
             ...(job.styleId ? { styleId: job.styleId } : {}),
+             shopToken: shopTokenFor(job.outputStorageKey),
             reviewStatus: "pending",
             statusToken: statusTokenFor(job.outputStorageKey),
             ...(publicLayoutStatus(job.layoutPlan)
@@ -704,34 +705,6 @@ router.post(
       authorized = true;
     }
 
-    // Review gate: Shop the Look stays locked until an admin approves the
-    // render. Account renders are tracked on home_image_variants; guest web
-    // renders on render_reviews (keyed by storage key). Fail closed: if ANY
-    // record for this storage key is non-approved, block — duplicate rows
-    // must not bypass review. Images with no record in either table predate
-    // the gate and stay available (historical behavior).
-    try {
-      const [variantRows, renderRows] = await Promise.all([
-        db
-          .select({ reviewStatus: homeImageVariantsTable.reviewStatus })
-          .from(homeImageVariantsTable)
-          .where(eq(homeImageVariantsTable.storageKey, storageKey)),
-        db
-          .select({ reviewStatus: renderReviewsTable.reviewStatus })
-          .from(renderReviewsTable)
-          .where(eq(renderReviewsTable.storageKey, storageKey)),
-      ]);
-      const statuses = [...variantRows, ...renderRows];
-      if (statuses.some((row) => row.reviewStatus !== "approved")) {
-        res.status(403).json({ error: "This design is awaiting review and can't be shopped yet." });
-        return;
-      }
-    } catch (err) {
-      req.log.error({ err, storageKey }, "Error checking review status for shop-the-look");
-      res.status(500).json({ error: "Could not load the product list — please try again." });
-      return;
-    }
-
     try {
       const items = await getShopTheLookItems(storageKey);
       if (items === null) {
@@ -752,9 +725,9 @@ router.post(
 /**
  * POST /image-gen/render-status
  * Let the guest web studio check the human-review status of a render it
- * generated. Authorized by the statusToken issued alongside the render.
- * Once the render is approved, this endpoint issues the shopToken that
- * unlocks Shop the Look — never before.
+ * generated. Authorized by the statusToken issued alongside the render. A
+ * fresh shopToken is returned regardless of review status because shopping is
+ * available to the creator immediately; review still controls export.
  */
 router.post(
   "/image-gen/render-status",
@@ -787,7 +760,7 @@ router.post(
       res.json({
         reviewStatus,
         ...(outputUrl ? { outputUrl } : {}),
-        ...(reviewStatus === "approved" ? { shopToken: shopTokenFor(storageKey) } : {}),
+         shopToken: shopTokenFor(storageKey),
       });
     } catch (err) {
       req.log.error({ err, storageKey }, "Error checking render review status");
@@ -958,6 +931,7 @@ router.post(
         outputStorageKey,
         model: OPENAI_IMAGE_MODEL,
         prompt,
+         shopToken: shopTokenFor(outputStorageKey),
         reviewStatus: "pending",
         statusToken: statusTokenFor(outputStorageKey),
       });

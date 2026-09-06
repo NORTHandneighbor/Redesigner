@@ -398,7 +398,7 @@ Shop access is separate from generation completion. The
 `/image-gen/shop-the-look` route authorizes either account ownership or a
 short-lived guest shop token, then checks all related review rows.
 
-Any non-approved review blocks the Shop the Look response. Once approved,
+Shop the Look is available to the authorized creator regardless of review status.
 `getShopTheLookItems()` resolves the previously recorded catalog IDs to
 current catalog rows, signed product images, shop links, notes, and prices.
 Missing product mappings return an error rather than guessing a replacement.

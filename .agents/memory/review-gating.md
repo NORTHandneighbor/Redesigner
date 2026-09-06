@@ -3,8 +3,8 @@ name: Human review gating for AI renders
 description: How generated variants are gated by review status and the fail-closed rules that must hold.
 ---
 
-**Policy:** every new AI render — account (variant row) or guest web (review record keyed on storage key) — starts `pending` and cannot be shopped, saved, or shared until the admin allowlist approves it. Images predating the gate (no record anywhere) stay approved. Guest clients get a status-check capability, never a shop capability, until approval.
+**Policy:** every new AI render — account (variant row) or guest web (review record keyed on storage key) — starts `pending`. Its authorized creator can use Shop the Look immediately, regardless of review status. Saving, downloading, sharing, gallery/client-final use, and other export paths remain locked until approval. Images predating the gate (no record anywhere) stay approved.
 
-**Why:** human review of AI output is a product requirement; any generation path that skips it (guest web, duplicate rows reusing a storage key, client-side export buttons) is a gate bypass.
+**Why:** human review protects exported and client-facing AI output, but shopping the verified catalog products used in a redesign is intentionally useful before approval and must not be blocked with export actions.
 
-**How to apply:** when adding a new generation or export path, wire it into the review model and fail closed — check ALL records for a storage key, reject storage-key reuse across variants, and gate client share/save UI on approved status. Do not trust a client-declared variant type to choose the gate: every saved variant needs durable review provenance.
+**How to apply:** issue Shop the Look capability to the authorized creator as soon as a real generated render exists. Keep client save/download/share and client-facing display UI gated on approved status. Preserve durable review provenance and storage-key reuse protections; never use shopping access to infer export approval.

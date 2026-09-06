@@ -573,14 +573,14 @@ describe("POST /home-images/:id/restyle", () => {
     expect(valuesSpy).toHaveBeenCalledWith(expect.objectContaining({ reviewStatus: "pending" }));
   });
 
-  it("does NOT attach a shopToken to a pending render", async () => {
+  it("attaches a shopToken to a pending render", async () => {
     const res = await request(app)
       .post("/home-images/img-1/restyle")
       .set(AUTH_HEADER)
       .send({ imageKey: "concept1", styleId: "warm-minimal" });
     expect(res.status).toBe(201);
     expect(res.body.reviewStatus).toBe("pending");
-    expect(res.body.shopToken).toBeUndefined();
+    expect(res.body.shopToken).toBe("mock-shop-token");
   });
 
   it("records gradingStatus='graded' on the review row when callInteriorDesign reports graded=true", async () => {

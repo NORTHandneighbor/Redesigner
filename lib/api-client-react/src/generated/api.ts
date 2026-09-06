@@ -1359,7 +1359,7 @@ export const getGetRenderStatusUrl = () => {
 }
 
 /**
- * Authorized by the statusToken issued alongside the render. When the render is approved, this endpoint also returns the shopToken that unlocks Shop the Look.
+ * Authorized by the statusToken issued alongside the render. Returns the review status, a refreshed output URL, and a shopToken; shopping is available before approval.
  * @summary Check the human-review status of a generated render
  */
 export const getRenderStatus = async (renderStatusInput: RenderStatusInput, options?: RequestInit): Promise<RenderStatusResult> => {
@@ -3023,7 +3023,7 @@ export const getReviewHomeImageVariantUrl = (variantId: string,) => {
 }
 
 /**
- * Sets the human-review status of an AI-generated variant. Restricted to the admin allowlist. Approving a render unlocks sharing and Shop the Look.
+ * Sets the human-review status of an AI-generated variant. Restricted to the admin allowlist. Approving a render unlocks saving and sharing; Shop the Look is available before approval.
  * @summary Approve or reject a generated variant (admin only)
  */
 export const reviewHomeImageVariant = async (variantId: string,

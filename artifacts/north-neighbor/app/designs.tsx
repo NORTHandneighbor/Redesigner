@@ -869,7 +869,7 @@ export default function DesignsScreen() {
                     <View style={[ss.pendingBadge, { backgroundColor: colors.secondary }]}>
                       <Ionicons name="time-outline" size={14} color={colors.mutedForeground} />
                       <Text style={[ss.pendingBadgeText, { color: colors.mutedForeground }]}>
-                        Awaiting review — you can preview it, but sharing and shopping unlock once it's approved
+                         Awaiting review — shopping is available now; saving and sharing unlock once approved
                       </Text>
                     </View>
                   )}

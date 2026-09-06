@@ -563,17 +563,16 @@ describe("POST /image-gen/shop-the-look review gate", () => {
     expect(res.status).toBe(200);
   });
 
-  it("blocks shopping a pending variant", async () => {
+  it("allows shopping a pending variant", async () => {
     mockDbLookup.mockResolvedValue([{ reviewStatus: "pending" }]);
     const res = await request(app).post("/image-gen/shop-the-look").send(SHOP_BODY);
-    expect(res.status).toBe(403);
-    expect(res.body.error).toMatch(/awaiting review/i);
+    expect(res.status).toBe(200);
   });
 
-  it("blocks shopping a rejected variant", async () => {
+  it("allows shopping a rejected variant", async () => {
     mockDbLookup.mockResolvedValue([{ reviewStatus: "rejected" }]);
     const res = await request(app).post("/image-gen/shop-the-look").send(SHOP_BODY);
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(200);
   });
 });
 
@@ -592,14 +591,14 @@ describe("POST /image-gen/render-status", () => {
     expect(res.status).toBe(403);
   });
 
-  it("returns pending without a shopToken", async () => {
+  it("returns pending with a shopToken", async () => {
     mockDbLookup.mockResolvedValue([{ reviewStatus: "pending" }]);
     const res = await request(app)
       .post("/image-gen/render-status")
       .send({ storageKey: "/objects/generated/x.jpg", statusToken: "mock-status-token" });
     expect(res.status).toBe(200);
     expect(res.body.reviewStatus).toBe("pending");
-    expect(res.body.shopToken).toBeUndefined();
+    expect(res.body.shopToken).toBe("mock-shop-token");
   });
 
   it("returns approved WITH a shopToken", async () => {

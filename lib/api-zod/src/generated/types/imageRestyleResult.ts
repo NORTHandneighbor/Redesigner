@@ -14,10 +14,10 @@ export interface ImageRestyleResult {
   outputStorageKey: string;
   /** Legacy style that was applied. Omitted for rules-led redesigns. */
   styleId?: string;
-  /** Token authorizing shop-the-look analysis of this generated image. Only present once the render is approved — new renders are pending human review and get a statusToken instead. */
+  /** Token authorizing Shop the Look for this generated image. Present immediately for generated renders regardless of review status. */
   shopToken?: string;
-  /** Human-review status of the render. New renders start pending and cannot be shopped or shared until approved. */
+  /** Human-review status of the render. New renders start pending and cannot be saved or shared until approved; shopping is available immediately. */
   reviewStatus?: ImageRestyleResultReviewStatus;
-  /** Capability for polling /image-gen/render-status; when the render is approved, that endpoint returns the shopToken. */
+  /** Capability for polling /image-gen/render-status to refresh review status, output URL, and shopToken. */
   statusToken?: string;
 }
