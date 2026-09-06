@@ -149,7 +149,7 @@ async function setProgress(id: string, progress: string): Promise<void> {
     .where(eq(restyleJobsTable.id, id));
 }
 
-async function ensurePendingReview(
+async function ensureReviewRecord(
   outputStorageKey: string,
   gradingStatus: string | null,
 ): Promise<void> {
@@ -157,7 +157,7 @@ async function ensurePendingReview(
     .insert(renderReviewsTable)
     .values({
       storageKey: outputStorageKey,
-      reviewStatus: "pending",
+      reviewStatus: "approved",
       gradingStatus: gradingStatus ?? "ungraded",
     })
     .onConflictDoNothing({ target: renderReviewsTable.storageKey });
@@ -387,7 +387,7 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
     try {
       await recordGeneratedImageProducts(
         outputStorageKey,
-        presence.verifiedItems,
+        selectShoppableCatalogItems(products),
         products,
         Object.fromEntries(
           (structuralGrade?.catalog_product_fidelity_details ?? [])
@@ -399,11 +399,8 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
       log.info({ err, outputStorageKey }, "Could not record generated-image products");
     }
 
-    // Do not report a completed job until the existing human-review gate is
-    // persisted. This keeps async web renders on exactly the same safe path
-    // as the former synchronous endpoint.
-    await setProgress(jobId, "Finalizing review");
-    await ensurePendingReview(outputStorageKey, gradingStatus);
+    await setProgress(jobId, "Finalizing redesign");
+    await ensureReviewRecord(outputStorageKey, gradingStatus);
 
     await db
       .update(restyleJobsTable)
@@ -415,7 +412,7 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
         updatedAt: new Date(),
       })
       .where(eq(restyleJobsTable.id, jobId));
-    log.info({ jobId, outputStorageKey }, "Durable room redesign complete (pending review)");
+    log.info({ jobId, outputStorageKey }, "Durable room redesign complete");
   } catch (err) {
     const errorMessage = err instanceof ProviderError || err instanceof ImageQualityError || err instanceof RoomLayoutPlanningError
       ? err.userMessage
@@ -457,9 +454,9 @@ export async function resumeRestyleJobs(log: PipelineLogger): Promise<void> {
       let completed = false;
       if (job.outputStorageKey) {
         try {
-          // A storage object is the durable checkpoint. The review insert is
+          // A storage object is the durable checkpoint. The metadata insert is
           // idempotent, so recovery safely repairs a crash between upload and
-          // review-row creation without ever starting the provider again.
+          // record creation without ever starting the provider again.
           const file = await objectStorageService.getObjectEntityFile(job.outputStorageKey);
           const [buffer] = await file.download();
           await validateGeneratedImage(buffer);
@@ -478,7 +475,7 @@ export async function resumeRestyleJobs(log: PipelineLogger): Promise<void> {
               })
               .where(eq(restyleJobsTable.id, job.id));
           }
-          await ensurePendingReview(job.outputStorageKey, job.gradingStatus);
+          await ensureReviewRecord(job.outputStorageKey, job.gradingStatus);
           completed = true;
         } catch (err) {
           log.info({ err, jobId: job.id, outputStorageKey: job.outputStorageKey },

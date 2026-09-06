@@ -1603,23 +1603,17 @@ function MainStudio() {
                        Regenerate Design
                      </Button>
                    )}
-                    {entry.result.reviewStatus === undefined || entry.result.reviewStatus === 'approved' ? (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="uppercase tracking-widest text-[10px] font-bold bg-background/80 backdrop-blur border-border/50 shadow-sm hover:bg-background h-9 px-4"
-                          onClick={() => {
-                            void downloadJpeg(entry.result.outputUrl, `north-neighbor-redesign-${entry.id}.png`)
-                              .catch(() => toast.error('Could not download the redesign. Please try again.'));
-                          }}
-                        >
-                          <Download className="w-4 h-4 mr-2" /> Download Full Quality
-                        </Button>
-                    ) : (
-                      <div className="flex items-center gap-2 h-9 px-4 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold uppercase tracking-widest">
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" /> Awaiting Review — Download Unlocks On Approval
-                      </div>
-                    )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="uppercase tracking-widest text-[10px] font-bold bg-background/80 backdrop-blur border-border/50 shadow-sm hover:bg-background h-9 px-4"
+                      onClick={() => {
+                        void downloadJpeg(entry.result.outputUrl, `north-neighbor-redesign-${entry.id}.png`)
+                          .catch(() => toast.error('Could not download the redesign. Please try again.'));
+                      }}
+                    >
+                      <Download className="w-4 h-4 mr-2" /> Download Full Quality
+                    </Button>
                     {entry.result.shopToken && (
                        <Button size="sm" className="uppercase tracking-widest text-[10px] font-bold shadow-sm h-9 px-4" onClick={() => setShopEntryId(entry.id)}>
                          <ShoppingBag className="w-4 h-4 mr-2" /> Shop This Look

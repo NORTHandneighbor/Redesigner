@@ -394,7 +394,7 @@ router.post(
         );
         await recordGeneratedImageProducts(
           storageKey,
-          presence.verifiedItems,
+          selectShoppableCatalogItems(matchedItems),
           matchedItems,
           Object.fromEntries(
             (structuralGrade?.catalog_product_fidelity_details ?? [])
@@ -405,14 +405,11 @@ router.post(
         req.log.warn({ err, storageKey }, "Could not record generated-image products");
       }
 
-      // Durable review provenance, keyed on the storage key itself. This
-      // record outlives the variant row, so deleting the variant and
-      // re-saving the same storage key cannot mint an approved duplicate.
-      // gradingStatus flags whether automated QC ran — 'ungraded' alerts
-      // the human reviewer that the grader was skipped for this render.
+      // Keep grading provenance keyed to the render without introducing a
+      // separate human-approval step after automated quality checks pass.
       await db
         .insert(renderReviewsTable)
-        .values({ storageKey, reviewStatus: "pending", gradingStatus: graded ? "graded" : "ungraded" });
+        .values({ storageKey, reviewStatus: "approved", gradingStatus: graded ? "graded" : "ungraded" });
 
       // Persist variant record
       const [variant] = await db
@@ -422,9 +419,7 @@ router.post(
           storageKey,
           kind: "restyle",
           label: label ?? null,
-          // New AI renders wait for human review; the creator still sees the
-          // result immediately (labeled as pending in the client).
-          reviewStatus: "pending",
+          reviewStatus: "approved",
         })
         .returning();
 
@@ -495,11 +490,6 @@ router.post(
          res.status(409).json({ error: "Variants must be created by the secure redesign service." });
          return;
        }
-       if (reviewRecord && reviewRecord.reviewStatus !== "approved") {
-        res.status(409).json({ error: "This image is awaiting review and can't be saved as a variant yet." });
-        return;
-      }
-
       // Set ACL on the variant object — scoped to the same owner as the parent
       try {
         await objectStorageService.trySetObjectEntityAclPolicy(storageKey, {

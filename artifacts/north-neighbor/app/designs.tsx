@@ -865,14 +865,6 @@ export default function DesignsScreen() {
                        <Text style={[ss.refineBtnText, { color: colors.primary }]}>ADD MEASUREMENTS TO REFINE</Text>
                      </Pressable>
                    )}
-                  {variant?.reviewStatus === 'pending' && (
-                    <View style={[ss.pendingBadge, { backgroundColor: colors.secondary }]}>
-                      <Ionicons name="time-outline" size={14} color={colors.mutedForeground} />
-                      <Text style={[ss.pendingBadgeText, { color: colors.mutedForeground }]}>
-                         Awaiting review — shopping is available now; saving and sharing unlock once approved
-                      </Text>
-                    </View>
-                  )}
                   {isSaved && activeProject?.variants[design.id] && (
                     <View style={ss.variantStripWrapper}>
                       <VariantStrip

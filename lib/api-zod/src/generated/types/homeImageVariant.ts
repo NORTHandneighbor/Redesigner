@@ -15,8 +15,8 @@ export interface HomeImageVariant {
   kind: string;
   label?: string | null;
   createdAt: Date;
-  /** Token authorizing shop-the-look analysis of this variant's generated image. Absent for mock/placeholder variants and for renders still awaiting review. */
+  /** Token authorizing Shop the Look for this variant's generated image. Absent only for mock/placeholder variants. */
   shopToken?: string;
-  /** Human-review status of this render. Only approved renders can be saved, shared, or shown to clients; shopping is available to the creator before approval. */
+  /** Administrative review metadata. Creator download, sharing, and shopping are available when generation completes. */
   reviewStatus?: HomeImageVariantReviewStatus;
 }

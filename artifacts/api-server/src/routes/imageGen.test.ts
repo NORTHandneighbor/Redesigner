@@ -390,7 +390,7 @@ describe("POST /image-gen/restyle", () => {
       "Make the room warmer.",
     );
     expect(res.body.model).toBe("openai/gpt-image-2");
-    expect(res.body).toMatchObject({ reviewStatus: "pending" });
+    expect(res.body).toMatchObject({ reviewStatus: "approved" });
     expect(res.body.outputUrl).toBeUndefined();
   });
 
@@ -484,7 +484,7 @@ describe("POST /image-gen/restyle-status", () => {
     expect(mockDbLookup).not.toHaveBeenCalled();
   });
 
-  it("returns completed work through the existing pending-review render shape", async () => {
+  it("returns completed work ready for download and shopping", async () => {
     mockDbLookup.mockResolvedValue([{
       id: JOB_ID,
       accessToken: "capability",
@@ -503,7 +503,8 @@ describe("POST /image-gen/restyle-status", () => {
       status: "completed",
       result: {
         outputStorageKey: "/objects/generated/render.jpg",
-        reviewStatus: "pending",
+        reviewStatus: "approved",
+        shopToken: "mock-shop-token",
         statusToken: "mock-status-token",
       },
     });

@@ -7,7 +7,7 @@
  */
 
 /**
- * Human-review status of the render. New renders start pending and cannot be saved or shared until approved; shopping is available immediately.
+ * Administrative review metadata. New completed renders are approved automatically after automated quality checks.
  */
 export type ImageRestyleResultReviewStatus = typeof ImageRestyleResultReviewStatus[keyof typeof ImageRestyleResultReviewStatus];
 

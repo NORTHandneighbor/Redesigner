@@ -149,10 +149,7 @@ export function VariantCompareModal({
   if (!variant) return null;
 
   const beforePct = Math.round((sliderX / SCREEN_W) * 100);
-  // Renders awaiting human review (or rejected) must not be saved or shared.
-  // Variants without a reviewStatus predate the review gate and stay allowed.
-  const isApproved = variant.reviewStatus === undefined || variant.reviewStatus === 'approved';
-  const canShare = Platform.OS !== 'web' && isApproved;
+  const canShare = Platform.OS !== 'web';
 
   return (
     <Modal
@@ -299,13 +296,6 @@ export function VariantCompareModal({
               <Text style={ss.footerLabel}>AI Variant</Text>
             </View>
           </View>
-          {!isApproved && (
-            <Text style={ss.footerHint}>
-              {variant.reviewStatus === 'rejected'
-                ? 'This design was not approved and can’t be saved or shared.'
-                : 'Awaiting review — saving and sharing unlock once approved.'}
-            </Text>
-          )}
           <View style={ss.provenance}>
             <Ionicons
               name={variant.layoutProvenance === 'measured' ? 'resize-outline' : 'sparkles-outline'}

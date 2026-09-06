@@ -177,7 +177,7 @@ export interface CreateHomeImageVariantRequest {
 }
 
 /**
- * Human-review status of this render. Only approved renders can be saved, shared, or shown to clients; shopping is available to the creator before approval.
+ * Administrative review metadata. Creator download, sharing, and shopping are available when generation completes.
  */
 export type HomeImageVariantReviewStatus = typeof HomeImageVariantReviewStatus[keyof typeof HomeImageVariantReviewStatus];
 
@@ -196,9 +196,9 @@ export interface HomeImageVariant {
   kind: string;
   label?: string | null;
   createdAt: string;
-  /** Token authorizing shop-the-look analysis of this variant's generated image. Absent for mock/placeholder variants and for renders still awaiting review. */
+  /** Token authorizing Shop the Look for this variant's generated image. Absent only for mock/placeholder variants. */
   shopToken?: string;
-  /** Human-review status of this render. Only approved renders can be saved, shared, or shown to clients; shopping is available to the creator before approval. */
+  /** Administrative review metadata. Creator download, sharing, and shopping are available when generation completes. */
   reviewStatus?: HomeImageVariantReviewStatus;
 }
 
@@ -319,7 +319,7 @@ export const RestyleJobStatusResultStatus = {
 } as const;
 
 /**
- * Human-review status of the render. New renders start pending and cannot be saved or shared until approved; shopping is available immediately.
+ * Administrative review metadata. New completed renders are approved automatically after automated quality checks.
  */
 export type ImageRestyleResultReviewStatus = typeof ImageRestyleResultReviewStatus[keyof typeof ImageRestyleResultReviewStatus];
 
@@ -339,7 +339,7 @@ export interface ImageRestyleResult {
   styleId?: string;
   /** Token authorizing Shop the Look for this generated image. Present immediately for generated renders regardless of review status. */
   shopToken?: string;
-  /** Human-review status of the render. New renders start pending and cannot be saved or shared until approved; shopping is available immediately. */
+  /** Administrative review metadata. New completed renders are approved automatically after automated quality checks. */
   reviewStatus?: ImageRestyleResultReviewStatus;
   /** Capability for polling /image-gen/render-status to refresh review status, output URL, and shopToken. */
   statusToken?: string;

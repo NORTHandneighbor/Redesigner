@@ -20,6 +20,7 @@ vi.mock("./objectStorage.js", () => ({
 import {
   buildGeneratedImageRenderMetadata,
   recordGeneratedImageProducts,
+  resolveShopProductIds,
 } from "./generatedImageProducts.js";
 
 describe("generated image product render metadata", () => {
@@ -145,7 +146,7 @@ describe("generated image product render metadata", () => {
     });
   });
 
-  it("preserves verifier-approved Shop the Look IDs separately from all renderer-supplied products", async () => {
+  it("preserves Shop the Look IDs separately from all renderer-supplied metadata", async () => {
     const verified: CatalogPromptItem[] = [
       { id: "chair-1", name: "Chair", category: "chair", requiredCategory: "seating" },
     ];
@@ -195,5 +196,14 @@ describe("generated image product render metadata", () => {
       ],
     }));
     expect(JSON.stringify(mockValues.mock.calls[0][0])).not.toContain("placeholder-storage");
+  });
+
+  it("recovers shop links for older empty mappings from immutable render metadata", () => {
+    expect(resolveShopProductIds("[]", [
+      { productId: "chair-1" },
+      { productId: "table-1" },
+      { productId: "chair-1" },
+      { productId: null },
+    ])).toEqual(["chair-1", "table-1"]);
   });
 });

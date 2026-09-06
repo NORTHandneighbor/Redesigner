@@ -120,6 +120,28 @@ export interface ShopTheLookProduct {
   imageUrl: string | null;
 }
 
+export function resolveShopProductIds(
+  catalogItemIds: string,
+  renderMetadata: unknown,
+): string[] {
+  let ids: string[] = [];
+  try {
+    const parsed = JSON.parse(catalogItemIds);
+    if (Array.isArray(parsed)) ids = parsed.filter((value): value is string => typeof value === "string");
+  } catch {
+    // malformed legacy value → try immutable render metadata below
+  }
+  if (ids.length === 0 && Array.isArray(renderMetadata)) {
+    ids = renderMetadata
+      .map((entry) =>
+        entry && typeof entry === "object" && typeof (entry as { productId?: unknown }).productId === "string"
+          ? (entry as { productId: string }).productId
+          : null)
+      .filter((id): id is string => Boolean(id));
+  }
+  return [...new Set(ids)];
+}
+
 /**
  * The actual catalog products used in a generated image, with their real shop
  * links. Returns null when we have no record for this image (e.g. it was
@@ -132,13 +154,11 @@ export async function getShopTheLookItems(storageKey: string): Promise<ShopTheLo
     .where(eq(generatedImageProducts.storageKey, storageKey));
   if (!mapping) return null;
 
-  let ids: string[] = [];
-  try {
-    const parsed = JSON.parse(mapping.catalogItemIds);
-    if (Array.isArray(parsed)) ids = parsed.filter((v): v is string => typeof v === "string");
-  } catch {
-    // malformed → treat as empty
-  }
+  const ids = resolveShopProductIds(mapping.catalogItemIds, mapping.renderMetadata);
+  // Older renders could persist an empty Shop the Look list when the optional
+  // post-render presence check was unavailable or overly conservative. The
+  // immutable render metadata still records every real catalog product sent to
+  // the accepted render, so use it to recover those links.
   if (ids.length === 0) return [];
 
   const rows = await db.select().from(catalogItems).where(inArray(catalogItems.id, ids));

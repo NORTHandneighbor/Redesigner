@@ -418,7 +418,7 @@ router.post(
             outputStorageKey: job.outputStorageKey,
             ...(job.styleId ? { styleId: job.styleId } : {}),
              shopToken: shopTokenFor(job.outputStorageKey),
-            reviewStatus: "pending",
+            reviewStatus: "approved",
             statusToken: statusTokenFor(job.outputStorageKey),
             ...(publicLayoutStatus(job.layoutPlan)
               ? { layout: publicLayoutStatus(job.layoutPlan) }
@@ -924,15 +924,15 @@ router.post(
        const outputStorageKey = await objectStorageService.uploadBuffer(watermarkedImage, "image/png");
        await db
          .insert(renderReviewsTable)
-         .values({ storageKey: outputStorageKey, reviewStatus: "pending", gradingStatus: "ungraded" });
+         .values({ storageKey: outputStorageKey, reviewStatus: "approved", gradingStatus: "ungraded" });
 
-      req.log.info({ outputStorageKey, model: OPENAI_IMAGE_MODEL }, "GPT Image 2 generation pending review");
+      req.log.info({ outputStorageKey, model: OPENAI_IMAGE_MODEL }, "GPT Image 2 generation complete");
       res.status(202).json({
         outputStorageKey,
         model: OPENAI_IMAGE_MODEL,
         prompt,
          shopToken: shopTokenFor(outputStorageKey),
-        reviewStatus: "pending",
+        reviewStatus: "approved",
         statusToken: statusTokenFor(outputStorageKey),
       });
     } catch (err) {

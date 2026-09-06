@@ -81,8 +81,9 @@ function logOutcome(
 
 /**
  * Verifies that the exact catalog products survived into the final render.
- * This is intentionally fail-closed: a missing provider, bad response, or an
- * unprovable product produces no Shop the Look entry but never rejects a render.
+ * This is diagnostic evidence only. The accepted render's immutable catalog
+ * selection owns Shop the Look membership, so provider failure here must not
+ * erase retailer links.
  */
 export async function verifyProductPresence(
   finalImage: Buffer,

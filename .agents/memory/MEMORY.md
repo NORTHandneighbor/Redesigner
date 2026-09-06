@@ -7,7 +7,7 @@
 - [Typecheck contract](stale-dist-declarations.md) — always build referenced composite packages (tsc -b) before typechecking a dependent package, or stale dist .d.ts cause phantom errors.
 - [Product catalog](product-catalog.md) — redesigns are catalog-ONLY by product decision: tiered matching, fail closed (409 empty / 503 unavailable), never invent furniture; mutations restricted to a 3-email allowlist.
 - [Room_Rules extraction](restyle-prompt-rules.md) — Room_Rules.md sections get renumbered; extract prompt guidance by named template sections, never by section number, and keep fallbacks.
-- [Review gating](review-gating.md) — AI renders are pending until admin approval; shop gate must fail closed across ALL rows per storage key and block storage-key reuse.
+- [Automated render completion](review-gating.md) — completed redesigns need no human approval; download, save, share, and shopping unlock after automated quality checks.
 - [GPT Image 2 multi-reference](gpt-image-multi-reference.md) — render Image 1 plus up to seven numbered hero-product references in one pass; architecture retries reuse the same set.
 - [Mobile redesign count](mobile-redesign-count.md) — new mobile projects intentionally generate one rules-led design; do not add stochastic duplicate concepts without an explicit variation policy.
 - [Schema migration dual path](schema-migration-dual-path.md) — push dev schema, keep numbered SQL + journal for review, and let Publish apply production diffs.
@@ -21,6 +21,6 @@
 - [Localized hero-image edits](localized-hero-image-edits.md) — AI edits may change aspect ratio despite crop-lock prompts; composite only the approved edited region back into the original master.
 - [Redesign wiring invariants](redesign-wiring-invariants.md) — style and mood stay independent; every image pass keeps the brand brief, and retries must preserve the catalog chain.
 - [Immutable room programs](immutable-room-programs.md) — derive per-room roles before catalog matching; freeze palette, capacity, role intent, exclusions, style, and mood with the accepted job.
-- [Render product traceability](render-product-traceability.md) — Shop IDs stay verifier-approved; separate metadata records every catalog product and reference actually supplied to rendering.
+- [Render product traceability](render-product-traceability.md) — Shop lists use all selected non-placeholder catalog products; immutable metadata recovers older empty mappings.
 - [Image quality layers](image-quality-layers.md) — Sharp owns technical defects; vision grading owns room/design semantics and exact catalog-product fidelity.
 - [Catalog composition metadata](catalog-composition-metadata.md) — visual traits stay structured; taxonomy, style tags, and image-reference policy are explicit ranking fields.

@@ -197,7 +197,7 @@ describe("resumeRestyleJobs", () => {
     });
   });
 
-  it("repairs the pending review and completes an uploaded checkpoint after restart", async () => {
+  it("repairs the review record and completes an uploaded checkpoint after restart", async () => {
     mockWhereResults
       .mockResolvedValueOnce([runningJob])
       .mockResolvedValueOnce([]);
@@ -213,7 +213,7 @@ describe("resumeRestyleJobs", () => {
     const values = mockInsert.mock.results[0].value.values;
     expect(values).toHaveBeenCalledWith({
       storageKey: outputStorageKey,
-      reviewStatus: "pending",
+      reviewStatus: "approved",
       gradingStatus: "graded",
     });
     expect(mockCallInteriorDesign).not.toHaveBeenCalled();

@@ -560,7 +560,7 @@ describe("POST /home-images/:id/restyle", () => {
     expect(res.status).toBe(201);
   });
 
-  it("inserts new AI renders with reviewStatus 'pending'", async () => {
+  it("inserts completed AI renders with reviewStatus 'approved'", async () => {
     const valuesSpy = vi.fn().mockReturnValue({
       returning: vi.fn().mockResolvedValue([VARIANT_RECORD]),
     });
@@ -570,16 +570,15 @@ describe("POST /home-images/:id/restyle", () => {
       .set(AUTH_HEADER)
       .send({ imageKey: "concept1", styleId: "warm-minimal" });
     expect(res.status).toBe(201);
-    expect(valuesSpy).toHaveBeenCalledWith(expect.objectContaining({ reviewStatus: "pending" }));
+    expect(valuesSpy).toHaveBeenCalledWith(expect.objectContaining({ reviewStatus: "approved" }));
   });
 
-  it("attaches a shopToken to a pending render", async () => {
+  it("attaches a shopToken to a completed render", async () => {
     const res = await request(app)
       .post("/home-images/img-1/restyle")
       .set(AUTH_HEADER)
       .send({ imageKey: "concept1", styleId: "warm-minimal" });
     expect(res.status).toBe(201);
-    expect(res.body.reviewStatus).toBe("pending");
     expect(res.body.shopToken).toBe("mock-shop-token");
   });
 
@@ -662,24 +661,22 @@ describe("POST /home-images/:id/variants — storage key reuse guard", () => {
     expect(res.status).toBe(201);
   });
 
-  it("returns 409 when the storageKey has a pending review record (delete-then-recreate bypass)", async () => {
-    // No variant row (it was deleted) but the durable render review is pending.
+  it("allows the owner to recreate a variant with historical pending metadata", async () => {
     queueSelects([[PARENT_IMAGE], [], [{ reviewStatus: "pending" }]]);
     const res = await request(app)
       .post("/home-images/img-1/variants")
       .set(AUTH_HEADER)
       .send({ storageKey: "/objects/generated/restyle.jpg", kind: "restyle" });
-    expect(res.status).toBe(409);
-    expect(res.body.error).toMatch(/awaiting review/i);
+    expect(res.status).toBe(201);
   });
 
-  it("returns 409 when the storageKey has a rejected review record", async () => {
+  it("allows the owner to recreate a variant with historical rejected metadata", async () => {
     queueSelects([[PARENT_IMAGE], [], [{ reviewStatus: "rejected" }]]);
     const res = await request(app)
       .post("/home-images/img-1/variants")
       .set(AUTH_HEADER)
       .send({ storageKey: "/objects/generated/restyle.jpg", kind: "restyle" });
-    expect(res.status).toBe(409);
+    expect(res.status).toBe(201);
   });
 
   it("allows recreation when the review record is approved", async () => {

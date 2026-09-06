@@ -3023,7 +3023,7 @@ export const getReviewHomeImageVariantUrl = (variantId: string,) => {
 }
 
 /**
- * Sets the human-review status of an AI-generated variant. Restricted to the admin allowlist. Approving a render unlocks saving and sharing; Shop the Look is available before approval.
+ * Records an optional administrative review status for an AI-generated variant. Restricted to the admin allowlist; it does not gate creator download, sharing, or shopping.
  * @summary Approve or reject a generated variant (admin only)
  */
 export const reviewHomeImageVariant = async (variantId: string,

@@ -384,7 +384,7 @@ timing-safe comparison.
 
 - `queued` and `running` return progress.
 - `completed` returns a freshly signed output URL, output key, style metadata,
-  pending review state, status token, and sanitized layout status.
+  shopping token, status token, and sanitized layout status.
 - `failed` returns a safe error message and permitted planning status.
 - Queued jobs are relaunched when status is requested.
 
@@ -392,13 +392,12 @@ The Atelier web client stores the job capability, polls status, and consumes
 the signed output URL on completion. The mobile client uses the same durable
 status contract through the generated API client.
 
-## 12. Review and Shop the Look authorization
+## 12. Shop the Look authorization
 
-Shop access is separate from generation completion. The
+Shop access is available when generation completes. The
 `/image-gen/shop-the-look` route authorizes either account ownership or a
-short-lived guest shop token, then checks all related review rows.
+short-lived guest shop token.
 
-Shop the Look is available to the authorized creator regardless of review status.
 `getShopTheLookItems()` resolves the previously recorded catalog IDs to
 current catalog rows, signed product images, shop links, notes, and prices.
 Missing product mappings return an error rather than guessing a replacement.

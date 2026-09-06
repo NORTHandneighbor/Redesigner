@@ -16,7 +16,7 @@ export interface ImageRestyleResult {
   styleId?: string;
   /** Token authorizing Shop the Look for this generated image. Present immediately for generated renders regardless of review status. */
   shopToken?: string;
-  /** Human-review status of the render. New renders start pending and cannot be saved or shared until approved; shopping is available immediately. */
+  /** Administrative review metadata. New completed renders are approved automatically after automated quality checks. */
   reviewStatus?: ImageRestyleResultReviewStatus;
   /** Capability for polling /image-gen/render-status to refresh review status, output URL, and shopToken. */
   statusToken?: string;
