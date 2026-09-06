@@ -35,6 +35,7 @@ import {
   probeGraderHealth,
   ProviderError,
   selectPrimaryReferenceProducts,
+  selectProductReferenceImages,
   type CatalogPromptItem,
   type StructuralGradeResult,
   type PipelineLogger,
@@ -293,6 +294,42 @@ describe("selectPrimaryReferenceProducts", () => {
     }));
 
     expect(selectPrimaryReferenceProducts(products)).toHaveLength(7);
+  });
+
+  it("uses frozen hero decisions instead of blindly taking the first catalog angle", () => {
+    const product: CatalogPromptItem = {
+      ...makeCatalogItem("Hero Chair"),
+      imageUrls: ["lifestyle.jpg", "strong-hero.jpg"],
+      heroReferenceImage: { url: "strong-hero.jpg", score: 90, reasons: ["three-quarter view"] },
+    };
+    expect(selectProductReferenceImages([product])).toEqual([
+      { item: product, url: "strong-hero.jpg", kind: "hero" },
+    ]);
+  });
+
+  it("spends spare reference budget on an approved second angle only after all heroes", () => {
+    const sectional: CatalogPromptItem = {
+      ...makeCatalogItem("Modular Sectional"),
+      requiredCategory: "seating",
+      heroReferenceImage: {
+        url: "sectional-hero.jpg",
+        score: 90,
+        reasons: ["three-quarter view"],
+        secondaryUrl: "sectional-side.jpg",
+        secondaryScore: 75,
+      },
+    };
+    const table: CatalogPromptItem = {
+      ...makeCatalogItem("Coffee Table"),
+      category: "table",
+      requiredCategory: "coffee-table",
+      heroReferenceImage: { url: "table-hero.jpg", score: 80, reasons: ["isolated product photography"] },
+    };
+    expect(selectProductReferenceImages([sectional, table], 3).map((reference) => reference.url)).toEqual([
+      "sectional-hero.jpg",
+      "table-hero.jpg",
+      "sectional-side.jpg",
+    ]);
   });
 });
 

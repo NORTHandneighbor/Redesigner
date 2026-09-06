@@ -171,8 +171,8 @@ export function selectPrimaryReferenceProducts(
   const eligible = items.filter((item) =>
     !item.isPlaceholder &&
     item.shoppable !== false &&
-    typeof item.imageUrls?.[0] === "string" &&
-    item.imageUrls[0].trim().length > 0
+    (typeof item.heroReferenceImage?.url === "string" ||
+      (typeof item.imageUrls?.[0] === "string" && item.imageUrls[0].trim().length > 0))
   );
   const selected: CatalogPromptItem[] = [];
   const deferred: CatalogPromptItem[] = [];
@@ -190,6 +190,31 @@ export function selectPrimaryReferenceProducts(
   }
 
   return selected.concat(deferred.slice(0, cap - selected.length));
+}
+
+export interface SelectedProductReference {
+  item: CatalogPromptItem;
+  url: string;
+  kind: "hero" | "secondary";
+}
+
+/** Spend reference budget on one hero per product first; rare second angles use only spare slots. */
+export function selectProductReferenceImages(
+  items: CatalogPromptItem[],
+  cap = MAX_PRODUCT_REFERENCES,
+): SelectedProductReference[] {
+  const heroes = selectPrimaryReferenceProducts(items, cap).map((item): SelectedProductReference => ({
+    item,
+    url: item.heroReferenceImage?.url ?? item.imageUrls![0],
+    kind: "hero",
+  }));
+  if (heroes.length >= cap) return heroes;
+  const secondaries = heroes.flatMap(({ item }) =>
+    item.heroReferenceImage?.secondaryUrl
+      ? [{ item, url: item.heroReferenceImage.secondaryUrl, kind: "secondary" as const }]
+      : []
+  );
+  return heroes.concat(secondaries.slice(0, cap - heroes.length));
 }
 
 /** Per-category scores from Room_Rules.md §12 vision-grader response schema. */
@@ -836,6 +861,14 @@ export interface CatalogPromptItem {
   notes?: string | null;
   /** Signed URLs of product photos (primary + extra angles) fed to the model as visual reference. */
   imageUrls?: string[];
+  /** Frozen catalog-time decision about the strongest render reference and rare ambiguity angle. */
+  heroReferenceImage?: {
+    url: string;
+    score: number;
+    reasons: string[];
+    secondaryUrl?: string;
+    secondaryScore?: number;
+  };
   styles?: string[];
   visualAttributes?: ProductVisualAttributes;
   /** True when the plan could not find a shoppable catalog item for this need. */
@@ -1391,9 +1424,15 @@ export function buildRestylePrompt(
   const renderableCatalogItems = placementIds
     ? catalogItems.filter((item) => item.isPlaceholder || (item.id && placementIds.has(item.id)))
     : catalogItems;
-  const referenceProducts = selectPrimaryReferenceProducts(renderableCatalogItems);
+  const selectedReferences = selectProductReferenceImages(renderableCatalogItems);
+  const referenceProducts = selectedReferences
+    .filter((reference) => reference.kind === "hero")
+    .map((reference) => reference.item);
   const referenceNumberByItem = new Map(
-    referenceProducts.map((item, index) => [item, index + 2]),
+    selectedReferences
+      .map((reference, index) => ({ reference, imageNumber: index + 2 }))
+      .filter(({ reference }) => reference.kind === "hero")
+      .map(({ reference, imageNumber }) => [reference.item, imageNumber]),
   );
   const clip = (value: string, max: number) =>
     value.length > max ? `${value.slice(0, max - 1).trimEnd()}…` : value;
@@ -1401,9 +1440,16 @@ export function buildRestylePrompt(
   const designBrief = roomProgram && roomAnalysis
     ? buildDesignBrief(roomProgram, roomAnalysis, rules)
     : legacyDesignBrief(styleId, moodId, rules);
-  const catalogReferences = referenceProducts.length > 0
-    ? referenceProducts.map((item) => {
-        const imageNumber = referenceNumberByItem.get(item)!;
+  const catalogReferences = selectedReferences.length > 0
+    ? selectedReferences.map((reference, index) => {
+        const item = reference.item;
+        const imageNumber = index + 2;
+        if (reference.kind === "secondary") {
+          return (
+            `IMAGE ${imageNumber} — additional angle of ${clip(item.name, 60)}, catalog ID ${item.id ?? "unavailable"}. ` +
+            "Use only to resolve this same product's three-dimensional geometry and visible construction; it is not a separate product."
+          );
+        }
         return (
           `IMAGE ${imageNumber} — ${clip(item.name, 60)}, catalog ID ${item.id ?? "unavailable"}${describeItemSize(item)}. ` +
           "Reproduce its recognizable silhouette, proportions, material, finish, legs/base, upholstery, and visible " +
@@ -1693,10 +1739,13 @@ export async function callInteriorDesign(
           })()
         : "";
 
-      const selectedReferences = selectPrimaryReferenceProducts(plannedItems)
-        .map((item) => ({ item, photo: item.imageUrls![0] }));
+      const selectedReferences = selectProductReferenceImages(plannedItems)
+        .map(({ item, url: photo, kind }) => ({ item, photo, kind }));
       const referenceNumberByItem = new Map(
-        selectedReferences.map(({ item }, index) => [item, index + 2]),
+        selectedReferences
+          .map((reference, index) => ({ reference, imageNumber: index + 2 }))
+          .filter(({ reference }) => reference.kind === "hero")
+          .map(({ reference, imageNumber }) => [reference.item, imageNumber]),
       );
       const productInstructions = plannedItems.map((item) => {
         const authoritativePlacement = options.layoutPlan && item.id

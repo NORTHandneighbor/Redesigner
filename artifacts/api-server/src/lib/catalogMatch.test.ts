@@ -23,7 +23,12 @@ vi.mock("@workspace/db", () => ({
 vi.mock("drizzle-orm", () => ({ asc: vi.fn() }));
 
 // Import after mocks are registered.
-import { matchCatalogItems, CatalogUnavailableError } from "./catalogMatch.js";
+import {
+  matchCatalogItems,
+  CatalogUnavailableError,
+  chooseHeroReferenceImage,
+  scoreCatalogImageReference,
+} from "./catalogMatch.js";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -40,6 +45,7 @@ function makeRow(overrides: {
   heightIn?: number | null;
   imageStorageKey?: string | null;
   externalImageUrl?: string | null;
+  externalImageUrls?: string[];
 }) {
   return {
     id: "1",
@@ -57,7 +63,7 @@ function makeRow(overrides: {
     shopUrl: "https://example.com",
     imageStorageKey: overrides.imageStorageKey ?? null,
     externalImageUrl: overrides.externalImageUrl ?? null,
-    externalImageUrls: "[]",
+    externalImageUrls: JSON.stringify(overrides.externalImageUrls ?? []),
     visualAttributes: null,
     createdAt: new Date(),
   };
@@ -221,5 +227,59 @@ describe("matchCatalogItems", () => {
       depthIn: 34,
       heightIn: 32,
     });
+  });
+
+  it("prefers isolated high-resolution three-quarter product photography", () => {
+    const strong = scoreCatalogImageReference(
+      "oak-chair_isolated-white-background_three-quarter_full-product_2400x1800.jpg",
+      { primary: false, sourceOrder: 1 },
+    );
+    const weak = scoreCatalogImageReference(
+      "oak-chair_lifestyle-roomscene-detail.jpg",
+      { primary: true, sourceOrder: 0 },
+    );
+    expect(strong.score).toBeGreaterThan(weak.score);
+    expect(strong.reasons).toEqual(expect.arrayContaining([
+      "three-quarter view",
+      "isolated product photography",
+      "neutral background",
+      "complete visible silhouette",
+      "high-resolution source",
+    ]));
+  });
+
+  it("keeps one hero reference for ordinary furniture even when extra angles exist", () => {
+    const decision = chooseHeroReferenceImage([
+      { url: "hero", sourceHint: "chair_three-quarter_isolated_full-product_2000x1600.jpg", primary: true, sourceOrder: 0 },
+      { url: "side", sourceHint: "chair_side_isolated_full-product_2000x1600.jpg", primary: false, sourceOrder: 1 },
+    ], { category: "chair", name: "Oak Chair" });
+    expect(decision?.url).toBe("hero");
+    expect(decision?.secondaryUrl).toBeUndefined();
+  });
+
+  it("adds a distinct strong second angle only for unusually ambiguous furniture", () => {
+    const decision = chooseHeroReferenceImage([
+      { url: "hero", sourceHint: "sectional_three-quarter_isolated_full-product_2000x1600.jpg", primary: true, sourceOrder: 0 },
+      { url: "side", sourceHint: "sectional_side_isolated_full-product_2000x1600.jpg", primary: false, sourceOrder: 1 },
+      { url: "detail", sourceHint: "sectional_close-up_detail.jpg", primary: false, sourceOrder: 2 },
+    ], { category: "sectional", name: "Modular Chaise Sectional" });
+    expect(decision?.url).toBe("hero");
+    expect(decision?.secondaryUrl).toBe("side");
+  });
+
+  it("freezes the selected hero decision on the catalog candidate", async () => {
+    const row = makeRow({
+      name: "Reference Sofa",
+      category: "sofa",
+      externalImageUrl: "https://images.example.com/sofa-lifestyle.jpg",
+      externalImageUrls: [
+        "https://images.example.com/sofa_three-quarter_isolated-white-background_full-product_2400x1800.jpg",
+      ],
+    });
+    mockOrderBy.mockResolvedValue([row]);
+
+    const [item] = await matchCatalogItems("living-room");
+    expect(item.heroReferenceImage?.url).toContain("three-quarter");
+    expect(item.imageUrls).toHaveLength(2);
   });
 });

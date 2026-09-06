@@ -96,12 +96,23 @@ incomplete rows; accepted values are reused rather than silently recomputed.
 6. Does not copy legacy `designDirections` metadata into generation
    candidates; it is not a required or preferred matching criterion.
 7. Signs catalog image references, with controlled external-image fallback.
+8. Scores the available photography and freezes a `heroReferenceImage` decision
+   per product. The score prefers designated primary images, isolated/studio
+   photography, three-quarter views, neutral backgrounds, complete silhouettes,
+   and high-resolution source hints while penalizing lifestyle, detail, close-up,
+   and swatch framing.
 
 Role casting then applies a role-aware readiness rank. Major furniture such as
 sofas, beds, dressers, desks, dining tables, bookcases, cabinets, sideboards,
 and credenzas strongly prefers complete verified width/depth/height. Across all
 roles, usable signed product photography ranks ahead of missing references.
 Dimensionless small decor remains eligible.
+
+The final render does not receive every catalog angle. It reserves one selected
+hero reference per product first. A second, distinct strong angle is eligible
+only for unusually ambiguous furniture such as sectionals, modular or chaise
+seating, sleepers, bunk/canopy beds, extendable tables, recliners, and corner or
+L-shaped pieces, and only when reference budget remains after all heroes.
 
 The route maps catalog failures to a `503` and an empty/ineligible catalog to a
 `409`. It does not invent shoppable products when the catalog is unavailable.

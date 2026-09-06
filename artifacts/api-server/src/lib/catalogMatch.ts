@@ -15,6 +15,89 @@ function parseStringArray(raw: string | null | undefined): string[] {
   }
 }
 
+export interface CatalogImageCandidate {
+  url: string;
+  sourceHint: string;
+  primary: boolean;
+  sourceOrder: number;
+}
+
+function resolutionHint(source: string): number {
+  const dimensions = [...source.matchAll(/(?:^|[^\d])(\d{3,5})[x_-](\d{3,5})(?:[^\d]|$)/gi)]
+    .map((match) => Number(match[1]) * Number(match[2]));
+  const widthParams = [...source.matchAll(/[?&](?:w|width)=([0-9]{3,5})/gi)]
+    .map((match) => Number(match[1]) ** 2);
+  return Math.max(0, ...dimensions, ...widthParams);
+}
+
+export function scoreCatalogImageReference(
+  sourceHint: string,
+  options: { primary: boolean; sourceOrder: number },
+): { score: number; reasons: string[]; view: "three-quarter" | "front" | "side" | "unknown" } {
+  let text = sourceHint.toLowerCase();
+  try {
+    text = decodeURIComponent(sourceHint).toLowerCase();
+  } catch {
+    // A malformed escape in an external URL should not discard the product.
+  }
+  const reasons: string[] = [];
+  let score = options.primary ? 24 : Math.max(0, 10 - options.sourceOrder);
+  if (options.primary) reasons.push("designated primary");
+
+  const threeQuarter = /(?:3[\s_-]?4|three[\s_-]?quarter|threequarter|angled|angle-view)/.test(text);
+  const front = /(?:^|[/_.-])(front|hero)(?:[/_.-]|$)/.test(text);
+  const side = /(?:^|[/_.-])(side|profile)(?:[/_.-]|$)/.test(text);
+  const isolated = /(isolated|cutout|cut-out|product-only|white[-_ ]?background|studio)/.test(text);
+  const neutral = /(neutral[-_ ]?background|white[-_ ]?background|gray[-_ ]?background|grey[-_ ]?background)/.test(text);
+  const complete = /(full[-_ ]?(?:view|product|silhouette)|complete[-_ ]?(?:view|product|silhouette)|uncropped)/.test(text);
+  const distracting = /(lifestyle|in[-_ ]?room|roomscene|detail|close[-_ ]?up|swatch)/.test(text);
+  if (threeQuarter) { score += 24; reasons.push("three-quarter view"); }
+  else if (front) { score += 12; reasons.push("clear front view"); }
+  else if (side) { score += 5; reasons.push("side view"); }
+  if (isolated) { score += 20; reasons.push("isolated product photography"); }
+  if (neutral) { score += 12; reasons.push("neutral background"); }
+  if (complete) { score += 16; reasons.push("complete visible silhouette"); }
+  if (distracting) { score -= 28; reasons.push("penalized lifestyle/detail framing"); }
+  const pixels = resolutionHint(text);
+  if (pixels >= 2_000_000) { score += 18; reasons.push("high-resolution source"); }
+  else if (pixels >= 1_000_000) { score += 10; reasons.push("usable resolution source"); }
+  return {
+    score,
+    reasons,
+    view: threeQuarter ? "three-quarter" : front ? "front" : side ? "side" : "unknown",
+  };
+}
+
+function needsSecondAngle(category: string, name: string): boolean {
+  return /\b(sectional|modular|chaise|sleeper|bunk|canopy|extendable|drop[- ]leaf|recliner|corner|l[- ]shaped)\b/i
+    .test(`${category} ${name}`);
+}
+
+export function chooseHeroReferenceImage(
+  candidates: CatalogImageCandidate[],
+  product: { category: string; name: string },
+): CatalogPromptItem["heroReferenceImage"] {
+  const ranked = candidates
+    .map((candidate) => ({ candidate, ...scoreCatalogImageReference(candidate.sourceHint, candidate) }))
+    .sort((left, right) => right.score - left.score || left.candidate.sourceOrder - right.candidate.sourceOrder);
+  const hero = ranked[0];
+  if (!hero) return undefined;
+  const secondary = needsSecondAngle(product.category, product.name)
+    ? ranked.slice(1).find((candidate) =>
+        candidate.view !== "unknown" &&
+        candidate.view !== hero.view &&
+        candidate.score >= 55 &&
+        candidate.score >= hero.score - 40
+      )
+    : undefined;
+  return {
+    url: hero.candidate.url,
+    score: hero.score,
+    reasons: hero.reasons,
+    ...(secondary ? { secondaryUrl: secondary.candidate.url, secondaryScore: secondary.score } : {}),
+  };
+}
+
 /** Thrown when the catalog cannot be read (DB failure) — distinct from an empty catalog. */
 export class CatalogUnavailableError extends Error {
   constructor() {
@@ -113,38 +196,59 @@ export async function matchCatalogItems(
     matched.slice(0, limit).map(async (r) => {
       // Sign product photos (primary + extra angles) so the model can see the
       // real pieces. A failed signature just drops that photo from reference.
-      const keys: string[] = [];
-      if (r.imageStorageKey) keys.push(r.imageStorageKey);
+      const keys: Array<{ key: string; primary: boolean }> = [];
+      if (r.imageStorageKey) keys.push({ key: r.imageStorageKey, primary: true });
       try {
         const extras = JSON.parse(r.extraImageKeys || "[]");
-        if (Array.isArray(extras)) keys.push(...extras.filter((k): k is string => typeof k === "string"));
+        if (Array.isArray(extras)) {
+          keys.push(...extras.filter((k): k is string => typeof k === "string").map((key) => ({ key, primary: false })));
+        }
       } catch {
         // ignore malformed extras
       }
       const imageUrls = (
         await Promise.all(
-          keys.map(async (key) => {
+          keys.map(async ({ key, primary }, sourceOrder) => {
             try {
-              return await objectStorageService.getSignedDownloadUrl(key, 3600);
+              return {
+                url: await objectStorageService.getSignedDownloadUrl(key, 3600),
+                sourceHint: key,
+                primary,
+                sourceOrder,
+              };
             } catch {
               return null;
             }
           }),
         )
-      ).filter((u): u is string => u !== null);
-      if (imageUrls.length === 0 && r.externalImageUrl) imageUrls.push(r.externalImageUrl);
+      ).filter((candidate): candidate is CatalogImageCandidate => candidate !== null);
+      if (imageUrls.length === 0 && r.externalImageUrl) {
+        imageUrls.push({
+          url: r.externalImageUrl,
+          sourceHint: r.externalImageUrl,
+          primary: true,
+          sourceOrder: 0,
+        });
+      }
       try {
         const externalExtras = JSON.parse(r.externalImageUrls || "[]");
         if (Array.isArray(externalExtras)) {
           imageUrls.push(
             ...externalExtras.filter(
               (url): url is string => typeof url === "string" && /^https?:\/\//i.test(url),
-            ),
+            ).map((url, index) => ({
+              url,
+              sourceHint: url,
+              primary: false,
+              sourceOrder: imageUrls.length + index,
+            })),
           );
         }
       } catch {
         // ignore malformed external image metadata
       }
+      const uniqueImages = [...new Map(imageUrls.map((candidate) => [candidate.url, candidate])).values()];
+      const heroReferenceImage = chooseHeroReferenceImage(uniqueImages, r);
       return {
         id: r.id,
         name: r.name,
@@ -156,7 +260,8 @@ export async function matchCatalogItems(
         notes: r.notes,
         styles: parseStringArray(r.styles),
         visualAttributes: parseProductVisualAttributes(r.visualAttributes),
-        imageUrls,
+        imageUrls: uniqueImages.map((candidate) => candidate.url),
+        heroReferenceImage,
       };
     }),
   );
