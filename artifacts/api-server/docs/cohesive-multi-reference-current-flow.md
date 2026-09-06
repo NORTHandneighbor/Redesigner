@@ -1,0 +1,304 @@
+# Current `/image-gen/restyle` request flow
+
+Branch: `cohesive-multi-reference-redesign`
+
+This document records the current behavior before the cohesive multi-reference
+redesign work begins. It is intentionally descriptive: it does not change the
+UI or generation pipeline.
+
+## 1. Source upload and generation capability
+
+The redesign starts with `POST /image-gen/upload` in
+`src/routes/imageGen.ts`.
+
+1. Multer keeps the uploaded JPEG, PNG, WebP, or GIF in memory.
+2. The route enforces the 20 MB upload limit.
+3. The source is written to object storage.
+4. The response contains:
+   - `storageKey`
+   - a signed `previewUrl`
+   - an ordinary history/rehydration token
+   - an expiry-enforced `generateToken`
+5. The caller must retain the upload-issued `generateToken` for the later
+   redesign request.
+
+`POST /image-gen/rehydrate` can reissue a signed preview URL for a known
+storage key and ordinary token. It does not reissue the generation token, so
+rehydration alone cannot authorize a new paid redesign.
+
+## 2. `POST /image-gen/restyle`
+
+The route is implemented in `src/routes/imageGen.ts`.
+
+### Validation and idempotency
+
+The request requires:
+
+- `storageKey`
+- supported `roomType`
+- UUID `requestId`
+- the upload-issued `sourceToken`
+
+Optional fields include `styleId`, `roomDimensions`, `moodId`, and
+`libraryToken`.
+
+The route first looks up `restyle_jobs.request_key`. If the request already
+exists, it returns the existing durable job capability and restarts a queued
+job if necessary. This happens before generation-token expiry and rate-limit
+checks so a lost client response cannot cause a second paid request.
+
+For a new request, the route:
+
+1. Verifies that the source key is an upload-owned object.
+2. Validates the source token for that exact key.
+3. Normalizes new style requests to `earthy-modern`; legacy style IDs remain
+   accepted as historical input but do not control new prompts or casts.
+4. Parses bounded room dimensions when supplied.
+5. Parses the independent mood value, defaulting to `warm-collected`.
+6. Applies the redesign rate limit after validation and authorization.
+
+## 3. Request-time analysis and program
+
+The route signs the source image for provider access, then calls
+`analyzeSourceRoom()` from `src/lib/roomAnalysis.ts`.
+
+Room analysis is fail-soft. If signing or the vision provider fails, the
+request continues with nullable analysis. When available, analysis includes:
+
+- room type and shape
+- estimated proportions and area
+- permanent finishes and features
+- natural-light information
+- explicit window and door inventories
+- focal wall and circulation paths
+- existing furnishings and function-critical items
+- constraints and capacity
+
+`generateRoomProgram()` in `src/lib/roomProgram.ts` converts the analysis,
+room type, normalized style, mood, and dimensions into an immutable request
+program. The program includes roles, exclusions, palette/material direction,
+capacity, composition guidance, and room-function priorities.
+
+The initial route stores the analysis and program on the durable job. The
+worker only regenerates missing analysis or program data for legacy or
+incomplete rows; accepted values are reused rather than silently recomputed.
+
+## 4. Catalog matching and immutable candidate snapshot
+
+`matchCatalogItems()` in `src/lib/catalogMatch.ts` loads catalog rows and:
+
+1. Fails with `CatalogUnavailableError` when the catalog query is unavailable.
+2. Hard-filters by compatible room type.
+3. Applies deterministic Earthy Modern visual eligibility for new requests.
+4. Signs catalog image references, with controlled external-image fallback.
+
+The route maps catalog failures to a `503` and an empty/ineligible catalog to a
+`409`. It does not invent shoppable products when the catalog is unavailable.
+
+`buildFurnishingCandidateSnapshot()` in `interiorRestyle.ts` then:
+
+- evaluates role-compatible candidates
+- selects initial products
+- records rejected candidates and reasons
+- records runners-up and immutable catalog metadata
+- preserves non-shoppable placeholder roles when a safe catalog product is
+  unavailable
+
+The selected products, candidate snapshot, and diagnostics are persisted on
+the job before the paid image work begins.
+
+## 5. Prompt construction and durable job admission
+
+`buildRestylePrompt()` combines:
+
+- the original room as the structural authority
+- room type, dimensions, analysis, and program
+- the Earthy Modern house-style brief
+- the independent mood brief
+- opening inventory and function-critical preservation rules
+- catalog products and dimensions
+- explicit non-shoppable filler instructions
+- architecture and negative constraints
+- estimated or verified layout guidance when available
+
+The route inserts a `restyle_jobs` row with the finalized prompt and durable
+capabilities. The job stores:
+
+- request and access tokens
+- source storage key
+- prompt
+- final product list
+- immutable candidate snapshot
+- attempt log
+- style and mood metadata
+- room dimensions
+- nullable analysis and program
+- layout outcome
+- output and thumbnail storage keys
+- grading status, outcome, and scorecard
+
+The route returns a `202` response containing the job ID and job token. The
+worker is started asynchronously.
+
+## 6. Durable worker and planning recovery
+
+`runRestyleJob()` in `src/lib/restyleJobs.ts` claims the queued job and marks
+it `running`.
+
+It then:
+
+1. Loads the source from object storage and signs it for provider use.
+2. Reuses persisted analysis/program data, filling only legacy gaps.
+3. Calls `planCatalogSnapshotWithRecovery()` from `roomLayoutPlan.ts`.
+4. Persists the accepted layout outcome, products, snapshot, prompt, and
+   attempt log before image generation.
+
+Layout behavior is provenance-aware:
+
+- Complete measurements can produce a `VERIFIED LAYOUT`.
+- Missing measurements use analysis geometry and produce an
+  `ESTIMATED LAYOUT`.
+- Estimated layouts always carry `verifiedFit: false`.
+- Provider or validation failure in estimated mode persists a compact
+  planning-failure outcome and passes no invalid plan to the renderer.
+- Measured-mode fit failures remain fail-closed.
+
+The attempt log contains structured catalog and planning recovery information.
+
+## 7. Sequential image generation
+
+`callInteriorDesign()` in `src/lib/interiorRestyle.ts` executes the room edit
+chain through `editWithGptImage()` in `src/lib/openaiImage.ts`.
+
+The original source determines one supported output canvas. That pinned size is
+passed through every sequential edit and retry. Each generated intermediate is
+checked against the pinned pixel dimensions before it becomes the next input.
+
+The chain:
+
+1. Clears movable contents while preserving architecture, openings, camera,
+   circulation, and function-critical items.
+2. Restyles editable finishes and room direction.
+3. Adds catalog products one at a time using one product reference per pass.
+4. Adds explicit non-shoppable fillers only for roles without a safe catalog
+   product.
+5. Keeps the original source as the structural authority in every prompt.
+
+`openai/gpt-image-2` is called through Replicate. Provider errors are
+classified into user-safe messages. The stored master remains lossless PNG;
+provider-only derivatives are not used as masters.
+
+## 8. Deterministic quality and structural grading
+
+After generation, the worker applies the output watermark and runs
+`validateGeneratedImage()` from `src/lib/imageQuality.ts`. This catches
+deterministic image problems such as invalid bytes, unusable dimensions, and
+quality thresholds.
+
+Structural grading in `interiorRestyle.ts`:
+
+1. Prepares bounded JPEG derivatives of both original and generated images for
+   the grader.
+2. Tries the Replicate Scout vision grader first.
+3. Falls back to the managed structured vision provider if Scout is unavailable
+   or returns unusable non-JSON/schema-invalid responses.
+4. Validates the complete structural scorecard.
+
+Hard grading rules include architecture/camera drift and invented or changed
+openings. A passing grade requires:
+
+- no hard failure
+- total score at least `85`
+- architecture/camera score at least `27`
+- the remaining configured style, buildability, and photorealism minimums
+
+If the first grade fails, the worker performs one targeted retry:
+
+- architecture failure uses a narrowed architecture-lock prompt
+- other quality failure uses a quality retry that preserves geometry
+
+The retry must pass. A second graded failure throws a provider error instead
+of silently serving the result. If grading is unavailable, the image can still
+be served as `ungraded`, but it is marked for human review and is not an
+automated acceptance pass.
+
+The final scorecard and `graded`/`ungraded` outcome are persisted on the job.
+
+## 9. Master, thumbnail, product verification, and review gate
+
+Before uploading image bytes, the worker reserves random master and thumbnail
+object keys on the job. This checkpoint lets startup recovery finish a job
+after a process interruption without repeating paid generation.
+
+It then:
+
+1. Uploads the PNG master.
+2. Creates and uploads a WebP thumbnail capped at 640px.
+3. Verifies shoppable product presence in the final image using catalog
+   reference images and structured vision.
+4. Drops products that are missing, low-confidence, unavailable for
+   verification, or otherwise unproven.
+5. Appends compact product-verification findings to `attemptLog`.
+6. Records only verified product IDs through
+   `recordGeneratedImageProducts()`.
+7. Creates an idempotent `render_reviews` row with `reviewStatus: pending` and
+   the final grading status.
+8. Marks the durable job `completed` with `Redesign complete`.
+
+Product verification failure does not fail the room render; it fails closed
+for Shop the Look by recording no unverified products.
+
+## 10. Crash recovery and failure behavior
+
+`recoverInterruptedRestyleJobs()` scans running jobs during startup.
+
+- If a reserved output object exists, it validates the object, restores the
+  review gate, and completes the job without another paid image call.
+- If no output checkpoint exists, it marks the job failed with a safe error.
+- Queued jobs are relaunched.
+- Provider, catalog, validation, storage, and unexpected errors are logged
+  with internal detail while the job receives a safe user-facing message.
+
+## 11. Status and client consumption
+
+`POST /image-gen/restyle-status` validates the job ID and job token with
+timing-safe comparison.
+
+- `queued` and `running` return progress.
+- `completed` returns a freshly signed output URL, output key, style metadata,
+  pending review state, status token, and sanitized layout status.
+- `failed` returns a safe error message and permitted planning status.
+- Queued jobs are relaunched when status is requested.
+
+The Atelier web client stores the job capability, polls status, and consumes
+the signed output URL on completion. The mobile client uses the same durable
+status contract through the generated API client.
+
+## 12. Review and Shop the Look authorization
+
+Shop access is separate from generation completion. The
+`/image-gen/shop-the-look` route authorizes either account ownership or a
+short-lived guest shop token, then checks all related review rows.
+
+Any non-approved review blocks the Shop the Look response. Once approved,
+`getShopTheLookItems()` resolves the previously recorded catalog IDs to
+current catalog rows, signed product images, shop links, notes, and prices.
+Missing product mappings return an error rather than guessing a replacement.
+
+## Relevant tests
+
+- `src/routes/imageGen.test.ts`
+  - request validation, idempotency, token authorization, status responses,
+    review gate, and Shop the Look authorization
+- `src/lib/restyleJobs.test.ts`
+  - grading checkpoints, durable fields, recovery, and diagnostics
+- `src/lib/interiorRestyle.test.ts`
+  - prompt assembly, sequential chain, architecture rules, grading, and retry
+- `src/lib/roomLayoutPlan.test.ts`
+  - measured versus estimated layouts and planning recovery
+- `src/lib/imageQuality.test.ts`
+  - deterministic output checks
+- `src/lib/catalogMatch.test.ts`
+  - catalog room and visual eligibility rules
+- `src/lib/generatedImageProducts.ts` consumers
+  - product recording and Shop the Look resolution
