@@ -254,10 +254,10 @@ edit. Selection is deterministic: an automatically passing candidate outranks a
 failing one, followed by total score, architecture/camera score, and
 catalog-product-fidelity score. Candidate A wins an exact tie.
 
-Only the selected stronger candidate proceeds to correction. Architecture and
-catalog-product corrections restart from the untouched source with the same
-catalog references. A non-architectural quality correction may edit the selected
-candidate itself, but never the discarded candidate.
+Only the selected stronger candidate proceeds to correction. Architecture
+correction restarts from the untouched source. A non-architectural quality
+correction may edit the selected candidate itself, but never the discarded
+candidate.
 
 `openai/gpt-image-2` is called through Replicate. Provider errors are
 classified into user-safe messages. The stored master remains lossless PNG;
@@ -314,8 +314,12 @@ and brand quality, and adds a substantial 20-point
 If the first grade fails, the worker performs one targeted retry:
 
 - architecture failure uses a narrowed architecture-lock prompt
-- catalog-product failure re-renders from the original room with the same
-  catalog-reference set
+- one isolated catalog-product failure may use a single-product repair only
+  when architecture, room, style, buildability, and photorealism are already
+  strong; the repair receives the selected candidate plus only that product's
+  exact reference and must preserve everything else
+- broad or multiple-product catalog failures are not eligible for sequential
+  repair and fail closed
 - other quality failure uses a quality retry that preserves geometry
 
 The retry must pass. A second graded failure throws a provider error instead

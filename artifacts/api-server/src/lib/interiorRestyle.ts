@@ -21,9 +21,13 @@ import type { RoomAnalysis } from "./roomAnalysis.js";
 import type { RoomProgram } from "./roomProgram.js";
 import {
   GRADE_ARCH_PASS,
+  GRADE_BUILDABILITY_PASS,
   GRADE_CATALOG_PRODUCT_PASS,
+  GRADE_PHOTOREALISM_PASS,
   GRADE_STYLE_PASS,
   GRADE_TOTAL_PASS,
+  PROMINENT_PRODUCT_FIDELITY_MIN,
+  PROMINENT_PRODUCT_IDENTITY_CONFIDENCE_MIN,
   SCORE_BOUNDS,
   STRUCTURAL_GRADE_JSON_SCHEMA,
   buildDesignQualitySystemPrompt,
@@ -34,12 +38,17 @@ import {
   normaliseGrade,
   type StructuralGradeResult,
   type CatalogGradeReference,
+  type CatalogProductFidelityFinding,
 } from "./designImageQuality.js";
 export {
   GRADE_ARCH_PASS,
+  GRADE_BUILDABILITY_PASS,
   GRADE_CATALOG_PRODUCT_PASS,
+  GRADE_PHOTOREALISM_PASS,
   GRADE_STYLE_PASS,
   GRADE_TOTAL_PASS,
+  PROMINENT_PRODUCT_FIDELITY_MIN,
+  PROMINENT_PRODUCT_IDENTITY_CONFIDENCE_MIN,
   SCORE_BOUNDS,
   STRUCTURAL_GRADE_JSON_SCHEMA,
   buildDesignQualitySystemPrompt,
@@ -50,6 +59,7 @@ export {
   normaliseGrade,
   type StructuralGradeResult,
   type CatalogGradeReference,
+  type CatalogProductFidelityFinding,
 } from "./designImageQuality.js";
 import {
   rankCatalogCandidatesForRole,
@@ -1620,7 +1630,7 @@ async function runGeneratedImageWithGradeCheck(
   regenerate: {
     architecture: (narrowedPrompt: string) => Promise<GeneratedImage>;
     quality: (narrowedPrompt: string) => Promise<GeneratedImage>;
-    catalog: (narrowedPrompt: string) => Promise<GeneratedImage>;
+    catalog: (narrowedPrompt: string, target: CatalogGradeReference) => Promise<GeneratedImage>;
   },
   catalogReferences: CatalogGradeReference[] = [],
   initialGrade: StructuralGradeResult | null | undefined,
@@ -1646,20 +1656,31 @@ async function runGeneratedImageWithGradeCheck(
     },
     isGradePassing(grade, catalogReferences)
       ? "Structural grade passed"
-      : `Structural grade failed (arch=${grade.scores.architecture_camera}/30, total=${grade.total}/100, hard_fail=${grade.hard_fail})`,
+      : `Structural grade failed (arch=${grade.scores.architecture_camera}/30, total=${grade.total}/120, hard_fail=${grade.hard_fail})`,
   );
   if (isGradePassing(grade, catalogReferences)) return { image: firstImage, graded: true, structuralGrade: grade };
 
   const requiresArchitectureRetry =
     grade.hard_fail || grade.scores.architecture_camera < GRADE_ARCH_PASS;
-  const requiresCatalogRetry =
+  const hasCatalogFailure =
     catalogReferences.length > 0 &&
     (
       grade.scores.catalog_product_fidelity < GRADE_CATALOG_PRODUCT_PASS ||
       !areProminentCatalogProductsPassing(grade, catalogReferences)
     );
+  const productRepairTarget = hasCatalogFailure && !requiresArchitectureRetry
+    ? selectNarrowProductRepairTarget(grade, catalogReferences)
+    : null;
+  if (hasCatalogFailure && !requiresArchitectureRetry && !productRepairTarget) {
+    throw new ProviderError(
+      "The AI redesign could not reproduce the selected products reliably. Please try again.",
+      "Catalog acceptance failed, but the result was not eligible for a narrow single-product repair.",
+    );
+  }
   const retryPrompt = requiresArchitectureRetry
     ? buildNarrowedArchitecturePrompt(prompt, grade.regeneration_instruction)
+    : productRepairTarget
+    ? buildSingleProductRepairPrompt(grade, productRepairTarget)
     : buildQualityRetryPrompt(prompt, grade);
   log.info(
     { regeneration_instruction: grade.regeneration_instruction },
@@ -1669,8 +1690,8 @@ async function runGeneratedImageWithGradeCheck(
   );
   const retryImage = requiresArchitectureRetry
     ? await regenerate.architecture(retryPrompt)
-    : requiresCatalogRetry
-      ? await regenerate.catalog(retryPrompt)
+    : productRepairTarget
+      ? await regenerate.catalog(retryPrompt, productRepairTarget)
       : await regenerate.quality(retryPrompt);
   const retryGrade = await gradeStructuralFidelity(sourceUrl, imageAsDataUrl(retryImage), log, catalogReferences);
 
@@ -1692,17 +1713,71 @@ async function runGeneratedImageWithGradeCheck(
     },
     isGradePassing(retryGrade, catalogReferences)
       ? "Retry structural grade passed"
-      : `Retry structural grade still failing (arch=${retryGrade.scores.architecture_camera}/30, total=${retryGrade.total}/100)`,
+      : `Retry structural grade still failing (arch=${retryGrade.scores.architecture_camera}/30, total=${retryGrade.total}/120)`,
   );
   if (!isGradePassing(retryGrade, catalogReferences)) {
     throw new ProviderError(
       "The AI redesign could not meet the required room and style quality after two attempts. Please try again.",
-      `Repeated acceptance failure: attempt 1 total=${grade.total}/100, arch=${grade.scores.architecture_camera}/30, ` +
-        `style=${grade.scores.style_legibility}/20; attempt 2 total=${retryGrade.total}/100, ` +
+      `Repeated acceptance failure: attempt 1 total=${grade.total}/120, arch=${grade.scores.architecture_camera}/30, ` +
+        `style=${grade.scores.style_legibility}/20; attempt 2 total=${retryGrade.total}/120, ` +
         `arch=${retryGrade.scores.architecture_camera}/30, style=${retryGrade.scores.style_legibility}/20`,
     );
   }
   return { image: retryImage, graded: true, structuralGrade: retryGrade };
+}
+
+function productFindingPasses(finding: CatalogProductFidelityFinding | undefined): boolean {
+  return Boolean(
+    finding?.detected &&
+    finding.score >= PROMINENT_PRODUCT_FIDELITY_MIN &&
+    finding.identity_confidence >= PROMINENT_PRODUCT_IDENTITY_CONFIDENCE_MIN,
+  );
+}
+
+export function selectNarrowProductRepairTarget(
+  grade: StructuralGradeResult,
+  references: CatalogGradeReference[],
+): CatalogGradeReference | null {
+  const nonCatalogTotal = grade.total - grade.scores.catalog_product_fidelity;
+  const roomAndStyleExcellent =
+    !grade.hard_fail &&
+    nonCatalogTotal >= 87 &&
+    grade.scores.architecture_camera >= GRADE_ARCH_PASS &&
+    grade.scores.style_legibility >= GRADE_STYLE_PASS &&
+    grade.scores.photorealism >= GRADE_PHOTOREALISM_PASS &&
+    grade.scores.buildability >= GRADE_BUILDABILITY_PASS;
+  if (!roomAndStyleExcellent) return null;
+
+  const findingById = new Map(
+    grade.catalog_product_fidelity_details.map((finding) => [finding.product_id, finding]),
+  );
+  const failures = references.filter((reference) =>
+    !productFindingPasses(findingById.get(reference.productId)));
+  return failures.length === 1 ? failures[0] : null;
+}
+
+export function buildSingleProductRepairPrompt(
+  grade: StructuralGradeResult,
+  target: CatalogGradeReference,
+): string {
+  const finding = grade.catalog_product_fidelity_details.find(
+    (entry) => entry.product_id === target.productId,
+  );
+  const evidence = finding?.evidence
+    ? ` Grader evidence: ${finding.evidence}`
+    : "";
+  return (
+    `SINGLE PRODUCT REPAIR — change only catalog product ${target.productId}, ` +
+    `${target.productName}, serving the ${target.requiredRole} role. ` +
+    "IMAGE 1 is the accepted room candidate. IMAGE 2 is the exact product reference. " +
+    "Replace or correct only that one product so its silhouette, proportions, material, color, " +
+    "arms, legs or base, cushions, seams, and distinctive construction match IMAGE 2. " +
+    "Keep the repaired product in the same intended placement, orientation, footprint, and scale. " +
+    "Preserve everything else from IMAGE 1 exactly: camera, crop, perspective, architecture, finishes, " +
+    "lighting, shadows, styling, layout, every other furniture item, and every accessory. " +
+    "Do not add, remove, move, restyle, or regenerate any other object. Do not redesign the room." +
+    evidence
+  );
 }
 
 function candidateStrength(
@@ -1931,8 +2006,8 @@ export async function callInteriorDesign(
             `Correct only the evaluated finish or image-quality weakness. ${correctionSummary(narrowedPrompt)} ` +
               initialDesignBrief + " " + layoutSummary + " " + passGuardrails,
           ),
-          catalog: (narrowedPrompt) =>
-            runMultiReferenceRender(initialDesignBrief, correctionSummary(narrowedPrompt)),
+          catalog: (narrowedPrompt, target) =>
+            editWithRetry(selectedCandidate.image, [target.url], narrowedPrompt),
         },
         productGradeReferences,
         selectedCandidate.grade,

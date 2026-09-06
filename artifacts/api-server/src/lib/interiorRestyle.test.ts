@@ -36,6 +36,7 @@ import {
   ProviderError,
   selectPrimaryReferenceProducts,
   selectProductReferenceImages,
+  selectNarrowProductRepairTarget,
   type CatalogPromptItem,
   type StructuralGradeResult,
   type PipelineLogger,
@@ -1643,6 +1644,123 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
     });
     expect(mockEditWithGptImage.mock.calls[1][1]).toEqual([]);
     expect(mockEditWithGptImage.mock.calls[1][2]).toMatch(/QUALITY CORRECTION RETRY/i);
+  });
+
+  it("repairs one wrong product from the accepted candidate using only its reference", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "grader-token");
+    const product = {
+      ...makeCatalogItem("Oak Chair"),
+      id: "chair-1",
+      requiredCategory: "seating",
+      imageUrls: ["https://storage.example.com/chair.jpg"],
+    };
+    const failing = makeGrade();
+    failing.scores.catalog_product_fidelity = 14;
+    failing.total = 104;
+    failing.catalog_product_fidelity_details = [{
+      product_id: "chair-1",
+      detected: true,
+      identity_confidence: 0.62,
+      shape_match: 0.58,
+      material_match: 0.86,
+      color_match: 0.88,
+      placement_match: 0.9,
+      score: 68,
+      evidence: "The chair has the wrong silhouette and arm construction.",
+    }];
+    const passing = makeGrade();
+    passing.catalog_product_fidelity_details = [{
+      product_id: "chair-1",
+      detected: true,
+      identity_confidence: 0.92,
+      shape_match: 0.94,
+      material_match: 0.9,
+      color_match: 0.91,
+      placement_match: 0.9,
+      score: 92,
+      evidence: "The exact chair identity is now visible.",
+    }];
+    const graderResponse = (grade: StructuralGradeResult) => new Response(JSON.stringify({
+      id: "grader-test",
+      status: "succeeded",
+      output: [JSON.stringify(grade)],
+      urls: { get: "https://api.replicate.com/v1/predictions/grader-test" },
+    }), { status: 200 });
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(graderResponse(failing))
+      .mockResolvedValueOnce(graderResponse(passing)));
+
+    const canvasImage = await sharp({
+      create: { width: 2048, height: 2048, channels: 3, background: "#d8c8b0" },
+    }).png().toBuffer();
+    mockEditWithGptImage
+      .mockReset()
+      .mockResolvedValueOnce({ buffer: canvasImage, contentType: "image/png" })
+      .mockResolvedValueOnce({ buffer: canvasImage, contentType: "image/png" });
+
+    const result = await callInteriorDesign(
+      TEST_IMAGE_DATA_URL,
+      buildRestylePrompt("warm-minimal", "living-room", undefined, [product]),
+      log,
+      { products: [product], styleId: "warm-minimal", roomType: "living-room" },
+    );
+
+    expect(mockEditWithGptImage).toHaveBeenCalledTimes(2);
+    expect(mockEditWithGptImage.mock.calls[1][0]).toEqual({
+      buffer: canvasImage,
+      contentType: "image/png",
+    });
+    expect(mockEditWithGptImage.mock.calls[1][1]).toEqual([
+      "https://storage.example.com/chair.jpg",
+    ]);
+    expect(mockEditWithGptImage.mock.calls[1][2]).toMatch(/SINGLE PRODUCT REPAIR/i);
+    expect(mockEditWithGptImage.mock.calls[1][2]).toContain("chair-1");
+    expect(mockEditWithGptImage.mock.calls[1][2]).toMatch(/change only/i);
+    expect(result.graded).toBe(true);
+  });
+
+  it("does not treat multiple wrong products as a narrow sequential repair", () => {
+    const grade = makeGrade();
+    grade.catalog_product_fidelity_details = [
+      {
+        product_id: "chair-1",
+        detected: true,
+        identity_confidence: 0.6,
+        shape_match: 0.6,
+        material_match: 0.8,
+        color_match: 0.8,
+        placement_match: 0.9,
+        score: 65,
+        evidence: "Wrong chair.",
+      },
+      {
+        product_id: "table-1",
+        detected: false,
+        identity_confidence: 0.2,
+        shape_match: 0.2,
+        material_match: 0.2,
+        color_match: 0.2,
+        placement_match: 0.5,
+        score: 20,
+        evidence: "Table missing.",
+      },
+    ];
+    expect(selectNarrowProductRepairTarget(grade, [
+      {
+        productId: "chair-1",
+        productName: "Oak Chair",
+        requiredRole: "seating",
+        url: "https://storage.example.com/chair.jpg",
+        prominent: true,
+      },
+      {
+        productId: "table-1",
+        productName: "Oak Table",
+        requiredRole: "surface",
+        url: "https://storage.example.com/table.jpg",
+        prominent: true,
+      },
+    ])).toBeNull();
   });
 
   it("reuses the original room and complete reference set after an architecture failure", async () => {

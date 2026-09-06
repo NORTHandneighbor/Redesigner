@@ -18,3 +18,10 @@ they must be detected, reach 0.75 identity confidence, and score at least 75/100
 overall. Persist detection, identity confidence, shape/material/color/placement
 matches, overall score, and evidence; never weaken verifier-gated Shop the Look
 membership based on grading alone.
+
+Sequential product editing is a narrow repair mechanism, not a generation
+strategy. It is allowed only when the room/style subtotal is excellent and
+exactly one referenced product fails identity. Use the accepted candidate as
+the room source plus only that product reference, and preserve every other
+pixel-level design decision. Multiple-product or broad catalog failures fail
+closed rather than starting an edit chain.
