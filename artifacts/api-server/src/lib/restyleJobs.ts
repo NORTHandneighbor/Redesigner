@@ -157,6 +157,8 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
       products,
       styleId: job.styleId ?? undefined,
       roomType: job.roomType,
+      roomProgram,
+      roomAnalysis,
       ...(layoutPlan ? { layoutPlan: layoutPlan as RoomLayoutPlan } : {}),
       onProgress: (progress) => setProgress(jobId, progress),
     });

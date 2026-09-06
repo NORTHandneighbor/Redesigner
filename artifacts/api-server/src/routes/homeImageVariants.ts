@@ -346,6 +346,8 @@ router.post(
         products: matchedItems,
         styleId: resolvedStyleId,
         roomType,
+        roomProgram,
+        roomAnalysis,
         layoutPlan,
       });
       const imageBuffer = await applyRedesignWatermark(generatedBuffer);

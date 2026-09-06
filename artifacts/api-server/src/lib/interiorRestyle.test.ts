@@ -35,6 +35,8 @@ import {
   type StructuralGradeResult,
   type PipelineLogger,
 } from "./interiorRestyle.js";
+import type { RoomAnalysis } from "./roomAnalysis.js";
+import type { RoomProgram } from "./roomProgram.js";
 
 describe("immutable furnishing candidate snapshots", () => {
   it("retains viable same-requirement alternatives in measured-room rank order", () => {
@@ -111,6 +113,60 @@ function makeCatalogItem(name: string): CatalogPromptItem {
     depthIn: 34,
     heightIn: 32,
     notes: null,
+  };
+}
+
+function makeStage4Context(): { analysis: RoomAnalysis; program: RoomProgram } {
+  return {
+    analysis: {
+      version: 1,
+      observedRoomType: "living room",
+      shape: "rectangular",
+      proportions: "balanced",
+      estimatedFloorAreaSqFt: 160,
+      estimatedCeilingHeightFt: 9,
+      confidence: "high",
+      fixedElements: {
+        flooring: { material: "oak", tone: "warm", value: "light", description: "matte oak" },
+        wallFinish: { color: "ivory", value: "light", undertone: "warm" },
+        trimAndMillwork: "painted wood",
+        builtIns: [],
+        permanentFeatures: [],
+      },
+      naturalLight: { direction: "west", strength: "bright", quality: "warm" },
+      openings: { windows: [], doors: [] },
+      focalWall: { wallId: "north", rationale: "uninterrupted wall" },
+      circulationPaths: ["entry to window"],
+      existingFurnishings: [],
+      constraints: [],
+      capacity: { recommendedPieceCount: { min: 3, max: 5 }, rationale: "balanced" },
+    },
+    program: {
+      version: 1,
+      styleId: "warm-minimal",
+      moodId: "warm-collected",
+      paletteAnchors: {
+        floorTone: "light warm oak",
+        wallTreatment: "soft clay limewash",
+        dominantWood: "pale oak",
+        metalFinish: "aged bronze",
+        accentColor: "burnt sienna",
+        groundingValue: "espresso",
+      },
+      materialStory: ["pale oak", "linen", "travertine"],
+      roles: [{
+        id: "seating",
+        label: "low seating",
+        priority: 1,
+        rationale: "anchors room",
+        matchTerms: ["sofa"],
+        materialBrief: "oat linen",
+        placementIntent: "anchor the north wall",
+      }],
+      maxPieces: 3,
+      compositionNotes: "Keep a generous center aisle.",
+      excluded: [],
+    },
   };
 }
 
@@ -311,10 +367,63 @@ describe("buildRestylePrompt — catalog items present", () => {
   });
 
   it("includes style palette materials and forms in the shared design brief", () => {
-    const brief = buildDesignBrief("warm-minimal");
-    expect(brief).toContain("Palette and materials:");
+    const analysis: RoomAnalysis = {
+      version: 1,
+      observedRoomType: "living room",
+      shape: "rectangular",
+      proportions: "balanced",
+      estimatedFloorAreaSqFt: 160,
+      estimatedCeilingHeightFt: 9,
+      confidence: "high",
+      fixedElements: {
+        flooring: { material: "oak", tone: "warm", value: "light", description: "matte oak" },
+        wallFinish: { color: "ivory", value: "light", undertone: "warm" },
+        trimAndMillwork: "painted wood",
+        builtIns: [],
+        permanentFeatures: [],
+      },
+      naturalLight: { direction: "west", strength: "bright", quality: "warm" },
+      openings: { windows: [], doors: [] },
+      focalWall: { wallId: "north", rationale: "uninterrupted wall" },
+      circulationPaths: ["entry to window"],
+      existingFurnishings: [],
+      constraints: [],
+      capacity: { recommendedPieceCount: { min: 3, max: 5 }, rationale: "balanced" },
+    };
+    const program: RoomProgram = {
+      version: 1,
+      styleId: "warm-minimal",
+      moodId: "warm-collected",
+      paletteAnchors: {
+        floorTone: "light warm oak",
+        wallTreatment: "soft clay limewash",
+        dominantWood: "pale oak",
+        metalFinish: "aged bronze",
+        accentColor: "burnt sienna",
+        groundingValue: "espresso",
+      },
+      materialStory: ["pale oak", "linen", "travertine"],
+      roles: [{
+        id: "seating",
+        label: "low seating",
+        priority: 1,
+        rationale: "anchors room",
+        matchTerms: ["sofa"],
+        materialBrief: "oat linen",
+        placementIntent: "anchor the north wall",
+      }],
+      maxPieces: 3,
+      compositionNotes: "Keep a generous center aisle.",
+      excluded: [],
+    };
+    const brief = buildDesignBrief(program, analysis, loadRoomRulesGuidance());
+    expect(brief).toContain("Palette anchors:");
     expect(brief).toContain("Forms:");
-    expect(brief).toContain("Required signals:");
+    expect(brief).toContain("Style required signals:");
+    expect(brief.split(/\s+/).length).toBeGreaterThanOrEqual(120);
+    expect(brief.split(/\s+/).length).toBeLessThanOrEqual(180);
+    expect(brief.indexOf("Palette anchors:")).toBeLessThan(brief.indexOf("Material story:"));
+    expect(brief.indexOf("Material story:")).toBeLessThan(brief.indexOf("Style required signals:"));
   });
 });
 
@@ -998,6 +1107,52 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
     expect(mockEditWithGptImage.mock.calls[2][0][1]).toBe("https://storage.example.com/table.jpg");
     for (const call of mockEditWithGptImage.mock.calls) {
       expect(call[1]).toContain("DESIGN BRIEF");
+    }
+  });
+
+  it("uses one compact brief and one guardrail block in every planned pass while restyling editable finishes first", async () => {
+    const { analysis, program } = makeStage4Context();
+    const product = {
+      ...makeCatalogItem("Oak Chair"),
+      imageUrls: ["https://storage.example.com/chair.jpg"],
+    };
+    const prompt = buildRestylePrompt(
+      program.styleId,
+      "living-room",
+      undefined,
+      [product],
+      program.moodId,
+      analysis,
+      program,
+    );
+
+    await callInteriorDesign(
+      "https://storage.example.com/source.jpg",
+      prompt,
+      log,
+      {
+        products: [product],
+        styleId: program.styleId,
+        roomType: "living-room",
+        roomProgram: program,
+        roomAnalysis: analysis,
+      },
+    );
+
+    expect(mockEditWithGptImage).toHaveBeenCalledTimes(2);
+    const clearPrompt = String(mockEditWithGptImage.mock.calls[0][1]);
+    expect(clearPrompt).toMatch(/soft clay limewash/i);
+    expect(clearPrompt).toMatch(/trim and millwork/i);
+    expect(clearPrompt).toMatch(/linen removable window treatments/i);
+    expect(clearPrompt).toMatch(/keep the existing flooring/i);
+    for (const call of mockEditWithGptImage.mock.calls) {
+      const passPrompt = String(call[1]);
+      expect(passPrompt.match(/DESIGN BRIEF —/g)).toHaveLength(1);
+      expect(passPrompt.match(/ARCHITECTURE —/g)).toHaveLength(1);
+      expect(passPrompt.match(/QUALITY —/g)).toHaveLength(1);
+      expect(passPrompt.match(/NEGATIVE CONSTRAINTS —/g)).toHaveLength(1);
+      expect(passPrompt).not.toContain("KEEP_EVERYTHING_ELSE");
+      expect(passPrompt).not.toContain("OUTPUT QUALITY");
     }
   });
 

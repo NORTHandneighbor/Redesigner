@@ -14,3 +14,9 @@ Program capacity uses measured floor area when width and length are supplied; ot
 **Why:** Vision scale is not authoritative, and unconstrained neutral palettes repeatedly collapse into generic beige sameness.
 
 **How to apply:** Sort roles by priority, truncate to the 3–8 piece capacity, record truncated roles as exclusions, and preserve Stage 0's rule that incomplete measurements keep only priority-one roles.
+
+Rendering uses one compact program brief in every sequential pass and retry. The first pass clears movable contents and establishes editable wall, trim, and window-treatment finishes; subsequent passes preserve that established room while adding one item.
+
+**Why:** Repeating long architecture, quality, and negative language crowds out design signal, while a furniture-only clear pass leaves the source finishes unchanged and weakens style separation.
+
+**How to apply:** Keep the brief in stable palette → materials → required signals → forms → mood → composition order and roughly 120–180 words. Each image call gets exactly one geometry lock, one quality clause, and one concise negative block.
