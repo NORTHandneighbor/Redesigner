@@ -33,6 +33,8 @@ vi.mock("./objectStorage.js", () => ({
 vi.mock("./interiorRestyle.js", () => ({
   callInteriorDesign: mockCallInteriorDesign,
   selectInsertionProducts: vi.fn(),
+  selectShoppableCatalogItems: (items: Array<{ isPlaceholder?: boolean; shoppable?: boolean }>) =>
+    items.filter((item) => !item.isPlaceholder && item.shoppable !== false),
   ProviderError: class ProviderError extends Error {},
 }));
 
@@ -47,7 +49,7 @@ vi.mock("./imageQuality.js", () => ({
   validateGeneratedImage: mockValidateGeneratedImage,
 }));
 
-import { resumeRestyleJobs } from "./restyleJobs.js";
+import { buildDurableRedesignDiagnostics, resumeRestyleJobs } from "./restyleJobs.js";
 
 const outputStorageKey = "/objects/uploads/already-uploaded";
 const runningJob = {
@@ -57,6 +59,77 @@ const runningJob = {
   gradingStatus: "graded",
   outputThumbnailStorageKey: "/objects/uploads/already-uploaded-thumb",
 };
+
+describe("buildDurableRedesignDiagnostics", () => {
+  it("explains a recovered product choice and the runners-up it beat", () => {
+    const diagnostics = buildDurableRedesignDiagnostics(
+      {
+        confidence: "high",
+        estimatedFloorAreaSqFt: 150,
+        fixedElements: {
+          flooring: { material: "oak" },
+          wallFinish: { color: "ivory" },
+        },
+      } as never,
+      {
+        maxPieces: 4,
+        paletteAnchors: { floorTone: "oak" },
+        roles: [{ id: "seating" }],
+        excluded: [{ role: "ottoman", reason: "capacity" }],
+      } as never,
+      [{ id: "runner", name: "Runner-up Chair", category: "chair", requiredCategory: "seating" }],
+      {
+        version: 1,
+        requirements: [{
+          requiredCategory: "seating",
+          label: "seating",
+          alternatives: [],
+        }],
+        initialProductIds: ["winner"],
+        castingDiagnostics: [{
+          roleId: "seating",
+          selectedProductId: "winner",
+          selectedProductName: "Winner Chair",
+          totalScore: 1100,
+          coherenceScore: 20,
+          runnersUp: [{
+            productId: "runner",
+            productName: "Runner-up Chair",
+            totalScore: 1080,
+            coherenceScore: 18,
+          }],
+        }],
+      },
+      {
+        roomSummary: { dimensionSource: "vision-estimate" },
+      } as never,
+    );
+
+    expect(diagnostics).toMatchObject({
+      analysis: {
+        confidence: "high",
+        estimatedFloorAreaSqFt: 150,
+        fixedElements: {
+          flooring: { material: "oak" },
+          wallFinish: { color: "ivory" },
+        },
+      },
+      program: {
+        maxPieces: 4,
+        roles: [{ id: "seating" }],
+        excluded: [{ role: "ottoman", reason: "capacity" }],
+      },
+      castProducts: [{
+        productId: "runner",
+        roleId: "seating",
+        totalScore: 1080,
+        coherenceScore: 18,
+        runnersUp: [expect.objectContaining({ productId: "winner", totalScore: 1100 })],
+      }],
+      layout: { ran: true, mode: "vision-estimate" },
+    });
+  });
+});
 
 describe("resumeRestyleJobs", () => {
   beforeEach(() => {

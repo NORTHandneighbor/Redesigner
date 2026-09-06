@@ -33,3 +33,9 @@ Cast program roles in priority order. Hero pieces establish the visual vocabular
 **Why:** Independently choosing the first role-compatible item produces rooms whose products technically fit but do not look intentionally selected together.
 
 **How to apply:** Cache structured visual attributes from one primary-photo vision call. Enrichment failure must not block casting: use deterministic name/notes heuristics, but do not cache that fallback as successful vision metadata. Stop at program capacity and use non-shoppable fillers for unfilled roles.
+
+Persist each role's cast score and losing runners-up inside the immutable candidate snapshot, then log the final post-layout choice against that saved ranking.
+
+**Why:** Recomputing explanations later can produce a different answer after catalog edits, enrichment changes, or layout recovery replaces the original winner.
+
+**How to apply:** Diagnostics must identify the role, final product, total and set-coherence scores, top losing candidates, room/program anchors, and whether layout ran in measured or vision-estimate mode.

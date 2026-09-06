@@ -18,6 +18,7 @@ import type { RoomProgram } from "./roomProgram.js";
 import {
   rankCatalogCandidatesForRole,
   requirementMatches,
+  scoreCatalogCandidateBreakdown,
   type ProductVisualAttributes,
 } from "./catalogCasting.js";
 
@@ -776,6 +777,20 @@ export interface FurnishingCandidateSnapshot {
   initialProductIds: string[];
   /** Source-photo facts captured before catalog matching and reused by durable regenerations. */
   roomAnalysis?: RoomAnalysis | null;
+  /** Immutable explanation of each role's catalog ranking at cast time. */
+  castingDiagnostics?: Array<{
+    roleId: string;
+    selectedProductId: string | null;
+    selectedProductName: string | null;
+    totalScore: number | null;
+    coherenceScore: number | null;
+    runnersUp: Array<{
+      productId: string | null;
+      productName: string;
+      totalScore: number | null;
+      coherenceScore: number | null;
+    }>;
+  }>;
 }
 
 const FURNISHING_PLANS: Record<string, FurnishingRequirement[]> = {
@@ -967,6 +982,7 @@ export function buildFurnishingCandidateSnapshot(
 ): FurnishingCandidateSnapshot {
   const plan = planRoomFurnishings(roomType, candidates, dimensions, roomProgram);
   const requirements: FurnishingCandidateSnapshot["requirements"] = [];
+  const castingDiagnostics: NonNullable<FurnishingCandidateSnapshot["castingDiagnostics"]> = [];
   const castForCoherence: CatalogPromptItem[] = [];
   const rankingUsedIds = new Set<string>();
   for (const requirement of plan.requirements) {
@@ -985,6 +1001,29 @@ export function buildFurnishingCandidateSnapshot(
     requirements.push({ requiredCategory: requirement.id, label: requirement.label, alternatives });
     const choice = alternatives.find((candidate) =>
       candidate.id && !rankingUsedIds.has(candidate.id));
+    const scoreFor = (candidate: CatalogPromptItem) => roomProgram
+      ? scoreCatalogCandidateBreakdown(candidate, requirement, castForCoherence, roomProgram)
+      : null;
+    const selectedScore = choice ? scoreFor(choice) : null;
+    castingDiagnostics.push({
+      roleId: requirement.id,
+      selectedProductId: choice?.id ?? null,
+      selectedProductName: choice?.name ?? null,
+      totalScore: selectedScore?.totalScore ?? null,
+      coherenceScore: selectedScore?.coherenceScore ?? null,
+      runnersUp: alternatives
+        .filter((candidate) => candidate.id !== choice?.id)
+        .slice(0, 3)
+        .map((candidate) => {
+          const score = scoreFor(candidate);
+          return {
+            productId: candidate.id ?? null,
+            productName: candidate.name,
+            totalScore: score?.totalScore ?? null,
+            coherenceScore: score?.coherenceScore ?? null,
+          };
+        }),
+    });
     if (choice?.id) {
       rankingUsedIds.add(choice.id);
       castForCoherence.push(choice);
@@ -1006,6 +1045,7 @@ export function buildFurnishingCandidateSnapshot(
     requirements,
     initialSelections,
     initialProductIds,
+    castingDiagnostics,
   };
 }
 

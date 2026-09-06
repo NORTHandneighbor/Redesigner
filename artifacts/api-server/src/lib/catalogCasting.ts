@@ -215,15 +215,48 @@ export function scoreCatalogCandidate(
   cast: CatalogPromptItem[],
   program: RoomProgram,
 ): number {
-  if (!requirementMatches(item, requirement)) return Number.NEGATIVE_INFINITY;
+  return scoreCatalogCandidateBreakdown(item, requirement, cast, program).totalScore;
+}
+
+export interface CatalogCandidateScoreBreakdown {
+  totalScore: number;
+  coherenceScore: number;
+  paletteScore: number;
+  dimensionalScore: number;
+  styleScore: number;
+  directionScore: number;
+}
+
+export function scoreCatalogCandidateBreakdown(
+  item: CatalogPromptItem,
+  requirement: FurnishingRequirement,
+  cast: CatalogPromptItem[],
+  program: RoomProgram,
+): CatalogCandidateScoreBreakdown {
+  if (!requirementMatches(item, requirement)) {
+    return {
+      totalScore: Number.NEGATIVE_INFINITY,
+      coherenceScore: 0,
+      paletteScore: 0,
+      dimensionalScore: 0,
+      styleScore: 0,
+      directionScore: 0,
+    };
+  }
   const attributes = item.visualAttributes ?? inferProductVisualAttributes(item);
-  let score = 1_000;
-  score += paletteScore(attributes, program);
-  score += setCoherenceScore(attributes, cast);
-  score += dimensionalScore(item, requirement);
-  if (!program.styleId || !item.styles?.length || item.styles.includes(program.styleId)) score += 20;
-  if (!item.designDirections?.length || item.designDirections.includes(program.moodId)) score += 14;
-  return score;
+  const palette = paletteScore(attributes, program);
+  const coherence = setCoherenceScore(attributes, cast);
+  const dimensions = dimensionalScore(item, requirement);
+  const style = !program.styleId || !item.styles?.length || item.styles.includes(program.styleId) ? 20 : 0;
+  const direction = !item.designDirections?.length || item.designDirections.includes(program.moodId) ? 14 : 0;
+  return {
+    totalScore: 1_000 + palette + coherence + dimensions + style + direction,
+    coherenceScore: coherence,
+    paletteScore: palette,
+    dimensionalScore: dimensions,
+    styleScore: style,
+    directionScore: direction,
+  };
 }
 
 export function rankCatalogCandidatesForRole(

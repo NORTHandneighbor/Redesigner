@@ -45,6 +45,79 @@ function asCatalogItems(value: unknown): CatalogPromptItem[] {
   );
 }
 
+export function buildDurableRedesignDiagnostics(
+  roomAnalysis: RoomAnalysis | null,
+  roomProgram: RoomProgram | null,
+  products: CatalogPromptItem[],
+  candidateSnapshot: Parameters<typeof planCatalogSnapshotWithRecovery>[2],
+  layoutPlan?: RoomLayoutPlan,
+) {
+  const castProducts = selectShoppableCatalogItems(products).map((product) => {
+    const roleId = product.requiredCategory ?? null;
+    const diagnostic = candidateSnapshot.castingDiagnostics?.find(
+      (entry) => entry.roleId === roleId,
+    );
+    const ranked = diagnostic
+      ? [
+          ...(diagnostic.selectedProductId
+            ? [{
+                productId: diagnostic.selectedProductId,
+                productName: diagnostic.selectedProductName ?? "",
+                totalScore: diagnostic.totalScore,
+                coherenceScore: diagnostic.coherenceScore,
+              }]
+            : []),
+          ...diagnostic.runnersUp,
+        ]
+      : (candidateSnapshot.requirements
+          .find((requirement) => requirement.requiredCategory === roleId)
+          ?.alternatives ?? [])
+          .slice(0, 4)
+          .map((candidate) => ({
+            productId: candidate.id ?? null,
+            productName: candidate.name,
+            totalScore: null,
+            coherenceScore: null,
+          }));
+    const selected = ranked.find((candidate) => candidate.productId === product.id);
+    return {
+      productId: product.id ?? null,
+      productName: product.name,
+      roleId,
+      totalScore: selected?.totalScore ?? null,
+      coherenceScore: selected?.coherenceScore ?? null,
+      runnersUp: ranked
+        .filter((candidate) => candidate.productId !== product.id)
+        .slice(0, 3),
+    };
+  });
+  return {
+    analysis: roomAnalysis
+      ? {
+          confidence: roomAnalysis.confidence,
+          estimatedFloorAreaSqFt: roomAnalysis.estimatedFloorAreaSqFt,
+          fixedElements: {
+            flooring: roomAnalysis.fixedElements.flooring,
+            wallFinish: roomAnalysis.fixedElements.wallFinish,
+          },
+        }
+      : null,
+    program: roomProgram
+      ? {
+          maxPieces: roomProgram.maxPieces,
+          paletteAnchors: roomProgram.paletteAnchors,
+          roles: roomProgram.roles.map((role) => ({ id: role.id })),
+          excluded: roomProgram.excluded,
+        }
+      : null,
+    castProducts,
+    layout: {
+      ran: Boolean(layoutPlan),
+      mode: layoutPlan?.roomSummary.dimensionSource ?? "not-run",
+    },
+  };
+}
+
 async function setProgress(id: string, progress: string): Promise<void> {
   await db
     .update(restyleJobsTable)
@@ -187,6 +260,13 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
         updatedAt: new Date(),
       })
       .where(eq(restyleJobsTable.id, jobId));
+    const diagnostics = buildDurableRedesignDiagnostics(
+      roomAnalysis,
+      roomProgram,
+      products,
+      candidateSnapshot,
+      layoutPlan as RoomLayoutPlan | undefined,
+    );
     log.info({
       jobId,
       usedProducts: selectShoppableCatalogItems(products).map((item) => ({
@@ -195,6 +275,7 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
       fillerCategories: products.filter((item) => item.isPlaceholder).map((item) => item.requiredCategory),
       roomAnalysis,
       roomProgram,
+      ...diagnostics,
     }, "Starting durable room redesign");
 
     const { buffer: generatedBuffer, graded } = await callInteriorDesign(sourceUrl, prompt, log, {

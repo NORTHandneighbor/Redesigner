@@ -39,6 +39,27 @@ import type { RoomAnalysis } from "./roomAnalysis.js";
 import type { RoomProgram } from "./roomProgram.js";
 
 describe("immutable furnishing candidate snapshots", () => {
+  it("persists role scores and losing runners-up with the immutable cast", () => {
+    const { program } = makeStage4Context();
+    const snapshot = buildFurnishingCandidateSnapshot("living-room", [
+      { id: "pale", name: "Pale Oak Linen Sofa", category: "sofa", widthIn: 72, depthIn: 34, heightIn: 32 },
+      { id: "cool", name: "Cool Chrome Sofa", category: "sofa", widthIn: 72, depthIn: 34, heightIn: 32 },
+    ], undefined, program);
+    expect(snapshot.castingDiagnostics?.[0]).toMatchObject({
+      roleId: "seating",
+      selectedProductId: "pale",
+      totalScore: expect.any(Number),
+      coherenceScore: expect.any(Number),
+      runnersUp: [
+        expect.objectContaining({
+          productId: "cool",
+          totalScore: expect.any(Number),
+          coherenceScore: expect.any(Number),
+        }),
+      ],
+    });
+  });
+
   it("retains viable same-requirement alternatives in measured-room rank order", () => {
     const candidates: CatalogPromptItem[] = [
       { id: "large-sofa", name: "Large Sofa", category: "sofa", widthIn: 90, depthIn: 40, heightIn: 34 },
