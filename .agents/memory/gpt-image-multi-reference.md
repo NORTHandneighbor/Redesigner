@@ -1,10 +1,10 @@
 ---
 name: GPT Image 2 multi-reference room rendering
-description: Why Atelier renders the original room and a bounded hero-product reference set in one GPT Image 2 request
+description: Why Atelier renders independent cohesive candidates from the original room and a bounded hero-product reference set
 ---
 
-Room redesigns use one GPT Image 2 request with the original room as Image 1 and up to seven hero-product references after it. Every reference must be numbered and tied to its exact catalog identity and validated placement. Hero references must be shoppable products with usable primary images; cover distinct furnishing roles before adding a second product from the same role.
+Production room redesigns create two independent GPT Image 2 candidates. Each request uses the untouched original room as Image 1 and the identical set of up to seven hero-product references after it. Candidate B must never use Candidate A as its source. Every reference is numbered and tied to exact catalog identity and validated placement.
 
-**Why:** The product decision replaced the prior single-reference chain. A cohesive one-pass render avoids accumulated drift and lighting inconsistencies from repeated edits while keeping the original room authoritative.
+**Why:** The product decision replaced the prior sequential product-insertion chain. Independent cohesive candidates avoid accumulated drift and lighting inconsistencies while allowing semantic grading to select the stronger result before spending a corrective edit.
 
-**How to apply:** Keep the product-reference cap at seven and preserve accepted plan/catalog order while selecting one frozen hero image per role first, then filling spare slots with duplicates. Catalog matching chooses the strongest hero from available photography; do not blindly use every angle. A second distinct strong angle may use a spare slot only for unusually ambiguous furniture, after all product heroes. Architecture retries restart from the original room with the same reference set and placement contract. Quality-only retries may edit the completed render without references. Products beyond the cap remain description-led; placeholders stay explicitly non-shoppable.
+**How to apply:** Generate A and B from the original room and identical selected references, grade both, and choose passing status before total, architecture, and catalog fidelity; A wins exact ties. Only then correct the winner. Keep the reference cap at seven and select one frozen hero per role before spare secondary angles. Architecture and catalog retries restart from the original with the same references; quality-only retries edit the selected winner. Products beyond the cap remain description-led; placeholders stay non-shoppable.

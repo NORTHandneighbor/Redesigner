@@ -309,6 +309,7 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
 
     const { buffer: generatedBuffer, graded, structuralGrade } = await callInteriorDesign(sourceUrl, prompt, log, {
       products,
+      candidateCount: 2,
       styleId: job.styleId ?? undefined,
       roomType: job.roomType,
       roomProgram,

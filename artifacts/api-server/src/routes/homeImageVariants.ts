@@ -360,6 +360,7 @@ router.post(
       // ceilings, and windows keep the original photo's pixels.
       const { buffer: generatedBuffer, graded, structuralGrade } = await callInteriorDesign(sourceUrl, prompt, req.log, {
         products: matchedItems,
+        candidateCount: 2,
         styleId: resolvedStyleId,
         roomType,
         roomProgram,

@@ -233,8 +233,10 @@ through `editRoomWithReferences()` in `src/lib/openaiImage.ts`.
 The original source determines one supported output canvas. That pinned size is
 passed through generation and retries.
 
-One planned render sends `input_images` as the original room first followed by
-up to seven hero-product references. Its prompt:
+Production creates two independent planned renders. Candidate A and Candidate B
+each send `input_images` as the same untouched original room first, followed by
+the same set of up to seven hero-product references. Candidate B never uses
+Candidate A as its source. Each prompt:
 
 1. Clears movable contents while preserving architecture, openings, camera,
    circulation, and function-critical items.
@@ -246,6 +248,16 @@ up to seven hero-product references. Its prompt:
 5. Adds explicit non-shoppable fillers only for roles without a safe catalog
    product.
 6. Keeps the original source as the structural authority.
+
+Both candidates receive complete semantic/design grades before any corrective
+edit. Selection is deterministic: an automatically passing candidate outranks a
+failing one, followed by total score, architecture/camera score, and
+catalog-product-fidelity score. Candidate A wins an exact tie.
+
+Only the selected stronger candidate proceeds to correction. Architecture and
+catalog-product corrections restart from the untouched source with the same
+catalog references. A non-architectural quality correction may edit the selected
+candidate itself, but never the discarded candidate.
 
 `openai/gpt-image-2` is called through Replicate. Provider errors are
 classified into user-safe messages. The stored master remains lossless PNG;

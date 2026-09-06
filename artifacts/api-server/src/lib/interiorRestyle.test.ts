@@ -1678,6 +1678,73 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
     ]);
     expect(mockEditWithGptImage.mock.calls[1][2]).toMatch(/ARCHITECTURE CORRECTION RETRY/i);
   });
+
+  it("generates two independent production candidates from the original room and keeps the stronger grade", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "grader-token");
+    const product = {
+      ...makeCatalogItem("Oak Chair"),
+      id: "chair-1",
+      requiredCategory: "seating",
+      imageUrls: ["https://storage.example.com/chair.jpg"],
+    };
+    const gradeFor = (score: number, totalAdjustment = 0): StructuralGradeResult => {
+      const grade = makeGrade();
+      grade.scores.style_separation += totalAdjustment;
+      grade.total += totalAdjustment;
+      grade.catalog_product_fidelity_details = [{
+        product_id: "chair-1",
+        detected: true,
+        identity_confidence: 0.9,
+        shape_match: 0.9,
+        material_match: 0.88,
+        color_match: 0.9,
+        placement_match: 0.86,
+        score,
+        evidence: "The oak chair identity is visible.",
+      }];
+      return grade;
+    };
+    const graderResponse = (grade: StructuralGradeResult) => new Response(JSON.stringify({
+      id: "grader-test",
+      status: "succeeded",
+      output: [JSON.stringify(grade)],
+      urls: { get: "https://api.replicate.com/v1/predictions/grader-test" },
+    }), { status: 200 });
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(graderResponse(gradeFor(82, -1)))
+      .mockResolvedValueOnce(graderResponse(gradeFor(94))));
+
+    const candidateA = await sharp({
+      create: { width: 2048, height: 2048, channels: 3, background: "#d8c8b0" },
+    }).png().toBuffer();
+    const candidateB = await sharp({
+      create: { width: 2048, height: 2048, channels: 3, background: "#b8a890" },
+    }).png().toBuffer();
+    mockEditWithGptImage
+      .mockReset()
+      .mockResolvedValueOnce({ buffer: candidateA, contentType: "image/png" })
+      .mockResolvedValueOnce({ buffer: candidateB, contentType: "image/png" });
+
+    const result = await callInteriorDesign(
+      TEST_IMAGE_DATA_URL,
+      buildRestylePrompt("warm-minimal", "living-room", undefined, [product]),
+      log,
+      {
+        products: [product],
+        styleId: "warm-minimal",
+        roomType: "living-room",
+        candidateCount: 2,
+      },
+    );
+
+    expect(mockEditWithGptImage).toHaveBeenCalledTimes(2);
+    expect(mockEditWithGptImage.mock.calls[0][0]).toBe(TEST_IMAGE_DATA_URL);
+    expect(mockEditWithGptImage.mock.calls[1][0]).toBe(TEST_IMAGE_DATA_URL);
+    expect(mockEditWithGptImage.mock.calls[0][1]).toEqual(["https://storage.example.com/chair.jpg"]);
+    expect(mockEditWithGptImage.mock.calls[1][1]).toEqual(["https://storage.example.com/chair.jpg"]);
+    expect(result.buffer).toBe(candidateB);
+    expect(result.structuralGrade?.catalog_product_fidelity_details[0].score).toBe(94);
+  });
 });
 
 // ---------------------------------------------------------------------------

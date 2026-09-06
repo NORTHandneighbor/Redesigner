@@ -1884,18 +1884,6 @@ export async function callInteriorDesign(
          // Candidate B deliberately starts from sourceUrl again, never from A.
          candidateImages.push(await runMultiReferenceRender(initialDesignBrief));
        }
-       const candidateGrades = await Promise.all(candidateImages.map((candidate) =>
-         gradeStructuralFidelity(sourceUrl, imageAsDataUrl(candidate), log, selectedReferences
-           .filter(({ kind }) => kind === "hero")
-           .map(({ item, photo }) => ({
-             productId: item.id!,
-             productName: item.name,
-             requiredRole: item.requiredCategory ?? item.category,
-             url: photo,
-             prominent: isProminentFurnishingRole(item.requiredCategory ?? item.category),
-           }))
-           .filter((reference) => Boolean(reference.productId))),
-       ));
        const productGradeReferences = selectedReferences
          .filter(({ kind }) => kind === "hero")
          .map(({ item, photo }) => ({
@@ -1906,10 +1894,28 @@ export async function callInteriorDesign(
            prominent: isProminentFurnishingRole(item.requiredCategory ?? item.category),
          }))
          .filter((reference) => Boolean(reference.productId));
+       const candidateGrades: Array<StructuralGradeResult | null> = [];
+       for (const candidate of candidateImages) {
+         candidateGrades.push(await gradeStructuralFidelity(
+           sourceUrl,
+           imageAsDataUrl(candidate),
+           log,
+           productGradeReferences,
+         ));
+       }
        const selectedCandidate = chooseStrongerCandidate(
          candidateImages.map((image, index) => ({ image, grade: candidateGrades[index] })),
          productGradeReferences,
        );
+       const selectedCandidateIndex = candidateImages.indexOf(selectedCandidate.image);
+       log.info({
+         candidate_count: candidateImages.length,
+         selected_candidate: selectedCandidateIndex === 1 ? "B" : "A",
+         candidate_totals: candidateGrades.map((grade) => grade?.total ?? null),
+         candidate_catalog_fidelity: candidateGrades.map(
+           (grade) => grade?.scores.catalog_product_fidelity ?? null,
+         ),
+       }, "Selected strongest independently generated room candidate");
       await options.onProgress?.("Checking room fidelity");
       const { image, graded, structuralGrade } = await runGeneratedImageWithGradeCheck(
          selectedCandidate.image,
@@ -1920,7 +1926,7 @@ export async function callInteriorDesign(
           architecture: (narrowedPrompt) =>
             runMultiReferenceRender(initialDesignBrief, correctionSummary(narrowedPrompt)),
           quality: (narrowedPrompt) => editWithRetry(
-            firstEditedImage,
+            selectedCandidate.image,
             [],
             `Correct only the evaluated finish or image-quality weakness. ${correctionSummary(narrowedPrompt)} ` +
               initialDesignBrief + " " + layoutSummary + " " + passGuardrails,
@@ -1944,13 +1950,19 @@ export async function callInteriorDesign(
       // Candidate B deliberately starts from the untouched sourceUrl again.
       candidateImages.push(await editWithRetry(sourceUrl, [], lockedPrompt));
     }
-    const candidateGrades = await Promise.all(candidateImages.map((candidate) =>
-      gradeStructuralFidelity(sourceUrl, imageAsDataUrl(candidate), log),
-    ));
+    const candidateGrades: Array<StructuralGradeResult | null> = [];
+    for (const candidate of candidateImages) {
+      candidateGrades.push(await gradeStructuralFidelity(sourceUrl, imageAsDataUrl(candidate), log));
+    }
     const selectedCandidate = chooseStrongerCandidate(
       candidateImages.map((image, index) => ({ image, grade: candidateGrades[index] })),
       [],
     );
+    log.info({
+      candidate_count: candidateImages.length,
+      selected_candidate: candidateImages.indexOf(selectedCandidate.image) === 1 ? "B" : "A",
+      candidate_totals: candidateGrades.map((grade) => grade?.total ?? null),
+    }, "Selected strongest independently generated room candidate");
     const { image, graded, structuralGrade } = await runGeneratedImageWithGradeCheck(
       selectedCandidate.image,
       sourceUrl,
@@ -1958,7 +1970,7 @@ export async function callInteriorDesign(
       log,
       {
         architecture: (narrowedPrompt) => editWithRetry(sourceUrl, [], narrowedPrompt),
-        quality: (narrowedPrompt) => editWithRetry(firstEditedImage, [], narrowedPrompt),
+        quality: (narrowedPrompt) => editWithRetry(selectedCandidate.image, [], narrowedPrompt),
         catalog: (narrowedPrompt) => editWithRetry(sourceUrl, [], narrowedPrompt),
       },
       [],
