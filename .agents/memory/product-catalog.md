@@ -39,3 +39,10 @@ Persist each role's cast score and losing runners-up inside the immutable candid
 **Why:** Recomputing explanations later can produce a different answer after catalog edits, enrichment changes, or layout recovery replaces the original winner.
 
 **How to apply:** Diagnostics must identify the role, final product, total and set-coherence scores, top losing candidates, room/program anchors, and whether layout ran in measured or vision-estimate mode.
+
+## Generated-role matching
+Rule: generated multi-word role phrases may fall back to canonical catalog roles only through compatible product categories; never infer role compatibility from loose substrings alone.
+
+**Why:** Real acceptance exposed both sides of the failure: exact-phrase matching rejected every valid office product, while loose substring matching let “light-filtering” curtains satisfy lighting and lampshades satisfy seating.
+
+**How to apply:** Keep exact phrase matches, then use category-gated aliases for seating, storage, tables, rugs, lighting, art, and window treatments. Preserve subtype exclusions such as chandeliers for task lamps and table lamps for floor lamps.

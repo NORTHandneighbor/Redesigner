@@ -103,12 +103,71 @@ function candidateText(item: CatalogPromptItem): string {
   return `${item.category} ${item.name} ${item.notes ?? ""}`.toLowerCase();
 }
 
+function matchesCanonicalRole(text: string, requirement: FurnishingRequirement): boolean {
+  const category = text.split(/\s+/, 1)[0] ?? "";
+  const requirementText = [
+    requirement.id,
+    requirement.label,
+    ...requirement.matchTerms,
+  ].join(" ").toLowerCase();
+  const hasAny = (value: string, terms: string[]) =>
+    terms.some((term) => value.includes(term));
+
+  if (
+    hasAny(requirementText, ["chair", "seat", "seating", "stool", "bench"]) &&
+    category === "chair"
+  ) return true;
+
+  if (
+    hasAny(requirementText, ["storage", "cabinet", "credenza", "bookcase", "shelf", "file"]) &&
+    category === "storage"
+  ) return true;
+
+  if (hasAny(requirementText, ["rug", "carpet"]) && category === "rug") {
+    return true;
+  }
+
+  if (
+    hasAny(requirementText, ["desk", "table", "console"]) &&
+    category === "table"
+  ) return true;
+
+  const requiresLighting = hasAny(requirementText, [
+    "light", "lamp", "chandelier", "pendant", "sconce",
+  ]);
+  const isLighting = category === "lamp" || category === "chandelier";
+  if (requiresLighting && isLighting) {
+    if (requirementText.includes("floor")) return text.includes("floor");
+    if (hasAny(requirementText, ["task", "desk", "table"])) {
+      return !hasAny(text, ["chandelier", "pendant", "sconce", "floor"]);
+    }
+    return true;
+  }
+
+  if (
+    hasAny(requirementText, ["art", "print", "photograph", "drawing"]) &&
+    category === "decor" &&
+    hasAny(text, ["art", "print", "photograph", "drawing", "easel"])
+  ) return true;
+
+  if (
+    hasAny(requirementText, ["curtain", "drape", "window treatment"]) &&
+    category === "decor" &&
+    hasAny(text, ["curtain", "drape", "window treatment", "shade", "blind"])
+  ) return true;
+
+  return false;
+}
+
 export function requirementMatches(
   item: CatalogPromptItem,
   requirement: FurnishingRequirement,
 ): boolean {
   const text = candidateText(item);
-  if (!requirement.matchTerms.some((term) => text.includes(term.toLowerCase()))) return false;
+  const matchesRole =
+    requirement.matchTerms.some((term) => text.includes(term.toLowerCase())) ||
+    matchesCanonicalRole(text, requirement);
+  if (!matchesRole) return false;
   return !requirement.qualifierTerms ||
     requirement.qualifierTerms.some((term) => text.includes(term.toLowerCase()));
 }

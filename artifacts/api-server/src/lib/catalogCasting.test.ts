@@ -70,6 +70,62 @@ describe("catalog casting", () => {
     )).toBe(Number.NEGATIVE_INFINITY);
   });
 
+  it("maps specific generated office phrases to canonical catalog roles", () => {
+    const chairRole: FurnishingRequirement = {
+      id: "desk-chair",
+      label: "Primary work chair",
+      priority: 1,
+      matchTerms: ["upholstered task chair", "executive office chair"],
+    };
+    const storageRole: FurnishingRequirement = {
+      id: "desk-storage",
+      label: "Compact storage or file support",
+      priority: 1,
+      matchTerms: ["lateral file cabinet", "narrow credenza"],
+    };
+    const taskLightRole: FurnishingRequirement = {
+      id: "task-light",
+      label: "Desk or ambient task lamp",
+      priority: 1,
+      matchTerms: ["adjustable desk lamp", "small table lamp"],
+    };
+    const floorLightRole: FurnishingRequirement = {
+      id: "floor-light",
+      label: "Small floor lamp",
+      priority: 2,
+      matchTerms: ["slim floor lamp"],
+    };
+
+    expect(requirementMatches(
+      item("chair", "Arlo Recliner", { category: "chair" }),
+      chairRole,
+    )).toBe(true);
+    expect(requirementMatches(
+      item("storage", "Cameron Cubby & Cabinet", { category: "storage" }),
+      storageRole,
+    )).toBe(true);
+    expect(requirementMatches(
+      item("lamp", "Ceramic Lamp Base", { category: "lamp" }),
+      taskLightRole,
+    )).toBe(true);
+    expect(requirementMatches(
+      item("chandelier", "Black Farmhouse Chandelier", { category: "lamp" }),
+      taskLightRole,
+    )).toBe(false);
+    expect(requirementMatches(
+      item("table-lamp", "Ceramic Lamp Base", { category: "lamp" }),
+      floorLightRole,
+    )).toBe(false);
+    expect(requirementMatches(
+      item("curtain", "Light-filtering voile curtain", { category: "decor" }),
+      taskLightRole,
+    )).toBe(false);
+    expect(requirementMatches(
+      item("shade", "Burlap tapered lamp shade", { category: "lamp" }),
+      chairRole,
+    )).toBe(false);
+  });
+
   it("ranks a coherent item ahead of a recently added but clashing item", () => {
     const hero = item("hero", "Tailored walnut sofa", {
       category: "sofa",
