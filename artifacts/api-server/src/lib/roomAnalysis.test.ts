@@ -65,6 +65,7 @@ describe("roomAnalysis", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
     clearRoomAnalysisCache();
@@ -81,8 +82,11 @@ describe("roomAnalysis", () => {
     })).toThrow(/piece count/i);
   });
 
-  it("strips a JSON fence but rejects the canned Meta identity response", () => {
+  it("parses valid JSON, including a fenced provider response", () => {
     expect(parseRoomAnalysisResponse(`\`\`\`json\n${JSON.stringify(analysis)}\n\`\`\``)).toEqual(analysis);
+  });
+
+  it("rejects the canned Meta AI response", () => {
     expect(() => parseRoomAnalysisResponse("My name is Meta AI. How can I help?"))
       .toThrow(/canned identity/i);
   });
@@ -170,6 +174,29 @@ describe("roomAnalysis", () => {
       expect.objectContaining({ sourceStorageKey: "/objects/uploads/source-3" }),
       "Room analysis unavailable; continuing with the existing redesign fallback",
     );
+  });
+
+  it("returns null rather than throwing when both configured providers fail", async () => {
+    vi.useFakeTimers();
+    vi.stubEnv("REPLICATE_API_TOKEN", "replicate-test-token");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "managed-test-token");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "https://ai.example.test/v1");
+    const fetchMock = vi.fn().mockResolvedValue(new Response("unavailable", { status: 503 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const pending = analyzeSourceRoom(
+      "https://storage.example.test/source.jpg",
+      "/objects/uploads/source-both-fail",
+      "living-room",
+      log(),
+    );
+    await vi.advanceTimersByTimeAsync(12_000);
+
+    await expect(pending).resolves.toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls[0][0]).toContain("replicate.com");
+    expect(fetchMock.mock.calls[1][0]).toContain("replicate.com");
+    expect(fetchMock.mock.calls[2][0]).toContain("ai.example.test");
   });
 
   it("describes fixed finishes, constraints, and restrained capacity for prompt assembly", () => {

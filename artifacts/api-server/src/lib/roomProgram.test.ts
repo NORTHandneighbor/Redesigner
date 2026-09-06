@@ -101,6 +101,29 @@ describe("room program", () => {
     }));
   });
 
+  it("derives distinct non-empty palette anchors for warm and cool fixed floors", () => {
+    const warm = validateRoomProgram(rawProgram(), analysis, "modern", "warm-collected");
+    const coolAnalysis: RoomAnalysis = {
+      ...analysis,
+      fixedElements: {
+        ...analysis.fixedElements,
+        flooring: {
+          material: "slate tile",
+          tone: "cool",
+          value: "dark",
+          description: "blue-gray honed slate",
+        },
+      },
+    };
+    const cool = validateRoomProgram(rawProgram(), coolAnalysis, "modern", "warm-collected");
+
+    expect(warm.paletteAnchors).not.toEqual(cool.paletteAnchors);
+    for (const program of [warm, cool]) {
+      expect(program.paletteAnchors.accentColor.trim()).not.toBe("");
+      expect(program.paletteAnchors.groundingValue.trim()).not.toBe("");
+    }
+  });
+
   it("accepts fenced JSON but rejects provider identity boilerplate", () => {
     expect(parseRoomProgramResponse(
       `\`\`\`json\n${JSON.stringify(rawProgram())}\n\`\`\``,

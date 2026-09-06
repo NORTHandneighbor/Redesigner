@@ -3,6 +3,7 @@ import type {
   CatalogPromptItem,
   FurnishingRequirement,
 } from "./interiorRestyle.js";
+import { planRoomFurnishings } from "./interiorRestyle.js";
 import {
   inferProductVisualAttributes,
   rankCatalogCandidatesForRole,
@@ -69,7 +70,7 @@ describe("catalog casting", () => {
     )).toBe(Number.NEGATIVE_INFINITY);
   });
 
-  it("lets the hero selection establish coherence for later pieces", () => {
+  it("ranks a coherent item ahead of a recently added but clashing item", () => {
     const hero = item("hero", "Tailored walnut sofa", {
       category: "sofa",
       visualAttributes: {
@@ -86,6 +87,7 @@ describe("catalog casting", () => {
       },
     });
     const coolFirst = item("a-cool", "Chrome glass table", {
+      notes: "Recently added to the catalog",
       visualAttributes: {
         version: 1,
         dominantColor: "clear",
@@ -119,6 +121,30 @@ describe("catalog casting", () => {
       [hero],
       program,
     )[0].id).toBe("z-warm");
+  });
+
+  it("stops casting at maxPieces and makes every unfilled role an id-less non-shoppable filler", () => {
+    const constrainedProgram: RoomProgram = {
+      ...program,
+      maxPieces: 3,
+      roles: [
+        { id: "seating", label: "seating", priority: 1, rationale: "anchor", matchTerms: ["sofa"], materialBrief: "linen", placementIntent: "wall" },
+        { id: "table", label: "table", priority: 1, rationale: "surface", matchTerms: ["table"], materialBrief: "walnut", placementIntent: "center" },
+        { id: "lighting", label: "lighting", priority: 2, rationale: "light", matchTerms: ["lamp"], materialBrief: "bronze", placementIntent: "corner" },
+        { id: "rug", label: "rug", priority: 2, rationale: "ground", matchTerms: ["rug"], materialBrief: "wool", placementIntent: "center" },
+      ],
+    };
+    const cast = planRoomFurnishings("living-room", [
+      item("sofa", "Walnut Sofa", { category: "sofa" }),
+      item("table", "Walnut Table"),
+    ], { widthFt: 12, lengthFt: 14 }, constrainedProgram);
+
+    expect(cast.items).toHaveLength(3);
+    expect(cast.items.map((entry) => entry.requiredCategory)).toEqual(["seating", "table", "lighting"]);
+    const fillers = cast.items.filter((entry) => entry.isPlaceholder);
+    expect(fillers).toHaveLength(1);
+    expect(fillers[0]).toMatchObject({ requiredCategory: "lighting", shoppable: false });
+    expect(fillers.every((entry) => entry.id === undefined)).toBe(true);
   });
 
   it("penalizes products that exceed a role's target footprint", () => {

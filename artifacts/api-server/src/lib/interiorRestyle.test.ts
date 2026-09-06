@@ -1117,7 +1117,7 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
       "https://storage.example.com/source.jpg",
       "Refresh this living room.",
       log,
-      { products, roomType: "living-room" },
+      { products, roomType: "living-room", roomAnalysis: null, roomProgram: null },
     );
 
     expect(mockEditWithGptImage).toHaveBeenCalledTimes(3);
@@ -1261,6 +1261,14 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
       ...makeCatalogItem("Oak Chair"),
       imageUrls: ["https://storage.example.com/chair.jpg"],
     };
+    const clearedImage = Buffer.from("cleared-room");
+    const chainedImage = Buffer.from("room-with-chair");
+    const retryImage = Buffer.from("quality-retry");
+    mockEditWithGptImage
+      .mockReset()
+      .mockResolvedValueOnce({ buffer: clearedImage, contentType: "image/png" })
+      .mockResolvedValueOnce({ buffer: chainedImage, contentType: "image/png" })
+      .mockResolvedValueOnce({ buffer: retryImage, contentType: "image/png" });
     await callInteriorDesign(
       "https://storage.example.com/source.jpg",
       buildRestylePrompt("warm-minimal", "living-room", undefined, [product]),
@@ -1269,8 +1277,10 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
     );
 
     expect(mockEditWithGptImage).toHaveBeenCalledTimes(3);
-    expect(mockEditWithGptImage.mock.calls[2][0]).toHaveLength(1);
-    expect(mockEditWithGptImage.mock.calls[2][0][0]).not.toBe("https://storage.example.com/source.jpg");
+    expect(mockEditWithGptImage.mock.calls[2][0]).toEqual([{
+      buffer: chainedImage,
+      contentType: "image/png",
+    }]);
     expect(mockEditWithGptImage.mock.calls[2][1]).toMatch(/QUALITY CORRECTION RETRY/i);
   });
 
