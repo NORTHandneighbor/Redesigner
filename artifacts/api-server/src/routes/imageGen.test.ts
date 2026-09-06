@@ -327,6 +327,13 @@ describe("POST /image-gen/restyle", () => {
   it("returns a durable job capability promptly when catalog has items", async () => {
     const res = await request(app).post("/image-gen/restyle").send(BASE_BODY);
     expect(res.status).toBe(202);
+    expect(mockMatchCatalogItems).toHaveBeenCalledWith(
+      "living-room",
+      "earthy-modern",
+      24,
+      expect.anything(),
+    );
+    expect(mockMatchCatalogItems.mock.calls[0]).toHaveLength(4);
     expect(res.body).toMatchObject({ jobId: JOB_ID, status: "queued" });
     expect(typeof res.body.jobToken).toBe("string");
     expect(mockStartRestyleJob).toHaveBeenCalledWith(JOB_ID, expect.anything());

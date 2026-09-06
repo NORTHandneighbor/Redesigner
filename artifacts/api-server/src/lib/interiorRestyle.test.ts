@@ -489,6 +489,28 @@ describe("planRoomFurnishings", () => {
     }
   });
 
+  it("never assigns one catalog product to incompatible furnishing roles", () => {
+    const plan = planRoomFurnishings("living-room", [
+      {
+        id: "multi-role-table",
+        name: "Narrow Oak Console Coffee Table",
+        category: "console table",
+        widthIn: 42,
+        depthIn: 16,
+        heightIn: 30,
+      },
+    ], { widthFt: 12, lengthFt: 14 });
+
+    const realAssignments = plan.items.filter((item) => item.id === "multi-role-table");
+    expect(realAssignments).toHaveLength(1);
+    expect(new Set(plan.items.filter((item) => item.shoppable).map((item) => item.id)).size)
+      .toBe(plan.items.filter((item) => item.shoppable).length);
+    expect(plan.items.filter((item) => item.id !== "multi-role-table"))
+      .toEqual(expect.arrayContaining([
+        expect.objectContaining({ isPlaceholder: true, shoppable: false }),
+      ]));
+  });
+
   it("accepts a kids activity table but rejects unrelated table types for the playroom slot", () => {
     const unrelated = planRoomFurnishings("play-room", [
       { id: "coffee", name: "Oak Coffee Table", category: "table" },
@@ -1427,8 +1449,16 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
       "https://storage.example.com/chair.jpg",
       "https://storage.example.com/table.jpg",
     ]);
-    expect(mockEditWithGptImage.mock.calls[0][2]).toMatch(/Image 2.*Oak Chair/i);
-    expect(mockEditWithGptImage.mock.calls[0][2]).toMatch(/Image 3.*Walnut Table/i);
+    const prompt = String(mockEditWithGptImage.mock.calls[0][2]);
+    const roomInstruction = prompt.indexOf("IMAGE 1");
+    const chairInstruction = prompt.indexOf('Image 2 only as the product reference for catalog sofa "Oak Chair"');
+    const tableInstruction = prompt.indexOf('Image 3 only as the product reference for catalog sofa "Walnut Table"');
+    expect(roomInstruction).toBeGreaterThanOrEqual(0);
+    expect(chairInstruction).toBeGreaterThanOrEqual(0);
+    expect(tableInstruction).toBeGreaterThan(chairInstruction);
+    expect(prompt).not.toMatch(/Image 4 only as the product reference/);
+    expect(prompt).toContain('Image 2 only as the product reference for catalog sofa "Oak Chair"');
+    expect(prompt).toContain('Image 3 only as the product reference for catalog sofa "Walnut Table"');
     expect(mockEditWithGptImage.mock.calls[0][2]).toContain("DESIGN BRIEF");
     expect(mockEditWithGptImage.mock.calls[0][3]).toBe("2048x2048");
   });

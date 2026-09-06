@@ -97,7 +97,7 @@ export async function recordGeneratedImageProducts(
   productFidelityFindings: Readonly<Record<string, CatalogProductFidelityFinding>> = {},
   imageRoleManifest?: ImageRoleManifestEntry[],
 ): Promise<void> {
-  const ids = shopTheLookItems
+  const ids = selectShoppableCatalogItems(shopTheLookItems)
     .map((i) => i.id)
     .filter((id): id is string => typeof id === "string");
   const renderMetadata = buildGeneratedImageRenderMetadata(

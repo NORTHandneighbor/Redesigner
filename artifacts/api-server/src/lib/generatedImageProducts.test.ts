@@ -172,4 +172,28 @@ describe("generated image product render metadata", () => {
     }));
     expect(mockOnConflictDoNothing).toHaveBeenCalledOnce();
   });
+
+  it("never persists placeholders in Shop the Look even if a caller supplies them", async () => {
+    const verified: CatalogPromptItem[] = [
+      { id: "chair-1", name: "Chair", category: "chair", requiredCategory: "seating", shoppable: true },
+      {
+        id: "placeholder-storage",
+        name: "AI placeholder — storage",
+        category: "storage",
+        requiredCategory: "toy-storage",
+        isPlaceholder: true,
+        shoppable: false,
+      },
+    ];
+
+    await recordGeneratedImageProducts("/objects/generated/placeholder-safe.png", verified, verified);
+
+    expect(mockValues).toHaveBeenCalledWith(expect.objectContaining({
+      catalogItemIds: JSON.stringify(["chair-1"]),
+      renderMetadata: [
+        expect.objectContaining({ productId: "chair-1" }),
+      ],
+    }));
+    expect(JSON.stringify(mockValues.mock.calls[0][0])).not.toContain("placeholder-storage");
+  });
 });

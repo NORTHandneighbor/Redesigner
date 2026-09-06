@@ -160,9 +160,20 @@ describe("validateRoomLayoutPlan", () => {
 
     expect(plan.placements.map((item) => item.productId)).toEqual(["cubby", "carolina"]);
     expect(plan.placements.find((item) => item.productId === "cubby")?.wallId).toBe("north-wall");
+    expect(plan.placements.find((item) => item.productId === "cubby")).toMatchObject({
+      productName: "Low Toy Cubby",
+      requiredCategory: "toy-storage",
+      widthIn: 42,
+      depthIn: 16,
+      heightIn: 30,
+    });
     expect(plan.placements.find((item) => item.productId === "carolina")?.frontClearanceIn).toBe(36);
     expect(plan.placements.find((item) => item.productId === "carolina")).toMatchObject({
+      productName: "Carolina Craft Table",
       requiredCategory: "activity-table",
+      widthIn: 48,
+      depthIn: 27,
+      heightIn: 24,
       referenceImageIndex: null,
       preserveExactProductIdentity: true,
     });
