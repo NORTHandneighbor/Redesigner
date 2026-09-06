@@ -168,6 +168,13 @@ Layout behavior is provenance-aware:
   planning-failure outcome and passes no invalid plan to the renderer.
 - Measured-mode fit failures remain fail-closed.
 
+When a valid plan exists, its `placements` array is the authoritative render
+contract. It determines the exact product set and insertion order; omitted or
+unplaced products do not enter the image chain. Every insertion prompt consumes
+the planned role, zone, normalized footprint, surface or wall, orientation,
+true dimensions, and required clearances. The image model may reconcile
+perspective and lighting, but it may not independently redesign the layout.
+
 The attempt log contains structured catalog and planning recovery information.
 
 ## 7. Sequential image generation
@@ -184,7 +191,9 @@ The chain:
 1. Clears movable contents while preserving architecture, openings, camera,
    circulation, and function-critical items.
 2. Restyles editable finishes and room direction.
-3. Adds catalog products one at a time using one product reference per pass.
+3. Adds only validated, placed catalog products one at a time using one product
+   reference per pass when available and the exact placement contract on every
+   pass.
 4. Adds explicit non-shoppable fillers only for roles without a safe catalog
    product.
 5. Keeps the original source as the structural authority in every prompt.

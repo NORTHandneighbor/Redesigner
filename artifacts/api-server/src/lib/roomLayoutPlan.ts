@@ -25,6 +25,7 @@ export interface LayoutProduct {
   depthIn?: number | null;
   heightIn?: number | null;
   requiredCategory?: string;
+  imageUrls?: string[];
   isPlaceholder?: boolean;
   notes?: string | null;
 }
@@ -73,6 +74,12 @@ export interface RoomLayoutFeature extends NormalizedRect {
 export interface ProductPlacement extends NormalizedRect {
   productId: string;
   productName: string;
+  /** Immutable furnishing role this exact product satisfies. */
+  requiredCategory: string;
+  /** Zero-based catalog image index used as the identity reference, or null when unavailable. */
+  referenceImageIndex: number | null;
+  /** Real catalog placements must preserve the referenced SKU's visual identity. */
+  preserveExactProductIdentity: true;
   intendedZone: string;
   zoneId: string;
   surface: PlacementSurface;
@@ -1000,6 +1007,9 @@ export function validateRoomLayoutPlan(
       ...box,
       productId,
       productName: product.name,
+      requiredCategory: product.requiredCategory ?? product.category,
+      referenceImageIndex: product.imageUrls?.length ? 0 : null,
+      preserveExactProductIdentity: true,
       zoneId,
       intendedZone:
         typeof item.intendedZone === "string" && item.intendedZone.trim()
@@ -1927,12 +1937,17 @@ export function placementInstruction(
       ? "Server clearance checks passed: boundary, overlap, obstruction, front, side, and main walkway."
       : "This is a conservative image-estimated placement, not a verified measured fit; preserve generous clearance and do not claim fit verification.";
   return (
-    `MANDATORY PLACEMENT: put this product in zone ${placement.zoneId} ("${placement.intendedZone}") on the ${placement.surface}${wall}, ` +
+    `AUTHORITATIVE PRODUCT PLACEMENT — required role "${placement.requiredCategory}": put this exact product in zone ` +
+    `${placement.zoneId} ("${placement.intendedZone}") on the ${placement.surface}${wall}, ` +
     `at normalized top-down position x=${placement.x.toFixed(3)}, y=${placement.y.toFixed(3)}, occupying ` +
     `width=${placement.width.toFixed(3)} and depth=${placement.depth.toFixed(3)}, oriented ${placement.orientation}. ` +
     `Use its true ${placement.widthIn}"W × ${placement.depthIn}"D × ${placement.heightIn}"H dimensions. Preserve at least ` +
     `${placement.frontClearanceIn}" front clearance, ${placement.sideClearanceIn}" side clearance, and a ` +
-    `${placement.mainWalkwayIn}" main walkway. ${clearanceStatus} Reason: ${placement.reason} Do not relocate it to another zone. `
+    `${placement.mainWalkwayIn}" main walkway. ${clearanceStatus} Reason: ${placement.reason} ` +
+    `This placement is authoritative: do not relocate, rotate, resize, substitute, omit, duplicate, or independently redesign it. ` +
+    (placement.referenceImageIndex !== null
+      ? `Preserve exact product identity from catalog reference image index ${placement.referenceImageIndex}. `
+      : "")
   );
 }
 
@@ -1942,7 +1957,7 @@ export function describeRoomLayout(plan: RoomLayoutPlan): string {
     .map((item) => item.productName)
     .join(", ");
   return (
-    `MANDATORY ROOM LAYOUT PLAN: ${plan.roomSummary.boundaryDescription} ` +
+    `AUTHORITATIVE ROOM PLACEMENT CONTRACT: ${plan.roomSummary.boundaryDescription} ` +
     `Approximate plane: ${plan.roomSummary.approximateWidthFt ?? "unknown"}ft wide × ` +
     `${plan.roomSummary.approximateDepthFt ?? "unknown"}ft deep (${plan.roomSummary.dimensionSource}). ` +
     `Walls: ${plan.roomSummary.walls.map((wall) => `${wall.id} (${wall.label})`).join(", ")}. ` +
@@ -1954,6 +1969,7 @@ export function describeRoomLayout(plan: RoomLayoutPlan): string {
     `but not zone, mounting surface, orientation, or functional relationship. ` +
     `Render only these ${plan.roomSummary.dimensionSource === "provided" ? "validated" : "conservative image-estimated"} products: ${placed}. ` +
     (omitted ? `Do not render these omitted products: ${omitted}. ` : "") +
-    `Never add duplicates or random furniture.`
+    `Never add duplicates or random furniture. The image model has no authority to redesign this layout. ` +
+    plan.placements.map((placement) => placementInstruction(plan, placement.productId)).join(" ")
   );
 }

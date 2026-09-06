@@ -335,6 +335,7 @@ router.post(
         parsedMood.moodId,
         roomAnalysis,
         roomProgram,
+        layoutPlan,
       );
 
       req.log.info(

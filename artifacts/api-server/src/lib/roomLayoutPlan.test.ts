@@ -161,6 +161,11 @@ describe("validateRoomLayoutPlan", () => {
     expect(plan.placements.map((item) => item.productId)).toEqual(["cubby", "carolina"]);
     expect(plan.placements.find((item) => item.productId === "cubby")?.wallId).toBe("north-wall");
     expect(plan.placements.find((item) => item.productId === "carolina")?.frontClearanceIn).toBe(36);
+    expect(plan.placements.find((item) => item.productId === "carolina")).toMatchObject({
+      requiredCategory: "activity-table",
+      referenceImageIndex: null,
+      preserveExactProductIdentity: true,
+    });
     expect(plan.placements.find((item) => item.productId === "carolina")?.clearanceChecks).toMatchObject({
       boundarySafe: true,
       overlapFree: true,
@@ -171,6 +176,7 @@ describe("validateRoomLayoutPlan", () => {
     expect(plan.roomSummary.noPlacementZones).toHaveLength(1);
     expect(describeRoomLayout(plan)).toMatch(/Preserve all 1 identified circulation paths/);
     expect(placementInstruction(plan, "carolina")).toMatch(/east craft and activity zone/);
+    expect(placementInstruction(plan, "carolina")).toMatch(/authoritative.*do not relocate.*substitute/i);
   });
 
   it("rejects overlap and reduces the product count instead of squeezing products together", () => {

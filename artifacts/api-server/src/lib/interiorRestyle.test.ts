@@ -40,6 +40,7 @@ import {
 } from "./interiorRestyle.js";
 import type { RoomAnalysis } from "./roomAnalysis.js";
 import type { RoomProgram } from "./roomProgram.js";
+import type { RoomLayoutPlan } from "./roomLayoutPlan.js";
 
 describe("immutable furnishing candidate snapshots", () => {
   it("persists role scores and losing runners-up with the immutable cast", () => {
@@ -133,6 +134,65 @@ function makeCatalogItem(name: string): CatalogPromptItem {
     depthIn: 34,
     heightIn: 32,
     notes: null,
+  };
+}
+
+function authoritativeLayout(productId: string, productName: string): RoomLayoutPlan {
+  return {
+    version: 2,
+    label: "ESTIMATED LAYOUT",
+    verifiedFit: false,
+    roomSummary: {
+      floorAreaSqFt: 120,
+      boundaryDescription: "Rectangular room",
+      approximateWidthFt: 10,
+      approximateDepthFt: 12,
+      dimensionSource: "vision-estimate",
+      dimensionsConfidence: 0.7,
+      walls: [{ id: "back-wall", label: "back wall", plane: "back", x: 0, y: 0.95, width: 1, depth: 0.05 }],
+      doors: [],
+      windows: [],
+      closetsBuiltIns: [],
+      usableWallSegments: [],
+      circulationZones: [{ id: "walkway", label: "main walkway", reason: "Entry path", x: 0.4, y: 0, width: 0.2, depth: 1 }],
+      noPlacementZones: [],
+      focalWall: { wallId: "back-wall", reason: "Primary sightline" },
+      recommendedFurnitureZones: [{ id: "seating-zone", label: "primary seating zone", reason: "Main function", x: 0.1, y: 0.2, width: 0.4, depth: 0.4 }],
+      features: [],
+    },
+    placements: [{
+      productId,
+      productName,
+      requiredCategory: "seating",
+      referenceImageIndex: null,
+      preserveExactProductIdentity: true,
+      intendedZone: "primary seating zone",
+      zoneId: "seating-zone",
+      surface: "floor",
+      wallId: null,
+      orientation: "front-facing",
+      x: 0.2,
+      y: 0.3,
+      width: 0.2,
+      depth: 0.2,
+      widthIn: 80,
+      depthIn: 34,
+      heightIn: 32,
+      frontClearanceIn: 24,
+      sideClearanceIn: 12,
+      mainWalkwayIn: 36,
+      reason: "Supports the room's seating function.",
+      clearanceChecks: {
+        front: { requiredIn: 12, plannedIn: 24, passes: true },
+        side: { requiredIn: 0, plannedIn: 12, passes: true },
+        mainWalkway: { requiredIn: 30, plannedIn: 36, passes: true },
+        boundarySafe: true,
+        overlapFree: true,
+        obstructionFree: true,
+      },
+    }],
+    omittedProducts: [],
+    validationNotes: [],
   };
 }
 
@@ -1175,6 +1235,51 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
       expect(call[1]).toContain("DESIGN BRIEF");
       expect(call[2]).toBe("2048x2048");
     }
+  });
+
+  it("renders only validated placements and gives no-photo products the authoritative contract", async () => {
+    const placed = {
+      ...makeCatalogItem("Placed Oak Chair"),
+      id: "placed-chair",
+      requiredCategory: "seating",
+    };
+    const omitted = {
+      ...makeCatalogItem("Omitted Walnut Table"),
+      id: "omitted-table",
+      category: "table",
+      imageUrls: ["https://storage.example.com/omitted.jpg"],
+    };
+    const layoutPlan = authoritativeLayout(placed.id, placed.name);
+
+    await callInteriorDesign(
+      "https://storage.example.com/source.jpg",
+      buildRestylePrompt(
+        "earthy-modern",
+        "living-room",
+        undefined,
+        [placed, omitted],
+        "warm-collected",
+        null,
+        null,
+        layoutPlan,
+      ),
+      log,
+      {
+        products: [placed, omitted],
+        styleId: "earthy-modern",
+        roomType: "living-room",
+        layoutPlan,
+      },
+    );
+
+    expect(mockEditWithGptImage).toHaveBeenCalledTimes(2);
+    expect(mockEditWithGptImage.mock.calls.flatMap(([images]) => images))
+      .not.toContain("https://storage.example.com/omitted.jpg");
+    const insertionPrompt = String(mockEditWithGptImage.mock.calls[1][1]);
+    expect(insertionPrompt).toContain("AUTHORITATIVE PRODUCT PLACEMENT");
+    expect(insertionPrompt).toContain('required role "seating"');
+    expect(insertionPrompt).toMatch(/do not relocate, rotate, resize, substitute, omit, duplicate/i);
+    expect(insertionPrompt).not.toContain("Omitted Walnut Table");
   });
 
   it("uses one compact brief and one guardrail block in every planned pass while restyling editable finishes first", async () => {

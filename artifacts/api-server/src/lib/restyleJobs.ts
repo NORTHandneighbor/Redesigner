@@ -273,6 +273,7 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
       roomProgram?.moodId ?? DEFAULT_MOOD_ID,
       roomAnalysis,
       roomProgram,
+      layoutPlan,
     );
     await db
       .update(restyleJobsTable)

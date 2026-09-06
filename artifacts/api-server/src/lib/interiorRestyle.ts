@@ -13,6 +13,7 @@ import {
 import {
   describeRoomLayout,
   placementInstruction,
+  RoomLayoutPlanningError,
   type RoomLayoutPlan,
 } from "./roomLayoutPlan.js";
 import type { RoomAnalysis } from "./roomAnalysis.js";
@@ -1324,12 +1325,19 @@ export function buildRestylePrompt(
   moodId?: string,
   roomAnalysis?: RoomAnalysis | null,
   roomProgram?: RoomProgram | null,
+  layoutPlan?: RoomLayoutPlan,
 ): string {
   const room = ROOM_LABELS[roomType] ?? roomType.replace(/-/g, " ");
   const rules = loadRoomRulesGuidance();
   const name = rules.styleName;
   const furnishings = "room-appropriate Earthy Modern furniture, rugs, lighting, art, and decor";
-  const catalogText = describeCatalogItems(catalogItems);
+  const placementIds = layoutPlan
+    ? new Set(layoutPlan.placements.map((placement) => placement.productId))
+    : null;
+  const renderableCatalogItems = placementIds
+    ? catalogItems.filter((item) => item.id && placementIds.has(item.id))
+    : catalogItems;
+  const catalogText = describeCatalogItems(renderableCatalogItems);
   const plan = planRoomFurnishings(roomType, [], dimensions, roomProgram);
   const designBrief = roomProgram && roomAnalysis
     ? buildDesignBrief(roomProgram, roomAnalysis, rules)
@@ -1353,6 +1361,7 @@ export function buildRestylePrompt(
     (!dimensions?.widthFt || !dimensions.lengthFt || !dimensions.ceilingHeightFt
       ? "Room measurements are incomplete. This is an ESTIMATED LAYOUT, not a verified measured fit: use conservative smaller-scale pieces, generous clearance, perimeter placement, and fewer items; do not claim that any product fit is verified. "
       : "") +
+    (layoutPlan ? describeRoomLayout(layoutPlan) + " " : "") +
     architectureAndQualityClauses(rules, styleId, roomAnalysis)
   );
 }
@@ -1510,7 +1519,18 @@ export async function callInteriorDesign(
     roomAnalysis?: RoomAnalysis | null;
   } = {},
 ): Promise<{ buffer: Buffer; graded: boolean; structuralGrade: StructuralGradeResult | null }> {
-  const plannedItems = (options.products ?? []).slice(0, 10);
+  const availableItems = options.products ?? [];
+  const plannedItems = options.layoutPlan
+    ? options.layoutPlan.placements.map((placement) => {
+        const item = availableItems.find((candidate) => candidate.id === placement.productId);
+        if (!item) {
+          throw new RoomLayoutPlanningError(
+            `Validated placement references unavailable product ${placement.productId}`,
+          );
+        }
+        return item;
+      })
+    : availableItems.slice(0, 10);
   // Pin once from the immutable original: sequential edits must never derive a
   // canvas from a generated intermediate, which could silently change framing.
   const pinnedOutputSize = await outputSizeForSource(sourceUrl);
@@ -1579,7 +1599,15 @@ export async function callInteriorDesign(
         );
 
         for (const [index, item] of plannedItems.entries()) {
-          const photo = (item.imageUrls ?? [])[0];
+          const placement = options.layoutPlan
+            ? options.layoutPlan.placements.find((candidate) => candidate.productId === item.id)
+            : undefined;
+          const photo = placement?.referenceImageIndex !== null && placement?.referenceImageIndex !== undefined
+            ? (item.imageUrls ?? [])[placement.referenceImageIndex]
+            : (item.imageUrls ?? [])[0];
+          const authoritativePlacement = options.layoutPlan
+            ? placementInstruction(options.layoutPlan, item.id!)
+            : "";
           await options.onProgress?.(`Adding furnishings (${index + 1} of ${plannedItems.length})`);
           if (item.isPlaceholder) {
             log.info({ requiredCategory: item.requiredCategory }, "Adding non-shoppable filler for a missing catalog category");
@@ -1590,6 +1618,7 @@ export async function callInteriorDesign(
                 `It must be functional, correctly scaled, appropriate for a ${styleName} ${room}, and visually secondary to ` +
                 `the real catalog products already placed. This filler is NOT SHOPPABLE: do not add logos, ` +
                 `product labels, or distinctive catalog styling. ` +
+                authoritativePlacement +
                 (retryCorrection ? `RETRY CORRECTION — ${retryCorrection} ` : "") +
                 passDesignBrief + " " +
                 passGuardrails,
@@ -1604,7 +1633,7 @@ export async function callInteriorDesign(
                 `the room, arranged as a designer would for a ${styleName} ${room}. Do not redesign, recolor, or ` +
                 `reinterpret the product, and do not copy anything else from the product photo — no backgrounds, walls, ` +
                 `windows, or flooring. ` +
-                (options.layoutPlan ? placementInstruction(options.layoutPlan, item.id!) : "") +
+                authoritativePlacement +
                 (retryCorrection ? `RETRY CORRECTION — ${retryCorrection} ` : "") +
                 passDesignBrief + " " +
                 layoutSummary + " " +
@@ -1618,6 +1647,7 @@ export async function callInteriorDesign(
                 `${item.notes ? `Catalog description: ${clip(item.notes, 80)}. ` : ""}` +
                 `Use this real catalog item before inventing any alternative. Place it at believable scale in the ${room}, ` +
                 `following the ${styleName} direction. ` +
+                authoritativePlacement +
                 (retryCorrection ? `RETRY CORRECTION — ${retryCorrection} ` : "") +
                 passDesignBrief + " " +
                 passGuardrails,
@@ -1648,7 +1678,7 @@ export async function callInteriorDesign(
           quality: (narrowedPrompt) => editWithRetry(
             [firstEditedImage],
             `Correct only the evaluated finish or image-quality weakness. ${correctionSummary(narrowedPrompt)} ` +
-              initialDesignBrief + " " + passGuardrails,
+              initialDesignBrief + " " + layoutSummary + " " + passGuardrails,
           ),
         },
       );

@@ -56,6 +56,8 @@ vi.mock("../lib/roomLayoutPlan.js", () => {
   return {
     analyzeRoomLayout: mockAnalyzeRoomLayout,
     planCatalogSnapshotWithRecovery: mockPlanCatalogSnapshotWithRecovery,
+    describeRoomLayout: vi.fn(() => "AUTHORITATIVE ROOM PLACEMENT CONTRACT"),
+    placementInstruction: vi.fn(() => "AUTHORITATIVE PRODUCT PLACEMENT"),
     RoomLayoutPlanningError,
   };
 });
@@ -203,10 +205,59 @@ const CATALOG_ITEM = {
 
 const VALIDATED_LAYOUT = {
   version: 2 as const,
-  placements: [{ productId: "catalog-chair" }],
+  label: "ESTIMATED LAYOUT" as const,
+  verifiedFit: false,
+  placements: [{
+    productId: "catalog-chair",
+    productName: "Lumbar Chair",
+    requiredCategory: "seating",
+    referenceImageIndex: null,
+    preserveExactProductIdentity: true as const,
+    intendedZone: "primary seating zone",
+    zoneId: "seating-zone",
+    surface: "floor" as const,
+    wallId: null,
+    orientation: "front-facing" as const,
+    x: 0.2,
+    y: 0.3,
+    width: 0.2,
+    depth: 0.2,
+    widthIn: 26,
+    depthIn: 28,
+    heightIn: 34,
+    frontClearanceIn: 24,
+    sideClearanceIn: 12,
+    mainWalkwayIn: 36,
+    reason: "Supports the room's seating function.",
+    clearanceChecks: {
+      front: { requiredIn: 12, plannedIn: 24, passes: true as const },
+      side: { requiredIn: 0, plannedIn: 12, passes: true as const },
+      mainWalkway: { requiredIn: 30, plannedIn: 36, passes: true as const },
+      boundarySafe: true as const,
+      overlapFree: true as const,
+      obstructionFree: true as const,
+    },
+  }],
   omittedProducts: [{ productId: "omitted-decor", productName: "Decor", reason: "Too many products" }],
   validationNotes: [],
-  roomSummary: {},
+  roomSummary: {
+    floorAreaSqFt: 120,
+    boundaryDescription: "Rectangular room",
+    approximateWidthFt: 10,
+    approximateDepthFt: 12,
+    dimensionSource: "vision-estimate" as const,
+    dimensionsConfidence: 0.7,
+    walls: [{ id: "back-wall", label: "back wall", plane: "back" as const, x: 0, y: 0.95, width: 1, depth: 0.05 }],
+    doors: [],
+    windows: [],
+    closetsBuiltIns: [],
+    usableWallSegments: [],
+    circulationZones: [{ id: "walkway", label: "main walkway", reason: "Entry path", x: 0.4, y: 0, width: 0.2, depth: 1 }],
+    noPlacementZones: [],
+    focalWall: { wallId: "back-wall", reason: "Primary sightline" },
+    recommendedFurnitureZones: [{ id: "seating-zone", label: "primary seating zone", reason: "Main function", x: 0.1, y: 0.2, width: 0.4, depth: 0.4 }],
+    features: [],
+  },
 };
 
 describe("POST /home-images/:id/variants", () => {
@@ -368,7 +419,11 @@ describe("POST /home-images/:id/restyle", () => {
     mockMatchCatalogItems.mockResolvedValue([placed, omitted]);
     const plan = {
       ...VALIDATED_LAYOUT,
-      placements: [{ productId: placed.id }],
+      placements: [{
+        ...VALIDATED_LAYOUT.placements[0],
+        productId: placed.id,
+        productName: placed.name,
+      }],
       omittedProducts: [{ productId: omitted.id, productName: omitted.name, reason: "No valid wall segment" }],
     };
     mockPlanCatalogSnapshotWithRecovery.mockResolvedValue({
@@ -440,7 +495,19 @@ describe("POST /home-images/:id/restyle", () => {
     };
     mockMatchCatalogItems.mockResolvedValue([rug]);
     mockPlanCatalogSnapshotWithRecovery.mockResolvedValue({
-      layoutPlan: { ...VALIDATED_LAYOUT, placements: [{ productId: rug.id }], omittedProducts: [] },
+      layoutPlan: {
+        ...VALIDATED_LAYOUT,
+        placements: [{
+          ...VALIDATED_LAYOUT.placements[0],
+          productId: rug.id,
+          productName: rug.name,
+          requiredCategory: "area-rug",
+          widthIn: rug.widthIn,
+          depthIn: rug.depthIn,
+          heightIn: rug.heightIn,
+        }],
+        omittedProducts: [],
+      },
       products: [{ ...rug, requiredCategory: "area-rug", shoppable: true }],
       attempts: [],
     });
