@@ -38,8 +38,11 @@ function makeRow(overrides: {
   designDirections?: string[];
   roomTypes?: string[];
   styles?: string[];
+  styleTags?: string[];
   name?: string;
   category?: string;
+  productSubcategory?: string;
+  referenceImagePreference?: "auto" | "primary" | "three-quarter" | "front" | "side";
   widthIn?: number | null;
   depthIn?: number | null;
   heightIn?: number | null;
@@ -51,6 +54,9 @@ function makeRow(overrides: {
     id: "1",
     name: overrides.name ?? "Test Item",
     category: overrides.category ?? "sofa",
+    productSubcategory: overrides.productSubcategory ?? "sofa",
+    styleTags: JSON.stringify(overrides.styleTags ?? []),
+    referenceImagePreference: overrides.referenceImagePreference ?? "auto",
     designDirections: JSON.stringify(overrides.designDirections ?? ["warm-collected"]),
     extraImageKeys: "[]",
     roomTypes: JSON.stringify(overrides.roomTypes ?? []),
@@ -216,13 +222,21 @@ describe("matchCatalogItems", () => {
   });
 
   it("maps DB rows to CatalogPromptItem shape", async () => {
-    const row = makeRow({ name: "Sofa" });
+    const row = makeRow({
+      name: "Sofa",
+      productSubcategory: "apartment-sofa",
+      styleTags: ["low-profile", "tailored"],
+      referenceImagePreference: "three-quarter",
+    });
     mockOrderBy.mockResolvedValue([row]);
 
     const [item] = await matchCatalogItems("living-room");
     expect(item).toMatchObject({
       name: "Sofa",
       category: "sofa",
+      productSubcategory: "apartment-sofa",
+      styleTags: ["low-profile", "tailored"],
+      referenceImagePreference: "three-quarter",
       widthIn: 80,
       depthIn: 34,
       heightIn: 32,
@@ -255,6 +269,18 @@ describe("matchCatalogItems", () => {
     ], { category: "chair", name: "Oak Chair" });
     expect(decision?.url).toBe("hero");
     expect(decision?.secondaryUrl).toBeUndefined();
+  });
+
+  it("honors an explicit reference-angle preference over automatic hero scoring", () => {
+    const decision = chooseHeroReferenceImage([
+      { url: "three-quarter", sourceHint: "chair_three-quarter_isolated_full-product_2400x1800.jpg", primary: true, sourceOrder: 0 },
+      { url: "front", sourceHint: "chair_front_isolated_full-product_1600x1600.jpg", primary: false, sourceOrder: 1 },
+    ], {
+      category: "chair",
+      name: "Oak Chair",
+      referenceImagePreference: "front",
+    });
+    expect(decision?.url).toBe("front");
   });
 
   it("adds a distinct strong second angle only for unusually ambiguous furniture", () => {

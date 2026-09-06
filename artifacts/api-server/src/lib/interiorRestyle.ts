@@ -941,6 +941,9 @@ export interface CatalogPromptItem {
   name: string;
   shopUrl?: string;
   category: string;
+  productSubcategory?: string;
+  styleTags?: string[];
+  referenceImagePreference?: "auto" | "primary" | "three-quarter" | "front" | "side";
   widthIn?: number | null;
   depthIn?: number | null;
   heightIn?: number | null;

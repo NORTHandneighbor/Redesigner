@@ -18,9 +18,13 @@ const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
 
 export const DESIGN_DIRECTIONS = ["light-timeless", "warm-collected", "moody-cozy"] as const;
+export const REFERENCE_IMAGE_PREFERENCES = ["auto", "primary", "three-quarter", "front", "side"] as const;
 
 type CatalogRow = typeof catalogItems.$inferSelect;
-type CatalogMetadata = Pick<CatalogRow, "designDirections" | "styles">;
+type CatalogMetadata = Pick<
+  CatalogRow,
+  "designDirections" | "styles" | "styleTags" | "productSubcategory" | "referenceImagePreference"
+>;
 
 /** Resolve the display image URL: signed uploaded object or external URL. */
 async function resolveImageUrl(row: CatalogRow): Promise<string | null> {
@@ -55,6 +59,9 @@ async function toApi(row: CatalogRow) {
     imageUrl: await resolveImageUrl(row),
     externalImageUrls: parseStringArray(row.externalImageUrls),
     category: row.category,
+    productSubcategory: row.productSubcategory,
+    styleTags: parseStringArray(row.styleTags),
+    referenceImagePreference: row.referenceImagePreference,
     designDirections: parseStringArray(row.designDirections),
     roomTypes: parseStringArray(row.roomTypes),
     styles: parseStringArray(row.styles),
@@ -103,6 +110,8 @@ function parseBody(
   existingMetadata?: CatalogMetadata,
 ): { ok: true; values: Record<string, unknown> } | { ok: false; error: string } {
   const b = (body ?? {}) as Record<string, unknown>;
+  const normalizeTag = (value: string) =>
+    value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   if (!b.name || typeof b.name !== "string" || b.name.trim().length === 0) {
     return { ok: false, error: "name is required" };
   }
@@ -141,6 +150,31 @@ function parseBody(
       return { ok: false, error: "styles must be an array of strings" };
     }
     styles = b.styles as string[];
+  }
+  let styleTags = existingMetadata ? parseStringArray(existingMetadata.styleTags) : [];
+  if (b.styleTags !== undefined) {
+    if (!Array.isArray(b.styleTags) || b.styleTags.length > 20 ||
+        b.styleTags.some((tag) => typeof tag !== "string")) {
+      return { ok: false, error: "styleTags must contain at most 20 text values" };
+    }
+    styleTags = [...new Set((b.styleTags as string[]).map(normalizeTag).filter(Boolean))];
+  }
+  const normalizedSubcategory = normalizeTag(
+    typeof b.productSubcategory === "string" && b.productSubcategory.trim()
+      ? b.productSubcategory
+      : existingMetadata?.productSubcategory ?? b.category as string,
+  ) || "uncategorized";
+  const referenceImagePreference = b.referenceImagePreference === undefined
+    ? existingMetadata?.referenceImagePreference ?? "auto"
+    : b.referenceImagePreference;
+  if (
+    typeof referenceImagePreference !== "string" ||
+    !REFERENCE_IMAGE_PREFERENCES.includes(referenceImagePreference as never)
+  ) {
+    return {
+      ok: false,
+      error: `referenceImagePreference must be one of: ${REFERENCE_IMAGE_PREFERENCES.join(", ")}`,
+    };
   }
 
   // Style and mood/design direction are independent axes. Validate only that
@@ -215,6 +249,9 @@ function parseBody(
       brand: typeof b.brand === "string" && b.brand.trim() ? b.brand.trim() : null,
       shopUrl: b.shopUrl,
       category: b.category,
+      productSubcategory: normalizedSubcategory,
+      styleTags: JSON.stringify(styleTags),
+      referenceImagePreference,
       designDirections: JSON.stringify(designDirections),
       roomTypes: JSON.stringify(roomTypes),
       styles: JSON.stringify(styles),

@@ -100,7 +100,13 @@ export function parseProductVisualAttributes(value: unknown): ProductVisualAttri
 }
 
 function candidateText(item: CatalogPromptItem): string {
-  return `${item.category} ${item.name} ${item.notes ?? ""}`.toLowerCase();
+  return [
+    item.category,
+    item.productSubcategory,
+    ...(item.styleTags ?? []),
+    item.name,
+    item.notes ?? "",
+  ].join(" ").toLowerCase();
 }
 
 export function hasVerifiedProductDimensions(item: CatalogPromptItem): boolean {

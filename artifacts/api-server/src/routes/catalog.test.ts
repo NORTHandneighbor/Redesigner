@@ -264,6 +264,42 @@ describe("Catalog mutations — allowlist enforcement", () => {
       expect(insertValues).toHaveBeenCalledWith(expect.objectContaining({ category }));
     });
 
+    it("normalizes composition metadata and stores a reference-image preference", async () => {
+      mockVerifyToken.mockReturnValue({ sub: "admin-user" });
+      setupDbForUser("jaioee11@gmail.com");
+      const insertValues = setupDbForInsert();
+
+      const res = await request(app)
+        .post("/catalog")
+        .set(AUTH_HEADER)
+        .send({
+          ...VALID_BODY,
+          productSubcategory: "  Swivel Accent Chairs ",
+          styleTags: [" Low Profile ", "Organic Form", "low-profile"],
+          referenceImagePreference: "three-quarter",
+        });
+
+      expect(res.status).toBe(200);
+      expect(insertValues).toHaveBeenCalledWith(expect.objectContaining({
+        productSubcategory: "swivel-accent-chairs",
+        styleTags: JSON.stringify(["low-profile", "organic-form"]),
+        referenceImagePreference: "three-quarter",
+      }));
+    });
+
+    it("rejects unsupported reference-image preferences", async () => {
+      mockVerifyToken.mockReturnValue({ sub: "admin-user" });
+      setupDbForUser("jaioee11@gmail.com");
+
+      const res = await request(app)
+        .post("/catalog")
+        .set(AUTH_HEADER)
+        .send({ ...VALID_BODY, referenceImagePreference: "lifestyle" });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toMatch(/referenceImagePreference/);
+    });
+
     it("defaults omitted direction and style metadata to all directions", async () => {
       mockVerifyToken.mockReturnValue({ sub: "admin-user" });
       setupDbForUser("jaioee11@gmail.com");
@@ -340,6 +376,9 @@ describe("Catalog mutations — allowlist enforcement", () => {
         ...CATALOG_ROW,
         designDirections: JSON.stringify(["moody-cozy"]),
         styles: JSON.stringify(["classic"]),
+        productSubcategory: "swivel-accent-chair",
+        styleTags: JSON.stringify(["low-profile"]),
+        referenceImagePreference: "three-quarter",
       };
       setupDbForUserAndExistingRow("jaioee11@gmail.com", existing);
       const updateSet = setupDbForUpdate();
@@ -355,6 +394,9 @@ describe("Catalog mutations — allowlist enforcement", () => {
         expect.objectContaining({
           designDirections: existing.designDirections,
           styles: existing.styles,
+          productSubcategory: existing.productSubcategory,
+          styleTags: existing.styleTags,
+          referenceImagePreference: existing.referenceImagePreference,
         }),
       );
     });

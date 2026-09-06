@@ -75,11 +75,25 @@ function needsSecondAngle(category: string, name: string): boolean {
 
 export function chooseHeroReferenceImage(
   candidates: CatalogImageCandidate[],
-  product: { category: string; name: string },
+  product: {
+    category: string;
+    name: string;
+    referenceImagePreference?: string | null;
+  },
 ): CatalogPromptItem["heroReferenceImage"] {
+  const preference = product.referenceImagePreference ?? "auto";
   const ranked = candidates
-    .map((candidate) => ({ candidate, ...scoreCatalogImageReference(candidate.sourceHint, candidate) }))
-    .sort((left, right) => right.score - left.score || left.candidate.sourceOrder - right.candidate.sourceOrder);
+    .map((candidate) => {
+      const scored = scoreCatalogImageReference(candidate.sourceHint, candidate);
+      const preferred = preference === "primary"
+        ? candidate.primary
+        : preference !== "auto" && scored.view === preference;
+      return { candidate, ...scored, preferred };
+    })
+    .sort((left, right) =>
+      Number(right.preferred) - Number(left.preferred) ||
+      right.score - left.score ||
+      left.candidate.sourceOrder - right.candidate.sourceOrder);
   const hero = ranked[0];
   if (!hero) return undefined;
   const secondary = needsSecondAngle(product.category, product.name)
@@ -158,6 +172,8 @@ export async function matchCatalogItems(
   const metadataScore = (row: (typeof rows)[number]): number =>
     (hasCategory(row) ? 8 : 0) +
     (hasImage(row) ? 4 : 0) +
+    (row.productSubcategory !== "uncategorized" ? 2 : 0) +
+    Math.min(3, parseStringArray(row.styleTags).length) +
     dimensionCount(row);
 
   // Legacy designDirections metadata is deliberately absent from matching,
@@ -254,6 +270,9 @@ export async function matchCatalogItems(
         name: r.name,
         shopUrl: r.shopUrl,
         category: r.category,
+         productSubcategory: r.productSubcategory,
+         styleTags: parseStringArray(r.styleTags),
+         referenceImagePreference: r.referenceImagePreference as CatalogPromptItem["referenceImagePreference"],
         widthIn: r.widthIn,
         depthIn: r.depthIn,
         heightIn: r.heightIn,
