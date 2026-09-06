@@ -49,7 +49,11 @@ vi.mock("./imageQuality.js", () => ({
   validateGeneratedImage: mockValidateGeneratedImage,
 }));
 
-import { buildDurableRedesignDiagnostics, resumeRestyleJobs } from "./restyleJobs.js";
+import {
+  buildDurableRedesignDiagnostics,
+  buildRestyleJobGradingCheckpoint,
+  resumeRestyleJobs,
+} from "./restyleJobs.js";
 
 const outputStorageKey = "/objects/uploads/already-uploaded";
 const runningJob = {
@@ -59,6 +63,42 @@ const runningJob = {
   gradingStatus: "graded",
   outputThumbnailStorageKey: "/objects/uploads/already-uploaded-thumb",
 };
+
+describe("buildRestyleJobGradingCheckpoint", () => {
+  const structuralGrade = {
+    hard_fail: false,
+    hard_fail_reasons: [],
+    scores: {
+      architecture_camera: 28,
+      function_must_keep: 14,
+      style_legibility: 18,
+      style_separation: 9,
+      scale_layout: 9,
+      buildability: 4,
+      photorealism: 4,
+      brand_quality: 4,
+    },
+    total: 90,
+    detected_style: "warm minimal",
+    regeneration_instruction: "",
+  };
+
+  it("persists the passing scorecard and graded outcome", () => {
+    expect(buildRestyleJobGradingCheckpoint(true, structuralGrade)).toEqual({
+      gradingStatus: "graded",
+      graderOutcome: "graded",
+      structuralGrade,
+    });
+  });
+
+  it("persists an ungraded outcome with no scorecard", () => {
+    expect(buildRestyleJobGradingCheckpoint(false, null)).toEqual({
+      gradingStatus: "ungraded",
+      graderOutcome: "ungraded",
+      structuralGrade: null,
+    });
+  });
+});
 
 describe("buildDurableRedesignDiagnostics", () => {
   it("explains a recovered product choice and the runners-up it beat", () => {

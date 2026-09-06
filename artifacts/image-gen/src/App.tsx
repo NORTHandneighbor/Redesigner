@@ -10,7 +10,8 @@ import { getRestyleErrorState } from './restyleError';
 const queryClient = new QueryClient();
 
 // --- Types ---
-type StyleId = 'classic' | 'coastal' | 'modern' | 'transitional' | 'warm-minimal' | 'organic';
+/** Legacy IDs may appear in saved browser history; new designs are Earthy Modern. */
+type StyleId = 'earthy-modern' | 'classic' | 'coastal' | 'modern' | 'transitional' | 'warm-minimal' | 'organic';
 type RoomTypeId = 'living-room' | 'kitchen' | 'dining-room' | 'bedroom' | 'bathroom' | 'play-room' | 'home-office';
 type SourceImage = { storageKey: string; previewUrl: string; token: string; generateToken: string };
 type RoomDimensionsForm = { widthFt: string; lengthFt: string; ceilingHeightFt: string };
@@ -83,6 +84,7 @@ type SavedDesign = {
   progress: string;
   error: string | null;
   roomType: string;
+  styleId?: StyleId | null;
   roomDimensions: RoomDimensions | null;
   createdAt: string;
   sourceUrl: string | null;
@@ -556,7 +558,7 @@ function SavedDesignsPage({
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-                {ROOM_TYPES.find((room) => room.id === selected.roomType)?.label ?? selected.roomType}
+                {selected.styleId === 'earthy-modern' || !selected.styleId ? 'Earthy Modern' : selected.styleId.replace(/-/g, ' ')} · {ROOM_TYPES.find((room) => room.id === selected.roomType)?.label ?? selected.roomType}
               </p>
               <h1 className="font-serif text-4xl">Saved Redesign</h1>
               <p className="mt-2 text-xs text-muted-foreground">{new Date(selected.createdAt).toLocaleString()}</p>
@@ -755,7 +757,7 @@ function MainStudio() {
         sourceStorageKey: design.sourceStorageKey,
         sourceToken: '',
         sourcePreviewUrl: design.sourceUrl ?? undefined,
-        styleLabel: 'North + Neighbor Design',
+        styleLabel: 'Earthy Modern',
         regenerated: true,
       };
       persistActiveRestyleJob(active);
@@ -1188,7 +1190,7 @@ function MainStudio() {
             sourceStorageKey: source.storageKey,
             sourceToken: source.token,
             sourcePreviewUrl: source.previewUrl,
-            styleLabel: 'North + Neighbor Design',
+            styleLabel: 'Earthy Modern',
           };
           // Preserve the returned capability before removing the request key.
           // A reload during this handoff can then recover either record, never
@@ -1403,6 +1405,12 @@ function MainStudio() {
                 />
               </div>
             )}
+          </section>
+
+          <section className="rounded-xl border border-border bg-muted/20 p-4 sm:p-5">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">North + Neighbor house style</p>
+            <h2 className="mt-1 font-serif text-xl text-foreground">Earthy Modern</h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">Grounded modern structure, tactile natural materials, tailored comfort, and restrained earthy contrast.</p>
           </section>
 
           {sourceImage && (

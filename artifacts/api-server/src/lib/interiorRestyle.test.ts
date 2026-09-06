@@ -27,6 +27,9 @@ import {
   isGradePassing,
   normaliseGrade,
   buildNarrowedArchitecturePrompt,
+  describeOpeningInventory,
+  describeFunctionCriticalItems,
+  validateGeneratedImageCanvas,
   runWithGradeCheck,
   gradeStructuralFidelity,
   probeGraderHealth,
@@ -50,13 +53,7 @@ describe("immutable furnishing candidate snapshots", () => {
       selectedProductId: "pale",
       totalScore: expect.any(Number),
       coherenceScore: expect.any(Number),
-      runnersUp: [
-        expect.objectContaining({
-          productId: "cool",
-          totalScore: expect.any(Number),
-          coherenceScore: expect.any(Number),
-        }),
-      ],
+      runnersUp: [],
     });
   });
 
@@ -100,12 +97,14 @@ describe("immutable furnishing candidate snapshots", () => {
 });
 
 const mockEditWithGptImage = vi.hoisted(() => vi.fn());
+const mockOutputSizeForSource = vi.hoisted(() => vi.fn().mockResolvedValue("2048x2048"));
 vi.mock("./openaiImage.js", () => {
   class OpenAiImageError extends Error {
     userMessage = this.message;
   }
   return {
     editWithGptImage: mockEditWithGptImage,
+    outputSizeForSource: mockOutputSizeForSource,
     OpenAiImageError,
   };
 });
@@ -212,6 +211,39 @@ describe("describeCatalogItems", () => {
     expect(text).toContain("Item9");
     expect(text).not.toContain("Item10");
     expect(text).not.toContain("Item11");
+  });
+});
+
+describe("source architecture inventories", () => {
+  it("renders explicit zero windows and doors", () => {
+    const { analysis } = makeStage4Context();
+    expect(describeOpeningInventory(analysis)).toContain("exactly 0 window(s): 0 windows");
+    expect(describeOpeningInventory(analysis)).toContain("Exactly 0 door(s): 0 doors");
+  });
+
+  it("renders wall and normalized positions for every opening", () => {
+    const { analysis } = makeStage4Context();
+    analysis.openings = {
+      windows: [{ wallId: "left-wall", normalizedX: 0.2, normalizedWidth: 0.3 }],
+      doors: [{ wallId: "back-wall", normalizedX: 0.6, normalizedWidth: 0.2, swingsInto: true }],
+    };
+    const inventory = describeOpeningInventory(analysis);
+    expect(inventory).toContain("wall=left-wall, normalizedX=0.200, normalizedWidth=0.300");
+    expect(inventory).toContain("wall=back-wall, normalizedX=0.600, normalizedWidth=0.200, swingsInto=true");
+  });
+
+  it("preserves a home-office desk and monitor as function critical", () => {
+    const { analysis } = makeStage4Context();
+    analysis.observedRoomType = "home office";
+    analysis.functionCriticalItems = ["desk/work surface", "monitor"];
+    expect(describeFunctionCriticalItems(analysis)).toMatch(/desk\/work surface.*monitor/i);
+  });
+
+  it("rejects an intermediate with a mismatched pinned canvas", async () => {
+    const buffer = await sharp({ create: { width: 1024, height: 1024, channels: 3, background: "white" } })
+      .png().toBuffer();
+    await expect(validateGeneratedImageCanvas({ buffer, contentType: "image/png" }, "1536x1024"))
+      .rejects.toMatchObject({ userMessage: expect.stringMatching(/unusable result/) });
   });
 });
 
@@ -365,8 +397,8 @@ describe("buildRestylePrompt — catalog items present", () => {
 
   it("uses the shared Room_Rules design DNA when no legacy style is supplied", () => {
     const prompt = buildRestylePrompt(undefined, "living-room", undefined, items);
-    expect(prompt).toContain("Follow the current North + Neighbor design direction");
-    expect(prompt).toMatch(/warm American traditional|organic texture|restrained modern simplicity/i);
+    expect(prompt).toContain("Follow the current Earthy Modern North + Neighbor direction");
+    expect(prompt).toMatch(/Grounded architectural clarity|Earthy Modern/i);
     expect(prompt).not.toContain("Warm Minimal");
   });
 
@@ -378,7 +410,7 @@ describe("buildRestylePrompt — catalog items present", () => {
   });
 
   it("loads the reference visual standard from the live Room_Rules file", () => {
-    expect(loadRoomRulesGuidance().visualQuality).toContain("subtle practical-lamp glow");
+    expect(loadRoomRulesGuidance().visualQuality).toMatch(/natural daylight|realistic exposure/i);
   });
 
   it("applies the shared visual standard even when a legacy style is selected", () => {
@@ -440,19 +472,19 @@ describe("buildRestylePrompt — catalog items present", () => {
     const brief = buildDesignBrief(program, analysis, loadRoomRulesGuidance());
     expect(brief).toContain("Palette anchors:");
     expect(brief).toContain("Forms:");
-    expect(brief).toContain("Style required signals:");
+    expect(brief).toContain("Earthy Modern required signals:");
     expect(brief.split(/\s+/).length).toBeGreaterThanOrEqual(120);
     expect(brief.split(/\s+/).length).toBeLessThanOrEqual(180);
     expect(brief.indexOf("Palette anchors:")).toBeLessThan(brief.indexOf("Material story:"));
-    expect(brief.indexOf("Material story:")).toBeLessThan(brief.indexOf("Style required signals:"));
+    expect(brief.indexOf("Material story:")).toBeLessThan(brief.indexOf("Earthy Modern required signals:"));
   });
 });
 
 describe("buildRestylePrompt — empty catalog list (generic fallback)", () => {
   it("uses the generic style furnishings text when no catalog items are provided", () => {
     const prompt = buildRestylePrompt("coastal", "living-room", undefined, []);
-    // Generic furnishings path — should mention the style by name
-    expect(prompt).toMatch(/coastal/i);
+    // A legacy value must not direct a new prompt.
+    expect(prompt).toMatch(/Earthy Modern/i);
     // And the catalog enforcement text should be absent
     expect(prompt).not.toContain("ONLY the products listed above");
   });
@@ -775,6 +807,8 @@ describe("normaliseGrade — rejects invalid schemas", () => {
 
 /** A silent no-op logger for use in orchestration tests. */
 const silentLog: PipelineLogger = { info: () => {} };
+const TEST_IMAGE_DATA_URL =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
 
 /** Build a passing StructuralGradeResult. */
 function passingGrade(): StructuralGradeResult {
@@ -849,7 +883,13 @@ describe("runWithGradeCheck — real function, mocked fetch", () => {
     let idx = 0;
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockImplementation(() => {
+      vi.fn().mockImplementation((url: string) => {
+        if (!String(url).includes("api.replicate.com")) {
+          return Promise.resolve(new Response(
+            Buffer.from(TEST_IMAGE_DATA_URL.split(",")[1], "base64"),
+            { status: 200, headers: { "Content-Type": "image/png" } },
+          ));
+        }
         const resp = responses[idx++];
         if (!resp) throw new Error(`Unexpected extra fetch call (#${idx})`);
         return Promise.resolve(resp.clone());
@@ -861,9 +901,9 @@ describe("runWithGradeCheck — real function, mocked fetch", () => {
     stubFetchQueue([graderOkResponse(passingGrade())]);
     const regenFn = vi.fn();
     const result = await runWithGradeCheck(
-      "first-url", "source-url", prompt, silentLog, regenFn,
+      TEST_IMAGE_DATA_URL, TEST_IMAGE_DATA_URL, prompt, silentLog, regenFn,
     );
-    expect(result.url).toBe("first-url");
+    expect(result.url).toBe(TEST_IMAGE_DATA_URL);
     expect(result.graded).toBe(true);
     expect(regenFn).not.toHaveBeenCalled();
   });
@@ -945,9 +985,9 @@ describe("runWithGradeCheck — real function, mocked fetch", () => {
     stubFetchQueue([graderErrorResponse(503)]);
     const regenFn = vi.fn();
     const result = await runWithGradeCheck(
-      "first-url", "source-url", prompt, silentLog, regenFn,
+      TEST_IMAGE_DATA_URL, TEST_IMAGE_DATA_URL, prompt, silentLog, regenFn,
     );
-    expect(result.url).toBe("first-url");
+    expect(result.url).toBe(TEST_IMAGE_DATA_URL);
     expect(result.graded).toBe(false);
     expect(regenFn).not.toHaveBeenCalled();
   });
@@ -1048,7 +1088,7 @@ describe("runWithGradeCheck — real function, mocked fetch", () => {
         return Promise.resolve(graderOkResponse(passingGrade()));
       }),
     );
-    await runWithGradeCheck("generated-url", "original-url", prompt, silentLog, vi.fn());
+    await runWithGradeCheck(TEST_IMAGE_DATA_URL, TEST_IMAGE_DATA_URL, prompt, silentLog, vi.fn());
 
     const graderCall = calls.find((c) => c.url.includes("llama-4-scout"));
     expect(graderCall).toBeDefined();
@@ -1063,9 +1103,9 @@ describe("runWithGradeCheck — real function, mocked fetch", () => {
     const imageItems = content.filter((c) => c.type === "image_url");
     expect(imageItems).toHaveLength(2);
     // Image 1 = original (source URL) must be first in the content array
-    expect(imageItems[0].image_url?.url).toBe("original-url");
+    expect(imageItems[0].image_url?.url).toMatch(/^data:image\/jpeg;base64,/);
     // Image 2 = generated output
-    expect(imageItems[1].image_url?.url).toBe("generated-url");
+    expect(imageItems[1].image_url?.url).toMatch(/^data:image\/jpeg;base64,/);
   });
 });
 
@@ -1074,11 +1114,13 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
 
   beforeEach(async () => {
     mockEditWithGptImage.mockReset();
+    mockOutputSizeForSource.mockReset();
+    mockOutputSizeForSource.mockResolvedValue("2048x2048");
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
     vi.stubEnv("REPLICATE_API_TOKEN", "");
     const onePixelPng = await sharp({
-      create: { width: 1, height: 1, channels: 3, background: { r: 240, g: 235, b: 225 } },
+      create: { width: 2048, height: 2048, channels: 3, background: { r: 240, g: 235, b: 225 } },
     }).png().toBuffer();
     mockEditWithGptImage.mockResolvedValue({
       buffer: onePixelPng,
@@ -1101,10 +1143,12 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
     expect(mockEditWithGptImage).toHaveBeenCalledTimes(1);
     expect(mockEditWithGptImage).toHaveBeenCalledWith(
       ["https://storage.example.com/source.jpg"],
-      "Refresh this living room.",
+      expect.stringContaining("Refresh this living room."),
+      "2048x2048",
     );
     expect(result.buffer.length).toBeGreaterThan(0);
     expect(result.graded).toBe(false);
+    expect(result.structuralGrade).toBeNull();
   });
 
   it("clears then adds catalog products one at a time through GPT Image 2", async () => {
@@ -1121,6 +1165,7 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
     );
 
     expect(mockEditWithGptImage).toHaveBeenCalledTimes(3);
+    expect(mockOutputSizeForSource).toHaveBeenCalledTimes(1);
     expect(mockEditWithGptImage.mock.calls[0][0]).toEqual(["https://storage.example.com/source.jpg"]);
     expect(mockEditWithGptImage.mock.calls[1][0]).toHaveLength(2);
     expect(mockEditWithGptImage.mock.calls[1][0][1]).toBe("https://storage.example.com/chair.jpg");
@@ -1128,11 +1173,14 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
     expect(mockEditWithGptImage.mock.calls[2][0][1]).toBe("https://storage.example.com/table.jpg");
     for (const call of mockEditWithGptImage.mock.calls) {
       expect(call[1]).toContain("DESIGN BRIEF");
+      expect(call[2]).toBe("2048x2048");
     }
   });
 
   it("uses one compact brief and one guardrail block in every planned pass while restyling editable finishes first", async () => {
     const { analysis, program } = makeStage4Context();
+    analysis.observedRoomType = "home office";
+    analysis.functionCriticalItems = ["desk", "monitor"];
     const product = {
       ...makeCatalogItem("Oak Chair"),
       imageUrls: ["https://storage.example.com/chair.jpg"],
@@ -1166,12 +1214,16 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
     expect(clearPrompt).toMatch(/trim and millwork/i);
     expect(clearPrompt).toMatch(/linen removable window treatments/i);
     expect(clearPrompt).toMatch(/keep the existing flooring/i);
+    expect(clearPrompt).toMatch(/function-critical existing items: desk, monitor/i);
     for (const call of mockEditWithGptImage.mock.calls) {
       const passPrompt = String(call[1]);
       expect(passPrompt.match(/DESIGN BRIEF —/g)).toHaveLength(1);
       expect(passPrompt.match(/ARCHITECTURE —/g)).toHaveLength(1);
       expect(passPrompt.match(/QUALITY —/g)).toHaveLength(1);
       expect(passPrompt.match(/NEGATIVE CONSTRAINTS —/g)).toHaveLength(1);
+      expect(passPrompt).toContain("OPENING INVENTORY");
+      expect(passPrompt).toContain("Exactly 0 door(s): 0 doors");
+      expect(passPrompt).toContain("desk, monitor");
       expect(passPrompt).not.toContain("KEEP_EVERYTHING_ELSE");
       expect(passPrompt).not.toContain("OUTPUT QUALITY");
     }
@@ -1212,6 +1264,26 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
     expect(mockEditWithGptImage.mock.calls[2][1]).toMatch(/walls, windows.*doors/i);
   });
 
+  it("returns the passing first-pass structural grade", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "grader-token");
+    const passing = makeGrade();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      id: "grader-test",
+      status: "succeeded",
+      output: [JSON.stringify(passing)],
+      urls: { get: "https://api.replicate.com/v1/predictions/grader-test" },
+    }), { status: 200 })));
+
+    const result = await callInteriorDesign(
+      TEST_IMAGE_DATA_URL,
+      "Refresh this living room.",
+      log,
+    );
+
+    expect(result).toMatchObject({ graded: true, structuralGrade: passing });
+    expect(mockEditWithGptImage).toHaveBeenCalledTimes(1);
+  });
+
   it("uses GPT Image 2 again for the narrowed structural retry", async () => {
     vi.stubEnv("REPLICATE_API_TOKEN", "grader-token");
     const failing = makeGrade({ hard_fail: true, regeneration_instruction: "Keep the window on the left wall." });
@@ -1230,15 +1302,16 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const result = await callInteriorDesign(
-      "https://storage.example.com/source.jpg",
+      TEST_IMAGE_DATA_URL,
       "Refresh this living room.",
       log,
     );
 
     expect(mockEditWithGptImage).toHaveBeenCalledTimes(2);
-    expect(mockEditWithGptImage.mock.calls[1][0]).toEqual(["https://storage.example.com/source.jpg"]);
+    expect(mockEditWithGptImage.mock.calls[1][0]).toEqual([TEST_IMAGE_DATA_URL]);
     expect(mockEditWithGptImage.mock.calls[1][1]).toMatch(/ARCHITECTURE CORRECTION RETRY/i);
     expect(result.graded).toBe(true);
+    expect(result.structuralGrade).toEqual(passing);
     expect(fetchMock.mock.calls.every(([url]) => String(url).includes("meta/llama-4-scout-instruct"))).toBe(true);
   });
 
@@ -1261,16 +1334,19 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
       ...makeCatalogItem("Oak Chair"),
       imageUrls: ["https://storage.example.com/chair.jpg"],
     };
-    const clearedImage = Buffer.from("cleared-room");
-    const chainedImage = Buffer.from("room-with-chair");
-    const retryImage = Buffer.from("quality-retry");
+    const canvasImage = await sharp({
+      create: { width: 2048, height: 2048, channels: 3, background: { r: 240, g: 235, b: 225 } },
+    }).png().toBuffer();
+    const clearedImage = canvasImage;
+    const chainedImage = canvasImage;
+    const retryImage = canvasImage;
     mockEditWithGptImage
       .mockReset()
       .mockResolvedValueOnce({ buffer: clearedImage, contentType: "image/png" })
       .mockResolvedValueOnce({ buffer: chainedImage, contentType: "image/png" })
       .mockResolvedValueOnce({ buffer: retryImage, contentType: "image/png" });
     await callInteriorDesign(
-      "https://storage.example.com/source.jpg",
+      TEST_IMAGE_DATA_URL,
       buildRestylePrompt("warm-minimal", "living-room", undefined, [product]),
       log,
       { products: [product], styleId: "warm-minimal", roomType: "living-room" },
@@ -1304,14 +1380,14 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
       imageUrls: ["https://storage.example.com/chair.jpg"],
     };
     await callInteriorDesign(
-      "https://storage.example.com/source.jpg",
+      TEST_IMAGE_DATA_URL,
       buildRestylePrompt("warm-minimal", "living-room", undefined, [product]),
       log,
       { products: [product], styleId: "warm-minimal", roomType: "living-room" },
     );
 
     expect(mockEditWithGptImage).toHaveBeenCalledTimes(4);
-    expect(mockEditWithGptImage.mock.calls[2][0]).toEqual(["https://storage.example.com/source.jpg"]);
+    expect(mockEditWithGptImage.mock.calls[2][0]).toEqual([TEST_IMAGE_DATA_URL]);
     expect(mockEditWithGptImage.mock.calls[2][1]).toMatch(/ARCHITECTURE CORRECTION RETRY/i);
     expect(mockEditWithGptImage.mock.calls[3][0][1]).toBe("https://storage.example.com/chair.jpg");
     expect(mockEditWithGptImage.mock.calls[3][1]).toMatch(/ARCHITECTURE CORRECTION RETRY/i);
@@ -1325,6 +1401,8 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
 describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model output", () => {
   beforeEach(() => {
     vi.stubEnv("REPLICATE_API_TOKEN", "test-token");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "");
   });
 
   afterEach(() => {
@@ -1369,7 +1447,7 @@ describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model o
   it("extracts JSON when the model output is bare JSON", async () => {
     const grade = makeValidGrade();
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(graderResponseWithOutput(JSON.stringify(grade))));
-    const result = await gradeStructuralFidelity("orig-url", "gen-url", silentLog);
+    const result = await gradeStructuralFidelity(TEST_IMAGE_DATA_URL, TEST_IMAGE_DATA_URL, silentLog);
     expect(result).not.toBeNull();
     expect(result!.total).toBe(90);
     expect(result!.detected_style).toBe("coastal");
@@ -1382,7 +1460,7 @@ describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model o
       JSON.stringify(grade) +
       "\n\nI hope this helps!";
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(graderResponseWithOutput(proseWrapped)));
-    const result = await gradeStructuralFidelity("orig-url", "gen-url", silentLog);
+    const result = await gradeStructuralFidelity(TEST_IMAGE_DATA_URL, TEST_IMAGE_DATA_URL, silentLog);
     expect(result).not.toBeNull();
     expect(result!.scores.architecture_camera).toBe(28);
   });
@@ -1391,7 +1469,7 @@ describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model o
     const grade = makeValidGrade();
     const fenced = "```json\n" + JSON.stringify(grade) + "\n```";
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(graderResponseWithOutput(fenced)));
-    const result = await gradeStructuralFidelity("orig-url", "gen-url", silentLog);
+    const result = await gradeStructuralFidelity(TEST_IMAGE_DATA_URL, TEST_IMAGE_DATA_URL, silentLog);
     expect(result).not.toBeNull();
     expect(result!.hard_fail).toBe(false);
   });
@@ -1401,7 +1479,7 @@ describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model o
     const capLog: PipelineLogger = { info: (obj, msg) => logEntries.push({ obj, msg }) };
     // Same non-JSON response returned for all 3 attempts (GRADER_MAX_ATTEMPTS).
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(graderResponseWithOutput("No JSON here at all.")));
-    const result = await gradeStructuralFidelity("orig-url", "gen-url", capLog);
+    const result = await gradeStructuralFidelity(TEST_IMAGE_DATA_URL, TEST_IMAGE_DATA_URL, capLog);
     expect(result).toBeNull();
     // Each attempt logs bad_reply_non_json; final state logs skipped_all_unusable.
     const perAttemptEntries = logEntries.filter(
@@ -1429,7 +1507,7 @@ describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model o
           : graderResponseWithOutput(JSON.stringify(grade)),
       );
     }));
-    const result = await gradeStructuralFidelity("orig-url", "gen-url", capLog);
+    const result = await gradeStructuralFidelity(TEST_IMAGE_DATA_URL, TEST_IMAGE_DATA_URL, capLog);
     expect(result).not.toBeNull();
     expect(result!.total).toBe(90);
     // Should have logged the per-attempt retry note and then "ran"
@@ -1453,7 +1531,7 @@ describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model o
     const logEntries: Array<{ obj: unknown; msg: string }> = [];
     const capLog: PipelineLogger = { info: (obj, msg) => logEntries.push({ obj, msg }) };
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network failure")));
-    const result = await gradeStructuralFidelity("orig-url", "gen-url", capLog);
+    const result = await gradeStructuralFidelity(TEST_IMAGE_DATA_URL, TEST_IMAGE_DATA_URL, capLog);
     expect(result).toBeNull();
     const errEntries = logEntries.filter(
       (e) => (e.obj as Record<string, unknown>).grader_outcome === "bad_reply_error",
@@ -1472,7 +1550,7 @@ describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model o
       new Response(JSON.stringify({ error: "model unavailable" }), { status: 503 }),
     );
     vi.stubGlobal("fetch", fetchMock);
-    const result = await gradeStructuralFidelity("orig-url", "gen-url", capLog);
+    const result = await gradeStructuralFidelity(TEST_IMAGE_DATA_URL, TEST_IMAGE_DATA_URL, capLog);
     expect(result).toBeNull();
     // HTTP errors bail immediately — only 1 call, no retries.
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -1490,7 +1568,7 @@ describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model o
       "fetch",
       vi.fn().mockResolvedValue(graderResponseWithOutput(JSON.stringify(makeValidGrade()))),
     );
-    const result = await gradeStructuralFidelity("orig-url", "gen-url", capLog);
+    const result = await gradeStructuralFidelity(TEST_IMAGE_DATA_URL, TEST_IMAGE_DATA_URL, capLog);
     expect(result).not.toBeNull();
     const ranEntry = logEntries.find(
       (e) => (e.obj as Record<string, unknown>).grader_outcome === "ran",
@@ -1499,6 +1577,85 @@ describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model o
     expect((ranEntry!.obj as Record<string, unknown>).total).toBe(90);
     // On first-attempt success, attempt=1 is logged.
     expect((ranEntry!.obj as Record<string, unknown>).attempt).toBe(1);
+  });
+
+  it("sends fit-inside 1024px JPEG derivatives for both grader images", async () => {
+    const original = await sharp({
+      create: { width: 1800, height: 1200, channels: 4, background: "#aa9977" },
+    }).png().toBuffer();
+    const generated = await sharp({
+      create: { width: 1200, height: 1800, channels: 3, background: "#778899" },
+    }).png().toBuffer();
+    let requestBody: {
+      input: { messages: Array<{ role: string; content?: Array<{ type: string; image_url?: { url: string } }> }> };
+    } | undefined;
+    vi.stubGlobal("fetch", vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (url === "https://images.example.test/original.png") {
+        return Promise.resolve(new Response(original, {
+          status: 200,
+          headers: { "Content-Type": "image/png" },
+        }));
+      }
+      requestBody = JSON.parse(String(init?.body));
+      return Promise.resolve(graderResponseWithOutput(JSON.stringify(makeValidGrade())));
+    }));
+
+    const result = await gradeStructuralFidelity(
+      "https://images.example.test/original.png",
+      `data:image/png;base64,${generated.toString("base64")}`,
+      silentLog,
+    );
+
+    expect(result?.total).toBe(90);
+    const imageUrls = requestBody!.input.messages
+      .flatMap((message) => message.content ?? [])
+      .filter((part) => part.type === "image_url")
+      .map((part) => part.image_url!.url);
+    expect(imageUrls).toHaveLength(2);
+    for (const imageUrl of imageUrls) {
+      expect(imageUrl).toMatch(/^data:image\/jpeg;base64,/);
+      const metadata = await sharp(Buffer.from(imageUrl.split(",")[1], "base64")).metadata();
+      expect(metadata.format).toBe("jpeg");
+      expect(metadata.width).toBeLessThanOrEqual(1024);
+      expect(metadata.height).toBeLessThanOrEqual(1024);
+    }
+  });
+
+  it("uses managed structured vision after all Scout replies are non-JSON", async () => {
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "managed-test-key");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "https://managed.example.test/v1");
+    const grade = makeValidGrade();
+    const fetchMock = vi.fn().mockImplementation((url: string, init: RequestInit) => {
+      if (url.includes("llama-4-scout")) {
+        return Promise.resolve(graderResponseWithOutput("My name is Meta AI."));
+      }
+      expect(url).toBe("https://managed.example.test/v1/chat/completions");
+      const body = JSON.parse(String(init.body));
+      expect(body.model).toBe("gpt-5.4-mini");
+      expect(body.response_format).toMatchObject({
+        type: "json_schema",
+        json_schema: { name: "structural_grade", strict: true },
+      });
+      const imageParts = body.messages[1].content.filter(
+        (part: { type: string }) => part.type === "image_url",
+      );
+      expect(imageParts).toHaveLength(2);
+      expect(imageParts.every((part: { image_url: { url: string } }) =>
+        part.image_url.url.startsWith("data:image/jpeg;base64,"))).toBe(true);
+      return Promise.resolve(new Response(JSON.stringify({
+        choices: [{ message: { content: JSON.stringify(grade) } }],
+      }), { status: 200 }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await gradeStructuralFidelity(
+      TEST_IMAGE_DATA_URL,
+      TEST_IMAGE_DATA_URL,
+      silentLog,
+    );
+
+    expect(result).toEqual(grade);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 });
 

@@ -51,6 +51,8 @@ export interface RoomAnalysis {
   focalWall: { wallId: string; rationale: string };
   circulationPaths: string[];
   existingFurnishings: string[];
+  /** Existing movable items whose removal would destroy the observed room use. */
+  functionCriticalItems?: string[];
   constraints: string[];
   capacity: {
     recommendedPieceCount: { min: number; max: number };
@@ -65,7 +67,7 @@ export const ROOM_ANALYSIS_JSON_SCHEMA = {
     "version", "observedRoomType", "shape", "proportions",
     "estimatedFloorAreaSqFt", "estimatedCeilingHeightFt", "confidence",
     "fixedElements", "naturalLight", "openings", "focalWall",
-    "circulationPaths", "existingFurnishings", "constraints", "capacity",
+    "circulationPaths", "existingFurnishings", "functionCriticalItems", "constraints", "capacity",
   ],
   properties: {
     version: { type: "integer", enum: [1] },
@@ -161,6 +163,7 @@ export const ROOM_ANALYSIS_JSON_SCHEMA = {
     },
     circulationPaths: { type: "array", items: { type: "string" } },
     existingFurnishings: { type: "array", items: { type: "string" } },
+    functionCriticalItems: { type: "array", items: { type: "string" } },
     constraints: { type: "array", items: { type: "string" } },
     capacity: {
       type: "object",
@@ -221,6 +224,12 @@ function strings(value: unknown, field: string, max = 20): string[] {
   return value.slice(0, max).map((item, index) => text(item, `${field}[${index}]`));
 }
 
+/** Conservative compatibility fallback for persisted v1 analyses created before this field existed. */
+export function deriveFunctionCriticalItems(observedRoomType: string, existingFurnishings: string[]): string[] {
+  if (!/home[\s-]?office|office|study|workspace/i.test(observedRoomType)) return [];
+  return existingFurnishings.filter((item) => /\b(desk|work\s*surface|workstation|monitor|computer|task\s*chair)\b/i.test(item));
+}
+
 function normalizedOpening(
   value: unknown,
   field: string,
@@ -273,9 +282,11 @@ export function validateRoomAnalysis(value: unknown): RoomAnalysis {
   if (!Array.isArray(openings.windows) || !Array.isArray(openings.doors)) {
     throw new Error("Room analysis openings must contain arrays");
   }
+  const observedRoomType = text(root.observedRoomType, "observedRoomType");
+  const existingFurnishings = strings(root.existingFurnishings, "existingFurnishings");
   return {
     version: 1,
-    observedRoomType: text(root.observedRoomType, "observedRoomType"),
+    observedRoomType,
     shape: oneOf(root.shape, ["rectangular", "l-shaped", "irregular", "open-plan"], "shape"),
     proportions: oneOf(root.proportions, ["narrow", "balanced", "wide"], "proportions"),
     estimatedFloorAreaSqFt: positiveNumber(root.estimatedFloorAreaSqFt, "estimatedFloorAreaSqFt"),
@@ -326,7 +337,10 @@ export function validateRoomAnalysis(value: unknown): RoomAnalysis {
       rationale: text(focal.rationale, "focalWall.rationale"),
     },
     circulationPaths: strings(root.circulationPaths, "circulationPaths"),
-    existingFurnishings: strings(root.existingFurnishings, "existingFurnishings"),
+    existingFurnishings,
+    functionCriticalItems: root.functionCriticalItems === undefined
+      ? deriveFunctionCriticalItems(observedRoomType, existingFurnishings)
+      : strings(root.functionCriticalItems, "functionCriticalItems"),
     constraints: strings(root.constraints, "constraints"),
     capacity: {
       recommendedPieceCount: { min, max },
@@ -389,7 +403,9 @@ function analysisPrompt(selectedRoomType: string): string {
     "Identify fixed architectural and finish conditions before any furniture or palette selection. Estimated dimensions " +
     "are visual estimates only and are never authoritative. Use stable wall IDs such as left-wall, right-wall, back-wall, " +
     "and opening-wall. Describe circulation and constraints conservatively. Recommend a restrained total movable-piece " +
-    "capacity for the visible room rather than filling unseen space. Use empty arrays when nothing is visible. Never add " +
+    "capacity for the visible room rather than filling unseen space. functionCriticalItems are existing movable items whose removal " +
+    "would destroy the stated room function (for example an office desk, monitor/computer, or task chair); list only observed items. " +
+    "Use empty arrays when nothing is visible. Never add " +
     "commentary, markdown, or fields outside the schema. Return strict JSON matching this JSON Schema exactly: " +
     JSON.stringify(ROOM_ANALYSIS_JSON_SCHEMA) +
     `. The user selected room type "${selectedRoomType}", but observedRoomType must report what the image actually shows.`

@@ -169,6 +169,13 @@
       "when": 1788715200000,
       "tag": "0023_room_analysis",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1788718800000,
+      "tag": "0024_restyle_job_structural_grades",
+      "breakpoints": true
     }
   ]
 }

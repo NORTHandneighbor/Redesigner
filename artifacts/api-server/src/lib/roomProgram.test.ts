@@ -67,7 +67,7 @@ function rawProgram(overrides: Record<string, unknown> = {}) {
       accentColor: "burnt sienna",
       groundingValue: "charcoal",
     },
-    materialStory: ["warm white", "walnut", "honed stone"],
+    materialStory: ["parchment", "walnut", "honed stone"],
     roles,
     maxPieces: 8,
     compositionNotes: "Anchor the north wall and keep the hall path open.",
@@ -157,7 +157,7 @@ describe("room program", () => {
       analysis,
       "modern",
       "warm-collected",
-    )).toThrow(/paletteMaterials/i);
+    )).toThrow(/Earthy Modern palette/i);
   });
 
   it("keeps only priority-one roles when measurements are incomplete downstream", async () => {

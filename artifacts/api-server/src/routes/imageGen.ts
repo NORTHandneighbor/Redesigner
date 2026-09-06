@@ -11,7 +11,10 @@ import {
   buildRestylePrompt,
   parseRoomDimensions,
   parseMoodId,
-  STYLE_ADDITIONS,
+  EARTHY_MODERN_STYLE_ID,
+  LEGACY_STYLE_IDS,
+  normalizeNewStyleId,
+  loadRoomRulesGuidance,
   ROOM_LABELS,
   defaultDesignDirection,
   buildFurnishingCandidateSnapshot,
@@ -46,6 +49,27 @@ function tokensMatch(expected: string, received: string): boolean {
 
 function isUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
+/** Safe, guest-facing fit status; never expose planner/provider diagnostics. */
+function publicLayoutStatus(value: unknown): {
+  label: "VERIFIED LAYOUT" | "ESTIMATED LAYOUT";
+  verifiedFit: boolean;
+  planningStatus?: "unavailable";
+} | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const layout = value as Record<string, unknown>;
+  if (layout.version === 2 && layout.label === "VERIFIED LAYOUT" && layout.verifiedFit === true) {
+    return { label: "VERIFIED LAYOUT", verifiedFit: true };
+  }
+  if (layout.label === "ESTIMATED LAYOUT" && layout.verifiedFit === false) {
+    return {
+      label: "ESTIMATED LAYOUT",
+      verifiedFit: false,
+      ...(layout.kind === "planning-failed" ? { planningStatus: "unavailable" as const } : {}),
+    };
+  }
+  return undefined;
 }
 
 function sendExistingRestyleJob(
@@ -175,10 +199,11 @@ router.post(
       return;
     }
 
-    if (styleId !== undefined && !STYLE_ADDITIONS[styleId]) {
-      res.status(400).json({ error: `Unknown styleId "${styleId}". Valid values: ${Object.keys(STYLE_ADDITIONS).join(", ")}` });
+    if (styleId !== undefined && styleId !== EARTHY_MODERN_STYLE_ID && !LEGACY_STYLE_IDS.includes(styleId)) {
+      res.status(400).json({ error: `Unknown styleId "${styleId}". Valid values: ${[EARTHY_MODERN_STYLE_ID, ...LEGACY_STYLE_IDS].join(", ")}` });
       return;
     }
+    const normalizedStyleId = normalizeNewStyleId(styleId);
 
     if (!ROOM_LABELS[roomType]) {
       res.status(400).json({ error: `Unknown roomType "${roomType}". Valid values: ${Object.keys(ROOM_LABELS).join(", ")}` });
@@ -215,7 +240,7 @@ router.post(
     const roomProgram = await generateRoomProgram(
       roomAnalysis,
       roomType,
-      styleId,
+       normalizedStyleId,
       parsedMood.moodId ?? defaultDesignDirection(),
       parsedDims.dims,
       req.log,
@@ -228,7 +253,7 @@ router.post(
       matchedItems = await matchCatalogItems(
         roomType,
         parsedMood.moodId ?? defaultDesignDirection(),
-        styleId,
+         normalizedStyleId,
         24,
         req.log,
       );
@@ -245,9 +270,11 @@ router.post(
     }
     matchedItems = await enrichCatalogCandidatesForProgram(roomProgram, matchedItems, req.log);
     const candidateSnapshot = {
-      ...buildFurnishingCandidateSnapshot(roomType, matchedItems, parsedDims.dims, roomProgram),
+       ...buildFurnishingCandidateSnapshot(roomType, matchedItems, parsedDims.dims, roomProgram),
       roomAnalysis,
       roomProgram,
+       rulesVersion: "2.0",
+       houseStyle: loadRoomRulesGuidance(),
     };
     const roleCompatibleIds = new Set(candidateSnapshot.requirements.flatMap((requirement) =>
       requirement.alternatives.flatMap((item) => item.id ? [item.id] : []),
@@ -277,7 +304,7 @@ router.post(
       candidateSnapshot.requirements.flatMap((requirement) => requirement.alternatives).find((item) => item.id === id) ?? [],
     );
     const prompt = buildRestylePrompt(
-      styleId,
+       normalizedStyleId,
       roomType,
       parsedDims.dims,
       matchedItems,
@@ -309,7 +336,7 @@ router.post(
           candidateSnapshot,
           roomAnalysis,
           roomProgram,
-          ...(styleId ? { styleId } : {}),
+           styleId: normalizedStyleId,
           roomType,
           ...(parsedDims.dims ? { roomDimensions: parsedDims.dims } : {}),
         })
@@ -337,7 +364,7 @@ router.post(
         if (racingJob.status === "queued") startRestyleJob(racingJob.id, req.log);
         return;
       }
-      req.log.info({ jobId: job.id, styleId, storageKey }, "Queued durable room redesign");
+       req.log.info({ jobId: job.id, styleId: normalizedStyleId, storageKey }, "Queued durable room redesign");
       sendExistingRestyleJob(res, job);
       startRestyleJob(job.id, req.log);
     } catch (err) {
@@ -393,6 +420,9 @@ router.post(
             ...(job.styleId ? { styleId: job.styleId } : {}),
             reviewStatus: "pending",
             statusToken: statusTokenFor(job.outputStorageKey),
+            ...(publicLayoutStatus(job.layoutPlan)
+              ? { layout: publicLayoutStatus(job.layoutPlan) }
+              : {}),
           },
         });
         return;
@@ -403,6 +433,9 @@ router.post(
         status: job.status,
         progress: job.progress,
         ...(job.status === "failed" && job.errorMessage ? { error: job.errorMessage } : {}),
+        ...(publicLayoutStatus(job.layoutPlan)
+          ? { layout: publicLayoutStatus(job.layoutPlan) }
+          : {}),
         ...(job.status === "failed" && job.layoutPlan && typeof job.layoutPlan === "object" &&
           !Array.isArray(job.layoutPlan) &&
           "planningError" in job.layoutPlan
@@ -492,6 +525,7 @@ router.post("/image-gen/saved-designs", async (req: Request, res: Response) => {
         progress: job.progress,
         error: job.errorMessage,
         roomType: job.roomType,
+        styleId: job.styleId,
         roomDimensions: job.roomDimensions,
         createdAt: job.createdAt.toISOString(),
         sourceUrl,
@@ -500,6 +534,9 @@ router.post("/image-gen/saved-designs", async (req: Request, res: Response) => {
         thumbnailUrl,
         outputStorageKey: job.outputStorageKey,
         products,
+        ...(publicLayoutStatus(job.layoutPlan)
+          ? { layout: publicLayoutStatus(job.layoutPlan) }
+          : {}),
       };
     }));
     res.json({ designs });
@@ -586,7 +623,7 @@ router.post("/image-gen/saved-designs/:id/regenerate", async (req: Request, res:
         progress: "Preparing your regenerated design",
         sourceStorageKey: sourceJob.sourceStorageKey,
         prompt: buildRestylePrompt(
-          sourceJob.styleId ?? undefined,
+          EARTHY_MODERN_STYLE_ID,
           sourceJob.roomType,
           roomDimensions,
           sourceProducts,
@@ -604,7 +641,7 @@ router.post("/image-gen/saved-designs/:id/regenerate", async (req: Request, res:
           candidateSnapshot: sourceJob.candidateSnapshot,
           roomProgram: sourceJob.roomProgram,
           attemptLog: [],
-        styleId: sourceJob.styleId,
+        styleId: EARTHY_MODERN_STYLE_ID,
         roomType: sourceJob.roomType,
         ...(roomDimensions ? { roomDimensions } : {}),
       })

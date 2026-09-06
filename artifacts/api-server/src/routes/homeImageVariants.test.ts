@@ -21,6 +21,7 @@ const mockCallInteriorDesign = vi.hoisted(() => vi.fn());
 const mockAnalyzeRoomLayout = vi.hoisted(() => vi.fn());
 const mockPlanCatalogSnapshotWithRecovery = vi.hoisted(() => vi.fn());
 const mockRecordGeneratedImageProducts = vi.hoisted(() => vi.fn());
+const mockVerifyProductPresence = vi.hoisted(() => vi.fn());
 const mockCatalogUnavailableError = vi.hoisted(() => {
   class CatalogUnavailableError extends Error {
     constructor() {
@@ -61,6 +62,9 @@ vi.mock("../lib/roomLayoutPlan.js", () => {
 
 vi.mock("../lib/generatedImageProducts.js", () => ({
   recordGeneratedImageProducts: mockRecordGeneratedImageProducts,
+}));
+vi.mock("../lib/productPresenceVerification.js", () => ({
+  verifyProductPresence: mockVerifyProductPresence,
 }));
 
 // Mock auth — returns an authenticated user with id "user-1".
@@ -245,6 +249,7 @@ describe("POST /home-images/:id/restyle", () => {
     mockPlanCatalogSnapshotWithRecovery.mockReset();
     mockCallInteriorDesign.mockReset();
     mockRecordGeneratedImageProducts.mockReset();
+    mockVerifyProductPresence.mockReset();
     mockAnalyzeRoomLayout.mockResolvedValue(VALIDATED_LAYOUT);
     mockPlanCatalogSnapshotWithRecovery.mockImplementation(async (_url, _roomType, snapshot) => ({
       layoutPlan: VALIDATED_LAYOUT,
@@ -253,6 +258,11 @@ describe("POST /home-images/:id/restyle", () => {
     }));
     mockCallInteriorDesign.mockResolvedValue({ buffer: Buffer.from("fake-jpeg"), graded: true });
     mockRecordGeneratedImageProducts.mockResolvedValue(undefined);
+    mockVerifyProductPresence.mockImplementation(async (_image, products) => ({
+      outcome: "verified",
+      findings: [],
+      verifiedItems: products,
+    }));
     // Default: catalog has one item (success path).
     mockMatchCatalogItems.mockResolvedValue([CATALOG_ITEM]);
     setupDbForSuccess();
@@ -301,7 +311,7 @@ describe("POST /home-images/:id/restyle", () => {
       .send({ imageKey: "concept1", roomType: "living-room" });
     expect(res.status).toBe(201);
     expect(mockMatchCatalogItems).toHaveBeenCalledWith(
-      "living-room", "warm-collected", undefined, 24, expect.anything(),
+      "living-room", "warm-collected", "earthy-modern", 24, expect.anything(),
     );
     expect(mockAnalyzeSourceRoom).toHaveBeenCalledWith(
       "https://storage.example.com/photo.jpg",
@@ -397,6 +407,24 @@ describe("POST /home-images/:id/restyle", () => {
     expect(mockRecordGeneratedImageProducts).toHaveBeenCalledWith(
       "/objects/generated/restyle.jpg",
       [expect.objectContaining({ id: placed.id })],
+    );
+  });
+
+  it("records only verifier-approved catalog IDs", async () => {
+    mockVerifyProductPresence.mockResolvedValue({
+      outcome: "verified",
+      findings: [],
+      verifiedItems: [{ ...CATALOG_ITEM, id: "catalog-chair" }],
+    });
+    const res = await request(app)
+      .post("/home-images/img-1/restyle")
+      .set(AUTH_HEADER)
+      .send({ imageKey: "concept1", styleId: "warm-minimal" });
+
+    expect(res.status).toBe(201);
+    expect(mockRecordGeneratedImageProducts).toHaveBeenCalledWith(
+      "/objects/generated/restyle.jpg",
+      [expect.objectContaining({ id: "catalog-chair" })],
     );
   });
 

@@ -144,7 +144,7 @@ describe("matchCatalogItems", () => {
     }
   });
 
-  it("does not fall back to a room-only match when direction differs", async () => {
+  it("uses room compatibility and Earthy Modern eligibility, not legacy direction", async () => {
     const roomItem = makeRow({
       name: "RoomItem",
       designDirections: ["light-timeless"], // different direction
@@ -154,7 +154,7 @@ describe("matchCatalogItems", () => {
     mockOrderBy.mockResolvedValue([roomItem]);
 
     const result = await matchCatalogItems("living-room", "warm-collected", "warm-minimal");
-    expect(result).toEqual([]);
+    expect(result).toHaveLength(1);
   });
 
   it("never widens beyond the requested room", async () => {

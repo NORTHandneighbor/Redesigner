@@ -14,7 +14,7 @@ const REPLICATE_GPT_IMAGE_URL =
 // Use the largest stable 2048-class size nearest the source ratio instead:
 // this improves the provider's actual generated detail without upscaling or
 // forcing every room into a square crop.
-const SUPPORTED_OUTPUT_SIZES = [
+export const SUPPORTED_OUTPUT_SIZES = [
   { value: "2048x2048", ratio: 1 },
   { value: "2048x1152", ratio: 16 / 9 },
   { value: "1152x2048", ratio: 9 / 16 },
@@ -23,6 +23,7 @@ const SUPPORTED_OUTPUT_SIZES = [
   { value: "1536x1024", ratio: 3 / 2 },
   { value: "1024x1536", ratio: 2 / 3 },
 ] as const;
+export type SupportedOutputSize = (typeof SUPPORTED_OUTPUT_SIZES)[number]["value"];
 
 export type ImageEditSource =
   | string
@@ -97,7 +98,8 @@ async function sourceBufferForMetadata(source: ImageEditSource): Promise<Buffer>
   return Buffer.from(await response.arrayBuffer());
 }
 
-async function outputSizeForSource(source: ImageEditSource): Promise<(typeof SUPPORTED_OUTPUT_SIZES)[number]["value"]> {
+/** Select a provider canvas from the authoritative original, without cropping it. */
+export async function outputSizeForSource(source: ImageEditSource): Promise<SupportedOutputSize> {
   try {
     const metadata = await sharp(await sourceBufferForMetadata(source)).metadata();
     if (!metadata.width || !metadata.height) throw new Error("image dimensions unavailable");
@@ -179,6 +181,7 @@ async function waitForOutput(prediction: ReplicatePrediction, token: string): Pr
 export async function editWithGptImage(
   sources: ImageEditSource[],
   prompt: string,
+  outputSize?: SupportedOutputSize,
 ): Promise<GeneratedImage> {
   const token = process.env.REPLICATE_API_TOKEN;
   if (!token) {
@@ -191,7 +194,7 @@ export async function editWithGptImage(
     throw new Error("At least one image source is required for an image edit");
   }
 
-  const outputSize = await outputSizeForSource(sources[0]);
+  const pinnedOutputSize = outputSize ?? await outputSizeForSource(sources[0]);
   let response: Response;
   try {
     response = await fetch(REPLICATE_GPT_IMAGE_URL, {
@@ -205,7 +208,7 @@ export async function editWithGptImage(
         input: {
           prompt,
           input_images: sources.map(sourceToReplicateReference),
-          aspect_ratio: outputSize,
+          aspect_ratio: pinnedOutputSize,
           quality: "high",
           number_of_images: 1,
           output_format: "png",

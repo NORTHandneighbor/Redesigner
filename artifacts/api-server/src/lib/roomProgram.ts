@@ -1,7 +1,7 @@
 import {
   loadRoomRulesGuidance,
   MOODS,
-  STYLE_ADDITIONS,
+  EARTHY_MODERN_STYLE_ID,
   type PipelineLogger,
   type RoomDimensions,
 } from "./interiorRestyle.js";
@@ -226,19 +226,11 @@ export function validateRoomProgram(
   const root = object(value, "root");
   if (root.version !== 1) throw new Error("Room program version must be 1");
   if (!MOODS[moodId]) throw new Error(`Unknown room program mood "${moodId}"`);
-  if (styleId && !STYLE_ADDITIONS[styleId]) {
-    throw new Error(`Unknown room program style "${styleId}"`);
-  }
   const anchors = object(root.paletteAnchors, "paletteAnchors");
   const materialStory = list(root.materialStory, "materialStory", 3, 5);
-  const styleMaterials = styleId
-    ? STYLE_ADDITIONS[styleId].paletteMaterials
-    : [
-        "warm wood", "linen", "wool", "natural stone", "woven texture",
-        "aged metal", "warm metal", "ceramic", "restrained black",
-      ];
-  if (styleId && materialStory.some((material) => !materialBelongsToStyle(material, styleMaterials))) {
-    throw new Error("Room program materialStory must use the selected style paletteMaterials");
+  const styleMaterials = loadRoomRulesGuidance().paletteMaterials;
+  if (materialStory.some((material) => !materialBelongsToStyle(material, styleMaterials))) {
+    throw new Error("Room program materialStory must use the current Earthy Modern palette and materials");
   }
   const accentColor = text(anchors.accentColor, "paletteAnchors.accentColor", 100);
   if (/^(beige|cream|ivory|white|gray|grey|greige|taupe|neutral)$/i.test(accentColor)) {
@@ -270,7 +262,7 @@ export function validateRoomProgram(
     : [];
   return {
     version: 1,
-    ...(styleId ? { styleId } : {}),
+    styleId: EARTHY_MODERN_STYLE_ID,
     moodId,
     paletteAnchors: {
       // The observed floor is immutable context; never trust a freely chosen model value here.
@@ -357,7 +349,6 @@ function programPrompt(
   dimensions?: RoomDimensions,
 ): string {
   const rules = loadRoomRulesGuidance();
-  const style = styleId ? STYLE_ADDITIONS[styleId] : undefined;
   const measuredArea = dimensions?.widthFt && dimensions.lengthFt
     ? dimensions.widthFt * dimensions.lengthFt
     : null;
@@ -380,10 +371,8 @@ function programPrompt(
     "landscapes. Choose art only when this room needs it and rotate among botanicals, abstracts, architectural drawings, " +
     "photography, antique sketches, textile art, landscapes, sculpture, and intentional negative space. " +
     `Brand direction: ${rules.designDirection} Visual standard: ${rules.visualQuality} Avoid: ${rules.avoidList} ` +
-    (style
-      ? `Selected style ${style.name}: ${style.thesis} Allowed materialStory values must be drawn only from this exact ` +
-        `paletteMaterials list: ${JSON.stringify(style.paletteMaterials)}. Forms: ${style.forms.join(", ")}. `
-      : "No legacy style is selected; use three to five materials from the shared brand vocabulary. ") +
+    `Earthy Modern: ${rules.designThesis} Allowed materialStory values must be drawn only from this exact ` +
+      `Palette and materials list: ${JSON.stringify(rules.paletteMaterials)}. Forms: ${rules.forms.join(", ")}. Avoid: ${rules.styleAvoid.join(", ")}. ` +
     `Mood ${MOODS[moodId]?.label ?? moodId}: ${MOODS[moodId]?.direction ?? rules.moodFragment} ` +
     `Selected room type: ${selectedRoomType}. Source analysis: ${JSON.stringify(analysis)}. ` +
     `Provided measurements: ${JSON.stringify(dimensions ?? null)}. ` +

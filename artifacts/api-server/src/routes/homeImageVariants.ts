@@ -14,6 +14,9 @@ import {
   parseMoodId,
   ROOM_LABELS,
   STYLE_ADDITIONS,
+  EARTHY_MODERN_STYLE_ID,
+  LEGACY_STYLE_IDS,
+  normalizeNewStyleId,
   type RoomDimensions,
   type CatalogPromptItem,
   defaultDesignDirection,
@@ -29,6 +32,7 @@ import { analyzeRoomLayout, planCatalogSnapshotWithRecovery, RoomLayoutPlanningE
 import { analyzeSourceRoom, type RoomAnalysis } from "../lib/roomAnalysis.js";
 import { generateRoomProgram, type RoomProgram } from "../lib/roomProgram.js";
 import { enrichCatalogCandidatesForProgram } from "../lib/catalogCasting.js";
+import { verifyProductPresence } from "../lib/productPresenceVerification.js";
 
 /**
  * Attach a shop-the-look token to a variant record when its storage key is a
@@ -60,13 +64,14 @@ function styleIdFromLabel(styleLabel?: string): string | undefined {
 }
 
 function resolveStyleId(styleLabel?: string, styleId?: string): string | undefined {
-  const resolved = styleId !== undefined
-    ? (STYLE_ADDITIONS[styleId] ? styleId : undefined)
-    : styleIdFromLabel(styleLabel);
-  if ((styleId !== undefined || styleLabel !== undefined) && !resolved) {
+  const legacy = styleId !== undefined ? styleId : styleIdFromLabel(styleLabel);
+  if (styleLabel !== undefined && styleId === undefined && !legacy) {
+    throw new UnknownStyleError(styleLabel);
+  }
+  if (legacy !== undefined && legacy !== EARTHY_MODERN_STYLE_ID && !LEGACY_STYLE_IDS.includes(legacy)) {
     throw new UnknownStyleError(styleId ?? styleLabel);
   }
-  return resolved;
+  return normalizeNewStyleId(legacy);
 }
 
 /**
@@ -379,8 +384,14 @@ router.post(
       // Record which catalog products furnished this image so Shop This Look
       // can link to the actual items. Best effort.
       try {
-        // Record only the products actually inserted on the photo-guided path.
-        await recordGeneratedImageProducts(storageKey, selectShoppableCatalogItems(matchedItems));
+        // Record only products the post-render identity check can prove are in
+        // the final image. A verifier failure intentionally yields no items.
+        const presence = await verifyProductPresence(
+          imageBuffer,
+          selectShoppableCatalogItems(matchedItems),
+          req.log,
+        );
+        await recordGeneratedImageProducts(storageKey, presence.verifiedItems);
       } catch (err) {
         req.log.warn({ err, storageKey }, "Could not record generated-image products");
       }

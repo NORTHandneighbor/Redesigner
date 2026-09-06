@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { editWithGptImage, OPENAI_IMAGE_MODEL } from "./openaiImage.js";
+import { editWithGptImage, OPENAI_IMAGE_MODEL, outputSizeForSource } from "./openaiImage.js";
 
 const PREDICTION_URL = "https://api.replicate.com/v1/models/openai/gpt-image-2/predictions";
 const OUTPUT_URL = "https://replicate.delivery/generated-room.webp";
@@ -114,6 +114,28 @@ describe("editWithGptImage", () => {
     expect(input.input_images).toEqual([
       `data:image/jpeg;base64,${retryImage.toString("base64")}`,
     ]);
+  });
+
+  it("honors a pinned original canvas rather than deriving a retry canvas", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "test-token");
+    const retryImage = await imageBuffer(200, 300);
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(succeededPrediction()), { status: 200 }))
+      .mockResolvedValueOnce(outputResponse());
+    vi.stubGlobal("fetch", fetchMock);
+
+    await editWithGptImage(
+      [{ buffer: retryImage, contentType: "image/jpeg" }],
+      "Keep the source framing.",
+      "1536x1024",
+    );
+    expect(JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body)).input.aspect_ratio)
+      .toBe("1536x1024");
+  });
+
+  it("chooses a supported canvas from the original source dimensions", async () => {
+    expect(await outputSizeForSource({ buffer: await imageBuffer(300, 200), contentType: "image/jpeg" }))
+      .toBe("1536x1024");
   });
 
   it("polls a pending prediction until Replicate returns an output", async () => {

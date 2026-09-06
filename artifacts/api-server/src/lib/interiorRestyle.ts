@@ -5,8 +5,10 @@ import path from "path";
 import {
   editWithGptImage,
   OpenAiImageError,
+  outputSizeForSource,
   type GeneratedImage,
   type ImageEditSource,
+  type SupportedOutputSize,
 } from "./openaiImage.js";
 import {
   describeRoomLayout,
@@ -599,11 +601,51 @@ function findRoomRulesFile(): string | null {
 /** Extract the fenced code block that follows a given markdown heading. */
 export interface RoomRulesGuidance {
   architectureClause: string;
+  functionMustKeep: string;
   designDirection: string;
   visualQuality: string;
   defaultMoodId: string;
   moodFragment: string;
   avoidList: string;
+  styleId: "earthy-modern";
+  styleName: string;
+  designThesis: string;
+  requiredSignals: string[];
+  paletteMaterials: string[];
+  forms: string[];
+  styleAvoid: string[];
+}
+
+export const EARTHY_MODERN_STYLE_ID = "earthy-modern" as const;
+/** Kept only so saved pre-v2 records can be displayed; never use for new work. */
+export const LEGACY_STYLE_IDS = Object.keys(STYLE_ADDITIONS);
+export function normalizeNewStyleId(_raw?: unknown): typeof EARTHY_MODERN_STYLE_ID {
+  return EARTHY_MODERN_STYLE_ID;
+}
+
+/** A deterministic inventory makes an absent opening as explicit as a present one. */
+export function describeOpeningInventory(analysis?: RoomAnalysis | null): string {
+  if (!analysis) {
+    return "OPENING INVENTORY — unavailable; preserve only openings visible in IMAGE 1. Do not invent any opening.";
+  }
+  const windowText = analysis.openings.windows.length
+    ? analysis.openings.windows.map((opening, index) =>
+        `window ${index + 1}: wall=${opening.wallId}, normalizedX=${opening.normalizedX.toFixed(3)}, normalizedWidth=${opening.normalizedWidth.toFixed(3)}`,
+      ).join("; ")
+    : "0 windows";
+  const doorText = analysis.openings.doors.length
+    ? analysis.openings.doors.map((opening, index) =>
+        `door ${index + 1}: wall=${opening.wallId}, normalizedX=${opening.normalizedX.toFixed(3)}, normalizedWidth=${opening.normalizedWidth.toFixed(3)}, swingsInto=${opening.swingsInto}`,
+      ).join("; ")
+    : "0 doors";
+  return `OPENING INVENTORY — exactly ${analysis.openings.windows.length} window(s): ${windowText}. Exactly ${analysis.openings.doors.length} door(s): ${doorText}. Preserve every listed opening at its listed wall and normalized position/width; do not invent, add, remove, duplicate, move, resize, or convert an opening.`;
+}
+
+export function describeFunctionCriticalItems(analysis?: RoomAnalysis | null, rules?: RoomRulesGuidance): string {
+  const items = analysis?.functionCriticalItems ?? [];
+  return items.length
+    ? `MUST-KEEP FUNCTION — ${rules?.functionMustKeep ?? ""} Preserve these existing functional items exactly and keep them usable: ${items.join(", ")}. They may only be removed when a cast product replaces the exact same functional role.`
+    : `MUST-KEEP FUNCTION — ${rules?.functionMustKeep ?? ""} No additional function-critical movable items were observed; preserve the room's stated function and circulation.`;
 }
 
 /**
@@ -623,6 +665,8 @@ export function loadRoomRulesGuidance(): RoomRulesGuidance {
       "or doors. Do not alter walls, ceiling height, room dimensions, flooring, trim, fireplaces, or " +
       "built-ins. Change only the furniture, soft furnishings, and decor. The result should look like " +
       "the same room after a designer made only that change — not a different room.",
+    functionMustKeep:
+      "Preserve room function, required circulation, and must-keep movable items. Do not remove an item required for the room's stated use unless an authorized replacement serves the exact same role.",
     designDirection:
       "North + Neighbor is warm American traditional with organic texture, restrained modern simplicity, " +
       "and intentional mood. Create a timeless, warm, collected, cozy, elevated, approachable, layered, " +
@@ -638,6 +682,13 @@ export function loadRoomRulesGuidance(): RoomRulesGuidance {
     avoidList:
       "Avoid: generic AI beige interior, warped or impossible furniture, duplicated accessories, " +
       "distorted architecture, cool gray tones, blown-out overhead lighting, unrealistic shadows, flat lighting.",
+    styleId: EARTHY_MODERN_STYLE_ID,
+    styleName: "Earthy Modern",
+    designThesis: "Grounded architectural clarity softened by tactile natural materials, tailored comfort, and a few sculptural, collected moments.",
+    requiredSignals: ["clean modern structure", "warm wood or natural stone", "tactile textiles", "controlled earthy contrast", "edited negative space", "disciplined non-glossy storage"],
+    paletteMaterials: ["parchment", "mushroom", "clay", "warm taupe", "walnut", "warm oak", "honed stone", "linen", "wool", "ceramic", "aged brass"],
+    forms: ["clean-lined or softly tailored seating", "simple substantial volumes", "flat or minimally detailed cabinetry", "rounded edges balanced by clean planes"],
+    styleAvoid: ["white lacquer storage", "cream-on-cream seating", "green wall paneling", "generic designer-office styling"],
   };
   try {
     const file = findRoomRulesFile();
@@ -659,6 +710,7 @@ export function loadRoomRulesGuidance(): RoomRulesGuidance {
     };
 
     const lock = templateSection("ARCHITECTURE LOCK");
+    const functionMustKeep = templateSection("MUST-KEEP FUNCTION");
     const architectureClause = lock
       ? `Preserve exactly: ${lock} Change only the furniture, soft furnishings, and decor — the result ` +
         `should look like the same room after a designer made only that change, not a different room.`
@@ -696,14 +748,35 @@ export function loadRoomRulesGuidance(): RoomRulesGuidance {
     // prompt within the model's token budget.
     const negative = templateSection("NEGATIVE CONSTRAINTS");
     const avoidList = negative ? (negative.length > 700 ? `${negative.slice(0, 699).trimEnd()}…` : negative) : null;
+    // These labels are deliberately extracted by name, never by section number.
+    const earthySection = /###\s+Earthy Modern\s*\n([\s\S]*?)(?=\n##|\n###|\s*$)/i.exec(md)?.[1] ?? "";
+    const namedStyleField = (label: string): string | null => {
+      const match = new RegExp(`\\*\\*${label}:\\*\\*\\s*([\\s\\S]*?)(?=\\n\\s*\\*\\*|$)`, "i").exec(earthySection);
+      return match?.[1]?.replace(/\s+/g, " ").trim() || null;
+    };
+    const asList = (value: string | null, fallbackValue: string[]) =>
+      value ? value.split(/[;,]/).map((item) => item.trim()).filter(Boolean) : fallbackValue;
+    const designThesis = namedStyleField("Design thesis");
+    const requiredSignals = namedStyleField("Required signals");
+    const paletteMaterials = namedStyleField("Palette and materials");
+    const forms = namedStyleField("Forms");
+    const styleAvoid = namedStyleField("Avoid");
 
     return {
       architectureClause: architectureClause ?? fallback.architectureClause,
+      functionMustKeep: functionMustKeep ?? fallback.functionMustKeep,
       designDirection: designDirection ?? fallback.designDirection,
       visualQuality: visualQuality ?? fallback.visualQuality,
       defaultMoodId: MOODS[defaultMoodId] ? defaultMoodId : fallback.defaultMoodId,
       moodFragment: moodFragment ?? fallback.moodFragment,
       avoidList: avoidList ?? fallback.avoidList,
+      styleId: EARTHY_MODERN_STYLE_ID,
+      styleName: "Earthy Modern",
+      designThesis: designThesis ?? fallback.designThesis,
+      requiredSignals: asList(requiredSignals, fallback.requiredSignals),
+      paletteMaterials: asList(paletteMaterials, fallback.paletteMaterials),
+      forms: asList(forms, fallback.forms),
+      styleAvoid: asList(styleAvoid, fallback.styleAvoid),
     };
   } catch {
     return fallback; // never let a broken rules file take down the pipeline
@@ -1166,7 +1239,6 @@ export function buildDesignBrief(
   analysis: RoomAnalysis,
   rules: RoomRulesGuidance,
 ): string {
-  const style = program.styleId ? STYLE_ADDITIONS[program.styleId] : undefined;
   const mood = MOODS[program.moodId];
   const anchors = program.paletteAnchors;
   const roleComposition = program.roles
@@ -1177,10 +1249,8 @@ export function buildDesignBrief(
     `editable wall finish, ${anchors.dominantWood} as the dominant wood, ${anchors.metalFinish} for metal, ` +
     `${anchors.accentColor} as the intentional saturated accent, and ${anchors.groundingValue} as the dark grounding value. ` +
     `Material story: ${program.materialStory.join(", ")}; repeat these materials with restraint and believable variation. ` +
-    `Style required signals: ${style
-      ? `${style.name} — ${style.requiredSignals.join(", ")}`
-      : rules.designDirection}. ` +
-    `Forms: ${style?.forms.join(", ") ?? "balanced silhouettes, practical scale, and fewer, better choices"}. ` +
+    `Earthy Modern required signals: ${rules.requiredSignals.join(", ")}. ` +
+    `Forms: ${rules.forms.join(", ")}. Avoid: ${rules.styleAvoid.join(", ")}. ` +
     `Mood direction: ${mood?.direction ?? rules.moodFragment} ` +
     `Composition notes: ${program.compositionNotes} Use the source focal wall (${analysis.focalWall.wallId}: ` +
     `${analysis.focalWall.rationale}), respond to ${analysis.naturalLight.strength} ${analysis.naturalLight.quality} ` +
@@ -1198,13 +1268,11 @@ function legacyDesignBrief(
   moodId: string | undefined,
   rules: RoomRulesGuidance,
 ): string {
-  const style = styleId ? STYLE_ADDITIONS[styleId] : undefined;
   const mood = moodId ? MOODS[moodId] : undefined;
   return (
-    `DESIGN BRIEF — ${style ? "" : "Follow the current North + Neighbor design direction. "}` +
-    `Palette and materials: ${style?.paletteMaterials.join(", ") ?? rules.designDirection}. ` +
-    `Style required signals: ${style?.requiredSignals.join(", ") ?? rules.designDirection}. ` +
-    `Forms: ${style?.forms.join(", ") ?? "balanced, practical, room-appropriate forms"}. ` +
+    `DESIGN BRIEF — Follow the current Earthy Modern North + Neighbor direction. ` +
+    `Design thesis: ${rules.designThesis}. Palette and materials: ${rules.paletteMaterials.join(", ")}. ` +
+    `Required signals: ${rules.requiredSignals.join(", ")}. Forms: ${rules.forms.join(", ")}. Avoid: ${rules.styleAvoid.join(", ")}. ` +
     `Mood direction: ${mood?.direction ?? rules.moodFragment}. ` +
     `Composition notes: use fewer, better choices in a timeless, warm, collected, livable arrangement. ` +
     `— END DESIGN BRIEF.`
@@ -1227,17 +1295,22 @@ function conciseNegativeConstraints(rules: RoomRulesGuidance, styleId?: string):
     )
     .slice(0, 7)
     .map((part) => part.split(/\s+/).slice(0, 8).join(" "));
-  const styleText = styleId ? STYLE_ADDITIONS[styleId]?.avoid.slice(0, 4) ?? [] : [];
-  return `NEGATIVE CONSTRAINTS — ${[...new Set([...rulesText, ...styleText])].join("; ")}.`;
+  return `NEGATIVE CONSTRAINTS — ${[...new Set([...rulesText, ...rules.styleAvoid])].join("; ")}.`;
 }
 
-function architectureAndQualityClauses(rules: RoomRulesGuidance, styleId?: string): string {
+function architectureAndQualityClauses(
+  rules: RoomRulesGuidance,
+  styleId?: string,
+  analysis?: RoomAnalysis | null,
+): string {
   return (
     "ARCHITECTURE — preserve the exact camera, lens perspective, crop, room dimensions, walls, windows, doors, ceiling " +
     "geometry, flooring, fireplaces, vents, and built-ins. Change only elements explicitly named in " +
     "this pass; never move, resize, add, or remove architecture. " +
     `QUALITY — North + Neighbor visual standard: ${rules.visualQuality} Render crisp natural edges, true product detail, realistic material texture, ` +
     "clean straight lines, accurate scale, natural contact shadows, and photorealistic detail generated natively. " +
+    `${describeOpeningInventory(analysis)} ${describeFunctionCriticalItems(analysis, rules)} ` +
+    "HARD FAIL: any invented opening, missing opening, or changed opening is unacceptable. " +
     conciseNegativeConstraints(rules, styleId)
   );
 }
@@ -1259,10 +1332,9 @@ export function buildRestylePrompt(
   roomProgram?: RoomProgram | null,
 ): string {
   const room = ROOM_LABELS[roomType] ?? roomType.replace(/-/g, " ");
-  const style = styleId ? STYLE_ADDITIONS[styleId] : undefined;
   const rules = loadRoomRulesGuidance();
-  const name = style?.name ?? "North + Neighbor";
-  const furnishings = style?.furnishings ?? "room-appropriate furniture, rugs, lighting, art, and decor";
+  const name = rules.styleName;
+  const furnishings = "room-appropriate Earthy Modern furniture, rugs, lighting, art, and decor";
   const catalogText = describeCatalogItems(catalogItems);
   const plan = planRoomFurnishings(roomType, [], dimensions, roomProgram);
   const designBrief = roomProgram && roomAnalysis
@@ -1287,7 +1359,7 @@ export function buildRestylePrompt(
     (!dimensions?.widthFt || !dimensions.lengthFt || !dimensions.ceilingHeightFt
       ? "Room measurements are incomplete. This is an ESTIMATED LAYOUT, not a verified measured fit: use conservative smaller-scale pieces, generous clearance, perimeter placement, and fewer items; do not claim that any product fit is verified. "
       : "") +
-    architectureAndQualityClauses(rules, styleId)
+    architectureAndQualityClauses(rules, styleId, roomAnalysis)
   );
 }
 
@@ -1317,8 +1389,31 @@ function imageAsDataUrl(image: GeneratedImage): string {
   return `data:${image.contentType};base64,${image.buffer.toString("base64")}`;
 }
 
-async function normaliseGeneratedImage(image: GeneratedImage): Promise<GeneratedImage> {
+function expectedOutputPixels(size: SupportedOutputSize): { width: number; height: number } {
+  const [width, height] = size.split("x").map(Number);
+  return { width, height };
+}
+
+/** Reject an intermediate whose provider pixels no longer match the original pinned canvas. */
+export async function validateGeneratedImageCanvas(
+  image: GeneratedImage,
+  pinnedSize: SupportedOutputSize,
+): Promise<void> {
+  const metadata = await sharp(image.buffer).metadata();
+  const expected = expectedOutputPixels(pinnedSize);
+  if (metadata.width !== expected.width || metadata.height !== expected.height) {
+    throw new OpenAiImageError(
+      "The AI image service returned an unusable result. Please try again.",
+      `Architecture drift guard rejected generated dimensions ${metadata.width ?? "unknown"}x${metadata.height ?? "unknown"}; pinned original canvas is ${pinnedSize}`,
+    );
+  }
+}
+
+async function normaliseGeneratedImage(image: GeneratedImage, pinnedSize?: SupportedOutputSize): Promise<GeneratedImage> {
   await validateGeneratedImage(image.buffer);
+  if (pinnedSize) {
+    await validateGeneratedImageCanvas(image, pinnedSize);
+  }
   return image;
 }
 
@@ -1336,11 +1431,11 @@ async function runGeneratedImageWithGradeCheck(
     architecture: (narrowedPrompt: string) => Promise<GeneratedImage>;
     quality: (narrowedPrompt: string) => Promise<GeneratedImage>;
   },
-): Promise<{ image: GeneratedImage; graded: boolean }> {
+): Promise<{ image: GeneratedImage; graded: boolean; structuralGrade: StructuralGradeResult | null }> {
   const grade = await gradeStructuralFidelity(sourceUrl, imageAsDataUrl(firstImage), log);
   if (grade === null) {
     log.info({}, "Structural grader unavailable — serving first GPT Image result without grade check");
-    return { image: firstImage, graded: false };
+    return { image: firstImage, graded: false, structuralGrade: null };
   }
 
   log.info(
@@ -1358,7 +1453,7 @@ async function runGeneratedImageWithGradeCheck(
       ? "Structural grade passed"
       : `Structural grade failed (arch=${grade.scores.architecture_camera}/30, total=${grade.total}/100, hard_fail=${grade.hard_fail})`,
   );
-  if (isGradePassing(grade)) return { image: firstImage, graded: true };
+  if (isGradePassing(grade)) return { image: firstImage, graded: true, structuralGrade: grade };
 
   const requiresArchitectureRetry =
     grade.hard_fail || grade.scores.architecture_camera < GRADE_ARCH_PASS;
@@ -1378,7 +1473,7 @@ async function runGeneratedImageWithGradeCheck(
 
   if (retryGrade === null) {
     log.info({ attempt: 2 }, "Retry structural grade unavailable — serving retry result (ungraded)");
-    return { image: retryImage, graded: false };
+    return { image: retryImage, graded: false, structuralGrade: null };
   }
 
   log.info(
@@ -1404,7 +1499,7 @@ async function runGeneratedImageWithGradeCheck(
         `arch=${retryGrade.scores.architecture_camera}/30, style=${retryGrade.scores.style_legibility}/20`,
     );
   }
-  return { image: retryImage, graded: true };
+  return { image: retryImage, graded: true, structuralGrade: retryGrade };
 }
 
 export async function callInteriorDesign(
@@ -1420,17 +1515,25 @@ export async function callInteriorDesign(
     roomProgram?: RoomProgram | null;
     roomAnalysis?: RoomAnalysis | null;
   } = {},
-): Promise<{ buffer: Buffer; graded: boolean }> {
+): Promise<{ buffer: Buffer; graded: boolean; structuralGrade: StructuralGradeResult | null }> {
   const plannedItems = (options.products ?? []).slice(0, 10);
+  // Pin once from the immutable original: sequential edits must never derive a
+  // canvas from a generated intermediate, which could silently change framing.
+  const pinnedOutputSize = await outputSizeForSource(sourceUrl);
+  // Some legacy callers supply their own prompt rather than buildRestylePrompt.
+  // Attach these source-analysis invariants here too, so no pass can omit them.
+  const sourceInvariants = `${describeOpeningInventory(options.roomAnalysis)} ${describeFunctionCriticalItems(options.roomAnalysis, loadRoomRulesGuidance())} ` +
+    "Preserve the exact source camera position, crop, orientation, and lens perspective. HARD FAIL: invented opening.";
+  const lockedPrompt = `${prompt} ${sourceInvariants}`;
 
   // One transient model failure must not discard the whole paid chain — retry
   // each GPT Image 2 pass once before giving up.
   const editWithRetry = async (images: ImageEditSource[], editPrompt: string): Promise<GeneratedImage> => {
     try {
-      return await normaliseGeneratedImage(await editWithGptImage(images, editPrompt));
+      return await normaliseGeneratedImage(await editWithGptImage(images, editPrompt, pinnedOutputSize), pinnedOutputSize);
     } catch (err) {
       log.info({ err }, "GPT Image 2 pass failed — retrying once");
-      return normaliseGeneratedImage(await editWithGptImage(images, editPrompt));
+      return normaliseGeneratedImage(await editWithGptImage(images, editPrompt, pinnedOutputSize), pinnedOutputSize);
     }
   };
 
@@ -1444,7 +1547,7 @@ export async function callInteriorDesign(
       const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
       const initialDesignBrief = designBriefFromPrompt(prompt, options.styleId);
       const rules = loadRoomRulesGuidance();
-      const passGuardrails = architectureAndQualityClauses(rules, options.styleId);
+      const passGuardrails = architectureAndQualityClauses(rules, options.styleId, options.roomAnalysis);
       const correctionSummary = (value: string) => {
         const withoutBrief = value.replace(/DESIGN BRIEF —[\s\S]*?— END DESIGN BRIEF\./, "");
         return clip(withoutBrief.replace(/\s+/g, " ").trim(), 500);
@@ -1473,7 +1576,8 @@ export async function callInteriorDesign(
         let editedImage = await editWithRetry(
           [sourceUrl],
           `Edit this photograph of a ${room}: remove all movable furniture, area rugs, floor and table lamps, wall art, ` +
-            `plants, and decorative objects, leaving the room empty. ${clearAndRestyle}` +
+            `plants, and decorative objects, leaving the room empty EXCEPT preserve these function-critical existing items: ` +
+            `${options.roomAnalysis?.functionCriticalItems?.join(", ") || "none observed"}. ${clearAndRestyle}` +
             (retryCorrection ? `RETRY CORRECTION — ${retryCorrection} ` : "") +
             passDesignBrief + " " +
             layoutSummary + " " +
@@ -1539,7 +1643,7 @@ export async function callInteriorDesign(
       );
       firstEditedImage = await runPlannedChain(initialDesignBrief);
       await options.onProgress?.("Checking room fidelity");
-      const { image, graded } = await runGeneratedImageWithGradeCheck(
+      const { image, graded, structuralGrade } = await runGeneratedImageWithGradeCheck(
         firstEditedImage,
         sourceUrl,
         options.layoutPlan ? `${prompt} ${describeRoomLayout(options.layoutPlan)}` : prompt,
@@ -1554,25 +1658,25 @@ export async function callInteriorDesign(
           ),
         },
       );
-      return { buffer: image.buffer, graded };
+      return { buffer: image.buffer, graded, structuralGrade };
     } else {
       log.info({}, "Running GPT Image 2 photo edit");
       await options.onProgress?.("Transforming your room");
-      firstEditedImage = await editWithRetry([sourceUrl], prompt);
+        firstEditedImage = await editWithRetry([sourceUrl], lockedPrompt);
     }
 
     await options.onProgress?.("Checking room fidelity");
-    const { image, graded } = await runGeneratedImageWithGradeCheck(
+    const { image, graded, structuralGrade } = await runGeneratedImageWithGradeCheck(
       firstEditedImage,
       sourceUrl,
-      options.layoutPlan ? `${prompt} ${describeRoomLayout(options.layoutPlan)}` : prompt,
+        options.layoutPlan ? `${lockedPrompt} ${describeRoomLayout(options.layoutPlan)}` : lockedPrompt,
       log,
       {
         architecture: (narrowedPrompt) => editWithRetry([sourceUrl], narrowedPrompt),
         quality: (narrowedPrompt) => editWithRetry([firstEditedImage], narrowedPrompt),
       },
     );
-    return { buffer: image.buffer, graded };
+    return { buffer: image.buffer, graded, structuralGrade };
   } catch (error) {
     if (error instanceof OpenAiImageError) {
       throw new ProviderError(error.userMessage, error.message);
@@ -1650,11 +1754,17 @@ export function normaliseGrade(raw: unknown): StructuralGradeResult | null {
       ? rawTotal
       : sumFromScores;
 
-  return {
-    hard_fail: typeof g.hard_fail === "boolean" ? g.hard_fail : false,
-    hard_fail_reasons: Array.isArray(g.hard_fail_reasons)
+  const hardFailReasons = Array.isArray(g.hard_fail_reasons)
       ? (g.hard_fail_reasons as unknown[]).filter((r): r is string => typeof r === "string")
-      : [],
+      : [];
+  // An evaluator occasionally reports this as prose without setting hard_fail;
+  // normalize that vocabulary to the Room Rules' mandatory architecture failure.
+  const inventedOpening = hardFailReasons.some((reason) =>
+    /\b(invented|added|new|appeared|extra|duplicate[ds]?)\b[\s\S]{0,40}\b(window|door|opening)\b|\b(window|door|opening)\b[\s\S]{0,40}\b(invented|added|new|appeared|extra|duplicate[ds]?)\b/i.test(reason),
+  );
+  return {
+    hard_fail: (typeof g.hard_fail === "boolean" ? g.hard_fail : false) || inventedOpening,
+    hard_fail_reasons: hardFailReasons,
     scores: parsedScores,
     total,
     detected_style: typeof g.detected_style === "string" ? g.detected_style : "",
@@ -1881,10 +1991,15 @@ async function invokeGraderOnce(
 
     if (!createRes.ok) {
       log.info(
-        { grader_outcome: "skipped_unavailable", status: createRes.status, attempt },
-        "Structural grader model unavailable — skipping grade check",
+        {
+          grader_provider: "replicate_scout",
+          grader_outcome: "skipped_unavailable",
+          status: createRes.status,
+          attempt,
+        },
+        "Replicate Scout structural grader unavailable",
       );
-      return null; // HTTP error → bail immediately, no retry
+      return null; // HTTP error → bail immediately to the managed fallback
     }
 
     const prediction = (await createRes.json()) as {
@@ -1910,7 +2025,12 @@ async function invokeGraderOnce(
     const jsonMatch = /\{[\s\S]*\}/.exec(rawText);
     if (!jsonMatch) {
       log.info(
-        { grader_outcome: "bad_reply_non_json", rawPreview: rawText.slice(0, 300), attempt },
+        {
+          grader_provider: "replicate_scout",
+          grader_outcome: "bad_reply_non_json",
+          rawPreview: rawText.slice(0, 300),
+          attempt,
+        },
         `Structural grader attempt ${attempt}: non-JSON reply`,
       );
       return { unusable: `non_json:${rawText.slice(0, 60)}` };
@@ -1920,7 +2040,12 @@ async function invokeGraderOnce(
     const grade = normaliseGrade(parsed);
     if (grade === null) {
       log.info(
-        { grader_outcome: "bad_reply_invalid_schema", rawPreview: rawText.slice(0, 300), attempt },
+        {
+          grader_provider: "replicate_scout",
+          grader_outcome: "bad_reply_invalid_schema",
+          rawPreview: rawText.slice(0, 300),
+          attempt,
+        },
         `Structural grader attempt ${attempt}: valid JSON but invalid schema`,
       );
       return { unusable: "invalid_schema" };
@@ -1929,7 +2054,12 @@ async function invokeGraderOnce(
     return { grade };
   } catch (err) {
     log.info(
-      { grader_outcome: "bad_reply_error", err: String(err), attempt },
+      {
+        grader_provider: "replicate_scout",
+        grader_outcome: "bad_reply_error",
+        err: String(err),
+        attempt,
+      },
       `Structural grader attempt ${attempt}: request error`,
     );
     return { unusable: `error:${String(err).slice(0, 60)}` };
@@ -1942,6 +2072,155 @@ async function invokeGraderOnce(
  * (fail-open) rather than blocking generation when the model is misbehaving.
  */
 const GRADER_MAX_ATTEMPTS = 3;
+const GRADER_IMAGE_MAX_DIMENSION = 1024;
+
+const STRUCTURAL_GRADE_JSON_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: [
+    "hard_fail",
+    "hard_fail_reasons",
+    "scores",
+    "total",
+    "detected_style",
+    "regeneration_instruction",
+  ],
+  properties: {
+    hard_fail: { type: "boolean" },
+    hard_fail_reasons: { type: "array", items: { type: "string" } },
+    scores: {
+      type: "object",
+      additionalProperties: false,
+      required: Object.keys(SCORE_BOUNDS),
+      properties: Object.fromEntries(
+        Object.entries(SCORE_BOUNDS).map(([name, maximum]) => [
+          name,
+          { type: "integer", minimum: 0, maximum },
+        ]),
+      ),
+    },
+    total: { type: "integer", minimum: 0, maximum: 100 },
+    detected_style: { type: "string" },
+    regeneration_instruction: { type: "string" },
+  },
+} as const;
+
+async function graderImageBuffer(input: string): Promise<Buffer> {
+  if (input.startsWith("data:")) {
+    const match = /^data:[^;,]+;base64,([\s\S]+)$/.exec(input);
+    if (!match) throw new Error("Unsupported grader image data URL");
+    return Buffer.from(match[1], "base64");
+  }
+
+  const response = await fetch(input, { signal: AbortSignal.timeout(30_000) });
+  if (!response.ok) throw new Error(`Could not load grader image (${response.status})`);
+  return Buffer.from(await response.arrayBuffer());
+}
+
+/**
+ * Build a small, provider-only derivative. The source and generated masters
+ * are never mutated or replaced.
+ */
+async function prepareGraderImage(input: string): Promise<string> {
+  const source = await graderImageBuffer(input);
+  const jpeg = await sharp(source, { failOn: "error", animated: false })
+    .rotate()
+    .resize({
+      width: GRADER_IMAGE_MAX_DIMENSION,
+      height: GRADER_IMAGE_MAX_DIMENSION,
+      fit: "inside",
+      withoutEnlargement: true,
+    })
+    .flatten({ background: "#ffffff" })
+    .jpeg({ quality: 80 })
+    .toBuffer();
+  return `data:image/jpeg;base64,${jpeg.toString("base64")}`;
+}
+
+async function invokeManagedGrader(
+  originalUrl: string,
+  generatedUrl: string,
+  systemPrompt: string,
+  log: PipelineLogger,
+): Promise<StructuralGradeResult | null> {
+  const token = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
+  const baseUrl = process.env.AI_INTEGRATIONS_OPENAI_BASE_URL;
+  if (!token || !baseUrl) {
+    log.info(
+      { grader_provider: "managed_openai", grader_outcome: "skipped_no_credentials" },
+      "Managed structural grader fallback is not configured",
+    );
+    return null;
+  }
+
+  try {
+    const response = await fetch(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "gpt-5.4-mini",
+        messages: [
+          { role: "system", content: systemPrompt },
+          {
+            role: "user",
+            content: [
+              { type: "image_url", image_url: { url: originalUrl, detail: "high" } },
+              { type: "image_url", image_url: { url: generatedUrl, detail: "high" } },
+              {
+                type: "text",
+                text: "Image 1 is the original room and Image 2 is the redesign. Compare them and return the structural scorecard.",
+              },
+            ],
+          },
+        ],
+        response_format: {
+          type: "json_schema",
+          json_schema: {
+            name: "structural_grade",
+            strict: true,
+            schema: STRUCTURAL_GRADE_JSON_SCHEMA,
+          },
+        },
+        max_completion_tokens: 1200,
+        temperature: 0,
+      }),
+      signal: AbortSignal.timeout(60_000),
+    });
+    if (!response.ok) throw new Error(`Managed structural grader unavailable (${response.status})`);
+    const payload = await response.json() as {
+      choices?: Array<{ message?: { content?: unknown } }>;
+    };
+    const content = payload.choices?.[0]?.message?.content;
+    const raw = Array.isArray(content)
+      ? content.map((part) =>
+          typeof part === "string" ? part :
+            part && typeof part === "object" && typeof (part as { text?: unknown }).text === "string"
+              ? String((part as { text: string }).text) : "",
+        ).join("")
+      : String(content ?? "");
+    const grade = normaliseGrade(JSON.parse(raw));
+    if (!grade) throw new Error("Managed structural grader returned an invalid scorecard");
+    log.info(
+      {
+        grader_provider: "managed_openai",
+        grader_outcome: "ran",
+        total: grade.total,
+        architecture_camera: grade.scores.architecture_camera,
+      },
+      "Managed structural grader fallback ran successfully",
+    );
+    return grade;
+  } catch (err) {
+    log.info(
+      { grader_provider: "managed_openai", grader_outcome: "skipped_error", err: String(err) },
+      "Managed structural grader fallback was unavailable",
+    );
+    return null;
+  }
+}
 
 export async function gradeStructuralFidelity(
   originalUrl: string,
@@ -1949,10 +2228,41 @@ export async function gradeStructuralFidelity(
   log: PipelineLogger,
 ): Promise<StructuralGradeResult | null> {
   const token = process.env.REPLICATE_API_TOKEN;
-  if (!token) {
+  const hasManagedFallback =
+    Boolean(process.env.AI_INTEGRATIONS_OPENAI_API_KEY) &&
+    Boolean(process.env.AI_INTEGRATIONS_OPENAI_BASE_URL);
+  if (!token && !hasManagedFallback) {
     log.info(
-      { grader_outcome: "skipped_no_token" },
-      "Structural grader skipped — REPLICATE_API_TOKEN not set",
+      { grader_provider: "replicate_scout", grader_outcome: "skipped_no_token" },
+      "Structural grader skipped — no grader provider is configured",
+    );
+    return null;
+  }
+
+  let boundedOriginal: string;
+  let boundedGenerated: string;
+  try {
+    [boundedOriginal, boundedGenerated] = await Promise.all([
+      prepareGraderImage(originalUrl),
+      prepareGraderImage(generatedUrl),
+    ]);
+    log.info(
+      {
+        grader_provider: "image_preparation",
+        grader_outcome: "inputs_prepared",
+        format: "jpeg",
+        max_dimension: GRADER_IMAGE_MAX_DIMENSION,
+      },
+      "Prepared bounded structural grader image inputs",
+    );
+  } catch (err) {
+    log.info(
+      {
+        grader_provider: "image_preparation",
+        grader_outcome: "skipped_input_error",
+        err: String(err),
+      },
+      "Structural grader inputs could not be prepared",
     );
     return null;
   }
@@ -1981,12 +2291,20 @@ export async function gradeStructuralFidelity(
   // or transient errors). HTTP-level failures bail immediately — retrying a
   // genuine model outage wastes time and still won't produce a scorecard.
   // ---------------------------------------------------------------------------
+  if (!token) {
+    log.info(
+      { grader_provider: "replicate_scout", grader_outcome: "skipped_no_token" },
+      "Replicate Scout structural grader is not configured — trying managed fallback",
+    );
+    return invokeManagedGrader(boundedOriginal, boundedGenerated, systemPrompt, log);
+  }
+
   for (let attempt = 1; attempt <= GRADER_MAX_ATTEMPTS; attempt++) {
-    const result = await invokeGraderOnce(originalUrl, generatedUrl, token, systemPrompt, attempt, log);
+    const result = await invokeGraderOnce(boundedOriginal, boundedGenerated, token, systemPrompt, attempt, log);
 
     if (result === null) {
       // HTTP-level failure — model is unavailable, stop immediately.
-      return null;
+      return invokeManagedGrader(boundedOriginal, boundedGenerated, systemPrompt, log);
     }
 
     if ("grade" in result) {
@@ -1995,6 +2313,7 @@ export async function gradeStructuralFidelity(
       log.info(
         {
           grader_outcome: "ran",
+          grader_provider: "replicate_scout",
           attempt,
           total: grade.total,
           architecture_camera: grade.scores.architecture_camera,
@@ -2009,17 +2328,23 @@ export async function gradeStructuralFidelity(
     // Unusable reply — retry if attempts remain.
     if (attempt < GRADER_MAX_ATTEMPTS) {
       log.info(
-        { grader_outcome: "retrying", attempt, nextAttempt: attempt + 1, reason: result.unusable },
+        {
+          grader_provider: "replicate_scout",
+          grader_outcome: "retrying",
+          attempt,
+          nextAttempt: attempt + 1,
+          reason: result.unusable,
+        },
         `Structural grader attempt ${attempt} unusable — retrying (attempt ${attempt + 1}/${GRADER_MAX_ATTEMPTS})`,
       );
     }
   }
 
   log.info(
-    { grader_outcome: "skipped_all_unusable", attempts: GRADER_MAX_ATTEMPTS },
-    `Structural grader returned unusable output on all ${GRADER_MAX_ATTEMPTS} attempts — skipping grade check`,
+    { grader_provider: "replicate_scout", grader_outcome: "skipped_all_unusable", attempts: GRADER_MAX_ATTEMPTS },
+    `Replicate Scout returned unusable output on all ${GRADER_MAX_ATTEMPTS} attempts — trying managed fallback`,
   );
-  return null;
+  return invokeManagedGrader(boundedOriginal, boundedGenerated, systemPrompt, log);
 }
 
 /**

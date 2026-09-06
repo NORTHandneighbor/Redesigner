@@ -2,7 +2,7 @@ import { db, catalogItems } from "@workspace/db";
 import { asc } from "drizzle-orm";
 import type { CatalogPromptItem, PipelineLogger } from "./interiorRestyle.js";
 import { ObjectStorageService } from "./objectStorage.js";
-import { parseProductVisualAttributes } from "./catalogCasting.js";
+import { inferProductVisualAttributes, isEarthyModernEligible, parseProductVisualAttributes } from "./catalogCasting.js";
 
 const objectStorageService = new ObjectStorageService();
 
@@ -36,8 +36,8 @@ export class CatalogUnavailableError extends Error {
  */
 export async function matchCatalogItems(
   roomType: string,
-  designDirection = "warm-collected",
-  styleId?: string,
+  _designDirection = "warm-collected",
+  _styleId?: string,
   limit = 24,
   log?: PipelineLogger,
 ): Promise<CatalogPromptItem[]> {
@@ -61,43 +61,15 @@ export async function matchCatalogItems(
   };
   const fitsRoom = (r: (typeof rows)[number]) => roomCompatibility(r).matches;
 
-  // Items may be tagged with the app styles they align with; an untagged
-  // item ([] styles) suits any style within its design direction.
-  const fitsStyle = (r: (typeof rows)[number]) => {
-    if (!styleId) return true;
-    try {
-      const styles = JSON.parse(r.styles || "[]");
-      if (!Array.isArray(styles)) return true;
-      return styles.length === 0 || styles.includes(styleId);
-    } catch {
-      return true;
-    }
-  };
-
-  // Room compatibility and design direction are hard boundaries. Style is a
-  // separate preference axis: explicitly matching or untagged products rank
-  // first, then other products in the same room + direction may fill gaps.
-  const fitsDirection = (r: (typeof rows)[number]) => {
-    try {
-      const dirs = JSON.parse(r.designDirections || "[]");
-      return Array.isArray(dirs) && dirs.includes(designDirection);
-    } catch {
-      return false;
-    }
-  };
-
-  const rankedTiers = [
-    rows.filter((r) => fitsDirection(r) && fitsRoom(r) && fitsStyle(r)),
-    rows.filter((r) => fitsDirection(r) && fitsRoom(r)),
-  ];
-  const seen = new Set<(typeof rows)[number]>();
-  const matched = rankedTiers.flatMap((tier) =>
-    tier.filter((row) => {
-      if (seen.has(row)) return false;
-      seen.add(row);
-      return true;
+  // Room is the hard boundary. Historic style/direction columns are retained
+  // as metadata only; deterministic visual eligibility is the new boundary.
+  const matched = rows.filter((row) => fitsRoom(row) && isEarthyModernEligible({
+    id: row.id, name: row.name, category: row.category, notes: row.notes,
+    styles: parseStringArray(row.styles), designDirections: parseStringArray(row.designDirections),
+    visualAttributes: parseProductVisualAttributes(row.visualAttributes) ?? inferProductVisualAttributes({
+      id: row.id, name: row.name, category: row.category, notes: row.notes,
     }),
-  );
+  }));
   const rejected = rows.flatMap((row) => {
     const compatibility = roomCompatibility(row);
     return compatibility.matches ? [] : [{

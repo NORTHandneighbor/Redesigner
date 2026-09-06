@@ -407,16 +407,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       if (project.roomImageId) {
         try {
-          // Determine the style from the project for prompt generation.
-          const styleLabel = project.selectedStyle?.label;
-          const styleId = project.selectedStyle?.id;
-
           if (project.roomStorageKey && !project.roomStorageKey.startsWith('mock/')) {
             // Real uploaded image → trigger the shared GPT Image 2 restyle.
             const remote = await restyleHomeImage(project.roomImageId, {
               imageKey: design.imageKey,
-              styleLabel,
-              styleId,
+              styleId: 'earthy-modern',
               roomType: project.roomType ?? undefined,
               label: label ?? design.name,
               dimensions: project.roomDimensions ?? undefined,

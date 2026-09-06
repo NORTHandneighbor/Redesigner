@@ -47,6 +47,7 @@ const analysis: RoomAnalysis = {
   },
   circulationPaths: ["keep a clear route from the right-wall door to the left window"],
   existingFurnishings: ["sofa", "coffee table"],
+  functionCriticalItems: [],
   constraints: ["radiator below the left window"],
   capacity: {
     recommendedPieceCount: { min: 4, max: 6 },
@@ -84,6 +85,18 @@ describe("roomAnalysis", () => {
 
   it("parses valid JSON, including a fenced provider response", () => {
     expect(parseRoomAnalysisResponse(`\`\`\`json\n${JSON.stringify(analysis)}\n\`\`\``)).toEqual(analysis);
+  });
+
+  it("conservatively derives office function-critical items for legacy v1 rows", () => {
+    const legacy = {
+      ...analysis,
+      observedRoomType: "home office",
+      existingFurnishings: ["standing desk", "27-inch monitor", "side table", "task chair"],
+    } as Record<string, unknown>;
+    delete legacy.functionCriticalItems;
+    expect(validateRoomAnalysis(legacy).functionCriticalItems).toEqual([
+      "standing desk", "27-inch monitor", "task chair",
+    ]);
   });
 
   it("rejects the canned Meta AI response", () => {

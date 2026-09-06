@@ -256,7 +256,7 @@ describe("POST /image-gen/restyle", () => {
       .send({ ...BASE_BODY, styleId: undefined });
     expect(res.status).toBe(202);
     expect(mockMatchCatalogItems).toHaveBeenCalledWith(
-      "living-room", "warm-collected", undefined, 24, expect.anything(),
+      "living-room", "warm-collected", "earthy-modern", 24, expect.anything(),
     );
     expect(mockAnalyzeSourceRoom).toHaveBeenCalledWith(
       "https://storage.example.com/photo.jpg",
@@ -497,6 +497,33 @@ describe("POST /image-gen/restyle-status", () => {
         statusToken: "mock-status-token",
       },
     });
+  });
+
+  it("exposes estimated layout status without planner diagnostics", async () => {
+    mockDbLookup.mockResolvedValue([{
+      id: JOB_ID,
+      accessToken: "capability",
+      status: "completed",
+      progress: "Redesign complete",
+      outputStorageKey: "/objects/generated/render.jpg",
+      layoutPlan: {
+        version: 2,
+        label: "ESTIMATED LAYOUT",
+        verifiedFit: false,
+        roomSummary: { dimensionSource: "vision-estimate" },
+        diagnostic: { message: "provider details must stay private" },
+      },
+    }]);
+    const res = await request(app)
+      .post("/image-gen/restyle-status")
+      .send({ jobId: JOB_ID, jobToken: "capability" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.result.layout).toEqual({
+      label: "ESTIMATED LAYOUT",
+      verifiedFit: false,
+    });
+    expect(JSON.stringify(res.body)).not.toContain("provider details");
   });
 });
 

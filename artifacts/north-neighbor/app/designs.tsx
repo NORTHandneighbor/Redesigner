@@ -691,6 +691,11 @@ export default function DesignsScreen() {
         <Text style={[ss.headerTitle, { color: colors.foreground }]}>Your Designs</Text>
         <View style={{ width: 24 }} />
       </View>
+      <View style={[ss.houseStyleSummary, { borderColor: colors.border, backgroundColor: colors.card }]}>
+        <Text style={[ss.houseStyleEyebrow, { color: colors.mutedForeground }]}>NORTH + NEIGHBOR HOUSE STYLE</Text>
+        <Text style={[ss.houseStyleTitle, { color: colors.foreground }]}>Earthy Modern</Text>
+        <Text style={[ss.houseStyleCopy, { color: colors.mutedForeground }]}>Grounded materials, tailored comfort, and restrained earthy contrast.</Text>
+      </View>
 
       {loading ? (
         <View style={ss.loadingContainer}>
@@ -985,6 +990,10 @@ export default function DesignsScreen() {
 }
 
 const ss = StyleSheet.create({
+  houseStyleSummary: { marginHorizontal: 20, marginTop: 8, padding: 14, borderWidth: 1, borderRadius: 12 },
+  houseStyleEyebrow: { fontSize: 10, fontWeight: '700', letterSpacing: 1 },
+  houseStyleTitle: { fontSize: 20, fontFamily: 'CormorantGaramond_700Bold', marginTop: 2 },
+  houseStyleCopy: { fontSize: 12, lineHeight: 17, marginTop: 2 },
   container: { flex: 1 },
   header: {
     flexDirection: 'row',

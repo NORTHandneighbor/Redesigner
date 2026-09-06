@@ -16,6 +16,7 @@ import {
   defaultDesignDirection,
   type CatalogPromptItem,
   type PipelineLogger,
+  type StructuralGradeResult,
   ProviderError,
 } from "./interiorRestyle.js";
 import { ObjectStorageService } from "./objectStorage.js";
@@ -27,14 +28,28 @@ import {
   planCatalogSnapshotWithRecovery,
   RoomLayoutPlanningError,
   validateRoomLayoutPlan,
+  type PersistedLayoutOutcome,
   type RoomLayoutPlan,
 } from "./roomLayoutPlan.js";
 import { analyzeSourceRoom, type RoomAnalysis } from "./roomAnalysis.js";
 import { generateRoomProgram, type RoomProgram } from "./roomProgram.js";
 import { enrichCatalogCandidatesForProgram } from "./catalogCasting.js";
+import { verifyProductPresence } from "./productPresenceVerification.js";
 
 const objectStorageService = new ObjectStorageService();
 const activeJobIds = new Set<string>();
+
+export function buildRestyleJobGradingCheckpoint(
+  graded: boolean,
+  structuralGrade: StructuralGradeResult | null,
+) {
+  const graderOutcome = graded ? "graded" : "ungraded";
+  return {
+    gradingStatus: graderOutcome,
+    graderOutcome,
+    structuralGrade,
+  };
+}
 
 function asCatalogItems(value: unknown): CatalogPromptItem[] {
   if (!Array.isArray(value)) return [];
@@ -50,7 +65,7 @@ export function buildDurableRedesignDiagnostics(
   roomProgram: RoomProgram | null,
   products: CatalogPromptItem[],
   candidateSnapshot: Parameters<typeof planCatalogSnapshotWithRecovery>[2],
-  layoutPlan?: RoomLayoutPlan,
+  layoutOutcome?: PersistedLayoutOutcome,
 ) {
   const castProducts = selectShoppableCatalogItems(products).map((product) => {
     const roleId = product.requiredCategory ?? null;
@@ -112,8 +127,16 @@ export function buildDurableRedesignDiagnostics(
       : null,
     castProducts,
     layout: {
-      ran: Boolean(layoutPlan),
-      mode: layoutPlan?.roomSummary.dimensionSource ?? "not-run",
+      ran: Boolean(layoutOutcome),
+      mode: layoutOutcome
+        ? ("roomSummary" in layoutOutcome
+          ? layoutOutcome.roomSummary.dimensionSource
+          : layoutOutcome.dimensionSource)
+        : "not-run",
+      verifiedFit: layoutOutcome?.verifiedFit ?? false,
+      planningFailed: layoutOutcome
+        ? !("roomSummary" in layoutOutcome)
+        : false,
     },
   };
 }
@@ -223,11 +246,15 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
       roomDimensions?.widthFt && roomDimensions.lengthFt && roomDimensions.ceilingHeightFt,
     );
     const recovered = hasCompleteMeasurements && storedPlan?.version === 2
-      ? {
-          layoutPlan: validateRoomLayoutPlan(job.layoutPlan, products, roomDimensions),
-          products,
-          attempts: Array.isArray(job.attemptLog) ? job.attemptLog : [],
-        }
+      ? (() => {
+          const layoutPlan = validateRoomLayoutPlan(job.layoutPlan, products, roomDimensions);
+          return {
+            layoutPlan,
+            layoutOutcome: layoutPlan,
+            products,
+            attempts: Array.isArray(job.attemptLog) ? job.attemptLog : [],
+          };
+        })()
       : await planCatalogSnapshotWithRecovery(
           sourceUrl, job.roomType, candidateSnapshot, roomDimensions, log,
           async (attemptLog) => {
@@ -236,6 +263,7 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
         roomAnalysis,
         );
     const layoutPlan = recovered.layoutPlan;
+    const layoutOutcome = recovered.layoutOutcome;
     products = planRoomFurnishings(job.roomType, recovered.products, roomDimensions, roomProgram ?? undefined).items;
     const prompt = buildRestylePrompt(
       job.styleId ?? undefined,
@@ -249,7 +277,7 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
     await db
       .update(restyleJobsTable)
       .set({
-        ...(layoutPlan ? { layoutPlan } : {}),
+        ...(layoutOutcome ? { layoutPlan: layoutOutcome } : {}),
         products,
         candidateSnapshot,
         roomAnalysis,
@@ -265,7 +293,7 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
       roomProgram,
       products,
       candidateSnapshot,
-      layoutPlan as RoomLayoutPlan | undefined,
+      layoutOutcome,
     );
     log.info({
       jobId,
@@ -278,7 +306,7 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
       ...diagnostics,
     }, "Starting durable room redesign");
 
-    const { buffer: generatedBuffer, graded } = await callInteriorDesign(sourceUrl, prompt, log, {
+    const { buffer: generatedBuffer, graded, structuralGrade } = await callInteriorDesign(sourceUrl, prompt, log, {
       products,
       styleId: job.styleId ?? undefined,
       roomType: job.roomType,
@@ -299,14 +327,15 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
     const outputStorageKey = `/objects/uploads/${outputObjectId}`;
     const thumbnailObjectId = randomUUID();
     const outputThumbnailStorageKey = `/objects/uploads/${thumbnailObjectId}`;
-    const gradingStatus = graded ? "graded" : "ungraded";
+    const gradingCheckpoint = buildRestyleJobGradingCheckpoint(graded, structuralGrade);
+    const gradingStatus = gradingCheckpoint.gradingStatus;
     await db
       .update(restyleJobsTable)
       .set({
         progress: "Saving your redesign",
         outputStorageKey,
         outputThumbnailStorageKey,
-        gradingStatus,
+        ...gradingCheckpoint,
         updatedAt: new Date(),
       })
       .where(eq(restyleJobsTable.id, jobId));
@@ -317,8 +346,25 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
       .toBuffer();
     await objectStorageService.uploadBuffer(thumbnail, "image/webp", thumbnailObjectId);
 
+    const presence = await verifyProductPresence(
+      buffer,
+      selectShoppableCatalogItems(products),
+      log,
+    );
+    // Preserve layout-planning attempts and persist only compact, URL-free
+    // presence verdicts for durable guest-job diagnostics.
+    await db.update(restyleJobsTable).set({
+      attemptLog: [...recovered.attempts, {
+        type: "product-presence-verification",
+        outcome: presence.outcome,
+        results: presence.findings.map(({ productId, present, confidence }) => ({
+          productId, present, confidence,
+        })),
+      }],
+      updatedAt: new Date(),
+    }).where(eq(restyleJobsTable.id, jobId));
     try {
-      await recordGeneratedImageProducts(outputStorageKey, selectShoppableCatalogItems(products));
+      await recordGeneratedImageProducts(outputStorageKey, presence.verifiedItems);
     } catch (err) {
       log.info({ err, outputStorageKey }, "Could not record generated-image products");
     }
@@ -335,7 +381,7 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
         status: "completed",
         progress: "Redesign complete",
         outputStorageKey,
-        gradingStatus,
+        ...gradingCheckpoint,
         updatedAt: new Date(),
       })
       .where(eq(restyleJobsTable.id, jobId));

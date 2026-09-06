@@ -97,6 +97,9 @@ export interface ProductPlacement extends NormalizedRect {
 
 export interface RoomLayoutPlan {
   version: 2;
+  /** Deterministic fit status; vision geometry is never a verified fit claim. */
+  label: "VERIFIED LAYOUT" | "ESTIMATED LAYOUT";
+  verifiedFit: boolean;
   roomSummary: {
     floorAreaSqFt: number | null;
     boundaryDescription: string;
@@ -122,6 +125,39 @@ export interface RoomLayoutPlan {
     reason: string;
   }>;
   validationNotes: string[];
+}
+
+/**
+ * Persisted when optional, image-estimated planning cannot obtain a safe plan.
+ * This is deliberately not a RoomLayoutPlan and must never reach rendering.
+ */
+export interface EstimatedLayoutPlanningFailure {
+  version: 1;
+  kind: "planning-failed";
+  mode: "estimated";
+  dimensionSource: "vision-estimate";
+  label: "ESTIMATED LAYOUT";
+  verifiedFit: false;
+  planningFailed: true;
+  diagnostic: {
+    code: "provider-or-validation-failure";
+    message: string;
+  };
+}
+
+export type PersistedLayoutOutcome =
+  | RoomLayoutPlan
+  | EstimatedLayoutPlanningFailure;
+
+export function isRoomLayoutPlan(
+  outcome: PersistedLayoutOutcome | undefined,
+): outcome is RoomLayoutPlan {
+  return Boolean(
+    outcome &&
+      outcome.version === 2 &&
+      "roomSummary" in outcome &&
+      Array.isArray(outcome.placements),
+  );
 }
 
 export type RoomLayoutPlanningCause =
@@ -1059,6 +1095,8 @@ export function validateRoomLayoutPlan(
       : null;
   return {
     version: 2,
+    label: hasCompleteMeasurements ? "VERIFIED LAYOUT" : "ESTIMATED LAYOUT",
+    verifiedFit: hasCompleteMeasurements,
     roomSummary: {
       floorAreaSqFt: hasMeasuredFootprint
         ? Math.round(roomDimensions!.widthFt! * roomDimensions!.lengthFt!)
@@ -1410,6 +1448,7 @@ export async function planCatalogSnapshotWithRecovery(
   roomAnalysis?: RoomAnalysis | null,
 ): Promise<{
   layoutPlan?: RoomLayoutPlan;
+  layoutOutcome?: PersistedLayoutOutcome;
   products: CatalogPromptItem[];
   attempts: CatalogRecoveryAttempt[];
 }> {
@@ -1473,7 +1512,12 @@ export async function planCatalogSnapshotWithRecovery(
         },
         "Accepted conservative image-estimated room layout",
       );
-      return { layoutPlan, products: plannedProducts, attempts };
+      return {
+        layoutPlan,
+        layoutOutcome: layoutPlan,
+        products: plannedProducts,
+        attempts,
+      };
     } catch (error) {
       estimatedAttempt.rejectionReason =
         error instanceof Error ? error.message.slice(0, 1200) : "Estimated room-layout planning failed.";
@@ -1491,7 +1535,26 @@ export async function planCatalogSnapshotWithRecovery(
         },
         "Estimated room-layout planning failed softly; continuing without a placement plan",
       );
-      return { products: selected, attempts };
+      return {
+        layoutOutcome: {
+          version: 1,
+          kind: "planning-failed",
+          mode: "estimated",
+          dimensionSource: "vision-estimate",
+          label: "ESTIMATED LAYOUT",
+          verifiedFit: false,
+          planningFailed: true,
+          diagnostic: {
+            code: "provider-or-validation-failure",
+            message:
+              error instanceof Error
+                ? error.message.slice(0, 1200)
+                : "Estimated room-layout planning failed.",
+          },
+        },
+        products: selected,
+        attempts,
+      };
     }
   }
   const attemptedInvalid = new Set<string>();
@@ -1534,7 +1597,12 @@ export async function planCatalogSnapshotWithRecovery(
           },
           "Catalog layout attempt validated",
         );
-        return { layoutPlan, products: selected, attempts };
+        return {
+          layoutPlan,
+          layoutOutcome: layoutPlan,
+          products: selected,
+          attempts,
+        };
       }
       const placedIds = new Set(
         layoutPlan.placements.map((placement) => placement.productId),
@@ -1596,6 +1664,7 @@ export async function planCatalogSnapshotWithRecovery(
         );
         return {
           layoutPlan: partialLayoutPlan,
+          layoutOutcome: partialLayoutPlan,
           products: partialProducts,
           attempts,
         };
@@ -1657,6 +1726,7 @@ export async function planCatalogSnapshotWithRecovery(
         );
         return {
           layoutPlan: partialLayoutPlan,
+          layoutOutcome: partialLayoutPlan,
           products: partialProducts,
           attempts,
         };

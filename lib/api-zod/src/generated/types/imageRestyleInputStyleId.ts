@@ -13,6 +13,7 @@ export type ImageRestyleInputStyleId = typeof ImageRestyleInputStyleId[keyof typ
 
 
 export const ImageRestyleInputStyleId = {
+  "earthy-modern": "earthy-modern",
   classic: 'classic',
   coastal: 'coastal',
   modern: 'modern',

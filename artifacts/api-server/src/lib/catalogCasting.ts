@@ -218,6 +218,20 @@ export function inferProductVisualAttributes(item: CatalogPromptItem): ProductVi
   };
 }
 
+/** Hard eligibility for new Earthy Modern casts, not merely a ranking bonus. */
+export function isEarthyModernEligible(item: CatalogPromptItem): boolean {
+  const attributes = item.visualAttributes ?? inferProductVisualAttributes(item);
+  const text = candidateText(item);
+  // Explicit brief avoids and high-gloss/cool office products cannot be made
+  // coherent by ranking. Missing metadata receives deterministic text inference.
+  if (/white lacquer|green wall panel|designer.office|generic office/.test(text)) return false;
+  if (attributes.finish === "glossy") return false;
+  if (attributes.undertone === "cool" && !/(walnut|oak|linen|wool|stone|ceramic)/.test(text)) return false;
+  return ["warm", "neutral"].includes(attributes.undertone) &&
+    ["matte", "satin"].includes(attributes.finish) &&
+    !(/cream/.test(text) && /(sofa|chair|seating)/.test(text) && !/(contrast|accent|dark)/.test(text));
+}
+
 function normalized(value: string | undefined): string {
   return (value ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
@@ -306,8 +320,9 @@ export function scoreCatalogCandidateBreakdown(
   const palette = paletteScore(attributes, program);
   const coherence = setCoherenceScore(attributes, cast);
   const dimensions = dimensionalScore(item, requirement);
-  const style = !program.styleId || !item.styles?.length || item.styles.includes(program.styleId) ? 20 : 0;
-  const direction = !item.designDirections?.length || item.designDirections.includes(program.moodId) ? 14 : 0;
+  // Legacy metadata stays available for display but never directs new casts.
+  const style = 0;
+  const direction = 0;
   return {
     totalScore: 1_000 + palette + coherence + dimensions + style + direction,
     coherenceScore: coherence,
@@ -325,7 +340,7 @@ export function rankCatalogCandidatesForRole(
   program: RoomProgram,
 ): CatalogPromptItem[] {
   return candidates
-    .filter((item) => !item.isPlaceholder && requirementMatches(item, requirement))
+    .filter((item) => !item.isPlaceholder && isEarthyModernEligible(item) && requirementMatches(item, requirement))
     .map((item) => ({ item, score: scoreCatalogCandidate(item, requirement, cast, program) }))
     .sort((a, b) => b.score - a.score || (a.item.id ?? "").localeCompare(b.item.id ?? ""))
     .map(({ item }) => item);

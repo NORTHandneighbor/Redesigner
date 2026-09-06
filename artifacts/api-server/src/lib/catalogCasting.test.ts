@@ -6,6 +6,7 @@ import type {
 import { planRoomFurnishings } from "./interiorRestyle.js";
 import {
   inferProductVisualAttributes,
+  isEarthyModernEligible,
   rankCatalogCandidatesForRole,
   requirementMatches,
   scoreCatalogCandidate,
@@ -214,19 +215,25 @@ describe("catalog casting", () => {
     )[0].id).toBe("z-fit");
   });
 
-  it("uses style and direction tags, then ID as the deterministic final tie-break", () => {
+  it("ignores legacy style and direction tags, then uses ID as deterministic tie-break", () => {
     const exact = item("z-exact", "Walnut table");
     const mismatch = item("a-mismatch", "Walnut table", {
       styles: ["coastal"],
       designDirections: ["light-timeless"],
     });
     expect(rankCatalogCandidatesForRole(tableRole, [mismatch, exact], [], program)[0].id)
-      .toBe("z-exact");
+      .toBe("a-mismatch");
 
     const b = item("b", "Walnut table");
     const a = item("a", "Walnut table");
     expect(rankCatalogCandidatesForRole(tableRole, [b, a], [], program).map((entry) => entry.id))
       .toEqual(["a", "b"]);
+  });
+
+  it("requires Earthy Modern visual eligibility instead of merely ranking incompatible products", () => {
+    expect(isEarthyModernEligible(item("warm", "Matte walnut table"))).toBe(true);
+    expect(isEarthyModernEligible(item("lacquer", "White lacquer storage", { category: "storage" }))).toBe(false);
+    expect(isEarthyModernEligible(item("gloss", "Polished chrome glass table"))).toBe(false);
   });
 
   it("derives deterministic visual attributes from catalog text when vision is unavailable", () => {

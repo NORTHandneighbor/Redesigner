@@ -203,12 +203,13 @@ export interface HomeImageVariant {
 }
 
 /**
- * Legacy interior design style. New redesigns omit this so Room_Rules.md directs the design automatically.
+ * Earthy Modern is the active house style; legacy values normalize for new redesigns.
  */
 export type ImageRestyleInputStyleId = typeof ImageRestyleInputStyleId[keyof typeof ImageRestyleInputStyleId];
 
 
 export const ImageRestyleInputStyleId = {
+  'earthy-modern': 'earthy-modern',
   classic: 'classic',
   coastal: 'coastal',
   modern: 'modern',

@@ -476,6 +476,10 @@ describe("validateRoomLayoutPlan", () => {
         analyzedPlayroomGeometry(),
       );
       expect(recovered.layoutPlan?.roomSummary.dimensionSource).toBe("vision-estimate");
+      expect(recovered.layoutPlan).toMatchObject({
+        label: "ESTIMATED LAYOUT",
+        verifiedFit: false,
+      });
       expect(recovered.layoutPlan?.validationNotes).toEqual(expect.arrayContaining([
         expect.stringMatching(/^ESTIMATED LAYOUT.*not a verified measured fit/i),
       ]));
@@ -491,7 +495,7 @@ describe("validateRoomLayoutPlan", () => {
     }
   });
 
-  it("falls back to the existing no-plan behavior when estimated planning is unavailable", async () => {
+  it("persists an unverified planning-failure outcome when estimated planning is unavailable", async () => {
     const fetchMock = vi.fn();
     vi.stubEnv("REPLICATE_API_TOKEN", "");
     vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "");
@@ -517,6 +521,14 @@ describe("validateRoomLayoutPlan", () => {
       );
       expect(fetchMock).not.toHaveBeenCalled();
       expect(recovered.layoutPlan).toBeUndefined();
+      expect(recovered.layoutOutcome).toEqual(expect.objectContaining({
+        kind: "planning-failed",
+        mode: "estimated",
+        dimensionSource: "vision-estimate",
+        label: "ESTIMATED LAYOUT",
+        verifiedFit: false,
+        planningFailed: true,
+      }));
       expect(recovered.products).toEqual([expect.objectContaining({ id: "play-rug" })]);
     } finally {
       vi.unstubAllGlobals();
