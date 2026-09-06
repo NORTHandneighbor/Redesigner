@@ -26,3 +26,9 @@ Replicate Llama Scout may repeatedly return its canned “My name is Meta AI” 
 **Why:** This occurred consistently during a live source-only playroom probe, while the Replit-managed OpenAI vision fallback returned usable room geometry.
 
 **How to apply:** Never parse or accept the canned response, never start image generation after invalid planning output, and preserve deterministic validation across providers.
+
+Source-room analysis and product-placement planning have different failure contracts. Source analysis runs once before catalog work, is cached with the immutable job snapshot, and fails soft; placement planning still owns deterministic safety and may fail closed.
+
+**Why:** Finish, light, architecture, circulation, and capacity observations improve later design decisions, but an unavailable vision provider must never prevent a user from receiving the established fallback redesign.
+
+**How to apply:** Treat source estimates as descriptive context only, log the complete analysis and selected/observed room mismatch, and never let analysis override supplied measurements. Regenerations reuse the source-key result instead of buying another analysis.

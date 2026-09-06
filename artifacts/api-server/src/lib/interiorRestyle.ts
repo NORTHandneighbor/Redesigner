@@ -13,6 +13,7 @@ import {
   placementInstruction,
   type RoomLayoutPlan,
 } from "./roomLayoutPlan.js";
+import { describeRoomAnalysis, type RoomAnalysis } from "./roomAnalysis.js";
 
 /**
  * Shared interior-restyle pipeline used by both the web app (imageGen routes)
@@ -760,6 +761,8 @@ export interface FurnishingCandidateSnapshot {
   initialSelections?: Array<{ requiredCategory: string; productId: string }>;
   /** Legacy reconstruction field retained for already persisted snapshots. */
   initialProductIds: string[];
+  /** Source-photo facts captured before catalog matching and reused by durable regenerations. */
+  roomAnalysis?: RoomAnalysis | null;
 }
 
 const FURNISHING_PLANS: Record<string, FurnishingRequirement[]> = {
@@ -1074,7 +1077,11 @@ export function describeCatalogItems(items: CatalogPromptItem[]): string {
  * Shared brand and style direction for every edit in the sequential chain.
  * The markers let durable jobs recover the exact brief persisted in `prompt`.
  */
-export function buildDesignBrief(styleId?: string, moodId?: string): string {
+export function buildDesignBrief(
+  styleId?: string,
+  moodId?: string,
+  roomAnalysis?: RoomAnalysis | null,
+): string {
   const rules = loadRoomRulesGuidance();
   const style = styleId ? STYLE_ADDITIONS[styleId] : undefined;
   const styleDirection = style
@@ -1087,6 +1094,7 @@ export function buildDesignBrief(styleId?: string, moodId?: string): string {
   return (
     `DESIGN BRIEF — ${styleDirection} ` +
     `Mood and lighting: ${moodDirection} ` +
+    (roomAnalysis ? `${describeRoomAnalysis(roomAnalysis)} ` : "") +
     `North + Neighbor visual standard: ${rules.visualQuality} ` +
     `${rules.avoidList} — END DESIGN BRIEF.`
   );
@@ -1110,6 +1118,7 @@ export function buildRestylePrompt(
   dimensions?: RoomDimensions,
   catalogItems: CatalogPromptItem[] = [],
   moodId?: string,
+  roomAnalysis?: RoomAnalysis | null,
 ): string {
   const room = ROOM_LABELS[roomType] ?? roomType.replace(/-/g, " ");
   const style = styleId ? STYLE_ADDITIONS[styleId] : undefined;
@@ -1118,7 +1127,7 @@ export function buildRestylePrompt(
   const furnishings = style?.furnishings ?? "room-appropriate furniture, rugs, lighting, art, and decor";
   const catalogText = describeCatalogItems(catalogItems);
   const plan = planRoomFurnishings(roomType, [], dimensions);
-  const designBrief = buildDesignBrief(styleId, moodId);
+  const designBrief = buildDesignBrief(styleId, moodId, roomAnalysis);
   const furnishingText = catalogText
     ? catalogText +
       `Complete the ${room} according to this required furnishing plan: ` +

@@ -1,0 +1,183 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  analyzeSourceRoom,
+  clearRoomAnalysisCache,
+  describeRoomAnalysis,
+  parseRoomAnalysisResponse,
+  validateRoomAnalysis,
+  type RoomAnalysis,
+} from "./roomAnalysis.js";
+
+const analysis: RoomAnalysis = {
+  version: 1,
+  observedRoomType: "living room",
+  shape: "rectangular",
+  proportions: "balanced",
+  estimatedFloorAreaSqFt: 168,
+  estimatedCeilingHeightFt: 8.5,
+  confidence: "medium",
+  fixedElements: {
+    flooring: {
+      material: "white oak",
+      tone: "warm",
+      value: "light",
+      description: "light white-oak planks with warm grain",
+    },
+    wallFinish: {
+      color: "soft ivory",
+      value: "light",
+      undertone: "warm",
+    },
+    trimAndMillwork: "simple white painted baseboards",
+    builtIns: ["low cabinet on the back wall"],
+    permanentFeatures: ["radiator below the left window"],
+  },
+  naturalLight: {
+    direction: "left window wall",
+    strength: "bright",
+    quality: "neutral",
+  },
+  openings: {
+    windows: [{ wallId: "left-wall", normalizedX: 0.2, normalizedWidth: 0.35 }],
+    doors: [{ wallId: "right-wall", normalizedX: 0.7, normalizedWidth: 0.2, swingsInto: true }],
+  },
+  focalWall: {
+    wallId: "back-wall",
+    rationale: "It is the uninterrupted wall opposite the entry.",
+  },
+  circulationPaths: ["keep a clear route from the right-wall door to the left window"],
+  existingFurnishings: ["sofa", "coffee table"],
+  constraints: ["radiator below the left window"],
+  capacity: {
+    recommendedPieceCount: { min: 4, max: 6 },
+    rationale: "The balanced room supports one seating group with restrained accents.",
+  },
+};
+
+const log = () => ({ info: vi.fn() });
+
+describe("roomAnalysis", () => {
+  beforeEach(() => {
+    clearRoomAnalysisCache();
+    vi.stubEnv("REPLICATE_API_TOKEN", "");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "");
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    clearRoomAnalysisCache();
+  });
+
+  it("strictly validates the complete Stage 1 schema", () => {
+    expect(validateRoomAnalysis(analysis)).toEqual(analysis);
+    expect(() => validateRoomAnalysis({
+      ...analysis,
+      capacity: {
+        ...analysis.capacity,
+        recommendedPieceCount: { min: 8, max: 3 },
+      },
+    })).toThrow(/piece count/i);
+  });
+
+  it("strips a JSON fence but rejects the canned Meta identity response", () => {
+    expect(parseRoomAnalysisResponse(`\`\`\`json\n${JSON.stringify(analysis)}\n\`\`\``)).toEqual(analysis);
+    expect(() => parseRoomAnalysisResponse("My name is Meta AI. How can I help?"))
+      .toThrow(/canned identity/i);
+  });
+
+  it("joins streamed Replicate chunks and caches the result per storage key", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "replicate-test-token");
+    const serialized = `\`\`\`json\n${JSON.stringify(analysis)}\n\`\`\``;
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      status: "succeeded",
+      output: [serialized.slice(0, 100), serialized.slice(100)],
+    }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const logger = log();
+
+    const first = await analyzeSourceRoom(
+      "https://storage.example.test/source.jpg",
+      "/objects/uploads/source-1",
+      "bedroom",
+      logger,
+    );
+    const second = await analyzeSourceRoom(
+      "https://storage.example.test/another-signed-url.jpg",
+      "/objects/uploads/source-1",
+      "bedroom",
+      logger,
+    );
+
+    expect(first).toEqual(analysis);
+    expect(second).toBe(first);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const request = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    expect(request.input.messages[0].content).toContain("recommendedPieceCount");
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({ roomAnalysis: analysis }),
+      "Completed source room analysis",
+    );
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({ selectedRoomType: "bedroom", observedRoomType: "living room" }),
+      "Selected room type differs from observed source room type",
+    );
+  });
+
+  it("uses strict JSON Schema with the Replit-managed vision fallback", async () => {
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "managed-test-token");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "https://ai.example.test/v1");
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      choices: [{ message: { content: JSON.stringify(analysis) } }],
+    }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    expect(await analyzeSourceRoom(
+      "https://storage.example.test/source.jpg",
+      "/objects/uploads/source-2",
+      "living-room",
+      log(),
+    )).toEqual(analysis);
+    const request = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    expect(request.response_format).toMatchObject({
+      type: "json_schema",
+      json_schema: { name: "room_analysis", strict: true },
+    });
+    expect(request.response_format.json_schema.schema.properties.fixedElements.required)
+      .toEqual(expect.arrayContaining(["flooring", "wallFinish", "permanentFeatures"]));
+  });
+
+  it("fails soft and caches null when neither provider can analyze the room", async () => {
+    const logger = log();
+    const first = await analyzeSourceRoom(
+      "https://storage.example.test/source.jpg",
+      "/objects/uploads/source-3",
+      "living-room",
+      logger,
+    );
+    const second = await analyzeSourceRoom(
+      "https://storage.example.test/source.jpg",
+      "/objects/uploads/source-3",
+      "living-room",
+      logger,
+    );
+
+    expect(first).toBeNull();
+    expect(second).toBeNull();
+    expect(logger.info).toHaveBeenCalledTimes(1);
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({ sourceStorageKey: "/objects/uploads/source-3" }),
+      "Room analysis unavailable; continuing with the existing redesign fallback",
+    );
+  });
+
+  it("describes fixed finishes, constraints, and restrained capacity for prompt assembly", () => {
+    const prompt = describeRoomAnalysis(analysis);
+    expect(prompt).toMatch(/white-oak planks/i);
+    expect(prompt).toMatch(/soft ivory/i);
+    expect(prompt).toMatch(/radiator/i);
+    expect(prompt).toMatch(/4-6 movable pieces/i);
+    expect(prompt).toMatch(/not authoritative/i);
+  });
+});

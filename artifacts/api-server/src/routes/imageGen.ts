@@ -27,6 +27,7 @@ import { createRateLimiter, createRateLimitMiddleware, sendRateLimited } from ".
 import { startRestyleJob } from "../lib/restyleJobs.js";
 import { applyRedesignWatermark } from "../lib/redesignWatermark.js";
 import { ImageQualityError, validateGeneratedImage } from "../lib/imageQuality.js";
+import { analyzeSourceRoom } from "../lib/roomAnalysis.js";
 
 // ---------------------------------------------------------------------------
 // Router
@@ -200,6 +201,16 @@ router.post(
     // exhaust a shared IP's quota.
     if (!(await checkGenerationLimit(req, res))) return;
 
+    // Analyze the source before catalog selection. This is fail-soft by
+    // contract: provider or signing failures retain the Stage 0 behavior.
+    let roomAnalysis = null;
+    try {
+      const sourceUrl = await objectStorageService.getSignedDownloadUrl(storageKey, 3600);
+      roomAnalysis = await analyzeSourceRoom(sourceUrl, storageKey, roomType, req.log);
+    } catch (err) {
+      req.log.info({ err, storageKey, roomType }, "Could not prepare source room analysis; continuing");
+    }
+
     // Redesigns furnish exclusively from the product catalog — fail closed
     // rather than let the model invent furniture.
     let matchedItems;
@@ -222,7 +233,10 @@ router.post(
       res.status(409).json({ error: `No compatible products found for ${ROOM_LABELS[roomType]}.` });
       return;
     }
-    const candidateSnapshot = buildFurnishingCandidateSnapshot(roomType, matchedItems, parsedDims.dims);
+    const candidateSnapshot = {
+      ...buildFurnishingCandidateSnapshot(roomType, matchedItems, parsedDims.dims),
+      roomAnalysis,
+    };
     const roleCompatibleIds = new Set(candidateSnapshot.requirements.flatMap((requirement) =>
       requirement.alternatives.flatMap((item) => item.id ? [item.id] : []),
     ));
@@ -250,7 +264,14 @@ router.post(
     matchedItems = candidateSnapshot.initialProductIds.flatMap((id) =>
       candidateSnapshot.requirements.flatMap((requirement) => requirement.alternatives).find((item) => item.id === id) ?? [],
     );
-    const prompt = buildRestylePrompt(styleId, roomType, parsedDims.dims, matchedItems, parsedMood.moodId);
+    const prompt = buildRestylePrompt(
+      styleId,
+      roomType,
+      parsedDims.dims,
+      matchedItems,
+      parsedMood.moodId,
+      roomAnalysis,
+    );
     req.log.info({
       count: matchedItems.length,
       categories: matchedItems.map((item) => item.requiredCategory),
@@ -549,7 +570,16 @@ router.post("/image-gen/saved-designs/:id/regenerate", async (req: Request, res:
         status: "queued",
         progress: "Preparing your regenerated design",
         sourceStorageKey: sourceJob.sourceStorageKey,
-        prompt: buildRestylePrompt(sourceJob.styleId ?? undefined, sourceJob.roomType, roomDimensions, sourceProducts),
+        prompt: buildRestylePrompt(
+          sourceJob.styleId ?? undefined,
+          sourceJob.roomType,
+          roomDimensions,
+          sourceProducts,
+          undefined,
+          sourceJob.candidateSnapshot && typeof sourceJob.candidateSnapshot === "object"
+            ? (sourceJob.candidateSnapshot as { roomAnalysis?: Parameters<typeof buildRestylePrompt>[5] }).roomAnalysis
+            : undefined,
+        ),
         products: sourceJob.products,
           candidateSnapshot: sourceJob.candidateSnapshot,
           attemptLog: [],

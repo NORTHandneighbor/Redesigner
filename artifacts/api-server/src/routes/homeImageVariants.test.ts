@@ -15,6 +15,7 @@ import request from "supertest";
 // ---------------------------------------------------------------------------
 
 const mockMatchCatalogItems = vi.hoisted(() => vi.fn());
+const mockAnalyzeSourceRoom = vi.hoisted(() => vi.fn());
 const mockApplyRedesignWatermark = vi.hoisted(() => vi.fn(async (buffer: Buffer) => buffer));
 const mockCallInteriorDesign = vi.hoisted(() => vi.fn());
 const mockAnalyzeRoomLayout = vi.hoisted(() => vi.fn());
@@ -33,6 +34,10 @@ const mockCatalogUnavailableError = vi.hoisted(() => {
 vi.mock("../lib/catalogMatch.js", () => ({
   matchCatalogItems: mockMatchCatalogItems,
   CatalogUnavailableError: mockCatalogUnavailableError,
+}));
+
+vi.mock("../lib/roomAnalysis.js", () => ({
+  analyzeSourceRoom: mockAnalyzeSourceRoom,
 }));
 
 vi.mock("../lib/redesignWatermark.js", () => ({
@@ -232,6 +237,8 @@ describe("POST /home-images/:id/restyle", () => {
   beforeEach(() => {
     app = buildApp();
     mockMatchCatalogItems.mockReset();
+    mockAnalyzeSourceRoom.mockReset();
+    mockAnalyzeSourceRoom.mockResolvedValue(null);
     mockDbSelect.mockReset();
     mockDbInsert.mockReset();
     mockAnalyzeRoomLayout.mockReset();
@@ -274,6 +281,7 @@ describe("POST /home-images/:id/restyle", () => {
       .send({ imageKey: "concept1", styleId: "not-a-real-style" });
     expect(res.status).toBe(400);
     expect(res.body.error).toMatch(/unknown style/i);
+    expect(mockAnalyzeSourceRoom).not.toHaveBeenCalled();
   });
 
   it("returns 400 for an unknown styleLabel — no generic fallback allowed", async () => {
@@ -283,6 +291,7 @@ describe("POST /home-images/:id/restyle", () => {
       .send({ imageKey: "concept1", styleLabel: "Completely Made Up Style" });
     expect(res.status).toBe(400);
     expect(res.body.error).toMatch(/unknown style/i);
+    expect(mockAnalyzeSourceRoom).not.toHaveBeenCalled();
   });
 
   it("accepts a missing style and uses the rules-led path", async () => {
@@ -294,6 +303,14 @@ describe("POST /home-images/:id/restyle", () => {
     expect(mockMatchCatalogItems).toHaveBeenCalledWith(
       "living-room", "warm-collected", undefined, 24, expect.anything(),
     );
+    expect(mockAnalyzeSourceRoom).toHaveBeenCalledWith(
+      "https://storage.example.com/photo.jpg",
+      "/objects/uploads/source.jpg",
+      "living-room",
+      expect.anything(),
+    );
+    expect(mockAnalyzeSourceRoom.mock.invocationCallOrder[0])
+      .toBeLessThan(mockMatchCatalogItems.mock.invocationCallOrder[0]);
   });
 
   it("returns 400 for an unknown roomType", async () => {

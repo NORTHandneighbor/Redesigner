@@ -17,6 +17,7 @@ import request from "supertest";
 // ---------------------------------------------------------------------------
 
 const mockMatchCatalogItems = vi.hoisted(() => vi.fn());
+const mockAnalyzeSourceRoom = vi.hoisted(() => vi.fn());
 const mockCallInteriorDesign = vi.hoisted(() => vi.fn());
 const mockApplyRedesignWatermark = vi.hoisted(() => vi.fn(async (buffer: Buffer) => buffer));
 const mockCatalogUnavailableError = vi.hoisted(() => {
@@ -32,6 +33,10 @@ const mockCatalogUnavailableError = vi.hoisted(() => {
 vi.mock("../lib/catalogMatch.js", () => ({
   matchCatalogItems: mockMatchCatalogItems,
   CatalogUnavailableError: mockCatalogUnavailableError,
+}));
+
+vi.mock("../lib/roomAnalysis.js", () => ({
+  analyzeSourceRoom: mockAnalyzeSourceRoom,
 }));
 
 vi.mock("../lib/redesignWatermark.js", () => ({
@@ -209,6 +214,8 @@ describe("POST /image-gen/restyle", () => {
   beforeEach(() => {
     app = buildApp();
     mockMatchCatalogItems.mockReset();
+    mockAnalyzeSourceRoom.mockReset();
+    mockAnalyzeSourceRoom.mockResolvedValue(null);
     mockDbInsert.mockReset();
     mockDbLookup.mockReset();
     mockEditWithGptImage.mockReset();
@@ -251,6 +258,14 @@ describe("POST /image-gen/restyle", () => {
     expect(mockMatchCatalogItems).toHaveBeenCalledWith(
       "living-room", "warm-collected", undefined, 24, expect.anything(),
     );
+    expect(mockAnalyzeSourceRoom).toHaveBeenCalledWith(
+      "https://storage.example.com/photo.jpg",
+      BASE_BODY.storageKey,
+      "living-room",
+      expect.anything(),
+    );
+    expect(mockAnalyzeSourceRoom.mock.invocationCallOrder[0])
+      .toBeLessThan(mockMatchCatalogItems.mock.invocationCallOrder[0]);
     expect(res.body).toMatchObject({ jobId: JOB_ID, status: "queued" });
   });
 
@@ -259,6 +274,7 @@ describe("POST /image-gen/restyle", () => {
       .post("/image-gen/restyle")
       .send({ ...BASE_BODY, roomType: undefined });
     expect(res.status).toBe(400);
+    expect(mockAnalyzeSourceRoom).not.toHaveBeenCalled();
   });
 
   it("returns 400 for an unknown styleId", async () => {

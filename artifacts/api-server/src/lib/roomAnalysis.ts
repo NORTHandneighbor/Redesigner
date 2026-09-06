@@ -1,0 +1,574 @@
+import type { PipelineLogger } from "./interiorRestyle.js";
+
+const ANALYSIS_URL =
+  "https://api.replicate.com/v1/models/meta/llama-4-scout-instruct/predictions";
+const ANALYSIS_ATTEMPTS = 2;
+const RETRY_DELAY_MS = 12_000;
+const CACHE_LIMIT = 256;
+
+export interface RoomAnalysis {
+  version: 1;
+  observedRoomType: string;
+  shape: "rectangular" | "l-shaped" | "irregular" | "open-plan";
+  proportions: "narrow" | "balanced" | "wide";
+  estimatedFloorAreaSqFt: number;
+  estimatedCeilingHeightFt: number;
+  confidence: "low" | "medium" | "high";
+  fixedElements: {
+    flooring: {
+      material: string;
+      tone: "warm" | "neutral" | "cool";
+      value: "light" | "mid" | "dark";
+      description: string;
+    };
+    wallFinish: {
+      color: string;
+      value: "light" | "mid" | "dark";
+      undertone: "warm" | "neutral" | "cool";
+    };
+    trimAndMillwork: string;
+    builtIns: string[];
+    permanentFeatures: string[];
+  };
+  naturalLight: {
+    direction: string;
+    strength: "dim" | "moderate" | "bright";
+    quality: "warm" | "neutral" | "cool";
+  };
+  openings: {
+    windows: Array<{
+      wallId: string;
+      normalizedX: number;
+      normalizedWidth: number;
+    }>;
+    doors: Array<{
+      wallId: string;
+      normalizedX: number;
+      normalizedWidth: number;
+      swingsInto: boolean;
+    }>;
+  };
+  focalWall: { wallId: string; rationale: string };
+  circulationPaths: string[];
+  existingFurnishings: string[];
+  constraints: string[];
+  capacity: {
+    recommendedPieceCount: { min: number; max: number };
+    rationale: string;
+  };
+}
+
+export const ROOM_ANALYSIS_JSON_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: [
+    "version", "observedRoomType", "shape", "proportions",
+    "estimatedFloorAreaSqFt", "estimatedCeilingHeightFt", "confidence",
+    "fixedElements", "naturalLight", "openings", "focalWall",
+    "circulationPaths", "existingFurnishings", "constraints", "capacity",
+  ],
+  properties: {
+    version: { type: "integer", enum: [1] },
+    observedRoomType: { type: "string" },
+    shape: { type: "string", enum: ["rectangular", "l-shaped", "irregular", "open-plan"] },
+    proportions: { type: "string", enum: ["narrow", "balanced", "wide"] },
+    estimatedFloorAreaSqFt: { type: "number", exclusiveMinimum: 0 },
+    estimatedCeilingHeightFt: { type: "number", exclusiveMinimum: 0 },
+    confidence: { type: "string", enum: ["low", "medium", "high"] },
+    fixedElements: {
+      type: "object",
+      additionalProperties: false,
+      required: ["flooring", "wallFinish", "trimAndMillwork", "builtIns", "permanentFeatures"],
+      properties: {
+        flooring: {
+          type: "object",
+          additionalProperties: false,
+          required: ["material", "tone", "value", "description"],
+          properties: {
+            material: { type: "string" },
+            tone: { type: "string", enum: ["warm", "neutral", "cool"] },
+            value: { type: "string", enum: ["light", "mid", "dark"] },
+            description: { type: "string" },
+          },
+        },
+        wallFinish: {
+          type: "object",
+          additionalProperties: false,
+          required: ["color", "value", "undertone"],
+          properties: {
+            color: { type: "string" },
+            value: { type: "string", enum: ["light", "mid", "dark"] },
+            undertone: { type: "string", enum: ["warm", "neutral", "cool"] },
+          },
+        },
+        trimAndMillwork: { type: "string" },
+        builtIns: { type: "array", items: { type: "string" } },
+        permanentFeatures: { type: "array", items: { type: "string" } },
+      },
+    },
+    naturalLight: {
+      type: "object",
+      additionalProperties: false,
+      required: ["direction", "strength", "quality"],
+      properties: {
+        direction: { type: "string" },
+        strength: { type: "string", enum: ["dim", "moderate", "bright"] },
+        quality: { type: "string", enum: ["warm", "neutral", "cool"] },
+      },
+    },
+    openings: {
+      type: "object",
+      additionalProperties: false,
+      required: ["windows", "doors"],
+      properties: {
+        windows: {
+          type: "array",
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["wallId", "normalizedX", "normalizedWidth"],
+            properties: {
+              wallId: { type: "string" },
+              normalizedX: { type: "number", minimum: 0, maximum: 1 },
+              normalizedWidth: { type: "number", exclusiveMinimum: 0, maximum: 1 },
+            },
+          },
+        },
+        doors: {
+          type: "array",
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["wallId", "normalizedX", "normalizedWidth", "swingsInto"],
+            properties: {
+              wallId: { type: "string" },
+              normalizedX: { type: "number", minimum: 0, maximum: 1 },
+              normalizedWidth: { type: "number", exclusiveMinimum: 0, maximum: 1 },
+              swingsInto: { type: "boolean" },
+            },
+          },
+        },
+      },
+    },
+    focalWall: {
+      type: "object",
+      additionalProperties: false,
+      required: ["wallId", "rationale"],
+      properties: {
+        wallId: { type: "string" },
+        rationale: { type: "string" },
+      },
+    },
+    circulationPaths: { type: "array", items: { type: "string" } },
+    existingFurnishings: { type: "array", items: { type: "string" } },
+    constraints: { type: "array", items: { type: "string" } },
+    capacity: {
+      type: "object",
+      additionalProperties: false,
+      required: ["recommendedPieceCount", "rationale"],
+      properties: {
+        recommendedPieceCount: {
+          type: "object",
+          additionalProperties: false,
+          required: ["min", "max"],
+          properties: {
+            min: { type: "integer", minimum: 0, maximum: 24 },
+            max: { type: "integer", minimum: 0, maximum: 24 },
+          },
+        },
+        rationale: { type: "string" },
+      },
+    },
+  },
+} as const;
+
+const analysisCache = new Map<string, Promise<RoomAnalysis | null>>();
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function record(value: unknown, field: string): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error(`Room analysis ${field} must be an object`);
+  }
+  return value as Record<string, unknown>;
+}
+
+function text(value: unknown, field: string): string {
+  if (typeof value !== "string" || !value.trim()) {
+    throw new Error(`Room analysis ${field} must be a non-empty string`);
+  }
+  return value.trim().slice(0, 500);
+}
+
+function oneOf<T extends string>(value: unknown, values: readonly T[], field: string): T {
+  if (typeof value !== "string" || !values.includes(value as T)) {
+    throw new Error(`Room analysis ${field} is invalid`);
+  }
+  return value as T;
+}
+
+function positiveNumber(value: unknown, field: string): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+    throw new Error(`Room analysis ${field} must be a positive number`);
+  }
+  return value;
+}
+
+function strings(value: unknown, field: string, max = 20): string[] {
+  if (!Array.isArray(value)) throw new Error(`Room analysis ${field} must be an array`);
+  return value.slice(0, max).map((item, index) => text(item, `${field}[${index}]`));
+}
+
+function normalizedOpening(
+  value: unknown,
+  field: string,
+  door: boolean,
+): { wallId: string; normalizedX: number; normalizedWidth: number; swingsInto?: boolean } {
+  const item = record(value, field);
+  const normalizedX = positiveNumberOrZero(item.normalizedX, `${field}.normalizedX`);
+  const normalizedWidth = positiveNumber(item.normalizedWidth, `${field}.normalizedWidth`);
+  if (normalizedX > 1 || normalizedWidth > 1 || normalizedX + normalizedWidth > 1.001) {
+    throw new Error(`Room analysis ${field} is outside normalized bounds`);
+  }
+  return {
+    wallId: text(item.wallId, `${field}.wallId`),
+    normalizedX,
+    normalizedWidth,
+    ...(door
+      ? {
+          swingsInto:
+            typeof item.swingsInto === "boolean"
+              ? item.swingsInto
+              : (() => { throw new Error(`Room analysis ${field}.swingsInto must be boolean`); })(),
+        }
+      : {}),
+  };
+}
+
+function positiveNumberOrZero(value: unknown, field: string): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+    throw new Error(`Room analysis ${field} must be a non-negative number`);
+  }
+  return value;
+}
+
+export function validateRoomAnalysis(value: unknown): RoomAnalysis {
+  const root = record(value, "root");
+  if (root.version !== 1) throw new Error("Room analysis version must be 1");
+  const fixed = record(root.fixedElements, "fixedElements");
+  const flooring = record(fixed.flooring, "fixedElements.flooring");
+  const wall = record(fixed.wallFinish, "fixedElements.wallFinish");
+  const light = record(root.naturalLight, "naturalLight");
+  const openings = record(root.openings, "openings");
+  const focal = record(root.focalWall, "focalWall");
+  const capacity = record(root.capacity, "capacity");
+  const count = record(capacity.recommendedPieceCount, "capacity.recommendedPieceCount");
+  const min = positiveNumberOrZero(count.min, "capacity.recommendedPieceCount.min");
+  const max = positiveNumberOrZero(count.max, "capacity.recommendedPieceCount.max");
+  if (!Number.isInteger(min) || !Number.isInteger(max) || min > max || max > 24) {
+    throw new Error("Room analysis recommended piece count is invalid");
+  }
+  if (!Array.isArray(openings.windows) || !Array.isArray(openings.doors)) {
+    throw new Error("Room analysis openings must contain arrays");
+  }
+  return {
+    version: 1,
+    observedRoomType: text(root.observedRoomType, "observedRoomType"),
+    shape: oneOf(root.shape, ["rectangular", "l-shaped", "irregular", "open-plan"], "shape"),
+    proportions: oneOf(root.proportions, ["narrow", "balanced", "wide"], "proportions"),
+    estimatedFloorAreaSqFt: positiveNumber(root.estimatedFloorAreaSqFt, "estimatedFloorAreaSqFt"),
+    estimatedCeilingHeightFt: positiveNumber(root.estimatedCeilingHeightFt, "estimatedCeilingHeightFt"),
+    confidence: oneOf(root.confidence, ["low", "medium", "high"], "confidence"),
+    fixedElements: {
+      flooring: {
+        material: text(flooring.material, "fixedElements.flooring.material"),
+        tone: oneOf(flooring.tone, ["warm", "neutral", "cool"], "fixedElements.flooring.tone"),
+        value: oneOf(flooring.value, ["light", "mid", "dark"], "fixedElements.flooring.value"),
+        description: text(flooring.description, "fixedElements.flooring.description"),
+      },
+      wallFinish: {
+        color: text(wall.color, "fixedElements.wallFinish.color"),
+        value: oneOf(wall.value, ["light", "mid", "dark"], "fixedElements.wallFinish.value"),
+        undertone: oneOf(wall.undertone, ["warm", "neutral", "cool"], "fixedElements.wallFinish.undertone"),
+      },
+      trimAndMillwork: text(fixed.trimAndMillwork, "fixedElements.trimAndMillwork"),
+      builtIns: strings(fixed.builtIns, "fixedElements.builtIns"),
+      permanentFeatures: strings(fixed.permanentFeatures, "fixedElements.permanentFeatures"),
+    },
+    naturalLight: {
+      direction: text(light.direction, "naturalLight.direction"),
+      strength: oneOf(light.strength, ["dim", "moderate", "bright"], "naturalLight.strength"),
+      quality: oneOf(light.quality, ["warm", "neutral", "cool"], "naturalLight.quality"),
+    },
+    openings: {
+      windows: openings.windows.map((item, index) => {
+        const parsed = normalizedOpening(item, `openings.windows[${index}]`, false);
+        return {
+          wallId: parsed.wallId,
+          normalizedX: parsed.normalizedX,
+          normalizedWidth: parsed.normalizedWidth,
+        };
+      }),
+      doors: openings.doors.map((item, index) => {
+        const parsed = normalizedOpening(item, `openings.doors[${index}]`, true);
+        return {
+          wallId: parsed.wallId,
+          normalizedX: parsed.normalizedX,
+          normalizedWidth: parsed.normalizedWidth,
+          swingsInto: parsed.swingsInto!,
+        };
+      }),
+    },
+    focalWall: {
+      wallId: text(focal.wallId, "focalWall.wallId"),
+      rationale: text(focal.rationale, "focalWall.rationale"),
+    },
+    circulationPaths: strings(root.circulationPaths, "circulationPaths"),
+    existingFurnishings: strings(root.existingFurnishings, "existingFurnishings"),
+    constraints: strings(root.constraints, "constraints"),
+    capacity: {
+      recommendedPieceCount: { min, max },
+      rationale: text(capacity.rationale, "capacity.rationale"),
+    },
+  };
+}
+
+export function parseRoomAnalysisResponse(raw: string): RoomAnalysis {
+  const trimmed = raw.trim();
+  if (/my name is meta ai/i.test(trimmed)) {
+    throw new Error("Room analysis provider returned its canned identity response");
+  }
+  const withoutFence = trimmed
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+  return validateRoomAnalysis(JSON.parse(withoutFence));
+}
+
+function joinedOutput(output: unknown): string {
+  if (Array.isArray(output)) {
+    return output.map((chunk) =>
+      typeof chunk === "string"
+        ? chunk
+        : chunk && typeof chunk === "object" && typeof (chunk as { text?: unknown }).text === "string"
+          ? String((chunk as { text: string }).text)
+          : "",
+    ).join("");
+  }
+  return typeof output === "string" ? output : "";
+}
+
+async function waitForAnalysis(
+  prediction: Record<string, unknown>,
+  token: string,
+): Promise<string> {
+  let current = prediction;
+  for (let poll = 0; poll < 90; poll += 1) {
+    if (current.status === "succeeded") return joinedOutput(current.output);
+    if (current.status === "failed" || current.status === "canceled") {
+      throw new Error(`Room analysis prediction ${String(current.status)}`);
+    }
+    const get = (current.urls as { get?: string } | undefined)?.get;
+    if (!get) throw new Error("Room analysis prediction returned no polling URL");
+    await sleep(2_000);
+    const response = await fetch(get, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!response.ok) throw new Error(`Room analysis polling failed (${response.status})`);
+    current = await response.json() as Record<string, unknown>;
+  }
+  throw new Error("Room analysis prediction timed out");
+}
+
+function analysisPrompt(selectedRoomType: string): string {
+  return (
+    "You are a professional residential interior room analyst. Observe only what is supported by the source photograph. " +
+    "Identify fixed architectural and finish conditions before any furniture or palette selection. Estimated dimensions " +
+    "are visual estimates only and are never authoritative. Use stable wall IDs such as left-wall, right-wall, back-wall, " +
+    "and opening-wall. Describe circulation and constraints conservatively. Recommend a restrained total movable-piece " +
+    "capacity for the visible room rather than filling unseen space. Use empty arrays when nothing is visible. Never add " +
+    "commentary, markdown, or fields outside the schema. Return strict JSON matching this JSON Schema exactly: " +
+    JSON.stringify(ROOM_ANALYSIS_JSON_SCHEMA) +
+    `. The user selected room type "${selectedRoomType}", but observedRoomType must report what the image actually shows.`
+  );
+}
+
+async function analyzeOnce(
+  sourceUrl: string,
+  selectedRoomType: string,
+  log: PipelineLogger,
+): Promise<RoomAnalysis> {
+  const token = process.env.REPLICATE_API_TOKEN;
+  const managedToken = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
+  const managedBaseUrl = process.env.AI_INTEGRATIONS_OPENAI_BASE_URL;
+  const prompt = analysisPrompt(selectedRoomType);
+  let lastError: unknown = new Error("No room analysis provider is configured");
+
+  if (token) {
+    for (let attempt = 1; attempt <= ANALYSIS_ATTEMPTS; attempt += 1) {
+      try {
+        const response = await fetch(ANALYSIS_URL, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+            Prefer: "wait=30",
+          },
+          body: JSON.stringify({
+            input: {
+              messages: [
+                { role: "system", content: prompt },
+                {
+                  role: "user",
+                  content: [
+                    { type: "image_url", image_url: { url: sourceUrl } },
+                    { type: "text", text: "Analyze this exact source room and return the strict JSON object only." },
+                  ],
+                },
+              ],
+              max_tokens: 1800,
+            },
+          }),
+          signal: AbortSignal.timeout(60_000),
+        });
+        if (!response.ok) throw new Error(`Replicate room analysis unavailable (${response.status})`);
+        const prediction = await response.json() as Record<string, unknown>;
+        const raw = prediction.status === "succeeded"
+          ? joinedOutput(prediction.output)
+          : await waitForAnalysis(prediction, token);
+        return parseRoomAnalysisResponse(raw);
+      } catch (error) {
+        lastError = error;
+        log.info({ attempt, err: String(error) }, "Replicate room analysis was unusable");
+        if (attempt < ANALYSIS_ATTEMPTS) {
+          log.info({ attempt }, "Waiting before serialized room-analysis retry");
+          await sleep(RETRY_DELAY_MS);
+        }
+      }
+    }
+  }
+
+  if (managedToken && managedBaseUrl) {
+    log.info({ replicateError: String(lastError) }, "Trying backup structured room-analysis vision provider");
+    const response = await fetch(`${managedBaseUrl.replace(/\/$/, "")}/chat/completions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${managedToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "gpt-5.4-mini",
+        messages: [
+          { role: "system", content: prompt },
+          {
+            role: "user",
+            content: [
+              { type: "text", text: "Analyze this exact source room and return the strict JSON object only." },
+              { type: "image_url", image_url: { url: sourceUrl, detail: "high" } },
+            ],
+          },
+        ],
+        response_format: {
+          type: "json_schema",
+          json_schema: {
+            name: "room_analysis",
+            strict: true,
+            schema: ROOM_ANALYSIS_JSON_SCHEMA,
+          },
+        },
+        max_completion_tokens: 3000,
+        temperature: 0,
+      }),
+      signal: AbortSignal.timeout(90_000),
+    });
+    if (!response.ok) throw new Error(`Backup room analysis unavailable (${response.status})`);
+    const payload = await response.json() as {
+      choices?: Array<{ message?: { content?: unknown } }>;
+    };
+    return parseRoomAnalysisResponse(joinedOutput(payload.choices?.[0]?.message?.content));
+  }
+  throw lastError;
+}
+
+function roomSlug(value: string): string {
+  return value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+async function uncachedAnalysis(
+  sourceUrl: string,
+  sourceStorageKey: string,
+  selectedRoomType: string,
+  log: PipelineLogger,
+): Promise<RoomAnalysis | null> {
+  try {
+    const analysis = await analyzeOnce(sourceUrl, selectedRoomType, log);
+    const selected = roomSlug(selectedRoomType);
+    const observed = roomSlug(analysis.observedRoomType);
+    log.info(
+      { sourceStorageKey, selectedRoomType, roomAnalysis: analysis },
+      "Completed source room analysis",
+    );
+    if (selected && observed && selected !== observed) {
+      log.info(
+        { sourceStorageKey, selectedRoomType, observedRoomType: analysis.observedRoomType },
+        "Selected room type differs from observed source room type",
+      );
+    }
+    return analysis;
+  } catch (error) {
+    log.info(
+      { sourceStorageKey, selectedRoomType, err: String(error) },
+      "Room analysis unavailable; continuing with the existing redesign fallback",
+    );
+    return null;
+  }
+}
+
+/**
+ * Analyze a source image once per storage key. Failures are cached too so a
+ * regenerate never repeats a paid call merely because both providers failed.
+ */
+export function analyzeSourceRoom(
+  sourceUrl: string,
+  sourceStorageKey: string,
+  selectedRoomType: string,
+  log: PipelineLogger,
+): Promise<RoomAnalysis | null> {
+  const cached = analysisCache.get(sourceStorageKey);
+  if (cached) return cached;
+  const pending = uncachedAnalysis(sourceUrl, sourceStorageKey, selectedRoomType, log);
+  analysisCache.set(sourceStorageKey, pending);
+  while (analysisCache.size > CACHE_LIMIT) {
+    const oldest = analysisCache.keys().next().value as string | undefined;
+    if (!oldest) break;
+    analysisCache.delete(oldest);
+  }
+  return pending;
+}
+
+export function describeRoomAnalysis(analysis: RoomAnalysis): string {
+  const count = analysis.capacity.recommendedPieceCount;
+  return (
+    `SOURCE ROOM ANALYSIS (visual estimate, not authoritative): observed ${analysis.observedRoomType}; ` +
+    `${analysis.shape}, ${analysis.proportions}, about ${analysis.estimatedFloorAreaSqFt} sq ft with an estimated ` +
+    `${analysis.estimatedCeilingHeightFt} ft ceiling (${analysis.confidence} confidence). Fixed flooring: ` +
+    `${analysis.fixedElements.flooring.description} (${analysis.fixedElements.flooring.tone}, ` +
+    `${analysis.fixedElements.flooring.value}). Existing walls: ${analysis.fixedElements.wallFinish.color}, ` +
+    `${analysis.fixedElements.wallFinish.value} value with ${analysis.fixedElements.wallFinish.undertone} undertone. ` +
+    `Trim and millwork: ${analysis.fixedElements.trimAndMillwork}. Natural light: ${analysis.naturalLight.strength}, ` +
+    `${analysis.naturalLight.quality}, from ${analysis.naturalLight.direction}. Preserve focal wall ` +
+    `${analysis.focalWall.wallId}: ${analysis.focalWall.rationale}. Preserve built-ins and permanent features: ` +
+    `${[...analysis.fixedElements.builtIns, ...analysis.fixedElements.permanentFeatures].join(", ") || "none observed"}. ` +
+    `Constraints: ${analysis.constraints.join("; ") || "none observed"}. Keep circulation: ` +
+    `${analysis.circulationPaths.join("; ") || "preserve visible paths"}. Furnishing capacity: ${count.min}-${count.max} ` +
+    `movable pieces total; ${analysis.capacity.rationale}`
+  );
+}
+
+/** Test-only reset avoids cache leakage between provider scenarios. */
+export function clearRoomAnalysisCache(): void {
+  analysisCache.clear();
+}

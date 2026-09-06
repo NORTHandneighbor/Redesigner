@@ -100,6 +100,9 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
     const candidateSnapshot = job.candidateSnapshot && typeof job.candidateSnapshot === "object"
       ? job.candidateSnapshot as Parameters<typeof planCatalogSnapshotWithRecovery>[2]
       : buildFurnishingCandidateSnapshot(job.roomType, products, roomDimensions);
+    const roomAnalysis = "roomAnalysis" in candidateSnapshot
+      ? candidateSnapshot.roomAnalysis
+      : undefined;
     const hasCompleteMeasurements = Boolean(
       roomDimensions?.widthFt && roomDimensions.lengthFt && roomDimensions.ceilingHeightFt,
     );
@@ -117,7 +120,14 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
         );
     const layoutPlan = recovered.layoutPlan;
     products = planRoomFurnishings(job.roomType, recovered.products, roomDimensions).items;
-    const prompt = buildRestylePrompt(job.styleId ?? undefined, job.roomType, roomDimensions, products);
+    const prompt = buildRestylePrompt(
+      job.styleId ?? undefined,
+      job.roomType,
+      roomDimensions,
+      products,
+      undefined,
+      roomAnalysis,
+    );
     await db
       .update(restyleJobsTable)
       .set({

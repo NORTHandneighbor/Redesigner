@@ -26,6 +26,7 @@ import { applyRedesignWatermark } from "../lib/redesignWatermark.js";
 import { requireAdmin } from "../lib/adminAccess.js";
 import { REVIEW_STATUSES, type ReviewStatus } from "@workspace/db";
 import { analyzeRoomLayout, planCatalogSnapshotWithRecovery, RoomLayoutPlanningError } from "../lib/roomLayoutPlan.js";
+import { analyzeSourceRoom, type RoomAnalysis } from "../lib/roomAnalysis.js";
 
 /**
  * Attach a shop-the-look token to a variant record when its storage key is a
@@ -56,6 +57,16 @@ function styleIdFromLabel(styleLabel?: string): string | undefined {
   return STYLE_ADDITIONS[slug] ? slug : undefined;
 }
 
+function resolveStyleId(styleLabel?: string, styleId?: string): string | undefined {
+  const resolved = styleId !== undefined
+    ? (STYLE_ADDITIONS[styleId] ? styleId : undefined)
+    : styleIdFromLabel(styleLabel);
+  if ((styleId !== undefined || styleLabel !== undefined) && !resolved) {
+    throw new UnknownStyleError(styleId ?? styleLabel);
+  }
+  return resolved;
+}
+
 /**
  * Build the photo-edit prompt for a mobile restyle.
  * New requests omit style and are directed by Room_Rules.md. Legacy style
@@ -68,15 +79,10 @@ async function buildMobileRestylePrompt(
   roomType?: string,
   dimensions?: RoomDimensions,
   moodId?: string,
+  roomAnalysis?: RoomAnalysis | null,
   log?: Request["log"],
 ): Promise<{ prompt: string; resolvedStyleId?: string; matchedItems: CatalogPromptItem[]; candidateSnapshot: ReturnType<typeof buildFurnishingCandidateSnapshot> }> {
-  const resolvedStyleId = styleId !== undefined
-    ? (STYLE_ADDITIONS[styleId] ? styleId : undefined)
-    : styleIdFromLabel(styleLabel);
-
-  if ((styleId !== undefined || styleLabel !== undefined) && !resolvedStyleId) {
-    throw new UnknownStyleError(styleId ?? styleLabel);
-  }
+  const resolvedStyleId = resolveStyleId(styleLabel, styleId);
 
   const resolvedRoomType = roomType ?? "room";
   const catalogCandidates = await matchCatalogItems(
@@ -85,7 +91,10 @@ async function buildMobileRestylePrompt(
   if (catalogCandidates.length === 0) {
     throw new EmptyCatalogError(resolvedRoomType);
   }
-  const candidateSnapshot = buildFurnishingCandidateSnapshot(resolvedRoomType, catalogCandidates, dimensions);
+  const candidateSnapshot = {
+    ...buildFurnishingCandidateSnapshot(resolvedRoomType, catalogCandidates, dimensions),
+    roomAnalysis,
+  };
   const roleCompatibleIds = new Set(candidateSnapshot.requirements.flatMap((requirement) =>
     requirement.alternatives.flatMap((item) => item.id ? [item.id] : []),
   ));
@@ -112,7 +121,14 @@ async function buildMobileRestylePrompt(
     candidateSnapshot.requirements.flatMap((requirement) => requirement.alternatives).find((item) => item.id === id) ?? [],
   );
   return {
-    prompt: buildRestylePrompt(resolvedStyleId, roomType ?? "room", dimensions, matchedItems, moodId),
+    prompt: buildRestylePrompt(
+      resolvedStyleId,
+      roomType ?? "room",
+      dimensions,
+      matchedItems,
+      moodId,
+      roomAnalysis,
+    ),
     resolvedStyleId,
     matchedItems,
     candidateSnapshot,
@@ -222,13 +238,39 @@ router.post(
         return;
       }
 
+      // Reject invalid style metadata before making a paid room-analysis call.
+      try {
+        resolveStyleId(styleLabel, styleId);
+      } catch (err) {
+        if (err instanceof UnknownStyleError) {
+          res.status(400).json({ error: err.message });
+          return;
+        }
+        throw err;
+      }
+
+      const resolvedRoomType = roomType ?? "room";
+      const roomAnalysis = await analyzeSourceRoom(
+        sourceUrl,
+        parent.storageKey,
+        resolvedRoomType,
+        req.log,
+      );
+
       let prompt;
       let resolvedStyleId: string | undefined;
       let matchedItems: CatalogPromptItem[];
       let candidateSnapshot: ReturnType<typeof buildFurnishingCandidateSnapshot>;
       try {
         ({ prompt, resolvedStyleId, matchedItems, candidateSnapshot } = await buildMobileRestylePrompt(
-          imageKey, styleLabel, styleId, roomType, parsedDims.dims, parsedMood.moodId, req.log,
+          imageKey,
+          styleLabel,
+          styleId,
+          roomType,
+          parsedDims.dims,
+          parsedMood.moodId,
+          roomAnalysis,
+          req.log,
         ));
       } catch (err) {
         if (err instanceof UnknownStyleError) {
@@ -261,6 +303,7 @@ router.post(
         parsedDims.dims,
         matchedItems,
         parsedMood.moodId,
+        roomAnalysis,
       );
 
       req.log.info(
