@@ -1623,8 +1623,11 @@ async function runGeneratedImageWithGradeCheck(
     catalog: (narrowedPrompt: string) => Promise<GeneratedImage>;
   },
   catalogReferences: CatalogGradeReference[] = [],
+  initialGrade: StructuralGradeResult | null | undefined,
 ): Promise<{ image: GeneratedImage; graded: boolean; structuralGrade: StructuralGradeResult | null }> {
-  const grade = await gradeStructuralFidelity(sourceUrl, imageAsDataUrl(firstImage), log, catalogReferences);
+  const grade = initialGrade === undefined
+    ? await gradeStructuralFidelity(sourceUrl, imageAsDataUrl(firstImage), log, catalogReferences)
+    : initialGrade;
   if (grade === null) {
     log.info({}, "Structural grader unavailable — serving first GPT Image result without grade check");
     return { image: firstImage, graded: false, structuralGrade: null };
@@ -1702,6 +1705,36 @@ async function runGeneratedImageWithGradeCheck(
   return { image: retryImage, graded: true, structuralGrade: retryGrade };
 }
 
+function candidateStrength(
+  grade: StructuralGradeResult | null,
+  catalogReferences: CatalogGradeReference[],
+): [number, number, number, number] {
+  if (!grade) return [0, -1, -1, -1];
+  const passing = isGradePassing(grade, catalogReferences) ? 1 : 0;
+  return [
+    passing,
+    grade.total,
+    grade.scores.architecture_camera,
+    grade.scores.catalog_product_fidelity,
+  ];
+}
+
+function chooseStrongerCandidate(
+  candidates: Array<{
+    image: GeneratedImage;
+    grade: StructuralGradeResult | null;
+  }>,
+  catalogReferences: CatalogGradeReference[],
+): { image: GeneratedImage; grade: StructuralGradeResult | null } {
+  return candidates.reduce((strongest, candidate) => {
+    const currentStrength = candidateStrength(candidate.grade, catalogReferences);
+    const strongestStrength = candidateStrength(strongest.grade, catalogReferences);
+    const stronger = currentStrength.some((value, index) => value > strongestStrength[index] &&
+      currentStrength.slice(0, index).every((prefix, prefixIndex) => prefix === strongestStrength[prefixIndex]));
+    return stronger ? candidate : strongest;
+  });
+}
+
 export async function callInteriorDesign(
   sourceUrl: string,
   prompt: string,
@@ -1711,6 +1744,7 @@ export async function callInteriorDesign(
     styleId?: string;
     roomType?: string;
     onProgress?: (progress: string) => void | Promise<void>;
+    candidateCount?: 1 | 2;
     layoutPlan?: RoomLayoutPlan;
     roomProgram?: RoomProgram | null;
     roomAnalysis?: RoomAnalysis | null;
@@ -1844,10 +1878,41 @@ export async function callInteriorDesign(
         },
         "Running multi-reference GPT Image 2 redesign from the required room furnishing plan",
       );
-      firstEditedImage = await runMultiReferenceRender(initialDesignBrief);
+       firstEditedImage = await runMultiReferenceRender(initialDesignBrief);
+       const candidateImages = [firstEditedImage];
+       if (options.candidateCount === 2) {
+         // Candidate B deliberately starts from sourceUrl again, never from A.
+         candidateImages.push(await runMultiReferenceRender(initialDesignBrief));
+       }
+       const candidateGrades = await Promise.all(candidateImages.map((candidate) =>
+         gradeStructuralFidelity(sourceUrl, imageAsDataUrl(candidate), log, selectedReferences
+           .filter(({ kind }) => kind === "hero")
+           .map(({ item, photo }) => ({
+             productId: item.id!,
+             productName: item.name,
+             requiredRole: item.requiredCategory ?? item.category,
+             url: photo,
+             prominent: isProminentFurnishingRole(item.requiredCategory ?? item.category),
+           }))
+           .filter((reference) => Boolean(reference.productId))),
+       ));
+       const productGradeReferences = selectedReferences
+         .filter(({ kind }) => kind === "hero")
+         .map(({ item, photo }) => ({
+           productId: item.id!,
+           productName: item.name,
+           requiredRole: item.requiredCategory ?? item.category,
+           url: photo,
+           prominent: isProminentFurnishingRole(item.requiredCategory ?? item.category),
+         }))
+         .filter((reference) => Boolean(reference.productId));
+       const selectedCandidate = chooseStrongerCandidate(
+         candidateImages.map((image, index) => ({ image, grade: candidateGrades[index] })),
+         productGradeReferences,
+       );
       await options.onProgress?.("Checking room fidelity");
       const { image, graded, structuralGrade } = await runGeneratedImageWithGradeCheck(
-        firstEditedImage,
+         selectedCandidate.image,
         sourceUrl,
         options.layoutPlan ? `${prompt} ${describeRoomLayout(options.layoutPlan)}` : prompt,
         log,
@@ -1863,16 +1928,8 @@ export async function callInteriorDesign(
           catalog: (narrowedPrompt) =>
             runMultiReferenceRender(initialDesignBrief, correctionSummary(narrowedPrompt)),
         },
-        selectedReferences
-          .filter(({ kind }) => kind === "hero")
-          .map(({ item, photo }) => ({
-            productId: item.id!,
-            productName: item.name,
-            requiredRole: item.requiredCategory ?? item.category,
-            url: photo,
-            prominent: isProminentFurnishingRole(item.requiredCategory ?? item.category),
-          }))
-          .filter((reference) => Boolean(reference.productId)),
+        productGradeReferences,
+        selectedCandidate.grade,
       );
       return { buffer: image.buffer, graded, structuralGrade };
     } else {
@@ -1882,8 +1939,20 @@ export async function callInteriorDesign(
     }
 
     await options.onProgress?.("Checking room fidelity");
+    const candidateImages = [firstEditedImage];
+    if (options.candidateCount === 2) {
+      // Candidate B deliberately starts from the untouched sourceUrl again.
+      candidateImages.push(await editWithRetry(sourceUrl, [], lockedPrompt));
+    }
+    const candidateGrades = await Promise.all(candidateImages.map((candidate) =>
+      gradeStructuralFidelity(sourceUrl, imageAsDataUrl(candidate), log),
+    ));
+    const selectedCandidate = chooseStrongerCandidate(
+      candidateImages.map((image, index) => ({ image, grade: candidateGrades[index] })),
+      [],
+    );
     const { image, graded, structuralGrade } = await runGeneratedImageWithGradeCheck(
-      firstEditedImage,
+      selectedCandidate.image,
       sourceUrl,
         options.layoutPlan ? `${lockedPrompt} ${describeRoomLayout(options.layoutPlan)}` : lockedPrompt,
       log,
@@ -1892,6 +1961,8 @@ export async function callInteriorDesign(
         quality: (narrowedPrompt) => editWithRetry(firstEditedImage, [], narrowedPrompt),
         catalog: (narrowedPrompt) => editWithRetry(sourceUrl, [], narrowedPrompt),
       },
+      [],
+      selectedCandidate.grade,
     );
     return { buffer: image.buffer, graded, structuralGrade };
   } catch (error) {
