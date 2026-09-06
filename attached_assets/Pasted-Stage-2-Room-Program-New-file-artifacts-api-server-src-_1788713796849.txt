@@ -1,0 +1,52 @@
+Stage 2 — Room Program
+
+New file: artifacts/api-server/src/lib/roomProgram.ts
+
+A reasoning call (text only — no image) taking RoomAnalysis + the brand rules from loadRoomRulesGuidance() + the selected style/mood, and producing the room's design program. This replaces FURNISHING_PLANS[roomType] as the source of what to add.
+
+The essential change: the role list is derived per room, not looked up by room type. Six is an output, not a constant.
+
+Output schema
+ts
+export interface RoomProgram {
+  version: 1;
+  styleId?: string;
+  moodId: string;
+
+  paletteAnchors: {
+    floorTone: string;          // read from analysis.fixedElements — not chosen freely
+    wallTreatment: string;      // keep as-is, or repaint to this specific color
+    dominantWood: string;
+    metalFinish: string;
+    accentColor: string;        // the required saturated earth accent
+    groundingValue: string;     // the required dark value
+  };
+
+  materialStory: string[];      // 3–5 materials for THIS room, drawn from the style's paletteMaterials
+
+  roles: Array<{
+    id: string;
+    label: string;
+    priority: 1 | 2 | 3;        // 1 = hero, must exist; 3 = only if capacity allows
+    rationale: string;
+    matchTerms: string[];       // fed to requirementMatches()
+    materialBrief: string;      // "low-profile, warm oak, matte, tailored linen"
+    placementIntent: string;    // "anchors the focal wall opposite the window"
+    targetFootprintIn?: { maxWidth: number; maxDepth: number };
+  }>;
+
+  maxPieces: number;            // from analysis.capacity, clamped
+  compositionNotes: string;
+  excluded: Array<{ role: string; reason: string }>;   // roles deliberately omitted — surface in diagnostics
+}
+Rules the program generator must follow
+maxPieces comes from analysis.capacity.recommendedPieceCount, clamped to [3, 8]. When measurements are provided, prefer the measured area over the vision estimate.
+Roles are emitted in priority order and truncated to maxPieces. Truncated roles go into excluded with a reason.
+paletteAnchors.floorTone and wallTreatment must be consistent with analysis.fixedElements. A warm oak floor and a cool gray tile floor must not receive the same palette.
+Enforce contrast explicitly: every program must specify one accentColor and one groundingValue. This is what prevents the all-neutral, all-beige output that Room_Rules.md §4 and §13 both warn about — the brand palette is mostly neutrals, so contrast has to be a requirement rather than a preference.
+Honour Room_Rules.md's anti-sameness rule: do not emit the same accent, art category, or material story for every room. Rotate art categories as §4 requires.
+Persistence
+
+Add a roomProgram jsonb column to restyle_jobs, following the existing layoutPlan / candidateSnapshot pattern in lib/db/src/schema/restyle-jobs.ts. Per schema-migration-dual-path.md: push the dev schema, keep a numbered SQL file plus journal entry in lib/db/drizzle/, and let Publish apply the production diff.
+
+The program is immutable for an accepted job, exactly like candidateSnapshot — a live Room_Rules.md edit must not change an in-flight paid redesign.
