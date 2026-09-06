@@ -1,6 +1,12 @@
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { editWithGptImage, OPENAI_IMAGE_MODEL, outputSizeForSource } from "./openaiImage.js";
+import {
+  editRoomWithReferences,
+  editWithGptImage,
+  MAX_PRODUCT_REFERENCES,
+  OPENAI_IMAGE_MODEL,
+  outputSizeForSource,
+} from "./openaiImage.js";
 
 const PREDICTION_URL = "https://api.replicate.com/v1/models/openai/gpt-image-2/predictions";
 const OUTPUT_URL = "https://replicate.delivery/generated-room.webp";
@@ -43,8 +49,13 @@ describe("editWithGptImage", () => {
       .mockResolvedValueOnce(outputResponse());
     vi.stubGlobal("fetch", fetchMock);
 
-    const result = await editWithGptImage(
-      ["https://storage.example.com/room.jpg", "https://storage.example.com/product.png"],
+    const result = await editRoomWithReferences(
+      "https://storage.example.com/room.jpg",
+      [
+        "https://storage.example.com/sofa.png",
+        "https://storage.example.com/table.png",
+        "https://storage.example.com/lamp.png",
+      ],
       "Place the product in the room.",
     );
 
@@ -66,7 +77,9 @@ describe("editWithGptImage", () => {
         prompt: "Place the product in the room.",
         input_images: [
           "https://storage.example.com/room.jpg",
-          "https://storage.example.com/product.png",
+            "https://storage.example.com/sofa.png",
+            "https://storage.example.com/table.png",
+            "https://storage.example.com/lamp.png",
         ],
         aspect_ratio: "1536x1024",
         quality: "high",
@@ -75,6 +88,29 @@ describe("editWithGptImage", () => {
         background: "opaque",
       },
     });
+  });
+
+  it("keeps the room first and caps hero product references at seven", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "test-token");
+    const source = await imageBuffer(300, 200);
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(succeededPrediction()), { status: 200 }))
+      .mockResolvedValueOnce(outputResponse());
+    vi.stubGlobal("fetch", fetchMock);
+    const references = Array.from({ length: 9 }, (_, index) => `https://catalog.test/product-${index}.png`);
+
+    await editRoomWithReferences(
+      { buffer: source, contentType: "image/jpeg" },
+      references,
+      "Furnish this room.",
+    );
+
+    const input = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body)).input;
+    expect(MAX_PRODUCT_REFERENCES).toBe(7);
+    expect(input.input_images).toEqual([
+      `data:image/jpeg;base64,${source.toString("base64")}`,
+      ...references.slice(0, MAX_PRODUCT_REFERENCES),
+    ]);
   });
 
   it.each([

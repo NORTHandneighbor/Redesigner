@@ -8,7 +8,7 @@
 - [Product catalog](product-catalog.md) — redesigns are catalog-ONLY by product decision: tiered matching, fail closed (409 empty / 503 unavailable), never invent furniture; mutations restricted to a 3-email allowlist.
 - [Room_Rules extraction](restyle-prompt-rules.md) — Room_Rules.md sections get renumbered; extract prompt guidance by named template sections, never by section number, and keep fallbacks.
 - [Review gating](review-gating.md) — AI renders are pending until admin approval; shop gate must fail closed across ALL rows per storage key and block storage-key reuse.
-- [Nano Banana structure](nano-banana-structure.md) — multi-image calls with several product photos make it invent a new room; redesigns must chain single-reference edits (clear room, then one product per call).
+- [GPT Image 2 multi-reference](gpt-image-multi-reference.md) — render Image 1 plus up to seven numbered hero-product references in one pass; architecture retries reuse the same set.
 - [Mobile redesign count](mobile-redesign-count.md) — new mobile projects intentionally generate one rules-led design; do not add stochastic duplicate concepts without an explicit variation policy.
 - [Schema migration dual path](schema-migration-dual-path.md) — push dev schema, keep numbered SQL + journal for review, and let Publish apply production diffs.
 - [Resend sender connection](resend-sender-connection.md) — branded delivery needs a domain verified in the exact Resend account/API key attached to Replit; a 403 sender rejection is provider config.

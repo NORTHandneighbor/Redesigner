@@ -104,7 +104,8 @@ vi.mock("./openaiImage.js", () => {
     userMessage = this.message;
   }
   return {
-    editWithGptImage: mockEditWithGptImage,
+    editRoomWithReferences: mockEditWithGptImage,
+    MAX_PRODUCT_REFERENCES: 7,
     outputSizeForSource: mockOutputSizeForSource,
     OpenAiImageError,
   };
@@ -1202,7 +1203,8 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
 
     expect(mockEditWithGptImage).toHaveBeenCalledTimes(1);
     expect(mockEditWithGptImage).toHaveBeenCalledWith(
-      ["https://storage.example.com/source.jpg"],
+      "https://storage.example.com/source.jpg",
+      [],
       expect.stringContaining("Refresh this living room."),
       "2048x2048",
     );
@@ -1211,7 +1213,7 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
     expect(result.structuralGrade).toBeNull();
   });
 
-  it("clears then adds catalog products one at a time through GPT Image 2", async () => {
+  it("renders the original room and multiple catalog references together through GPT Image 2", async () => {
     const products: CatalogPromptItem[] = [
       { ...makeCatalogItem("Oak Chair"), imageUrls: ["https://storage.example.com/chair.jpg"] },
       { ...makeCatalogItem("Walnut Table"), imageUrls: ["https://storage.example.com/table.jpg"] },
@@ -1224,17 +1226,41 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
       { products, roomType: "living-room", roomAnalysis: null, roomProgram: null },
     );
 
-    expect(mockEditWithGptImage).toHaveBeenCalledTimes(3);
+    expect(mockEditWithGptImage).toHaveBeenCalledTimes(1);
     expect(mockOutputSizeForSource).toHaveBeenCalledTimes(1);
-    expect(mockEditWithGptImage.mock.calls[0][0]).toEqual(["https://storage.example.com/source.jpg"]);
-    expect(mockEditWithGptImage.mock.calls[1][0]).toHaveLength(2);
-    expect(mockEditWithGptImage.mock.calls[1][0][1]).toBe("https://storage.example.com/chair.jpg");
-    expect(mockEditWithGptImage.mock.calls[2][0]).toHaveLength(2);
-    expect(mockEditWithGptImage.mock.calls[2][0][1]).toBe("https://storage.example.com/table.jpg");
-    for (const call of mockEditWithGptImage.mock.calls) {
-      expect(call[1]).toContain("DESIGN BRIEF");
-      expect(call[2]).toBe("2048x2048");
-    }
+    expect(mockEditWithGptImage.mock.calls[0][0]).toBe("https://storage.example.com/source.jpg");
+    expect(mockEditWithGptImage.mock.calls[0][1]).toEqual([
+      "https://storage.example.com/chair.jpg",
+      "https://storage.example.com/table.jpg",
+    ]);
+    expect(mockEditWithGptImage.mock.calls[0][2]).toMatch(/Image 2.*Oak Chair/i);
+    expect(mockEditWithGptImage.mock.calls[0][2]).toMatch(/Image 3.*Walnut Table/i);
+    expect(mockEditWithGptImage.mock.calls[0][2]).toContain("DESIGN BRIEF");
+    expect(mockEditWithGptImage.mock.calls[0][3]).toBe("2048x2048");
+  });
+
+  it("selects at most seven hero product references for one room render", async () => {
+    const products: CatalogPromptItem[] = Array.from({ length: 9 }, (_, index) => ({
+      ...makeCatalogItem(`Hero Product ${index + 1}`),
+      id: `hero-${index + 1}`,
+      imageUrls: [`https://storage.example.com/hero-${index + 1}.jpg`],
+    }));
+
+    await callInteriorDesign(
+      "https://storage.example.com/source.jpg",
+      "Refresh this living room.",
+      log,
+      { products, roomType: "living-room" },
+    );
+
+    expect(mockEditWithGptImage).toHaveBeenCalledTimes(1);
+    expect(mockEditWithGptImage.mock.calls[0][1]).toEqual(
+      products.slice(0, 7).map((item) => item.imageUrls![0]),
+    );
+    const prompt = String(mockEditWithGptImage.mock.calls[0][2]);
+    expect(prompt).toContain('Image 8 only as the product reference for catalog sofa "Hero Product 7"');
+    expect(prompt).not.toMatch(/Image 9|Image 10/);
+    expect(prompt).toMatch(/catalog sofa "Hero Product 8".*from its catalog description only/);
   });
 
   it("renders only validated placements and gives no-photo products the authoritative contract", async () => {
@@ -1272,10 +1298,10 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
       },
     );
 
-    expect(mockEditWithGptImage).toHaveBeenCalledTimes(2);
-    expect(mockEditWithGptImage.mock.calls.flatMap(([images]) => images))
+    expect(mockEditWithGptImage).toHaveBeenCalledTimes(1);
+    expect(mockEditWithGptImage.mock.calls[0][1])
       .not.toContain("https://storage.example.com/omitted.jpg");
-    const insertionPrompt = String(mockEditWithGptImage.mock.calls[1][1]);
+    const insertionPrompt = String(mockEditWithGptImage.mock.calls[0][2]);
     expect(insertionPrompt).toContain("AUTHORITATIVE PRODUCT PLACEMENT");
     expect(insertionPrompt).toContain('required role "seating"');
     expect(insertionPrompt).toMatch(/do not relocate, rotate, resize, substitute, omit, duplicate/i);
@@ -1313,15 +1339,15 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
       },
     );
 
-    expect(mockEditWithGptImage).toHaveBeenCalledTimes(2);
-    const clearPrompt = String(mockEditWithGptImage.mock.calls[0][1]);
+    expect(mockEditWithGptImage).toHaveBeenCalledTimes(1);
+    const clearPrompt = String(mockEditWithGptImage.mock.calls[0][2]);
     expect(clearPrompt).toMatch(/soft clay limewash/i);
     expect(clearPrompt).toMatch(/trim and millwork/i);
     expect(clearPrompt).toMatch(/linen removable window treatments/i);
     expect(clearPrompt).toMatch(/keep the existing flooring/i);
     expect(clearPrompt).toMatch(/function-critical existing items: desk, monitor/i);
     for (const call of mockEditWithGptImage.mock.calls) {
-      const passPrompt = String(call[1]);
+      const passPrompt = String(call[2]);
       expect(passPrompt.match(/DESIGN BRIEF —/g)).toHaveLength(1);
       expect(passPrompt.match(/ARCHITECTURE —/g)).toHaveLength(1);
       expect(passPrompt.match(/QUALITY —/g)).toHaveLength(1);
@@ -1334,7 +1360,7 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
     }
   });
 
-  it("adds a missing required category as a separate non-shoppable filler pass", async () => {
+  it("includes a missing required category as a non-shoppable filler in the combined render", async () => {
     const products: CatalogPromptItem[] = [
       {
         ...makeCatalogItem("Kids Reading Chair"),
@@ -1361,12 +1387,13 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
       { products, roomType: "play-room" },
     );
 
-    expect(mockEditWithGptImage).toHaveBeenCalledTimes(3);
-    expect(mockEditWithGptImage.mock.calls[1][0]).toHaveLength(2);
-    expect(mockEditWithGptImage.mock.calls[2][0]).toHaveLength(1);
-    expect(mockEditWithGptImage.mock.calls[2][1]).toMatch(/NOT SHOPPABLE/i);
-    expect(mockEditWithGptImage.mock.calls[2][1]).toMatch(/baskets-bins/i);
-    expect(mockEditWithGptImage.mock.calls[2][1]).toMatch(/walls, windows.*doors/i);
+    expect(mockEditWithGptImage).toHaveBeenCalledTimes(1);
+    expect(mockEditWithGptImage.mock.calls[0][1]).toEqual([
+      "https://storage.example.com/chair.jpg",
+    ]);
+    expect(mockEditWithGptImage.mock.calls[0][2]).toMatch(/NOT SHOPPABLE/i);
+    expect(mockEditWithGptImage.mock.calls[0][2]).toMatch(/baskets-bins/i);
+    expect(mockEditWithGptImage.mock.calls[0][2]).toMatch(/walls, windows.*doors/i);
   });
 
   it("returns the passing first-pass structural grade", async () => {
@@ -1413,8 +1440,9 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
     );
 
     expect(mockEditWithGptImage).toHaveBeenCalledTimes(2);
-    expect(mockEditWithGptImage.mock.calls[1][0]).toEqual([TEST_IMAGE_DATA_URL]);
-    expect(mockEditWithGptImage.mock.calls[1][1]).toMatch(/ARCHITECTURE CORRECTION RETRY/i);
+    expect(mockEditWithGptImage.mock.calls[1][0]).toEqual(TEST_IMAGE_DATA_URL);
+    expect(mockEditWithGptImage.mock.calls[1][1]).toEqual([]);
+    expect(mockEditWithGptImage.mock.calls[1][2]).toMatch(/ARCHITECTURE CORRECTION RETRY/i);
     expect(result.graded).toBe(true);
     expect(result.structuralGrade).toEqual(passing);
     expect(fetchMock.mock.calls.every(([url]) => String(url).includes("meta/llama-4-scout-instruct"))).toBe(true);
@@ -1457,15 +1485,16 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
       { products: [product], styleId: "warm-minimal", roomType: "living-room" },
     );
 
-    expect(mockEditWithGptImage).toHaveBeenCalledTimes(3);
-    expect(mockEditWithGptImage.mock.calls[2][0]).toEqual([{
-      buffer: chainedImage,
+    expect(mockEditWithGptImage).toHaveBeenCalledTimes(2);
+    expect(mockEditWithGptImage.mock.calls[1][0]).toEqual({
+      buffer: clearedImage,
       contentType: "image/png",
-    }]);
-    expect(mockEditWithGptImage.mock.calls[2][1]).toMatch(/QUALITY CORRECTION RETRY/i);
+    });
+    expect(mockEditWithGptImage.mock.calls[1][1]).toEqual([]);
+    expect(mockEditWithGptImage.mock.calls[1][2]).toMatch(/QUALITY CORRECTION RETRY/i);
   });
 
-  it("rebuilds the complete product chain after an architecture failure", async () => {
+  it("reuses the original room and complete reference set after an architecture failure", async () => {
     vi.stubEnv("REPLICATE_API_TOKEN", "grader-token");
     const failing = makeGrade({ hard_fail: true, regeneration_instruction: "Restore the original window." });
     failing.scores.architecture_camera = 20;
@@ -1491,11 +1520,12 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
       { products: [product], styleId: "warm-minimal", roomType: "living-room" },
     );
 
-    expect(mockEditWithGptImage).toHaveBeenCalledTimes(4);
-    expect(mockEditWithGptImage.mock.calls[2][0]).toEqual([TEST_IMAGE_DATA_URL]);
-    expect(mockEditWithGptImage.mock.calls[2][1]).toMatch(/ARCHITECTURE CORRECTION RETRY/i);
-    expect(mockEditWithGptImage.mock.calls[3][0][1]).toBe("https://storage.example.com/chair.jpg");
-    expect(mockEditWithGptImage.mock.calls[3][1]).toMatch(/ARCHITECTURE CORRECTION RETRY/i);
+    expect(mockEditWithGptImage).toHaveBeenCalledTimes(2);
+    expect(mockEditWithGptImage.mock.calls[1][0]).toEqual(TEST_IMAGE_DATA_URL);
+    expect(mockEditWithGptImage.mock.calls[1][1]).toEqual([
+      "https://storage.example.com/chair.jpg",
+    ]);
+    expect(mockEditWithGptImage.mock.calls[1][2]).toMatch(/ARCHITECTURE CORRECTION RETRY/i);
   });
 });
 

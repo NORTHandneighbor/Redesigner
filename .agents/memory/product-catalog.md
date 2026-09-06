@@ -24,7 +24,7 @@ Rule: use every safely placeable room-compatible catalog product available; miss
 
 ## Product reference photos (Aug 2026)
 - Catalog items carry a primary photo + up to 6 extra_image_keys (JSON text array of storage keys) so the AI sees real angles.
-- Pipeline decision: preserve the room through sequential GPT Image 2 edits—clear movable furnishings, then add one catalog reference or one missing-category filler per pass. Never batch multiple product photos into one edit.
+- Pipeline decision: send the original room first and up to seven numbered hero-product references in one GPT Image 2 render. Missing-category fillers remain explicit and non-shoppable.
 - API contract: extraImageStorageKeys and extraImageUrls must stay positionally paired — drop failed signatures from both arrays; the web UI zips them by index.
 
 ## Coherence-ranked casting

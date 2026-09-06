@@ -8,6 +8,7 @@
 import sharp from "sharp";
 
 export const OPENAI_IMAGE_MODEL = "openai/gpt-image-2";
+export const MAX_PRODUCT_REFERENCES = 7;
 const REPLICATE_GPT_IMAGE_URL =
   "https://api.replicate.com/v1/models/openai/gpt-image-2/predictions";
 // GPT Image 2's live Replicate schema also offers experimental 4K sizes.
@@ -172,14 +173,10 @@ async function waitForOutput(prediction: ReplicatePrediction, token: string): Pr
   );
 }
 
-/**
- * Edit one room image, optionally with one product reference image, using the
- * Room Rules' fixed Replicate openai/gpt-image-2 request contract. The shared
- * pipeline intentionally calls this sequentially so no request contains more
- * than one product reference alongside the room.
- */
-export async function editWithGptImage(
-  sources: ImageEditSource[],
+/** Edit one room with a bounded set of product references through GPT Image 2. */
+export async function editRoomWithReferences(
+  roomSource: ImageEditSource,
+  productSources: ImageEditSource[],
   prompt: string,
   outputSize?: SupportedOutputSize,
 ): Promise<GeneratedImage> {
@@ -190,11 +187,9 @@ export async function editWithGptImage(
       "REPLICATE_API_TOKEN is not set",
     );
   }
-  if (sources.length === 0) {
-    throw new Error("At least one image source is required for an image edit");
-  }
-
-  const pinnedOutputSize = outputSize ?? await outputSizeForSource(sources[0]);
+  const selectedProductSources = productSources.slice(0, MAX_PRODUCT_REFERENCES);
+  const inputImages = [roomSource, ...selectedProductSources];
+  const pinnedOutputSize = outputSize ?? await outputSizeForSource(roomSource);
   let response: Response;
   try {
     response = await fetch(REPLICATE_GPT_IMAGE_URL, {
@@ -207,7 +202,7 @@ export async function editWithGptImage(
       body: JSON.stringify({
         input: {
           prompt,
-          input_images: sources.map(sourceToReplicateReference),
+          input_images: inputImages.map(sourceToReplicateReference),
           aspect_ratio: pinnedOutputSize,
           quality: "high",
           number_of_images: 1,
@@ -240,4 +235,19 @@ export async function editWithGptImage(
     buffer: Buffer.from(await output.arrayBuffer()),
     contentType: output.headers.get("content-type")?.split(";")[0] || "image/webp",
   };
+}
+
+/**
+ * Compatibility adapter for legacy image operations that already assemble a
+ * source array. Room redesigns should call editRoomWithReferences directly.
+ */
+export async function editWithGptImage(
+  sources: ImageEditSource[],
+  prompt: string,
+  outputSize?: SupportedOutputSize,
+): Promise<GeneratedImage> {
+  if (sources.length === 0) {
+    throw new Error("At least one image source is required for an image edit");
+  }
+  return editRoomWithReferences(sources[0], sources.slice(1), prompt, outputSize);
 }

@@ -9,13 +9,13 @@ Style and mood/design direction are independent axes. Catalog matching may relax
 
 **How to apply:** Pass mood/design direction and optional style separately through catalog matching. Keep catalog ordering deterministic.
 
-Every sequential image-edit pass must carry the same persisted design brief, including style thesis, required signals, palette/materials, forms, mood, visual standard, and avoid rules.
+Every room render must carry the same persisted design brief, including style thesis, required signals, palette/materials, forms, mood, visual standard, and avoid rules.
 
-**Why:** The catalog insertion chain previously bypassed the assembled brand prompt, so the image model never received most style guidance.
+**Why:** Catalog-guided generation previously bypassed the assembled brand prompt, so the image model never received most style guidance.
 
-**How to apply:** Reuse the shared design brief for clear-room, catalog-product, and filler passes. A style-specific block replaces only the generic style direction; it never removes brand guidance.
+**How to apply:** Include the shared design brief in the combined room-and-product render. A style-specific block replaces only the generic style direction; it never removes brand guidance.
 
-When room dimensions are unavailable, static furnishing plans include only priority-one roles. Quality retries continue from the furnished image; architecture retries restart from the source and rebuild the full insertion chain.
+When room dimensions are unavailable, static furnishing plans include only priority-one roles. Quality retries continue from the furnished image; architecture retries restart from the source with the same hero-reference set.
 
 **Why:** Unknown dimensions previously maximized item count, and retries could return an image with none of the products still listed in Shop the Look.
 

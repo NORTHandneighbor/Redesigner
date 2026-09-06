@@ -188,26 +188,27 @@ perspective and lighting, but it may not independently redesign the layout.
 
 The attempt log contains structured catalog and planning recovery information.
 
-## 7. Sequential image generation
+## 7. Multi-reference image generation
 
 `callInteriorDesign()` in `src/lib/interiorRestyle.ts` executes the room edit
-chain through `editWithGptImage()` in `src/lib/openaiImage.ts`.
+through `editRoomWithReferences()` in `src/lib/openaiImage.ts`.
 
 The original source determines one supported output canvas. That pinned size is
-passed through every sequential edit and retry. Each generated intermediate is
-checked against the pinned pixel dimensions before it becomes the next input.
+passed through generation and retries.
 
-The chain:
+One planned render sends `input_images` as the original room first followed by
+up to seven hero-product references. Its prompt:
 
 1. Clears movable contents while preserving architecture, openings, camera,
    circulation, and function-critical items.
 2. Restyles editable finishes and room direction.
-3. Adds only validated, placed catalog products one at a time using one product
-   reference per pass when available and the exact placement contract on every
-   pass.
-4. Adds explicit non-shoppable fillers only for roles without a safe catalog
+3. Maps each numbered product reference to its exact catalog identity and
+   validated placement.
+4. Describes no-photo and beyond-cap catalog items without attaching more
+   references.
+5. Adds explicit non-shoppable fillers only for roles without a safe catalog
    product.
-5. Keeps the original source as the structural authority in every prompt.
+6. Keeps the original source as the structural authority.
 
 `openai/gpt-image-2` is called through Replicate. Provider errors are
 classified into user-safe messages. The stored master remains lossless PNG;
@@ -318,7 +319,8 @@ Missing product mappings return an error rather than guessing a replacement.
 - `src/lib/restyleJobs.test.ts`
   - grading checkpoints, durable fields, recovery, and diagnostics
 - `src/lib/interiorRestyle.test.ts`
-  - prompt assembly, sequential chain, architecture rules, grading, and retry
+  - prompt assembly, multi-reference rendering, architecture rules, grading,
+    and retry
 - `src/lib/roomLayoutPlan.test.ts`
   - measured versus estimated layouts and planning recovery
 - `src/lib/imageQuality.test.ts`

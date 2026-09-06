@@ -3,7 +3,8 @@ import { validateGeneratedImage } from "./imageQuality.js";
 import fs from "fs";
 import path from "path";
 import {
-  editWithGptImage,
+  editRoomWithReferences,
+  MAX_PRODUCT_REFERENCES,
   OpenAiImageError,
   outputSizeForSource,
   type GeneratedImage,
@@ -1386,16 +1387,10 @@ export function buildRestylePrompt(
 /**
  * Run the restyle pipeline.
  *
- * With catalog products (photo-guided path), the redesign runs as a CHAIN of
- * small GPT Image 2 edits instead of one big multi-product edit:
- *   1. empty the room of movable furnishings (architecture untouched), then
- *   2. insert each product one call at a time (current room + ONE product
- *      photo per call).
- * Tested empirically (Aug 2026): giving an image model the room plus several
- * white-background product photos at once makes it discard the room and
- * invent a showroom around the products — regardless of prompt wording or
- * ordering. With at most one product photo per call, the room photograph
- * always dominates and the architecture survives every step.
+ * With catalog products, one GPT Image 2 request receives the original room
+ * first, followed by a bounded set of hero-product references. The prompt maps
+ * every reference to its exact catalog identity and validated placement while
+ * keeping the original room authoritative.
  *
  * Without products, one GPT Image 2 instruction edit is used.
  *
@@ -1548,8 +1543,7 @@ export async function callInteriorDesign(
         return item;
       })
     : availableItems.slice(0, 10);
-  // Pin once from the immutable original: sequential edits must never derive a
-  // canvas from a generated intermediate, which could silently change framing.
+  // Pin once from the immutable original so retries cannot silently change framing.
   const pinnedOutputSize = await outputSizeForSource(sourceUrl);
   // Some legacy callers supply their own prompt rather than buildRestylePrompt.
   // Attach these source-analysis invariants here too, so no pass can omit them.
@@ -1559,12 +1553,22 @@ export async function callInteriorDesign(
 
   // One transient model failure must not discard the whole paid chain — retry
   // each GPT Image 2 pass once before giving up.
-  const editWithRetry = async (images: ImageEditSource[], editPrompt: string): Promise<GeneratedImage> => {
+  const editWithRetry = async (
+    roomSource: ImageEditSource,
+    productSources: ImageEditSource[],
+    editPrompt: string,
+  ): Promise<GeneratedImage> => {
     try {
-      return await normaliseGeneratedImage(await editWithGptImage(images, editPrompt, pinnedOutputSize), pinnedOutputSize);
+      return await normaliseGeneratedImage(
+        await editRoomWithReferences(roomSource, productSources, editPrompt, pinnedOutputSize),
+        pinnedOutputSize,
+      );
     } catch (err) {
       log.info({ err }, "GPT Image 2 pass failed — retrying once");
-      return normaliseGeneratedImage(await editWithGptImage(images, editPrompt, pinnedOutputSize), pinnedOutputSize);
+      return normaliseGeneratedImage(
+        await editRoomWithReferences(roomSource, productSources, editPrompt, pinnedOutputSize),
+        pinnedOutputSize,
+      );
     }
   };
 
@@ -1572,8 +1576,6 @@ export async function callInteriorDesign(
     let firstEditedImage: GeneratedImage;
     if (plannedItems.length > 0) {
       const layoutSummary = options.layoutPlan ? describeRoomLayout(options.layoutPlan) : "";
-      const style = options.styleId ? STYLE_ADDITIONS[options.styleId] : undefined;
-      const styleName = style?.name ?? options.styleId?.replace(/-/g, " ") ?? "North + Neighbor rules-led";
       const room = options.roomType ? (ROOM_LABELS[options.roomType] ?? options.roomType.replace(/-/g, " ")) : "room";
       const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
       const initialDesignBrief = designBriefFromPrompt(prompt, options.styleId);
@@ -1599,79 +1601,58 @@ export async function callInteriorDesign(
           })()
         : "";
 
-      const runPlannedChain = async (
-        passDesignBrief: string,
-        retryCorrection = "",
-      ): Promise<GeneratedImage> => {
-        await options.onProgress?.("Clearing and restyling the room");
-        let editedImage = await editWithRetry(
-          [sourceUrl],
-          `Edit this photograph of a ${room}: remove all movable furniture, area rugs, floor and table lamps, wall art, ` +
-            `plants, and decorative objects, leaving the room empty EXCEPT preserve these function-critical existing items: ` +
-            `${options.roomAnalysis?.functionCriticalItems?.join(", ") || "none observed"}. ${clearAndRestyle}` +
-            (retryCorrection ? `RETRY CORRECTION — ${retryCorrection} ` : "") +
-            passDesignBrief + " " +
-            layoutSummary + " " +
-            passGuardrails,
-        );
-
-        for (const [index, item] of plannedItems.entries()) {
+      const selectedReferences = plannedItems
+        .map((item) => {
           const placement = options.layoutPlan
             ? options.layoutPlan.placements.find((candidate) => candidate.productId === item.id)
             : undefined;
           const photo = placement?.referenceImageIndex !== null && placement?.referenceImageIndex !== undefined
             ? (item.imageUrls ?? [])[placement.referenceImageIndex]
             : (item.imageUrls ?? [])[0];
-          const authoritativePlacement = options.layoutPlan
-            ? placementInstruction(options.layoutPlan, item.id!)
-            : "";
-          await options.onProgress?.(`Adding furnishings (${index + 1} of ${plannedItems.length})`);
-          if (item.isPlaceholder) {
-            log.info({ requiredCategory: item.requiredCategory }, "Adding non-shoppable filler for a missing catalog category");
-            editedImage = await editWithRetry(
-              [editedImage],
-              `Edit this image by adding one restrained, unbranded ${item.category} as an AI-generated filler piece ` +
-                `because the catalog has no matching product for the required "${item.requiredCategory ?? item.category}" category. ` +
-                `It must be functional, correctly scaled, appropriate for a ${styleName} ${room}, and visually secondary to ` +
-                `the real catalog products already placed. This filler is NOT SHOPPABLE: do not add logos, ` +
-                `product labels, or distinctive catalog styling. ` +
-                authoritativePlacement +
-                (retryCorrection ? `RETRY CORRECTION — ${retryCorrection} ` : "") +
-                passDesignBrief + " " +
-                passGuardrails,
-            );
-          } else if (photo) {
-            log.info({ product: item.name }, "Inserting catalog product with GPT Image 2");
-            editedImage = await editWithRetry(
-              [editedImage, photo],
-              `Edit the first image: add the exact ${item.category} shown in the second image — "${clip(item.name, 60)}"` +
-                `${describeItemSize(item)} — copying its design, shape, color, material, fabric, and finish precisely from ` +
-                `the product photo. Adjust only its viewing angle, scale, placement, and lighting so it sits naturally in ` +
-                `the room, arranged as a designer would for a ${styleName} ${room}. Do not redesign, recolor, or ` +
-                `reinterpret the product, and do not copy anything else from the product photo — no backgrounds, walls, ` +
-                `windows, or flooring. ` +
-                authoritativePlacement +
-                (retryCorrection ? `RETRY CORRECTION — ${retryCorrection} ` : "") +
-                passDesignBrief + " " +
-                layoutSummary + " " +
-                passGuardrails,
-            );
-          } else {
-            log.info({ product: item.name }, "Inserting described catalog product without a reference photo");
-            editedImage = await editWithRetry(
-              [editedImage],
-              `Edit this image by adding the catalog-listed ${item.category} "${clip(item.name, 60)}"${describeItemSize(item)}. ` +
-                `${item.notes ? `Catalog description: ${clip(item.notes, 80)}. ` : ""}` +
-                `Use this real catalog item before inventing any alternative. Place it at believable scale in the ${room}, ` +
-                `following the ${styleName} direction. ` +
-                authoritativePlacement +
-                (retryCorrection ? `RETRY CORRECTION — ${retryCorrection} ` : "") +
-                passDesignBrief + " " +
-                passGuardrails,
-            );
-          }
+          return !item.isPlaceholder && photo ? { item, photo } : null;
+        })
+        .filter((entry): entry is { item: CatalogPromptItem; photo: string } => entry !== null)
+        .slice(0, MAX_PRODUCT_REFERENCES);
+      const referenceNumberByItem = new Map(
+        selectedReferences.map(({ item }, index) => [item, index + 2]),
+      );
+      const productInstructions = plannedItems.map((item) => {
+        const authoritativePlacement = options.layoutPlan && item.id
+          ? placementInstruction(options.layoutPlan, item.id)
+          : "";
+        if (item.isPlaceholder) {
+          return `Add one restrained, unbranded ${item.category} as an AI-generated filler for required role ` +
+            `"${item.requiredCategory ?? item.category}". This filler is NOT SHOPPABLE and must not imitate or imply ` +
+            `a catalog product. ${authoritativePlacement}`;
         }
-        return editedImage;
+        const referenceNumber = referenceNumberByItem.get(item);
+        if (referenceNumber) {
+          return `Use Image ${referenceNumber} only as the product reference for catalog ${item.category} ` +
+            `"${clip(item.name, 60)}"${describeItemSize(item)}. Reproduce its exact design, shape, color, material, ` +
+            `fabric, and finish; do not copy its background or architecture. ${authoritativePlacement}`;
+        }
+        return `Add the real catalog ${item.category} "${clip(item.name, 60)}"${describeItemSize(item)} from its ` +
+          `catalog description only; do not substitute or imply a different product. ` +
+          `${item.notes ? `Catalog description: ${clip(item.notes, 80)}. ` : ""}${authoritativePlacement}`;
+      }).join(" ");
+
+      const runMultiReferenceRender = async (
+        passDesignBrief: string,
+        retryCorrection = "",
+      ): Promise<GeneratedImage> => {
+        await options.onProgress?.("Rendering the complete room");
+        return editWithRetry(
+          sourceUrl,
+          selectedReferences.map(({ photo }) => photo),
+          `Edit this photograph of a ${room}: remove all movable furniture, area rugs, floor and table lamps, wall art, ` +
+            `plants, and decorative objects, leaving the room empty EXCEPT preserve these function-critical existing items: ` +
+            `${options.roomAnalysis?.functionCriticalItems?.join(", ") || "none observed"}. ${clearAndRestyle}` +
+            `Then furnish the room cohesively in this same generation using these exact instructions: ${productInstructions} ` +
+            (retryCorrection ? `RETRY CORRECTION — ${retryCorrection} ` : "") +
+            passDesignBrief + " " +
+            layoutSummary + " " +
+            passGuardrails,
+        );
       };
 
       log.info(
@@ -1680,9 +1661,9 @@ export async function callInteriorDesign(
           catalogCount: selectShoppableCatalogItems(plannedItems).length,
           placeholderCount: selectPlaceholderItems(plannedItems).length,
         },
-        "Running sequential GPT Image 2 redesign from the required room furnishing plan",
+        "Running multi-reference GPT Image 2 redesign from the required room furnishing plan",
       );
-      firstEditedImage = await runPlannedChain(initialDesignBrief);
+      firstEditedImage = await runMultiReferenceRender(initialDesignBrief);
       await options.onProgress?.("Checking room fidelity");
       const { image, graded, structuralGrade } = await runGeneratedImageWithGradeCheck(
         firstEditedImage,
@@ -1691,9 +1672,10 @@ export async function callInteriorDesign(
         log,
         {
           architecture: (narrowedPrompt) =>
-            runPlannedChain(initialDesignBrief, correctionSummary(narrowedPrompt)),
+            runMultiReferenceRender(initialDesignBrief, correctionSummary(narrowedPrompt)),
           quality: (narrowedPrompt) => editWithRetry(
-            [firstEditedImage],
+            firstEditedImage,
+            [],
             `Correct only the evaluated finish or image-quality weakness. ${correctionSummary(narrowedPrompt)} ` +
               initialDesignBrief + " " + layoutSummary + " " + passGuardrails,
           ),
@@ -1703,7 +1685,7 @@ export async function callInteriorDesign(
     } else {
       log.info({}, "Running GPT Image 2 photo edit");
       await options.onProgress?.("Transforming your room");
-        firstEditedImage = await editWithRetry([sourceUrl], lockedPrompt);
+      firstEditedImage = await editWithRetry(sourceUrl, [], lockedPrompt);
     }
 
     await options.onProgress?.("Checking room fidelity");
@@ -1713,8 +1695,8 @@ export async function callInteriorDesign(
         options.layoutPlan ? `${lockedPrompt} ${describeRoomLayout(options.layoutPlan)}` : lockedPrompt,
       log,
       {
-        architecture: (narrowedPrompt) => editWithRetry([sourceUrl], narrowedPrompt),
-        quality: (narrowedPrompt) => editWithRetry([firstEditedImage], narrowedPrompt),
+        architecture: (narrowedPrompt) => editWithRetry(sourceUrl, [], narrowedPrompt),
+        quality: (narrowedPrompt) => editWithRetry(firstEditedImage, [], narrowedPrompt),
       },
     );
     return { buffer: image.buffer, graded, structuralGrade };
