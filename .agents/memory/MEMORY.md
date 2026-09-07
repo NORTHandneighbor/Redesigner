@@ -31,3 +31,4 @@
 - [Immutable acceptance artifacts](immutable-acceptance-artifacts.md) — validation runs need unique report/image names plus a content hash; shared filenames can silently pair old reports with new images.
 - [Renderer authority hierarchy](renderer-authority-hierarchy.md) — architecture is locked, referenced products are exact, and movable functional furnishings remain design-mutable.
 - [Adaptive composition richness](adaptive-composition-richness.md) — layer supporting decor by unresolved design-role coverage and eligible surfaces, never a fixed object count.
+- [RoomProgram catalog intent](roomprogram-catalog-intent.md) — existing function-critical furnishings are preservation facts, not catalog roles; cast only explicit opportunities.

@@ -21,6 +21,7 @@ async function buildAll() {
       "room-composition-smoke": path.resolve(artifactDir, "src/scripts/roomCompositionSmoke.ts"),
       "live-office-composition-validation": path.resolve(artifactDir, "src/scripts/liveOfficeCompositionValidation.ts"),
       "render-persisted-office-validation": path.resolve(artifactDir, "src/scripts/renderPersistedOfficeValidation.ts"),
+      "validate-room-program-catalog-casting": path.resolve(artifactDir, "src/scripts/validateRoomProgramCatalogCasting.ts"),
     },
     platform: "node",
     bundle: true,

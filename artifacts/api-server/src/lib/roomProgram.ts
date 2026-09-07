@@ -16,6 +16,21 @@ import {
 const PROGRAM_ATTEMPTS = 2;
 const RETRY_DELAY_MS = 12_000;
 
+export const ROOM_PROGRAM_ROLE_INTENTS = [
+  "preserve_existing_function",
+  "catalog_opportunity",
+  "optional_catalog_upgrade",
+] as const;
+
+export type RoomProgramRoleIntent = (typeof ROOM_PROGRAM_ROLE_INTENTS)[number];
+
+export const ROOM_PROGRAM_MATERIAL_VALUES = [
+  "parchment", "bone", "mushroom", "clay", "flax", "bark", "warm taupe", "camel",
+  "espresso", "charcoal", "rust", "ochre", "moss", "deep blue", "walnut", "warm oak",
+  "honed stone", "travertine", "ceramic", "linen", "wool", "plaster-like finishes",
+  "glass", "aged brass", "bronze", "blackened steel",
+] as const;
+
 export interface RoomProgramRole {
   id: string;
   label: string;
@@ -24,6 +39,8 @@ export interface RoomProgramRole {
   matchTerms: string[];
   materialBrief: string;
   placementIntent: string;
+  /** Required for newly generated programs; optional only for persisted V1 compatibility. */
+  roleIntent?: RoomProgramRoleIntent;
   targetFootprintIn?: { maxWidth: number; maxDepth: number };
 }
 
@@ -51,16 +68,17 @@ const ROLE_SCHEMA = {
   additionalProperties: false,
   required: [
     "id", "label", "priority", "rationale", "matchTerms",
-    "materialBrief", "placementIntent", "targetFootprintIn",
+    "materialBrief", "placementIntent", "roleIntent", "targetFootprintIn",
   ],
   properties: {
     id: { type: "string" },
     label: { type: "string" },
     priority: { type: "integer", enum: [1, 2, 3] },
     rationale: { type: "string" },
-    matchTerms: { type: "array", minItems: 1, items: { type: "string" } },
-    materialBrief: { type: "string" },
-    placementIntent: { type: "string" },
+    matchTerms: { type: "array", items: { type: "string" } },
+    materialBrief: { type: ["string", "null"] },
+    placementIntent: { type: ["string", "null"] },
+    roleIntent: { type: "string", enum: ROOM_PROGRAM_ROLE_INTENTS },
     targetFootprintIn: {
       type: ["object", "null"],
       additionalProperties: false,
@@ -104,7 +122,7 @@ export const ROOM_PROGRAM_JSON_SCHEMA = {
       type: "array",
       minItems: 3,
       maxItems: 5,
-      items: { type: "string" },
+      items: { type: "string", enum: ROOM_PROGRAM_MATERIAL_VALUES },
     },
     roles: { type: "array", minItems: 3, maxItems: 12, items: ROLE_SCHEMA },
     maxPieces: { type: "integer", minimum: 3, maximum: 8 },
@@ -174,14 +192,10 @@ function normalizedMaterial(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
-function materialBelongsToStyle(material: string, allowed: string[]): boolean {
+function materialBelongsToStyle(material: string): boolean {
   const normalized = normalizedMaterial(material);
-  return allowed.some((candidate) => {
-    const styleMaterial = normalizedMaterial(candidate);
-    return normalized === styleMaterial ||
-      normalized.includes(styleMaterial) ||
-      styleMaterial.includes(normalized);
-  });
+  return ROOM_PROGRAM_MATERIAL_VALUES.some((candidate) =>
+    normalized === normalizedMaterial(candidate));
 }
 
 function fixedFloorTone(analysis: RoomAnalysis): string {
@@ -189,7 +203,56 @@ function fixedFloorTone(analysis: RoomAnalysis): string {
   return `${floor.value} ${floor.tone} ${floor.material}: ${floor.description}`;
 }
 
-function normalizeRole(value: unknown, index: number): RoomProgramRole {
+function roleMatchesFunctionCriticalItem(
+  role: Pick<RoomProgramRole, "id" | "label" | "matchTerms">,
+  criticalItems: string[],
+): boolean {
+  const roleText = normalizedMaterial(`${role.id} ${role.label} ${role.matchTerms.join(" ")}`);
+  const groups = [
+    ["desk", "work surface", "workstation", "writing table", "work table"],
+    ["task chair", "desk chair", "office chair", "work chair"],
+    ["desk lamp", "task lamp", "task light", "work light"],
+    ["monitor", "computer", "screen"],
+    ["bed", "mattress", "headboard"],
+    ["dining table"],
+    ["sofa", "sectional", "loveseat"],
+  ];
+  return criticalItems.some((item) => {
+    const itemText = normalizedMaterial(item);
+    return groups.some((group) =>
+      group.some((term) => roleText.includes(term)) &&
+      group.some((term) => itemText.includes(term)));
+  });
+}
+
+function validateFootprint(
+  role: Pick<RoomProgramRole, "id" | "label" | "matchTerms">,
+  maxWidth: number,
+  maxDepth: number,
+): void {
+  const roleText = normalizedMaterial(`${role.id} ${role.label} ${role.matchTerms.join(" ")}`);
+  const ranges: Array<{ pattern: RegExp; minWidth: number; minDepth: number; example: string }> = [
+    { pattern: /\b(desk|work table|writing table)\b/, minWidth: 30, minDepth: 16, example: "Example desk: 48–72 width, 24–36 depth." },
+    { pattern: /\b(sofa|sectional|loveseat)\b/, minWidth: 42, minDepth: 24, example: "Example sofa: 60–100 width, 30–45 depth." },
+    { pattern: /\b(dining table)\b/, minWidth: 30, minDepth: 24, example: "Example dining table: 36–96 width, 30–48 depth." },
+    { pattern: /\b(bed|mattress|headboard)\b/, minWidth: 30, minDepth: 60, example: "Example bed: 38–80 width, 75–84 depth." },
+    { pattern: /\b(chair|seating|stool|bench)\b/, minWidth: 14, minDepth: 14, example: "Example chair: 18–36 width, 18–40 depth." },
+    { pattern: /\b(console|credenza|sideboard|cabinet|bookcase|dresser)\b/, minWidth: 18, minDepth: 8, example: "Example console: 30–84 width, 10–22 depth." },
+  ];
+  const range = ranges.find((candidate) => candidate.pattern.test(roleText));
+  if (maxWidth > 240 || maxDepth > 144 ||
+    (range && (maxWidth < range.minWidth || maxDepth < range.minDepth))) {
+    throw new Error(
+      `Room program targetFootprintIn values must be literal inches. ${range?.example ?? "Do not return feet."}`,
+    );
+  }
+}
+
+function normalizeRole(
+  value: unknown,
+  index: number,
+  analysis: RoomAnalysis,
+): RoomProgramRole {
   const role = object(value, `roles[${index}]`);
   if (![1, 2, 3].includes(Number(role.priority))) {
     throw new Error(`Room program roles[${index}].priority is invalid`);
@@ -197,7 +260,13 @@ function normalizeRole(value: unknown, index: number): RoomProgramRole {
   const footprint = role.targetFootprintIn === undefined || role.targetFootprintIn === null
     ? undefined
     : object(role.targetFootprintIn, `roles[${index}].targetFootprintIn`);
-  return {
+  const suppliedIntent = role.roleIntent === undefined
+    ? "catalog_opportunity"
+    : String(role.roleIntent);
+  if (!ROOM_PROGRAM_ROLE_INTENTS.includes(suppliedIntent as RoomProgramRoleIntent)) {
+    throw new Error(`Room program roles[${index}].roleIntent is invalid`);
+  }
+  const normalizedRole = {
     id: text(role.id, `roles[${index}].id`, 80)
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
@@ -205,10 +274,14 @@ function normalizeRole(value: unknown, index: number): RoomProgramRole {
     label: text(role.label, `roles[${index}].label`, 120),
     priority: Number(role.priority) as 1 | 2 | 3,
     rationale: text(role.rationale, `roles[${index}].rationale`),
-    matchTerms: list(role.matchTerms, `roles[${index}].matchTerms`, 1, 16)
+    matchTerms: list(role.matchTerms, `roles[${index}].matchTerms`, 0, 16)
       .map((term) => term.toLowerCase()),
-    materialBrief: text(role.materialBrief, `roles[${index}].materialBrief`),
-    placementIntent: text(role.placementIntent, `roles[${index}].placementIntent`),
+    materialBrief: typeof role.materialBrief === "string"
+      ? role.materialBrief.trim().slice(0, 500)
+      : "",
+    placementIntent: typeof role.placementIntent === "string"
+      ? role.placementIntent.trim().slice(0, 500)
+      : "",
     ...(footprint
       ? {
           targetFootprintIn: {
@@ -218,6 +291,86 @@ function normalizeRole(value: unknown, index: number): RoomProgramRole {
         }
       : {}),
   };
+  const criticalItems = analysis.functionCriticalItems ?? [];
+  const overlapsRequiredFunction = roleMatchesFunctionCriticalItem(normalizedRole, criticalItems);
+  const materiallyImprovesDesign =
+    /\bmaterial(?:ly)?\b[^.]{0,80}\b(?:design|aesthetic|visual)\b|\b(?:design|aesthetic|visual coherence)\b[^.]{0,80}\b(?:improv|upgrade|strengthen)/i
+      .test(normalizedRole.rationale);
+  const roleIntent: RoomProgramRoleIntent =
+    overlapsRequiredFunction &&
+      (suppliedIntent !== "optional_catalog_upgrade" || !materiallyImprovesDesign)
+      ? "preserve_existing_function"
+      : suppliedIntent as RoomProgramRoleIntent;
+  if (roleIntent !== "preserve_existing_function" && normalizedRole.matchTerms.length === 0) {
+    throw new Error(`Room program roles[${index}].matchTerms must contain at least 1 entry for catalog matching`);
+  }
+  if (roleIntent !== "preserve_existing_function" && !normalizedRole.materialBrief) {
+    throw new Error(`Room program roles[${index}].materialBrief must be non-empty for catalog matching`);
+  }
+  if (roleIntent !== "preserve_existing_function" && !normalizedRole.placementIntent) {
+    throw new Error(`Room program roles[${index}].placementIntent must be non-empty for catalog matching`);
+  }
+  if (normalizedRole.targetFootprintIn) {
+    validateFootprint(
+      normalizedRole,
+      normalizedRole.targetFootprintIn.maxWidth,
+      normalizedRole.targetFootprintIn.maxDepth,
+    );
+  }
+  return {
+    ...normalizedRole,
+    materialBrief: normalizedRole.materialBrief || "retain existing material",
+    placementIntent:
+      normalizedRole.placementIntent || "retain existing placement and function",
+    roleIntent,
+  };
+}
+
+function validateGroundedProgramClaims(
+  root: Record<string, unknown>,
+  roles: RoomProgramRole[],
+  analysis: RoomAnalysis,
+): void {
+  const anchors = object(root.paletteAnchors, "paletteAnchors");
+  const excluded = Array.isArray(root.excluded) ? root.excluded : [];
+  const claimText = [
+    root.compositionNotes,
+    anchors.wallTreatment,
+    ...roles.flatMap((role) => [role.rationale, role.placementIntent]),
+    ...excluded.flatMap((entry) => {
+      const value = entry && typeof entry === "object" ? entry as Record<string, unknown> : {};
+      return [value.role, value.reason];
+    }),
+  ].filter((value): value is string => typeof value === "string").join(" ");
+  if (analysis.openings.windows.length === 0 && /\b(window|windowsill|fenestration)\b/i.test(claimText)) {
+    throw new Error("Room program references a window, but the source analysis has no windows");
+  }
+  if (analysis.openings.doors.length === 0 && /\bdoor(?:way)?\b/i.test(claimText)) {
+    throw new Error("Room program references a door, but the source analysis has no doors");
+  }
+  if (analysis.estimatedCeilingHeightFt >= 9.5 &&
+    (/\b(?:low|short|compressed)\s+ceilings?\b/i.test(claimText) ||
+      /\bceilings?\s+(?:is|are|feels?|reads?)\s+(?:low|short|compressed)\b/i.test(claimText))) {
+    throw new Error("Room program calls the grounded 10 ft ceiling low");
+  }
+  const architecture = [
+    analysis.fixedElements.wallFinish.color,
+    analysis.fixedElements.trimAndMillwork,
+    ...analysis.fixedElements.builtIns,
+    ...analysis.fixedElements.permanentFeatures,
+  ].join(" ");
+  if (/\b(teal|green)\b/i.test(architecture) &&
+    /\b(?:no|avoid|remove|replace|repaint)\b[^.]{0,80}\b(?:teal|green)\b[^.]{0,40}\b(?:panel|paneling|wall)\b/i.test(claimText)) {
+    throw new Error("Room program style negatives contradict preserved teal/green wall paneling");
+  }
+  const floor = `${analysis.fixedElements.flooring.material} ${analysis.fixedElements.flooring.description}`;
+  if (/\b(carpet|carpeted)\b/i.test(floor) && excluded.some((entry) => {
+    const value = entry && typeof entry === "object" ? entry as Record<string, unknown> : {};
+    return /\b(rug|runner)\b/i.test(String(value.role ?? "")) &&
+      /\b(carpet|carpeted)\b/i.test(String(value.reason ?? ""));
+  })) {
+    throw new Error("Room program cannot exclude an area rug solely because permanent carpet exists");
+  }
 }
 
 export function validateRoomProgram(
@@ -232,8 +385,7 @@ export function validateRoomProgram(
   if (!MOODS[moodId]) throw new Error(`Unknown room program mood "${moodId}"`);
   const anchors = object(root.paletteAnchors, "paletteAnchors");
   const materialStory = list(root.materialStory, "materialStory", 3, 5);
-  const styleMaterials = loadRoomRulesGuidance().paletteMaterials;
-  if (materialStory.some((material) => !materialBelongsToStyle(material, styleMaterials))) {
+  if (materialStory.some((material) => !materialBelongsToStyle(material))) {
     throw new Error("Room program materialStory must use the current Earthy Modern palette and materials");
   }
   const accentColor = text(anchors.accentColor, "paletteAnchors.accentColor", 100);
@@ -247,14 +399,18 @@ export function validateRoomProgram(
   if (!Array.isArray(root.roles) || root.roles.length < 3) {
     throw new Error("Room program roles must contain at least three room-derived roles");
   }
-  const roles = root.roles.map(normalizeRole);
+  const roles = root.roles.map((role, index) => normalizeRole(role, index, analysis));
+  validateGroundedProgramClaims(root, roles, analysis);
   const unique = roles.filter((role, index) =>
     role.id && roles.findIndex((candidate) => candidate.id === role.id) === index);
   if (unique.length < 3) throw new Error("Room program roles must have unique IDs");
   unique.sort((a, b) => a.priority - b.priority);
   const maxPieces = roomProgramMaxPieces(analysis, dimensions);
-  const included = unique.slice(0, maxPieces);
-  const truncated = unique.slice(maxPieces);
+  const preservedRoles = unique.filter((role) => role.roleIntent === "preserve_existing_function");
+  const shoppingRoles = unique.filter((role) => role.roleIntent !== "preserve_existing_function");
+  const included = [...preservedRoles, ...shoppingRoles.slice(0, maxPieces)]
+    .sort((a, b) => a.priority - b.priority);
+  const truncated = shoppingRoles.slice(maxPieces);
   const rawExcluded = Array.isArray(root.excluded)
     ? root.excluded.map((entry, index) => {
         const excluded = object(entry, `excluded[${index}]`);
@@ -334,13 +490,33 @@ function programPrompt(
     ? dimensions.widthFt * dimensions.lengthFt
     : null;
   const maxPieces = roomProgramMaxPieces(analysis, dimensions);
+  const architectureText = [
+    analysis.fixedElements.wallFinish.color,
+    analysis.fixedElements.trimAndMillwork,
+    ...analysis.fixedElements.builtIns,
+    ...analysis.fixedElements.permanentFeatures,
+  ].join(" ");
+  const applicableStyleAvoid = rules.styleAvoid.filter((avoid) =>
+    !(/\b(teal|green)\b/i.test(architectureText) &&
+      /\b(teal|green)\b.*\b(panel|paneling|wall)\b/i.test(avoid)));
   return (
     "You are North + Neighbor's senior residential interior designer. Produce a room-specific design program before " +
-    "catalog matching. Derive functional roles from this exact analysis; do not use a generic room-type checklist and " +
+    "catalog matching. Given what already exists and must remain functional, identify only additional or replacement " +
+    "catalog furniture that would materially improve this exact room; do not use a generic room-type furnishing checklist. " +
+    "Every role must declare roleIntent. Existing functionCriticalItems default to preserve_existing_function and must not " +
+    "become shopping roles. Use optional_catalog_upgrade only when replacement materially improves the design, and explain " +
+    "that improvement in the rationale. Use catalog_opportunity for genuinely additive furniture. Preservation roles may " +
+    "return an empty matchTerms array and null targetFootprintIn because they never enter catalog matching; catalog opportunities " +
+    "and optional upgrades must return concrete match terms. " +
+    "Preservation roles may use 'retain existing material' for materialBrief because no catalog material is being matched. " +
     "do not target a fixed count of six. Roles must be ordered by priority, with 1 as hero/must-exist, 2 as supporting, " +
     "and 3 only when capacity allows. Return more candidate roles than capacity when useful; the server will truncate " +
     "them and diagnose exclusions. Give each role concrete catalog match terms, a material brief, placement intent, and " +
-    "a conservative maximum footprint when useful. Preserve openings, focal wall, fixed elements, and circulation. " +
+    "a conservative maximum footprint when useful. targetFootprintIn values are literal inches, never feet; for example, " +
+    "a desk is commonly 48–72 inches wide and 24–36 inches deep. Preserve openings, focal wall, fixed elements, and circulation. " +
+    `The source has ${analysis.openings.windows.length} windows, ${analysis.openings.doors.length} doors, and an estimated ` +
+    `${analysis.estimatedCeilingHeightFt} ft ceiling. Never invent an opening or contradict the ceiling height. ` +
+    "Permanent flooring preservation does not prohibit a removable area rug; exclude a rug only for a room-specific fit or design reason. " +
     `The final maxPieces is ${maxPieces}; ${measuredArea
       ? `the authoritative measured floor area is ${measuredArea} sq ft and overrides the vision estimate`
       : `use the analysis capacity; its floor area is only a visual estimate`}. ` +
@@ -353,7 +529,7 @@ function programPrompt(
     "photography, antique sketches, textile art, landscapes, sculpture, and intentional negative space. " +
     `House style: ${rules.houseStyle} Visual standard: ${rules.visualQuality} Avoid: ${rules.avoidList} ` +
     `Earthy Modern: ${rules.designThesis} Allowed materialStory values must be drawn only from this exact ` +
-      `Palette and materials list: ${JSON.stringify(rules.paletteMaterials)}. Forms: ${rules.forms.join(", ")}. Avoid: ${rules.styleAvoid.join(", ")}. ` +
+      `Palette and materials list: ${JSON.stringify(ROOM_PROGRAM_MATERIAL_VALUES)}. Forms: ${rules.forms.join(", ")}. Avoid: ${applicableStyleAvoid.join(", ")}. ` +
     `Mood ${MOODS[moodId]?.label ?? moodId}: ${MOODS[moodId]?.direction ?? rules.moodFragment} ` +
     `Selected room type: ${selectedRoomType}. Source analysis: ${JSON.stringify(analysis)}. ` +
     `Provided measurements: ${JSON.stringify(dimensions ?? null)}. ` +
@@ -513,7 +689,7 @@ export function describeRoomProgram(program: RoomProgram): string {
     `accent ${anchors.accentColor}; required dark grounding value ${anchors.groundingValue}. Material story: ` +
     `${program.materialStory.join(", ")}. Composition: ${program.compositionNotes} Roles: ` +
     program.roles.map((role) =>
-      `${role.label} (priority ${role.priority}; ${role.materialBrief}; place ${role.placementIntent})`,
+      `${role.label} (${role.roleIntent ?? "legacy_catalog_opportunity"}; priority ${role.priority}; ${role.materialBrief}; place ${role.placementIntent})`,
     ).join("; ") +
     (program.excluded.length
       ? `. Deliberately excluded: ${program.excluded.map((item) => `${item.role} — ${item.reason}`).join("; ")}`

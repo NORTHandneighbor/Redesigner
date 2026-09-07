@@ -3,7 +3,7 @@ import type {
   CatalogPromptItem,
   CatalogRequirementSpec,
 } from "./interiorRestyle.js";
-import { planRoomFurnishings } from "./interiorRestyle.js";
+import { buildFurnishingCandidateSnapshot, planRoomFurnishings } from "./interiorRestyle.js";
 import {
   inferProductVisualAttributes,
   isEarthyModernEligible,
@@ -123,6 +123,15 @@ describe("catalog casting", () => {
     expect(requirementMatches(
       item("shade", "Burlap tapered lamp shade", { category: "lamp" }),
       chairRole,
+    )).toBe(false);
+    expect(requirementMatches(
+      item("easel", "French Country Easel", { category: "decor" }),
+      {
+        id: "artwork",
+        label: "Artwork",
+        priority: 2,
+        matchTerms: ["framed art", "print", "canvas"],
+      },
     )).toBe(false);
   });
 
@@ -324,5 +333,120 @@ describe("catalog casting", () => {
       dominantColor: "tobacco",
       colorValue: "bright",
     })).toThrow(/colorValue/i);
+  });
+
+  it("casts additive office opportunities without replacing the existing desk or task chair", () => {
+    const officeProgram: RoomProgram = {
+      ...program,
+      maxPieces: 4,
+      roles: [
+        {
+          id: "desk", label: "Work desk", priority: 1, rationale: "already functional",
+          matchTerms: ["desk"], materialBrief: "warm oak", placementIntent: "keep workstation",
+          roleIntent: "preserve_existing_function",
+        },
+        {
+          id: "task-chair", label: "Task chair", priority: 1, rationale: "already functional",
+          matchTerms: ["task chair"], materialBrief: "linen", placementIntent: "keep at desk",
+          roleIntent: "preserve_existing_function",
+        },
+        {
+          id: "background-anchor", label: "Shallow console", priority: 2,
+          rationale: "add a secondary background anchor", matchTerms: ["console", "foyer table"],
+          materialBrief: "warm oak", placementIntent: "against the background wall",
+          roleIntent: "catalog_opportunity", targetFootprintIn: { maxWidth: 84, maxDepth: 20 },
+        },
+      ],
+    };
+    const everett = item("everett", "Everett Long Wood Foyer Table", {
+      category: "table", widthIn: 71, depthIn: 16, heightIn: 32,
+    });
+    const plan = planRoomFurnishings(
+      "home-office",
+      [everett, item("replacement-desk", "Walnut writing desk", { category: "desk" })],
+      { widthFt: 12, lengthFt: 10, ceilingHeightFt: 10 },
+      officeProgram,
+    );
+    expect(plan.requirements.map((role) => role.id)).toEqual(["background-anchor"]);
+    expect(plan.rolesSkippedBecauseFunctionExists?.map((role) => role.roleId))
+      .toEqual(["desk", "task-chair"]);
+    expect(plan.items.filter((entry) => !entry.isPlaceholder).map((entry) => entry.id))
+      .toEqual(["everett"]);
+  });
+
+  it("falls back to a legitimate office opportunity when every planner role preserves function", () => {
+    const preservationOnly: RoomProgram = {
+      ...program,
+      roles: [
+        {
+          id: "desk", label: "Desk", priority: 1, rationale: "existing desk",
+          matchTerms: ["desk"], materialBrief: "warm oak", placementIntent: "keep",
+          roleIntent: "preserve_existing_function",
+        },
+        {
+          id: "task-chair", label: "Task chair", priority: 1, rationale: "existing chair",
+          matchTerms: ["task chair"], materialBrief: "linen", placementIntent: "keep",
+          roleIntent: "preserve_existing_function",
+        },
+        {
+          id: "task-light", label: "Desk lamp", priority: 1, rationale: "existing lamp",
+          matchTerms: ["desk lamp"], materialBrief: "bronze", placementIntent: "keep",
+          roleIntent: "preserve_existing_function",
+        },
+      ],
+    };
+    const snapshot = buildFurnishingCandidateSnapshot("home-office", [
+      item("everett", "Everett Long Wood Foyer Table", {
+        category: "table", widthIn: 71, depthIn: 16, heightIn: 32,
+      }),
+    ], { widthFt: 12, lengthFt: 10, ceilingHeightFt: 10 }, preservationOnly);
+    expect(snapshot.roleSelectionDiagnostics?.rolesSentToCatalogMatching)
+      .toContain("background-anchor");
+    expect(snapshot.initialProductIds).toEqual(["everett"]);
+  });
+
+  it("records every rejection reason when a catalog role has zero matches", () => {
+    const noMatchProgram: RoomProgram = {
+      ...program,
+      roles: [{
+        id: "background-anchor", label: "Shallow console", priority: 1,
+        rationale: "background support", matchTerms: ["console", "foyer table"],
+        materialBrief: "warm oak", placementIntent: "background wall",
+        roleIntent: "catalog_opportunity", targetFootprintIn: { maxWidth: 60, maxDepth: 18 },
+      }],
+    };
+    const snapshot = buildFurnishingCandidateSnapshot("home-office", [
+      item("chair", "Task Chair", { category: "chair" }),
+      item("lacquer", "White lacquer console", { widthIn: 48, depthIn: 16 }),
+      item("oversized", "Walnut console", { widthIn: 80, depthIn: 24 }),
+      item("unsized", "Walnut cabinet console", {
+        category: "storage", widthIn: null, depthIn: null, heightIn: null,
+      }),
+    ], { widthFt: 12, lengthFt: 10, ceilingHeightFt: 10 }, noMatchProgram);
+    const diagnostic = snapshot.castingDiagnostics?.find((entry) =>
+      entry.roleId === "background-anchor");
+    expect(diagnostic?.selectedProductId).toBeNull();
+    expect(diagnostic?.candidates).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        productId: "chair",
+        rejectionReasons: expect.arrayContaining(["role_or_qualifier_mismatch"]),
+      }),
+      expect.objectContaining({
+        productId: "lacquer",
+        rejectionReasons: expect.arrayContaining(["earthy_modern_style_ineligible"]),
+      }),
+      expect.objectContaining({
+        productId: "oversized",
+        rejectionReasons: expect.arrayContaining([
+          "exceeds_target_footprint:80x24in>60x18in",
+        ]),
+      }),
+      expect.objectContaining({
+        productId: "unsized",
+        rejectionReasons: expect.arrayContaining([
+          "missing_dimensions_for_target_footprint",
+        ]),
+      }),
+    ]));
   });
 });

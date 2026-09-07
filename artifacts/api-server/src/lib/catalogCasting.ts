@@ -206,7 +206,7 @@ function matchesCanonicalRole(text: string, requirement: CatalogRequirementSpec)
   if (
     hasAny(requirementText, ["art", "print", "photograph", "drawing"]) &&
     category === "decor" &&
-    hasAny(text, ["art", "print", "photograph", "drawing", "easel"])
+    hasAny(text, ["art", "print", "photograph", "drawing", "painting", "canvas"])
   ) return true;
 
   if (
@@ -223,6 +223,14 @@ export function requirementMatches(
   requirement: CatalogRequirementSpec,
 ): boolean {
   const text = candidateText(item);
+  const requirementText = `${requirement.id} ${requirement.label} ${requirement.matchTerms.join(" ")}`
+    .toLowerCase();
+  const productIdentity = `${item.category} ${item.productSubcategory ?? ""} ${item.name}`
+    .toLowerCase();
+  if (/\b(art|artwork|print|painting|canvas|photograph|drawing)\b/.test(requirementText) &&
+    /\beasel\b/.test(productIdentity)) {
+    return false;
+  }
   const matchesRole =
     requirement.matchTerms.some((term) => text.includes(term.toLowerCase())) ||
     matchesCanonicalRole(text, requirement);
@@ -341,6 +349,28 @@ function dimensionalScore(
   return -Math.round(80 * (1 + widthOverflow + depthOverflow));
 }
 
+export function catalogCandidateRejectionReasons(
+  item: CatalogPromptItem,
+  requirement: CatalogRequirementSpec,
+): string[] {
+  const reasons: string[] = [];
+  if (item.isPlaceholder) reasons.push("placeholder_not_shoppable");
+  if (!requirementMatches(item, requirement)) reasons.push("role_or_qualifier_mismatch");
+  if (!isEarthyModernEligible(item)) reasons.push("earthy_modern_style_ineligible");
+  const target = requirement.targetFootprintIn;
+  if (target && isMajorFurnitureCandidate(item, requirement) &&
+    (!item.widthIn || !item.depthIn)) {
+    reasons.push("missing_dimensions_for_target_footprint");
+  }
+  if (target && item.widthIn && item.depthIn &&
+    (item.widthIn > target.maxWidth || item.depthIn > target.maxDepth)) {
+    reasons.push(
+      `exceeds_target_footprint:${item.widthIn}x${item.depthIn}in>${target.maxWidth}x${target.maxDepth}in`,
+    );
+  }
+  return reasons;
+}
+
 export function scoreCatalogCandidate(
   item: CatalogPromptItem,
   requirement: CatalogRequirementSpec,
@@ -403,7 +433,7 @@ export function rankCatalogCandidatesForRole(
   program: RoomProgram,
 ): CatalogPromptItem[] {
   return candidates
-    .filter((item) => !item.isPlaceholder && isEarthyModernEligible(item) && requirementMatches(item, requirement))
+    .filter((item) => catalogCandidateRejectionReasons(item, requirement).length === 0)
     .map((item) => ({
       item,
       score: scoreCatalogCandidate(item, requirement, cast, program),
@@ -499,7 +529,8 @@ export async function enrichCatalogCandidatesForProgram(
   if (!program) return candidates;
   const relevantIds = new Set(
     candidates.filter((item) =>
-      program.roles.some((role) => requirementMatches(item, role)),
+      program.roles.some((role) =>
+        role.roleIntent !== "preserve_existing_function" && requirementMatches(item, role)),
     ).map((item) => item.id),
   );
   const enriched: CatalogPromptItem[] = [];

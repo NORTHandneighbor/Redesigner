@@ -148,11 +148,18 @@ export function buildDurableRedesignDiagnostics(
       ? {
           maxPieces: roomProgram.maxPieces,
           paletteAnchors: roomProgram.paletteAnchors,
-          roles: roomProgram.roles.map((role) => ({ id: role.id })),
+          roles: roomProgram.roles.map((role) => ({
+            id: role.id,
+            roleIntent: role.roleIntent ?? "legacy_catalog_opportunity",
+          })),
           excluded: roomProgram.excluded,
         }
       : null,
     castProducts,
+    catalogCasting: {
+      roleSelection: candidateSnapshot.roleSelectionDiagnostics ?? null,
+      perRole: candidateSnapshot.castingDiagnostics ?? [],
+    },
     layout: {
       ran: Boolean(layoutOutcome),
       mode: layoutOutcome
@@ -303,6 +310,15 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
         roomAnalysis,
         roomProgram,
       };
+      log.info({
+        candidateCatalogOpportunities:
+          candidateSnapshot.roleSelectionDiagnostics?.candidateCatalogOpportunities ?? [],
+        rolesSentToCatalogMatching:
+          candidateSnapshot.roleSelectionDiagnostics?.rolesSentToCatalogMatching ?? [],
+        rolesSkippedBecauseFunctionExists:
+          candidateSnapshot.roleSelectionDiagnostics?.rolesSkippedBecauseFunctionExists ?? [],
+        catalogCandidatesByRole: candidateSnapshot.castingDiagnostics ?? [],
+      }, "Completed catalog opportunity casting diagnostics");
       products = candidateSnapshot.initialProductIds.flatMap((id) =>
         candidateSnapshot!.requirements
           .flatMap((requirement) => requirement.alternatives)

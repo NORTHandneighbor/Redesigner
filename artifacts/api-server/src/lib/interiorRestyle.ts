@@ -80,6 +80,7 @@ export {
 } from "./designImageQuality.js";
 import {
   rankCatalogCandidatesForRole,
+  catalogCandidateRejectionReasons,
   catalogReadiness,
   requirementMatches,
   scoreCatalogCandidateBreakdown,
@@ -995,6 +996,7 @@ export interface CatalogRequirementSpec {
   materialBrief?: string;
   placementIntent?: string;
   targetFootprintIn?: { maxWidth: number; maxDepth: number };
+  roleIntent?: RoomProgram["roles"][number]["roleIntent"];
 }
 
 export interface RoomFurnishingPlan {
@@ -1003,6 +1005,9 @@ export interface RoomFurnishingPlan {
   items: CatalogPromptItem[];
   missingCategories: string[];
   openFloorGuidance: string;
+  candidateCatalogOpportunities?: string[];
+  rolesSentToCatalogMatching?: string[];
+  rolesSkippedBecauseFunctionExists?: Array<{ roleId: string; label: string; reason: string }>;
 }
 
 /** Immutable, job-time catalog choices for each required furnishing role. */
@@ -1032,7 +1037,20 @@ export interface FurnishingCandidateSnapshot {
       totalScore: number | null;
       coherenceScore: number | null;
     }>;
+    candidates?: Array<{
+      productId: string | null;
+      productName: string;
+      accepted: boolean;
+      rejectionReasons: string[];
+      totalScore: number | null;
+      coherenceScore: number | null;
+    }>;
   }>;
+  roleSelectionDiagnostics?: {
+    candidateCatalogOpportunities: string[];
+    rolesSentToCatalogMatching: string[];
+    rolesSkippedBecauseFunctionExists: Array<{ roleId: string; label: string; reason: string }>;
+  };
 }
 
 const FURNISHING_PLANS: Record<string, CatalogRequirementSpec[]> = {
@@ -1132,6 +1150,30 @@ const DEFAULT_FURNISHING_PLAN: CatalogRequirementSpec[] = [
   { id: "wall-decor", label: "wall decor", matchTerms: ["art", "print", "painting", "mirror", "decor"] },
 ];
 
+const CATALOG_OPPORTUNITY_FALLBACKS: Record<string, CatalogRequirementSpec[]> = {
+  "home-office": [{
+    id: "background-anchor",
+    label: "shallow console or background anchor",
+    matchTerms: ["console", "foyer table", "sideboard", "credenza", "narrow table"],
+    priority: 1,
+    optional: true,
+    rationale: "Add a shallow secondary anchor only when the catalog and circulation support it.",
+    placementIntent: "against an eligible background wall, clear of workstation circulation",
+    targetFootprintIn: { maxWidth: 84, maxDepth: 20 },
+    roleIntent: "catalog_opportunity",
+  }, {
+    id: "compact-closed-storage",
+    label: "compact closed office storage",
+    matchTerms: ["cabinet", "credenza", "closed storage", "file cabinet"],
+    priority: 1,
+    optional: true,
+    rationale: "Add storage only when it improves the room without duplicating the workstation.",
+    placementIntent: "against an eligible wall, clear of the desk and circulation",
+    targetFootprintIn: { maxWidth: 60, maxDepth: 22 },
+    roleIntent: "catalog_opportunity",
+  }],
+};
+
 function shouldIncludeRequirement(
   requirement: CatalogRequirementSpec,
   dimensions?: RoomDimensions,
@@ -1155,8 +1197,17 @@ export function planRoomFurnishings(
   dimensions?: RoomDimensions,
   roomProgram?: RoomProgram | null,
 ): RoomFurnishingPlan {
+  const skippedFunctionRoles = roomProgram?.roles
+    .filter((role) => role.roleIntent === "preserve_existing_function")
+    .map((role) => ({
+      roleId: role.id,
+      label: role.label,
+      reason: "Existing function-critical furnishing remains in the room; no catalog replacement requested.",
+    })) ?? [];
   const programRequirements: CatalogRequirementSpec[] | null = roomProgram
-    ? roomProgram.roles.map((role) => ({
+    ? roomProgram.roles
+      .filter((role) => role.roleIntent !== "preserve_existing_function")
+      .map((role) => ({
         id: role.id,
         label: role.label,
         matchTerms: role.matchTerms,
@@ -1164,11 +1215,25 @@ export function planRoomFurnishings(
         rationale: role.rationale,
         materialBrief: role.materialBrief,
         placementIntent: role.placementIntent,
+        roleIntent: role.roleIntent,
         ...(role.targetFootprintIn ? { targetFootprintIn: role.targetFootprintIn } : {}),
       }))
     : null;
-  const requirements = (programRequirements ?? FURNISHING_PLANS[roomType] ?? DEFAULT_FURNISHING_PLAN)
-    .filter((requirement) => shouldIncludeRequirement(requirement, dimensions))
+  let requirementPool = programRequirements ?? FURNISHING_PLANS[roomType] ?? DEFAULT_FURNISHING_PLAN;
+  if (roomProgram && requirementPool.every((requirement) =>
+    rankCatalogCandidatesForRole(requirement, candidates, [], roomProgram).length === 0)) {
+    const fallbacks = CATALOG_OPPORTUNITY_FALLBACKS[roomType] ?? [];
+    const existingIds = new Set(requirementPool.map((requirement) => requirement.id));
+    requirementPool = [
+      ...requirementPool,
+      ...fallbacks.filter((requirement) => !existingIds.has(requirement.id)),
+    ];
+  }
+  const requirements = requirementPool
+    // A validated RoomProgram already used measured area or visual capacity to
+    // set maxPieces. Applying the legacy priority-only unknown-dimensions filter
+    // again can erase every additive opportunity after preserved functions are removed.
+    .filter((requirement) => roomProgram ? true : shouldIncludeRequirement(requirement, dimensions))
     .slice(0, roomProgram?.maxPieces ?? Number.POSITIVE_INFINITY);
   const usedIds = new Set<string>();
   const items: CatalogPromptItem[] = [];
@@ -1208,7 +1273,16 @@ export function planRoomFurnishings(
     : roomType === "play-room"
     ? "Keep a generous, unobstructed central floor area for active play; place storage against walls and preserve clear paths to doors and windows."
     : `Keep clear circulation for the ${room}'s primary use; do not overcrowd the room or block doors, windows, or built-ins.`;
-  return { roomType, requirements, items, missingCategories, openFloorGuidance };
+  return {
+    roomType,
+    requirements,
+    items,
+    missingCategories,
+    openFloorGuidance,
+    candidateCatalogOpportunities: requirements.map((role) => role.id),
+    rolesSentToCatalogMatching: requirements.map((role) => role.id),
+    rolesSkippedBecauseFunctionExists: skippedFunctionRoles,
+  };
 }
 
 /**
@@ -1248,6 +1322,21 @@ export function buildFurnishingCandidateSnapshot(
       ? scoreCatalogCandidateBreakdown(candidate, requirement, castForCoherence, roomProgram)
       : null;
     const selectedScore = choice ? scoreFor(choice) : null;
+    const candidateDiagnostics = candidates.map((candidate) => {
+      const rejectionReasons = catalogCandidateRejectionReasons(candidate, requirement);
+      if (candidate.id && rankingUsedIds.has(candidate.id)) {
+        rejectionReasons.push("already_selected_for_another_role");
+      }
+      const score = rejectionReasons.length === 0 ? scoreFor(candidate) : null;
+      return {
+        productId: candidate.id ?? null,
+        productName: candidate.name,
+        accepted: rejectionReasons.length === 0,
+        rejectionReasons,
+        totalScore: score?.totalScore ?? null,
+        coherenceScore: score?.coherenceScore ?? null,
+      };
+    });
     castingDiagnostics.push({
       roleId: requirement.id,
       selectedProductId: choice?.id ?? null,
@@ -1266,6 +1355,7 @@ export function buildFurnishingCandidateSnapshot(
             coherenceScore: score?.coherenceScore ?? null,
           };
         }),
+      candidates: candidateDiagnostics,
     });
     if (choice?.id) {
       rankingUsedIds.add(choice.id);
@@ -1289,6 +1379,11 @@ export function buildFurnishingCandidateSnapshot(
     initialSelections,
     initialProductIds,
     castingDiagnostics,
+    roleSelectionDiagnostics: {
+      candidateCatalogOpportunities: plan.candidateCatalogOpportunities ?? [],
+      rolesSentToCatalogMatching: plan.rolesSentToCatalogMatching ?? [],
+      rolesSkippedBecauseFunctionExists: plan.rolesSkippedBecauseFunctionExists ?? [],
+    },
   };
 }
 

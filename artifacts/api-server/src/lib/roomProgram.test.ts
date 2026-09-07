@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { RoomAnalysis } from "./roomAnalysis.js";
 import {
+  ROOM_PROGRAM_JSON_SCHEMA,
+  ROOM_PROGRAM_MATERIAL_VALUES,
   parseRoomProgramResponse,
   roomProgramMaxPieces,
   validateRoomProgram,
@@ -36,6 +38,27 @@ const analysis: RoomAnalysis = {
     recommendedPieceCount: { min: 4, max: 4 },
     rationale: "four pieces preserve circulation",
   },
+};
+
+const officeAnalysis: RoomAnalysis = {
+  ...analysis,
+  observedRoomType: "home office",
+  estimatedCeilingHeightFt: 10,
+  fixedElements: {
+    ...analysis.fixedElements,
+    flooring: {
+      material: "wall-to-wall carpet",
+      tone: "neutral",
+      value: "light",
+      description: "fixed beige carpet",
+    },
+    wallFinish: { color: "teal green", value: "mid", undertone: "cool" },
+    permanentFeatures: ["teal-green paneled accent wall"],
+  },
+  naturalLight: { direction: "ambient room light", strength: "moderate", quality: "neutral" },
+  openings: { windows: [], doors: [] },
+  existingFurnishings: ["wood desk", "task chair", "desk lamp", "monitor"],
+  functionCriticalItems: ["wood desk", "task chair", "desk lamp", "monitor"],
 };
 
 const roles = [
@@ -160,7 +183,7 @@ describe("room program", () => {
     )).toThrow(/Earthy Modern palette/i);
   });
 
-  it("keeps only priority-one roles when measurements are incomplete downstream", async () => {
+  it("keeps validated catalog opportunities when measurements are incomplete downstream", async () => {
     const { planRoomFurnishings } = await import("./interiorRestyle.js");
     const program = validateRoomProgram(
       rawProgram(),
@@ -169,6 +192,117 @@ describe("room program", () => {
       "warm-collected",
     );
     const plan = planRoomFurnishings("living-room", [], undefined, program);
-    expect(plan.requirements.map((role) => role.id)).toEqual(["seating", "table"]);
+    expect(plan.requirements.map((role) => role.id)).toEqual(["seating", "table", "rug", "lighting"]);
+  });
+
+  it("keeps existing office functions out of catalog-shopping roles", () => {
+    const program = validateRoomProgram(rawProgram({
+      roles: [
+        {
+          id: "desk", label: "Work desk", priority: 1, rationale: "The office needs a desk",
+          matchTerms: ["desk"], materialBrief: "warm oak", placementIntent: "preserve workstation",
+          roleIntent: "catalog_opportunity", targetFootprintIn: { maxWidth: 60, maxDepth: 30 },
+        },
+        {
+          id: "task-chair", label: "Task chair", priority: 1, rationale: "Maintain ergonomic seating",
+          matchTerms: ["task chair"], materialBrief: "linen", placementIntent: "at the desk",
+          roleIntent: "catalog_opportunity", targetFootprintIn: { maxWidth: 30, maxDepth: 30 },
+        },
+        {
+          id: "background-anchor", label: "Shallow console", priority: 2,
+          rationale: "A secondary background anchor materially improves the exact room",
+          matchTerms: ["console", "foyer table"], materialBrief: "warm oak",
+          placementIntent: "against the focal wall clear of circulation",
+          roleIntent: "catalog_opportunity", targetFootprintIn: { maxWidth: 84, maxDepth: 20 },
+        },
+      ],
+    }), officeAnalysis, "modern", "warm-collected", {
+      widthFt: 12, lengthFt: 10, ceilingHeightFt: 10,
+    });
+
+    expect(program.roles.find((role) => role.id === "desk")?.roleIntent)
+      .toBe("preserve_existing_function");
+    expect(program.roles.find((role) => role.id === "task-chair")?.roleIntent)
+      .toBe("preserve_existing_function");
+    expect(program.roles.find((role) => role.id === "background-anchor")?.roleIntent)
+      .toBe("catalog_opportunity");
+  });
+
+  it("allows preservation roles to omit catalog terms but requires them for shopping roles", () => {
+    const base = {
+      id: "desk", label: "Work desk", priority: 1, rationale: "existing function",
+      matchTerms: [], materialBrief: "warm oak", placementIntent: "keep the workstation",
+      roleIntent: "preserve_existing_function", targetFootprintIn: null,
+    };
+    expect(validateRoomProgram(rawProgram({
+      roles: [base, ...roles.slice(0, 2)],
+    }), officeAnalysis, "modern", "warm-collected").roles[0].matchTerms).toEqual([]);
+    expect(() => validateRoomProgram(rawProgram({
+      roles: [{ ...base, id: "console", label: "Console", roleIntent: "catalog_opportunity" }, ...roles.slice(0, 2)],
+    }), officeAnalysis, "modern", "warm-collected")).toThrow(/matchTerms must contain at least 1 entry/i);
+  });
+
+  it("enforces the exact materialStory vocabulary in the provider schema", () => {
+    expect(ROOM_PROGRAM_JSON_SCHEMA.properties.materialStory.items.enum)
+      .toEqual(ROOM_PROGRAM_MATERIAL_VALUES);
+    expect(ROOM_PROGRAM_JSON_SCHEMA.properties.materialStory.items.enum).toContain("warm oak");
+    expect(ROOM_PROGRAM_JSON_SCHEMA.properties.materialStory.items.enum).not.toContain("warm wood");
+  });
+
+  it("rejects feet-like desk dimensions instead of treating them as inches", () => {
+    expect(() => validateRoomProgram(rawProgram({
+      roles: [
+        {
+          id: "desk", label: "Desk", priority: 1, rationale: "replacement desk",
+          matchTerms: ["desk"], materialBrief: "warm oak", placementIntent: "work zone",
+          roleIntent: "optional_catalog_upgrade", targetFootprintIn: { maxWidth: 4, maxDepth: 2.5 },
+        },
+        ...roles.slice(0, 2),
+      ],
+    }), officeAnalysis, "modern", "warm-collected")).toThrow(
+      /targetFootprintIn values must be literal inches.*48–72/i,
+    );
+  });
+
+  it("rejects architectural claims that contradict the grounded office", () => {
+    const groundedRoles = [
+      {
+        id: "console", label: "Console", priority: 1, rationale: "background anchor",
+        matchTerms: ["console"], materialBrief: "warm oak", placementIntent: "against focal wall",
+        roleIntent: "catalog_opportunity", targetFootprintIn: { maxWidth: 84, maxDepth: 20 },
+      },
+      ...roles.slice(0, 2),
+    ];
+    expect(() => validateRoomProgram(rawProgram({
+      roles: [{ ...groundedRoles[0], placementIntent: "near the window" }, ...groundedRoles.slice(1)],
+    }), officeAnalysis, "modern", "warm-collected")).toThrow(/has no windows/i);
+    expect(() => validateRoomProgram(rawProgram({
+      roles: groundedRoles,
+      compositionNotes: "Use low ceiling proportions to compress the room.",
+    }), officeAnalysis, "modern", "warm-collected")).toThrow(/10 ft ceiling low/i);
+  });
+
+  it("separates permanent carpet from rugs and protects teal paneling", () => {
+    const rugRoles = [
+      {
+        id: "rug", label: "Area rug", priority: 2, rationale: "ground the workstation",
+        matchTerms: ["rug"], materialBrief: "wool", placementIntent: "clear of circulation",
+        roleIntent: "catalog_opportunity", targetFootprintIn: { maxWidth: 96, maxDepth: 72 },
+      },
+      ...roles.slice(0, 2),
+    ];
+    expect(validateRoomProgram(rawProgram({ roles: rugRoles }), officeAnalysis, "modern", "warm-collected")
+      .roles.some((role) => role.id === "rug")).toBe(true);
+    expect(() => validateRoomProgram(rawProgram({
+      roles: rugRoles,
+      excluded: [{ role: "area rug", reason: "Do not layer a rug because the floor is carpeted." }],
+    }), officeAnalysis, "modern", "warm-collected")).toThrow(/cannot exclude an area rug solely/i);
+    expect(() => validateRoomProgram(rawProgram({
+      roles: rugRoles,
+      paletteAnchors: {
+        ...rawProgram().paletteAnchors,
+        wallTreatment: "remove the teal green wall paneling",
+      },
+    }), officeAnalysis, "modern", "warm-collected")).toThrow(/contradict preserved teal/i);
   });
 });

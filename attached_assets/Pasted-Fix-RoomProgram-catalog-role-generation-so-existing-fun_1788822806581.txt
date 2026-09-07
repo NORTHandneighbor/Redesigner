@@ -1,0 +1,116 @@
+Fix RoomProgram catalog-role generation so existing functional furnishings do not consume catalog-shopping roles
+We have a production-blocking V1 issue: real redesigns can stop with No compatible products found for home office.
+Do not change composition planning, GPT Image rendering, richness logic, authority classes, or V2 architecture in this task.
+Diagnose and fix the RoomProgram → CatalogCasting contract.
+1. Separate room-function requirements from catalog-shopping opportunities
+The RoomProgram currently generates roles such as:
+Desk
+Task Chair
+Desk Lamp
+even when those functional objects already exist in the source room and are marked function-critical.
+Do not automatically create catalog-shopping roles for existing functional objects.
+Introduce a distinction such as:
+roleIntent:
+  | "preserve_existing_function"
+  | "catalog_opportunity"
+  | "optional_catalog_upgrade";
+Only catalog_opportunity and intentionally selected optional_catalog_upgrade roles should be sent to catalog matching.
+Existing function-critical furnishings should default to:
+preserve_existing_function
+unless the design planner explicitly determines that replacement materially improves the design.
+2. Make the planner answer the right question
+Change the RoomProgram planning instruction from:
+What pieces does a home office require?
+conceptually to:
+Given what already exists and must remain functional, what additional or
+replacement catalog furniture would materially improve this exact room?
+Do not use a generic room-type furnishing checklist.
+3. Catalog roles must be additive/opportunity-driven
+For this office, valid catalog opportunities could include roles such as:
+shallow console / background anchor
+compact closed storage
+accent chair only if circulation allows
+floor or table lighting only if existing lighting is inadequate
+The planner does not need to use these exact roles. They are examples of the intended reasoning.
+It should not consume most catalog capacity by asking for another desk and task chair when those functions already exist.
+4. Fix targetFootprintIn unit enforcement
+targetFootprintIn is always inches.
+The latest Llama response returned values such as:
+{
+  "maxWidth": 4,
+  "maxDepth": 2.5
+}
+for a desk, which are clearly feet-like values and become impossible furniture dimensions when interpreted as inches.
+Add deterministic plausibility validation before catalog casting.
+For major furniture, reject obviously impossible inch dimensions and repair/normalize only when the intent is unambiguous.
+Do not silently treat every small value as feet.
+Prefer rejecting the RoomProgram and retrying with an explicit error:
+targetFootprintIn values must be literal inches.
+Example desk: 48–72 width, 24–36 depth.
+Do not return feet.
+Add category-aware sanity ranges where appropriate, but keep them generous enough not to dictate design.
+5. Remove impossible spatial claims
+The supplied room analysis says:
+windows = []
+estimated ceiling height = 10 ft
+Yet the latest RoomProgram said:
+near the window
+low ceiling
+Add grounding validation so RoomProgram cannot:
+reference a window when none exists
+reference a door when none exists
+call a 10 ft ceiling low
+invent architectural features
+These should cause a planning retry rather than flowing into catalog matching.
+6. Do not let source-room preservation rules become catalog exclusions
+The planner currently excluded a rug because the room has carpet.
+Existing carpet does not inherently prohibit an area rug.
+Treat permanent flooring preservation separately from removable floor coverings.
+Do not exclude rugs merely because carpet exists unless fit/design logic specifically rejects one.
+7. Fix style contradictions in the RoomProgram prompt
+The source room contains a preserved teal-green paneled accent wall.
+Remove or condition any generic negative such as:
+no green wall paneling
+when the existing architecture contains green/teal paneling that must remain.
+Generic style exclusions must never contradict architecture-authority facts.
+8. Enforce actual materialStory values
+The prompt says materialStory must use only the exact allowed list, but the JSON schema currently accepts arbitrary strings.
+Make the schema enforce the allowed values with an enum.
+For example, "warm wood" should not be accepted if the allowed values are specifically:
+walnut
+warm oak
+Do the same wherever the prompt claims an exact controlled vocabulary.
+9. Add a catalog-opportunity fallback
+A room must not fail solely because no catalog products match unnecessary replacement roles.
+After preserved functions are removed from shopping roles:
+match true catalog opportunities
+if zero matches remain, determine whether the room genuinely has no compatible catalog opportunity
+Only then return no compatible products.
+Log:
+candidate catalog opportunities
+roles sent to catalog matching
+roles skipped because function already exists
+catalog candidates per role
+rejection reason per candidate
+10. Add tests from this exact failure
+Add regression tests proving:
+existing desk does not automatically create a required desk-shopping role
+existing task chair does not automatically create a required chair-shopping role
+a console/secondary anchor may be considered when appropriate
+4 × 2.5 cannot pass as inch dimensions for a desk
+no-window room cannot generate near the window
+10 ft ceiling cannot generate a low ceiling exclusion
+existing carpet does not automatically prohibit an area rug
+preserved teal paneling cannot simultaneously be prohibited by style negatives
+zero matches show complete per-role rejection diagnostics
+11. Acceptance
+Run the same office through V1 once.
+Stop before image generation and report:
+RoomProgram
+preserved-function roles
+actual catalog-opportunity roles
+exact roles sent into catalog matching
+catalog candidates found for each
+rejected candidates and exact reasons
+final accepted product set
+We should not proceed to rendering unless at least one legitimate catalog opportunity is accepted or the diagnostics prove the catalog genuinely contains no appropriate product.

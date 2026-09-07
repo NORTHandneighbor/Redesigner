@@ -329,3 +329,17 @@ mtime_ms = 1788821396462
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/f47c7534-a9d6-45e8-9e83-9ce5dc126085/9c1b60c1-a9a0-4a85-9d00-e937c236181f"
 storage_version_token = "1788821426499863"
 content_type = "text/plain"
+
+[[outputs]]
+id = "qxe7u4_pUb9gVuFU2S8EP"
+uri = "file://reports/room-program-catalog-casting-2026-09-07T23-26-19-187Z-9eca11c8.json"
+type = "unspecified"
+title = "RoomProgram → Catalog Casting Acceptance Report"
+description = "Final immutable pre-render report with preserved functions, catalog opportunities, exact matched roles, per-candidate rejection reasons, and Everett as the sole accepted product."
+logical_id = "1e367c15-5fe0-4161-b03c-bd6f09d01bd0"
+content_hash = "sha256:f80182b13257fe25497d79efe12f69828ea3be66d91a46900e002c31332c0b54"
+size = 47658
+mtime_ms = 1788823579186
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/1e367c15-5fe0-4161-b03c-bd6f09d01bd0/19f028d5-2640-429f-b866-3613e0b8d0f8"
+storage_version_token = "1788823631079012"
+content_type = "application/octet-stream"
