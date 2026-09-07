@@ -119,3 +119,17 @@ mtime_ms = 1788816105230
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/52d91a20-9f09-431a-8c43-654d8cf65f6d/3617e76d-28fa-442e-a67e-eb09245be4b4"
 storage_version_token = "1788816144274586"
 content_type = "image/png"
+
+[[outputs]]
+id = "MYFfoS0nmYnD6Iw00OT45"
+uri = "file://artifacts/api-server/reports/office-acceptance-2026-09-07T21-36-38-008Z-9eca11c8.png"
+type = "image"
+title = "North + Neighbor Office Acceptance Render"
+description = "Single GPT Image 2 acceptance render from the persisted office job. Immutable run 2026-09-07T21-36-38-008Z-9eca11c8; SHA-256 verified against its report."
+logical_id = "36617b32-f2ff-4eb4-90d1-a5e044b7bee4"
+content_hash = "sha256:53f8217d717cdc3d7c885b1ab6d7cc4927c52134c4d923dbd48c62f648bd9102"
+size = 8074472
+mtime_ms = 1788817166098
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/36617b32-f2ff-4eb4-90d1-a5e044b7bee4/0fd9fa3b-d359-4f4a-afdd-cf04563f9d53"
+storage_version_token = "1788817250106904"
+content_type = "image/png"

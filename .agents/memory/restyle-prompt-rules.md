@@ -21,6 +21,12 @@ The cohesive render prompt has eight visual sections only: original-room authori
 
 Composition judgment distinguishes technical presence from design-quality sufficiency. Existing conditions do not automatically satisfy a need; transformation opportunity may be high even with attractive architecture when the room remains sparse or overly functional.
 
+Style counterbalance is a separate required judgment from transformation opportunity. Preserve accepted catalog products exactly even when they introduce rustic, traditional, or farmhouse signals; offset drift through surrounding contemporary forms, abstract art, tailored textiles, sculptural ceramics, greenery, asymmetry, and refined rugs.
+
+**Why:** A required product can be faithful yet pull the whole room away from Earthy Modern. Suppressing the product breaks catalog fidelity; blindly coordinating with it compounds the drift.
+
+**How to apply:** Budget requested, existing, and catalog style signals before assembly. Give every deterministic filler a design problem, style contribution, and counterbalance/reinforcement purpose. For moderate/strong risk, compile one natural counterbalance sentence without enum labels. Keep one-product briefs near 300–450 words across the full dynamic filler range, not only minimal fixtures.
+
 ## Rules-led customer flow
 
 New redesigns must not ask customers to choose a style, mood, or room dimensions. The customer supplies only a room photo and room type; the server reads the shared North + Neighbor design DNA and default mood from the current Room_Rules.md. Legacy saved records may retain and display their old style/mood/dimension metadata, but clients must not silently reapply those values to a new upload.
