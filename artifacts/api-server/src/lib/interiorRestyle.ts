@@ -1627,32 +1627,54 @@ function designerFillerInstructions(plan?: RoomCompositionPlan): string {
     .filter((filler) => filler.state === "assigned");
   if (fillers.length === 0) return "Do not introduce supporting objects beyond those authorized here.";
   const descriptions = fillers.map((filler) => {
-    const category = filler.category.replace(/_/g, " ");
+    const purpose = rendererProse(filler.purpose);
+    const styleSignal = rendererProse(filler.styleSignal ?? "");
+    const counterbalance = rendererProse(filler.counterbalanceRole ?? "");
+    const fallback = filler.category.replace(/_/g, " ");
+    const intentional = () =>
+      `${purpose}: ${styleSignal || fallback}${counterbalance ? `, to ${counterbalance}` : ""}`;
     if (filler.category === "rug") {
-      return `a tactile rug grounded beneath the primary functional area while preserving circulation`;
+      return intentional();
     }
     if (filler.category === "art" || filler.category === "floating_shelf") {
-      return `${category} composed on the focal wall with generous breathing room`;
+      return intentional();
     }
     if (filler.category === "plant") {
-      return `quiet greenery near an open wall where it adds vertical softness without blocking circulation`;
+      return intentional();
     }
     if (filler.category === "generic_soft_seating") {
-      return `tailored soft seating beside the primary activity area`;
+      return intentional();
     }
     if (filler.category === "small_lighting") {
-      return `a restrained practical light beside the primary functional area`;
+      return intentional();
     }
     if (filler.category === "textile") {
-      return `a tactile textile layered where it softens the composition`;
+      return intentional();
     }
     const placement = rendererProse(filler.placement)
       .replace(/\bdeterministic-rug-safe-region\b/gi, "the primary functional area")
       .replace(/\bat\s*(?:,|\.)*/gi, "")
       .trim();
-    return `${category}${placement ? ` ${placement}` : ""} to ${rendererProse(filler.purpose)}`;
+    return `${purpose}: ${styleSignal || `${fallback}${placement ? ` ${placement}` : ""}`}` +
+      `${counterbalance ? `, to ${counterbalance}` : ""}`;
   });
-  return `Use only these approved supporting categories: ${descriptions.join("; ")}. Keep them edited, subordinate, and purposeful.`;
+  return `Purposeful supports only: ${descriptions.join("; ")}.`;
+}
+
+function styleCounterbalanceInstruction(plan?: RoomCompositionPlan): string {
+  const counterbalance = plan?.stylingStrategy.styleCounterbalance;
+  if (!counterbalance ||
+    !["moderate", "strong"].includes(counterbalance.strength) ||
+    counterbalance.dominantRisk === "none") {
+    return "";
+  }
+  const rationale = rendererProse(counterbalance.rationale)
+    .replace(/[.!]+$/g, "")
+    .replace(/^because\s+/i, "");
+  return (
+    `Because ${rationale}, offset those cues with clean contemporary forms, abstract art, sculptural ceramics, ` +
+    "tailored textiles, and organic greenery; avoid farmhouse or traditional accessories."
+  );
 }
 
 function materialApplicationInstructions(plan?: RoomCompositionPlan): string {
@@ -1823,7 +1845,8 @@ export function buildRestylePrompt(
             `${roomProgram.materialStory.find((material) => /linen|cotton|wool|woven|textile/i.test(material)) ?? roomProgram.materialStory[0]} accents while retaining the flooring and architectural profiles. `
           : "";
         return `Create a complete, functional, professionally designed ${room}. ${editableFinishes}` +
-          "Use selective but sufficient layering so the result feels finished, warm, and lived-in.";
+          "Use selective but sufficient layering so the result feels finished, warm, and lived-in. " +
+          "Balance large simple forms with tactile contrast and a clear focal hierarchy.";
       })();
   const fillers = compositionPlan
     ? designerFillerInstructions(compositionPlan)
@@ -1831,20 +1854,28 @@ export function buildRestylePrompt(
       ? `Use only restrained supporting ${legacyPlaceholderText}; these are generic styling elements, never catalog substitutes.`
       : legacyPlaceholderText;
   const styleDefinition = (
-    `${rules.designThesis} Favor tactile natural materials, material contrast, warm wood, tailored upholstery, ` +
-    `organic or sculptural forms, intentional asymmetry, varied object scale, quiet greenery where useful, and edited negative space. ` +
-    `Draw from ${rules.paletteMaterials.slice(0, 6).join(", ")} with ${rules.forms.slice(0, 3).join(", ")}. ` +
+    `Use contemporary forms, warm wood, stone or ceramic, tailored linen and wool, restrained asymmetry, ` +
+    `sculptural greenery, and abstract or tonal art. ` +
+    `Draw from ${rules.paletteMaterials.slice(0, 5).join(", ")}. ` +
+    `${styleCounterbalanceInstruction(compositionPlan ?? undefined)} ` +
     `${materialApplicationInstructions(compositionPlan ?? undefined)} ${fillers}`
   ).replace(/\s+/g, " ").trim();
-  const designMood = MOODS[moodId ?? rules.defaultMoodId]?.direction ?? rules.moodFragment;
+  const designMood = (MOODS[moodId ?? rules.defaultMoodId]?.direction ?? rules.moodFragment)
+    .replace(/Mood affects brightness and contrast only and must not override style\./i, "")
+    .replace(
+      /Warm balanced exposure, layered tonal depth, gentle shadow, and inviting evening-ready warmth\./i,
+      "Warm layered exposure, tonal depth, and gentle shadow.",
+    )
+    .replace(/\s+/g, " ")
+    .trim();
   const lighting = `${lightingInstructions(compositionPlan ?? undefined)} ${designMood} ` +
-    `Render as a crisp, photorealistic North + Neighbor interior with realistic material texture, natural contact shadows, straight lines, and restrained contrast.`;
+    "Render a crisp, photorealistic North + Neighbor interior with natural texture, contact shadows, straight lines, and restrained contrast.";
 
   return [
-    "ORIGINAL ROOM AUTHORITY — Preserve the exact camera, perspective, crop, room geometry, walls, ceiling, flooring, permanent architecture, and existing openings from Image 1. Do not add, remove, move, or resize architectural elements.",
+    "ORIGINAL ROOM AUTHORITY — Preserve Image 1's exact camera, perspective, crop, room geometry, walls, ceiling, flooring, permanent architecture, and existing openings. Do not add, remove, move, or resize architecture.",
     `DESIGN INTENT — ${finishedIntent}`,
     `PRESERVED FUNCTION / EXACT ITEMS — ${preservationInstructions(compositionPlan ?? undefined, roomAnalysis)}`,
-    `CATALOG PRODUCT REFERENCES — Product-fidelity references identify exact purchasable products only; they do not determine focal point, prominence, spatial layer, or composition hierarchy. ${catalogReferences}${descriptionLedText} ${placementText}`,
+    `CATALOG PRODUCT REFERENCES — Images 2 onward are exact product references only, not composition authority. ${catalogReferences}${descriptionLedText} ${placementText}`,
     `COMPOSITION — ${compositionInstructions(compositionPlan ?? undefined)}`,
     `EARTHY MODERN MATERIAL + STYLE DIRECTION — ${styleDefinition}`,
     `LIGHTING / PHOTOGRAPHY — ${lighting}`,

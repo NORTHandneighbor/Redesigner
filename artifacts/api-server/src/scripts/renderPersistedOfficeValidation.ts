@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import { eq } from "drizzle-orm";
 import { catalogItems, db, restyleJobsTable } from "@workspace/db";
@@ -20,7 +21,7 @@ import {
   planRoomComposition,
 } from "../lib/roomCompositionPlan.js";
 
-const jobId = process.argv[2];
+const jobId = process.argv.slice(2).find((argument) => argument !== "--");
 if (!jobId) throw new Error("Pass the persisted office validation job ID");
 const acceptanceRunStartedAt = new Date().toISOString();
 const acceptanceRunId = `${acceptanceRunStartedAt.replace(/[:.]/g, "-")}-${jobId.slice(0, 8)}`;
@@ -119,6 +120,8 @@ log.info({
   rawCompositionDesignDecisions: compositionResult.designDecisions ?? null,
   transformationOpportunity:
     compositionResult.designDecisions?.transformationOpportunity ?? null,
+  styleCounterbalance:
+    compositionResult.designDecisions?.styleCounterbalance ?? null,
   strategyResolutions: compositionResult.strategyResolutions ?? [],
   approvedFillers: compositionResult.plan.stylingStrategy.designerFillers,
   finalRoomCompositionPlan: compositionResult.plan,
@@ -141,7 +144,8 @@ const result = await callInteriorDesign(sourceUrl, prompt, log, {
 });
 
 await fs.mkdir("reports", { recursive: true });
-await fs.writeFile(imagePath, result.buffer);
+const generatedImageSha256 = createHash("sha256").update(result.buffer).digest("hex");
+await fs.writeFile(imagePath, result.buffer, { flag: "wx" });
 await fs.writeFile(reportPath, JSON.stringify({
   reportType: "live-office-composition-validation",
   acceptanceRunId,
@@ -157,6 +161,10 @@ await fs.writeFile(reportPath, JSON.stringify({
   canonicalObjectRegistry,
   deterministicNormalizations: compositionResult.deterministicNormalizations ?? [],
   rawCompositionDesignDecisions: compositionResult.designDecisions ?? null,
+  transformationOpportunity:
+    compositionResult.designDecisions?.transformationOpportunity ?? null,
+  styleCounterbalance:
+    compositionResult.designDecisions?.styleCounterbalance ?? null,
   strategyResolutions: compositionResult.strategyResolutions ?? [],
   rawCompositionDesignDecisionPayload: compositionResult.rawDesignDecisions ?? null,
   initialCompositionResult: compositionResult.initialPlanRaw ?? null,
@@ -177,12 +185,15 @@ await fs.writeFile(reportPath, JSON.stringify({
     }),
   ),
   compositionNeedsEvidence: compositionResult.plan.compositionNeeds,
+  approvedFillers: compositionResult.plan.stylingStrategy.designerFillers,
   compiledGptImagePrompt: prompt,
+  exactFinalRendererPrompt: prompt,
   rendererPromptWordCount,
   finalEverettPlacement: finalPlacement,
   productReferenceManifest: redactedManifest,
+  generatedImageSha256,
   structuralGrade: result.structuralGrade,
-}, null, 2));
+}, null, 2), { flag: "wx" });
 console.log(JSON.stringify({
   event: "live_office_validation_complete",
   acceptanceRunId,

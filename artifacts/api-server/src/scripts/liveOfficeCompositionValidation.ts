@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import { eq } from "drizzle-orm";
 import { catalogItems, db, restyleJobsTable } from "@workspace/db";
@@ -6,7 +6,7 @@ import { buildImageRoleManifest, type CatalogPromptItem, type PipelineLogger } f
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { startRestyleJob } from "../lib/restyleJobs.js";
 
-const sourceJobId = process.argv[2];
+const sourceJobId = process.argv.slice(2).find((argument) => argument !== "--");
 if (!sourceJobId) throw new Error("Pass a completed office restyle job ID");
 const acceptanceRunStartedAt = new Date().toISOString();
 
@@ -108,17 +108,20 @@ const report = {
   structuralGrade: completed.structuralGrade,
 };
 await fs.mkdir("reports", { recursive: true });
-await fs.writeFile(
-  reportPath,
-  JSON.stringify(report, null, 2),
-);
-
 const outputUrl = await storage.getSignedDownloadUrl(completed.outputStorageKey, 300);
 const imageResponse = await fetch(outputUrl);
 if (!imageResponse.ok) throw new Error(`Could not download generated image: ${imageResponse.status}`);
+const outputBuffer = Buffer.from(await imageResponse.arrayBuffer());
+const generatedImageSha256 = createHash("sha256").update(outputBuffer).digest("hex");
 await fs.writeFile(
   imagePath,
-  Buffer.from(await imageResponse.arrayBuffer()),
+  outputBuffer,
+  { flag: "wx" },
+);
+await fs.writeFile(
+  reportPath,
+  JSON.stringify({ ...report, generatedImageSha256 }, null, 2),
+  { flag: "wx" },
 );
 console.log(JSON.stringify({
   event: "live_office_validation_complete",

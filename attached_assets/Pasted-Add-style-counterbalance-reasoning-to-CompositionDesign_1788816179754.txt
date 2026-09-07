@@ -1,0 +1,138 @@
+Add style-counterbalance reasoning to CompositionDesignDecisions and make the final renderer prompt fully concise
+The pipeline is now stable. Do not change catalog matching, RoomLayoutPlan, deterministic composition assembly, Replicate provider, GPT Image model, product-fidelity handling, durable jobs, or canonical object identity.
+The latest office render preserves the room and catalog product well, but the result still drifts toward modern farmhouse / rustic transitional instead of North + Neighbor Earthy Modern.
+The goal of this iteration is to make the composition planner recognize strong existing/catalog style signals and deliberately counterbalance them when necessary.
+1. Add styleCounterbalance
+Extend CompositionDesignDecisions with:
+styleCounterbalance: {
+  dominantRisk:
+    | "none"
+    | "farmhouse"
+    | "rustic"
+    | "traditional"
+    | "boho"
+    | "generic_beige"
+    | "cold_minimal";
+
+  strength:
+    | "none"
+    | "light"
+    | "moderate"
+    | "strong";
+
+  rationale: string;
+};
+Scout should evaluate:
+existing architecture
+accepted catalog products
+preserved furniture
+room finishes
+before selecting styling strategies.
+The planner should ask:
+“If we simply coordinate with what is already here, will the final room drift away from the requested North + Neighbor style?”
+2. Counterbalance rather than fight required catalog products
+Never alter or suppress product fidelity merely because a product has farmhouse, rustic, or traditional cues.
+Instead, counterbalance it with surrounding choices.
+For example, when an accepted product has traditional turned legs or rustic wood:
+favor surrounding elements such as:
+clean-lined modern upholstery
+abstract or restrained contemporary art
+sculptural ceramic forms
+simple organic greenery
+refined natural-fiber or wool rugs
+restrained blackened metal
+contemporary asymmetry
+large simple shapes
+and reduce:
+traditional landscapes
+stacked farmhouse books
+woven baskets used as default styling
+distressed accessories
+matching rustic wood
+cottage-like lamps
+symmetrical console styling
+Do not hard-code those exact choices into every room. Apply them only when the detected style risk warrants them.
+3. Add visual-signal budgeting
+The planner should distinguish between:
+requestedStyleSignals
+existingStyleSignals
+catalogStyleSignals
+and ensure the final composition contains enough requested-style signals to remain clearly Earthy Modern.
+A single existing or catalog item may have strong off-style cues and still be used, but supporting styling should prevent that item from determining the overall room style.
+4. Improve transformation judgment
+For sparse rooms with strong architecture, do not interpret attractive architecture as evidence that no additional composition is needed.
+Consider separately:
+architecture quality
+furnishing completeness
+softness
+foreground depth
+vertical organic balance
+wall composition
+lighting warmth
+contemporary-vs-rustic style balance
+A room can have excellent architecture and still have moderate or high transformation opportunity.
+5. Earthy Modern art direction
+Strengthen Earthy Modern guidance to favor:
+clean architectural forms
+organic but contemporary silhouettes
+warm natural woods
+stone/ceramic texture
+tailored upholstery
+linen and wool
+muted olive, clay, parchment, mushroom, charcoal
+restrained asymmetry
+sculptural greenery
+abstract, tonal, or minimally figurative art
+quiet handcrafted irregularity
+Explicitly avoid using traditional landscape artwork, distressed farmhouse accessories, woven baskets, rustic stacks, and cottage-style lamps as default Earthy Modern styling.
+These elements may still appear when justified, but they should not become the automatic accessory vocabulary.
+6. Make designer fillers style-aware
+When deterministic assembly creates fillers from Scout strategies, filler templates should vary by requested style and counterbalance need.
+For example:
+art should not always become a landscape.
+plant should not always become the same leafy tree.
+rug should not default to dark rustic texture.
+small_lighting should not default to farmhouse/traditional lamp silhouettes.
+Create Earthy Modern filler descriptors that emphasize contemporary organic form, tactile natural material, simple silhouette, and restrained detail.
+7. Final prompt must contain only renderer-relevant information
+Ensure the current concise compiler really emits the new eight-section prompt and not the previous serialized planning prompt.
+Target approximately 300–450 words for a one-product room.
+It should not contain:
+normalized coordinates
+internal object IDs
+catalog UUIDs in visual prose
+filler IDs
+evidence
+zone IDs
+fit disclaimers
+assignment-role lists
+repeated architecture clauses
+generic product attributes that do not apply to the product category
+8. Add one explicit style-counterbalance sentence to the renderer brief
+When style risk is moderate or strong, compile it into natural prose.
+Example for this office:
+Because the existing millwork and Everett console carry traditional/rustic cues,
+counterbalance them with cleaner contemporary forms, restrained abstract art,
+sculptural ceramic pieces, tailored textiles, and simple organic greenery.
+Avoid reinforcing the room with farmhouse accessories or overly traditional styling.
+Do not expose the internal styleCounterbalance enum.
+9. Supporting styling should be intentional
+For every filler included in the final prompt, the compiler should be able to answer:
+what design problem does it solve?
+what style signal does it contribute?
+does it counterbalance or reinforce another strong element?
+Remove filler instructions that exist only because a schema slot was populated.
+10. Acceptance test
+Run the same office exactly once.
+Report:
+raw CompositionDesignDecisions
+transformationOpportunity
+styleCounterbalance
+approved fillers
+final RoomCompositionPlan
+exact final renderer prompt
+prompt word count
+product-reference manifest
+one generated image
+Also confirm that the saved acceptance report contains the prompt from this exact run rather than an older persisted prompt.
+Stop after the single image so we can compare it with the previous production render and the ChatGPT reference.

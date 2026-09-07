@@ -820,6 +820,12 @@ describe("RoomCompositionPlan", () => {
     transformationOpportunity: "high",
     transformationRationale:
       "The functional workstation is visually sparse and needs selective layering without architectural change.",
+    styleCounterbalance: {
+      dominantRisk: "rustic",
+      strength: "strong",
+      rationale:
+        "The accepted turned-leg console and existing paneled wall carry strong rustic and traditional cues.",
+    },
     foregroundStrategy: "rug_grounding",
     verticalBalanceStrategy: "plant",
     wallBalanceStrategy: "existing_architecture",
@@ -854,11 +860,18 @@ describe("RoomCompositionPlan", () => {
     expect(request.input.prompt).toContain("technically present");
     expect(request.input.prompt).toContain("design-quality sufficient");
     expect(request.input.prompt).toContain("restrained means selective objects in a fully layered and complete composition");
-    expect(request.input.prompt).toContain("contemporary, not modern farmhouse");
+    expect(request.input.prompt).toContain("Do not default to traditional landscapes");
     expect(request.input.prompt).toContain('"transformationOpportunity"');
+    expect(request.input.prompt).toContain('"styleCounterbalance"');
+    expect(request.input.prompt).toContain("requestedStyleSignals");
+    expect(request.input.prompt).toContain("never alter, suppress, demote, or reject product fidelity");
     expect(result.designDecisions).toMatchObject({
       transformationOpportunity: "high",
       transformationRationale: expect.stringMatching(/visually sparse/i),
+      styleCounterbalance: expect.objectContaining({
+        dominantRisk: "rustic",
+        strength: "strong",
+      }),
     });
     expect(result.plan.heroObjectId).toBe("preserved:wood desk");
     expect(result.rawDesignDecisions).toBe(JSON.stringify(decisions()));
@@ -923,6 +936,49 @@ describe("RoomCompositionPlan", () => {
     await expect(planRoomComposition(input(), { info: vi.fn() }))
       .rejects.toThrow(/transformationRationale must be a non-empty string/i);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("requires valid non-empty style counterbalance reasoning", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "replicate-test-key");
+    const missing = { ...decisions() } as Partial<CompositionDesignDecisions>;
+    delete missing.styleCounterbalance;
+    const empty = {
+      ...decisions(),
+      styleCounterbalance: { dominantRisk: "rustic", strength: "strong", rationale: "   " },
+    };
+    const fetchMock = vi.fn()
+      .mockImplementationOnce(() => new Response(JSON.stringify({
+        id: "missing", status: "succeeded", output: [JSON.stringify(missing)],
+      }), { status: 201 }))
+      .mockImplementationOnce(() => new Response(JSON.stringify({
+        id: "empty", status: "succeeded", output: [JSON.stringify(empty)],
+      }), { status: 201 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(planRoomComposition(input(), { info: vi.fn() }))
+      .rejects.toThrow(/styleCounterbalance\.rationale must be a non-empty string/i);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("makes deterministic Earthy Modern fillers explain style signal and counterbalance", () => {
+    const plan = assembleRoomCompositionPlan(input(), decisions());
+
+    expect(plan.stylingStrategy.styleCounterbalance).toEqual(decisions().styleCounterbalance);
+    expect(plan.stylingStrategy.designerFillers).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        category: "rug",
+        styleSignal: expect.stringMatching(/wool|natural-fiber/i),
+        counterbalanceRole: expect.stringMatching(/offset rustic cues/i),
+      }),
+      expect.objectContaining({
+        category: "plant",
+        styleSignal: expect.stringMatching(/sculptural organic greenery/i),
+      }),
+      expect.objectContaining({
+        category: "small_lighting",
+        styleSignal: expect.stringMatching(/sculptural.*light/i),
+      }),
+    ]));
   });
 
   it("honors intentionally unnecessary needs without inventing fillers", () => {

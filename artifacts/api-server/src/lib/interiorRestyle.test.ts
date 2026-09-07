@@ -675,8 +675,8 @@ describe("buildRestylePrompt — catalog items present", () => {
   it("applies the North + Neighbor reference visual standard to rules-led designs", () => {
     const prompt = buildRestylePrompt(undefined, "living-room", undefined, items);
     expect(prompt).toContain("North + Neighbor interior");
-    expect(prompt).toMatch(/warm balanced exposure|warm natural daylight/i);
-    expect(prompt).toMatch(/tailored upholstery/i);
+    expect(prompt).toMatch(/warm (?:balanced|layered|natural) (?:exposure|daylight)/i);
+    expect(prompt).toMatch(/tailored (?:upholstery|linen and wool)/i);
   });
 
   it("loads the reference visual standard from the live Room_Rules file", () => {
@@ -731,7 +731,7 @@ describe("buildRestylePrompt — catalog items present", () => {
     expect(prompt).toContain("Place Oak Lounge Chair");
     expect(prompt).not.toMatch(/normalized|zoneId|required role|x=0\.|verified fit|image-estimated|validation|chair-123/i);
     expect(prompt.split(/\s+/).length).toBeGreaterThanOrEqual(300);
-    expect(prompt.split(/\s+/).length).toBeLessThanOrEqual(500);
+    expect(prompt.split(/\s+/).length).toBeLessThanOrEqual(450);
   });
 
   it("compiles the validated composition plan into a grounded renderer prompt without planner internals or architecture contradictions", () => {
@@ -832,6 +832,8 @@ describe("buildRestylePrompt — catalog items present", () => {
             visualPriority: "low",
             shoppable: false,
             state: "assigned",
+            styleSignal: "a refined wool or natural-fiber field",
+            counterbalanceRole: "offset rustic cues",
           },
           {
             category: "plant",
@@ -840,6 +842,8 @@ describe("buildRestylePrompt — catalog items present", () => {
             visualPriority: "medium",
             shoppable: false,
             state: "assigned",
+            styleSignal: "sculptural organic greenery",
+            counterbalanceRole: "offset rustic cues",
           },
           {
             category: "small_lighting",
@@ -848,10 +852,18 @@ describe("buildRestylePrompt — catalog items present", () => {
             visualPriority: "low",
             shoppable: false,
             state: "assigned",
+            styleSignal: "a simple sculptural ceramic or blackened-metal light",
+            counterbalanceRole: "offset rustic cues",
           },
         ],
         negativeSpaceInstructions: ["Keep the entry-to-window circulation path completely open"],
         focalMoments: ["The Oak Lounge Chair is the primary focal moment"],
+        styleCounterbalance: {
+          dominantRisk: "rustic",
+          strength: "strong",
+          rationale:
+            "the existing millwork and accepted wood furnishings carry strong rustic and traditional cues",
+        },
       },
       lightingStrategy: {
         daylight: "Preserve warm daylight from the existing window",
@@ -904,11 +916,16 @@ describe("buildRestylePrompt — catalog items present", () => {
     );
     expect(prompt).toContain("Use compact floor lamp to create a warm reading pool");
     expect(prompt).toContain("Keep the entry-to-window circulation path completely open");
+    expect(prompt).toContain(
+      "Because the existing millwork and accepted wood furnishings carry strong rustic and traditional cues",
+    );
+    expect(prompt).toContain("abstract art");
+    expect(prompt).not.toContain("dominantRisk");
     expect(prompt).not.toMatch(/internal-zone|seating-role-internal|chair-123|normalized|x=0\./i);
     expect(prompt.match(/green wall paneling/gi)?.length).toBeGreaterThan(0);
     expect(prompt).not.toMatch(/SHORT NEGATIVE CONSTRAINTS[^\n]*green wall paneling/i);
     expect(prompt.split(/\s+/).length).toBeGreaterThanOrEqual(300);
-    expect(prompt.split(/\s+/).length).toBeLessThanOrEqual(500);
+    expect(prompt.split(/\s+/).length).toBeLessThanOrEqual(450);
   });
 
   it("separates strict architecture from high furniture and styling freedom", () => {

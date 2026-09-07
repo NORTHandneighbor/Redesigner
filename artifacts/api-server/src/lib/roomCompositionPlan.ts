@@ -66,6 +66,10 @@ export interface DesignerFiller {
   visualPriority: (typeof PRIORITIES)[number];
   shoppable: false;
   state: "assigned" | "discarded";
+  /** Natural-language style contribution used by the renderer compiler. */
+  styleSignal?: string;
+  /** Natural-language explanation of what off-style signal this offsets. */
+  counterbalanceRole?: string;
 }
 
 export interface MaterialApplication {
@@ -185,6 +189,7 @@ export interface RoomCompositionPlan {
     designerFillers: DesignerFiller[];
     negativeSpaceInstructions: string[];
     focalMoments: string[];
+    styleCounterbalance?: CompositionDesignDecisions["styleCounterbalance"];
   };
   lightingStrategy: {
     daylight: string;
@@ -242,6 +247,8 @@ const FILLER_SCHEMA = {
     visualPriority: { type: "string", enum: PRIORITIES },
     shoppable: { type: "boolean", enum: [false] },
     state: { type: "string", enum: ["assigned", "discarded"] },
+    styleSignal: { type: "string" },
+    counterbalanceRole: { type: "string" },
   },
 } as const;
 
@@ -386,6 +393,22 @@ export const ROOM_COMPOSITION_PLAN_JSON_SCHEMA = {
           items: { type: "string" },
         },
         focalMoments: { type: "array", minItems: 1, items: { type: "string" } },
+        styleCounterbalance: {
+          type: "object",
+          additionalProperties: false,
+          required: ["dominantRisk", "strength", "rationale"],
+          properties: {
+            dominantRisk: {
+              type: "string",
+              enum: ["none", "farmhouse", "rustic", "traditional", "boho", "generic_beige", "cold_minimal"],
+            },
+            strength: {
+              type: "string",
+              enum: ["none", "light", "moderate", "strong"],
+            },
+            rationale: { type: "string", minLength: 1 },
+          },
+        },
       },
     },
     lightingStrategy: {
@@ -476,6 +499,11 @@ function normalizeFiller(value: unknown, index: number): DesignerFiller {
   const category = text(filler.category, `designerFillers[${index}].category`, 40);
   const purpose = text(filler.purpose, `designerFillers[${index}].purpose`, 240);
   const placement = text(filler.placement, `designerFillers[${index}].placement`, 240);
+  const styleSignal = optionalText(filler.styleSignal, `designerFillers[${index}].styleSignal`);
+  const counterbalanceRole = optionalText(
+    filler.counterbalanceRole,
+    `designerFillers[${index}].counterbalanceRole`,
+  );
   if (!FILLER_CATEGORIES.includes(category as DesignerFillerCategory)) {
     throw new Error(`Room composition designer filler category "${category}" is invalid`);
   }
@@ -497,6 +525,8 @@ function normalizeFiller(value: unknown, index: number): DesignerFiller {
     visualPriority: filler.visualPriority as DesignerFiller["visualPriority"],
     shoppable: false,
     state,
+    ...(styleSignal ? { styleSignal } : {}),
+    ...(counterbalanceRole ? { counterbalanceRole } : {}),
   };
 }
 
@@ -853,6 +883,42 @@ export function validateRoomCompositionPlan(
   const designerFillers = Array.isArray(styling.designerFillers)
     ? styling.designerFillers.map(normalizeFiller)
     : [];
+  const normalizedStyleCounterbalance = styling.styleCounterbalance
+    ? (() => {
+        const value = object(styling.styleCounterbalance, "stylingStrategy.styleCounterbalance");
+        const dominantRisk = text(
+          value.dominantRisk,
+          "stylingStrategy.styleCounterbalance.dominantRisk",
+          40,
+        );
+        const strength = text(
+          value.strength,
+          "stylingStrategy.styleCounterbalance.strength",
+          40,
+        );
+        if (!STYLE_RISKS.includes(
+          dominantRisk as CompositionDesignDecisions["styleCounterbalance"]["dominantRisk"],
+        )) {
+          throw new Error("Room composition style counterbalance risk is invalid");
+        }
+        if (!COUNTERBALANCE_STRENGTHS.includes(
+          strength as CompositionDesignDecisions["styleCounterbalance"]["strength"],
+        )) {
+          throw new Error("Room composition style counterbalance strength is invalid");
+        }
+        return {
+          dominantRisk:
+            dominantRisk as CompositionDesignDecisions["styleCounterbalance"]["dominantRisk"],
+          strength:
+            strength as CompositionDesignDecisions["styleCounterbalance"]["strength"],
+          rationale: text(
+            value.rationale,
+            "stylingStrategy.styleCounterbalance.rationale",
+            500,
+          ),
+        };
+      })()
+    : undefined;
   const preservedItems = authoritativePreservation;
   const sources = groundingSources(input, authoritativePreservation, designerFillers);
   const eligibleSources = sources.filter((source) => source.kind !== "architectural-feature");
@@ -1191,6 +1257,9 @@ export function validateRoomCompositionPlan(
       designerFillers,
       negativeSpaceInstructions,
       focalMoments,
+      ...(normalizedStyleCounterbalance
+        ? { styleCounterbalance: normalizedStyleCounterbalance }
+        : {}),
     },
     lightingStrategy: {
       daylight: text(
@@ -1853,11 +1922,20 @@ const SOFTNESS_STRATEGIES = [
 ] as const;
 const STYLING_INTENSITIES = ["minimal", "restrained", "layered"] as const;
 const TRANSFORMATION_OPPORTUNITIES = ["low", "moderate", "high"] as const;
+const STYLE_RISKS = [
+  "none", "farmhouse", "rustic", "traditional", "boho", "generic_beige", "cold_minimal",
+] as const;
+const COUNTERBALANCE_STRENGTHS = ["none", "light", "moderate", "strong"] as const;
 
 export interface CompositionDesignDecisions {
   heroObjectId: string;
   transformationOpportunity: (typeof TRANSFORMATION_OPPORTUNITIES)[number];
   transformationRationale?: string;
+  styleCounterbalance: {
+    dominantRisk: (typeof STYLE_RISKS)[number];
+    strength: (typeof COUNTERBALANCE_STRENGTHS)[number];
+    rationale: string;
+  };
   foregroundStrategy: (typeof FOREGROUND_STRATEGIES)[number];
   verticalBalanceStrategy: (typeof BALANCE_STRATEGIES)[number];
   wallBalanceStrategy: (typeof WALL_STRATEGIES)[number];
@@ -1880,12 +1958,22 @@ export interface CompositionDesignDecisions {
 
 export const COMPOSITION_DESIGN_DECISIONS_JSON_SCHEMA = {
   type: "object", additionalProperties: false,
-  required: ["heroObjectId", "transformationOpportunity", "foregroundStrategy", "verticalBalanceStrategy", "wallBalanceStrategy",
+  required: ["heroObjectId", "transformationOpportunity", "styleCounterbalance", "foregroundStrategy", "verticalBalanceStrategy", "wallBalanceStrategy",
     "softnessStrategy", "materialIntent", "lightingIntent", "stylingIntensity", "rationale"],
   properties: {
     heroObjectId: { type: "string" },
     transformationOpportunity: { type: "string", enum: TRANSFORMATION_OPPORTUNITIES },
     transformationRationale: { type: "string", minLength: 1 },
+    styleCounterbalance: {
+      type: "object",
+      additionalProperties: false,
+      required: ["dominantRisk", "strength", "rationale"],
+      properties: {
+        dominantRisk: { type: "string", enum: STYLE_RISKS },
+        strength: { type: "string", enum: COUNTERBALANCE_STRENGTHS },
+        rationale: { type: "string", minLength: 1 },
+      },
+    },
     foregroundStrategy: { type: "string", enum: FOREGROUND_STRATEGIES },
     verticalBalanceStrategy: { type: "string", enum: BALANCE_STRATEGIES },
     wallBalanceStrategy: { type: "string", enum: WALL_STRATEGIES },
@@ -1925,7 +2013,7 @@ function decision(
     }
   };
   assertOnlyKeys(root, [
-    "heroObjectId", "transformationOpportunity", "transformationRationale",
+    "heroObjectId", "transformationOpportunity", "transformationRationale", "styleCounterbalance",
     "foregroundStrategy", "verticalBalanceStrategy",
     "wallBalanceStrategy", "softnessStrategy", "materialIntent",
     "lightingIntent", "stylingIntensity", "rationale",
@@ -1937,6 +2025,7 @@ function decision(
   };
   const materials = object(root.materialIntent, "materialIntent");
   const lighting = object(root.lightingIntent, "lightingIntent");
+  const styleCounterbalance = object(root.styleCounterbalance, "styleCounterbalance");
   assertOnlyKeys(materials, [
     "dominantWoodRelationship", "textileIntent",
     "groundingMaterialIntent", "accentMaterialIntent",
@@ -1944,6 +2033,9 @@ function decision(
   assertOnlyKeys(lighting, [
     "useExistingDeskLamp", "addSmallLighting", "exposureIntent", "shadowIntent",
   ], "lightingIntent");
+  assertOnlyKeys(styleCounterbalance, [
+    "dominantRisk", "strength", "rationale",
+  ], "styleCounterbalance");
   const heroObjectId = text(root.heroObjectId, "heroObjectId", 240);
   if (!eligibleHeroes.includes(heroObjectId)) throw new Error("Composition decision heroObjectId is not eligible");
   if (requiredHeroObjectId && heroObjectId !== requiredHeroObjectId) {
@@ -1968,6 +2060,23 @@ function decision(
             500,
           ),
         }),
+    styleCounterbalance: {
+      dominantRisk: choice(
+        styleCounterbalance.dominantRisk,
+        "styleCounterbalance.dominantRisk",
+        STYLE_RISKS,
+      ),
+      strength: choice(
+        styleCounterbalance.strength,
+        "styleCounterbalance.strength",
+        COUNTERBALANCE_STRENGTHS,
+      ),
+      rationale: text(
+        styleCounterbalance.rationale,
+        "styleCounterbalance.rationale",
+        500,
+      ),
+    },
     foregroundStrategy: choice(root.foregroundStrategy, "foregroundStrategy", FOREGROUND_STRATEGIES),
     verticalBalanceStrategy: choice(root.verticalBalanceStrategy, "verticalBalanceStrategy", BALANCE_STRATEGIES),
     wallBalanceStrategy: choice(root.wallBalanceStrategy, "wallBalanceStrategy", WALL_STRATEGIES),
@@ -2121,6 +2230,34 @@ export function assembleRoomCompositionPlan(input: RoomCompositionPlannerInput, 
   const desk = preserved.find((entry) => /\b(desk|workstation)\b/i.test(entry.item));
   const heroObjectId = office && desk ? `preserved:${normalized(desk.item)}` : choices.heroObjectId;
   const fillers: DesignerFiller[] = [];
+  const counterbalanceActive =
+    choices.styleCounterbalance.dominantRisk !== "none" &&
+    choices.styleCounterbalance.strength !== "none";
+  const fillerStyle = (category: DesignerFillerCategory): Pick<
+    DesignerFiller,
+    "styleSignal" | "counterbalanceRole"
+  > => {
+    const signals: Partial<Record<DesignerFillerCategory, string>> = {
+      art: "large-scale abstract or minimally figurative contemporary art",
+      plant: "sculptural organic greenery",
+      rug: "a refined wool or natural-fiber field",
+      small_lighting: "a simple sculptural ceramic or blackened-metal light",
+      generic_soft_seating: "clean-lined linen or wool upholstery",
+      textile: "tailored linen or wool with quiet texture",
+      floating_shelf: "a clean ledge with sparse sculptural ceramics",
+    };
+    const styleSignal = signals[category] ??
+      "a simple contemporary organic form in tactile natural material";
+    return {
+      styleSignal,
+      ...(counterbalanceActive
+        ? {
+            counterbalanceRole:
+              `offset ${choices.styleCounterbalance.dominantRisk.replace(/_/g, " ")} cues`,
+          }
+        : {}),
+    };
+  };
   const fillerPolicies = new Map<string, {
     layer: VisualLayer;
     roles: VisualAssignmentRole[];
@@ -2135,6 +2272,8 @@ export function assembleRoomCompositionPlan(input: RoomCompositionPlannerInput, 
     roles: VisualAssignmentRole[],
   ) => {
     addFiller(fillers, id, category, purpose, placement, priority);
+    const filler = fillers.find((entry) => entry.id === id);
+    if (filler) Object.assign(filler, fillerStyle(category));
     const current = fillerPolicies.get(id);
     fillerPolicies.set(id, {
       layer: current?.layer ?? layer,
@@ -2418,7 +2557,12 @@ export function assembleRoomCompositionPlan(input: RoomCompositionPlannerInput, 
     },
     visualHierarchy: { foreground: [], midground: [], background: [], verticalAccents: [] },
     materialStrategy: { dominantWood: choices.materialIntent.dominantWoodRelationship, secondaryMaterials: choices.materialIntent.accentMaterialIntent ? [choices.materialIntent.accentMaterialIntent] : [], textileStrategy: [choices.materialIntent.textileIntent], darkGroundingNote: choices.materialIntent.groundingMaterialIntent, materialApplications },
-    stylingStrategy: { designerFillers: fillers, negativeSpaceInstructions: constraints.length ? constraints : ["Maintain clear circulation."], focalMoments: [choices.rationale] },
+    stylingStrategy: {
+      designerFillers: fillers,
+      negativeSpaceInstructions: constraints.length ? constraints : ["Maintain clear circulation."],
+      focalMoments: [choices.rationale],
+      styleCounterbalance: choices.styleCounterbalance,
+    },
     lightingStrategy: { daylight: `Preserve ${input.roomAnalysis.naturalLight.direction} daylight.`, practicalLighting, exposureIntent: choices.lightingIntent.exposureIntent, shadowIntent: choices.lightingIntent.shadowIntent },
     preservedItems: preserved, compositionSummary: choices.rationale,
   };
@@ -2440,9 +2584,11 @@ function designDecisionPrompt(input: RoomCompositionPlannerInput, heroIds: strin
     "Use only the exact strategy enums in the schema. Code will deterministically assemble and validate the plan.",
     "Judge design opportunity before choosing strategies. First distinguish an element being technically present from being design-quality sufficient in a professionally finished room. Assess whether the uploaded room is sparse, flat, under-layered, or overly functional, and whether a supporting rug, soft seating element, plant, artwork, textile, or practical light would materially improve depth, softness, vertical balance, or visual hierarchy without clutter. Select interventions from actual room needs; do not hard-code any object category into every room.",
     "Set transformationOpportunity to low, moderate, or high for how much visual intervention the room needs while preserving its architecture and required function. Attractive architecture does not imply low opportunity, and a sparse or highly functional room may be high. Transformation does not mean replacing architecture. Optionally provide transformationRationale only when it adds a concise, room-specific explanation; if provided it must be non-empty.",
+    "Before choosing strategies, evaluate existing architecture, room finishes, preserved furniture, and every accepted catalog product for style signals. Ask: if we simply coordinate with what is already here, will the final room drift away from North + Neighbor Earthy Modern? Distinguish requestedStyleSignals, existingStyleSignals, and catalogStyleSignals in your reasoning, then budget enough requested-style signals for Earthy Modern to remain unmistakable.",
+    "Return styleCounterbalance for the single dominant drift risk. Use none/none only when no meaningful counterbalance is needed. A strong off-style catalog item must remain exact and fully visible; never alter, suppress, demote, or reject product fidelity because of farmhouse, rustic, or traditional cues. Counterbalance through surrounding forms, art, textiles, greenery, lighting, material contrast, and asymmetry instead.",
     "Do not choose existing_foreground merely because any object appears near the camera, existing_softness merely because seating is upholstered, or existing_architecture for vertical or wall balance merely because a feature wall exists. Choose an existing_* strategy only when that existing condition makes a strong enough contribution to the finished composition; otherwise select the most useful feasible intervention.",
     "Interpret stylingIntensity as follows: minimal means an intentionally spare but finished design; restrained means selective objects in a fully layered and complete composition, never 'add almost nothing'; layered means richer styling that remains edited and sophisticated.",
-    "For Earthy Modern, favor tactile natural materials, material contrast, organic or sculptural forms, warm wood, tailored upholstery, intentional asymmetry, varied object scale, quiet meaningful greenery, and edited negative space. Keep the judgment contemporary, not modern farmhouse, rustic transitional, cottage, boho, or generic beige catalog styling.",
+    "For Earthy Modern, favor clean architectural forms; organic but contemporary silhouettes; warm natural woods; stone and ceramic texture; tailored linen and wool; muted olive, clay, parchment, mushroom, and charcoal; restrained asymmetry; sculptural greenery; abstract, tonal, or minimally figurative art; and quiet handcrafted irregularity. Do not default to traditional landscapes, distressed farmhouse accessories, woven baskets, rustic stacks, cottage-style lamps, matching rustic wood, or symmetrical console styling. Use those only when explicitly justified, never as automatic accessory vocabulary.",
     `AUTHORITATIVE PRESERVED OBJECTS: ${JSON.stringify(
       input.preservationRequirements.filter((entry) => entry.mode !== "optional"),
     )}.`,
