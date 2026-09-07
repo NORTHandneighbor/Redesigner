@@ -38,11 +38,23 @@ const COMPOSITION_ROLES = [
   "accent",
 ] as const;
 const COMPOSITION_NEED_STATUSES = ["resolved", "unresolved", "not_needed"] as const;
+const VISUAL_LAYERS = ["foreground", "midground", "background"] as const;
+const VISUAL_ASSIGNMENT_ROLES = [
+  "hero",
+  "grounding",
+  "softness",
+  "vertical_balance",
+  "background_anchor",
+  "focal_accent",
+  "support",
+] as const;
 
 export type DesignerFillerCategory = (typeof FILLER_CATEGORIES)[number];
 export type PreservationMode = (typeof PRESERVATION_MODES)[number];
 export type CompositionRole = (typeof COMPOSITION_ROLES)[number];
 export type CompositionNeedStatus = (typeof COMPOSITION_NEED_STATUSES)[number];
+export type VisualLayer = (typeof VISUAL_LAYERS)[number];
+export type VisualAssignmentRole = (typeof VISUAL_ASSIGNMENT_ROLES)[number];
 export type CompositionPlannerProvider = "scout" | "managed";
 
 export interface DesignerFiller {
@@ -70,13 +82,25 @@ export interface CompositionRoleAssignment {
   role: CompositionRole;
 }
 
+export interface VisualAssignment {
+  objectId: string;
+  layer: VisualLayer;
+  compositionRoles: VisualAssignmentRole[];
+  rationale: string;
+}
+
+export interface CompositionNeed {
+  status: CompositionNeedStatus;
+  evidenceObjectIds: string[];
+}
+
 export interface CompositionNeeds {
-  foregroundGrounding: CompositionNeedStatus;
-  softness: CompositionNeedStatus;
-  verticalBalance: CompositionNeedStatus;
-  wallBalance: CompositionNeedStatus;
-  practicalLighting: CompositionNeedStatus;
-  materialRepetition: CompositionNeedStatus;
+  foregroundGrounding: CompositionNeed;
+  softness: CompositionNeed;
+  verticalBalance: CompositionNeed;
+  wallBalance: CompositionNeed;
+  practicalLighting: CompositionNeed;
+  materialRepetition: CompositionNeed;
 }
 
 export interface CatalogProductRequirement {
@@ -116,6 +140,7 @@ export interface PreservationRequirement {
 export interface RoomCompositionPlan {
   version: 1;
   heroElement: string;
+  visualAssignments: VisualAssignment[];
   compositionRoles: CompositionRoleAssignment[];
   compositionNeeds: CompositionNeeds;
   visualHierarchy: {

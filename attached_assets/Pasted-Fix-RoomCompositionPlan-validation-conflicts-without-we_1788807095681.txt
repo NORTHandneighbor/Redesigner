@@ -1,0 +1,170 @@
+Fix RoomCompositionPlan validation conflicts without weakening design-quality safeguards
+The latest acceptance test correctly blocked image generation because the composition plan violated three rules:
+preservation mode for desk contradicted the required mode
+an omitted optional small drawer unit appeared in visual hierarchy
+the desk was reused across three hierarchy jobs without genuine differentiation
+Do not change Replicate, GPT Image, catalog matching, or composition strategy. Fix planner/validator consistency only.
+1. Make preservation modes authoritative upstream
+The composition planner must not independently invent or reinterpret preservation modes.
+Pass the already-resolved preservation map into the planner as authoritative input.
+Example:
+{
+  "desk": "exact",
+  "monitor": "functional",
+  "task chair": "functional",
+  "laptop": "functional"
+}
+The planner may reference these modes but must not alter them.
+Remove any planner behavior that regenerates preservation mode from object semantics.
+Validation should compare against the authoritative map and reject only if the plan changes it.
+2. Exclude omitted objects from the composition candidate set
+Build an explicit set of objects eligible for composition before calling the composition planner.
+Eligible:
+accepted catalog products
+preserved existing objects whose mode is exact or functional
+approved designer fillers
+architectural features
+Ineligible:
+omitted optional objects
+rejected catalog products
+legacy placeholders
+objects removed by layout validation
+Do not merely tell the planner not to use them. Do not include them in its candidate/object context at all.
+Add a final validator guard so an ineligible object still causes rejection if somehow returned.
+3. Replace naive hierarchy reuse validation with semantic role validation
+The current rule is too blunt if it rejects any object appearing in multiple hierarchy fields.
+One real object may legitimately serve more than one visual purpose.
+Example:
+workstation can be the hero
+workstation can occupy the midground
+That is valid.
+What should be rejected is fake schema-filling such as:
+desk = foreground
+desk = midground
+desk = background
+desk = vertical accent
+desk = focal moment
+Add explicit semantic role assignments rather than relying only on repeated strings.
+Suggested structure:
+type VisualAssignment = {
+  objectId: string;
+  layer?: "foreground" | "midground" | "background";
+  compositionRoles: (
+    | "hero"
+    | "grounding"
+    | "softness"
+    | "vertical_balance"
+    | "background_anchor"
+    | "focal_accent"
+    | "support"
+  )[];
+  rationale: string;
+};
+Require a distinct rationale for each assigned role.
+4. Define valid role combinations
+Allow sensible combinations such as:
+workstation:
+  layer = midground
+  roles = hero
+
+console:
+  layer = background
+  roles = background_anchor, support
+
+rug:
+  layer = foreground
+  roles = grounding
+
+guest chair:
+  layer = foreground
+  roles = softness, support
+
+tall plant:
+  layer = background
+  roles = vertical_balance
+Reject contradictions such as:
+one object assigned to multiple spatial layers simultaneously
+a rug used as vertical balance
+a wall used as foreground grounding
+an omitted object used anywhere
+one object satisfying most composition needs without distinct justification
+5. Derive visualHierarchy from assignments where possible
+Instead of asking the LLM to independently populate:
+foreground[]
+midground[]
+background[]
+verticalAccents[]
+and separately assign composition roles, prefer one normalized assignment list and derive those views deterministically.
+This reduces contradictions.
+Example:
+visualAssignments: VisualAssignment[]
+Then compute:
+foreground = assignments.filter(a => a.layer === "foreground")
+midground = ...
+background = ...
+verticalAccents = assignments.filter(a =>
+  a.compositionRoles.includes("vertical_balance")
+)
+Preserve existing API shape if other code depends on it, but generate it from one source of truth.
+6. Make composition-needs validation evidence-based
+A need marked resolved must point to one or more eligible assignments.
+Example:
+compositionNeeds: {
+  foregroundGrounding: {
+    status: "resolved",
+    evidenceObjectIds: ["designer-filler-rug-1"]
+  }
+}
+Do not allow:
+foregroundGrounding = resolved
+without evidence.
+This should apply to:
+foreground grounding
+softness
+vertical balance
+wall balance
+practical lighting
+material repetition
+7. Add one bounded repair pass for structurally invalid composition output
+If the first composition response fails schema/grounding validation for correctable reasons such as:
+wrong preservation mode
+ineligible object included
+contradictory role assignment
+unresolved need without evidence
+do not immediately abandon the redesign.
+Perform one repair call using:
+the invalid plan
+the authoritative eligible-object set
+authoritative preservation modes
+exact validator errors
+Instruct the model to return a corrected full RoomCompositionPlan.
+Maximum:
+1 initial composition call
+1 repair call
+then fallback/fail according to existing policy
+No unbounded retries.
+8. Tests
+Add tests for:
+planner cannot override authoritative preservation modes
+omitted optional objects are absent from planner candidate context
+omitted objects are rejected if returned
+one object may be hero + midground
+one object may not occupy foreground + midground + background
+visual hierarchy can be derived from normalized assignments
+composition need marked resolved requires evidence
+one repair pass corrects a fixable validation failure
+repair cannot introduce a rejected/omitted object
+no GPT Image call occurs until final composition validates
+9. Acceptance test
+Run the same office again.
+Report:
+authoritative preservation map
+eligible composition objects
+initial composition result
+validator errors, if any
+repaired composition result, if repair was used
+final normalized visual assignments
+composition-needs evidence
+compiled prompt
+If the final composition validates, generate one image.
+Stop after that run and report the result.
