@@ -27,6 +27,12 @@ Replicate's current `meta/llama-4-scout-instruct` deployment is text-input only:
 
 **How to apply:** Check the live model metadata before changing the request contract. Embed the RoomLayoutPlan schema in the prompt, use deterministic decoding, and retain deterministic geometry validation. Keep the managed structured-vision provider as fallback resilience.
 
+Every durable redesign job must record the accepted planner provider and whether fallback was used. Do not evaluate image-quality improvements until several successful redesign runs independently record `plannerProvider=scout` and `plannerFallbackUsed=false`.
+
+**Why:** A valid standalone planner response is necessary but not sufficient evidence that the end-to-end job path consistently uses Scout rather than succeeding through the managed fallback.
+
+**How to apply:** Treat completed job records as the evidence source. Confirm multiple successful jobs have direct-Scout provenance before comparing render quality, changing image prompts, or attributing quality differences to the planner.
+
 Source-room analysis and product-placement planning have mode-specific failure contracts. Analysis is cached with the immutable job snapshot and fails soft; measured placement fails closed, while estimated placement fails soft.
 
 **Why:** Finish, light, architecture, circulation, and capacity observations improve later design decisions, but an unavailable vision provider must never prevent a user from receiving the established fallback redesign.

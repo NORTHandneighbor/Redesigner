@@ -53,6 +53,7 @@ vi.mock("./imageQuality.js", () => ({
 import {
   buildDurableRedesignDiagnostics,
   buildRestyleJobGradingCheckpoint,
+  buildRestyleJobPlannerCheckpoint,
   resumeRestyleJobs,
 } from "./restyleJobs.js";
 
@@ -99,6 +100,18 @@ describe("buildRestyleJobGradingCheckpoint", () => {
       gradingStatus: "ungraded",
       graderOutcome: "ungraded",
       structuralGrade: null,
+    });
+  });
+});
+
+describe("buildRestyleJobPlannerCheckpoint", () => {
+  it("records a direct Scout success without fallback", () => {
+    expect(buildRestyleJobPlannerCheckpoint({
+      plannerProvider: "scout",
+      plannerFallbackUsed: false,
+    })).toEqual({
+      plannerProvider: "scout",
+      plannerFallbackUsed: false,
     });
   });
 });

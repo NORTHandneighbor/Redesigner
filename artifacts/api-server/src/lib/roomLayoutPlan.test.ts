@@ -362,7 +362,9 @@ describe("validateRoomLayoutPlan", () => {
     }
   });
 
-  it("uses Scout's prompt contract instead of the ignored OpenAI messages shape", async () => {
+  it.each([1, 2, 3])(
+    "records direct Scout provenance on successful planner run %i",
+    async (runNumber) => {
     vi.stubEnv("REPLICATE_API_TOKEN", "replicate-test-key");
     vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "");
     vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "");
@@ -408,11 +410,17 @@ describe("validateRoomLayoutPlan", () => {
       expect(request.input).not.toHaveProperty("messages");
       expect(request.input).not.toHaveProperty("image");
       expect(plan.version).toBe(2);
+      expect(recovered).toMatchObject({
+        plannerProvider: "scout",
+        plannerFallbackUsed: false,
+      });
+      expect(runNumber).toBeGreaterThan(0);
     } finally {
       vi.unstubAllGlobals();
       vi.unstubAllEnvs();
     }
-  });
+    },
+  );
 
   it("accepts a validated partial Play Room layout when only the rug can be placed safely", async () => {
     const rug: LayoutProduct = {

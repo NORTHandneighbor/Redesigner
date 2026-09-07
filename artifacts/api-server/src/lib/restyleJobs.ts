@@ -29,6 +29,8 @@ import {
   planCatalogSnapshotWithRecovery,
   RoomLayoutPlanningError,
   validateRoomLayoutPlan,
+  type PlannerProvider,
+  type PlannerProvenance,
   type PersistedLayoutOutcome,
   type RoomLayoutPlan,
 } from "./roomLayoutPlan.js";
@@ -49,6 +51,15 @@ export function buildRestyleJobGradingCheckpoint(
     gradingStatus: graderOutcome,
     graderOutcome,
     structuralGrade,
+  };
+}
+
+export function buildRestyleJobPlannerCheckpoint(
+  provenance: PlannerProvenance,
+) {
+  return {
+    plannerProvider: provenance.plannerProvider,
+    plannerFallbackUsed: provenance.plannerFallbackUsed,
   };
 }
 
@@ -254,6 +265,12 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
             layoutOutcome: layoutPlan,
             products,
             attempts: Array.isArray(job.attemptLog) ? job.attemptLog : [],
+            plannerProvider: (
+              job.plannerProvider === "scout" || job.plannerProvider === "managed"
+                ? job.plannerProvider
+                : "none"
+            ) as PlannerProvider,
+            plannerFallbackUsed: Boolean(job.plannerFallbackUsed),
           };
         })()
       : await planCatalogSnapshotWithRecovery(
@@ -294,6 +311,7 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
         roomAnalysis,
         roomProgram,
         attemptLog: recovered.attempts,
+        ...buildRestyleJobPlannerCheckpoint(recovered),
         prompt,
         progress: "Layout validated",
         updatedAt: new Date(),
@@ -308,6 +326,8 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
     );
     log.info({
       jobId,
+      plannerProvider: recovered.plannerProvider,
+      plannerFallbackUsed: recovered.plannerFallbackUsed,
       usedProducts: selectShoppableCatalogItems(products).map((item) => ({
         id: item.id, name: item.name, category: item.requiredCategory ?? item.category,
       })),

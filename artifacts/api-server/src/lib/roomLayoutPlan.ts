@@ -1951,13 +1951,14 @@ export async function analyzeRoomLayout(
   let concreteSafetyError: RoomLayoutPlanningError | undefined;
   for (const [index, attempt] of attempts.entries()) {
     try {
-      const plan = await analyzeRoomLayoutOnce(
+      const plannerResult = await analyzeRoomLayoutOnce(
         sourceUrl,
         roomType,
         attempt,
         roomDimensions,
         log,
       );
+      const plan = plannerResult.plan;
       if (index > 0) {
         plan.validationNotes.unshift(
           index === 1
