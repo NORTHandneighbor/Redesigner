@@ -1,0 +1,157 @@
+Correct RoomCompositionPlan design priorities and designer-filler behavior based on the latest real office render
+The latest renderer test confirms RoomCompositionPlan is now reaching GPT Image successfully. Do not change the Replicate model or image-generation integration.
+The remaining issue is that the composition planner is making weak or incorrect interior-design decisions.
+1. Stop treating catalog products as automatic visual heroes
+The latest plan selected the Everett Long Wood Foyer Table as the visual hero even though this is a functional home office whose primary workstation should visually lead the room.
+Update composition planning so heroElement is selected according to:
+primary room function
+visual importance
+architectural context
+user-requested focal point, if any
+catalog importance only after the above
+A catalog product must not become the visual hero merely because it is the only accepted catalog product.
+For a home office with an existing primary desk/workstation, default toward the workstation as hero unless the design program explicitly justifies another choice.
+Supporting catalog products should remain visually subordinate when appropriate.
+2. Add explicit product visual roles
+Add:
+type CompositionRole =
+  | "hero"
+  | "primary_support"
+  | "secondary_support"
+  | "background_anchor"
+  | "accent";
+Assign this independently from shoppable/catalog status.
+For this test room, a reasonable result would be approximately:
+desk/workstation = hero
+Everett console = background_anchor or primary_support
+rug = primary_support
+guest chair = primary_support
+art = accent
+plant = accent / vertical_balance
+Do not hard-code those exact objects for every office.
+3. Improve composition completeness
+The latest plan authorized only one low-priority art filler. That is insufficient for a professionally designed room when catalog casting supplies only one secondary product.
+Require the composition planner to evaluate these design needs independently:
+foreground grounding
+softness
+vertical balance
+wall balance
+practical lighting
+material repetition
+controlled styling
+It may authorize additional non-shoppable designer fillers when there is an actual design need.
+Approved categories remain:
+rug
+plant
+art
+books
+ceramic
+basket
+textile
+small_lighting
+desk_accessory
+floating_shelf
+generic_soft_seating
+Do not use a quota and do not add clutter merely to fill the list.
+But a room should not be declared compositionally complete if obvious needs such as foreground grounding, textile softness, vertical balance, or practical lighting remain unresolved.
+4. Add a composition-completeness evaluation
+Have the planner explicitly return:
+compositionNeeds: {
+  foregroundGrounding: "resolved" | "unresolved" | "not_needed";
+  softness: "resolved" | "unresolved" | "not_needed";
+  verticalBalance: "resolved" | "unresolved" | "not_needed";
+  wallBalance: "resolved" | "unresolved" | "not_needed";
+  practicalLighting: "resolved" | "unresolved" | "not_needed";
+  materialRepetition: "resolved" | "unresolved" | "not_needed";
+};
+The composition plan should not pass validation with unresolved high-value needs unless it explains why they cannot safely be addressed.
+5. Fix semantic placement translation
+The latest prompt incorrectly described the Everett console as:
+"on the left side of the room through the middle depth"
+even though the intended composition and generated result place it against the paneled feature wall.
+Audit the deterministic function that converts normalized layout coordinates/zones into natural-language placement.
+Do not output generic coordinate-to-language descriptions such as "left side through middle depth" when a stronger architectural relationship is available.
+Prefer object-to-feature relationships:
+against the paneled feature wall
+beside the desk
+centered beneath the artwork
+near the existing workstation
+along the open wall opposite the bed
+Use validated architectural context from RoomAnalysis and RoomLayoutPlan.
+Add tests for this office case.
+6. Clean material applications
+Material applications must refer to a concise target and intentional design relationship.
+Reject malformed targets containing analysis prose such as:
+"White baseboards; one full-height paneled accent wall..."
+or:
+"Wall-to-wall low-pile carpet in a light gray-beige tone."
+Normalize targets first.
+Examples:
+{
+  "target": "Everett console",
+  "material": "warm natural oak",
+  "purpose": "echo the existing wood desk and architectural cap"
+}
+{
+  "target": "guest chair",
+  "material": "textured warm-cream upholstery",
+  "purpose": "soften the strong wood and paneled surfaces"
+}
+{
+  "target": "area rug",
+  "material": "woven natural fiber",
+  "purpose": "ground the foreground and add tactile warmth over the existing carpet"
+}
+Existing fixed materials should normally be described as context to coordinate with, not as new material applications.
+7. Make lighting an actual design strategy
+Require the planner to distinguish:
+daylight
+practicalLighting
+exposureIntent
+shadowIntent
+Practical lighting must point to an actual preserved object or approved designer filler.
+Example:
+{
+  "daylight": "preserve the original natural-light direction",
+  "practicalLighting": [
+    {
+      "source": "desk lamp",
+      "purpose": "create a warm focal glow around the workstation"
+    }
+  ],
+  "exposureIntent": "warm residential editorial exposure",
+  "shadowIntent": "soft dimensional shadows that reveal wood grain and textile depth"
+}
+8. Strengthen visual hierarchy
+For every design, the planner must deliberately answer:
+What is the hero?
+What grounds the foreground?
+What occupies the midground?
+What anchors the background?
+What provides vertical balance?
+Where is intentional negative space?
+Do not reuse the same object for every category merely to satisfy the schema.
+In the latest plan, the paneled accent wall appeared as background, vertical balance, and focal moment. That is schema completion rather than genuine composition planning.
+Add validation or planner instructions discouraging this unless one element legitimately performs multiple distinct visual jobs.
+9. Preserve catalog fidelity
+Do not weaken the existing product-reference behavior.
+The Everett console should still:
+use its supplied reference image
+retain recognizable silhouette
+retain finish/material identity
+stay at believable scale
+remain shoppable
+We are changing its composition role, not its product fidelity.
+10. Acceptance test
+Run the same office again.
+Before generating the image, output:
+heroElement
+all visual hierarchy fields
+composition role for each catalog/preserved/filler item
+compositionNeeds
+approved designer fillers
+normalized material applications
+lighting strategy
+final natural-language placement for the Everett console
+Then generate one test result using the existing GPT Image pipeline.
+Stop after that test and report the plan, compiled prompt, and resulting image.
