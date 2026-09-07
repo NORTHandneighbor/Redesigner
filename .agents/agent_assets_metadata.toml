@@ -133,3 +133,31 @@ mtime_ms = 1788817166098
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/36617b32-f2ff-4eb4-90d1-a5e044b7bee4/0fd9fa3b-d359-4f4a-afdd-cf04563f9d53"
 storage_version_token = "1788817250106904"
 content_type = "image/png"
+
+[[outputs]]
+id = "MBpyZlFcfGM2dNpvQbw-q"
+uri = "file://artifacts/api-server/reports/office-acceptance-2026-09-07T21-36-38-008Z-9eca11c8-exports/CompositionDesignDecisions.json"
+type = "unspecified"
+title = "Exact CompositionDesignDecisions"
+description = "Exact parsed CompositionDesignDecisions from immutable acceptance run 2026-09-07T21-36-38-008Z-9eca11c8."
+logical_id = "3c1fb049-3d93-469f-9573-1ba387b64ab1"
+content_hash = "sha256:90b48b19fb97a9df97947a3286a6174c2db4beb293abf61e5da7aee3835244bc"
+size = 1297
+mtime_ms = 1788817378822
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/3c1fb049-3d93-469f-9573-1ba387b64ab1/142e7d89-05b9-4d98-8219-8b3f312d488f"
+storage_version_token = "1788817383763160"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "tsqO7dReLxZcPjXKOdAhP"
+uri = "file://artifacts/api-server/reports/office-acceptance-2026-09-07T21-36-38-008Z-9eca11c8-exports/final-renderer-prompt.txt"
+type = "text"
+title = "Exact Final Renderer Prompt"
+description = "Exact 526-word final renderer prompt from the same immutable acceptance run."
+logical_id = "9dd7a597-b9ad-4fd1-85a6-5cff418e25b0"
+content_hash = "sha256:8ac7ac8bcfeae8deaccb39cba5318114bc565fb7a0d37a125383ab16e133860b"
+size = 3661
+mtime_ms = 1788817378828
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/9dd7a597-b9ad-4fd1-85a6-5cff418e25b0/3ad4e672-03e9-44ab-9a62-95062e168661"
+storage_version_token = "1788817384389455"
+content_type = "text/plain"

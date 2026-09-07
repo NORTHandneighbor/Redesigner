@@ -1,0 +1,28 @@
+{
+  "heroObjectId": "preserved:desk",
+  "transformationOpportunity": "moderate",
+  "transformationRationale": "The room has potential for added depth and texture, but existing furniture and architecture provide a solid foundation.",
+  "styleCounterbalance": {
+    "dominantRisk": "generic_beige",
+    "strength": "moderate",
+    "rationale": "The room's existing neutral tones and modern architectural elements risk being overwhelmed by beige hues, requiring intentional design to maintain the Earthy Modern aesthetic."
+  },
+  "foregroundStrategy": "rug_grounding",
+  "verticalBalanceStrategy": "plant",
+  "wallBalanceStrategy": "art",
+  "softnessStrategy": "textiles",
+  "materialIntent": {
+    "dominantWoodRelationship": "coordinate the existing desk with warm natural oak",
+    "textileIntent": "restrained low-pile wool",
+    "groundingMaterialIntent": "charcoal wool grounding",
+    "accentMaterialIntent": "muted olive green accent"
+  },
+  "lightingIntent": {
+    "useExistingDeskLamp": true,
+    "addSmallLighting": false,
+    "exposureIntent": "balanced warm daylight",
+    "shadowIntent": "soft dimensional shadows"
+  },
+  "stylingIntensity": "restrained",
+  "rationale": "The design aims to enhance the room's functionality and style while maintaining a calm and focused atmosphere."
+}
