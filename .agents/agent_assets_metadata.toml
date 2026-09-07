@@ -21,3 +21,17 @@ mtime_ms = 1788488425616
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/b1d72a0a-c097-48c2-8723-7053a5d8f8ff/1433fdab-0c3e-4c03-b1aa-7808d2a4b9f8"
 storage_version_token = "1788488460647803"
 content_type = "image/png"
+
+[[outputs]]
+id = "5fswnfnFSXBGZUfhI3757"
+uri = "file://reports/room-composition-plan-969d332f-debug.json"
+type = "unspecified"
+title = "RoomCompositionPlan Debug Report"
+description = "Validated planning data, catalog decisions, layout/composition output, renderer reference manifest, and quality assessment for the latest completed composition-enabled redesign job."
+logical_id = "17ef34ec-8f5d-4031-aa9b-83b7f62cc632"
+content_hash = "sha256:0a0ed3f8e0482272fb0d76f28a72a5ef060f83da09f2b87d7bda2777320b986a"
+size = 21558
+mtime_ms = 1788803330105
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/17ef34ec-8f5d-4031-aa9b-83b7f62cc632/da47fd86-11b3-40ce-a626-5b09f3fc2ed2"
+storage_version_token = "1788803331182315"
+content_type = "application/octet-stream"

@@ -1,0 +1,609 @@
+{
+  "reportType": "room-composition-plan-debug",
+  "job": {
+    "id": "969d332f-d0d0-4916-a45d-e5ef494d5535",
+    "status": "completed",
+    "createdAt": "2026-09-07T16:56:39.070355",
+    "updatedAt": "2026-09-07T17:21:34.348",
+    "roomType": "home-office",
+    "styleId": "earthy-modern",
+    "compositionPlannerProvider": "scout",
+    "compositionPlannerFallbackUsed": false
+  },
+  "RoomAnalysis": {
+    "capacity": {
+      "rationale": "The room already functions as a compact office; beyond the essential workstation, only a few additional small movable pieces would fit comfortably without crowding circulation.",
+      "recommendedPieceCount": {
+        "max": 7,
+        "min": 4
+      }
+    },
+    "circulationPaths": [
+      "Clear path along the right side of the desk toward the back wall",
+      "Open circulation across the center-right floor area"
+    ],
+    "confidence": "high",
+    "constraints": [
+      "Desk and chair occupy the left half of the room, limiting additional large furniture there",
+      "Electrical outlets are visible along the back/right wall, with cords on the floor",
+      "Accent wall detail should remain visually unobstructed",
+      "Room appears best suited to a compact office layout rather than multiple large pieces"
+    ],
+    "estimatedCeilingHeightFt": 10,
+    "estimatedFloorAreaSqFt": 140,
+    "existingFurnishings": [
+      "desk",
+      "computer monitor",
+      "task chair",
+      "monitor arm",
+      "desk lamp",
+      "small drawer unit",
+      "printer or scanner",
+      "trash bin",
+      "basket",
+      "wall art",
+      "bag"
+    ],
+    "fixedElements": {
+      "builtIns": [],
+      "flooring": {
+        "description": "Wall-to-wall low-pile carpet in a light gray-beige tone.",
+        "material": "carpet",
+        "tone": "neutral",
+        "value": "mid"
+      },
+      "permanentFeatures": [
+        "Tall paneled accent wall treatment on the back wall",
+        "High ceiling volume"
+      ],
+      "trimAndMillwork": "White baseboards; one full-height paneled accent wall with natural wood cap/trim near the ceiling.",
+      "wallFinish": {
+        "color": "white with one accent wall in muted teal-green",
+        "undertone": "neutral",
+        "value": "light"
+      }
+    },
+    "focalWall": {
+      "rationale": "The back wall has the strongest visual emphasis due to the full-height teal paneling and wood cap detail.",
+      "wallId": "back-wall"
+    },
+    "functionCriticalItems": [
+      "desk",
+      "computer monitor",
+      "task chair",
+      "monitor arm"
+    ],
+    "naturalLight": {
+      "direction": "left side of room",
+      "quality": "neutral",
+      "strength": "moderate"
+    },
+    "observedRoomType": "home office",
+    "openings": {
+      "doors": [],
+      "windows": []
+    },
+    "proportions": "balanced",
+    "shape": "rectangular",
+    "version": 1
+  },
+  "RoomProgram": {
+    "compositionNotes": "Keep the room compact and functional: the workstation remains the hero, with only a few supporting movable pieces. Preserve the left-side desk zone, the right-side circulation path, and the full-height teal paneled accent wall with wood cap. Use warm oak as the dominant wood, aged brass sparingly, and one dark grounding value such as charcoal in the chair or accessories. Introduce one saturated earth accent through art or a small object in restrained rust or ochre so the room does not drift into",
+    "excluded": [
+      {
+        "reason": "The room is a compact office with limited capacity and a clear workstation layout; large seating would crowd circulation and conflict with the desk zone.",
+        "role": "large-sofa-or-lounge-pair"
+      },
+      {
+        "reason": "A tall bookcase would compete with the paneled accent wall and likely obstruct the visual emphasis and outlet access on the back/right side.",
+        "role": "full-size-bookcase"
+      },
+      {
+        "reason": "The floor is already wall-to-wall carpet in a light gray-beige tone; a large additional rug would be redundant and visually heavy.",
+        "role": "oversized-rug"
+      },
+      {
+        "reason": "Explicitly incompatible with the warm, grounded material story and the requirement to avoid sterile white-box office styling.",
+        "role": "white-lacquer-storage"
+      },
+      {
+        "reason": "The room should feel lived-in and tailored, not staged with repetitive office accessories or trend-driven decor.",
+        "role": "generic-designer-office-decor"
+      }
+    ],
+    "materialStory": [
+      "warm oak",
+      "linen",
+      "wool",
+      "ceramic",
+      "aged brass"
+    ],
+    "maxPieces": 7,
+    "moodId": "warm-collected",
+    "paletteAnchors": {
+      "accentColor": "restrained rust",
+      "dominantWood": "warm oak",
+      "floorTone": "mid neutral carpet: Wall-to-wall low-pile carpet in a light gray-beige tone.",
+      "groundingValue": "charcoal",
+      "metalFinish": "aged brass",
+      "wallTreatment": "keep the existing white walls and muted teal-green accent wall with natural wood cap/trim; preserve the paneled focal wall"
+    },
+    "roles": [
+      {
+        "id": "workstation-anchor",
+        "label": "Primary desk and task zone",
+        "matchTerms": [
+          "compact executive desk",
+          "simple substantial desk",
+          "warm oak desk",
+          "walnut desk",
+          "rounded-edge writing desk"
+        ],
+        "materialBrief": "Warm oak or walnut with a matte, tactile finish; minimal detailing; no glossy white surfaces. Pair with a restrained dark task chair and a clean monitor arm.",
+        "placementIntent": "Keep on the left half of the room, aligned to maintain the clear circulation path on the right and avoid blocking the accent wall.",
+        "priority": 1,
+        "rationale": "Must preserve the existing functional office core: desk, monitor, task chair, and monitor arm. This is the hero role and should remain visually clear and proportioned to the room's left-half occupancy.",
+        "targetFootprintIn": {
+          "maxDepth": 30,
+          "maxWidth": 72
+        }
+      },
+      {
+        "id": "task-chair",
+        "label": "Supportive ergonomic chair",
+        "matchTerms": [
+          "ergonomic task chair",
+          "upholstered task chair",
+          "blackened steel task chair",
+          "charcoal office chair",
+          "warm neutral task chair"
+        ],
+        "materialBrief": "Charcoal, espresso, or deep blue upholstery with blackened steel or dark metal base; subtle texture, not mesh-heavy or chrome.",
+        "placementIntent": "Tuck fully under the desk when not in use; keep the silhouette compact to protect circulation.",
+        "priority": 1,
+        "rationale": "Essential for daily use and must work with the desk without adding visual bulk. It should read tailored and grounded rather than office-generic.",
+        "targetFootprintIn": {
+          "maxDepth": 28,
+          "maxWidth": 28
+        }
+      },
+      {
+        "id": "storage-support",
+        "label": "Compact closed storage or drawer unit",
+        "matchTerms": [
+          "small drawer unit",
+          "compact file cabinet",
+          "low storage cabinet",
+          "mobile pedestal",
+          "closed office storage"
+        ],
+        "materialBrief": "Warm wood or dark grounded finish with simple flat fronts; avoid white lacquer and avoid oversized hardware.",
+        "placementIntent": "Place near the desk but outside the main right-side circulation lane; keep cords and peripherals organized along the back/right wall.",
+        "priority": 2,
+        "rationale": "Supports paper, supplies, and printer/scanner needs while keeping the room calm. Storage should be small and visually quiet, not a large built-in substitute.",
+        "targetFootprintIn": {
+          "maxDepth": 22,
+          "maxWidth": 20
+        }
+      },
+      {
+        "id": "printer-landing",
+        "label": "Printer/scanner landing surface",
+        "matchTerms": [
+          "printer stand",
+          "small utility table",
+          "compact side table",
+          "equipment shelf",
+          "low utility cabinet"
+        ],
+        "materialBrief": "Wood or dark metal with a sturdy top; should feel utilitarian but refined, with enough depth for equipment and paper handling.",
+        "placementIntent": "Position near visible outlets on the back/right wall so cords stay controlled and the accent wall remains unobstructed.",
+        "priority": 2,
+        "rationale": "The room already includes a printer or scanner, so a dedicated small landing surface or shelf improves function without crowding the office.",
+        "targetFootprintIn": {
+          "maxDepth": 18,
+          "maxWidth": 24
+        }
+      },
+      {
+        "id": "guest-perch",
+        "label": "Occasional perch or small accent seat",
+        "matchTerms": [
+          "small accent chair",
+          "slim lounge chair",
+          "occasional chair",
+          "compact upholstered chair",
+          "side chair"
+        ],
+        "materialBrief": "Linen or wool upholstery in mushroom, flax, or warm taupe with a dark wood or blackened steel base; sculptural but restrained.",
+        "placementIntent": "Place near the open center-right area or angled toward the desk, only if it does not narrow the circulation path.",
+        "priority": 3,
+        "rationale": "Only if capacity allows: a small secondary seat can support brief meetings or reading, but it must stay lightweight and not compete with the workstation.",
+        "targetFootprintIn": {
+          "maxDepth": 30,
+          "maxWidth": 28
+        }
+      },
+      {
+        "id": "softening-art",
+        "label": "Single art moment or negative-space wall composition",
+        "matchTerms": [
+          "abstract wall art",
+          "architectural drawing",
+          "photographic print",
+          "textile art",
+          "botanical print"
+        ],
+        "materialBrief": "Choose one grounded piece with restrained rust, ochre, or deep blue accents; frame in blackened steel or warm wood. Keep the scale modest and the composition calm.",
+        "placementIntent": "Use on the white wall or as a single controlled counterpoint to the teal accent wall; preserve the focal wall's full-height paneling.",
+        "priority": 3,
+        "rationale": "The room already has a strong paneled accent wall, so art should be used sparingly and only if it adds balance. One piece can introduce the required saturated earth note without clutter.",
+        "targetFootprintIn": {
+          "maxDepth": 2,
+          "maxWidth": 30
+        }
+      },
+      {
+        "id": "floor-layer",
+        "label": "Optional small rug layer under chair zone",
+        "matchTerms": [
+          "flatweave rug",
+          "small wool rug",
+          "low-contrast area rug",
+          "desk rug",
+          "neutral wool mat"
+        ],
+        "materialBrief": "Low-contrast wool or flatweave in mushroom, flax, or charcoal with minimal pattern; should feel like a subtle layer, not a second floor statement.",
+        "placementIntent": "Center under the desk and chair zone only if it does not create visual clutter or interfere with chair movement.",
+        "priority": 3,
+        "rationale": "Only if needed for acoustic softness or chair glide; the floor anchor must remain the existing wall-to-wall carpet, so any added rug must be very restrained and not fight it.",
+        "targetFootprintIn": {
+          "maxDepth": 60,
+          "maxWidth": 84
+        }
+      }
+    ],
+    "styleId": "earthy-modern",
+    "version": 1
+  },
+  "selectedCatalogProducts": [
+    {
+      "catalogProductId": "d7629033-3501-4209-8935-01aea122b8f0",
+      "productName": "Everett Long Wood Foyer Table",
+      "category": "table",
+      "requiredRole": "workstation-anchor",
+      "dimensionsIn": {
+        "width": 71,
+        "depth": 16,
+        "height": 32
+      },
+      "shoppable": true
+    }
+  ],
+  "rejectedCatalogProducts": [],
+  "unselectedCatalogAlternatives": [
+    {
+      "catalogProductId": "1274128b-7978-4a07-a747-1d7046dc07d6",
+      "productName": "Farmhouse Executive Desk – Vintage Wood Computer Workstation With Thickened Tabletop, Large Writing & Conference Table For Home Office Or Study",
+      "requiredRole": "workstation-anchor",
+      "disposition": "unselected runner-up",
+      "reason": "Lower casting rank than the accepted product; not rejected by layout validation"
+    }
+  ],
+  "unfilledCatalogRoles": [
+    {
+      "requiredRole": "task-chair",
+      "label": "Supportive ergonomic chair",
+      "reason": "No catalog candidate was available; this is an unfilled role, not a rejected product"
+    }
+  ],
+  "nonCatalogPlaceholders": [
+    {
+      "name": "AI placeholder — Supportive ergonomic chair",
+      "requiredRole": "task-chair",
+      "shoppable": false
+    }
+  ],
+  "RoomLayoutPlan": {
+    "label": "ESTIMATED LAYOUT",
+    "omittedProducts": [],
+    "placements": [
+      {
+        "clearanceChecks": {
+          "boundarySafe": true,
+          "front": {
+            "passes": true,
+            "plannedIn": 30,
+            "requiredIn": 30
+          },
+          "mainWalkway": {
+            "passes": true,
+            "plannedIn": 30,
+            "requiredIn": 30
+          },
+          "obstructionFree": true,
+          "overlapFree": true,
+          "side": {
+            "passes": true,
+            "plannedIn": 30,
+            "requiredIn": 0
+          }
+        },
+        "depth": 0.1,
+        "depthIn": 16,
+        "frontClearanceIn": 30,
+        "heightIn": 32,
+        "intendedZone": "workstation-zone",
+        "mainWalkwayIn": 30,
+        "orientation": "front-facing",
+        "preserveExactProductIdentity": true,
+        "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+        "productName": "Everett Long Wood Foyer Table",
+        "reason": "Placed in workstation zone",
+        "referenceImageIndex": 0,
+        "requiredCategory": "workstation-anchor",
+        "sideClearanceIn": 30,
+        "surface": "floor",
+        "wallId": null,
+        "width": 0.2,
+        "widthIn": 71,
+        "x": 0.25,
+        "y": 0.5,
+        "zoneId": "workstation-zone"
+      }
+    ],
+    "roomSummary": {
+      "approximateDepthFt": null,
+      "approximateWidthFt": null,
+      "boundaryDescription": "Rectangular room",
+      "circulationZones": [
+        {
+          "depth": 1,
+          "id": "circulation-zone",
+          "label": "Circulation zone",
+          "reason": "Clear path along the right side of the desk toward the back wall",
+          "width": 0.5,
+          "x": 0.5,
+          "y": 0
+        }
+      ],
+      "closetsBuiltIns": [],
+      "dimensionSource": "vision-estimate",
+      "dimensionsConfidence": 0.5,
+      "doors": [],
+      "features": [],
+      "floorAreaSqFt": 140,
+      "focalWall": {
+        "reason": "The back wall has the strongest visual emphasis due to the full-height teal paneling and wood cap detail.",
+        "wallId": "back-wall"
+      },
+      "noPlacementZones": [],
+      "recommendedFurnitureZones": [
+        {
+          "depth": 1,
+          "id": "workstation-zone",
+          "label": "Workstation zone",
+          "reason": "Zone for workstation",
+          "width": 0.5,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "usableWallSegments": [
+        {
+          "depth": 0.1,
+          "id": "back-wall-segment",
+          "label": "Back wall segment",
+          "wallId": "back-wall",
+          "width": 1,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "walls": [
+        {
+          "depth": 1,
+          "id": "left-wall",
+          "label": "Left wall",
+          "plane": "left",
+          "width": 0.1,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "depth": 1,
+          "id": "right-wall",
+          "label": "Right wall",
+          "plane": "right",
+          "width": 0.1,
+          "x": 0.9,
+          "y": 0
+        },
+        {
+          "depth": 0.1,
+          "id": "back-wall",
+          "label": "Back wall",
+          "plane": "back",
+          "width": 1,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "depth": 0.1,
+          "id": "front-wall",
+          "label": "Front wall",
+          "plane": "front",
+          "width": 1,
+          "x": 0,
+          "y": 0.9
+        }
+      ],
+      "windows": []
+    },
+    "validationNotes": [
+      "ESTIMATED LAYOUT: room dimensions were inferred from the source image. Conservative sizing and placement were used; this is not a verified measured fit."
+    ],
+    "verifiedFit": false,
+    "version": 2
+  },
+  "RoomCompositionPlan": {
+    "compositionSummary": "The composition maintains a clear and functional workstation as the hero element, with supporting pieces added to enhance functionality and visual interest while preserving the room's circulation path and accent wall.",
+    "heroElement": "workstation-anchor",
+    "lightingStrategy": {
+      "daylightIntent": "balanced natural daylight",
+      "mood": "warm and inviting",
+      "practicalLighting": [
+        "desk lamp"
+      ]
+    },
+    "materialStrategy": {
+      "darkGroundingNote": "charcoal",
+      "dominantWood": "warm oak",
+      "restrainedAccent": "restrained rust",
+      "secondaryMaterials": [
+        "linen",
+        "wool",
+        "ceramic"
+      ],
+      "textileStrategy": [
+        "introduce warmth and tactility"
+      ]
+    },
+    "preservedItems": [
+      {
+        "item": "desk",
+        "mode": "functional"
+      },
+      {
+        "item": "computer monitor",
+        "mode": "functional"
+      },
+      {
+        "item": "task chair",
+        "mode": "functional"
+      },
+      {
+        "item": "monitor arm",
+        "mode": "functional"
+      }
+    ],
+    "stylingStrategy": {
+      "designerFillers": [
+        {
+          "category": "rug",
+          "placement": "under desk and chair zone",
+          "purpose": "add warmth and texture",
+          "shoppable": false,
+          "visualPriority": "low"
+        }
+      ],
+      "focalMoments": [
+        "accent wall",
+        "single art piece"
+      ],
+      "negativeSpaceInstructions": [
+        "preserve circulation path"
+      ]
+    },
+    "version": 1,
+    "visualHierarchy": {
+      "background": [
+        "softening-art"
+      ],
+      "foreground": [
+        "task chair",
+        "workstation-anchor"
+      ],
+      "midground": [
+        "storage-support",
+        "printer-landing"
+      ],
+      "verticalAccents": [
+        "accent wall"
+      ]
+    }
+  },
+  "preservationModes": [
+    {
+      "item": "desk",
+      "mode": "functional"
+    },
+    {
+      "item": "computer monitor",
+      "mode": "functional"
+    },
+    {
+      "item": "task chair",
+      "mode": "functional"
+    },
+    {
+      "item": "monitor arm",
+      "mode": "functional"
+    }
+  ],
+  "designerFillers": [
+    {
+      "category": "rug",
+      "placement": "under desk and chair zone",
+      "purpose": "add warmth and texture",
+      "shoppable": false,
+      "visualPriority": "low"
+    }
+  ],
+  "spatialConstraints": [
+    {
+      "kind": "spatial-constraint",
+      "id": "circulation:circulation-zone",
+      "instruction": "Preserve clear circulation in Circulation zone: Clear path along the right side of the desk toward the back wall"
+    }
+  ],
+  "finalProductReferenceManifest": {
+    "image1": "original room",
+    "image2": {
+      "catalogProductId": "d7629033-3501-4209-8935-01aea122b8f0",
+      "productName": "Everett Long Wood Foyer Table",
+      "referenceImage": "/objects/uploads/f6747747-ccf7-4d09-a114-80d252dfdc5c"
+    }
+  },
+  "validation": {
+    "schemaValidatedBeforePersistence": true,
+    "layoutRejectedProductReferencedByComposition": false,
+    "preservationModesMatchAllowedRequirements": true,
+    "allDesignerFillersNonShoppable": true,
+    "compositionPlanCurrentlyInjectedIntoPromptOrRenderOptions": false,
+    "assessment": "valid-but-sparse-and-partly-ungrounded",
+    "findings": [
+      {
+        "severity": "high",
+        "finding": "RoomCompositionPlan is persisted and logged but is not passed into buildRestylePrompt() or callInteriorDesign(); it does not currently feed image generation."
+      },
+      {
+        "severity": "medium",
+        "finding": "Visual hierarchy is partly grounded in RoomProgram role IDs rather than accepted products or approved designer fillers.",
+        "entries": [
+          "softening-art",
+          "task chair",
+          "storage-support",
+          "printer-landing",
+          "accent wall"
+        ]
+      },
+      {
+        "severity": "medium",
+        "finding": "The only designer filler is a low-priority rug; storage-support, printer-landing, and softening-art appear in hierarchy without corresponding accepted catalog products or designer-filler requirements."
+      },
+      {
+        "severity": "medium",
+        "finding": "Negative-space instruction 'preserve circulation path' mostly repeats layout intent and loses the specific right-side circulation-zone wording."
+      },
+      {
+        "severity": "low",
+        "finding": "Material and lighting strategies are coherent but generic: materials are not mapped to specific surfaces or objects, and lighting gives mood/daylight direction without fixture placement beyond the desk lamp."
+      },
+      {
+        "severity": "info",
+        "finding": "The final renderer reference set contains one catalog image: the accepted Everett table. The task-chair role is represented by a non-shoppable placeholder and has no product reference image."
+      }
+    ]
+  }
+}
