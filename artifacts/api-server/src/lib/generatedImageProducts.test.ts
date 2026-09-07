@@ -45,11 +45,12 @@ describe("generated image product render metadata", () => {
       productName: "Oak Chair",
       requiredRole: "seating",
       referenceUrl: "frozen.jpg",
-      referenceKind: "hero",
+      referencePurpose: "product_fidelity",
+      referenceAngle: "primary",
       catalogImageIndex: 1,
     }]);
     expect(metadata[0].referenceImageUsed).toEqual({
-      hero: { catalogImageIndex: 1, finalImageNumber: 6 },
+      primary: { catalogImageIndex: 1, finalImageNumber: 6 },
     });
     expect(metadata[0].includedInFinalImageReferenceSet).toBe(true);
   });
@@ -61,7 +62,7 @@ describe("generated image product render metadata", () => {
       category: "sectional",
       requiredCategory: "seating",
       imageUrls: ["lifestyle.jpg", "hero.jpg", "side.jpg"],
-      heroReferenceImage: {
+      primaryReferenceImage: {
         url: "hero.jpg",
         score: 90,
         reasons: ["three-quarter view"],
@@ -76,7 +77,7 @@ describe("generated image product render metadata", () => {
       category: "table",
       requiredCategory: "coffee-table",
       imageUrls: ["table.jpg"],
-      heroReferenceImage: { url: "table.jpg", score: 80, reasons: ["designated primary"] },
+      primaryReferenceImage: { url: "table.jpg", score: 80, reasons: ["designated primary"] },
       shoppable: true,
     };
 
@@ -97,7 +98,7 @@ describe("generated image product render metadata", () => {
         productId: "sectional-1",
         requiredFurnishingRole: "seating",
         referenceImageUsed: {
-          hero: { catalogImageIndex: 1, finalImageNumber: 2 },
+          primary: { catalogImageIndex: 1, finalImageNumber: 2 },
           secondary: { catalogImageIndex: 2, finalImageNumber: 4 },
         },
         includedInFinalImageReferenceSet: true,
@@ -117,7 +118,7 @@ describe("generated image product render metadata", () => {
         productId: "table-1",
         requiredFurnishingRole: "coffee-table",
         referenceImageUsed: {
-          hero: { catalogImageIndex: 0, finalImageNumber: 3 },
+          primary: { catalogImageIndex: 0, finalImageNumber: 3 },
         },
         includedInFinalImageReferenceSet: true,
         productFidelityScore: null,
@@ -144,6 +145,26 @@ describe("generated image product render metadata", () => {
       referenceImageUsed: null,
       includedInFinalImageReferenceSet: false,
     });
+  });
+
+  it("records a sole stale Everett console as a product-fidelity reference with background support role", () => {
+    const everett: CatalogPromptItem = {
+      id: "everett-console",
+      name: "Everett Long Wood Foyer Table",
+      category: "foyer table",
+      requiredCategory: "workstation-anchor",
+      shoppable: true,
+      imageUrls: ["everett.jpg"],
+    };
+
+    expect(buildGeneratedImageRenderMetadata([everett])).toEqual([expect.objectContaining({
+      productId: "everett-console",
+      requiredFurnishingRole: "background-support",
+      referenceImageUsed: {
+        primary: { catalogImageIndex: 0, finalImageNumber: 2 },
+      },
+      includedInFinalImageReferenceSet: true,
+    })]);
   });
 
   it("preserves Shop the Look IDs separately from all renderer-supplied metadata", async () => {

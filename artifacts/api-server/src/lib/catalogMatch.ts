@@ -73,14 +73,14 @@ function needsSecondAngle(category: string, name: string): boolean {
     .test(`${category} ${name}`);
 }
 
-export function chooseHeroReferenceImage(
+export function choosePrimaryReferenceImage(
   candidates: CatalogImageCandidate[],
   product: {
     category: string;
     name: string;
     referenceImagePreference?: string | null;
   },
-): CatalogPromptItem["heroReferenceImage"] {
+): CatalogPromptItem["primaryReferenceImage"] {
   const preference = product.referenceImagePreference ?? "auto";
   const ranked = candidates
     .map((candidate) => {
@@ -94,20 +94,20 @@ export function chooseHeroReferenceImage(
       Number(right.preferred) - Number(left.preferred) ||
       right.score - left.score ||
       left.candidate.sourceOrder - right.candidate.sourceOrder);
-  const hero = ranked[0];
-  if (!hero) return undefined;
+  const primary = ranked[0];
+  if (!primary) return undefined;
   const secondary = needsSecondAngle(product.category, product.name)
     ? ranked.slice(1).find((candidate) =>
         candidate.view !== "unknown" &&
-        candidate.view !== hero.view &&
+        candidate.view !== primary.view &&
         candidate.score >= 55 &&
-        candidate.score >= hero.score - 40
+        candidate.score >= primary.score - 40
       )
     : undefined;
   return {
-    url: hero.candidate.url,
-    score: hero.score,
-    reasons: hero.reasons,
+    url: primary.candidate.url,
+    score: primary.score,
+    reasons: primary.reasons,
     ...(secondary ? { secondaryUrl: secondary.candidate.url, secondaryScore: secondary.score } : {}),
   };
 }
@@ -264,7 +264,7 @@ export async function matchCatalogItems(
         // ignore malformed external image metadata
       }
       const uniqueImages = [...new Map(imageUrls.map((candidate) => [candidate.url, candidate])).values()];
-      const heroReferenceImage = chooseHeroReferenceImage(uniqueImages, r);
+      const primaryReferenceImage = choosePrimaryReferenceImage(uniqueImages, r);
       return {
         id: r.id,
         name: r.name,
@@ -280,7 +280,7 @@ export async function matchCatalogItems(
         styles: parseStringArray(r.styles),
         visualAttributes: parseProductVisualAttributes(r.visualAttributes),
         imageUrls: uniqueImages.map((candidate) => candidate.url),
-        heroReferenceImage,
+        primaryReferenceImage,
       };
     }),
   );

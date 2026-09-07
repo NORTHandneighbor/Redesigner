@@ -63,3 +63,31 @@ mtime_ms = 1788804895404
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/ee4d4650-4d63-41ff-8fa1-71c33668af93/99b8f9da-ad02-4dc8-914a-2014f1093e9c"
 storage_version_token = "1788804933273929"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "bAJ5gGkQSJmpmQDj0mDpQ"
+uri = "file://artifacts/api-server/reports/live-office-composition-validation.png"
+type = "image"
+title = "Validated Office Redesign"
+description = "The single accepted GPT Image result. Automated grade: 105/120, with 28/30 architecture and 18/20 catalog fidelity."
+logical_id = "c25c70ce-35e4-407d-ada4-16607a33186e"
+content_hash = "sha256:e7aca5e54e6ff2472f5bbe62fbd8d3357d89c762d3079d9fdd12d60b513a4751"
+size = 7206362
+mtime_ms = 1788813335735
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/c25c70ce-35e4-407d-ada4-16607a33186e/e43051d2-84de-4d2c-8580-db995459cc78"
+storage_version_token = "1788813508090501"
+content_type = "image/png"
+
+[[outputs]]
+id = "ihP_K3E2D-aB6ERRJQnMQ"
+uri = "file://artifacts/api-server/reports/live-office-composition-validation.json"
+type = "unspecified"
+title = "Office Acceptance Report"
+description = "Machine-readable raw Scout decisions, deterministic strategy resolutions, final RoomCompositionPlan, compiled GPT Image prompt, corrected product-reference manifest, and structural grade."
+logical_id = "170ff285-b1f1-4803-a59e-ac1ad4fdda2c"
+content_hash = "sha256:76291e114a447a89dbb32393f851a3eb423281d465fe1fbbdb7549939512a493"
+size = 22640
+mtime_ms = 1788813335737
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/170ff285-b1f1-4803-a59e-ac1ad4fdda2c/dfb798d3-4b0c-47d5-a86f-7a0a6d2b4a45"
+storage_version_token = "1788813508703114"
+content_type = "application/octet-stream"

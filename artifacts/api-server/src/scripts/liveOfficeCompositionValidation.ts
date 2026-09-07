@@ -29,10 +29,10 @@ const refreshedProducts = await Promise.all(sourceProducts.map(async (product) =
     ? {
         ...product,
         imageUrls: [primary],
-        heroReferenceImage: {
+        primaryReferenceImage: {
           url: primary,
-          score: product.heroReferenceImage?.score ?? 0,
-          reasons: product.heroReferenceImage?.reasons ?? ["Refreshed from stable catalog storage key"],
+          score: product.primaryReferenceImage?.score ?? 0,
+          reasons: product.primaryReferenceImage?.reasons ?? ["Refreshed from stable catalog storage key"],
         },
       }
     : product;
@@ -92,7 +92,8 @@ const report = {
     productId: entry.productId,
     productName: entry.productName,
     requiredRole: entry.requiredRole,
-    referenceKind: entry.referenceKind,
+    referencePurpose: entry.referencePurpose,
+    referenceAngle: entry.referenceAngle,
     catalogImageIndex: entry.catalogImageIndex,
   })),
   structuralGrade: completed.structuralGrade,

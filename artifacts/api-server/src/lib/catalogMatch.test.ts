@@ -26,7 +26,7 @@ vi.mock("drizzle-orm", () => ({ asc: vi.fn() }));
 import {
   matchCatalogItems,
   CatalogUnavailableError,
-  chooseHeroReferenceImage,
+  choosePrimaryReferenceImage,
   scoreCatalogImageReference,
 } from "./catalogMatch.js";
 
@@ -262,17 +262,17 @@ describe("matchCatalogItems", () => {
     ]));
   });
 
-  it("keeps one hero reference for ordinary furniture even when extra angles exist", () => {
-    const decision = chooseHeroReferenceImage([
-      { url: "hero", sourceHint: "chair_three-quarter_isolated_full-product_2000x1600.jpg", primary: true, sourceOrder: 0 },
+  it("keeps one primary reference for ordinary furniture even when extra angles exist", () => {
+    const decision = choosePrimaryReferenceImage([
+      { url: "primary", sourceHint: "chair_three-quarter_isolated_full-product_2000x1600.jpg", primary: true, sourceOrder: 0 },
       { url: "side", sourceHint: "chair_side_isolated_full-product_2000x1600.jpg", primary: false, sourceOrder: 1 },
     ], { category: "chair", name: "Oak Chair" });
-    expect(decision?.url).toBe("hero");
+    expect(decision?.url).toBe("primary");
     expect(decision?.secondaryUrl).toBeUndefined();
   });
 
-  it("honors an explicit reference-angle preference over automatic hero scoring", () => {
-    const decision = chooseHeroReferenceImage([
+  it("honors an explicit reference-angle preference over automatic primary-angle scoring", () => {
+    const decision = choosePrimaryReferenceImage([
       { url: "three-quarter", sourceHint: "chair_three-quarter_isolated_full-product_2400x1800.jpg", primary: true, sourceOrder: 0 },
       { url: "front", sourceHint: "chair_front_isolated_full-product_1600x1600.jpg", primary: false, sourceOrder: 1 },
     ], {
@@ -284,16 +284,16 @@ describe("matchCatalogItems", () => {
   });
 
   it("adds a distinct strong second angle only for unusually ambiguous furniture", () => {
-    const decision = chooseHeroReferenceImage([
-      { url: "hero", sourceHint: "sectional_three-quarter_isolated_full-product_2000x1600.jpg", primary: true, sourceOrder: 0 },
+    const decision = choosePrimaryReferenceImage([
+      { url: "primary", sourceHint: "sectional_three-quarter_isolated_full-product_2000x1600.jpg", primary: true, sourceOrder: 0 },
       { url: "side", sourceHint: "sectional_side_isolated_full-product_2000x1600.jpg", primary: false, sourceOrder: 1 },
       { url: "detail", sourceHint: "sectional_close-up_detail.jpg", primary: false, sourceOrder: 2 },
     ], { category: "sectional", name: "Modular Chaise Sectional" });
-    expect(decision?.url).toBe("hero");
+    expect(decision?.url).toBe("primary");
     expect(decision?.secondaryUrl).toBe("side");
   });
 
-  it("freezes the selected hero decision on the catalog candidate", async () => {
+  it("freezes the selected primary-angle decision on the catalog candidate", async () => {
     const row = makeRow({
       name: "Reference Sofa",
       category: "sofa",
@@ -305,7 +305,7 @@ describe("matchCatalogItems", () => {
     mockOrderBy.mockResolvedValue([row]);
 
     const [item] = await matchCatalogItems("living-room");
-    expect(item.heroReferenceImage?.url).toContain("three-quarter");
+    expect(item.primaryReferenceImage?.url).toContain("three-quarter");
     expect(item.imageUrls).toHaveLength(2);
   });
 });

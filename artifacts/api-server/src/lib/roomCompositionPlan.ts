@@ -201,6 +201,7 @@ export interface RoomCompositionPlannerResult {
   /** Small Scout-authored input retained for audit; the final plan is code assembled. */
   designDecisions?: CompositionDesignDecisions;
   rawDesignDecisions?: string;
+  strategyResolutions?: StrategyResolutionRecord[];
   plannerProvider: CompositionPlannerProvider;
   plannerFallbackUsed: boolean;
   repairUsed?: boolean;
@@ -209,6 +210,13 @@ export interface RoomCompositionPlannerResult {
   repairedPlanRaw?: string;
   deterministicNormalizations?: string[];
   repairStatus?: "not_needed" | "changed" | "unchanged_invalid_payload";
+}
+
+export interface StrategyResolutionRecord {
+  strategy: "foregroundStrategy" | "softnessStrategy" | "verticalBalanceStrategy" | "wallBalanceStrategy";
+  original: string;
+  resolved: string;
+  reason: string;
 }
 
 export interface RoomCompositionPlannerInput {
@@ -937,6 +945,18 @@ export function validateRoomCompositionPlan(
         validationErrors.push(
           `Code-owned wall filler "${objectId}" is not tied to the validated focal wall`,
         );
+      }
+      if (filler.category === "rug") {
+        const safeRegion = findSafeRugRegion(input);
+        if (
+          !safeRegion ||
+          !filler.placement.includes(safeRegion.id) ||
+          filler.placement !== safeRugPlacement(safeRegion)
+        ) {
+          validationErrors.push(
+            `Code-owned rug filler "${objectId}" is not tied to the validated rug-safe region`,
+          );
+        }
       }
     }
     if (filler.state === "discarded" && assigned) {
@@ -1949,7 +1969,133 @@ function addFiller(fillers: DesignerFiller[], id: string, category: DesignerFill
   if (!fillers.some((entry) => entry.id === id)) fillers.push({ id, category, purpose, placement, visualPriority: priority, shoppable: false, state: "assigned" });
 }
 
+interface SafeRugRegion {
+  id: "deterministic-rug-safe-region";
+  x: number;
+  y: number;
+  width: number;
+  depth: number;
+}
+
+function normalizedRectsOverlap(
+  left: { x: number; y: number; width: number; depth: number },
+  right: { x: number; y: number; width: number; depth: number },
+): boolean {
+  return left.x < right.x + right.width &&
+    left.x + left.width > right.x &&
+    left.y < right.y + right.depth &&
+    left.y + left.depth > right.y;
+}
+
+function findSafeRugRegion(input: RoomCompositionPlannerInput): SafeRugRegion | null {
+  const blocked = [
+    ...input.layoutPlan.roomSummary.circulationZones,
+    ...input.layoutPlan.roomSummary.noPlacementZones,
+    ...input.layoutPlan.roomSummary.doors,
+    ...input.layoutPlan.roomSummary.closetsBuiltIns,
+  ];
+  const safe = (candidate: SafeRugRegion) =>
+    candidate.x >= 0 &&
+    candidate.y >= 0 &&
+    candidate.x + candidate.width <= 1 &&
+    candidate.y + candidate.depth <= 1 &&
+    !blocked.some((region) => normalizedRectsOverlap(candidate, region));
+  for (const zone of input.layoutPlan.roomSummary.recommendedFurnitureZones) {
+    if (zone.width < 0.24 || zone.depth < 0.18) continue;
+    const candidate: SafeRugRegion = {
+      id: "deterministic-rug-safe-region",
+      x: zone.x,
+      y: zone.y,
+      width: Math.min(zone.width, 0.36),
+      depth: Math.min(zone.depth, 0.28),
+    };
+    if (safe(candidate)) return candidate;
+  }
+  for (let y = 0.05; y <= 0.7; y += 0.05) {
+    for (let x = 0.05; x <= 0.65; x += 0.05) {
+      const candidate: SafeRugRegion = {
+        id: "deterministic-rug-safe-region",
+        x: Number(x.toFixed(2)),
+        y: Number(y.toFixed(2)),
+        width: 0.3,
+        depth: 0.24,
+      };
+      if (safe(candidate)) return candidate;
+    }
+  }
+  return null;
+}
+
+function safeRugPlacement(region: SafeRugRegion): string {
+  return `within ${region.id} at normalized x=${region.x.toFixed(2)}, y=${region.y.toFixed(2)}, ` +
+    `width=${region.width.toFixed(2)}, depth=${region.depth.toFixed(2)}, contained clear of circulation, openings, and no-placement zones`;
+}
+
+export function resolveCompositionStrategies(
+  input: RoomCompositionPlannerInput,
+  choices: CompositionDesignDecisions,
+): { decisions: CompositionDesignDecisions; records: StrategyResolutionRecord[] } {
+  const decisions = structuredClone(choices);
+  const records: StrategyResolutionRecord[] = [];
+  const preserved = input.preservationRequirements.filter((entry) => entry.mode !== "optional");
+  const roomSupportsRug = /office|living|bedroom|dining|play/i
+    .test(`${input.roomType} ${input.roomAnalysis.observedRoomType}`);
+  const safeRugRegion = findSafeRugRegion(input);
+  const roomAllowsRug = roomSupportsRug && Boolean(safeRugRegion);
+  const layoutFocalWallId = input.layoutPlan.roomSummary.focalWall.wallId;
+  const hasValidatedFocalWall = Boolean(layoutFocalWallId) &&
+    input.roomAnalysis.focalWall.wallId === layoutFocalWallId;
+  const resolve = (strategy: StrategyResolutionRecord["strategy"], resolved: string, reason: string) => {
+    const original = decisions[strategy] as string;
+    if (original !== resolved) {
+      records.push({ strategy, original, resolved, reason });
+      (decisions as unknown as Record<string, unknown>)[strategy] = resolved;
+    }
+  };
+  const observedForegroundRug = input.roomAnalysis.existingFurnishings.some((item) =>
+    /\bforeground\b/i.test(item) && /\b(rug|runner|mat)\b/i.test(item));
+  const foregroundObject = observedForegroundRug
+    ? preserved.find((entry) => /\b(rug|runner|mat)\b/i.test(entry.item))
+    : undefined;
+  if (decisions.foregroundStrategy === "existing_foreground" && !foregroundObject) {
+    if (!roomAllowsRug) throw new Error("Strategy feasibility error: existing_foreground has no compatible existing foreground grounding evidence and no safe rug fallback");
+    resolve("foregroundStrategy", "rug_grounding", "no compatible existing foreground grounding evidence");
+  }
+  const softnessObject = preserved.find((entry) => /\b(rug|upholstered|cushioned|textile|sofa|bench|ottoman)\b/i.test(entry.item));
+  if (decisions.softnessStrategy === "existing_softness" && !softnessObject) {
+    if (!roomAllowsRug) throw new Error("Strategy feasibility error: existing_softness has no explicit softness evidence and no safe fallback");
+    resolve("softnessStrategy", "rug", "no explicit eligible existing softness evidence");
+  }
+  const focal = input.roomAnalysis.focalWall.rationale;
+  const verticalArchitecture = hasValidatedFocalWall &&
+    /\b(vertical|full[- ]height|tall|paneled|panelled|high ceiling)\b/i.test(focal);
+  const wallArchitecture = hasValidatedFocalWall &&
+    /\b(feature|architectural|paneled|panelled|molding|millwork|built[- ]in|fireplace|brick|stone|wood cap)\b/i
+      .test(focal);
+  if (decisions.verticalBalanceStrategy === "existing_architecture" && !verticalArchitecture) {
+    if (layoutFocalWallId) {
+      resolve("verticalBalanceStrategy", "art", "validated room lacks genuine existing vertical-balance evidence");
+    } else if (input.layoutPlan.roomSummary.recommendedFurnitureZones.length > 0) {
+      resolve("verticalBalanceStrategy", "plant", "validated room lacks genuine existing vertical-balance evidence");
+    } else {
+      throw new Error("Strategy feasibility error: existing_architecture has no genuine vertical evidence or safe deterministic fallback");
+    }
+  }
+  if (decisions.wallBalanceStrategy === "existing_architecture" && !wallArchitecture) {
+    const hasConsole = input.selectedProducts.some((product) => /\b(console|foyer)\b/i.test(`${product.name} ${product.category}`));
+    if (layoutFocalWallId) {
+      resolve("wallBalanceStrategy", "art", "no compatible existing wall/background evidence");
+    } else if (hasConsole) {
+      resolve("wallBalanceStrategy", "console_styling", "no compatible existing wall/background evidence");
+    } else {
+      throw new Error("Strategy feasibility error: existing_architecture has no compatible wall evidence or safe deterministic fallback");
+    }
+  }
+  return { decisions, records };
+}
+
 export function assembleRoomCompositionPlan(input: RoomCompositionPlannerInput, choices: CompositionDesignDecisions): RoomCompositionPlan {
+  choices = resolveCompositionStrategies(input, choices).decisions;
   const preserved = input.preservationRequirements.filter((entry) => entry.mode !== "optional");
   const office = /home[\s-]*office|office/i.test(`${input.roomType} ${input.roomAnalysis.observedRoomType}`);
   const desk = preserved.find((entry) => /\b(desk|workstation)\b/i.test(entry.item));
@@ -1977,9 +2123,14 @@ export function assembleRoomCompositionPlan(input: RoomCompositionPlannerInput, 
   };
   const focalWallId = input.layoutPlan.roomSummary.focalWall.wallId;
   const taskChair = preserved.find((entry) => /\b(task )?chair\b/i.test(entry.item));
-  const noPlacementSummary = input.layoutPlan.roomSummary.noPlacementZones
-    .map((zone) => zone.label).join(", ");
-  const rugPlacement = `under the workstation, contained clear of ${noPlacementSummary || "all circulation paths"}`;
+  const rugRegion = findSafeRugRegion(input);
+  const requiresRug = choices.foregroundStrategy === "rug_grounding" ||
+    choices.foregroundStrategy === "rug_and_soft_seating" ||
+    choices.softnessStrategy === "rug";
+  if (requiresRug && !rugRegion) {
+    throw new Error("Strategy feasibility error: selected rug strategy has no validated region clear of circulation, openings, and no-placement zones");
+  }
+  const rugPlacement = rugRegion ? safeRugPlacement(rugRegion) : "";
   if (choices.foregroundStrategy === "rug_grounding" ||
     choices.foregroundStrategy === "rug_and_soft_seating") {
     createFiller("rug-1", "rug", "ground the foreground", rugPlacement, "medium",
@@ -2123,17 +2274,19 @@ export function assembleRoomCompositionPlan(input: RoomCompositionPlannerInput, 
       );
     }
   }
-  if (choices.foregroundStrategy === "existing_foreground" && taskChair) {
-    assign(`preserved:${normalized(taskChair.item)}`, "foreground", ["grounding"],
-      "The existing foreground seating grounds the camera-side composition.");
+  const existingForeground = input.roomAnalysis.existingFurnishings.some((item) =>
+    /\bforeground\b/i.test(item) && /\b(rug|runner|mat)\b/i.test(item))
+    ? preserved.find((entry) => /\b(rug|runner|mat)\b/i.test(entry.item))
+    : undefined;
+  if (choices.foregroundStrategy === "existing_foreground" && existingForeground) {
+    assign(`preserved:${normalized(existingForeground.item)}`, "foreground", ["grounding"],
+      "The preserved foreground rug grounds the camera-side composition.");
   }
-  if (
-    (choices.softnessStrategy === "upholstered_seating" ||
-      choices.softnessStrategy === "existing_softness") &&
-    taskChair
-  ) {
-    assign(`preserved:${normalized(taskChair.item)}`, "midground", ["softness"],
-      "The existing upholstered task chair supplies restrained softness.");
+  const existingSoftness = preserved.find((entry) =>
+    /\b(rug|upholstered|cushioned|textile|sofa|bench|ottoman)\b/i.test(entry.item));
+  if (choices.softnessStrategy === "existing_softness" && existingSoftness) {
+    assign(`preserved:${normalized(existingSoftness.item)}`, "midground", ["softness"],
+      "The preserved upholstered or textile furnishing supplies restrained softness.");
   }
   for (const filler of fillers) {
     const policy = fillerPolicies.get(filler.id!);
@@ -2233,12 +2386,10 @@ export function assembleRoomCompositionPlan(input: RoomCompositionPlannerInput, 
     version: 1, heroObjectId, heroElement: assignments.find((a) => a.objectId === heroObjectId) ? (preserved.find((p) => `preserved:${normalized(p.item)}` === heroObjectId)?.item ?? input.selectedProducts.find((p) => `catalog:${p.id}` === heroObjectId)?.name ?? heroObjectId) : heroObjectId,
     visualAssignments: assignments, objectDispositions: [], compositionRoles: [], compositionNeeds: {
       foregroundGrounding: noNeed(
-        choices.foregroundStrategy === "none_needed" ||
-        (choices.foregroundStrategy === "existing_foreground" && !taskChair),
+        choices.foregroundStrategy === "none_needed",
       ),
       softness: noNeed(
-        choices.softnessStrategy === "none_needed" ||
-        (choices.softnessStrategy === "existing_softness" && !taskChair),
+        choices.softnessStrategy === "none_needed",
       ),
       verticalBalance: noNeed(choices.verticalBalanceStrategy === "none_needed"),
       wallBalance: noNeed(choices.wallBalanceStrategy === "none_needed"),
@@ -2335,11 +2486,13 @@ export async function planRoomComposition(input: RoomCompositionPlannerInput, lo
     }
   }
   if (!acceptedDecisions || !acceptedRaw) throw lastError;
-  const plan = assembleRoomCompositionPlan(input, acceptedDecisions);
+  const strategyResolution = resolveCompositionStrategies(input, acceptedDecisions);
+  const plan = assembleRoomCompositionPlan(input, strategyResolution.decisions);
   return {
     plan,
     designDecisions: acceptedDecisions,
     rawDesignDecisions: acceptedRaw,
+    strategyResolutions: strategyResolution.records,
     plannerProvider: "scout",
     plannerFallbackUsed: false,
     repairUsed: acceptedAttempt === 2,
@@ -2358,6 +2511,7 @@ export function compositionLogSummary(
   return {
     plannerProvider: result.plannerProvider,
     plannerFallbackUsed: result.plannerFallbackUsed,
+    strategyResolutions: result.strategyResolutions ?? [],
     heroElement: plan.heroElement,
     compositionRoles: plan.compositionRoles,
     compositionNeeds: plan.compositionNeeds,

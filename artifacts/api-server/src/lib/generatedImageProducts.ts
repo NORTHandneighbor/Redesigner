@@ -3,6 +3,7 @@ import { eq, inArray } from "drizzle-orm";
 import {
   selectProductReferenceImages,
   selectShoppableCatalogItems,
+  normalizedCatalogRequiredRole,
   type CatalogPromptItem,
   type ImageRoleManifestEntry,
 } from "./interiorRestyle.js";
@@ -15,7 +16,7 @@ export interface GeneratedImageRenderProductMetadata {
   productId: string;
   requiredFurnishingRole: string;
   referenceImageUsed: null | {
-    hero: { catalogImageIndex: number | null; finalImageNumber: number };
+    primary: { catalogImageIndex: number | null; finalImageNumber: number };
     secondary?: { catalogImageIndex: number | null; finalImageNumber: number };
   };
   includedInFinalImageReferenceSet: boolean;
@@ -32,14 +33,14 @@ export function buildGeneratedImageRenderMetadata(
   const catalogItems = selectShoppableCatalogItems(renderedItems)
     .filter((item): item is CatalogPromptItem & { id: string } => typeof item.id === "string");
   const referencesById = new Map<string, {
-    hero?: { catalogImageIndex: number | null; finalImageNumber: number };
+    primary?: { catalogImageIndex: number | null; finalImageNumber: number };
     secondary?: { catalogImageIndex: number | null; finalImageNumber: number };
   }>();
   const selected = imageRoleManifest ?? selectProductReferenceImages(catalogItems).flatMap((reference, index) =>
     reference.item.id
       ? [{
           productId: reference.item.id,
-          referenceKind: reference.kind,
+          referenceAngle: reference.angle,
           catalogImageIndex: reference.item.imageUrls?.indexOf(reference.url) ?? null,
           imageNumber: index + 2,
         }]
@@ -51,7 +52,7 @@ export function buildGeneratedImageRenderMetadata(
       finalImageNumber: reference.imageNumber,
     };
     if (detail.catalogImageIndex === -1) detail.catalogImageIndex = null;
-    existing[reference.referenceKind] = detail;
+    existing[reference.referenceAngle] = detail;
     referencesById.set(reference.productId, existing);
   });
 
@@ -59,14 +60,14 @@ export function buildGeneratedImageRenderMetadata(
     const references = referencesById.get(item.id);
     return {
       productId: item.id,
-      requiredFurnishingRole: item.requiredCategory ?? item.category,
-      referenceImageUsed: references?.hero
+      requiredFurnishingRole: normalizedCatalogRequiredRole(item),
+      referenceImageUsed: references?.primary
         ? {
-            hero: references.hero,
+            primary: references.primary,
             ...(references.secondary ? { secondary: references.secondary } : {}),
           }
         : null,
-      includedInFinalImageReferenceSet: Boolean(references?.hero),
+      includedInFinalImageReferenceSet: Boolean(references?.primary),
       productFidelityScore: Number.isFinite(productFidelityFindings[item.id]?.score)
         ? productFidelityFindings[item.id].score
         : null,

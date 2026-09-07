@@ -203,11 +203,9 @@ export function selectInsertionProducts(items: CatalogPromptItem[], cap = 10): C
 }
 
 /**
- * Select hero products for a cohesive room render. Distinct furnishing roles
- * are represented before duplicate-role products, while preserving the
- * accepted plan/catalog order within both passes. Only shoppable products with
- * a usable primary image are eligible; secondary angles are deliberately not
- * used as hero references.
+ * Select catalog products with a usable primary product-fidelity image.
+ * Preserve accepted plan/catalog order: reference order must never assign
+ * visual-composition importance to a product.
  */
 export function selectPrimaryReferenceProducts(
   items: CatalogPromptItem[],
@@ -218,31 +216,16 @@ export function selectPrimaryReferenceProducts(
   const eligible = items.filter((item) =>
     !item.isPlaceholder &&
     item.shoppable !== false &&
-    (typeof item.heroReferenceImage?.url === "string" ||
+    (typeof item.primaryReferenceImage?.url === "string" ||
       (typeof item.imageUrls?.[0] === "string" && item.imageUrls[0].trim().length > 0))
   );
-  const selected: CatalogPromptItem[] = [];
-  const deferred: CatalogPromptItem[] = [];
-  const representedRoles = new Set<string>();
-
-  for (const item of eligible) {
-    const role = (item.requiredCategory ?? item.category).trim().toLowerCase();
-    if (representedRoles.has(role)) {
-      deferred.push(item);
-      continue;
-    }
-    representedRoles.add(role);
-    selected.push(item);
-    if (selected.length === cap) return selected;
-  }
-
-  return selected.concat(deferred.slice(0, cap - selected.length));
+  return eligible.slice(0, cap);
 }
 
 export interface SelectedProductReference {
   item: CatalogPromptItem;
   url: string;
-  kind: "hero" | "secondary";
+  angle: "primary" | "secondary";
 }
 
 export interface ImageRoleManifestEntry {
@@ -251,27 +234,39 @@ export interface ImageRoleManifestEntry {
   productName: string;
   requiredRole: string;
   referenceUrl: string;
-  referenceKind: "hero" | "secondary";
+  /** Catalog images are supplied only to preserve this product's identity. */
+  referencePurpose: "product_fidelity";
+  /** Primary or secondary catalog camera angle; not visual hierarchy. */
+  referenceAngle: "primary" | "secondary";
   catalogImageIndex: number | null;
 }
 
-/** Spend reference budget on one hero per product first; rare second angles use only spare slots. */
+/** Spend reference budget on one primary angle per product first; rare second angles use only spare slots. */
 export function selectProductReferenceImages(
   items: CatalogPromptItem[],
   cap = MAX_PRODUCT_REFERENCES,
 ): SelectedProductReference[] {
-  const heroes = selectPrimaryReferenceProducts(items, cap).map((item): SelectedProductReference => ({
+  const primaries = selectPrimaryReferenceProducts(items, cap).map((item): SelectedProductReference => ({
     item,
-    url: item.heroReferenceImage?.url ?? item.imageUrls![0],
-    kind: "hero",
+    url: item.primaryReferenceImage?.url ?? item.imageUrls![0],
+    angle: "primary",
   }));
-  if (heroes.length >= cap) return heroes;
-  const secondaries = heroes.flatMap(({ item }) =>
-    item.heroReferenceImage?.secondaryUrl
-      ? [{ item, url: item.heroReferenceImage.secondaryUrl, kind: "secondary" as const }]
+  if (primaries.length >= cap) return primaries;
+  const secondaries = primaries.flatMap(({ item }) =>
+    item.primaryReferenceImage?.secondaryUrl
+      ? [{ item, url: item.primaryReferenceImage.secondaryUrl, angle: "secondary" as const }]
       : []
   );
-  return heroes.concat(secondaries.slice(0, cap - heroes.length));
+  return primaries.concat(secondaries.slice(0, cap - primaries.length));
+}
+
+/** Remove obsolete catalog-direction roles from renderer-facing role text. */
+export function normalizedCatalogRequiredRole(item: CatalogPromptItem): string {
+  const rawRole = item.requiredCategory ?? item.category;
+  const productText = `${item.category} ${item.productSubcategory ?? ""} ${item.name}`;
+  return rawRole.trim().toLowerCase() === "workstation-anchor" && /\b(console|foyer)\b/i.test(productText)
+    ? "background-support"
+    : rawRole;
 }
 
 export function buildImageRoleManifest(
@@ -286,9 +281,10 @@ export function buildImageRoleManifest(
       imageNumber: index + 2,
       productId: reference.item.id,
       productName: reference.item.name,
-      requiredRole: reference.item.requiredCategory ?? reference.item.category,
+      requiredRole: normalizedCatalogRequiredRole(reference.item),
       referenceUrl: reference.url,
-      referenceKind: reference.kind,
+      referencePurpose: "product_fidelity",
+      referenceAngle: reference.angle,
       catalogImageIndex: reference.item.imageUrls?.indexOf(reference.url) ?? null,
     }));
 }
@@ -304,7 +300,7 @@ function resolveImageRoleManifest(
         `Image-role manifest references unavailable product ${entry.productId}`,
       );
     }
-    return { item, url: entry.referenceUrl, kind: entry.referenceKind };
+    return { item, url: entry.referenceUrl, angle: entry.referenceAngle };
   });
 }
 
@@ -955,8 +951,8 @@ export interface CatalogPromptItem {
   notes?: string | null;
   /** Signed URLs of product photos (primary + extra angles) fed to the model as visual reference. */
   imageUrls?: string[];
-  /** Frozen catalog-time decision about the strongest render reference and rare ambiguity angle. */
-  heroReferenceImage?: {
+  /** Frozen catalog-time decision about the strongest product-fidelity angle and rare ambiguity angle. */
+  primaryReferenceImage?: {
     url: string;
     score: number;
     reasons: string[];
@@ -1392,7 +1388,9 @@ export function describeCatalogItems(items: CatalogPromptItem[]): string {
   const placeholders = selectPlaceholderItems(items);
   const lines = catalogItems
     .slice(0, 10)
-    .map((i) => `${clip(i.name, 60)}${describeItemSize(i)}${i.notes ? ` — ${clip(i.notes, 80)}` : ""}`)
+    .map((i) =>
+      `${clip(i.name, 60)}${describeItemSize(i)} for furnishing role "${normalizedCatalogRequiredRole(i)}"` +
+      `${i.notes ? ` — ${clip(i.notes, 80)}` : ""}`)
     .join("; ");
   const catalogText = lines
     ? `Use these specific real catalog products first, each at true scale: ${lines}. ` +
@@ -1633,13 +1631,10 @@ export function buildRestylePrompt(
   const selectedReferences = imageRoleManifest
     ? resolveImageRoleManifest(renderableCatalogItems, imageRoleManifest)
     : selectProductReferenceImages(renderableCatalogItems);
-  const referenceProducts = selectedReferences
-    .filter((reference) => reference.kind === "hero")
-    .map((reference) => reference.item);
   const referenceNumberByItem = new Map(
     selectedReferences
       .map((reference, index) => ({ reference, imageNumber: index + 2 }))
-      .filter(({ reference }) => reference.kind === "hero")
+      .filter(({ reference }) => reference.angle === "primary")
       .map(({ reference, imageNumber }) => [reference.item, imageNumber]),
   );
   const clip = (value: string, max: number) =>
@@ -1652,14 +1647,14 @@ export function buildRestylePrompt(
     ? selectedReferences.map((reference, index) => {
         const item = reference.item;
         const imageNumber = index + 2;
-        if (reference.kind === "secondary") {
+        if (reference.angle === "secondary") {
           return (
             `IMAGE ${imageNumber} — additional angle of ${clip(item.name, 60)}. ` +
             "Use only to resolve this same product's three-dimensional geometry and visible construction; it is not a separate product."
           );
         }
         return (
-          `IMAGE ${imageNumber} — ${clip(item.name, 60)}${describeItemSize(item)}. ` +
+          `IMAGE ${imageNumber} — primary product-fidelity reference for ${clip(item.name, 60)}${describeItemSize(item)}. ` +
            "Reproduce its recognizable silhouette, proportions, material, finish, legs/base, upholstery, and visible " +
            "construction. Do not substitute another design."
         );
@@ -1713,7 +1708,7 @@ export function buildRestylePrompt(
     `IMAGE 1 / ORIGINAL-ROOM AUTHORITY — Preserve Image 1's exact camera, perspective, crop, room proportions, walls, windows, doors, ceiling, flooring, permanent built-ins, and fixed architectural features. ${rendererOpeningInventory(roomAnalysis)} HARD FAIL: inventing, removing, moving, or resizing architecture or openings. ${dimensionCaution}`,
     `FINISHED-ROOM DESIGN INTENT — ${finishedIntent}`,
     `PRESERVED EXISTING OBJECTS — ${preservationInstructions(compositionPlan ?? undefined, roomAnalysis)}`,
-    `CATALOG PRODUCT REFERENCES — ${catalogReferences}${descriptionLedText} ${placementText}`,
+    `CATALOG PRODUCT REFERENCES — Product-fidelity references identify exact purchasable products only; they do not determine focal point, prominence, spatial layer, or composition hierarchy. ${catalogReferences}${descriptionLedText} ${placementText}`,
     `VISUAL COMPOSITION — ${compositionInstructions(compositionPlan ?? undefined)}`,
     `APPROVED DESIGNER FILLERS — ${fillers}`,
     `MATERIAL APPLICATIONS — ${materialApplicationInstructions(compositionPlan ?? undefined)}`,
@@ -1728,7 +1723,7 @@ export function buildRestylePrompt(
  * Run the restyle pipeline.
  *
  * With catalog products, one GPT Image 2 request receives the original room
- * first, followed by a bounded set of hero-product references. The prompt maps
+ * first, followed by a bounded set of product-fidelity references. The prompt maps
  * every reference to its exact catalog identity and validated placement while
  * keeping the original room authoritative.
  *
@@ -2119,11 +2114,11 @@ export async function callInteriorDesign(
         options.imageRoleManifest
           ? resolveImageRoleManifest(plannedItems, options.imageRoleManifest)
           : selectProductReferenceImages(plannedItems)
-      ).map(({ item, url: photo, kind }) => ({ item, photo, kind }));
+       ).map(({ item, url: photo, angle }) => ({ item, photo, angle }));
       const referenceNumberByItem = new Map(
         selectedReferences
           .map((reference, index) => ({ reference, imageNumber: index + 2 }))
-          .filter(({ reference }) => reference.kind === "hero")
+           .filter(({ reference }) => reference.angle === "primary")
           .map(({ reference, imageNumber }) => [reference.item, imageNumber]),
       );
       const productInstructions = plannedItems.map((item) => {
@@ -2185,13 +2180,13 @@ export async function callInteriorDesign(
          candidateImages.push(await runMultiReferenceRender(initialDesignBrief));
        }
        const productGradeReferences = selectedReferences
-         .filter(({ kind }) => kind === "hero")
+         .filter(({ angle }) => angle === "primary")
          .map(({ item, photo }) => ({
            productId: item.id!,
            productName: item.name,
-           requiredRole: item.requiredCategory ?? item.category,
+           requiredRole: normalizedCatalogRequiredRole(item),
            url: photo,
-           prominent: isProminentFurnishingRole(item.requiredCategory ?? item.category),
+           prominent: isProminentFurnishingRole(normalizedCatalogRequiredRole(item)),
          }))
          .filter((reference) => Boolean(reference.productId));
        const candidateGrades: Array<StructuralGradeResult | null> = [];

@@ -71,7 +71,8 @@ describe("image-role manifest", () => {
         productName: "Oak Chair",
         requiredRole: "seating",
         referenceUrl: "https://example.com/chair.jpg",
-        referenceKind: "hero",
+        referencePurpose: "product_fidelity",
+        referenceAngle: "primary",
         catalogImageIndex: 0,
       },
       {
@@ -80,10 +81,36 @@ describe("image-role manifest", () => {
         productName: "Oak Table",
         requiredRole: "surface",
         referenceUrl: "https://example.com/table.jpg",
-        referenceKind: "hero",
+        referencePurpose: "product_fidelity",
+        referenceAngle: "primary",
         catalogImageIndex: 0,
       },
     ]);
+  });
+
+  it("treats a sole Everett foyer console as product fidelity background support, never a workstation hero", () => {
+    const everett: CatalogPromptItem = {
+      id: "everett-console",
+      name: "Everett Long Wood Foyer Table",
+      category: "console",
+      requiredCategory: "workstation-anchor",
+      shoppable: true,
+      imageUrls: ["https://example.com/everett.jpg"],
+    };
+    const manifest = buildImageRoleManifest([everett]);
+    expect(manifest).toEqual([expect.objectContaining({
+      imageNumber: 2,
+      productId: "everett-console",
+      requiredRole: "background-support",
+      referencePurpose: "product_fidelity",
+      referenceAngle: "primary",
+    })]);
+
+    const prompt = buildRestylePrompt(undefined, "home-office", undefined, [everett], undefined,
+      undefined, undefined, undefined, manifest);
+    expect(prompt).toContain("IMAGE 1 / ORIGINAL-ROOM AUTHORITY");
+    expect(prompt).toContain("primary product-fidelity reference for Everett Long Wood Foyer Table");
+    expect(prompt).not.toMatch(/workstation-anchor|\bhero\b/i);
   });
 });
 import type { RoomAnalysis } from "./roomAnalysis.js";
@@ -300,7 +327,7 @@ function makeStage4Context(): { analysis: RoomAnalysis; program: RoomProgram } {
 }
 
 describe("selectPrimaryReferenceProducts", () => {
-  it("covers distinct furnishing roles before filling duplicate-role slots", () => {
+  it("preserves catalog order when selecting primary product-fidelity references", () => {
     const products: CatalogPromptItem[] = [
       { ...makeCatalogItem("Sofa One"), requiredCategory: "seating", imageUrls: ["sofa-1.jpg"] },
       { ...makeCatalogItem("Sofa Two"), requiredCategory: "seating", imageUrls: ["sofa-2.jpg"] },
@@ -310,14 +337,14 @@ describe("selectPrimaryReferenceProducts", () => {
 
     expect(selectPrimaryReferenceProducts(products, 3).map((item) => item.name)).toEqual([
       "Sofa One",
+      "Sofa Two",
       "Coffee Table",
-      "Floor Lamp",
     ]);
     expect(selectPrimaryReferenceProducts(products, 4).map((item) => item.name)).toEqual([
       "Sofa One",
+      "Sofa Two",
       "Coffee Table",
       "Floor Lamp",
-      "Sofa Two",
     ]);
   });
 
@@ -342,22 +369,22 @@ describe("selectPrimaryReferenceProducts", () => {
     expect(selectPrimaryReferenceProducts(products)).toHaveLength(7);
   });
 
-  it("uses frozen hero decisions instead of blindly taking the first catalog angle", () => {
+  it("uses the frozen primary-angle decision instead of blindly taking the first catalog angle", () => {
     const product: CatalogPromptItem = {
       ...makeCatalogItem("Hero Chair"),
       imageUrls: ["lifestyle.jpg", "strong-hero.jpg"],
-      heroReferenceImage: { url: "strong-hero.jpg", score: 90, reasons: ["three-quarter view"] },
+      primaryReferenceImage: { url: "strong-hero.jpg", score: 90, reasons: ["three-quarter view"] },
     };
     expect(selectProductReferenceImages([product])).toEqual([
-      { item: product, url: "strong-hero.jpg", kind: "hero" },
+      { item: product, url: "strong-hero.jpg", angle: "primary" },
     ]);
   });
 
-  it("spends spare reference budget on an approved second angle only after all heroes", () => {
+  it("spends spare reference budget on an approved second angle only after all primary angles", () => {
     const sectional: CatalogPromptItem = {
       ...makeCatalogItem("Modular Sectional"),
       requiredCategory: "seating",
-      heroReferenceImage: {
+      primaryReferenceImage: {
         url: "sectional-hero.jpg",
         score: 90,
         reasons: ["three-quarter view"],
@@ -369,7 +396,7 @@ describe("selectPrimaryReferenceProducts", () => {
       ...makeCatalogItem("Coffee Table"),
       category: "table",
       requiredCategory: "coffee-table",
-      heroReferenceImage: { url: "table-hero.jpg", score: 80, reasons: ["isolated product photography"] },
+      primaryReferenceImage: { url: "table-hero.jpg", score: 80, reasons: ["isolated product photography"] },
     };
     expect(selectProductReferenceImages([sectional, table], 3).map((reference) => reference.url)).toEqual([
       "sectional-hero.jpg",
@@ -392,6 +419,16 @@ describe("describeCatalogItems", () => {
     const text = describeCatalogItems([makeCatalogItem("The Grand Sofa")]);
     expect(text).toContain("The Grand Sofa");
     expect(text).toContain('80"W');
+  });
+
+  it("normalizes stale console workstation roles in catalog-facing description text", () => {
+    const text = describeCatalogItems([{
+      ...makeCatalogItem("Everett Long Wood Foyer Table"),
+      category: "console",
+      requiredCategory: "workstation-anchor",
+    }]);
+    expect(text).toContain('furnishing role "background-support"');
+    expect(text).not.toContain("workstation-anchor");
   });
 
   it("caps at 10 items regardless of input length", () => {
@@ -569,7 +606,9 @@ describe("buildRestylePrompt — catalog items present", () => {
   it("prompt prioritizes listed catalog products", () => {
     const prompt = buildRestylePrompt("warm-minimal", "living-room", undefined, items);
     expect(prompt).toContain("CATALOG PRODUCT REFERENCES —");
-    expect(prompt).toMatch(/IMAGE 2 — Lumbar Armchair/i);
+    expect(prompt).toMatch(
+      /IMAGE 2 — primary product-fidelity reference for Lumbar Armchair/i,
+    );
   });
 
   it("prompt references the actual catalog item names", () => {
@@ -670,7 +709,9 @@ describe("buildRestylePrompt — catalog items present", () => {
     for (let index = 1; index < headings.length; index++) {
       expect(prompt.indexOf(headings[index - 1])).toBeLessThan(prompt.indexOf(headings[index]));
     }
-    expect(prompt).toContain("IMAGE 2 — Oak Lounge Chair");
+    expect(prompt).toContain(
+      "IMAGE 2 — primary product-fidelity reference for Oak Lounge Chair",
+    );
     expect(prompt).not.toContain("chair-123");
     expect(prompt).toContain("recognizable silhouette, proportions, material, finish, legs/base, upholstery");
     expect(prompt).toContain("Do not substitute another design");

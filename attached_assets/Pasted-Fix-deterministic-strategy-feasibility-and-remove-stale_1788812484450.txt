@@ -1,0 +1,106 @@
+Fix deterministic strategy feasibility and remove stale catalog hero/workstation semantics
+The constrained Scout decision architecture is now working. Do not redesign it and do not modify the Scout decision schema.
+The latest acceptance run failed because deterministic assembly treated existing_foreground as valid even though no eligible object occupied the foreground layer. There is also stale catalog metadata marking the Everett console as workstation-anchor / hero.
+Fix these two deterministic issues only, then run one acceptance test.
+1. Validate strategy feasibility before final assembly
+A strategy such as:
+foregroundStrategy = existing_foreground
+is only feasible if an eligible existing object already has a validated foreground placement capable of satisfying grounding.
+Do not add grounding to a midground object merely because Scout selected existing_foreground.
+Specifically:
+existing_foreground
+requires:
+eligible existing object
++ foreground layer
++ semantically compatible grounding role
+The task chair in this acceptance case is midground, so it cannot satisfy existing_foreground.
+2. Resolve infeasible strategies deterministically where the remedy is obvious
+If Scout selects existing_foreground but no compatible foreground object exists, do not fail the entire composition immediately.
+Use the safest deterministic fallback:
+existing_foreground
+    ↓ infeasible
+rug_grounding
+when:
+a rug is appropriate for the room type,
+a rug placement is physically feasible,
+it does not violate circulation/openings,
+and foreground grounding is actually needed.
+Then create:
+designer-filler:rug-1
+layer: foreground
+compositionRoles: [grounding]
+Preserve the original Scout decision in debug output and record:
+strategyResolution:
+existing_foreground -> rug_grounding
+reason:
+no compatible existing foreground grounding evidence
+This is deterministic feasibility resolution, not an LLM retry.
+3. Apply the same principle to all existing_* strategies
+existing_softness must have actual eligible softness evidence.
+existing_architecture for vertical balance must have architecture that genuinely supplies vertical visual balance.
+existing_architecture for wall balance must have appropriate wall/background evidence.
+Do not assign semantic roles to arbitrary existing objects merely to make the selected strategy validate.
+If an existing_* strategy is infeasible, resolve to the safest compatible explicit strategy when deterministic policy can do so.
+If no safe deterministic resolution exists, fail assembly with a clear feasibility error.
+4. Do not change validated spatial layers to satisfy composition needs
+Composition roles must follow physical placement.
+Never change:
+midground -> foreground
+simply to satisfy foregroundGrounding.
+Layout/spatial truth remains authoritative.
+5. Fix stale Everett semantics
+The current product-reference manifest incorrectly contains:
+Everett Long Wood Foyer Table
+requiredRole: "workstation-anchor"
+referenceKind: "hero"
+Trace where those values are coming from.
+They must not be inherited from an obsolete catalog/design-direction role system.
+For this office:
+preserved:desk
+= hero / workstation
+
+Everett Long Wood Foyer Table
+= secondary/background support
+The Everett product reference must still be supplied to GPT Image for product fidelity, but supplying a reference image must not imply that the product is the visual hero.
+Separate:
+referencePurpose: "product_fidelity"
+from:
+compositionRole
+Do not use referenceKind: "hero" merely because a catalog image is being supplied.
+Remove or migrate stale workstation-anchor semantics wherever they can influence:
+product-reference manifest
+prompt compiler
+reference ordering
+catalog product description
+composition
+renderer instructions
+6. Reference ordering
+Maintain:
+input_images[0] = original room
+as the authoritative room/architecture reference.
+Catalog images after it are product-fidelity references only.
+Everett being input_images[1] must not make Everett the hero.
+7. Add tests
+Add focused tests for:
+existing_foreground + only midground chair → resolves to rug when feasible
+existing_foreground + valid foreground existing object → no filler created
+composition role cannot override spatial layer
+infeasible existing_softness
+infeasible existing_architecture
+catalog reference does not imply hero
+Everett console never becomes workstation-anchor merely because it is the sole catalog product
+desk remains home-office hero
+product-fidelity reference still enters renderer manifest
+8. Run one acceptance test
+Report:
+raw Scout decisions
+strategy feasibility results
+any deterministic strategy resolutions
+fillers created
+final visual assignments
+derived composition needs
+final validated RoomCompositionPlan
+corrected product-reference manifest
+final compiled GPT Image prompt
+If validation passes, generate exactly one image and stop.
+Do not make unrelated architecture changes.

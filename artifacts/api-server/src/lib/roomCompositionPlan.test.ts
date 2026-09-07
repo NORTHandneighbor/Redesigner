@@ -6,6 +6,7 @@ import {
   assembleRoomCompositionPlan,
   compositionPlanRequirements,
   planRoomComposition,
+  resolveCompositionStrategies,
   selectShoppableRequirements,
   validateRoomCompositionPlan,
   type RoomCompositionPlan,
@@ -899,7 +900,7 @@ describe("RoomCompositionPlan", () => {
       foregroundStrategy: "none_needed",
       verticalBalanceStrategy: "existing_architecture",
       wallBalanceStrategy: "existing_architecture",
-      softnessStrategy: "existing_softness",
+      softnessStrategy: "none_needed",
       lightingIntent: {
         useExistingDeskLamp: false,
         addSmallLighting: false,
@@ -913,10 +914,7 @@ describe("RoomCompositionPlan", () => {
     expect(plan.stylingStrategy.designerFillers).toEqual([]);
     expect(plan.compositionNeeds.foregroundGrounding.status).toBe("not_needed");
     expect(plan.compositionNeeds.practicalLighting.status).toBe("not_needed");
-    expect(plan.compositionNeeds.softness).toMatchObject({
-      status: "resolved",
-      evidenceObjectIds: ["preserved:task chair"],
-    });
+    expect(plan.compositionNeeds.softness.status).toBe("not_needed");
     expect(plan.compositionNeeds.verticalBalance.status).toBe("resolved");
   });
 
@@ -999,13 +997,121 @@ describe("RoomCompositionPlan", () => {
 
     const plan = assembleRoomCompositionPlan(plannerInput, infeasible);
 
-    expect(plan.compositionNeeds.foregroundGrounding.status).toBe("not_needed");
-    expect(plan.compositionNeeds.softness.status).toBe("not_needed");
+    expect(plan.compositionNeeds.foregroundGrounding.status).toBe("resolved");
+    expect(plan.compositionNeeds.softness.status).toBe("resolved");
     expect(plan.compositionNeeds.wallBalance.status).toBe("resolved");
     expect(plan.visualAssignments).toContainEqual(expect.objectContaining({
       objectId: "architecture:paneled feature wall",
       layer: "background",
       compositionRoles: expect.arrayContaining(["background_anchor"]),
     }));
+  });
+
+  it("resolves a midground task chair to a safe foreground rug without changing the chair layer", () => {
+    const selected = {
+      ...decisions(),
+      foregroundStrategy: "existing_foreground" as const,
+      softnessStrategy: "existing_softness" as const,
+    };
+
+    const resolution = resolveCompositionStrategies(input(), selected);
+    const plan = assembleRoomCompositionPlan(input(), selected);
+
+    expect(resolution.records).toEqual(expect.arrayContaining([
+      {
+        strategy: "foregroundStrategy",
+        original: "existing_foreground",
+        resolved: "rug_grounding",
+        reason: "no compatible existing foreground grounding evidence",
+      },
+      {
+        strategy: "softnessStrategy",
+        original: "existing_softness",
+        resolved: "rug",
+        reason: "no explicit eligible existing softness evidence",
+      },
+    ]));
+    expect(plan.stylingStrategy.designerFillers).toContainEqual(
+      expect.objectContaining({ id: "rug-1", category: "rug" }),
+    );
+    expect(plan.visualAssignments).toContainEqual(expect.objectContaining({
+      objectId: "designer-filler:rug-1",
+      layer: "foreground",
+      compositionRoles: expect.arrayContaining(["grounding", "softness"]),
+    }));
+    expect(plan.visualAssignments).toContainEqual(expect.objectContaining({
+      objectId: "preserved:task chair",
+      layer: "midground",
+      compositionRoles: ["support"],
+    }));
+  });
+
+  it("uses a genuinely existing foreground rug without creating a filler", () => {
+    const plannerInput = input();
+    plannerInput.preservationRequirements = [
+      ...plannerInput.preservationRequirements,
+      { item: "existing area rug", mode: "exact" },
+    ];
+    plannerInput.roomAnalysis = {
+      ...plannerInput.roomAnalysis,
+      existingFurnishings: [
+        ...plannerInput.roomAnalysis.existingFurnishings,
+        "foreground existing area rug",
+      ],
+    };
+    const selected: CompositionDesignDecisions = {
+      ...decisions(),
+      foregroundStrategy: "existing_foreground",
+      softnessStrategy: "existing_softness",
+    };
+
+    const resolution = resolveCompositionStrategies(plannerInput, selected);
+    const plan = assembleRoomCompositionPlan(plannerInput, selected);
+
+    expect(resolution.records).toEqual([]);
+    expect(plan.stylingStrategy.designerFillers.some((filler) =>
+      filler.id === "rug-1")).toBe(false);
+    expect(plan.visualAssignments).toContainEqual(expect.objectContaining({
+      objectId: "preserved:existing area rug",
+      layer: "foreground",
+      compositionRoles: expect.arrayContaining(["grounding", "softness"]),
+    }));
+  });
+
+  it("resolves infeasible existing architecture from validated spatial truth", () => {
+    const plannerInput = input();
+    plannerInput.roomAnalysis = {
+      ...plannerInput.roomAnalysis,
+      focalWall: { wallId: "different-wall", rationale: "plain painted wall" },
+      fixedElements: {
+        ...plannerInput.roomAnalysis.fixedElements,
+        trimAndMillwork: "simple baseboard",
+        permanentFeatures: [],
+      },
+    };
+    const selected: CompositionDesignDecisions = {
+      ...decisions(),
+      verticalBalanceStrategy: "existing_architecture",
+      wallBalanceStrategy: "existing_architecture",
+    };
+
+    const resolution = resolveCompositionStrategies(plannerInput, selected);
+    const plan = assembleRoomCompositionPlan(plannerInput, selected);
+
+    expect(resolution.records).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        strategy: "verticalBalanceStrategy",
+        resolved: "art",
+      }),
+      expect.objectContaining({
+        strategy: "wallBalanceStrategy",
+        resolved: "art",
+      }),
+    ]));
+    expect(plan.visualAssignments.some((assignment) =>
+      assignment.objectId.startsWith("architecture:"))).toBe(false);
+    expect(plan.stylingStrategy.designerFillers).toEqual(expect.arrayContaining([
+      expect.objectContaining({ category: "art" }),
+    ]));
   });
 });

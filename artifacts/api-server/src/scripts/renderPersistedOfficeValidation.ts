@@ -42,10 +42,10 @@ const products = await Promise.all(persistedProducts.map(async (product) => {
     ? {
         ...product,
         imageUrls: [primary],
-        heroReferenceImage: {
+        primaryReferenceImage: {
           url: primary,
-          score: product.heroReferenceImage?.score ?? 0,
-          reasons: product.heroReferenceImage?.reasons ?? ["Refreshed from stable catalog storage key"],
+          score: product.primaryReferenceImage?.score ?? 0,
+          reasons: product.primaryReferenceImage?.reasons ?? ["Refreshed from stable catalog storage key"],
         },
       }
     : product;
@@ -130,6 +130,7 @@ await fs.writeFile("reports/live-office-composition-validation.json", JSON.strin
   canonicalObjectRegistry,
   deterministicNormalizations: compositionResult.deterministicNormalizations ?? [],
   rawCompositionDesignDecisions: compositionResult.designDecisions ?? null,
+  strategyResolutions: compositionResult.strategyResolutions ?? [],
   rawCompositionDesignDecisionPayload: compositionResult.rawDesignDecisions ?? null,
   initialCompositionResult: compositionResult.initialPlanRaw ?? null,
   initialValidatorError: compositionResult.initialValidatorError ?? null,
@@ -156,7 +157,8 @@ await fs.writeFile("reports/live-office-composition-validation.json", JSON.strin
     productId: entry.productId,
     productName: entry.productName,
     requiredRole: entry.requiredRole,
-    referenceKind: entry.referenceKind,
+    referencePurpose: entry.referencePurpose,
+    referenceAngle: entry.referenceAngle,
     catalogImageIndex: entry.catalogImageIndex,
   })),
   structuralGrade: result.structuralGrade,

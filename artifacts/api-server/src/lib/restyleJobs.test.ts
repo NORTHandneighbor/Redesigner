@@ -36,6 +36,8 @@ vi.mock("./interiorRestyle.js", () => ({
   selectPrimaryReferenceProducts: vi.fn(),
   selectShoppableCatalogItems: (items: Array<{ isPlaceholder?: boolean; shoppable?: boolean }>) =>
     items.filter((item) => !item.isPlaceholder && item.shoppable !== false),
+   normalizedCatalogRequiredRole: (item: { requiredCategory?: string; category: string }) =>
+     item.requiredCategory ?? item.category,
   ProviderError: class ProviderError extends Error {},
 }));
 
