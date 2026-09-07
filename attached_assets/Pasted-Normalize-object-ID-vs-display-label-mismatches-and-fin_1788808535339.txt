@@ -1,0 +1,112 @@
+Normalize object ID vs display-label mismatches and finish the composition acceptance path
+The latest acceptance run shows the planner is now making the right high-level design decision:
+Desk remains hero
+Everett is assigned
+Lighting is separated correctly
+Preservation modes are stable
+The remaining failures are mostly representation mismatches and incomplete assignment of already-created fillers.
+Do not change catalog matching, Scout model, Replicate integration, GPT Image, composition role taxonomy, or design strategy.
+1. Canonicalize object references
+Create one authoritative object registry for the composition stage:
+type CompositionObjectRef = {
+  objectId: string;
+  label: string;
+  kind: "catalog" | "preserved" | "filler" | "architecture";
+};
+All composition objects must resolve through this registry.
+Example:
+{
+  objectId: "preserved:desk",
+  label: "desk",
+  kind: "preserved"
+}
+2. Normalize ID-vs-label fields deterministically
+If a field is label-based, and the model returns the exact object ID for the same registered object, normalize it to the registered label before validation.
+Example:
+heroElement = "preserved:desk"
+should normalize to:
+heroElement = "desk"
+only if "preserved:desk" resolves unambiguously to the same object.
+Do not normalize arbitrary near-matches or fuzzy text.
+3. Prefer IDs internally
+Where practical, stop using display labels as identity fields.
+Change:
+heroElement: string;
+toward:
+heroObjectId: string;
+Keep a derived display label for logging/prompt generation.
+Validation should compare IDs, not human-readable labels.
+If changing the public type is too disruptive, add heroObjectId now and derive heroElement.
+4. Do the same for material targets
+The latest repair returned Everett's object ID as a material target instead of its label.
+Material applications should identify targets with:
+targetObjectIds: string[];
+and optionally derive readable labels.
+Example:
+{
+  "targetObjectIds": [
+    "catalog:d7629033-3501-4209-8935-01aea122b8f0"
+  ],
+  "material": "warm natural oak",
+  "purpose": "echo the existing wood desk and architectural cap"
+}
+Avoid validating design logic by comparing free-text labels.
+5. Require created fillers to be either assigned or discarded
+The low-priority rug was created but never assigned.
+Add a deterministic rule:
+Every created designer filler must end in exactly one state:
+"assigned" | "discarded"
+A filler cannot exist in the plan but remain unreferenced.
+If assigned, it must have a visual assignment.
+If discarded, it must not appear in:
+hierarchy
+composition-needs evidence
+materials
+lighting
+renderer prompt
+6. Make grounding and vertical balance explicit validation targets
+The current plan still lacks:
+foreground grounding
+vertical balance
+Do not silently invent these in code.
+If a created rug exists and is appropriate, the repair prompt should explicitly say:
+The existing rug filler is eligible and currently unassigned.
+If used, assign it to the foreground with role grounding.
+Otherwise discard it and resolve foreground grounding another valid way.
+For vertical balance:
+No current assignment satisfies vertical_balance.
+Add or assign an eligible object/filler that legitimately satisfies vertical balance.
+7. Make repair errors cumulative, not first-error-only
+The latest repair fixed Everett but then failed on hero representation, while additional errors were still hidden behind the first failure.
+Change validation so repair receives the full list of correctable errors in one pass.
+Example:
+- heroElement uses object ID instead of label
+- foregroundGrounding unresolved
+- verticalBalance unresolved
+- rug filler exists but is unassigned
+- Everett material target uses ID in a label-only field
+Mechanically normalizable issues should be fixed before the repair call, and only genuine design issues should remain.
+8. Repair only genuine design gaps
+The bounded LLM repair should now be used for things like:
+missing grounding
+missing vertical balance
+missing required assignment
+contradictory composition role
+It should not be used for:
+ID vs label formatting
+alias normalization
+duplicate enum cleanup
+display-name formatting
+9. Acceptance criteria
+Run the same office once.
+Report:
+canonical object registry
+deterministic normalizations applied
+full validation error list before repair
+repair changes
+final accepted visual assignments
+final hero object ID and display label
+final filler states
+derived composition needs
+final compiled GPT Image prompt
+If the plan validates, generate one image and stop.

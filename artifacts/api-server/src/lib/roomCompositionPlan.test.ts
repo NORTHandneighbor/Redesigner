@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buildCompositionRequirements,
+  buildCompositionObjectRegistry,
   buildPreservationRequirements,
   compositionPlanRequirements,
   planRoomComposition,
@@ -129,6 +130,7 @@ function layout(): RoomLayoutPlan {
 function validPlan(): RoomCompositionPlan {
   return {
     version: 1,
+    heroObjectId: "preserved:wood desk",
     heroElement: "wood desk",
     visualAssignments: [
       {
@@ -220,10 +222,12 @@ function validPlan(): RoomCompositionPlan {
       darkGroundingNote: "charcoal task-light details",
       restrainedAccent: "muted rust in one textile",
       materialApplications: [{
+        targetObjectIds: ["catalog:desk-1"],
         target: "Oak Work Desk",
         material: "warm oak",
         purpose: "ground the accepted desk as the dominant natural-material anchor",
       }, {
+        targetObjectIds: ["preserved:task chair"],
         target: "task chair",
         material: "charcoal textile",
         purpose: "repeat the grounding tone across the functional workstation grouping",
@@ -237,6 +241,7 @@ function validPlan(): RoomCompositionPlan {
           placement: "in the back corner beside the desk",
           visualPriority: "medium",
           shoppable: false,
+          state: "assigned",
         },
         {
           category: "rug",
@@ -244,6 +249,7 @@ function validPlan(): RoomCompositionPlan {
           placement: "at the camera edge without crossing the walkway",
           visualPriority: "low",
           shoppable: false,
+          state: "assigned",
         },
         {
           category: "small_lighting",
@@ -251,6 +257,7 @@ function validPlan(): RoomCompositionPlan {
           placement: "on the Oak Work Desk",
           visualPriority: "low",
           shoppable: false,
+          state: "assigned",
         },
       ],
       negativeSpaceInstructions: [
@@ -357,6 +364,7 @@ describe("RoomCompositionPlan", () => {
       placement: "leave the doorway clear",
       visualPriority: "low",
       shoppable: false,
+      state: "assigned",
     };
     expect(() => validateRoomCompositionPlan(plan, input()))
       .toThrow(/spatial constraints cannot become designer fillers/i);
@@ -429,9 +437,11 @@ describe("RoomCompositionPlan", () => {
 
   it("rejects ungrounded material and practical-lighting targets", () => {
     const plan = validPlan();
-    plan.materialStrategy.materialApplications[0].target = "new marble pedestal";
+    plan.materialStrategy.materialApplications[0].targetObjectIds = [
+      "preserved:new marble pedestal",
+    ];
     expect(() => validateRoomCompositionPlan(plan, input())).toThrow(/material target/i);
-    plan.materialStrategy.materialApplications[0].target = "Oak Work Desk";
+    plan.materialStrategy.materialApplications[0].targetObjectIds = ["catalog:desk-1"];
     plan.lightingStrategy.practicalLighting[0].sourceObjectId = "preserved:new ceiling chandelier";
     expect(() => validateRoomCompositionPlan(plan, input())).toThrow(/lighting source/i);
   });
@@ -451,9 +461,10 @@ describe("RoomCompositionPlan", () => {
       status: "resolved",
       evidenceObjectIds: ["designer-filler:2"],
     };
-    plan.materialStrategy.materialApplications[0].target =
-      "White baseboards; one full-height paneled accent wall with natural wood cap.";
-    expect(() => validateRoomCompositionPlan(plan, input())).toThrow(/concise accepted product/i);
+    plan.materialStrategy.materialApplications[0].targetObjectIds = [
+      "architecture:paneled feature wall",
+    ];
+    expect(() => validateRoomCompositionPlan(plan, input())).toThrow(/eligible movable object/i);
   });
 
   it("keeps the preserved workstation function visually ahead of a supporting catalog product", () => {
@@ -469,6 +480,54 @@ describe("RoomCompositionPlan", () => {
         layer: "background",
         compositionRoles: ["background_anchor", "support"],
       });
+  });
+
+  it("builds one canonical registry with IDs, labels, kinds, and requirements", () => {
+    const plan = validPlan();
+    const registry = buildCompositionObjectRegistry(
+      input(),
+      input().preservationRequirements,
+      plan.stylingStrategy.designerFillers,
+    );
+    expect(registry).toEqual(expect.arrayContaining([
+      {
+        objectId: "preserved:wood desk",
+        label: "wood desk",
+        kind: "preserved",
+        assignmentRequirement: "required",
+      },
+      {
+        objectId: "catalog:desk-1",
+        label: "Oak Work Desk",
+        kind: "catalog",
+        assignmentRequirement: "required",
+      },
+      expect.objectContaining({
+        objectId: "designer-filler:2",
+        kind: "filler",
+      }),
+    ]));
+  });
+
+  it("reports all correctable assignment and evidence gaps together", () => {
+    const plan = validPlan();
+    plan.visualAssignments = plan.visualAssignments
+      .filter((entry) =>
+        entry.objectId !== "catalog:desk-1" &&
+        entry.objectId !== "designer-filler:2")
+      .map((entry) => entry.objectId === "designer-filler:1"
+        ? { ...entry, compositionRoles: ["support"] }
+        : entry);
+    let message = "";
+    try {
+      validateRoomCompositionPlan(plan, input());
+    } catch (error) {
+      message = String(error);
+    }
+    expect(message).toContain("catalog:desk-1");
+    expect(message).toContain("Assigned filler \"designer-filler:2\"");
+    expect(message).toContain("foregroundGrounding");
+    expect(message).toContain("verticalBalance");
   });
 
   it("requires each precise validated spatial constraint in negative-space instructions", () => {
@@ -489,6 +548,27 @@ describe("RoomCompositionPlan", () => {
         shoppable: true,
       }),
     ]);
+  });
+
+  it("keeps discarded fillers out of derived focal moments and renderer requirements", () => {
+    const plan = validPlan();
+    plan.stylingStrategy.designerFillers.push({
+      category: "ceramic",
+      purpose: "add a small pale ceramic accent",
+      placement: "on the console",
+      visualPriority: "low",
+      shoppable: false,
+      state: "discarded",
+    });
+    plan.stylingStrategy.focalMoments.push("Make the pale ceramic the focal point");
+    const validated = validateRoomCompositionPlan(plan, input());
+    expect(validated.stylingStrategy.focalMoments).not.toContain(
+      "Make the pale ceramic the focal point",
+    );
+    expect(compositionPlanRequirements(validated, input().requirements))
+      .not.toEqual(expect.arrayContaining([
+        expect.objectContaining({ id: "designer-filler:4" }),
+      ]));
   });
 
   it("maps current must-keep functional items without requiring exact identity", () => {
@@ -586,6 +666,15 @@ describe("RoomCompositionPlan", () => {
     vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "");
     vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "");
     const aliased = structuredClone(validPlan());
+    const legacy = aliased as unknown as Record<string, unknown>;
+    delete legacy.heroObjectId;
+    legacy.heroElement = "preserved:wood desk";
+    const material = (
+      (legacy.materialStrategy as Record<string, unknown>).materialApplications as
+        Array<Record<string, unknown>>
+    )[0];
+    delete material.targetObjectIds;
+    material.target = "catalog:desk-1";
     aliased.visualAssignments.find((entry) =>
       entry.objectId === "designer-filler:3")!.compositionRoles =
         ["practicalLighting" as never];
@@ -601,6 +690,14 @@ describe("RoomCompositionPlan", () => {
 
     expect(result.plan.visualAssignments.find((entry) =>
       entry.objectId === "designer-filler:3")?.compositionRoles).toEqual(["support"]);
+    expect(result.plan).toMatchObject({
+      heroObjectId: "preserved:wood desk",
+      heroElement: "wood desk",
+    });
+    expect(result.plan.materialStrategy.materialApplications[0]).toMatchObject({
+      targetObjectIds: ["catalog:desk-1"],
+      target: "Oak Work Desk",
+    });
     expect(result.plan.lightingStrategy.practicalLighting[0]).toMatchObject({
       sourceObjectId: "designer-filler:3",
       source: "small_lighting: provide a compact task lamp",
@@ -608,12 +705,18 @@ describe("RoomCompositionPlan", () => {
     expect(result.deterministicNormalizations).toContain(
       "removed lighting-only role alias from designer-filler:3",
     );
+    expect(result.deterministicNormalizations).toContain(
+      "normalized heroElement to wood desk",
+    );
+    expect(result.deterministicNormalizations).toContain(
+      "normalized material target to catalog:desk-1",
+    );
   });
 
   it("detects an unchanged invalid repair payload", async () => {
     vi.stubEnv("REPLICATE_API_TOKEN", "replicate-test-key");
-    vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "");
-    vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "managed-test-key");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "https://managed.example.test");
     const invalid = structuredClone(validPlan());
     invalid.visualAssignments = invalid.visualAssignments.filter(
       (entry) => entry.objectId !== "catalog:desk-1",
@@ -632,6 +735,59 @@ describe("RoomCompositionPlan", () => {
     await expect(planRoomComposition(input(), { info: vi.fn() }))
       .rejects.toThrow(/unchanged invalid payload/i);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not normalize a near-match display label", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "replicate-test-key");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "");
+    const nearMatch = structuredClone(validPlan()) as unknown as Record<string, unknown>;
+    delete nearMatch.heroObjectId;
+    nearMatch.heroElement = "Wood Desk";
+    const response = (plan: unknown) => new Response(JSON.stringify({
+      id: "composition-prediction",
+      status: "succeeded",
+      model: "meta/llama-4-scout-instruct",
+      output: [JSON.stringify(plan)],
+    }), { status: 201 });
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response(nearMatch))
+      .mockResolvedValueOnce(response(validPlan()));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await planRoomComposition(input(), { info: vi.fn() });
+
+    expect(result.repairUsed).toBe(true);
+    expect(result.initialPlanRaw).toContain('"heroElement":"Wood Desk"');
+    expect(result.deterministicNormalizations ?? [])
+      .not.toContain("normalized heroElement to wood desk");
+  });
+
+  it("derives a stale display label from an exact canonical hero ID without repair", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "replicate-test-key");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "");
+    const stale = structuredClone(validPlan());
+    stale.heroElement = "stale workstation display text";
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      id: "composition-prediction",
+      status: "succeeded",
+      model: "meta/llama-4-scout-instruct",
+      output: [JSON.stringify(stale)],
+    }), { status: 201 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await planRoomComposition(input(), { info: vi.fn() });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(result.repairUsed).toBe(false);
+    expect(result.plan).toMatchObject({
+      heroObjectId: "preserved:wood desk",
+      heroElement: "wood desk",
+    });
+    expect(result.deterministicNormalizations).toContain(
+      "normalized heroElement to wood desk",
+    );
   });
 
   it("uses a schema-in-prompt JSON fallback request accepted by the managed endpoint", async () => {

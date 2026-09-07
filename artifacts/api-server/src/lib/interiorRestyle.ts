@@ -1577,7 +1577,8 @@ function compositionInstructions(plan?: RoomCompositionPlan): string {
 }
 
 function designerFillerInstructions(plan?: RoomCompositionPlan): string {
-  const fillers = plan?.stylingStrategy.designerFillers ?? [];
+  const fillers = (plan?.stylingStrategy.designerFillers ?? [])
+    .filter((filler) => filler.state === "assigned");
   if (fillers.length === 0) return "Add no non-catalog objects.";
   return fillers.map((filler) =>
     `Add one unbranded ${filler.category.replace(/_/g, " ")} ${filler.placement} to ${filler.purpose}; ` +

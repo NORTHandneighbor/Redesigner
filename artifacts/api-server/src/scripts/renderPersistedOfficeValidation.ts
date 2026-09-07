@@ -13,6 +13,7 @@ import type { RoomAnalysis } from "../lib/roomAnalysis.js";
 import { placementInstruction, type RoomLayoutPlan } from "../lib/roomLayoutPlan.js";
 import type { RoomProgram } from "../lib/roomProgram.js";
 import {
+  buildCompositionObjectRegistry,
   buildCompositionRequirements,
   buildPreservationRequirements,
   compositionLogSummary,
@@ -75,24 +76,15 @@ const authoritativePreservationMap = Object.fromEntries(
     .filter((entry) => entry.mode === "exact" || entry.mode === "functional")
     .map((entry) => [entry.item, entry.mode]),
 );
-const eligibleCompositionObjects = [
-  ...compositionProducts.map((product) => ({
-    objectId: `catalog:${product.id}`,
-    kind: "catalog_product",
-    label: product.name,
-  })),
-  ...Object.entries(authoritativePreservationMap).map(([item, mode]) => ({
-    objectId: `preserved:${item.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()}`,
-    kind: "preserved_object",
-    label: item,
-    preservationMode: mode,
-  })),
-  ...compositionResult.plan.stylingStrategy.designerFillers.map((filler, index) => ({
-    objectId: `designer-filler:${index + 1}`,
-    kind: "designer_filler",
-    label: `${filler.category}: ${filler.purpose}`,
-  })),
-];
+const canonicalObjectRegistry = buildCompositionObjectRegistry(
+  {
+    selectedProducts: compositionProducts,
+    roomAnalysis,
+  },
+  buildPreservationRequirements(roomAnalysis)
+    .filter((entry) => entry.mode === "exact" || entry.mode === "functional"),
+  compositionResult.plan.stylingStrategy.designerFillers,
+);
 const prompt = buildRestylePrompt(
   job.styleId ?? undefined,
   job.roomType,
@@ -116,7 +108,7 @@ log.info({
 }, "Validated office composition before GPT Image generation");
 const result = await callInteriorDesign(sourceUrl, prompt, log, {
   products: compositionProducts,
-  candidateCount: 2,
+  candidateCount: 1,
   imageRoleManifest: manifest,
   styleId: job.styleId ?? undefined,
   roomType: job.roomType,
@@ -135,12 +127,25 @@ await fs.writeFile("reports/live-office-composition-validation.json", JSON.strin
   sourceStorageKey: job.sourceStorageKey,
   roomCompositionPlan: compositionResult.plan,
   authoritativePreservationMap,
-  eligibleCompositionObjects,
+  canonicalObjectRegistry,
+  deterministicNormalizations: compositionResult.deterministicNormalizations ?? [],
   initialCompositionResult: compositionResult.initialPlanRaw ?? null,
   initialValidatorError: compositionResult.initialValidatorError ?? null,
   repairUsed: compositionResult.repairUsed ?? false,
+  repairStatus: compositionResult.repairStatus ?? "not_needed",
   repairedCompositionResult: compositionResult.repairedPlanRaw ?? null,
   finalNormalizedVisualAssignments: compositionResult.plan.visualAssignments,
+  finalHero: {
+    objectId: compositionResult.plan.heroObjectId,
+    label: compositionResult.plan.heroElement,
+  },
+  finalFillerStates: compositionResult.plan.stylingStrategy.designerFillers.map(
+    (filler, index) => ({
+      objectId: `designer-filler:${index + 1}`,
+      category: filler.category,
+      state: filler.state,
+    }),
+  ),
   compositionNeedsEvidence: compositionResult.plan.compositionNeeds,
   compiledGptImagePrompt: prompt,
   finalEverettPlacement: finalPlacement,

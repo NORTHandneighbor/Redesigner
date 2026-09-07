@@ -693,6 +693,7 @@ describe("buildRestylePrompt — catalog items present", () => {
     analysis.fixedElements.permanentFeatures = ["green wall paneling"];
     const composition: RoomCompositionPlan = {
       version: 1,
+      heroObjectId: "catalog:chair-123",
       heroElement: "The Oak Lounge Chair is the midground hero",
       visualAssignments: [
         {
@@ -761,6 +762,7 @@ describe("buildRestylePrompt — catalog items present", () => {
         secondaryMaterials: ["aged bronze"],
         textileStrategy: ["nubby wool"],
         materialApplications: [{
+          targetObjectIds: ["catalog:chair-123"],
           target: "Oak Lounge Chair",
           material: "nubby oat wool",
           purpose: "soften the accepted chair while keeping it tactile and prominent",
@@ -774,6 +776,7 @@ describe("buildRestylePrompt — catalog items present", () => {
             placement: "at the camera edge outside the walkway",
             visualPriority: "low",
             shoppable: false,
+            state: "assigned",
           },
           {
             category: "plant",
@@ -781,6 +784,7 @@ describe("buildRestylePrompt — catalog items present", () => {
             placement: "beside the green wall paneling",
             visualPriority: "medium",
             shoppable: false,
+            state: "assigned",
           },
           {
             category: "small_lighting",
@@ -788,6 +792,7 @@ describe("buildRestylePrompt — catalog items present", () => {
             placement: "beside the Oak Lounge Chair",
             visualPriority: "low",
             shoppable: false,
+            state: "assigned",
           },
         ],
         negativeSpaceInstructions: ["Keep the entry-to-window circulation path completely open"],
