@@ -21,11 +21,11 @@ Catalog recovery snapshots are immutable per accepted job and retain role-specif
 
 **How to apply:** Persist all request-time alternatives separately from final placed products. Log exact attempted IDs/names, furnishing roles, replacements, and rejection reasons; send only the validated final products to rendering and Shop the Look.
 
-Replicate Llama Scout may repeatedly return its canned “My name is Meta AI” response instead of JSON for one-image planning requests, even when the envelope works for two-image grading. Keep bounded, serialized retries and use the managed structured-vision fallback; fail closed if neither provider returns a valid plan.
+Replicate's current `meta/llama-4-scout-instruct` deployment is text-input only: its live schema accepts `system_prompt` and `prompt`, not OpenAI-style `messages`, images, or `response_format`. Scout planning must consume the preceding structured RoomAnalysis rather than the source image directly.
 
-**Why:** This occurred consistently during a live source-only playroom probe, while the Replit-managed OpenAI vision fallback returned usable room geometry.
+**Why:** Replicate silently ignored the unsupported `messages` payload and used its default empty prompt, producing the canned “My name is Meta AI” greeting. A live smoke test confirmed the correct prompt contract returns trivial JSON and a validator-approved RoomLayoutPlan.
 
-**How to apply:** Never parse or accept the canned response and preserve deterministic validation across providers. Measured planning fails closed; estimated planning logs the failure and continues with the established no-plan fallback.
+**How to apply:** Check the live model metadata before changing the request contract. Embed the RoomLayoutPlan schema in the prompt, use deterministic decoding, and retain deterministic geometry validation. Keep the managed structured-vision provider as fallback resilience.
 
 Source-room analysis and product-placement planning have mode-specific failure contracts. Analysis is cached with the immutable job snapshot and fails soft; measured placement fails closed, while estimated placement fails soft.
 

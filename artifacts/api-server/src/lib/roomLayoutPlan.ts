@@ -5,8 +5,9 @@ import type {
 } from "./interiorRestyle.js";
 import type { RoomAnalysis } from "./roomAnalysis.js";
 
+export const SCOUT_PLANNER_MODEL = "meta/llama-4-scout-instruct";
 const PLANNER_URL =
-  "https://api.replicate.com/v1/models/meta/llama-4-scout-instruct/predictions";
+  `https://api.replicate.com/v1/models/${SCOUT_PLANNER_MODEL}/predictions`;
 const PLANNER_ATTEMPTS = 2;
 const MIN_MAIN_WALKWAY_IN = 30;
 
@@ -243,7 +244,7 @@ const FEATURE_SCHEMA = {
   },
 } as const;
 
-const ROOM_LAYOUT_JSON_SCHEMA = {
+export const ROOM_LAYOUT_JSON_SCHEMA = {
   type: "object",
   additionalProperties: false,
   required: ["roomSummary", "placements"],
@@ -1180,22 +1181,26 @@ async function waitForPlanner(
   throw new RoomLayoutPlanningError("Room planner timed out");
 }
 
-async function analyzeRoomLayoutOnce(
-  sourceUrl: string,
+export function buildScoutPlannerInput(
+  systemPrompt: string,
+  prompt: string,
+  maxTokens = 4096,
+): Record<string, unknown> {
+  return {
+    system_prompt: systemPrompt,
+    prompt,
+    max_tokens: maxTokens,
+    temperature: 0,
+    top_p: 1,
+  };
+}
+
+export function buildRoomLayoutPlannerPrompt(
   roomType: string,
   products: LayoutProduct[],
   roomDimensions: PlannerDimensions | undefined,
-  log: PipelineLogger,
   roomAnalysis?: RoomAnalysis | null,
-): Promise<RoomLayoutPlan> {
-  const token = process.env.REPLICATE_API_TOKEN;
-  const openAiToken = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
-  const openAiBaseUrl = process.env.AI_INTEGRATIONS_OPENAI_BASE_URL;
-  if (!token && (!openAiToken || !openAiBaseUrl)) {
-    throw new RoomLayoutPlanningError(
-      "No room-layout vision provider is configured",
-    );
-  }
+): string {
   const productFacts = products.map((product) => ({
     productId: product.id ?? null,
     productName: product.name,
@@ -1226,8 +1231,11 @@ async function analyzeRoomLayoutOnce(
         permanentFeatures: roomAnalysis.fixedElements.permanentFeatures,
       }
     : null;
-  const prompt =
-    "You are a professional residential interior space planner. Analyze the source room before rendering. " +
+  return (
+    "Create a professional residential interior space plan from the supplied source-room analysis. " +
+    "OUTPUT CONTRACT: Return one bare JSON object only, without markdown fences or commentary. The root object must contain " +
+    'exactly these two keys: {"roomSummary": {...}, "placements": [...]}. Do not add a "summary" wrapper inside roomSummary. ' +
+    "All roomSummary spatial arrays must be direct properties of roomSummary. " +
     "Return a spatial plan, not a descriptive room summary. Every detected wall must have an ID, label, plane, and normalized bounds. " +
     "Return separate normalized arrays for doors, windows, closets/built-ins, usable wall segments, circulation zones, " +
     "no-placement zones, and recommended furniture zones. Return one focal wall that references a detected wall ID. " +
@@ -1235,7 +1243,7 @@ async function analyzeRoomLayoutOnce(
     "When any room measurement is absent, estimate only that missing measurement and report dimensionsConfidence conservatively. " +
     "An image-estimated layout is never a verified measured fit: use conservative, smaller catalog products, generous clearances, " +
     "perimeter placement, fewer items, and explicit open circulation rather than assuming unobserved space. " +
-    "Use supplied opening widths to scale the matching door, window, or closet opening; otherwise estimate their normalized positions from the photo. " +
+    "Use supplied opening widths to scale the matching door, window, or closet opening; otherwise estimate their normalized positions from the prior analysis. " +
     "Then propose a deliberate placement for each precision-eligible catalog product. Every placement must reference a " +
     "recommended furniture zone ID and include normalized coordinates, orientation, attachment surface, wall ID when relevant, " +
     "and front, side, and main-walkway clearance values. Large storage anchors to a wall; " +
@@ -1243,19 +1251,58 @@ async function analyzeRoomLayoutOnce(
     "rugs center on a furniture zone. Never block doors, windows, closets, vents, or circulation. For a play room preserve " +
     "separate play, wall-storage, reading/lounge, and activity zones with an open center. Use fewer products rather than crowding. " +
     "Coordinates are normalized top-down room-plane coordinates from 0 to 1; x/y are top-left and width/depth are extents. " +
-    "Represent walls and image-plane openings as thin non-zero rectangles. Use empty arrays when a feature type is not visible; " +
+    "For front-facing floor products with measured rooms, calculate normalized width exactly as product widthIn / (12 * room widthFt), " +
+    "and normalized depth exactly as product depthIn / (12 * room lengthFt). For left-facing or right-facing products, swap those two extents. " +
+    "Each recommended furniture zone must contain at least 80 percent of its assigned product rectangle. " +
+    `Every mainWalkwayIn must be at least ${MIN_MAIN_WALKWAY_IN}. Never claim a clearance passes unless the normalized rectangles actually preserve it. ` +
+    "Represent walls and openings as thin rectangles whose width and depth are both strictly greater than zero; never use zero-thickness lines. " +
+    "Keep every rectangle inside the 0..1 boundary. Use empty arrays when a feature type is not present in the analysis; " +
     "never omit a required field. Return strict JSON matching this JSON Schema exactly: " +
     JSON.stringify(ROOM_LAYOUT_JSON_SCHEMA) +
     ". " +
     `Room type: ${roomType}. Authoritative provided dimensions (do not override): ${JSON.stringify(roomDimensions ?? null)}. ` +
     `Previously analyzed source geometry (use as image-estimated planning context, never as verified measurements): ${JSON.stringify(analysisGeometry)}. ` +
-    `Catalog facts: ${JSON.stringify(productFacts)}. Products marked precisionPlacementAllowed:false must not appear in placements.`;
+    `Catalog facts: ${JSON.stringify(productFacts)}. Products marked precisionPlacementAllowed:false must not appear in placements.`
+  );
+}
+
+async function analyzeRoomLayoutOnce(
+  sourceUrl: string,
+  roomType: string,
+  products: LayoutProduct[],
+  roomDimensions: PlannerDimensions | undefined,
+  log: PipelineLogger,
+  roomAnalysis?: RoomAnalysis | null,
+): Promise<RoomLayoutPlan> {
+  const token = process.env.REPLICATE_API_TOKEN;
+  const openAiToken = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
+  const openAiBaseUrl = process.env.AI_INTEGRATIONS_OPENAI_BASE_URL;
+  if (!token && (!openAiToken || !openAiBaseUrl)) {
+    throw new RoomLayoutPlanningError(
+      "No room-layout vision provider is configured",
+    );
+  }
+  const prompt = buildRoomLayoutPlannerPrompt(
+    roomType,
+    products,
+    roomDimensions,
+    roomAnalysis,
+  );
 
   let lastError: unknown = new RoomLayoutPlanningError(
     "No room planner returned a result",
   );
-  if (token) {
+  // This Replicate deployment is text-input only. It consumes the structured
+  // source-room analysis produced by the preceding vision stage; sending an
+  // OpenAI-style `messages` array is ignored by the model runtime.
+  if (token && roomAnalysis) {
     for (let attempt = 1; attempt <= PLANNER_ATTEMPTS; attempt += 1) {
+      const systemPrompt =
+        "You are a deterministic JSON planning API. Follow the user's JSON Schema exactly. Return bare JSON only: no prose, markdown, or extra wrapper keys.";
+      const userPrompt =
+        `${prompt}\nFINAL CHECK: The root keys must be roomSummary and placements. ` +
+        `roomSummary must directly contain every required spatial array. All wall, zone, segment, feature, and placement widths and depths ` +
+        `must be greater than zero. mainWalkwayIn must be at least ${MIN_MAIN_WALKWAY_IN}.`;
       const response = await fetch(PLANNER_URL, {
         method: "POST",
         headers: {
@@ -1264,22 +1311,7 @@ async function analyzeRoomLayoutOnce(
           Prefer: "wait=30",
         },
         body: JSON.stringify({
-          input: {
-            messages: [
-              { role: "system", content: prompt },
-              {
-                role: "user",
-                content: [
-                  { type: "image_url", image_url: { url: sourceUrl } },
-                  {
-                    type: "text",
-                    text: "Analyze this exact room photograph and return the requested strict JSON room layout plan only.",
-                  },
-                ],
-              },
-            ],
-            max_tokens: 1800,
-          },
+          input: buildScoutPlannerInput(systemPrompt, userPrompt),
         }),
         signal: AbortSignal.timeout(60_000),
       });
@@ -1313,6 +1345,8 @@ async function analyzeRoomLayoutOnce(
         log.info(
           {
             provider: "replicate-llama-scout",
+            runtimeModel: prediction.model ?? SCOUT_PLANNER_MODEL,
+            runtimeVersion: prediction.version ?? "provider-hidden",
             attempt,
             placed: plan.placements.length,
             omitted: plan.omittedProducts.length,
@@ -1331,6 +1365,14 @@ async function analyzeRoomLayoutOnce(
         }
       }
     }
+  } else if (token) {
+    log.info(
+      {
+        provider: "replicate-llama-scout",
+        reason: "source_room_analysis_unavailable",
+      },
+      "Skipping text-only Scout planner because source-room analysis is unavailable",
+    );
   }
 
   if (openAiToken && openAiBaseUrl) {
@@ -1592,6 +1634,7 @@ export async function planCatalogSnapshotWithRecovery(
         selected,
         roomDimensions,
         log,
+        roomAnalysis,
       );
       if (
         layoutPlan.omittedProducts.length === 0 &&

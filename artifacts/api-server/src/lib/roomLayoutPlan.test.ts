@@ -345,7 +345,7 @@ describe("validateRoomLayoutPlan", () => {
         "https://storage.example.test/room.jpg",
         "play-room",
         [cubby, carolina],
-        undefined,
+        { widthFt: 12, lengthFt: 12, ceilingHeightFt: 8 },
         { info: vi.fn() },
       );
       const request = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
@@ -355,6 +355,58 @@ describe("validateRoomLayoutPlan", () => {
       });
       expect(request.response_format.json_schema.schema.properties.roomSummary.required)
         .toEqual(expect.arrayContaining(["walls", "doors", "windows", "noPlacementZones", "recommendedFurnitureZones"]));
+      expect(plan.version).toBe(2);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("uses Scout's prompt contract instead of the ignored OpenAI messages shape", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "replicate-test-key");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "");
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      id: "prediction-1",
+      status: "succeeded",
+      model: "meta/llama-4-scout-instruct",
+      version: "runtime-version",
+      output: [JSON.stringify(deliberatePlayroomPlan())],
+    }), { status: 201 }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const recovered = await planCatalogSnapshotWithRecovery(
+        "https://storage.example.test/room.jpg",
+        "play-room",
+        {
+          version: 1,
+          requirements: [
+            { requiredCategory: "toy-storage", label: "toy storage", alternatives: [cubby] },
+            { requiredCategory: "activity-table", label: "activity table", alternatives: [carolina] },
+          ],
+          initialSelections: [
+            { requiredCategory: "toy-storage", productId: "cubby" },
+            { requiredCategory: "activity-table", productId: "carolina" },
+          ],
+          initialProductIds: ["cubby", "carolina"],
+        },
+        undefined,
+        { info: vi.fn() },
+        undefined,
+        analyzedPlayroomGeometry(),
+      );
+      const plan = recovered.layoutPlan!;
+      const request = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+      expect(request.input).toMatchObject({
+        temperature: 0,
+        top_p: 1,
+        max_tokens: 4096,
+      });
+      expect(request.input.system_prompt).toContain("deterministic JSON planning API");
+      expect(request.input.prompt).toContain("Previously analyzed source geometry");
+      expect(request.input.prompt).toContain("JSON Schema");
+      expect(request.input).not.toHaveProperty("messages");
+      expect(request.input).not.toHaveProperty("image");
       expect(plan.version).toBe(2);
     } finally {
       vi.unstubAllGlobals();
