@@ -33,6 +33,12 @@ import { analyzeSourceRoom, type RoomAnalysis } from "../lib/roomAnalysis.js";
 import { generateRoomProgram, type RoomProgram } from "../lib/roomProgram.js";
 import { enrichCatalogCandidatesForProgram } from "../lib/catalogCasting.js";
 import { verifyProductPresence } from "../lib/productPresenceVerification.js";
+import {
+  buildCompositionRequirements,
+  buildPreservationRequirements,
+  compositionLogSummary,
+  planRoomComposition,
+} from "../lib/roomCompositionPlan.js";
 
 /**
  * Attach a shop-the-look token to a variant record when its storage key is a
@@ -324,6 +330,27 @@ router.post(
       matchedItems = planRoomFurnishings(
         roomType ?? "room", recovered.products, parsedDims.dims, roomProgram,
       ).items;
+      const renderProducts = layoutPlan
+        ? matchedItems.filter((product) =>
+            product.isPlaceholder ||
+            (Boolean(product.id) &&
+              layoutPlan.placements.some((placement) => placement.productId === product.id)))
+        : matchedItems;
+      const compositionResult = layoutPlan && roomAnalysis
+        ? await planRoomComposition(
+            {
+              roomAnalysis,
+              layoutPlan,
+              selectedProducts: renderProducts,
+              roomProgram,
+              roomType: roomType ?? "room",
+              styleId: resolvedStyleId,
+              requirements: buildCompositionRequirements(layoutPlan, renderProducts),
+              preservationRequirements: buildPreservationRequirements(roomAnalysis),
+            },
+            req.log,
+          )
+        : null;
       // Rebuild after deterministic planning so the image model sees only the
       // successfully validated immutable catalog subset.
       prompt = buildRestylePrompt(
@@ -349,6 +376,7 @@ router.post(
             id: item.id, name: item.name, category: item.requiredCategory ?? item.category,
           })),
           fillerCategories: matchedItems.filter((item) => item.isPlaceholder).map((item) => item.requiredCategory),
+          ...(compositionResult ? compositionLogSummary(compositionResult) : {}),
           roomAnalysis,
           roomProgram,
         },

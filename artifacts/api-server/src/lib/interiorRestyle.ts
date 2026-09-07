@@ -972,7 +972,7 @@ export interface CatalogPromptItem {
   shoppable?: boolean;
 }
 
-export interface FurnishingRequirement {
+export interface CatalogRequirementSpec {
   id: string;
   label: string;
   matchTerms: string[];
@@ -990,7 +990,7 @@ export interface FurnishingRequirement {
 
 export interface RoomFurnishingPlan {
   roomType: string;
-  requirements: FurnishingRequirement[];
+  requirements: CatalogRequirementSpec[];
   items: CatalogPromptItem[];
   missingCategories: string[];
   openFloorGuidance: string;
@@ -1026,7 +1026,7 @@ export interface FurnishingCandidateSnapshot {
   }>;
 }
 
-const FURNISHING_PLANS: Record<string, FurnishingRequirement[]> = {
+const FURNISHING_PLANS: Record<string, CatalogRequirementSpec[]> = {
   "living-room": [
     { id: "seating", label: "comfortable seating", matchTerms: ["sofa", "sectional", "chair", "bench", "loveseat", "seating"], priority: 1 },
     { id: "coffee-table", label: "coffee or center table", matchTerms: ["coffee table", "center table", "cocktail table", "table"], priority: 1 },
@@ -1114,7 +1114,7 @@ const FURNISHING_PLANS: Record<string, FurnishingRequirement[]> = {
   ],
 };
 
-const DEFAULT_FURNISHING_PLAN: FurnishingRequirement[] = [
+const DEFAULT_FURNISHING_PLAN: CatalogRequirementSpec[] = [
   { id: "seating", label: "room-appropriate seating", matchTerms: ["sofa", "chair", "bench", "seating"], priority: 1 },
   { id: "surface", label: "a useful room surface", matchTerms: ["table", "desk", "console"], priority: 1 },
   { id: "rug", label: "an area rug", matchTerms: ["rug", "carpet", "runner"], priority: 1 },
@@ -1124,7 +1124,7 @@ const DEFAULT_FURNISHING_PLAN: FurnishingRequirement[] = [
 ];
 
 function shouldIncludeRequirement(
-  requirement: FurnishingRequirement,
+  requirement: CatalogRequirementSpec,
   dimensions?: RoomDimensions,
 ): boolean {
   if (!dimensions || dimensions.widthFt === undefined || dimensions.lengthFt === undefined) {
@@ -1146,7 +1146,7 @@ export function planRoomFurnishings(
   dimensions?: RoomDimensions,
   roomProgram?: RoomProgram | null,
 ): RoomFurnishingPlan {
-  const programRequirements: FurnishingRequirement[] | null = roomProgram
+  const programRequirements: CatalogRequirementSpec[] | null = roomProgram
     ? roomProgram.roles.map((role) => ({
         id: role.id,
         label: role.label,
@@ -1314,7 +1314,7 @@ function rankRequirementCandidates(
   candidates: CatalogPromptItem[],
   dimensions?: RoomDimensions,
   targetFootprintIn?: { maxWidth: number; maxDepth: number },
-  requirement?: FurnishingRequirement,
+  requirement?: CatalogRequirementSpec,
 ): CatalogPromptItem[] {
   const roomWidth = dimensions?.widthFt ? dimensions.widthFt * 12 : null;
   const roomDepth = dimensions?.lengthFt ? dimensions.lengthFt * 12 : null;

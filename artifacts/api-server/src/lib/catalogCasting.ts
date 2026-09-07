@@ -2,7 +2,7 @@ import { db, catalogItems } from "@workspace/db";
 import { asc, eq, isNull } from "drizzle-orm";
 import type {
   CatalogPromptItem,
-  FurnishingRequirement,
+  CatalogRequirementSpec,
   PipelineLogger,
 } from "./interiorRestyle.js";
 import type { RoomProgram } from "./roomProgram.js";
@@ -123,7 +123,7 @@ function dimensionFieldCount(item: CatalogPromptItem): number {
 
 export function isMajorFurnitureCandidate(
   item: CatalogPromptItem,
-  requirement: FurnishingRequirement,
+  requirement: CatalogRequirementSpec,
 ): boolean {
   const text = `${requirement.id} ${requirement.label} ${requirement.matchTerms.join(" ")} ${candidateText(item)}`;
   return /\b(sofa|sectional|loveseat|bed|headboard|dresser|wardrobe|desk|dining table|dining-table|bookcase|cabinet|sideboard|credenza)\b/i.test(text);
@@ -146,7 +146,7 @@ export interface CatalogReadiness {
 
 export function catalogReadiness(
   item: CatalogPromptItem,
-  requirement: FurnishingRequirement,
+  requirement: CatalogRequirementSpec,
 ): CatalogReadiness {
   const major = isMajorFurnitureCandidate(item, requirement);
   const dimensions = dimensionFieldCount(item);
@@ -162,7 +162,7 @@ export function catalogReadiness(
   };
 }
 
-function matchesCanonicalRole(text: string, requirement: FurnishingRequirement): boolean {
+function matchesCanonicalRole(text: string, requirement: CatalogRequirementSpec): boolean {
   const category = text.split(/\s+/, 1)[0] ?? "";
   const requirementText = [
     requirement.id,
@@ -220,7 +220,7 @@ function matchesCanonicalRole(text: string, requirement: FurnishingRequirement):
 
 export function requirementMatches(
   item: CatalogPromptItem,
-  requirement: FurnishingRequirement,
+  requirement: CatalogRequirementSpec,
 ): boolean {
   const text = candidateText(item);
   const matchesRole =
@@ -330,7 +330,7 @@ function setCoherenceScore(
 
 function dimensionalScore(
   item: CatalogPromptItem,
-  requirement: FurnishingRequirement,
+  requirement: CatalogRequirementSpec,
 ): number {
   const target = requirement.targetFootprintIn;
   if (!target) return 0;
@@ -343,7 +343,7 @@ function dimensionalScore(
 
 export function scoreCatalogCandidate(
   item: CatalogPromptItem,
-  requirement: FurnishingRequirement,
+  requirement: CatalogRequirementSpec,
   cast: CatalogPromptItem[],
   program: RoomProgram,
 ): number {
@@ -362,7 +362,7 @@ export interface CatalogCandidateScoreBreakdown {
 
 export function scoreCatalogCandidateBreakdown(
   item: CatalogPromptItem,
-  requirement: FurnishingRequirement,
+  requirement: CatalogRequirementSpec,
   cast: CatalogPromptItem[],
   program: RoomProgram,
 ): CatalogCandidateScoreBreakdown {
@@ -397,7 +397,7 @@ export function scoreCatalogCandidateBreakdown(
 }
 
 export function rankCatalogCandidatesForRole(
-  requirement: FurnishingRequirement,
+  requirement: CatalogRequirementSpec,
   candidates: CatalogPromptItem[],
   cast: CatalogPromptItem[],
   program: RoomProgram,

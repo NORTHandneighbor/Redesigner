@@ -36,6 +36,10 @@ export const restyleJobsTable = pgTable("restyle_jobs", {
   plannerProvider: text("planner_provider"),
   /** True only when Scout was eligible but the managed planner produced the accepted plan. */
   plannerFallbackUsed: boolean("planner_fallback_used").notNull().default(false),
+  /** Immutable visual-composition decisions produced after validated layout planning. */
+  compositionPlan: jsonb("composition_plan"),
+  compositionPlannerProvider: text("composition_planner_provider"),
+  compositionPlannerFallbackUsed: boolean("composition_planner_fallback_used").notNull().default(false),
   outputStorageKey: text("output_storage_key"),
   outputThumbnailStorageKey: text("output_thumbnail_storage_key"),
   gradingStatus: text("grading_status"),

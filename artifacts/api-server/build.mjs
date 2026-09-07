@@ -18,6 +18,7 @@ async function buildAll() {
     entryPoints: {
       index: path.resolve(artifactDir, "src/index.ts"),
       "scout-planner-smoke": path.resolve(artifactDir, "src/scripts/scoutPlannerSmoke.ts"),
+      "room-composition-smoke": path.resolve(artifactDir, "src/scripts/roomCompositionSmoke.ts"),
     },
     platform: "node",
     bundle: true,

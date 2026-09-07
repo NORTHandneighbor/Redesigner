@@ -24,3 +24,4 @@
 - [Render product traceability](render-product-traceability.md) — Shop lists use all selected non-placeholder catalog products; immutable metadata recovers older empty mappings.
 - [Image quality layers](image-quality-layers.md) — Sharp owns technical defects; vision grading owns room/design semantics and exact catalog-product fidelity.
 - [Catalog composition metadata](catalog-composition-metadata.md) — visual traits stay structured; taxonomy, style tags, and image-reference policy are explicit ranking fields.
+- [Room composition planning](room-composition-planning.md) — layout owns physical fit; composition owns hierarchy, styling, lighting, negative space, and non-shoppable fillers.

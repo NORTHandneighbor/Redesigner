@@ -38,6 +38,15 @@ import { analyzeSourceRoom, type RoomAnalysis } from "./roomAnalysis.js";
 import { generateRoomProgram, type RoomProgram } from "./roomProgram.js";
 import { enrichCatalogCandidatesForProgram } from "./catalogCasting.js";
 import { verifyProductPresence } from "./productPresenceVerification.js";
+import {
+  buildCompositionRequirements,
+  buildPreservationRequirements,
+  compositionLogSummary,
+  planRoomComposition,
+  validateRoomCompositionPlan,
+  type CompositionPlannerProvider,
+  type RoomCompositionPlannerResult,
+} from "./roomCompositionPlan.js";
 
 const objectStorageService = new ObjectStorageService();
 const activeJobIds = new Set<string>();
@@ -290,6 +299,35 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
       ? products.filter((product) =>
           product.isPlaceholder || (Boolean(product.id) && placedProductIds.has(product.id!)))
       : products;
+    let compositionResult: RoomCompositionPlannerResult | null = null;
+    if (layoutPlan && roomAnalysis) {
+      const requirements = buildCompositionRequirements(layoutPlan, finalRenderProducts);
+      const preservationRequirements = buildPreservationRequirements(roomAnalysis);
+      const compositionInput = {
+        roomAnalysis,
+        layoutPlan,
+        selectedProducts: finalRenderProducts,
+        roomProgram,
+        roomType: job.roomType,
+        styleId: job.styleId ?? undefined,
+        requirements,
+        preservationRequirements,
+      };
+      await setProgress(jobId, "Planning room composition");
+      if (job.compositionPlan && typeof job.compositionPlan === "object") {
+        compositionResult = {
+          plan: validateRoomCompositionPlan(job.compositionPlan, compositionInput),
+          plannerProvider:
+            (job.compositionPlannerProvider === "scout" ||
+              job.compositionPlannerProvider === "managed"
+              ? job.compositionPlannerProvider
+              : "managed") as CompositionPlannerProvider,
+          plannerFallbackUsed: Boolean(job.compositionPlannerFallbackUsed),
+        };
+      } else {
+        compositionResult = await planRoomComposition(compositionInput, log);
+      }
+    }
     const imageRoleManifest = buildImageRoleManifest(finalRenderProducts);
     const prompt = buildRestylePrompt(
       job.styleId ?? undefined,
@@ -312,6 +350,13 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
         roomProgram,
         attemptLog: recovered.attempts,
         ...buildRestyleJobPlannerCheckpoint(recovered),
+        ...(compositionResult
+          ? {
+              compositionPlan: compositionResult.plan,
+              compositionPlannerProvider: compositionResult.plannerProvider,
+              compositionPlannerFallbackUsed: compositionResult.plannerFallbackUsed,
+            }
+          : {}),
         prompt,
         progress: "Layout validated",
         updatedAt: new Date(),
@@ -328,6 +373,7 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
       jobId,
       plannerProvider: recovered.plannerProvider,
       plannerFallbackUsed: recovered.plannerFallbackUsed,
+      ...(compositionResult ? compositionLogSummary(compositionResult) : {}),
       usedProducts: selectShoppableCatalogItems(products).map((item) => ({
         id: item.id, name: item.name, category: item.requiredCategory ?? item.category,
       })),

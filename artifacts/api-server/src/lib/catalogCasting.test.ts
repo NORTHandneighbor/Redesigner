@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type {
   CatalogPromptItem,
-  FurnishingRequirement,
+  CatalogRequirementSpec,
 } from "./interiorRestyle.js";
 import { planRoomFurnishings } from "./interiorRestyle.js";
 import {
@@ -33,7 +33,7 @@ const program: RoomProgram = {
   excluded: [],
 };
 
-const tableRole: FurnishingRequirement = {
+const tableRole: CatalogRequirementSpec = {
   id: "table",
   label: "coffee table",
   priority: 1,
@@ -71,25 +71,25 @@ describe("catalog casting", () => {
   });
 
   it("maps specific generated office phrases to canonical catalog roles", () => {
-    const chairRole: FurnishingRequirement = {
+    const chairRole: CatalogRequirementSpec = {
       id: "desk-chair",
       label: "Primary work chair",
       priority: 1,
       matchTerms: ["upholstered task chair", "executive office chair"],
     };
-    const storageRole: FurnishingRequirement = {
+    const storageRole: CatalogRequirementSpec = {
       id: "desk-storage",
       label: "Compact storage or file support",
       priority: 1,
       matchTerms: ["lateral file cabinet", "narrow credenza"],
     };
-    const taskLightRole: FurnishingRequirement = {
+    const taskLightRole: CatalogRequirementSpec = {
       id: "task-light",
       label: "Desk or ambient task lamp",
       priority: 1,
       matchTerms: ["adjustable desk lamp", "small table lamp"],
     };
-    const floorLightRole: FurnishingRequirement = {
+    const floorLightRole: CatalogRequirementSpec = {
       id: "floor-light",
       label: "Small floor lamp",
       priority: 2,
@@ -215,7 +215,7 @@ describe("catalog casting", () => {
   });
 
   it("strongly prefers fully measured major furniture over a photo-backed unmeasured alternative", () => {
-    const deskRole: FurnishingRequirement = {
+    const deskRole: CatalogRequirementSpec = {
       id: "desk",
       label: "work desk",
       priority: 1,
@@ -241,7 +241,7 @@ describe("catalog casting", () => {
   });
 
   it("keeps dimensionless small decor eligible and prefers its useful product photo", () => {
-    const decorRole: FurnishingRequirement = {
+    const decorRole: CatalogRequirementSpec = {
       id: "wall-decor",
       label: "small decorative object",
       priority: 2,
