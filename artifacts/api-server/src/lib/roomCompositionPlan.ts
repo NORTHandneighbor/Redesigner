@@ -25,7 +25,8 @@ const FILLER_CATEGORIES = [
   "textile",
   "small_lighting",
   "desk_accessory",
-  "other",
+  "floating_shelf",
+  "generic_soft_seating",
 ] as const;
 const PRIORITIES = ["low", "medium", "high"] as const;
 const PRESERVATION_MODES = ["exact", "functional", "optional"] as const;
@@ -40,6 +41,17 @@ export interface DesignerFiller {
   placement: string;
   visualPriority: (typeof PRIORITIES)[number];
   shoppable: false;
+}
+
+export interface MaterialApplication {
+  target: string;
+  material: string;
+  purpose: string;
+}
+
+export interface PracticalLightingApplication {
+  source: string;
+  purpose: string;
 }
 
 export interface CatalogProductRequirement {
@@ -91,6 +103,7 @@ export interface RoomCompositionPlan {
     textileStrategy: string[];
     darkGroundingNote?: string;
     restrainedAccent?: string;
+    materialApplications: MaterialApplication[];
   };
   stylingStrategy: {
     designerFillers: DesignerFiller[];
@@ -99,8 +112,8 @@ export interface RoomCompositionPlan {
   };
   lightingStrategy: {
     daylightIntent: string;
-    practicalLighting: string[];
-    mood: string;
+    practicalLighting: PracticalLightingApplication[];
+    exposureIntent: string;
   };
   preservedItems: PreservationRequirement[];
   compositionSummary: string;
@@ -133,6 +146,27 @@ const FILLER_SCHEMA = {
     placement: { type: "string" },
     visualPriority: { type: "string", enum: PRIORITIES },
     shoppable: { type: "boolean", enum: [false] },
+  },
+} as const;
+
+const MATERIAL_APPLICATION_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["target", "material", "purpose"],
+  properties: {
+    target: { type: "string" },
+    material: { type: "string" },
+    purpose: { type: "string" },
+  },
+} as const;
+
+const PRACTICAL_LIGHTING_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["source", "purpose"],
+  properties: {
+    source: { type: "string" },
+    purpose: { type: "string" },
   },
 } as const;
 
@@ -172,6 +206,7 @@ export const ROOM_COMPOSITION_PLAN_JSON_SCHEMA = {
         "textileStrategy",
         "darkGroundingNote",
         "restrainedAccent",
+        "materialApplications",
       ],
       properties: {
         dominantWood: { type: ["string", "null"] },
@@ -179,6 +214,12 @@ export const ROOM_COMPOSITION_PLAN_JSON_SCHEMA = {
         textileStrategy: { type: "array", minItems: 1, items: { type: "string" } },
         darkGroundingNote: { type: ["string", "null"] },
         restrainedAccent: { type: ["string", "null"] },
+        materialApplications: {
+          type: "array",
+          minItems: 1,
+          maxItems: 10,
+          items: MATERIAL_APPLICATION_SCHEMA,
+        },
       },
     },
     stylingStrategy: {
@@ -198,11 +239,11 @@ export const ROOM_COMPOSITION_PLAN_JSON_SCHEMA = {
     lightingStrategy: {
       type: "object",
       additionalProperties: false,
-      required: ["daylightIntent", "practicalLighting", "mood"],
+      required: ["daylightIntent", "practicalLighting", "exposureIntent"],
       properties: {
         daylightIntent: { type: "string" },
-        practicalLighting: { type: "array", items: { type: "string" } },
-        mood: { type: "string" },
+        practicalLighting: { type: "array", items: PRACTICAL_LIGHTING_SCHEMA },
+        exposureIntent: { type: "string" },
       },
     },
     preservedItems: {
@@ -293,15 +334,140 @@ function normalizeFiller(value: unknown, index: number): DesignerFiller {
   if (looksLikeSpatialInstruction(purpose) || looksLikeSpatialInstruction(placement)) {
     throw new Error("Room composition spatial constraints cannot become designer fillers");
   }
-  if (category === "other" && !/\b(object|vase|sculpture|tray|clock|frame|stand)\b/i.test(`${purpose} ${placement}`)) {
-    throw new Error("Room composition 'other' filler must identify a physical object");
-  }
   return {
     category: category as DesignerFillerCategory,
     purpose,
     placement,
     visualPriority: filler.visualPriority as DesignerFiller["visualPriority"],
     shoppable: false,
+  };
+}
+
+type GroundingSource = {
+  kind: "catalog-product" | "preserved-object" | "designer-filler" | "architectural-feature";
+  label: string;
+  aliases: string[];
+};
+
+const GENERIC_GROUNDING_WORDS = new Set([
+  "the", "a", "an", "and", "or", "of", "in", "on", "at", "to", "with",
+  "existing", "accepted", "catalog", "product", "room", "zone", "area",
+]);
+
+function tokens(value: string): string[] {
+  return normalized(value).split(" ").filter((token) =>
+    token.length >= 3 && !GENERIC_GROUNDING_WORDS.has(token));
+}
+
+function aliasMatches(value: string, alias: string): boolean {
+  const valueTokens = new Set(tokens(value));
+  const aliasTokens = tokens(alias);
+  if (aliasTokens.length === 0) return false;
+  const shared = aliasTokens.filter((token) => valueTokens.has(token)).length;
+  return shared >= Math.min(2, aliasTokens.length);
+}
+
+function groundingSources(
+  input: Pick<RoomCompositionPlannerInput, "selectedProducts" | "roomAnalysis">,
+  preservedItems: PreservationRequirement[],
+  fillers: DesignerFiller[],
+): GroundingSource[] {
+  const products = input.selectedProducts
+    .filter((product) => !product.isPlaceholder && product.id)
+    .map((product): GroundingSource => ({
+      kind: "catalog-product",
+      label: product.name,
+      aliases: [product.name],
+    }));
+  const objectNouns = new Set([
+    "chair", "desk", "monitor", "lamp", "table", "basket", "art", "artwork",
+    "printer", "scanner", "sofa", "bench", "shelf", "cabinet", "console",
+  ]);
+  const preserved = preservedItems.map((entry): GroundingSource => ({
+    kind: "preserved-object",
+    label: entry.item,
+    aliases: [
+      entry.item,
+      ...tokens(entry.item).filter((token) => objectNouns.has(token)),
+    ],
+  }));
+  const designerFillers = fillers.map((filler): GroundingSource => ({
+    kind: "designer-filler",
+    label: `${filler.category}: ${filler.purpose}`,
+    aliases: [
+      filler.purpose,
+      `${filler.category.replace(/_/g, " ")} ${filler.purpose}`,
+    ],
+  }));
+  const analysis = input.roomAnalysis;
+  const architecturalLabels = [
+    ...analysis.fixedElements.permanentFeatures,
+    ...analysis.fixedElements.builtIns,
+    analysis.fixedElements.flooring.description,
+    analysis.fixedElements.wallFinish.color,
+    analysis.fixedElements.trimAndMillwork,
+    analysis.focalWall.rationale,
+    ...analysis.openings.windows.map((window) => `${window.wallId} window`),
+    ...analysis.openings.doors.map((door) => `${door.wallId} door`),
+  ].filter(Boolean);
+  const architecture = [...new Map(
+    architecturalLabels.map((label) => [normalized(label), label]),
+  ).values()].map((label): GroundingSource => ({
+    kind: "architectural-feature",
+    label,
+    aliases: [label],
+  }));
+  return [...products, ...preserved, ...designerFillers, ...architecture];
+}
+
+function matchingGroundingSources(value: string, sources: GroundingSource[]): GroundingSource[] {
+  return sources.filter((source) => source.aliases.some((alias) => aliasMatches(value, alias)));
+}
+
+function constraintIsPreserved(instruction: string, negativeSpace: string[]): boolean {
+  const commandWords = new Set([
+    "keep", "leave", "preserve", "clear", "clearance", "unobstructed",
+    "unoccupied", "avoid", "because", "identified", "primary",
+  ]);
+  const required = new Set(tokens(instruction).filter((token) => !commandWords.has(token)));
+  return negativeSpace.some((candidate) => {
+    const candidateTokens = new Set(tokens(candidate));
+    const shared = [...required].filter((token) => candidateTokens.has(token)).length;
+    return shared === required.size;
+  });
+}
+
+function normalizeMaterialApplication(
+  value: unknown,
+  index: number,
+  sources: GroundingSource[],
+): MaterialApplication {
+  const application = object(value, `materialStrategy.materialApplications[${index}]`);
+  const target = text(application.target, `materialApplications[${index}].target`, 240);
+  const matches = matchingGroundingSources(target, sources);
+  if (matches.length === 0) {
+    throw new Error(`Room composition material target "${target}" is not grounded in an authorized object or surface`);
+  }
+  return {
+    target,
+    material: text(application.material, `materialApplications[${index}].material`, 240),
+    purpose: text(application.purpose, `materialApplications[${index}].purpose`, 240),
+  };
+}
+
+function normalizePracticalLighting(
+  value: unknown,
+  index: number,
+  sources: GroundingSource[],
+): PracticalLightingApplication {
+  const lighting = object(value, `lightingStrategy.practicalLighting[${index}]`);
+  const source = text(lighting.source, `practicalLighting[${index}].source`, 160);
+  if (matchingGroundingSources(source, sources).length === 0) {
+    throw new Error(`Room composition lighting source "${source}" is not grounded in an existing or approved object`);
+  }
+  return {
+    source,
+    purpose: text(lighting.purpose, `practicalLighting[${index}].purpose`, 240),
   };
 }
 
@@ -313,10 +479,7 @@ function preservationMap(
 
 export function validateRoomCompositionPlan(
   value: unknown,
-  input: Pick<
-    RoomCompositionPlannerInput,
-    "layoutPlan" | "preservationRequirements"
-  >,
+  input: RoomCompositionPlannerInput,
 ): RoomCompositionPlan {
   const root = object(value, "root");
   if (root.version !== 1) throw new Error("Room composition version must be 1");
@@ -331,19 +494,6 @@ export function validateRoomCompositionPlan(
   const focalMoments = texts(styling.focalMoments, "stylingStrategy.focalMoments", 1);
   const heroElement = text(root.heroElement, "heroElement");
   const compositionSummary = text(root.compositionSummary, "compositionSummary", 1000);
-  const compositionText = [
-    heroElement,
-    compositionSummary,
-    ...foreground,
-    ...midground,
-    ...background,
-    ...verticalAccents,
-    ...focalMoments,
-  ];
-  if (compositionText.some((entry) => referencesRejectedProduct(entry, input.layoutPlan))) {
-    throw new Error("Room composition cannot restore or reposition a product rejected by the layout plan");
-  }
-
   const allowedPreservation = preservationMap(input.preservationRequirements);
   const preservedItems = Array.isArray(root.preservedItems)
     ? root.preservedItems.map((entry, index) => {
@@ -360,6 +510,55 @@ export function validateRoomCompositionPlan(
         return { item, mode };
       })
     : [];
+  const designerFillers = Array.isArray(styling.designerFillers)
+    ? styling.designerFillers.map(normalizeFiller)
+    : [];
+  const sources = groundingSources(input, preservedItems, designerFillers);
+  const hierarchyEntries = [
+    heroElement,
+    ...foreground,
+    ...midground,
+    ...background,
+    ...verticalAccents,
+    ...focalMoments,
+  ];
+  if (hierarchyEntries.some((entry) => referencesRejectedProduct(entry, input.layoutPlan))) {
+    throw new Error("Room composition cannot restore or reposition a product rejected by the layout plan");
+  }
+  for (const entry of hierarchyEntries) {
+    const matches = matchingGroundingSources(entry, sources);
+    if (matches.length === 0) {
+      throw new Error(
+        `Room composition hierarchy entry "${entry}" must resolve to an accepted product, preserved object, designer filler, or architectural feature`,
+      );
+    }
+  }
+  const materialApplications = Array.isArray(materials.materialApplications)
+    ? materials.materialApplications.map((entry, index) =>
+        normalizeMaterialApplication(entry, index, sources))
+    : [];
+  if (materialApplications.length === 0) {
+    throw new Error("Room composition materialApplications must contain at least one grounded application");
+  }
+  const practicalLighting = Array.isArray(lighting.practicalLighting)
+    ? lighting.practicalLighting.map((entry, index) =>
+        normalizePracticalLighting(entry, index, sources))
+    : [];
+  const negativeSpaceInstructions = texts(
+    styling.negativeSpaceInstructions,
+    "stylingStrategy.negativeSpaceInstructions",
+    1,
+  );
+  const spatialConstraints = input.requirements.filter(
+    (requirement): requirement is SpatialConstraint => requirement.kind === "spatial-constraint",
+  );
+  for (const constraint of spatialConstraints) {
+    if (!constraintIsPreserved(constraint.instruction, negativeSpaceInstructions)) {
+      throw new Error(
+        `Room composition negative space must preserve validated constraint "${constraint.instruction}" precisely`,
+      );
+    }
+  }
 
   return {
     version: 1,
@@ -377,22 +576,17 @@ export function validateRoomCompositionPlan(
       ...(optionalText(materials.restrainedAccent, "materialStrategy.restrainedAccent")
         ? { restrainedAccent: optionalText(materials.restrainedAccent, "materialStrategy.restrainedAccent") }
         : {}),
+      materialApplications,
     },
     stylingStrategy: {
-      designerFillers: Array.isArray(styling.designerFillers)
-        ? styling.designerFillers.map(normalizeFiller)
-        : [],
-      negativeSpaceInstructions: texts(
-        styling.negativeSpaceInstructions,
-        "stylingStrategy.negativeSpaceInstructions",
-        1,
-      ),
+      designerFillers,
+      negativeSpaceInstructions,
       focalMoments,
     },
     lightingStrategy: {
       daylightIntent: text(lighting.daylightIntent, "lightingStrategy.daylightIntent"),
-      practicalLighting: texts(lighting.practicalLighting, "lightingStrategy.practicalLighting"),
-      mood: text(lighting.mood, "lightingStrategy.mood"),
+      practicalLighting,
+      exposureIntent: text(lighting.exposureIntent, "lightingStrategy.exposureIntent"),
     },
     preservedItems,
     compositionSummary,
@@ -478,19 +672,45 @@ function compositionPrompt(input: RoomCompositionPlannerInput): string {
     productName: product.productName,
     reason: product.reason,
   }));
+  const groundingAllowlist = {
+    acceptedCatalogProducts: input.selectedProducts
+      .filter((product) => !product.isPlaceholder && product.id)
+      .map((product) => product.name),
+    preservedExistingObjects: input.preservationRequirements.map((entry) => entry.item),
+    architecturalFeatures: [
+      ...input.roomAnalysis.fixedElements.permanentFeatures,
+      ...input.roomAnalysis.fixedElements.builtIns,
+      input.roomAnalysis.fixedElements.flooring.description,
+      input.roomAnalysis.fixedElements.wallFinish.color,
+      input.roomAnalysis.fixedElements.trimAndMillwork,
+      input.roomAnalysis.focalWall.rationale,
+    ].filter(Boolean),
+  };
   return (
-    "Create one intentional North + Neighbor room composition plan as strict JSON. " +
+    "Create one intentional, professionally finished North + Neighbor room composition plan as strict JSON. " +
     "This is visual composition planning only. The validated layout is authoritative for product placement, fit, scale, " +
     "orientation, protected zones, and circulation. Never move a catalog product, invent a catalog product, restore an " +
     "omitted product, or contradict a no-placement zone. Spatial constraints are instructions, never physical objects. " +
     "Designer fillers must be real, renderable supporting objects, must remain restrained and unbranded, and must always " +
     "set shoppable to false. Do not turn phrases such as preserve circulation, open floor, walkway, doorway clearance, " +
-    "negative space, or feature-wall visibility into fillers. Establish a clear hero, foreground/midground/background " +
-    "layering, vertical accents, intentional material repetition, textile softness, practical lighting, focal moments, " +
-    "and useful negative space. Functional preservation keeps the function but does not require visual identity; exact " +
+    "negative space, or feature-wall visibility into fillers. Use the minimum number of approved fillers necessary for a " +
+    "complete room; when catalog selection is sparse, use restrained rug, plant, art, books, ceramic, basket, textile, " +
+    "small_lighting, desk_accessory, floating_shelf, or generic_soft_seating fillers rather than leaving the room unfinished. " +
+    "Every hierarchy entry and heroElement must name one concrete accepted catalog product, preserved existing object, " +
+    "approved designer filler, or existing architectural feature. Never use planner role IDs, abstract labels, or an " +
+    "unauthorized object. Deliberately create photographic foreground depth, a primary midground hero, an architectural " +
+    "or furnishing background anchor, vertical balance, and protected negative space. Every materialApplications target " +
+    "must name an authorized object or existing surface and explain the material's compositional purpose. Every practical " +
+    "light must name an existing or approved lighting object and its purpose; never invent architectural light sources. " +
+    "Copy every validated spatial constraint into negativeSpaceInstructions with its specific path/feature wording; do not " +
+    "replace it with a vague summary or place it in hierarchy, fillers, materials, or focal moments. " +
+    "Functional preservation keeps the function but does not require visual identity; exact " +
     "preservation keeps the visible object; optional preservation is retained only when it improves the design. " +
     `House style: ${rules.houseStyle}. Earthy Modern thesis: ${rules.designThesis}. ` +
     `Style ID: ${input.styleId ?? EARTHY_MODERN_STYLE_ID}. Room type: ${input.roomType}. ` +
+    `GROUNDING ALLOWLIST: ${JSON.stringify(groundingAllowlist)}. Use these exact object/feature names in heroElement, ` +
+    "visualHierarchy, focalMoments, materialApplications targets, and practicalLighting sources. A newly proposed " +
+    "designer filler may be referenced only by its exact category and purpose from designerFillers. " +
     `Room analysis: ${JSON.stringify(input.roomAnalysis)}. ` +
     `Validated layout: ${JSON.stringify(input.layoutPlan)}. ` +
     `Selected products: ${JSON.stringify(input.selectedProducts.map((product) => ({

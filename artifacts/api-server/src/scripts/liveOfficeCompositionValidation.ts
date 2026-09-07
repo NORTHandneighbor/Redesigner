@@ -1,0 +1,89 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import fs from "node:fs/promises";
+import { eq } from "drizzle-orm";
+import { db, restyleJobsTable } from "@workspace/db";
+import { buildImageRoleManifest, type CatalogPromptItem, type PipelineLogger } from "../lib/interiorRestyle.js";
+import { ObjectStorageService } from "../lib/objectStorage.js";
+import { startRestyleJob } from "../lib/restyleJobs.js";
+
+const sourceJobId = process.argv[2];
+if (!sourceJobId) throw new Error("Pass a completed office restyle job ID");
+
+const [source] = await db.select().from(restyleJobsTable)
+  .where(eq(restyleJobsTable.id, sourceJobId)).limit(1);
+if (!source || source.roomType !== "home-office") {
+  throw new Error("Source job must be an existing home-office redesign");
+}
+
+const validationJobId = randomUUID();
+const [job] = await db.insert(restyleJobsTable).values({
+  id: validationJobId,
+  requestKey: `live-office-composition-validation-${validationJobId}`,
+  accessToken: randomBytes(32).toString("base64url"),
+  status: "queued",
+  progress: "Preparing live office validation",
+  sourceStorageKey: source.sourceStorageKey,
+  prompt: "Pending validated composition prompt",
+  products: source.products,
+  candidateSnapshot: source.candidateSnapshot,
+  styleId: "earthy-modern",
+  moodId: source.moodId,
+  roomType: "home-office",
+  roomDimensions: source.roomDimensions,
+  attemptLog: [],
+}).returning();
+
+const log: PipelineLogger = {
+  info: (fields, message) => console.log(JSON.stringify({ message, fields })),
+};
+startRestyleJob(job.id, log);
+
+const deadline = Date.now() + 30 * 60_000;
+let completed = job;
+while (Date.now() < deadline) {
+  await new Promise((resolve) => setTimeout(resolve, 5_000));
+  const [current] = await db.select().from(restyleJobsTable)
+    .where(eq(restyleJobsTable.id, job.id)).limit(1);
+  if (!current) throw new Error("Validation job disappeared");
+  completed = current;
+  console.log(JSON.stringify({ jobId: job.id, status: current.status, progress: current.progress }));
+  if (current.status === "completed" || current.status === "failed") break;
+}
+
+if (completed.status !== "completed" || !completed.outputStorageKey) {
+  throw new Error(`Live office validation failed: ${completed.errorMessage ?? completed.status}`);
+}
+
+const products = (Array.isArray(completed.products) ? completed.products : []) as CatalogPromptItem[];
+const manifest = buildImageRoleManifest(products);
+const report = {
+  reportType: "live-office-composition-validation",
+  jobId: completed.id,
+  status: completed.status,
+  sourceStorageKey: completed.sourceStorageKey,
+  outputStorageKey: completed.outputStorageKey,
+  roomCompositionPlan: completed.compositionPlan,
+  compiledGptImagePrompt: completed.prompt,
+  productReferenceManifest: manifest,
+  structuralGrade: completed.structuralGrade,
+};
+await fs.mkdir("reports", { recursive: true });
+await fs.writeFile(
+  "reports/live-office-composition-validation.json",
+  JSON.stringify(report, null, 2),
+);
+
+const storage = new ObjectStorageService();
+const outputUrl = await storage.getSignedDownloadUrl(completed.outputStorageKey, 300);
+const imageResponse = await fetch(outputUrl);
+if (!imageResponse.ok) throw new Error(`Could not download generated image: ${imageResponse.status}`);
+await fs.writeFile(
+  "reports/live-office-composition-validation.png",
+  Buffer.from(await imageResponse.arrayBuffer()),
+);
+console.log(JSON.stringify({
+  event: "live_office_validation_complete",
+  jobId: completed.id,
+  report: "reports/live-office-composition-validation.json",
+  image: "reports/live-office-composition-validation.png",
+}));

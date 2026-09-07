@@ -357,11 +357,13 @@ router.post(
         resolvedStyleId,
         roomType ?? "room",
         parsedDims.dims,
-        matchedItems,
+        renderProducts,
         parsedMood.moodId,
         roomAnalysis,
         roomProgram,
         layoutPlan,
+        undefined,
+        compositionResult?.plan,
       );
 
       req.log.info(

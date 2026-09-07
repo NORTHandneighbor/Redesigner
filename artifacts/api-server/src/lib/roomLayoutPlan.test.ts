@@ -185,9 +185,9 @@ describe("validateRoomLayoutPlan", () => {
     expect(plan.roomSummary.walls[0]).toMatchObject({ id: "north-wall", label: "window wall" });
     expect(plan.roomSummary.focalWall.wallId).toBe("north-wall");
     expect(plan.roomSummary.noPlacementZones).toHaveLength(1);
-    expect(describeRoomLayout(plan)).toMatch(/Preserve all 1 identified circulation paths/);
-    expect(placementInstruction(plan, "carolina")).toMatch(/east craft and activity zone/);
-    expect(placementInstruction(plan, "carolina")).toMatch(/authoritative.*do not relocate.*substitute/i);
+    expect(describeRoomLayout(plan)).toMatch(/Preserve every identified circulation path/);
+    expect(placementInstruction(plan, "carolina")).toMatch(/right side of the room/);
+    expect(placementInstruction(plan, "carolina")).toMatch(/accepted placement.*do not relocate.*substitute/i);
   });
 
   it("rejects overlap and reduces the product count instead of squeezing products together", () => {

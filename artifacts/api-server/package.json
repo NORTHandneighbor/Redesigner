@@ -9,6 +9,7 @@
     "start": "node --enable-source-maps ./dist/index.mjs",
     "smoke:scout-planner": "pnpm run build && node --enable-source-maps ./dist/scout-planner-smoke.mjs",
     "smoke:room-composition": "pnpm run build && node --enable-source-maps ./dist/room-composition-smoke.mjs",
+    "validate:live-office-composition": "pnpm run build && node --enable-source-maps ./dist/live-office-composition-validation.mjs",
     "typecheck": "tsc -b ../../lib/db ../../lib/api-zod && tsc -p tsconfig.json --noEmit",
     "test": "vitest run"
   },

@@ -394,6 +394,7 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
       roomProgram,
       layoutPlan,
       imageRoleManifest,
+      compositionResult?.plan,
     );
     await db
       .update(restyleJobsTable)

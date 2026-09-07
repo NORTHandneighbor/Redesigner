@@ -15,6 +15,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import sharp from "sharp";
+import type { RoomCompositionPlan } from "./roomCompositionPlan.js";
 import {
   buildRestylePrompt,
   buildDesignBrief,
@@ -561,12 +562,13 @@ describe("buildRestylePrompt — catalog items present", () => {
 
   it("prompt prevents unplanned objects while allowing explicit missing-category filler", () => {
     const prompt = buildRestylePrompt("warm-minimal", "living-room", undefined, items);
-    expect(prompt).toContain("Do not add any unlisted objects except");
+    expect(prompt).toContain("APPROVED DESIGNER FILLERS —");
+    expect(prompt).toContain("Add no non-catalog objects");
   });
 
   it("prompt prioritizes listed catalog products", () => {
     const prompt = buildRestylePrompt("warm-minimal", "living-room", undefined, items);
-    expect(prompt).toContain("CATALOG REFERENCES —");
+    expect(prompt).toContain("CATALOG PRODUCT REFERENCES —");
     expect(prompt).toMatch(/IMAGE 2 — Lumbar Armchair/i);
   });
 
@@ -603,8 +605,8 @@ describe("buildRestylePrompt — catalog items present", () => {
       { id: "rug", name: "Plaid Area Rug", category: "rug", imageUrls: ["rug.jpg"] },
     ], { widthFt: 10, lengthFt: 12 }).items;
     const prompt = buildRestylePrompt(undefined, "play-room", { widthFt: 10, lengthFt: 12 }, planned);
-    expect(prompt).toMatch(/activity or play table/i);
-    expect(prompt).toMatch(/Do not stop after adding only two or three pieces/i);
+    expect(prompt).toMatch(/complete, functional, professionally designed children's play room/i);
+    expect(prompt).toMatch(/APPROVED DESIGNER FILLERS/i);
     expect(prompt).toMatch(/NOT SHOPPABLE/i);
     expect(prompt).toMatch(/central floor area for active play/i);
   });
@@ -652,14 +654,15 @@ describe("buildRestylePrompt — catalog items present", () => {
       layoutPlan,
     );
     const headings = [
-      "IMAGE 1 AUTHORITY —",
-      "PERMISSION CONTRACT —",
-      "ARCHITECTURE LOCK —",
-      "ROOM GOAL —",
-      "NORTH + NEIGHBOR / EARTHY MODERN STYLE —",
-      "CATALOG REFERENCES —",
-      "PLACEMENT INSTRUCTIONS —",
-      "NON-CATALOG FILLERS —",
+      "IMAGE 1 / ORIGINAL-ROOM AUTHORITY —",
+      "FINISHED-ROOM DESIGN INTENT —",
+      "PRESERVED EXISTING OBJECTS —",
+      "CATALOG PRODUCT REFERENCES —",
+      "VISUAL COMPOSITION —",
+      "APPROVED DESIGNER FILLERS —",
+      "MATERIAL APPLICATIONS —",
+      "LIGHTING STRATEGY —",
+      "EARTHY MODERN STYLE —",
       "PHOTOGRAPHY / RENDERING STANDARD —",
       "NEGATIVE CONSTRAINTS —",
     ];
@@ -667,24 +670,134 @@ describe("buildRestylePrompt — catalog items present", () => {
     for (let index = 1; index < headings.length; index++) {
       expect(prompt.indexOf(headings[index - 1])).toBeLessThan(prompt.indexOf(headings[index]));
     }
-    expect(prompt).toContain("IMAGE 2 — Oak Lounge Chair, catalog ID chair-123");
+    expect(prompt).toContain("IMAGE 2 — Oak Lounge Chair");
+    expect(prompt).not.toContain("chair-123");
     expect(prompt).toContain("recognizable silhouette, proportions, material, finish, legs/base, upholstery");
     expect(prompt).toContain("Do not substitute another design");
-    expect(prompt).toContain('AUTHORITATIVE PRODUCT PLACEMENT — required role "seating"');
+    expect(prompt).toContain("Place Oak Lounge Chair");
+    expect(prompt).not.toMatch(/normalized|zoneId|required role|x=0\./i);
+    expect(prompt.split(/\s+/).length).toBeLessThan(900);
+  });
+
+  it("compiles the validated composition plan into a grounded renderer prompt without planner internals or architecture contradictions", () => {
+    const product: CatalogPromptItem = {
+      ...makeCatalogItem("Oak Lounge Chair"),
+      id: "chair-123",
+      requiredCategory: "seating-role-internal",
+      imageUrls: ["chair-primary.jpg"],
+    };
+    const layoutPlan = authoritativeLayout(product.id!, product.name);
+    layoutPlan.placements[0].zoneId = "internal-zone-uuid-123";
+    const { analysis, program } = makeStage4Context();
+    analysis.fixedElements.wallFinish.color = "muted green";
+    analysis.fixedElements.permanentFeatures = ["green wall paneling"];
+    const composition: RoomCompositionPlan = {
+      version: 1,
+      heroElement: "The Oak Lounge Chair is the midground hero",
+      visualHierarchy: {
+        foreground: ["The wool rug creates foreground softness"],
+        midground: ["The Oak Lounge Chair anchors the midground"],
+        background: ["The green wall paneling holds the background"],
+        verticalAccents: ["The sculptural plant creates vertical balance"],
+      },
+      materialStrategy: {
+        dominantWood: "warm oak",
+        secondaryMaterials: ["aged bronze"],
+        textileStrategy: ["nubby wool"],
+        materialApplications: [{
+          target: "Oak Lounge Chair",
+          material: "nubby oat wool",
+          purpose: "make the accepted chair tactile and prominent",
+        }],
+      },
+      stylingStrategy: {
+        designerFillers: [
+          {
+            category: "rug",
+            purpose: "create foreground softness",
+            placement: "at the camera edge outside the walkway",
+            visualPriority: "low",
+            shoppable: false,
+          },
+          {
+            category: "plant",
+            purpose: "create vertical balance",
+            placement: "beside the green wall paneling",
+            visualPriority: "medium",
+            shoppable: false,
+          },
+          {
+            category: "small_lighting",
+            purpose: "provide a compact floor lamp",
+            placement: "beside the Oak Lounge Chair",
+            visualPriority: "low",
+            shoppable: false,
+          },
+        ],
+        negativeSpaceInstructions: ["Keep the entry-to-window circulation path completely open"],
+        focalMoments: ["The Oak Lounge Chair is the primary focal moment"],
+      },
+      lightingStrategy: {
+        daylightIntent: "Preserve warm daylight from the existing window",
+        practicalLighting: [{
+          source: "compact floor lamp",
+          purpose: "create a warm reading pool beside the chair",
+        }],
+        exposureIntent: "Balance interior exposure without clipping the window",
+      },
+      preservedItems: [
+        { item: "original artwork", mode: "exact" },
+        { item: "task chair", mode: "functional" },
+        { item: "basket", mode: "optional" },
+      ],
+      compositionSummary: "A complete Earthy Modern reading room with layered depth and deliberate negative space.",
+    };
+    const prompt = buildRestylePrompt(
+      program.styleId,
+      "living-room",
+      undefined,
+      [product],
+      program.moodId,
+      analysis,
+      program,
+      layoutPlan,
+      buildImageRoleManifest([product]),
+      composition,
+    );
+
+    const ordered = [
+      "IMAGE 1 / ORIGINAL-ROOM AUTHORITY —",
+      "FINISHED-ROOM DESIGN INTENT —",
+      "PRESERVED EXISTING OBJECTS —",
+      "CATALOG PRODUCT REFERENCES —",
+      "VISUAL COMPOSITION —",
+      "APPROVED DESIGNER FILLERS —",
+      "MATERIAL APPLICATIONS —",
+      "LIGHTING STRATEGY —",
+      "EARTHY MODERN STYLE —",
+      "PHOTOGRAPHY / RENDERING STANDARD —",
+      "NEGATIVE CONSTRAINTS —",
+    ];
+    ordered.slice(1).forEach((heading, index) =>
+      expect(prompt.indexOf(ordered[index])).toBeLessThan(prompt.indexOf(heading)));
+    expect(prompt).toContain("Exact preservation: keep the visible original artwork unchanged");
+    expect(prompt).toContain("Functional preservation: retain the function of task chair, but allow visual restyling or replacement");
+    expect(prompt).toContain("Optional preservation: keep basket only when compositionally useful");
+    expect(prompt).toContain("Use nubby oat wool on Oak Lounge Chair");
+    expect(prompt).toContain("Use compact floor lamp to create a warm reading pool");
+    expect(prompt).toContain("Keep the entry-to-window circulation path completely open");
+    expect(prompt).not.toMatch(/internal-zone|seating-role-internal|chair-123|normalized|x=0\./i);
+    expect(prompt.match(/green wall paneling/gi)?.length).toBeGreaterThan(0);
+    expect(prompt).not.toMatch(/NEGATIVE CONSTRAINTS[^\n]*green wall paneling/i);
     expect(prompt.split(/\s+/).length).toBeLessThan(900);
   });
 
   it("separates strict architecture from high furniture and styling freedom", () => {
     const prompt = buildRestylePrompt(undefined, "bedroom", undefined, []);
 
-    expect(prompt).toContain(
-      "architectureLock: strict; existingFurnitureFreedom: high; stylingFreedom: high",
-    );
-    expect(prompt).toMatch(/camera position, perspective, walls, windows, doors, ceiling/i);
-    expect(prompt).toMatch(/permanent built-ins.*room proportions/i);
-    expect(prompt).toMatch(/existing movable furniture may be replaced/i);
-    expect(prompt).toMatch(/styling can be freely redesigned/i);
-    expect(prompt).toMatch(/unless the user explicitly requested it be kept/i);
+    expect(prompt).toMatch(/exact camera, perspective, crop, room proportions, walls, windows, doors, ceiling/i);
+    expect(prompt).toMatch(/permanent built-ins/i);
+    expect(prompt).toContain("FINISHED-ROOM DESIGN INTENT");
   });
 
   it("includes style palette materials and forms in the shared design brief", () => {
@@ -1528,9 +1641,9 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
     expect(mockEditWithGptImage.mock.calls[0][1])
       .not.toContain("https://storage.example.com/omitted.jpg");
     const insertionPrompt = String(mockEditWithGptImage.mock.calls[0][2]);
-    expect(insertionPrompt).toContain("AUTHORITATIVE PRODUCT PLACEMENT");
-    expect(insertionPrompt).toContain('required role "seating"');
-    expect(insertionPrompt).toMatch(/do not relocate, rotate, resize, substitute, omit, duplicate/i);
+    expect(insertionPrompt).toContain("Place Placed Oak Chair");
+    expect(insertionPrompt).toMatch(/do not relocate, resize, substitute, omit, or duplicate/i);
+    expect(insertionPrompt).not.toMatch(/normalized|zoneId|required role|x=0\./i);
     expect(insertionPrompt).not.toContain("Omitted Walnut Table");
   });
 
@@ -1571,15 +1684,14 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
     expect(clearPrompt).toMatch(/trim and millwork/i);
     expect(clearPrompt).toMatch(/linen removable window treatments/i);
     expect(clearPrompt).toMatch(/keep the existing flooring/i);
-    expect(clearPrompt).toMatch(/Preserve these existing functional items exactly.*desk, monitor/i);
+    expect(clearPrompt).toMatch(/Functional preservation: retain the use of desk, monitor/i);
     for (const call of mockEditWithGptImage.mock.calls) {
       const passPrompt = String(call[2]);
       expect(passPrompt.match(/DESIGN BRIEF —/g)).toHaveLength(1);
-      expect(passPrompt.match(/ARCHITECTURE LOCK —/g)).toHaveLength(1);
+      expect(passPrompt.match(/IMAGE 1 \/ ORIGINAL-ROOM AUTHORITY —/g)).toHaveLength(1);
       expect(passPrompt.match(/PHOTOGRAPHY \/ RENDERING STANDARD —/g)).toHaveLength(1);
       expect(passPrompt.match(/NEGATIVE CONSTRAINTS —/g)).toHaveLength(1);
-      expect(passPrompt).toContain("OPENING INVENTORY");
-      expect(passPrompt).toContain("Exactly 0 door(s): 0 doors");
+      expect(passPrompt).toContain("Preserve exactly 0 observed windows and 0 observed doors");
       expect(passPrompt).toContain("desk, monitor");
       expect(passPrompt).not.toContain("KEEP_EVERYTHING_ELSE");
       expect(passPrompt).not.toContain("OUTPUT QUALITY");

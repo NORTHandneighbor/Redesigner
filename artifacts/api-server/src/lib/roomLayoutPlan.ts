@@ -1991,23 +1991,33 @@ export function placementInstruction(
     throw new RoomLayoutPlanningError(
       `No validated placement for product ${productId}`,
     );
-  const wall = placement.wallId ? ` anchored to ${placement.wallId}` : "";
+  const wall = placement.wallId
+    ? plan.roomSummary.walls.find((candidate) => candidate.id === placement.wallId)?.label
+    : null;
+  const horizontalCenter = placement.x + placement.width / 2;
+  const depthCenter = placement.y + placement.depth / 2;
+  const horizontal = horizontalCenter < 0.4
+    ? "left side of the room"
+    : horizontalCenter > 0.6
+      ? "right side of the room"
+      : "central portion of the room";
+  const depth = depthCenter < 0.4
+    ? "toward the back"
+    : depthCenter > 0.6
+      ? "toward the foreground"
+      : "through the middle depth";
+  const orientation = placement.orientation
+    .replace(/-/g, " ")
+    .replace(/\bfront facing\b/i, "facing naturally into the room");
+  const anchor = wall ? ` against the ${wall}` : ` on the ${placement.surface}`;
   const clearanceStatus =
     plan.roomSummary.dimensionSource === "provided"
-      ? "Server clearance checks passed: boundary, overlap, obstruction, front, side, and main walkway."
-      : "This is a conservative image-estimated placement, not a verified measured fit; preserve generous clearance and do not claim fit verification.";
+      ? "Keep its validated front and side clearances and the main walkway fully open."
+      : "This is a conservative image-estimated placement, not a verified measured fit; preserve generous clearance.";
   return (
-    `AUTHORITATIVE PRODUCT PLACEMENT — required role "${placement.requiredCategory}": put this exact product in zone ` +
-    `${placement.zoneId} ("${placement.intendedZone}") on the ${placement.surface}${wall}, ` +
-    `at normalized top-down position x=${placement.x.toFixed(3)}, y=${placement.y.toFixed(3)}, occupying ` +
-    `width=${placement.width.toFixed(3)} and depth=${placement.depth.toFixed(3)}, oriented ${placement.orientation}. ` +
-    `Use its true ${placement.widthIn}"W × ${placement.depthIn}"D × ${placement.heightIn}"H dimensions. Preserve at least ` +
-    `${placement.frontClearanceIn}" front clearance, ${placement.sideClearanceIn}" side clearance, and a ` +
-    `${placement.mainWalkwayIn}" main walkway. ${clearanceStatus} Reason: ${placement.reason} ` +
-    `This placement is authoritative: do not relocate, rotate, resize, substitute, omit, duplicate, or independently redesign it. ` +
-    (placement.referenceImageIndex !== null
-      ? `Preserve exact product identity from catalog reference image index ${placement.referenceImageIndex}. `
-      : "")
+    `Place ${placement.productName}${anchor}, on the ${horizontal} ${depth}, ${orientation}. ` +
+    `Keep its true ${placement.widthIn}"W × ${placement.depthIn}"D × ${placement.heightIn}"H scale. ` +
+    `${clearanceStatus} Preserve this accepted placement and exact product identity; do not relocate, resize, substitute, omit, or duplicate it.`
   );
 }
 
@@ -2017,19 +2027,11 @@ export function describeRoomLayout(plan: RoomLayoutPlan): string {
     .map((item) => item.productName)
     .join(", ");
   return (
-    `AUTHORITATIVE ROOM PLACEMENT CONTRACT: ${plan.roomSummary.boundaryDescription} ` +
-    `Approximate plane: ${plan.roomSummary.approximateWidthFt ?? "unknown"}ft wide × ` +
-    `${plan.roomSummary.approximateDepthFt ?? "unknown"}ft deep (${plan.roomSummary.dimensionSource}). ` +
-    `Walls: ${plan.roomSummary.walls.map((wall) => `${wall.id} (${wall.label})`).join(", ")}. ` +
-    `Focal wall: ${plan.roomSummary.focalWall.wallId}. ` +
-    `Furniture zones: ${plan.roomSummary.recommendedFurnitureZones.map((zone) => `${zone.id} (${zone.label})`).join(", ")}. ` +
-    `Preserve all ${plan.roomSummary.circulationZones.length} identified circulation paths and avoid all ` +
-    `${plan.roomSummary.noPlacementZones.length} no-placement zones plus every door, window, ` +
-    `closet, built-in, and vent clearance. Follow each product's planned zone exactly; perspective may adjust appearance ` +
-    `but not zone, mounting surface, orientation, or functional relationship. ` +
+    `AUTHORITATIVE ROOM PLACEMENT: ${plan.roomSummary.boundaryDescription}. ` +
+    `Preserve every identified circulation path, no-placement area, doorway, window, built-in, and vent clearance. ` +
     `Render only these ${plan.roomSummary.dimensionSource === "provided" ? "validated" : "conservative image-estimated"} products: ${placed}. ` +
     (omitted ? `Do not render these omitted products: ${omitted}. ` : "") +
-    `Never add duplicates or random furniture. The image model has no authority to redesign this layout. ` +
+    `Never duplicate, substitute, or independently reposition an accepted catalog product. ` +
     plan.placements.map((placement) => placementInstruction(plan, placement.productId)).join(" ")
   );
 }

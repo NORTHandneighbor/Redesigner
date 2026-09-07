@@ -19,6 +19,7 @@ import {
 } from "./roomLayoutPlan.js";
 import type { RoomAnalysis } from "./roomAnalysis.js";
 import type { RoomProgram } from "./roomProgram.js";
+import type { RoomCompositionPlan } from "./roomCompositionPlan.js";
 import {
   GRADE_ARCH_PASS,
   GRADE_BUILDABILITY_PASS,
@@ -1460,18 +1461,40 @@ function designBriefFromPrompt(prompt: string, styleId?: string): string {
   return match?.[0] ?? legacyDesignBrief(styleId, undefined, loadRoomRulesGuidance());
 }
 
-function conciseNegativeConstraints(rules: RoomRulesGuidance, styleId?: string): string {
-  const rulesText = rules.avoidList
+function conflictsWithPreservedArchitecture(value: string, analysis?: RoomAnalysis | null): boolean {
+  if (!analysis) return false;
+  const architecture = [
+    analysis.fixedElements.wallFinish.color,
+    analysis.fixedElements.flooring.description,
+    analysis.fixedElements.trimAndMillwork,
+    ...analysis.fixedElements.permanentFeatures,
+    ...analysis.fixedElements.builtIns,
+  ].join(" ").toLowerCase();
+  const meaningful = value.toLowerCase().match(/[a-z]+/g)?.filter((word) =>
+    word.length >= 4 && !["avoid", "generic", "style", "room"].includes(word)) ?? [];
+  return meaningful.filter((word) => architecture.includes(word)).length >= 2;
+}
+
+function conciseNegativeConstraints(
+  rules: RoomRulesGuidance,
+  styleId?: string,
+  analysis?: RoomAnalysis | null,
+): string {
+  const clean = (value: string) => value
     .replace(/^avoid:\s*/i, "")
     .split(/[;,]/)
     .map((part) => part.trim())
     .filter((part) =>
       Boolean(part) &&
-      !/window|door|wall|opening|architecture|camera|perspective|crop|room dimensions/i.test(part),
+      !/window|door|opening|architecture|camera|perspective|crop|room dimensions/i.test(part) &&
+      !conflictsWithPreservedArchitecture(part, analysis),
     )
-    .slice(0, 7)
     .map((part) => part.split(/\s+/).slice(0, 8).join(" "));
-  return `NEGATIVE CONSTRAINTS — ${[...new Set([...rulesText, ...rules.styleAvoid])].join("; ")}.`;
+  const constraints = [...new Set([
+    ...clean(rules.avoidList),
+    ...rules.styleAvoid.flatMap(clean),
+  ])].slice(0, 8);
+  return `NEGATIVE CONSTRAINTS — ${constraints.join("; ")}.`;
 }
 
 function architectureAndQualityClauses(
@@ -1490,8 +1513,92 @@ function architectureAndQualityClauses(
     "clean straight lines, accurate scale, natural contact shadows, and photorealistic detail generated natively. " +
     `${describeOpeningInventory(analysis)} ${describeFunctionCriticalItems(analysis, rules)} ` +
     "HARD FAIL: any invented opening, missing opening, or changed opening is unacceptable. " +
-    conciseNegativeConstraints(rules, styleId)
+    conciseNegativeConstraints(rules, styleId, analysis)
   );
+}
+
+function preservationInstructions(
+  plan?: RoomCompositionPlan,
+  analysis?: RoomAnalysis | null,
+): string {
+  if (!plan || plan.preservedItems.length === 0) {
+    if (analysis?.functionCriticalItems?.length) {
+      return `Functional preservation: retain the use of ${analysis.functionCriticalItems.join(", ")}, ` +
+        "but allow visual restyling or replacement only with an authorized item.";
+    }
+    return "No existing movable object has a composition-specific preservation requirement.";
+  }
+  const byMode = (mode: "exact" | "functional" | "optional") =>
+    plan.preservedItems.filter((entry) => entry.mode === mode).map((entry) => entry.item);
+  const exact = byMode("exact");
+  const functional = byMode("functional");
+  const optional = byMode("optional");
+  return [
+    exact.length > 0
+      ? `Exact preservation: keep the visible ${exact.join(", ")} unchanged.`
+      : "",
+    functional.length > 0
+      ? `Functional preservation: retain the function of ${functional.join(", ")}, but allow visual restyling or replacement with an authorized item.`
+      : "",
+    optional.length > 0
+      ? `Optional preservation: keep ${optional.join(", ")} only when compositionally useful.`
+      : "",
+  ].filter(Boolean).join(" ");
+}
+
+function rendererOpeningInventory(analysis?: RoomAnalysis | null): string {
+  if (!analysis) {
+    return "Preserve every opening visible in Image 1; do not invent any opening.";
+  }
+  const windows = analysis.openings.windows.length;
+  const doors = analysis.openings.doors.length;
+  return `Preserve exactly ${windows} observed window${windows === 1 ? "" : "s"} and ` +
+    `${doors} observed door${doors === 1 ? "" : "s"}, each in its visible position and size; ` +
+    "do not invent, remove, duplicate, move, resize, or convert an opening.";
+}
+
+function compositionInstructions(plan?: RoomCompositionPlan): string {
+  if (!plan) return "Create clear foreground, midground, and background depth around the accepted room layout.";
+  const hierarchy = plan.visualHierarchy;
+  return (
+    `Make ${plan.heroElement} the visual hero. ` +
+    `Foreground: ${hierarchy.foreground.join("; ")}. ` +
+    `Midground: ${hierarchy.midground.join("; ")}. ` +
+    `Background: ${hierarchy.background.join("; ")}. ` +
+    (hierarchy.verticalAccents.length > 0
+      ? `Vertical balance: ${hierarchy.verticalAccents.join("; ")}. `
+      : "") +
+    `Focal moments: ${plan.stylingStrategy.focalMoments.join("; ")}. ` +
+    `Keep negative space: ${plan.stylingStrategy.negativeSpaceInstructions.join("; ")}.`
+  );
+}
+
+function designerFillerInstructions(plan?: RoomCompositionPlan): string {
+  const fillers = plan?.stylingStrategy.designerFillers ?? [];
+  if (fillers.length === 0) return "Add no non-catalog objects.";
+  return fillers.map((filler) =>
+    `Add one unbranded ${filler.category.replace(/_/g, " ")} ${filler.placement} to ${filler.purpose}; ` +
+    `keep it ${filler.visualPriority} priority and non-shoppable.`
+  ).join(" ");
+}
+
+function materialApplicationInstructions(plan?: RoomCompositionPlan): string {
+  const applications = plan?.materialStrategy.materialApplications ?? [];
+  if (applications.length === 0) return "Use restrained, believable natural materials on authorized objects and existing surfaces.";
+  return applications.map((application) =>
+    `Use ${application.material} on ${application.target} to ${application.purpose}.`
+  ).join(" ");
+}
+
+function lightingInstructions(plan?: RoomCompositionPlan): string {
+  if (!plan) return "Preserve the existing natural-light direction with warm, realistic exposure.";
+  const practical = plan.lightingStrategy.practicalLighting.map((lighting) =>
+    `Use ${lighting.source} to ${lighting.purpose}.`
+  ).join(" ");
+  return (
+    `${plan.lightingStrategy.daylightIntent}. ${practical} ` +
+    `${plan.lightingStrategy.exposureIntent}.`
+  ).replace(/\s+/g, " ").trim();
 }
 
 /**
@@ -1509,6 +1616,7 @@ export function buildRestylePrompt(
   roomProgram?: RoomProgram | null,
   layoutPlan?: RoomLayoutPlan,
   imageRoleManifest?: ImageRoleManifestEntry[],
+  compositionPlan?: RoomCompositionPlan | null,
 ): string {
   const room = ROOM_LABELS[roomType] ?? roomType.replace(/-/g, " ");
   const rules = loadRoomRulesGuidance();
@@ -1542,14 +1650,14 @@ export function buildRestylePrompt(
         const imageNumber = index + 2;
         if (reference.kind === "secondary") {
           return (
-            `IMAGE ${imageNumber} — additional angle of ${clip(item.name, 60)}, catalog ID ${item.id ?? "unavailable"}. ` +
+            `IMAGE ${imageNumber} — additional angle of ${clip(item.name, 60)}. ` +
             "Use only to resolve this same product's three-dimensional geometry and visible construction; it is not a separate product."
           );
         }
         return (
-          `IMAGE ${imageNumber} — ${clip(item.name, 60)}, catalog ID ${item.id ?? "unavailable"}${describeItemSize(item)}. ` +
-          "Reproduce its recognizable silhouette, proportions, material, finish, legs/base, upholstery, and visible " +
-          "construction. Place it according to the layout plan. Do not substitute another design."
+          `IMAGE ${imageNumber} — ${clip(item.name, 60)}${describeItemSize(item)}. ` +
+           "Reproduce its recognizable silhouette, proportions, material, finish, legs/base, upholstery, and visible " +
+           "construction. Do not substitute another design."
         );
       }).join(" ")
     : "No catalog product images are attached.";
@@ -1558,7 +1666,7 @@ export function buildRestylePrompt(
   const descriptionLedText = descriptionLedProducts.length > 0
     ? ` Products without an attached image remain exact catalog identities and are description-led only: ${
         descriptionLedProducts.map((item) =>
-          `${clip(item.name, 50)} (catalog ID ${item.id ?? "unavailable"}, ${item.category}${describeItemSize(item)})`
+          `${clip(item.name, 50)} (${item.category}${describeItemSize(item)})`
         ).join("; ")
       }. Do not imply or substitute a different product.`
     : "";
@@ -1568,53 +1676,47 @@ export function buildRestylePrompt(
       ).join(" ")
     : `${plan.openFloorGuidance} Use conservative, credible scale and preserve all circulation.`;
   const placeholders = selectPlaceholderItems(renderableCatalogItems);
-  const placeholderText = placeholders.length > 0
+  const legacyPlaceholderText = placeholders.length > 0
     ? placeholders.map((item) =>
         `Add one restrained, unbranded ${item.category} for required role "${item.requiredCategory ?? item.category}". ` +
         "This is an AI-generated filler, NOT SHOPPABLE, and must not imitate or imply a catalog product."
       ).join(" ")
-    : "Do not invent non-catalog furniture or decor.";
-  const editableFinishes = roomProgram && roomAnalysis
-    ? (() => {
-        const textile = roomProgram.materialStory.find((material) =>
-          /linen|cotton|wool|woven|textile/i.test(material),
-        ) ?? roomProgram.materialStory[0];
-        return (
-          `Restyle only editable finishes: apply "${roomProgram.paletteAnchors.wallTreatment}" to existing wall surfaces; ` +
-          `refresh the existing ${roomAnalysis.fixedElements.trimAndMillwork} trim and millwork with a restrained finish ` +
-          `coordinated to ${roomProgram.paletteAnchors.dominantWood}, without changing profiles or dimensions; use tailored ` +
-          `${textile} removable window treatments only on existing windows; keep the existing flooring. `
-        );
-      })()
-    : "";
-  const roomGoal = (
-    `Create a complete, functional ${room}. Remove movable furnishings and decor replaced by this plan, then furnish only ` +
-    `with the listed catalog products and explicit fillers. Required roles: ${
-      plan.requirements.map((requirement) => requirement.label).join(", ") || "room-appropriate essentials"
-    }. ${editableFinishes}${plan.openFloorGuidance} Do not stop after adding only two or three pieces when required functions ` +
-    `are still missing. Do not add any unlisted objects except the explicitly identified non-shoppable fillers. ` +
-    `${describeDimensions(dimensions)}` +
-    (!dimensions?.widthFt || !dimensions.lengthFt || !dimensions.ceilingHeightFt
-      ? "This is an ESTIMATED LAYOUT, not verified fit; use conservative scale and never claim measured fit."
-      : "")
+    : "Add no non-catalog objects.";
+  const finishedIntent = compositionPlan
+    ? `${compositionPlan.compositionSummary} Create a complete, professionally designed ${room}, not a catalog-placement visualization.`
+    : (() => {
+        const editableFinishes = roomProgram && roomAnalysis
+          ? `Apply ${roomProgram.paletteAnchors.wallTreatment} to existing wall surfaces; refresh the existing ` +
+            `${roomAnalysis.fixedElements.trimAndMillwork} trim and millwork without changing profiles or dimensions; ` +
+            `use tailored ${roomProgram.materialStory.find((material) => /linen|cotton|wool|woven|textile/i.test(material)) ?? roomProgram.materialStory[0]} ` +
+            "removable window treatments only on existing windows; keep the existing flooring. "
+          : "";
+        return `Create a complete, functional, professionally designed ${room}. ${editableFinishes}${designBrief}`;
+      })();
+  const fillers = compositionPlan
+    ? designerFillerInstructions(compositionPlan)
+    : legacyPlaceholderText;
+  const styleDefinition = (
+    `${rules.designThesis} Use ${rules.paletteMaterials.slice(0, 5).join(", ")}. ` +
+    `Required signals: ${rules.requiredSignals.slice(0, 5).join(", ")}. ` +
+    `Forms: ${rules.forms.slice(0, 4).join(", ")}.`
   ).replace(/\s+/g, " ").trim();
+  const dimensionCaution = !dimensions?.widthFt || !dimensions.lengthFt || !dimensions.ceilingHeightFt
+    ? "This is an image-estimated layout; keep scale conservative and never claim measured fit."
+    : describeDimensions(dimensions);
 
   return [
-    `IMAGE 1 AUTHORITY — Image 1 is the untouched original ${room} and the sole authority for camera, perspective, crop, architecture, openings, fixed elements, and room geometry.`,
-    "PERMISSION CONTRACT — architectureLock: strict; existingFurnitureFreedom: high; stylingFreedom: high. " +
-      "Architecture includes camera position, perspective, walls, windows, doors, ceiling, permanent built-ins, and room proportions. " +
-      "Existing movable furniture may be replaced unless the user explicitly requested it be kept. Styling can be freely redesigned " +
-      "within the catalog, layout, and North + Neighbor constraints.",
-    `ARCHITECTURE LOCK — ${rules.architectureClause} ${describeOpeningInventory(roomAnalysis)} ${describeFunctionCriticalItems(roomAnalysis, rules)} ` +
-      "Preserve only explicitly requested or function-critical movable items when no authorized same-role replacement exists. " +
-      "HARD FAIL: invented, removed, moved, or resized architecture or openings.",
-    `ROOM GOAL — ${roomGoal}`,
-    `NORTH + NEIGHBOR / EARTHY MODERN STYLE — ${designBrief}`,
-    `CATALOG REFERENCES — ${catalogReferences}${descriptionLedText}`,
-    `PLACEMENT INSTRUCTIONS — ${placementText}`,
-    `NON-CATALOG FILLERS — ${placeholderText}`,
+    `IMAGE 1 / ORIGINAL-ROOM AUTHORITY — Preserve Image 1's exact camera, perspective, crop, room proportions, walls, windows, doors, ceiling, flooring, permanent built-ins, and fixed architectural features. ${rendererOpeningInventory(roomAnalysis)} HARD FAIL: inventing, removing, moving, or resizing architecture or openings. ${dimensionCaution}`,
+    `FINISHED-ROOM DESIGN INTENT — ${finishedIntent}`,
+    `PRESERVED EXISTING OBJECTS — ${preservationInstructions(compositionPlan ?? undefined, roomAnalysis)}`,
+    `CATALOG PRODUCT REFERENCES — ${catalogReferences}${descriptionLedText} ${placementText}`,
+    `VISUAL COMPOSITION — ${compositionInstructions(compositionPlan ?? undefined)}`,
+    `APPROVED DESIGNER FILLERS — ${fillers}`,
+    `MATERIAL APPLICATIONS — ${materialApplicationInstructions(compositionPlan ?? undefined)}`,
+    `LIGHTING STRATEGY — ${lightingInstructions(compositionPlan ?? undefined)}`,
+    `EARTHY MODERN STYLE — ${styleDefinition}`,
     `PHOTOGRAPHY / RENDERING STANDARD — North + Neighbor visual standard: ${rules.visualQuality} Render true product detail, believable material texture, accurate scale, natural contact shadows, straight lines, and crisp photorealistic edges.`,
-    conciseNegativeConstraints(rules, styleId),
+    conciseNegativeConstraints(rules, styleId, roomAnalysis),
   ].join("\n");
 }
 
@@ -2045,7 +2147,9 @@ export async function callInteriorDesign(
         retryCorrection = "",
       ): Promise<GeneratedImage> => {
         await options.onProgress?.("Rendering the complete room");
-        const isProductionPrompt = prompt.includes("IMAGE 1 AUTHORITY —");
+        const isProductionPrompt =
+          prompt.includes("IMAGE 1 / ORIGINAL-ROOM AUTHORITY —") ||
+          prompt.includes("IMAGE 1 AUTHORITY —");
         return editWithRetry(
           sourceUrl,
           selectedReferences.map(({ photo }) => photo),

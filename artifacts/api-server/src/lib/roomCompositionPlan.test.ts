@@ -129,12 +129,12 @@ function layout(): RoomLayoutPlan {
 function validPlan(): RoomCompositionPlan {
   return {
     version: 1,
-    heroElement: "The oak workstation against the paneled wall",
+    heroElement: "The Oak Work Desk is the workstation hero",
     visualHierarchy: {
-      foreground: ["A restrained wool rug softens the camera edge"],
-      midground: ["The oak desk anchors the working zone"],
+      foreground: ["The rug creates restrained foreground softness at the camera edge"],
+      midground: ["The Oak Work Desk anchors the working area"],
       background: ["The paneled feature wall frames the workstation"],
-      verticalAccents: ["A tall plant balances the window side"],
+      verticalAccents: ["The plant softens the workstation geometry with vertical balance"],
     },
     materialStrategy: {
       dominantWood: "warm oak",
@@ -142,22 +142,49 @@ function validPlan(): RoomCompositionPlan {
       textileStrategy: ["low-pile wool under the workstation"],
       darkGroundingNote: "charcoal task-light details",
       restrainedAccent: "muted rust in one textile",
+      materialApplications: [{
+        target: "Oak Work Desk",
+        material: "warm oak",
+        purpose: "make the accepted desk the dominant natural-material anchor",
+      }],
     },
     stylingStrategy: {
-      designerFillers: [{
-        category: "plant",
-        purpose: "soften the workstation geometry",
-        placement: "in the back corner beside the desk",
-        visualPriority: "medium",
-        shoppable: false,
-      }],
-      negativeSpaceInstructions: ["Preserve generous open circulation from the door to the desk"],
-      focalMoments: ["Desk, lamp, and paneled wall read as one composed workstation"],
+      designerFillers: [
+        {
+          category: "plant",
+          purpose: "soften the workstation geometry",
+          placement: "in the back corner beside the desk",
+          visualPriority: "medium",
+          shoppable: false,
+        },
+        {
+          category: "rug",
+          purpose: "create restrained foreground softness",
+          placement: "at the camera edge without crossing the walkway",
+          visualPriority: "low",
+          shoppable: false,
+        },
+        {
+          category: "small_lighting",
+          purpose: "provide a compact task lamp",
+          placement: "on the Oak Work Desk",
+          visualPriority: "low",
+          shoppable: false,
+        },
+      ],
+      negativeSpaceInstructions: [
+        "Preserve clear circulation in the door-to-desk path because it is the primary circulation route",
+        "Keep the door swing unobstructed for door clearance",
+      ],
+      focalMoments: ["The Oak Work Desk reads as the composed workstation focal point"],
     },
     lightingStrategy: {
       daylightIntent: "Keep the left-window daylight directional and warm",
-      practicalLighting: ["one compact task lamp on the desk"],
-      mood: "warm, focused, and editorial",
+      practicalLighting: [{
+        source: "compact task lamp",
+        purpose: "add a warm pool of functional light across the work surface",
+      }],
+      exposureIntent: "Use warm, focused, editorial exposure without clipping the window",
     },
     preservedItems: [
       { item: "desktop monitor", mode: "functional" },
@@ -213,23 +240,33 @@ describe("RoomCompositionPlan", () => {
       .toThrow(/rejected by the layout plan/i);
   });
 
-  it("requires an 'other' designer filler to identify a physical object", () => {
+  it.each([
+    "plant", "art", "books", "ceramic", "basket", "textile",
+    "small_lighting", "desk_accessory", "floating_shelf", "generic_soft_seating",
+  ] as const)("supports the approved %s designer filler category", (category) => {
     const plan = validPlan();
-    plan.stylingStrategy.designerFillers[0] = {
-      category: "other",
-      purpose: "improve visual flow",
-      placement: "near the workstation",
-      visualPriority: "low",
-      shoppable: false,
-    };
-    expect(() => validateRoomCompositionPlan(plan, input()))
-      .toThrow(/physical object/i);
+    plan.stylingStrategy.designerFillers[0].category = category;
+    plan.stylingStrategy.designerFillers[0].purpose =
+      `provide one sculptural ${category.replace(/_/g, " ")} for vertical balance`;
+    plan.visualHierarchy.verticalAccents = [
+      `The sculptural ${category.replace(/_/g, " ")} provides vertical balance`,
+    ];
+    if (category === "small_lighting") {
+      plan.stylingStrategy.designerFillers.splice(2, 1);
+      plan.lightingStrategy.practicalLighting[0].source = "small lighting";
+    }
+    if (category === "desk_accessory") {
+      plan.heroElement = "The accepted Oak Work product is the room hero";
+      plan.visualHierarchy.midground = ["The accepted Oak Work product anchors the midground"];
+      plan.stylingStrategy.focalMoments = ["The accepted Oak Work product is the focal moment"];
+    }
+    expect(() => validateRoomCompositionPlan(plan, input())).not.toThrow();
   });
 
   it("never converts a spatial constraint into a designer filler", () => {
     const plan = validPlan();
     plan.stylingStrategy.designerFillers[0] = {
-      category: "other",
+      category: "rug",
       purpose: "Preserve open floor and circulation",
       placement: "leave the doorway clear",
       visualPriority: "low",
@@ -252,6 +289,7 @@ describe("RoomCompositionPlan", () => {
       const plan = validPlan();
       plan.preservedItems = [{ item: "desktop monitor", mode: mode as never }];
       expect(validateRoomCompositionPlan(plan, {
+        ...input(),
         layoutPlan: layout(),
         preservationRequirements,
       }).preservedItems).toEqual([{ item: "desktop monitor", mode }]);
@@ -276,6 +314,29 @@ describe("RoomCompositionPlan", () => {
     styling.designerFillers[0].shoppable = true;
     expect(() => validateRoomCompositionPlan(plan, input()))
       .toThrow(/never be shoppable/i);
+  });
+
+  it("rejects hierarchy objects that are not authorized by catalog, preservation, fillers, or architecture", () => {
+    const plan = validPlan();
+    plan.visualHierarchy.foreground = ["A marble pedestal creates foreground depth"];
+    expect(() => validateRoomCompositionPlan(plan, input()))
+      .toThrow(/must resolve to an accepted product/i);
+  });
+
+  it("rejects ungrounded material and practical-lighting targets", () => {
+    const plan = validPlan();
+    plan.materialStrategy.materialApplications[0].target = "new marble pedestal";
+    expect(() => validateRoomCompositionPlan(plan, input())).toThrow(/material target/i);
+    plan.materialStrategy.materialApplications[0].target = "Oak Work Desk";
+    plan.lightingStrategy.practicalLighting[0].source = "new ceiling chandelier";
+    expect(() => validateRoomCompositionPlan(plan, input())).toThrow(/lighting source/i);
+  });
+
+  it("requires each precise validated spatial constraint in negative-space instructions", () => {
+    const plan = validPlan();
+    plan.stylingStrategy.negativeSpaceInstructions = ["Keep the room open"];
+    expect(() => validateRoomCompositionPlan(plan, input()))
+      .toThrow(/must preserve validated constraint/i);
   });
 
   it("designer fillers never enter Shop the Look requirements", () => {
