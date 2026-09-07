@@ -1,0 +1,608 @@
+{
+  "reportType": "live-office-composition-validation",
+  "acceptanceRunId": "2026-09-07T21-01-23-887Z-9eca11c8",
+  "acceptanceRunStartedAt": "2026-09-07T21:01:23.887Z",
+  "imageWrittenAt": "2026-09-07T21:04:01.082Z",
+  "reportPath": "artifacts/api-server/reports/office-acceptance-2026-09-07T21-04-01Z-9eca11c8.json",
+  "imagePath": "artifacts/api-server/reports/office-acceptance-2026-09-07T21-04-01Z-9eca11c8.png",
+  "imageSha256": "53f1f905e4997e1884514f7aa6d5a64ea1aeaacdcd381bc6e66157f918881265",
+  "supersedesMutablePath": "artifacts/api-server/reports/live-office-composition-validation.json",
+  "recoveryNote": "Recovered from the newest run pre-generation validation payload and paired with its preserved 21:04 image after the mutable report filename was overwritten by the prior report.",
+  "jobId": "9eca11c8-d339-4de6-afc0-5aa260df06c0",
+  "planningStatus": "validated",
+  "renderStatus": "completed-from-persisted-checkpoint",
+  "sourceStorageKey": "/objects/uploads/d5d4bb33-845d-4fc6-890c-4fc1d6ed3e2e",
+  "roomCompositionPlan": {
+    "version": 1,
+    "heroObjectId": "preserved:desk",
+    "heroElement": "desk",
+    "visualAssignments": [
+      {
+        "objectId": "catalog:d7629033-3501-4209-8935-01aea122b8f0",
+        "layer": "background",
+        "compositionRoles": [
+          "background_anchor",
+          "support"
+        ],
+        "rationale": "The Everett console remains a background support anchor."
+      },
+      {
+        "objectId": "preserved:desk",
+        "layer": "midground",
+        "compositionRoles": [
+          "hero"
+        ],
+        "rationale": "The preserved workstation leads the home-office composition."
+      },
+      {
+        "objectId": "preserved:task chair",
+        "layer": "midground",
+        "compositionRoles": [
+          "support"
+        ],
+        "rationale": "The preserved functional furnishing remains visually subordinate."
+      },
+      {
+        "objectId": "designer-filler:rug-1",
+        "layer": "foreground",
+        "compositionRoles": [
+          "grounding",
+          "softness"
+        ],
+        "rationale": "ground the foreground while remaining subordinate to the room function."
+      },
+      {
+        "objectId": "designer-filler:art-1",
+        "layer": "background",
+        "compositionRoles": [
+          "vertical_balance"
+        ],
+        "rationale": "provide vertical balance while remaining subordinate to the room function."
+      },
+      {
+        "objectId": "designer-filler:wall-art-1",
+        "layer": "background",
+        "compositionRoles": [
+          "focal_accent",
+          "background_anchor"
+        ],
+        "rationale": "balance the focal wall while remaining subordinate to the room function."
+      }
+    ],
+    "objectDispositions": [
+      {
+        "objectId": "catalog:d7629033-3501-4209-8935-01aea122b8f0",
+        "assignmentRequirement": "required",
+        "disposition": "assigned",
+        "rationale": "Accounted for by a normalized visual assignment."
+      },
+      {
+        "objectId": "preserved:desk",
+        "assignmentRequirement": "required",
+        "disposition": "assigned",
+        "rationale": "Accounted for by a normalized visual assignment."
+      },
+      {
+        "objectId": "preserved:computer monitor",
+        "assignmentRequirement": "optional",
+        "disposition": "subordinate",
+        "rationale": "Retained as a visually subordinate technical object."
+      },
+      {
+        "objectId": "preserved:task chair",
+        "assignmentRequirement": "required",
+        "disposition": "assigned",
+        "rationale": "Accounted for by a normalized visual assignment."
+      },
+      {
+        "objectId": "preserved:monitor arm",
+        "assignmentRequirement": "optional",
+        "disposition": "subordinate",
+        "rationale": "Retained as a visually subordinate technical object."
+      },
+      {
+        "objectId": "preserved:desk lamp",
+        "assignmentRequirement": "optional",
+        "disposition": "subordinate",
+        "rationale": "Retained as a visually subordinate technical object."
+      },
+      {
+        "objectId": "designer-filler:rug-1",
+        "assignmentRequirement": "required",
+        "disposition": "assigned",
+        "rationale": "Accounted for by a normalized visual assignment."
+      },
+      {
+        "objectId": "designer-filler:art-1",
+        "assignmentRequirement": "required",
+        "disposition": "assigned",
+        "rationale": "Accounted for by a normalized visual assignment."
+      },
+      {
+        "objectId": "designer-filler:wall-art-1",
+        "assignmentRequirement": "required",
+        "disposition": "assigned",
+        "rationale": "Accounted for by a normalized visual assignment."
+      }
+    ],
+    "compositionRoles": [
+      {
+        "item": "Everett Long Wood Foyer Table",
+        "sourceKind": "catalog_product",
+        "role": "background_anchor"
+      },
+      {
+        "item": "desk",
+        "sourceKind": "preserved_object",
+        "role": "hero"
+      },
+      {
+        "item": "task chair",
+        "sourceKind": "preserved_object",
+        "role": "secondary_support"
+      },
+      {
+        "item": "rug: ground the foreground",
+        "sourceKind": "designer_filler",
+        "role": "primary_support"
+      },
+      {
+        "item": "art: provide vertical balance",
+        "sourceKind": "designer_filler",
+        "role": "accent"
+      },
+      {
+        "item": "art: balance the focal wall",
+        "sourceKind": "designer_filler",
+        "role": "background_anchor"
+      }
+    ],
+    "compositionNeeds": {
+      "foregroundGrounding": {
+        "status": "resolved",
+        "evidenceObjectIds": [
+          "designer-filler:rug-1"
+        ]
+      },
+      "softness": {
+        "status": "resolved",
+        "evidenceObjectIds": [
+          "designer-filler:rug-1"
+        ]
+      },
+      "verticalBalance": {
+        "status": "resolved",
+        "evidenceObjectIds": [
+          "designer-filler:art-1"
+        ]
+      },
+      "wallBalance": {
+        "status": "resolved",
+        "evidenceObjectIds": [
+          "catalog:d7629033-3501-4209-8935-01aea122b8f0",
+          "designer-filler:wall-art-1"
+        ]
+      },
+      "practicalLighting": {
+        "status": "resolved",
+        "evidenceObjectIds": [
+          "preserved:desk lamp"
+        ]
+      },
+      "materialRepetition": {
+        "status": "resolved",
+        "evidenceObjectIds": [
+          "preserved:desk",
+          "catalog:d7629033-3501-4209-8935-01aea122b8f0",
+          "designer-filler:rug-1"
+        ]
+      }
+    },
+    "visualHierarchy": {
+      "foreground": [
+        "rug: ground the foreground"
+      ],
+      "midground": [
+        "desk",
+        "task chair"
+      ],
+      "background": [
+        "Everett Long Wood Foyer Table",
+        "art: provide vertical balance",
+        "art: balance the focal wall"
+      ],
+      "verticalAccents": [
+        "art: provide vertical balance"
+      ]
+    },
+    "materialStrategy": {
+      "dominantWood": "coordinate the existing desk with warm natural oak",
+      "secondaryMaterials": [],
+      "textileStrategy": [
+        "restrained low-pile wool"
+      ],
+      "darkGroundingNote": "charcoal wool grounding",
+      "materialApplications": [
+        {
+          "targetObjectIds": [
+            "preserved:desk",
+            "catalog:d7629033-3501-4209-8935-01aea122b8f0"
+          ],
+          "target": "desk + Everett Long Wood Foyer Table",
+          "material": "coordinate the existing desk with warm natural oak",
+          "purpose": "coordinate the dominant wood relationship across grounded furnishings"
+        },
+        {
+          "targetObjectIds": [
+            "designer-filler:rug-1"
+          ],
+          "target": "rug: ground the foreground",
+          "material": "charcoal wool grounding",
+          "purpose": "repeat a supporting tactile material across the composed room"
+        }
+      ]
+    },
+    "stylingStrategy": {
+      "designerFillers": [
+        {
+          "id": "rug-1",
+          "category": "rug",
+          "purpose": "ground the foreground",
+          "placement": "within deterministic-rug-safe-region at normalized x=0.00, y=0.00, width=0.36, depth=0.28, contained clear of circulation, openings, and no-placement zones",
+          "visualPriority": "medium",
+          "shoppable": false,
+          "state": "assigned"
+        },
+        {
+          "id": "art-1",
+          "category": "art",
+          "purpose": "provide vertical balance",
+          "placement": "on an unobstructed segment of back-wall",
+          "visualPriority": "medium",
+          "shoppable": false,
+          "state": "assigned"
+        },
+        {
+          "id": "wall-art-1",
+          "category": "art",
+          "purpose": "balance the focal wall",
+          "placement": "on an unobstructed segment of back-wall",
+          "visualPriority": "medium",
+          "shoppable": false,
+          "state": "assigned"
+        }
+      ],
+      "negativeSpaceInstructions": [
+        "Preserve clear circulation in Circulation zone 1: Clear path along the right side of the desk toward the back wall"
+      ],
+      "focalMoments": [
+        "art: balance the focal wall"
+      ]
+    },
+    "lightingStrategy": {
+      "daylight": "Preserve left side of room daylight.",
+      "practicalLighting": [
+        {
+          "sourceObjectId": "preserved:desk lamp",
+          "source": "desk lamp",
+          "purpose": "provide grounded work-surface lighting"
+        }
+      ],
+      "exposureIntent": "balanced warm daylight",
+      "shadowIntent": "soft dimensional shadows"
+    },
+    "preservedItems": [
+      {
+        "item": "desk",
+        "mode": "functional"
+      },
+      {
+        "item": "computer monitor",
+        "mode": "functional"
+      },
+      {
+        "item": "task chair",
+        "mode": "functional"
+      },
+      {
+        "item": "monitor arm",
+        "mode": "functional"
+      },
+      {
+        "item": "desk lamp",
+        "mode": "functional"
+      }
+    ],
+    "compositionSummary": "The room has a functional workstation and accent wall detail. Adding art and using existing furniture will enhance the space."
+  },
+  "authoritativePreservationMap": {
+    "desk": "functional",
+    "computer monitor": "functional",
+    "task chair": "functional",
+    "monitor arm": "functional",
+    "desk lamp": "functional"
+  },
+  "canonicalObjectRegistry": [
+    {
+      "objectId": "catalog:d7629033-3501-4209-8935-01aea122b8f0",
+      "label": "Everett Long Wood Foyer Table",
+      "kind": "catalog",
+      "assignmentRequirement": "required"
+    },
+    {
+      "objectId": "preserved:desk",
+      "label": "desk",
+      "kind": "preserved",
+      "assignmentRequirement": "required"
+    },
+    {
+      "objectId": "preserved:computer monitor",
+      "label": "computer monitor",
+      "kind": "preserved",
+      "assignmentRequirement": "optional"
+    },
+    {
+      "objectId": "preserved:task chair",
+      "label": "task chair",
+      "kind": "preserved",
+      "assignmentRequirement": "required"
+    },
+    {
+      "objectId": "preserved:monitor arm",
+      "label": "monitor arm",
+      "kind": "preserved",
+      "assignmentRequirement": "optional"
+    },
+    {
+      "objectId": "preserved:desk lamp",
+      "label": "desk lamp",
+      "kind": "preserved",
+      "assignmentRequirement": "optional"
+    },
+    {
+      "objectId": "designer-filler:rug-1",
+      "label": "rug: ground the foreground",
+      "kind": "filler",
+      "assignmentRequirement": "required"
+    },
+    {
+      "objectId": "designer-filler:art-1",
+      "label": "art: provide vertical balance",
+      "kind": "filler",
+      "assignmentRequirement": "required"
+    },
+    {
+      "objectId": "designer-filler:wall-art-1",
+      "label": "art: balance the focal wall",
+      "kind": "filler",
+      "assignmentRequirement": "required"
+    },
+    {
+      "objectId": "architecture:tall paneled accent wall treatment on the back wall",
+      "label": "Tall paneled accent wall treatment on the back wall",
+      "kind": "architecture",
+      "assignmentRequirement": "optional"
+    },
+    {
+      "objectId": "architecture:high ceiling volume",
+      "label": "High ceiling volume",
+      "kind": "architecture",
+      "assignmentRequirement": "optional"
+    },
+    {
+      "objectId": "architecture:wall to wall low pile carpet in a light gray beige tone",
+      "label": "Wall-to-wall low-pile carpet in a light gray-beige tone.",
+      "kind": "architecture",
+      "assignmentRequirement": "optional"
+    },
+    {
+      "objectId": "architecture:white with one accent wall in muted teal green",
+      "label": "white with one accent wall in muted teal-green",
+      "kind": "architecture",
+      "assignmentRequirement": "optional"
+    },
+    {
+      "objectId": "architecture:white baseboards one full height paneled accent wall with natural wood cap trim near the ceiling",
+      "label": "White baseboards; one full-height paneled accent wall with natural wood cap/trim near the ceiling.",
+      "kind": "architecture",
+      "assignmentRequirement": "optional"
+    },
+    {
+      "objectId": "architecture:the back wall has the strongest visual emphasis due to the full height teal paneling and wood cap detail",
+      "label": "The back wall has the strongest visual emphasis due to the full-height teal paneling and wood cap detail.",
+      "kind": "architecture",
+      "assignmentRequirement": "optional"
+    }
+  ],
+  "deterministicNormalizations": [],
+  "rawCompositionDesignDecisions": {
+    "heroObjectId": "preserved:desk",
+    "transformationOpportunity": "moderate",
+    "foregroundStrategy": "existing_foreground",
+    "verticalBalanceStrategy": "art",
+    "wallBalanceStrategy": "art",
+    "softnessStrategy": "existing_softness",
+    "materialIntent": {
+      "dominantWoodRelationship": "coordinate the existing desk with warm natural oak",
+      "textileIntent": "restrained low-pile wool",
+      "groundingMaterialIntent": "charcoal wool grounding"
+    },
+    "lightingIntent": {
+      "useExistingDeskLamp": true,
+      "addSmallLighting": false,
+      "exposureIntent": "balanced warm daylight",
+      "shadowIntent": "soft dimensional shadows"
+    },
+    "stylingIntensity": "restrained",
+    "rationale": "The room has a functional workstation and accent wall detail. Adding art and using existing furniture will enhance the space."
+  },
+  "transformationOpportunity": "moderate",
+  "strategyResolutions": [
+    {
+      "strategy": "foregroundStrategy",
+      "original": "existing_foreground",
+      "resolved": "rug_grounding",
+      "reason": "no compatible existing foreground grounding evidence"
+    },
+    {
+      "strategy": "softnessStrategy",
+      "original": "existing_softness",
+      "resolved": "rug",
+      "reason": "no explicit eligible existing softness evidence"
+    }
+  ],
+  "rawCompositionDesignDecisionPayload": "```json\n{\n  \"heroObjectId\": \"preserved:desk\",\n  \"transformationOpportunity\": \"moderate\",\n  \"foregroundStrategy\": \"existing_foreground\",\n  \"verticalBalanceStrategy\": \"art\",\n  \"wallBalanceStrategy\": \"art\",\n  \"softnessStrategy\": \"existing_softness\",\n  \"materialIntent\": {\n    \"dominantWoodRelationship\": \"coordinate the existing desk with warm natural oak\",\n    \"textileIntent\": \"restrained low-pile wool\",\n    \"groundingMaterialIntent\": \"charcoal wool grounding\"\n  },\n  \"lightingIntent\": {\n    \"useExistingDeskLamp\": true,\n    \"addSmallLighting\": false,\n    \"exposureIntent\": \"balanced warm daylight\",\n    \"shadowIntent\": \"soft dimensional shadows\"\n  },\n  \"stylingIntensity\": \"restrained\",\n  \"rationale\": \"The room has a functional workstation and accent wall detail. Adding art and using existing furniture will enhance the space.\"\n}\n```",
+  "initialCompositionResult": null,
+  "initialValidatorError": null,
+  "repairUsed": false,
+  "repairStatus": "not_needed",
+  "repairedCompositionResult": null,
+  "finalNormalizedVisualAssignments": [
+    {
+      "objectId": "catalog:d7629033-3501-4209-8935-01aea122b8f0",
+      "layer": "background",
+      "compositionRoles": [
+        "background_anchor",
+        "support"
+      ],
+      "rationale": "The Everett console remains a background support anchor."
+    },
+    {
+      "objectId": "preserved:desk",
+      "layer": "midground",
+      "compositionRoles": [
+        "hero"
+      ],
+      "rationale": "The preserved workstation leads the home-office composition."
+    },
+    {
+      "objectId": "preserved:task chair",
+      "layer": "midground",
+      "compositionRoles": [
+        "support"
+      ],
+      "rationale": "The preserved functional furnishing remains visually subordinate."
+    },
+    {
+      "objectId": "designer-filler:rug-1",
+      "layer": "foreground",
+      "compositionRoles": [
+        "grounding",
+        "softness"
+      ],
+      "rationale": "ground the foreground while remaining subordinate to the room function."
+    },
+    {
+      "objectId": "designer-filler:art-1",
+      "layer": "background",
+      "compositionRoles": [
+        "vertical_balance"
+      ],
+      "rationale": "provide vertical balance while remaining subordinate to the room function."
+    },
+    {
+      "objectId": "designer-filler:wall-art-1",
+      "layer": "background",
+      "compositionRoles": [
+        "focal_accent",
+        "background_anchor"
+      ],
+      "rationale": "balance the focal wall while remaining subordinate to the room function."
+    }
+  ],
+  "finalHero": {
+    "objectId": "preserved:desk",
+    "label": "desk"
+  },
+  "finalFillerStates": [
+    {
+      "objectId": "designer-filler:rug-1",
+      "category": "rug",
+      "state": "assigned"
+    },
+    {
+      "objectId": "designer-filler:art-1",
+      "category": "art",
+      "state": "assigned"
+    },
+    {
+      "objectId": "designer-filler:wall-art-1",
+      "category": "art",
+      "state": "assigned"
+    }
+  ],
+  "compositionNeedsEvidence": {
+    "foregroundGrounding": {
+      "status": "resolved",
+      "evidenceObjectIds": [
+        "designer-filler:rug-1"
+      ]
+    },
+    "softness": {
+      "status": "resolved",
+      "evidenceObjectIds": [
+        "designer-filler:rug-1"
+      ]
+    },
+    "verticalBalance": {
+      "status": "resolved",
+      "evidenceObjectIds": [
+        "designer-filler:art-1"
+      ]
+    },
+    "wallBalance": {
+      "status": "resolved",
+      "evidenceObjectIds": [
+        "catalog:d7629033-3501-4209-8935-01aea122b8f0",
+        "designer-filler:wall-art-1"
+      ]
+    },
+    "practicalLighting": {
+      "status": "resolved",
+      "evidenceObjectIds": [
+        "preserved:desk lamp"
+      ]
+    },
+    "materialRepetition": {
+      "status": "resolved",
+      "evidenceObjectIds": [
+        "preserved:desk",
+        "catalog:d7629033-3501-4209-8935-01aea122b8f0",
+        "designer-filler:rug-1"
+      ]
+    }
+  },
+  "compiledGptImagePrompt": "ORIGINAL ROOM AUTHORITY — Preserve the exact camera, perspective, crop, room geometry, walls, ceiling, flooring, permanent architecture, and existing openings from Image 1. Do not add, remove, move, or resize architectural elements.\nDESIGN INTENT — The room has a functional workstation and accent wall detail. Adding art and using existing furniture will enhance the space. Create a complete, professionally designed home office, not a product-placement visualization.\nPRESERVED FUNCTION / EXACT ITEMS — Functional preservation: retain the function of desk, computer monitor, task chair, monitor arm, desk lamp, but allow visual restyling or replacement with an authorized item.\nCATALOG PRODUCT REFERENCES — Product-fidelity references identify exact purchasable products only; they do not determine focal point, prominence, spatial layer, or composition hierarchy. IMAGE 2 — primary product-fidelity reference for Everett Long Wood Foyer Table. Preserve its long, narrow proportions, top profile, support or leg construction, shelf or drawer configuration, and overall silhouette. Match its light beige wood, matte finish, medium visual weight, natural light oak wood tone. Honor these catalog details: Acacia, white pine, wood. Do not substitute, omit, duplicate, or redesign it. Place Everett Long Wood Foyer Table in the workstation-area, facing naturally into the room, while keeping circulation open.\nCOMPOSITION — Keep desk as the visual hero in the midground. Let task chair provide functional support without competing. Ground the foreground with a generous tactile rug. Let Everett Long Wood Foyer Table and edited artwork quietly anchor the background. Use edited artwork and edited artwork for measured vertical balance. Maintain edited negative space and Preserve clear circulation in Circulation zone 1: Clear path along the right side of the desk toward the back wall.\nEARTHY MODERN MATERIAL + STYLE DIRECTION — Grounded architectural clarity softened by tactile natural materials, tailored comfort, and a few sculptural, collected moments. The room feels warm and complete rather than sparse, rustic, or generic. Favor tactile natural materials, material contrast, warm wood, tailored upholstery, organic or sculptural forms, intentional asymmetry, varied object scale, quiet greenery where useful, and edited negative space. Draw from Parchment, bone, mushroom, clay, flax, bark with Clean-lined or softly tailored seating, simple substantial volumes, precise proportions. Repeat warm natural oak across desk and Everett Long Wood Foyer Table so the elements relate without appearing matched. Use charcoal wool grounding on rug: ground the foreground to add tactile contrast and material depth. Use only these approved supporting categories: a tactile rug grounded beneath the primary functional area while preserving circulation; art composed on the focal wall with generous breathing room; art composed on the focal wall with generous breathing room. Keep them edited, subordinate, and purposeful.\nLIGHTING / PHOTOGRAPHY — Preserve left side of room daylight.. Use desk lamp to provide grounded work-surface lighting. balanced warm daylight. soft dimensional shadows. Warm balanced exposure, layered tonal depth, gentle shadow, and inviting evening-ready warmth. Mood affects brightness and contrast only and must not override style. Render as a crisp, photorealistic North + Neighbor interior with realistic material texture, natural contact shadows, straight lines, and restrained contrast.\nSHORT NEGATIVE CONSTRAINTS — no modern farmhouse styling; no distressed-rustic decor; no generic beige catalog staging; no excessive rattan or boho styling; no glossy synthetic finishes; no warped or malformed furniture; No grain; haze.",
+  "rendererPromptWordCount": 536,
+  "compiledPromptAudit": {
+    "sectionHeadings": [
+      "ORIGINAL ROOM AUTHORITY",
+      "DESIGN INTENT",
+      "PRESERVED FUNCTION / EXACT ITEMS",
+      "CATALOG PRODUCT REFERENCES",
+      "COMPOSITION",
+      "EARTHY MODERN MATERIAL + STYLE DIRECTION",
+      "LIGHTING / PHOTOGRAPHY",
+      "SHORT NEGATIVE CONSTRAINTS"
+    ],
+    "sectionCount": 8,
+    "containsApprovedDesignerFillersSection": false,
+    "containsNormalizedCoordinates": false,
+    "containsPlannerVisualRoleList": false,
+    "containsOldGenericFidelityBoilerplate": false
+  },
+  "finalEverettPlacement": "Place Everett Long Wood Foyer Table against the Back wall, the room's established focal wall, facing naturally into the room. Keep its true 71\"W × 16\"D × 32\"H scale. This is a conservative image-estimated placement, not a verified measured fit; preserve generous clearance. Preserve this accepted placement and exact product identity; do not relocate, resize, substitute, omit, or duplicate it.",
+  "productReferenceManifest": [
+    {
+      "imageNumber": 2,
+      "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+      "productName": "Everett Long Wood Foyer Table",
+      "requiredRole": "background-support",
+      "referencePurpose": "product_fidelity",
+      "referenceAngle": "primary",
+      "catalogImageIndex": 0
+    }
+  ],
+  "structuralGrade": null,
+  "gradeStatus": "unavailable-for-newest-run"
+}

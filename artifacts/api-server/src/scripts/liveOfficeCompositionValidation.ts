@@ -8,6 +8,7 @@ import { startRestyleJob } from "../lib/restyleJobs.js";
 
 const sourceJobId = process.argv[2];
 if (!sourceJobId) throw new Error("Pass a completed office restyle job ID");
+const acceptanceRunStartedAt = new Date().toISOString();
 
 const [source] = await db.select().from(restyleJobsTable)
   .where(eq(restyleJobsTable.id, sourceJobId)).limit(1);
@@ -39,6 +40,10 @@ const refreshedProducts = await Promise.all(sourceProducts.map(async (product) =
 }));
 
 const validationJobId = randomUUID();
+const acceptanceRunId =
+  `${acceptanceRunStartedAt.replace(/[:.]/g, "-")}-${validationJobId.slice(0, 8)}`;
+const reportPath = `reports/office-acceptance-${acceptanceRunId}.json`;
+const imagePath = `reports/office-acceptance-${acceptanceRunId}.png`;
 const [job] = await db.insert(restyleJobsTable).values({
   id: validationJobId,
   requestKey: `live-office-composition-validation-${validationJobId}`,
@@ -81,6 +86,10 @@ const products = (Array.isArray(completed.products) ? completed.products : []) a
 const manifest = buildImageRoleManifest(products);
 const report = {
   reportType: "live-office-composition-validation",
+  acceptanceRunId,
+  acceptanceRunStartedAt,
+  reportPath,
+  imagePath,
   jobId: completed.id,
   status: completed.status,
   sourceStorageKey: completed.sourceStorageKey,
@@ -100,7 +109,7 @@ const report = {
 };
 await fs.mkdir("reports", { recursive: true });
 await fs.writeFile(
-  "reports/live-office-composition-validation.json",
+  reportPath,
   JSON.stringify(report, null, 2),
 );
 
@@ -108,12 +117,13 @@ const outputUrl = await storage.getSignedDownloadUrl(completed.outputStorageKey,
 const imageResponse = await fetch(outputUrl);
 if (!imageResponse.ok) throw new Error(`Could not download generated image: ${imageResponse.status}`);
 await fs.writeFile(
-  "reports/live-office-composition-validation.png",
+  imagePath,
   Buffer.from(await imageResponse.arrayBuffer()),
 );
 console.log(JSON.stringify({
   event: "live_office_validation_complete",
+  acceptanceRunId,
   jobId: completed.id,
-  report: "reports/live-office-composition-validation.json",
-  image: "reports/live-office-composition-validation.png",
+  report: reportPath,
+  image: imagePath,
 }));

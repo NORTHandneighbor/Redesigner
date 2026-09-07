@@ -22,6 +22,10 @@ import {
 
 const jobId = process.argv[2];
 if (!jobId) throw new Error("Pass the persisted office validation job ID");
+const acceptanceRunStartedAt = new Date().toISOString();
+const acceptanceRunId = `${acceptanceRunStartedAt.replace(/[:.]/g, "-")}-${jobId.slice(0, 8)}`;
+const reportPath = `reports/office-acceptance-${acceptanceRunId}.json`;
+const imagePath = `reports/office-acceptance-${acceptanceRunId}.png`;
 const [job] = await db.select().from(restyleJobsTable)
   .where(eq(restyleJobsTable.id, jobId)).limit(1);
 if (!job || job.roomType !== "home-office" || !job.roomAnalysis || !job.layoutPlan) {
@@ -137,9 +141,13 @@ const result = await callInteriorDesign(sourceUrl, prompt, log, {
 });
 
 await fs.mkdir("reports", { recursive: true });
-await fs.writeFile("reports/live-office-composition-validation.png", result.buffer);
-await fs.writeFile("reports/live-office-composition-validation.json", JSON.stringify({
+await fs.writeFile(imagePath, result.buffer);
+await fs.writeFile(reportPath, JSON.stringify({
   reportType: "live-office-composition-validation",
+  acceptanceRunId,
+  acceptanceRunStartedAt,
+  reportPath,
+  imagePath,
   jobId,
   planningStatus: "validated",
   renderStatus: "completed-from-persisted-checkpoint",
@@ -177,7 +185,8 @@ await fs.writeFile("reports/live-office-composition-validation.json", JSON.strin
 }, null, 2));
 console.log(JSON.stringify({
   event: "live_office_validation_complete",
+  acceptanceRunId,
   jobId,
-  report: "reports/live-office-composition-validation.json",
-  image: "reports/live-office-composition-validation.png",
+  report: reportPath,
+  image: imagePath,
 }));

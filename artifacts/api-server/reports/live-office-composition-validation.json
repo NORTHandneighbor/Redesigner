@@ -44,21 +44,13 @@
         "rationale": "ground the foreground while remaining subordinate to the room function."
       },
       {
-        "objectId": "designer-filler:art-1",
+        "objectId": "architecture:the back wall has the strongest visual emphasis due to the full height teal paneling and wood cap detail",
         "layer": "background",
         "compositionRoles": [
+          "background_anchor",
           "vertical_balance"
         ],
-        "rationale": "provide vertical balance while remaining subordinate to the room function."
-      },
-      {
-        "objectId": "designer-filler:wall-art-1",
-        "layer": "background",
-        "compositionRoles": [
-          "focal_accent",
-          "background_anchor"
-        ],
-        "rationale": "balance the focal wall while remaining subordinate to the room function."
+        "rationale": "The existing focal-wall architecture anchors the background. The existing architecture provides vertical and wall balance."
       }
     ],
     "objectDispositions": [
@@ -103,18 +95,6 @@
         "assignmentRequirement": "required",
         "disposition": "assigned",
         "rationale": "Accounted for by a normalized visual assignment."
-      },
-      {
-        "objectId": "designer-filler:art-1",
-        "assignmentRequirement": "required",
-        "disposition": "assigned",
-        "rationale": "Accounted for by a normalized visual assignment."
-      },
-      {
-        "objectId": "designer-filler:wall-art-1",
-        "assignmentRequirement": "required",
-        "disposition": "assigned",
-        "rationale": "Accounted for by a normalized visual assignment."
       }
     ],
     "compositionRoles": [
@@ -137,16 +117,6 @@
         "item": "rug: ground the foreground",
         "sourceKind": "designer_filler",
         "role": "primary_support"
-      },
-      {
-        "item": "art: provide vertical balance",
-        "sourceKind": "designer_filler",
-        "role": "accent"
-      },
-      {
-        "item": "art: balance the focal wall",
-        "sourceKind": "designer_filler",
-        "role": "background_anchor"
       }
     ],
     "compositionNeeds": {
@@ -165,14 +135,14 @@
       "verticalBalance": {
         "status": "resolved",
         "evidenceObjectIds": [
-          "designer-filler:art-1"
+          "architecture:the back wall has the strongest visual emphasis due to the full height teal paneling and wood cap detail"
         ]
       },
       "wallBalance": {
         "status": "resolved",
         "evidenceObjectIds": [
           "catalog:d7629033-3501-4209-8935-01aea122b8f0",
-          "designer-filler:wall-art-1"
+          "architecture:the back wall has the strongest visual emphasis due to the full height teal paneling and wood cap detail"
         ]
       },
       "practicalLighting": {
@@ -200,11 +170,10 @@
       ],
       "background": [
         "Everett Long Wood Foyer Table",
-        "art: provide vertical balance",
-        "art: balance the focal wall"
+        "The back wall has the strongest visual emphasis due to the full-height teal paneling and wood cap detail."
       ],
       "verticalAccents": [
-        "art: provide vertical balance"
+        "The back wall has the strongest visual emphasis due to the full-height teal paneling and wood cap detail."
       ]
     },
     "materialStrategy": {
@@ -244,32 +213,12 @@
           "visualPriority": "medium",
           "shoppable": false,
           "state": "assigned"
-        },
-        {
-          "id": "art-1",
-          "category": "art",
-          "purpose": "provide vertical balance",
-          "placement": "on an unobstructed segment of back-wall",
-          "visualPriority": "medium",
-          "shoppable": false,
-          "state": "assigned"
-        },
-        {
-          "id": "wall-art-1",
-          "category": "art",
-          "purpose": "balance the focal wall",
-          "placement": "on an unobstructed segment of back-wall",
-          "visualPriority": "medium",
-          "shoppable": false,
-          "state": "assigned"
         }
       ],
       "negativeSpaceInstructions": [
         "Preserve clear circulation in Circulation zone 1: Clear path along the right side of the desk toward the back wall"
       ],
-      "focalMoments": [
-        "art: balance the focal wall"
-      ]
+      "focalMoments": []
     },
     "lightingStrategy": {
       "daylight": "Preserve left side of room daylight.",
@@ -305,7 +254,7 @@
         "mode": "functional"
       }
     ],
-    "compositionSummary": "The room has a functional workstation and accent wall detail. Adding art and using existing furniture will enhance the space."
+    "compositionSummary": "Earthy Modern style with a focus on natural materials and soft textures"
   },
   "authoritativePreservationMap": {
     "desk": "functional",
@@ -358,18 +307,6 @@
       "assignmentRequirement": "required"
     },
     {
-      "objectId": "designer-filler:art-1",
-      "label": "art: provide vertical balance",
-      "kind": "filler",
-      "assignmentRequirement": "required"
-    },
-    {
-      "objectId": "designer-filler:wall-art-1",
-      "label": "art: balance the focal wall",
-      "kind": "filler",
-      "assignmentRequirement": "required"
-    },
-    {
       "objectId": "architecture:tall paneled accent wall treatment on the back wall",
       "label": "Tall paneled accent wall treatment on the back wall",
       "kind": "architecture",
@@ -409,10 +346,9 @@
   "deterministicNormalizations": [],
   "rawCompositionDesignDecisions": {
     "heroObjectId": "preserved:desk",
-    "transformationOpportunity": "moderate",
     "foregroundStrategy": "existing_foreground",
-    "verticalBalanceStrategy": "art",
-    "wallBalanceStrategy": "art",
+    "verticalBalanceStrategy": "existing_architecture",
+    "wallBalanceStrategy": "existing_architecture",
     "softnessStrategy": "existing_softness",
     "materialIntent": {
       "dominantWoodRelationship": "coordinate the existing desk with warm natural oak",
@@ -426,7 +362,7 @@
       "shadowIntent": "soft dimensional shadows"
     },
     "stylingIntensity": "restrained",
-    "rationale": "The room has a functional workstation and accent wall detail. Adding art and using existing furniture will enhance the space."
+    "rationale": "Earthy Modern style with a focus on natural materials and soft textures"
   },
   "strategyResolutions": [
     {
@@ -442,7 +378,7 @@
       "reason": "no explicit eligible existing softness evidence"
     }
   ],
-  "rawCompositionDesignDecisionPayload": "```json\n{\n  \"heroObjectId\": \"preserved:desk\",\n  \"transformationOpportunity\": \"moderate\",\n  \"foregroundStrategy\": \"existing_foreground\",\n  \"verticalBalanceStrategy\": \"art\",\n  \"wallBalanceStrategy\": \"art\",\n  \"softnessStrategy\": \"existing_softness\",\n  \"materialIntent\": {\n    \"dominantWoodRelationship\": \"coordinate the existing desk with warm natural oak\",\n    \"textileIntent\": \"restrained low-pile wool\",\n    \"groundingMaterialIntent\": \"charcoal wool grounding\"\n  },\n  \"lightingIntent\": {\n    \"useExistingDeskLamp\": true,\n    \"addSmallLighting\": false,\n    \"exposureIntent\": \"balanced warm daylight\",\n    \"shadowIntent\": \"soft dimensional shadows\"\n  },\n  \"stylingIntensity\": \"restrained\",\n  \"rationale\": \"The room has a functional workstation and accent wall detail. Adding art and using existing furniture will enhance the space.\"\n}\n```",
+  "rawCompositionDesignDecisionPayload": "```json\n{\n  \"heroObjectId\": \"preserved:desk\",\n  \"foregroundStrategy\": \"existing_foreground\",\n  \"verticalBalanceStrategy\": \"existing_architecture\",\n  \"wallBalanceStrategy\": \"existing_architecture\",\n  \"softnessStrategy\": \"existing_softness\",\n  \"materialIntent\": {\n    \"dominantWoodRelationship\": \"coordinate the existing desk with warm natural oak\",\n    \"textileIntent\": \"restrained low-pile wool\",\n    \"groundingMaterialIntent\": \"charcoal wool grounding\"\n  },\n  \"lightingIntent\": {\n    \"useExistingDeskLamp\": true,\n    \"addSmallLighting\": false,\n    \"exposureIntent\": \"balanced warm daylight\",\n    \"shadowIntent\": \"soft dimensional shadows\"\n  },\n  \"stylingIntensity\": \"restrained\",\n  \"rationale\": \"Earthy Modern style with a focus on natural materials and soft textures\"\n}\n```",
   "initialCompositionResult": null,
   "initialValidatorError": null,
   "repairUsed": false,
@@ -484,21 +420,13 @@
       "rationale": "ground the foreground while remaining subordinate to the room function."
     },
     {
-      "objectId": "designer-filler:art-1",
+      "objectId": "architecture:the back wall has the strongest visual emphasis due to the full height teal paneling and wood cap detail",
       "layer": "background",
       "compositionRoles": [
+        "background_anchor",
         "vertical_balance"
       ],
-      "rationale": "provide vertical balance while remaining subordinate to the room function."
-    },
-    {
-      "objectId": "designer-filler:wall-art-1",
-      "layer": "background",
-      "compositionRoles": [
-        "focal_accent",
-        "background_anchor"
-      ],
-      "rationale": "balance the focal wall while remaining subordinate to the room function."
+      "rationale": "The existing focal-wall architecture anchors the background. The existing architecture provides vertical and wall balance."
     }
   ],
   "finalHero": {
@@ -509,16 +437,6 @@
     {
       "objectId": "designer-filler:rug-1",
       "category": "rug",
-      "state": "assigned"
-    },
-    {
-      "objectId": "designer-filler:art-1",
-      "category": "art",
-      "state": "assigned"
-    },
-    {
-      "objectId": "designer-filler:wall-art-1",
-      "category": "art",
       "state": "assigned"
     }
   ],
@@ -538,14 +456,14 @@
     "verticalBalance": {
       "status": "resolved",
       "evidenceObjectIds": [
-        "designer-filler:art-1"
+        "architecture:the back wall has the strongest visual emphasis due to the full height teal paneling and wood cap detail"
       ]
     },
     "wallBalance": {
       "status": "resolved",
       "evidenceObjectIds": [
         "catalog:d7629033-3501-4209-8935-01aea122b8f0",
-        "designer-filler:wall-art-1"
+        "architecture:the back wall has the strongest visual emphasis due to the full height teal paneling and wood cap detail"
       ]
     },
     "practicalLighting": {
@@ -563,8 +481,7 @@
       ]
     }
   },
-  "compiledGptImagePrompt": "ORIGINAL ROOM AUTHORITY — Preserve the exact camera, perspective, crop, room geometry, walls, ceiling, flooring, permanent architecture, and existing openings from Image 1. Do not add, remove, move, or resize architectural elements.\nDESIGN INTENT — The room has a functional workstation and accent wall detail. Adding art and using existing furniture will enhance the space. Create a complete, professionally designed home office, not a product-placement visualization.\nPRESERVED FUNCTION / EXACT ITEMS — Functional preservation: retain the function of desk, computer monitor, task chair, monitor arm, desk lamp, but allow visual restyling or replacement with an authorized item.\nCATALOG PRODUCT REFERENCES — Product-fidelity references identify exact purchasable products only; they do not determine focal point, prominence, spatial layer, or composition hierarchy. IMAGE 2 — primary product-fidelity reference for Everett Long Wood Foyer Table. Preserve its long, narrow proportions, top profile, support or leg construction, shelf or drawer configuration, and overall silhouette. Match its light beige wood, matte finish, medium visual weight, natural light oak wood tone. Honor these catalog details: Acacia, white pine, wood. Do not substitute, omit, duplicate, or redesign it. Place Everett Long Wood Foyer Table in the workstation-area, facing naturally into the room, while keeping circulation open.\nCOMPOSITION — Keep desk as the visual hero in the midground. Let task chair provide functional support without competing. Ground the foreground with a generous tactile rug. Let Everett Long Wood Foyer Table and edited artwork quietly anchor the background. Use edited artwork and edited artwork for measured vertical balance. Maintain edited negative space and Preserve clear circulation in Circulation zone 1: Clear path along the right side of the desk toward the back wall.\nEARTHY MODERN MATERIAL + STYLE DIRECTION — Grounded architectural clarity softened by tactile natural materials, tailored comfort, and a few sculptural, collected moments. The room feels warm and complete rather than sparse, rustic, or generic. Favor tactile natural materials, material contrast, warm wood, tailored upholstery, organic or sculptural forms, intentional asymmetry, varied object scale, quiet greenery where useful, and edited negative space. Draw from Parchment, bone, mushroom, clay, flax, bark with Clean-lined or softly tailored seating, simple substantial volumes, precise proportions. Repeat warm natural oak across desk and Everett Long Wood Foyer Table so the elements relate without appearing matched. Use charcoal wool grounding on rug: ground the foreground to add tactile contrast and material depth. Use only these approved supporting categories: a tactile rug grounded beneath the primary functional area while preserving circulation; art composed on the focal wall with generous breathing room; art composed on the focal wall with generous breathing room. Keep them edited, subordinate, and purposeful.\nLIGHTING / PHOTOGRAPHY — Preserve left side of room daylight.. Use desk lamp to provide grounded work-surface lighting. balanced warm daylight. soft dimensional shadows. Warm balanced exposure, layered tonal depth, gentle shadow, and inviting evening-ready warmth. Mood affects brightness and contrast only and must not override style. Render as a crisp, photorealistic North + Neighbor interior with realistic material texture, natural contact shadows, straight lines, and restrained contrast.\nSHORT NEGATIVE CONSTRAINTS — no modern farmhouse styling; no distressed-rustic decor; no generic beige catalog staging; no excessive rattan or boho styling; no glossy synthetic finishes; no warped or malformed furniture; No grain; haze.",
-  "rendererPromptWordCount": 536,
+  "compiledGptImagePrompt": "IMAGE 1 / ORIGINAL-ROOM AUTHORITY — Preserve Image 1's exact camera, perspective, crop, room proportions, walls, windows, doors, ceiling, flooring, permanent built-ins, and fixed architectural features. Preserve exactly 0 observed windows and 0 observed doors, each in its visible position and size; do not invent, remove, duplicate, move, resize, or convert an opening. HARD FAIL: inventing, removing, moving, or resizing architecture or openings. This is an image-estimated layout; keep scale conservative and never claim measured fit.\nFINISHED-ROOM DESIGN INTENT — Earthy Modern style with a focus on natural materials and soft textures Create a complete, professionally designed home office, not a catalog-placement visualization.\nPRESERVED EXISTING OBJECTS — Functional preservation: retain the function of desk, computer monitor, task chair, monitor arm, desk lamp, but allow visual restyling or replacement with an authorized item.\nCATALOG PRODUCT REFERENCES — Product-fidelity references identify exact purchasable products only; they do not determine focal point, prominence, spatial layer, or composition hierarchy. IMAGE 2 — primary product-fidelity reference for Everett Long Wood Foyer Table (71\"W × 16\"D × 32\"H). Reproduce its recognizable silhouette, proportions, material, finish, legs/base, upholstery, and visible construction. Do not substitute another design. Place Everett Long Wood Foyer Table against the Back wall, the room's established focal wall, facing naturally into the room. Keep its true 71\"W × 16\"D × 32\"H scale. This is a conservative image-estimated placement, not a verified measured fit; preserve generous clearance. Preserve this accepted placement and exact product identity; do not relocate, resize, substitute, omit, or duplicate it.\nVISUAL COMPOSITION — Make desk the visual hero. Visual roles: Everett Long Wood Foyer Table: background anchor; desk: hero; task chair: secondary support; rug: ground the foreground: primary support. Foreground: rug: ground the foreground. Midground: desk; task chair. Background: Everett Long Wood Foyer Table; The back wall has the strongest visual emphasis due to the full-height teal paneling and wood cap detail.. Vertical balance: The back wall has the strongest visual emphasis due to the full-height teal paneling and wood cap detail.. Focal moments: . Keep negative space: Preserve clear circulation in Circulation zone 1: Clear path along the right side of the desk toward the back wall.\nAPPROVED DESIGNER FILLERS — Add one unbranded rug within deterministic-rug-safe-region at normalized x=0.00, y=0.00, width=0.36, depth=0.28, contained clear of circulation, openings, and no-placement zones to ground the foreground; keep it medium priority and non-shoppable.\nMATERIAL APPLICATIONS — Use coordinate the existing desk with warm natural oak on desk + Everett Long Wood Foyer Table to coordinate the dominant wood relationship across grounded furnishings. Use charcoal wool grounding on rug: ground the foreground to repeat a supporting tactile material across the composed room.\nLIGHTING STRATEGY — Preserve left side of room daylight.. Use desk lamp to provide grounded work-surface lighting. balanced warm daylight. soft dimensional shadows.\nEARTHY MODERN STYLE — Grounded architectural clarity softened by tactile natural materials, tailored comfort, and a few sculptural, collected moments. The room feels warm and complete rather than sparse, rustic, or generic. Use Parchment, bone, mushroom, clay, flax. Required signals: Clean modern structure, warm wood or natural stone with visible believable texture, layered linen, wool, or other tactile textiles. Forms: Clean-lined or softly tailored seating, simple substantial volumes, precise proportions, flat or minimally detailed cabinetry.\nPHOTOGRAPHY / RENDERING STANDARD — North + Neighbor visual standard: Use balanced warm natural daylight, realistic exposure, soft natural shadows, and restrained contrast. Create a tailored, lived-in editorial composition with quiet texture from linen, wool, warm wood, ceramic, and aged warm metals when appropriate to the selected style and real catalog products. Render true product detail, believable material texture, accurate scale, natural contact shadows, straight lines, and crisp photorealistic edges.\nNEGATIVE CONSTRAINTS — No grain; haze; blur; painterly effects; warped furniture; melted decor; distorted shelves; fake texture overlays.",
   "finalEverettPlacement": "Place Everett Long Wood Foyer Table against the Back wall, the room's established focal wall, facing naturally into the room. Keep its true 71\"W × 16\"D × 32\"H scale. This is a conservative image-estimated placement, not a verified measured fit; preserve generous clearance. Preserve this accepted placement and exact product identity; do not relocate, resize, substitute, omit, or duplicate it.",
   "productReferenceManifest": [
     {
@@ -577,5 +494,35 @@
       "catalogImageIndex": 0
     }
   ],
-  "structuralGrade": null
+  "structuralGrade": {
+    "hard_fail": false,
+    "hard_fail_reasons": [],
+    "scores": {
+      "architecture_camera": 28,
+      "function_must_keep": 13,
+      "style_legibility": 18,
+      "style_separation": 8,
+      "scale_layout": 8,
+      "buildability": 4,
+      "photorealism": 4,
+      "brand_quality": 4,
+      "catalog_product_fidelity": 18
+    },
+    "catalog_product_fidelity_details": [
+      {
+        "product_id": "d7629033-3501-4209-8935-01aea122b8f0",
+        "detected": true,
+        "identity_confidence": 0.93,
+        "shape_match": 0.95,
+        "material_match": 0.9,
+        "color_match": 0.88,
+        "placement_match": 0.92,
+        "score": 92,
+        "evidence": "Long narrow console with matching turned legs, lower shelf, light natural wood finish, and overall proportions closely match the catalog table; only minor differences in exact distressing/finish tone."
+      }
+    ],
+    "total": 105,
+    "detected_style": "modern farmhouse / rustic transitional office",
+    "regeneration_instruction": ""
+  }
 }

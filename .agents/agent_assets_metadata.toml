@@ -91,3 +91,31 @@ mtime_ms = 1788815041088
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/170ff285-b1f1-4803-a59e-ac1ad4fdda2c/03f06e92-e35c-413d-a19f-267aa8ce5a7a"
 storage_version_token = "1788815096461061"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "1i2wbZWO9IY7ZWwZ-1IQY"
+uri = "file://artifacts/api-server/reports/office-acceptance-2026-09-07T21-04-01Z-9eca11c8.json"
+type = "unspecified"
+title = "Newest Office Acceptance Report — 21:04 Run"
+description = "Immutable report paired to the newest generated image by SHA-256. Eight-section prompt, moderate transformation opportunity, 536 words, no prior 105/120 farmhouse grade."
+logical_id = "25a4ab21-9a51-496b-a5a5-432e62e025f0"
+content_hash = "sha256:26a1856ee4c02e71c88ba0c8f7ec4d5d99c606362306dbd53d62d11c750609e1"
+size = 24144
+mtime_ms = 1788816123539
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/25a4ab21-9a51-496b-a5a5-432e62e025f0/8eaaa35d-8555-4132-ba08-052cade2bc6f"
+storage_version_token = "1788816143195680"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "vvUcHyHpiqIlLn9rMx3S_"
+uri = "file://artifacts/api-server/reports/office-acceptance-2026-09-07T21-04-01Z-9eca11c8.png"
+type = "image"
+title = "Newest Office Acceptance Image — 21:04 Run"
+description = "Immutable image for acceptance run 2026-09-07T21-01-23-887Z-9eca11c8; SHA-256 53f1f905e4997e1884514f7aa6d5a64ea1aeaacdcd381bc6e66157f918881265."
+logical_id = "52d91a20-9f09-431a-8c43-654d8cf65f6d"
+content_hash = "sha256:53f1f905e4997e1884514f7aa6d5a64ea1aeaacdcd381bc6e66157f918881265"
+size = 7041928
+mtime_ms = 1788816105230
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/52d91a20-9f09-431a-8c43-654d8cf65f6d/3617e76d-28fa-442e-a67e-eb09245be4b4"
+storage_version_token = "1788816144274586"
+content_type = "image/png"
