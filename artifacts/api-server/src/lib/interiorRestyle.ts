@@ -1489,6 +1489,12 @@ function conciseNegativeConstraints(
     )
     .map((part) => part.split(/\s+/).slice(0, 8).join(" "));
   const constraints = [...new Set([
+    "no modern farmhouse styling",
+    "no distressed-rustic decor",
+    "no generic beige catalog staging",
+    "no excessive rattan or boho styling",
+    "no glossy synthetic finishes",
+    "no warped or malformed furniture",
     ...clean(rules.avoidList),
     ...rules.styleAvoid.flatMap(clean),
   ])].slice(0, 8);
@@ -1524,7 +1530,7 @@ function preservationInstructions(
       return `Functional preservation: retain the use of ${analysis.functionCriticalItems.join(", ")}, ` +
         "but allow visual restyling or replacement only with an authorized item.";
     }
-    return "No existing movable object has a composition-specific preservation requirement.";
+    return "Preserve the room's primary function and circulation; no movable item needs exact retention.";
   }
   const byMode = (mode: "exact" | "functional" | "optional") =>
     plan.preservedItems.filter((entry) => entry.mode === mode).map((entry) => entry.item);
@@ -1544,52 +1550,126 @@ function preservationInstructions(
   ].filter(Boolean).join(" ");
 }
 
-function rendererOpeningInventory(analysis?: RoomAnalysis | null): string {
-  if (!analysis) {
-    return "Preserve every opening visible in Image 1; do not invent any opening.";
-  }
-  const windows = analysis.openings.windows.length;
-  const doors = analysis.openings.doors.length;
-  return `Preserve exactly ${windows} observed window${windows === 1 ? "" : "s"} and ` +
-    `${doors} observed door${doors === 1 ? "" : "s"}, each in its visible position and size; ` +
-    "do not invent, remove, duplicate, move, resize, or convert an opening.";
+/** Remove planner bookkeeping if it has leaked into otherwise useful prose. */
+function rendererProse(value: string): string {
+  return value
+    .replace(/\b(?:catalog|preserved|designer-filler|architecture):[a-z0-9:_-]+\b/gi, "")
+    .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/gi, "")
+    .replace(/\b(?:zoneId|requiredRole|evidenceObjectIds?|normalized[XY]|normalizedWidth|normalizedDepth)\b\s*[:=]?\s*[a-z0-9._-]*/gi, "")
+    .replace(/\b(?:normalized\s+)?(?:x|y|width|depth)\s*=\s*\d+(?:\.\d+)?/gi, "")
+    .replace(/\b(?:validated|validation|verified|unverified|image-estimated)\s+(?:layout|placement|fit)\b/gi, "")
+    .replace(/\s+([,.;])/g, "$1")
+    .replace(/\s{2,}/g, " ")
+    .trim();
 }
 
 function compositionInstructions(plan?: RoomCompositionPlan): string {
-  if (!plan) return "Create clear foreground, midground, and background depth around the accepted room layout.";
+  if (!plan) {
+    return "Build clear foreground-to-background depth around the primary room function, with edited negative space and open circulation.";
+  }
   const hierarchy = plan.visualHierarchy;
-  const roles = (plan.compositionRoles ?? []).map((entry) =>
-    `${entry.item}: ${entry.role.replace(/_/g, " ")}`).join("; ");
-  return (
-    `Make ${plan.heroElement} the visual hero. ` +
-    (roles ? `Visual roles: ${roles}. ` : "") +
-    `Foreground: ${hierarchy.foreground.join("; ")}. ` +
-    `Midground: ${hierarchy.midground.join("; ")}. ` +
-    `Background: ${hierarchy.background.join("; ")}. ` +
-    (hierarchy.verticalAccents.length > 0
-      ? `Vertical balance: ${hierarchy.verticalAccents.join("; ")}. `
-      : "") +
-    `Focal moments: ${plan.stylingStrategy.focalMoments.join("; ")}. ` +
-    `Keep negative space: ${plan.stylingStrategy.negativeSpaceInstructions.join("; ")}.`
+  const describe = (value: string) => {
+    const clean = rendererProse(value)
+      .replace(/:\s*.+$/, "")
+      .replace(/^the\s+/i, "")
+      .replace(/\s+(?:holds|anchors|creates|provides|supplies|grounds)\b.*$/i, "");
+    if (/^rug\b/i.test(clean)) return "a generous tactile rug";
+    if (/^art\b/i.test(clean)) return "edited artwork";
+    if (/^plant\b/i.test(clean)) return "quiet greenery";
+    if (clean.length > 80 && /\bwall\b/i.test(clean)) return "the existing feature-wall architecture";
+    return clean;
+  };
+  const hero = describe(
+    plan.compositionRoles.find((entry) => entry.role === "hero")?.item ?? plan.heroElement,
   );
+  const supportingMidground = plan.compositionRoles
+    .filter((entry) => entry.role === "secondary_support")
+    .map((entry) => describe(entry.item))
+    .filter(Boolean);
+  const foreground = plan.stylingStrategy.designerFillers
+    .filter((filler) => filler.state === "assigned" && filler.category === "rug")
+    .map(() => "a generous tactile rug");
+  const background = [...new Set([
+    ...plan.compositionRoles
+    .filter((entry) => entry.role === "background_anchor")
+    .map((entry) => describe(entry.item))
+    .filter(Boolean),
+    ...hierarchy.background.map(describe).filter(Boolean),
+  ])];
+  const vertical = plan.stylingStrategy.designerFillers
+    .filter((filler) =>
+      filler.state === "assigned" &&
+      ["plant", "art", "floating_shelf"].includes(filler.category))
+    .map((filler) => describe(filler.category));
+  if (vertical.length === 0) {
+    vertical.push(...hierarchy.verticalAccents.map(describe).filter(Boolean));
+  }
+  return rendererProse([
+    `Keep ${hero.replace(/^the\s+/i, "")} as the visual hero in the midground.`,
+    supportingMidground.length
+      ? `Let ${supportingMidground.join(" and ")} provide functional support without competing.`
+      : "",
+    foreground.length
+      ? `Ground the foreground with ${foreground.join(" and ")}.`
+      : "Maintain an open, intentionally composed foreground.",
+    background.length
+      ? `Let ${background.join(" and ")} quietly anchor the background.`
+      : "",
+    vertical.length
+      ? `Use ${vertical.join(" and ")} for measured vertical balance.`
+      : "",
+    `Maintain edited negative space and ${plan.stylingStrategy.negativeSpaceInstructions.join("; ")}.`,
+  ].filter(Boolean).join(" "));
 }
 
 function designerFillerInstructions(plan?: RoomCompositionPlan): string {
   const fillers = (plan?.stylingStrategy.designerFillers ?? [])
     .filter((filler) => filler.state === "assigned");
-  if (fillers.length === 0) return "Add no non-catalog objects.";
-  return fillers.map((filler) =>
-    `Add one unbranded ${filler.category.replace(/_/g, " ")} ${filler.placement} to ${filler.purpose}; ` +
-    `keep it ${filler.visualPriority} priority and non-shoppable.`
-  ).join(" ");
+  if (fillers.length === 0) return "Do not introduce supporting objects beyond those authorized here.";
+  const descriptions = fillers.map((filler) => {
+    const category = filler.category.replace(/_/g, " ");
+    if (filler.category === "rug") {
+      return `a tactile rug grounded beneath the primary functional area while preserving circulation`;
+    }
+    if (filler.category === "art" || filler.category === "floating_shelf") {
+      return `${category} composed on the focal wall with generous breathing room`;
+    }
+    if (filler.category === "plant") {
+      return `quiet greenery near an open wall where it adds vertical softness without blocking circulation`;
+    }
+    if (filler.category === "generic_soft_seating") {
+      return `tailored soft seating beside the primary activity area`;
+    }
+    if (filler.category === "small_lighting") {
+      return `a restrained practical light beside the primary functional area`;
+    }
+    if (filler.category === "textile") {
+      return `a tactile textile layered where it softens the composition`;
+    }
+    const placement = rendererProse(filler.placement)
+      .replace(/\bdeterministic-rug-safe-region\b/gi, "the primary functional area")
+      .replace(/\bat\s*(?:,|\.)*/gi, "")
+      .trim();
+    return `${category}${placement ? ` ${placement}` : ""} to ${rendererProse(filler.purpose)}`;
+  });
+  return `Use only these approved supporting categories: ${descriptions.join("; ")}. Keep them edited, subordinate, and purposeful.`;
 }
 
 function materialApplicationInstructions(plan?: RoomCompositionPlan): string {
   const applications = plan?.materialStrategy.materialApplications ?? [];
-  if (applications.length === 0) return "Use restrained, believable natural materials on authorized objects and existing surfaces.";
-  return applications.map((application) =>
-    `Use ${application.material} on ${application.target} to ${application.purpose}.`
-  ).join(" ");
+  if (applications.length === 0) {
+    return "Layer restrained, believable natural materials with enough contrast to avoid a uniformly wood-and-beige room.";
+  }
+  return applications.map((application) => {
+    const target = rendererProse(application.target).replace(/\s*\+\s*/g, " and ");
+    const material = rendererProse(application.material)
+      .replace(/^coordinate\s+.+?\s+with\s+/i, "")
+      .replace(/^coordinate\s+/i, "");
+    if (/\band\b/i.test(target)) {
+      return `Repeat ${material} across ${target} so the elements relate without appearing matched.`;
+    }
+    return `Use ${material} on ${target} to add tactile contrast and material depth.`;
+  }).join(" ");
 }
 
 function lightingInstructions(plan?: RoomCompositionPlan): string {
@@ -1601,6 +1681,65 @@ function lightingInstructions(plan?: RoomCompositionPlan): string {
     `${plan.lightingStrategy.daylight ?? (plan.lightingStrategy as unknown as { daylightIntent?: string }).daylightIntent}. ${practical} ` +
     `${plan.lightingStrategy.exposureIntent}. ${plan.lightingStrategy.shadowIntent ?? "Use soft dimensional shadows that reveal material depth"}.`
   ).replace(/\s+/g, " ").trim();
+}
+
+function categoryFidelityInstruction(item: CatalogPromptItem): string {
+  const category = `${item.category} ${item.productSubcategory ?? ""} ${item.name}`.toLowerCase();
+  let construction: string;
+  if (/\b(console|foyer|table|desk)\b/.test(category)) {
+    const proportion = (item.widthIn && item.depthIn && item.widthIn / item.depthIn >= 3) ||
+        (/\b(console|foyer)\b/.test(category) && /\blong\b/.test(category))
+      ? "long, narrow proportions, "
+      : "";
+    construction = `${proportion}top profile, support or leg construction, shelf or drawer configuration, and overall silhouette`;
+  } else if (/\b(sofa|chair|sectional|bench|ottoman|seating)\b/.test(category)) {
+    construction = "frame proportions, back and arm profile, cushion count and tailoring, upholstery, and overall silhouette";
+  } else if (/\b(rug|carpet)\b/.test(category)) {
+    construction = "exact shape, border and pattern layout, pile or weave texture, color relationships, and edge treatment";
+  } else if (/\b(lamp|light|sconce|chandelier|pendant)\b/.test(category)) {
+    construction = "shade shape, stem or arm geometry, base, hardware finish, and recognizable lighting silhouette";
+  } else if (/\b(cabinet|dresser|credenza|bookcase|shelf|storage)\b/.test(category)) {
+    construction = "case proportions, door and drawer rhythm, hardware, base construction, finish, and recognizable silhouette";
+  } else if (/\b(bed|headboard)\b/.test(category)) {
+    construction = "headboard profile, frame proportions, upholstery or wood treatment, joinery details, and recognizable silhouette";
+  } else {
+    construction = "distinctive proportions, material transitions, construction details, finish, and recognizable silhouette";
+  }
+  const attributes = item.visualAttributes;
+  const attributeText = attributes
+    ? ` Match its ${attributes.dominantColor} ${attributes.primaryMaterial}, ${attributes.finish} finish, ` +
+      `${attributes.visualWeight} visual weight${attributes.woodTone ? `, ${attributes.woodTone} wood tone` : ""}` +
+      `${attributes.metalFinish ? `, and ${attributes.metalFinish} metalwork` : ""}.`
+    : "";
+  const notes = item.notes?.trim()
+    ? ` Honor these catalog details: ${rendererProse(item.notes).slice(0, 180)}.`
+    : "";
+  return `Preserve its ${construction}.${attributeText}${notes} Do not substitute, omit, duplicate, or redesign it.`;
+}
+
+function semanticPlacementInstruction(plan: RoomLayoutPlan, productId: string): string {
+  const placement = plan.placements.find((candidate) => candidate.productId === productId);
+  if (!placement) return "";
+  const wall = placement.wallId
+    ? plan.roomSummary.walls.find((candidate) => candidate.id === placement.wallId)?.label
+    : undefined;
+  const rawIntent = [placement.intendedZone, placement.reason].find((candidate) =>
+    Boolean(candidate) && !/\b(?:zone[-_ ]?\d+|normalized|coordinate|id)\b/i.test(candidate));
+  const intent = rendererProse(rawIntent ?? "")
+    .replace(/^(?:place|position|locate)\s+(?:it\s+)?/i, "")
+    .replace(/\bzone\b/gi, "area")
+    .replace(/[.!]+$/g, "");
+  const relation = wall
+    ? `against the ${wall}`
+    : intent
+      ? `in the ${intent.replace(/^the\s+/i, "")}`
+      : /\b(console|foyer)\b/i.test(placement.productName)
+        ? "against the room's established focal wall"
+        : "within its intended furnishing area";
+  const orientation = placement.orientation === "front-facing"
+    ? "facing naturally into the room"
+    : placement.orientation.replace(/-/g, " ");
+  return `Place ${placement.productName} ${relation}, ${orientation}, while keeping circulation open.`;
 }
 
 /**
@@ -1640,9 +1779,6 @@ export function buildRestylePrompt(
   const clip = (value: string, max: number) =>
     value.length > max ? `${value.slice(0, max - 1).trimEnd()}…` : value;
   const plan = planRoomFurnishings(roomType, [], dimensions, roomProgram);
-  const designBrief = roomProgram && roomAnalysis
-    ? buildDesignBrief(roomProgram, roomAnalysis, rules)
-    : legacyDesignBrief(styleId, moodId, rules);
   const catalogReferences = selectedReferences.length > 0
     ? selectedReferences.map((reference, index) => {
         const item = reference.item;
@@ -1650,13 +1786,12 @@ export function buildRestylePrompt(
         if (reference.angle === "secondary") {
           return (
             `IMAGE ${imageNumber} — additional angle of ${clip(item.name, 60)}. ` +
-            "Use only to resolve this same product's three-dimensional geometry and visible construction; it is not a separate product."
+            "Use it only to resolve the same product's three-dimensional form; it is not a separate product."
           );
         }
         return (
-          `IMAGE ${imageNumber} — primary product-fidelity reference for ${clip(item.name, 60)}${describeItemSize(item)}. ` +
-           "Reproduce its recognizable silhouette, proportions, material, finish, legs/base, upholstery, and visible " +
-           "construction. Do not substitute another design."
+          `IMAGE ${imageNumber} — primary product-fidelity reference for ${clip(item.name, 60)}. ` +
+          categoryFidelityInstruction(item)
         );
       }).join(" ")
     : "No catalog product images are attached.";
@@ -1665,57 +1800,56 @@ export function buildRestylePrompt(
   const descriptionLedText = descriptionLedProducts.length > 0
     ? ` Products without an attached image remain exact catalog identities and are description-led only: ${
         descriptionLedProducts.map((item) =>
-          `${clip(item.name, 50)} (${item.category}${describeItemSize(item)})`
+          `${clip(item.name, 50)} (${item.category}). ${categoryFidelityInstruction(item)}`
         ).join("; ")
-      }. Do not imply or substitute a different product.`
+      }`
     : "";
   const placementText = layoutPlan
     ? layoutPlan.placements.map((placement) =>
-        placementInstruction(layoutPlan, placement.productId)
-      ).join(" ")
-    : `${plan.openFloorGuidance} Use conservative, credible scale and preserve all circulation.`;
+        semanticPlacementInstruction(layoutPlan, placement.productId)
+      ).filter(Boolean).join(" ")
+    : `${plan.openFloorGuidance} Use credible scale and preserve circulation.`;
   const placeholders = selectPlaceholderItems(renderableCatalogItems);
   const legacyPlaceholderText = placeholders.length > 0
     ? placeholders.map((item) =>
-        `Add one restrained, unbranded ${item.category} for required role "${item.requiredCategory ?? item.category}". ` +
-        "This is an AI-generated filler, NOT SHOPPABLE, and must not imitate or imply a catalog product."
+        `${item.category} to complete the room's function`
       ).join(" ")
-    : "Add no non-catalog objects.";
+    : "Do not introduce supporting objects beyond those authorized here.";
   const finishedIntent = compositionPlan
-    ? `${compositionPlan.compositionSummary} Create a complete, professionally designed ${room}, not a catalog-placement visualization.`
+    ? `${rendererProse(compositionPlan.compositionSummary)} Create a complete, professionally designed ${room}, not a product-placement visualization.`
     : (() => {
         const editableFinishes = roomProgram && roomAnalysis
-          ? `Apply ${roomProgram.paletteAnchors.wallTreatment} to existing wall surfaces; refresh the existing ` +
-            `${roomAnalysis.fixedElements.trimAndMillwork} trim and millwork without changing profiles or dimensions; ` +
-            `use tailored ${roomProgram.materialStory.find((material) => /linen|cotton|wool|woven|textile/i.test(material)) ?? roomProgram.materialStory[0]} ` +
-            "removable window treatments only on existing windows; keep the existing flooring. "
+          ? `Refresh existing surfaces with ${roomProgram.paletteAnchors.wallTreatment} and tailored ` +
+            `${roomProgram.materialStory.find((material) => /linen|cotton|wool|woven|textile/i.test(material)) ?? roomProgram.materialStory[0]} accents while retaining the flooring and architectural profiles. `
           : "";
-        return `Create a complete, functional, professionally designed ${room}. ${editableFinishes}${designBrief}`;
+        return `Create a complete, functional, professionally designed ${room}. ${editableFinishes}` +
+          "Use selective but sufficient layering so the result feels finished, warm, and lived-in.";
       })();
   const fillers = compositionPlan
     ? designerFillerInstructions(compositionPlan)
-    : legacyPlaceholderText;
+    : placeholders.length > 0
+      ? `Use only restrained supporting ${legacyPlaceholderText}; these are generic styling elements, never catalog substitutes.`
+      : legacyPlaceholderText;
   const styleDefinition = (
-    `${rules.designThesis} Use ${rules.paletteMaterials.slice(0, 5).join(", ")}. ` +
-    `Required signals: ${rules.requiredSignals.slice(0, 5).join(", ")}. ` +
-    `Forms: ${rules.forms.slice(0, 4).join(", ")}.`
+    `${rules.designThesis} Favor tactile natural materials, material contrast, warm wood, tailored upholstery, ` +
+    `organic or sculptural forms, intentional asymmetry, varied object scale, quiet greenery where useful, and edited negative space. ` +
+    `Draw from ${rules.paletteMaterials.slice(0, 6).join(", ")} with ${rules.forms.slice(0, 3).join(", ")}. ` +
+    `${materialApplicationInstructions(compositionPlan ?? undefined)} ${fillers}`
   ).replace(/\s+/g, " ").trim();
-  const dimensionCaution = !dimensions?.widthFt || !dimensions.lengthFt || !dimensions.ceilingHeightFt
-    ? "This is an image-estimated layout; keep scale conservative and never claim measured fit."
-    : describeDimensions(dimensions);
+  const designMood = MOODS[moodId ?? rules.defaultMoodId]?.direction ?? rules.moodFragment;
+  const lighting = `${lightingInstructions(compositionPlan ?? undefined)} ${designMood} ` +
+    `Render as a crisp, photorealistic North + Neighbor interior with realistic material texture, natural contact shadows, straight lines, and restrained contrast.`;
 
   return [
-    `IMAGE 1 / ORIGINAL-ROOM AUTHORITY — Preserve Image 1's exact camera, perspective, crop, room proportions, walls, windows, doors, ceiling, flooring, permanent built-ins, and fixed architectural features. ${rendererOpeningInventory(roomAnalysis)} HARD FAIL: inventing, removing, moving, or resizing architecture or openings. ${dimensionCaution}`,
-    `FINISHED-ROOM DESIGN INTENT — ${finishedIntent}`,
-    `PRESERVED EXISTING OBJECTS — ${preservationInstructions(compositionPlan ?? undefined, roomAnalysis)}`,
+    "ORIGINAL ROOM AUTHORITY — Preserve the exact camera, perspective, crop, room geometry, walls, ceiling, flooring, permanent architecture, and existing openings from Image 1. Do not add, remove, move, or resize architectural elements.",
+    `DESIGN INTENT — ${finishedIntent}`,
+    `PRESERVED FUNCTION / EXACT ITEMS — ${preservationInstructions(compositionPlan ?? undefined, roomAnalysis)}`,
     `CATALOG PRODUCT REFERENCES — Product-fidelity references identify exact purchasable products only; they do not determine focal point, prominence, spatial layer, or composition hierarchy. ${catalogReferences}${descriptionLedText} ${placementText}`,
-    `VISUAL COMPOSITION — ${compositionInstructions(compositionPlan ?? undefined)}`,
-    `APPROVED DESIGNER FILLERS — ${fillers}`,
-    `MATERIAL APPLICATIONS — ${materialApplicationInstructions(compositionPlan ?? undefined)}`,
-    `LIGHTING STRATEGY — ${lightingInstructions(compositionPlan ?? undefined)}`,
-    `EARTHY MODERN STYLE — ${styleDefinition}`,
-    `PHOTOGRAPHY / RENDERING STANDARD — North + Neighbor visual standard: ${rules.visualQuality} Render true product detail, believable material texture, accurate scale, natural contact shadows, straight lines, and crisp photorealistic edges.`,
-    conciseNegativeConstraints(rules, styleId, roomAnalysis),
+    `COMPOSITION — ${compositionInstructions(compositionPlan ?? undefined)}`,
+    `EARTHY MODERN MATERIAL + STYLE DIRECTION — ${styleDefinition}`,
+    `LIGHTING / PHOTOGRAPHY — ${lighting}`,
+    conciseNegativeConstraints(rules, styleId, roomAnalysis)
+      .replace(/^NEGATIVE CONSTRAINTS/, "SHORT NEGATIVE CONSTRAINTS"),
   ].join("\n");
 }
 
@@ -1885,7 +2019,7 @@ async function runGeneratedImageWithGradeCheck(
   const retryPrompt = requiresArchitectureRetry
     ? buildNarrowedArchitecturePrompt(prompt, grade.regeneration_instruction)
     : productRepairTarget
-    ? buildSingleProductRepairPrompt(grade, productRepairTarget)
+    ? buildSingleProductRepairPrompt(grade, productRepairTarget, prompt)
     : buildQualityRetryPrompt(prompt, grade);
   log.info(
     { regeneration_instruction: grade.regeneration_instruction },
@@ -1971,27 +2105,36 @@ export function selectNarrowProductRepairTarget(
 }
 
 export function buildSingleProductRepairPrompt(
-  grade: StructuralGradeResult,
+  _grade: StructuralGradeResult,
   target: CatalogGradeReference,
+  originalPrompt: string,
 ): string {
-  const finding = grade.catalog_product_fidelity_details.find(
-    (entry) => entry.product_id === target.productId,
+  const fidelity = categoryFidelityInstruction({
+    name: target.productName,
+    category: target.requiredRole,
+  });
+  const replacement = (
+    "CATALOG PRODUCT REFERENCES — IMAGE 1 is the accepted room composition. " +
+    `IMAGE 2 is the sole product-fidelity reference for ${target.productName}. ${fidelity} ` +
+    `Correct only ${target.productName} while preserving its established placement, orientation, footprint, and scale. ` +
+    "Keep every other furnishing, finish, accessory, and design relationship from Image 1 unchanged."
   );
-  const evidence = finding?.evidence
-    ? ` Grader evidence: ${finding.evidence}`
-    : "";
-  return (
-    `SINGLE PRODUCT REPAIR — change only catalog product ${target.productId}, ` +
-    `${target.productName}, serving the ${target.requiredRole} role. ` +
-    "IMAGE 1 is the accepted room candidate. IMAGE 2 is the exact product reference. " +
-    "Replace or correct only that one product so its silhouette, proportions, material, color, " +
-    "arms, legs or base, cushions, seams, and distinctive construction match IMAGE 2. " +
-    "Keep the repaired product in the same intended placement, orientation, footprint, and scale. " +
-    "Preserve everything else from IMAGE 1 exactly: camera, crop, perspective, architecture, finishes, " +
-    "lighting, shadows, styling, layout, every other furniture item, and every accessory. " +
-    "Do not add, remove, move, restyle, or regenerate any other object. Do not redesign the room." +
-    evidence
-  );
+  if (/^CATALOG PRODUCT REFERENCES —/m.test(originalPrompt)) {
+    return originalPrompt.replace(
+      /^CATALOG PRODUCT REFERENCES —[\s\S]*?(?=^COMPOSITION —)/m,
+      `${replacement}\n`,
+    );
+  }
+  return [
+    "ORIGINAL ROOM AUTHORITY — Preserve the accepted Image 1 camera, perspective, crop, geometry, architecture, and openings.",
+    "DESIGN INTENT — Retain the accepted finished-room design and correct only one product identity.",
+    "PRESERVED FUNCTION / EXACT ITEMS — Preserve all established room functions and existing items.",
+    replacement,
+    "COMPOSITION — Keep the accepted hierarchy, circulation, and negative space unchanged.",
+    "EARTHY MODERN MATERIAL + STYLE DIRECTION — Preserve the accepted materials, styling, and contemporary Earthy Modern character.",
+    "LIGHTING / PHOTOGRAPHY — Preserve the accepted light direction, exposure, shadows, and photorealistic detail.",
+    "SHORT NEGATIVE CONSTRAINTS — no room redesign; no product substitution; no moved furnishings; no architectural changes.",
+  ].join("\n");
 }
 
 function candidateStrength(
@@ -2055,10 +2198,12 @@ export async function callInteriorDesign(
   // Pin once from the immutable original so retries cannot silently change framing.
   const pinnedOutputSize = await outputSizeForSource(sourceUrl);
   // Some legacy callers supply their own prompt rather than buildRestylePrompt.
-  // Attach these source-analysis invariants here too, so no pass can omit them.
-  const sourceInvariants = `${describeOpeningInventory(options.roomAnalysis)} ${describeFunctionCriticalItems(options.roomAnalysis, loadRoomRulesGuidance())} ` +
-    "Preserve the exact source camera position, crop, orientation, and lens perspective. HARD FAIL: invented opening.";
-  const lockedPrompt = `${prompt} ${sourceInvariants}`;
+  // Do not duplicate or expand the concise renderer brief's authority section.
+  const sourceInvariants = prompt.includes("ORIGINAL ROOM AUTHORITY —")
+    ? ""
+    : `${describeOpeningInventory(options.roomAnalysis)} ${describeFunctionCriticalItems(options.roomAnalysis, loadRoomRulesGuidance())} ` +
+      "Preserve the exact source camera position, crop, orientation, and lens perspective. HARD FAIL: invented opening.";
+  const lockedPrompt = `${prompt}${sourceInvariants ? ` ${sourceInvariants}` : ""}`;
 
   // One transient model failure must not discard the whole paid chain — retry
   // each GPT Image 2 pass once before giving up.
@@ -2084,84 +2229,56 @@ export async function callInteriorDesign(
   try {
     let firstEditedImage: GeneratedImage;
     if (plannedItems.length > 0) {
-      const layoutSummary = options.layoutPlan ? describeRoomLayout(options.layoutPlan) : "";
-      const room = options.roomType ? (ROOM_LABELS[options.roomType] ?? options.roomType.replace(/-/g, " ")) : "room";
-      const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
-      const initialDesignBrief = designBriefFromPrompt(prompt, options.styleId);
-      const rules = loadRoomRulesGuidance();
-      const passGuardrails = architectureAndQualityClauses(rules, options.styleId, options.roomAnalysis);
+      const rendererPrompt = prompt.includes("ORIGINAL ROOM AUTHORITY —")
+        ? prompt
+        : buildRestylePrompt(
+            options.styleId,
+            options.roomType ?? "room",
+            undefined,
+            plannedItems,
+            undefined,
+            options.roomAnalysis,
+            options.roomProgram,
+            options.layoutPlan,
+            options.imageRoleManifest,
+          );
       const correctionSummary = (value: string) => {
-        const withoutBrief = value.replace(/DESIGN BRIEF —[\s\S]*?— END DESIGN BRIEF\./, "");
-        return clip(withoutBrief.replace(/\s+/g, " ").trim(), 500);
+        const withoutBrief = value
+          .replace(/DESIGN BRIEF —[\s\S]*?— END DESIGN BRIEF\./, "")
+          .replace(
+            /(?:ORIGINAL ROOM AUTHORITY|DESIGN INTENT|PRESERVED FUNCTION \/ EXACT ITEMS|CATALOG PRODUCT REFERENCES|COMPOSITION|EARTHY MODERN MATERIAL \+ STYLE DIRECTION|LIGHTING \/ PHOTOGRAPHY|SHORT NEGATIVE CONSTRAINTS) —[\s\S]*/i,
+            "",
+          );
+        const concise = rendererProse(withoutBrief.replace(/\s+/g, " ").trim());
+        const words = concise.split(/\s+/).filter(Boolean);
+        return words.length > 65 ? `${words.slice(0, 65).join(" ")}…` : concise;
       };
-      const clearAndRestyle = options.roomProgram && options.roomAnalysis
-        ? (() => {
-            const program = options.roomProgram;
-            const analysis = options.roomAnalysis;
-            const textile = program.materialStory.find((material) =>
-              /linen|cotton|wool|woven|textile/i.test(material),
-            ) ?? program.materialStory[0];
-            return (
-              `Then restyle only editable finishes: apply "${program.paletteAnchors.wallTreatment}" to the existing wall ` +
-              `surfaces; refresh the existing ${analysis.fixedElements.trimAndMillwork} trim and millwork with a restrained ` +
-              `finish coordinated to ${program.paletteAnchors.dominantWood} without changing any profile or dimensions; ` +
-              `and use tailored ${textile} removable window treatments only on existing windows. Keep the existing flooring. `
-            );
-          })()
-        : "";
+      const addCorrection = (
+        base: string,
+        correction: string,
+        section: "authority" | "lighting",
+      ): string => {
+        if (!correction) return base;
+        const nextHeading = section === "authority"
+          ? "\nDESIGN INTENT —"
+          : "\nSHORT NEGATIVE CONSTRAINTS —";
+        return base.replace(nextHeading, ` ${correction}${nextHeading}`);
+      };
 
       const selectedReferences = (
         options.imageRoleManifest
           ? resolveImageRoleManifest(plannedItems, options.imageRoleManifest)
           : selectProductReferenceImages(plannedItems)
        ).map(({ item, url: photo, angle }) => ({ item, photo, angle }));
-      const referenceNumberByItem = new Map(
-        selectedReferences
-          .map((reference, index) => ({ reference, imageNumber: index + 2 }))
-           .filter(({ reference }) => reference.angle === "primary")
-          .map(({ reference, imageNumber }) => [reference.item, imageNumber]),
-      );
-      const productInstructions = plannedItems.map((item) => {
-        const authoritativePlacement = options.layoutPlan && item.id
-          ? placementInstruction(options.layoutPlan, item.id)
-          : "";
-        if (item.isPlaceholder) {
-          return `Add one restrained, unbranded ${item.category} as an AI-generated filler for required role ` +
-            `"${item.requiredCategory ?? item.category}". This filler is NOT SHOPPABLE and must not imitate or imply ` +
-            `a catalog product. ${authoritativePlacement}`;
-        }
-        const referenceNumber = referenceNumberByItem.get(item);
-        if (referenceNumber) {
-          return `Use Image ${referenceNumber} only as the product reference for catalog ${item.category} ` +
-            `"${clip(item.name, 60)}"${describeItemSize(item)}. Reproduce its exact design, shape, color, material, ` +
-            `fabric, and finish; do not copy its background or architecture. ${authoritativePlacement}`;
-        }
-        return `Add the real catalog ${item.category} "${clip(item.name, 60)}"${describeItemSize(item)} from its ` +
-          `catalog description only; do not substitute or imply a different product. ` +
-          `${item.notes ? `Catalog description: ${clip(item.notes, 80)}. ` : ""}${authoritativePlacement}`;
-      }).join(" ");
 
       const runMultiReferenceRender = async (
-        passDesignBrief: string,
         retryCorrection = "",
       ): Promise<GeneratedImage> => {
         await options.onProgress?.("Rendering the complete room");
-        const isProductionPrompt =
-          prompt.includes("IMAGE 1 / ORIGINAL-ROOM AUTHORITY —") ||
-          prompt.includes("IMAGE 1 AUTHORITY —");
         return editWithRetry(
           sourceUrl,
           selectedReferences.map(({ photo }) => photo),
-          isProductionPrompt
-            ? prompt + (retryCorrection ? `\nRETRY CORRECTION — ${retryCorrection}` : "")
-            : `Edit this photograph of a ${room}: remove all movable furniture, area rugs, floor and table lamps, wall art, ` +
-              `plants, and decorative objects, leaving the room empty EXCEPT preserve these function-critical existing items: ` +
-              `${options.roomAnalysis?.functionCriticalItems?.join(", ") || "none observed"}. ${clearAndRestyle}` +
-              `Then furnish the room cohesively in this same generation using these exact instructions: ${productInstructions} ` +
-              (retryCorrection ? `RETRY CORRECTION — ${retryCorrection} ` : "") +
-              passDesignBrief + " " +
-              layoutSummary + " " +
-              passGuardrails,
+          addCorrection(rendererPrompt, retryCorrection, "authority"),
         );
       };
 
@@ -2173,11 +2290,11 @@ export async function callInteriorDesign(
         },
         "Running multi-reference GPT Image 2 redesign from the required room furnishing plan",
       );
-       firstEditedImage = await runMultiReferenceRender(initialDesignBrief);
+       firstEditedImage = await runMultiReferenceRender();
        const candidateImages = [firstEditedImage];
        if (options.candidateCount === 2) {
          // Candidate B deliberately starts from sourceUrl again, never from A.
-         candidateImages.push(await runMultiReferenceRender(initialDesignBrief));
+          candidateImages.push(await runMultiReferenceRender());
        }
        const productGradeReferences = selectedReferences
          .filter(({ angle }) => angle === "primary")
@@ -2215,19 +2332,19 @@ export async function callInteriorDesign(
       const { image, graded, structuralGrade } = await runGeneratedImageWithGradeCheck(
          selectedCandidate.image,
         sourceUrl,
-        options.layoutPlan ? `${prompt} ${describeRoomLayout(options.layoutPlan)}` : prompt,
+        rendererPrompt,
         log,
         {
           architecture: (narrowedPrompt) =>
-            runMultiReferenceRender(initialDesignBrief, correctionSummary(narrowedPrompt)),
+            runMultiReferenceRender(correctionSummary(narrowedPrompt)),
           quality: (narrowedPrompt) => editWithRetry(
             selectedCandidate.image,
             selectedReferences.map(({ photo }) => photo),
-            `QUALITY CORRECTION RETRY — Image 1 is the accepted room candidate. Preserve its camera, crop, ` +
-              `architecture, geometry, layout, and all correctly rendered furnishings. Images 2 onward are the ` +
-              `same frozen catalog-product reference chain used for the original candidate; preserve and restore ` +
-              `those exact product identities without substitution. ${productInstructions} ` +
-              `${correctionSummary(narrowedPrompt)} ${initialDesignBrief} ${layoutSummary} ${passGuardrails}`,
+            addCorrection(
+              rendererPrompt,
+              `Refine Image 1 without changing its accepted composition or correctly rendered catalog products. ${correctionSummary(narrowedPrompt)}`,
+              "lighting",
+            ),
           ),
           catalog: (narrowedPrompt, target) =>
             editWithRetry(selectedCandidate.image, [target.url], narrowedPrompt),

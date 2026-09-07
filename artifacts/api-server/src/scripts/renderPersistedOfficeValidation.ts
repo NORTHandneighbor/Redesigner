@@ -97,11 +97,30 @@ const prompt = buildRestylePrompt(
   manifest,
   compositionResult.plan,
 );
+const rendererPromptWordCount = prompt.trim().split(/\s+/).filter(Boolean).length;
+const redactedManifest = manifest.map((entry) => ({
+  imageNumber: entry.imageNumber,
+  productId: entry.productId,
+  productName: entry.productName,
+  requiredRole: entry.requiredRole,
+  referencePurpose: entry.referencePurpose,
+  referenceAngle: entry.referenceAngle,
+  catalogImageIndex: entry.catalogImageIndex,
+}));
 const everett = compositionProducts.find((product) => /\bEverett\b/i.test(product.name));
 const finalPlacement = everett?.id
   ? placementInstruction(layoutPlan, everett.id)
   : null;
 log.info({
+  rawCompositionDesignDecisions: compositionResult.designDecisions ?? null,
+  transformationOpportunity:
+    compositionResult.designDecisions?.transformationOpportunity ?? null,
+  strategyResolutions: compositionResult.strategyResolutions ?? [],
+  approvedFillers: compositionResult.plan.stylingStrategy.designerFillers,
+  finalRoomCompositionPlan: compositionResult.plan,
+  exactFinalRendererPrompt: prompt,
+  rendererPromptWordCount,
+  productReferenceManifest: redactedManifest,
   ...compositionLogSummary(compositionResult),
   materialApplications: compositionResult.plan.materialStrategy.materialApplications,
   finalEverettPlacement: finalPlacement,
@@ -151,16 +170,9 @@ await fs.writeFile("reports/live-office-composition-validation.json", JSON.strin
   ),
   compositionNeedsEvidence: compositionResult.plan.compositionNeeds,
   compiledGptImagePrompt: prompt,
+  rendererPromptWordCount,
   finalEverettPlacement: finalPlacement,
-  productReferenceManifest: manifest.map((entry) => ({
-    imageNumber: entry.imageNumber,
-    productId: entry.productId,
-    productName: entry.productName,
-    requiredRole: entry.requiredRole,
-    referencePurpose: entry.referencePurpose,
-    referenceAngle: entry.referenceAngle,
-    catalogImageIndex: entry.catalogImageIndex,
-  })),
+  productReferenceManifest: redactedManifest,
   structuralGrade: result.structuralGrade,
 }, null, 2));
 console.log(JSON.stringify({

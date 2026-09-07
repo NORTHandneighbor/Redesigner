@@ -1852,9 +1852,12 @@ const SOFTNESS_STRATEGIES = [
   "rug", "upholstered_seating", "textiles", "existing_softness", "none_needed",
 ] as const;
 const STYLING_INTENSITIES = ["minimal", "restrained", "layered"] as const;
+const TRANSFORMATION_OPPORTUNITIES = ["low", "moderate", "high"] as const;
 
 export interface CompositionDesignDecisions {
   heroObjectId: string;
+  transformationOpportunity: (typeof TRANSFORMATION_OPPORTUNITIES)[number];
+  transformationRationale?: string;
   foregroundStrategy: (typeof FOREGROUND_STRATEGIES)[number];
   verticalBalanceStrategy: (typeof BALANCE_STRATEGIES)[number];
   wallBalanceStrategy: (typeof WALL_STRATEGIES)[number];
@@ -1877,10 +1880,12 @@ export interface CompositionDesignDecisions {
 
 export const COMPOSITION_DESIGN_DECISIONS_JSON_SCHEMA = {
   type: "object", additionalProperties: false,
-  required: ["heroObjectId", "foregroundStrategy", "verticalBalanceStrategy", "wallBalanceStrategy",
+  required: ["heroObjectId", "transformationOpportunity", "foregroundStrategy", "verticalBalanceStrategy", "wallBalanceStrategy",
     "softnessStrategy", "materialIntent", "lightingIntent", "stylingIntensity", "rationale"],
   properties: {
     heroObjectId: { type: "string" },
+    transformationOpportunity: { type: "string", enum: TRANSFORMATION_OPPORTUNITIES },
+    transformationRationale: { type: "string", minLength: 1 },
     foregroundStrategy: { type: "string", enum: FOREGROUND_STRATEGIES },
     verticalBalanceStrategy: { type: "string", enum: BALANCE_STRATEGIES },
     wallBalanceStrategy: { type: "string", enum: WALL_STRATEGIES },
@@ -1920,7 +1925,8 @@ function decision(
     }
   };
   assertOnlyKeys(root, [
-    "heroObjectId", "foregroundStrategy", "verticalBalanceStrategy",
+    "heroObjectId", "transformationOpportunity", "transformationRationale",
+    "foregroundStrategy", "verticalBalanceStrategy",
     "wallBalanceStrategy", "softnessStrategy", "materialIntent",
     "lightingIntent", "stylingIntensity", "rationale",
   ], "root");
@@ -1948,6 +1954,20 @@ function decision(
   }
   return {
     heroObjectId,
+    transformationOpportunity: choice(
+      root.transformationOpportunity,
+      "transformationOpportunity",
+      TRANSFORMATION_OPPORTUNITIES,
+    ),
+    ...(root.transformationRationale === undefined
+      ? {}
+      : {
+          transformationRationale: text(
+            root.transformationRationale,
+            "transformationRationale",
+            500,
+          ),
+        }),
     foregroundStrategy: choice(root.foregroundStrategy, "foregroundStrategy", FOREGROUND_STRATEGIES),
     verticalBalanceStrategy: choice(root.verticalBalanceStrategy, "verticalBalanceStrategy", BALANCE_STRATEGIES),
     wallBalanceStrategy: choice(root.wallBalanceStrategy, "wallBalanceStrategy", WALL_STRATEGIES),
@@ -2418,6 +2438,11 @@ function designDecisionPrompt(input: RoomCompositionPlannerInput, heroIds: strin
     `Choose heroObjectId exactly from this enum: ${JSON.stringify(heroIds)}.`,
     /home[\s-]*office|office/i.test(`${input.roomType} ${input.roomAnalysis.observedRoomType}`) ? "For this home office strongly prefer the preserved desk as hero." : "",
     "Use only the exact strategy enums in the schema. Code will deterministically assemble and validate the plan.",
+    "Judge design opportunity before choosing strategies. First distinguish an element being technically present from being design-quality sufficient in a professionally finished room. Assess whether the uploaded room is sparse, flat, under-layered, or overly functional, and whether a supporting rug, soft seating element, plant, artwork, textile, or practical light would materially improve depth, softness, vertical balance, or visual hierarchy without clutter. Select interventions from actual room needs; do not hard-code any object category into every room.",
+    "Set transformationOpportunity to low, moderate, or high for how much visual intervention the room needs while preserving its architecture and required function. Attractive architecture does not imply low opportunity, and a sparse or highly functional room may be high. Transformation does not mean replacing architecture. Optionally provide transformationRationale only when it adds a concise, room-specific explanation; if provided it must be non-empty.",
+    "Do not choose existing_foreground merely because any object appears near the camera, existing_softness merely because seating is upholstered, or existing_architecture for vertical or wall balance merely because a feature wall exists. Choose an existing_* strategy only when that existing condition makes a strong enough contribution to the finished composition; otherwise select the most useful feasible intervention.",
+    "Interpret stylingIntensity as follows: minimal means an intentionally spare but finished design; restrained means selective objects in a fully layered and complete composition, never 'add almost nothing'; layered means richer styling that remains edited and sophisticated.",
+    "For Earthy Modern, favor tactile natural materials, material contrast, organic or sculptural forms, warm wood, tailored upholstery, intentional asymmetry, varied object scale, quiet meaningful greenery, and edited negative space. Keep the judgment contemporary, not modern farmhouse, rustic transitional, cottage, boho, or generic beige catalog styling.",
     `AUTHORITATIVE PRESERVED OBJECTS: ${JSON.stringify(
       input.preservationRequirements.filter((entry) => entry.mode !== "optional"),
     )}.`,
@@ -2428,6 +2453,7 @@ function designDecisionPrompt(input: RoomCompositionPlannerInput, heroIds: strin
         .map((product) => ({ objectId: `catalog:${product.id}`, name: product.name })),
     )}.`,
     `FOCAL WALL: ${JSON.stringify(input.layoutPlan.roomSummary.focalWall)}.`,
+    `OBSERVED ROOM CONDITION: ${JSON.stringify(input.roomAnalysis)}.`,
     "All material-intent, lighting-intent, and rationale strings must contain concise, room-specific design language; never return empty strings.",
     'Example intent language: dominantWoodRelationship="coordinate the existing desk with warm natural oak"; textileIntent="restrained low-pile wool"; groundingMaterialIntent="charcoal wool grounding"; exposureIntent="balanced warm daylight"; shadowIntent="soft dimensional shadows".',
     `ROOM: ${input.roomType}. STYLE: ${rules.styleName}. VALIDATED LAYOUT: ${JSON.stringify(input.layoutPlan)}.`,

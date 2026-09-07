@@ -817,6 +817,9 @@ describe("RoomCompositionPlan", () => {
 
   const decisions = (): CompositionDesignDecisions => ({
     heroObjectId: "preserved:wood desk",
+    transformationOpportunity: "high",
+    transformationRationale:
+      "The functional workstation is visually sparse and needs selective layering without architectural change.",
     foregroundStrategy: "rug_grounding",
     verticalBalanceStrategy: "plant",
     wallBalanceStrategy: "existing_architecture",
@@ -848,6 +851,15 @@ describe("RoomCompositionPlan", () => {
     expect(request.input.prompt).toContain("CompositionDesignDecisions");
     expect(request.input.prompt).not.toContain('"visualAssignments"');
     expect(request.input.prompt).not.toContain('"sourceObjectId"');
+    expect(request.input.prompt).toContain("technically present");
+    expect(request.input.prompt).toContain("design-quality sufficient");
+    expect(request.input.prompt).toContain("restrained means selective objects in a fully layered and complete composition");
+    expect(request.input.prompt).toContain("contemporary, not modern farmhouse");
+    expect(request.input.prompt).toContain('"transformationOpportunity"');
+    expect(result.designDecisions).toMatchObject({
+      transformationOpportunity: "high",
+      transformationRationale: expect.stringMatching(/visually sparse/i),
+    });
     expect(result.plan.heroObjectId).toBe("preserved:wood desk");
     expect(result.rawDesignDecisions).toBe(JSON.stringify(decisions()));
     expect(result.plan.stylingStrategy.designerFillers.map((filler) => filler.id))
@@ -892,6 +904,25 @@ describe("RoomCompositionPlan", () => {
       .not.toContain("bounded repair");
     expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body)).input.prompt)
       .toContain("PREVIOUS DECISION JSON WAS INVALID");
+  });
+
+  it("requires transformation opportunity and rejects an empty optional rationale", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "replicate-test-key");
+    const missingOpportunity = { ...decisions() } as Partial<CompositionDesignDecisions>;
+    delete missingOpportunity.transformationOpportunity;
+    const emptyRationale = { ...decisions(), transformationRationale: "   " };
+    const fetchMock = vi.fn()
+      .mockImplementationOnce(() => new Response(JSON.stringify({
+        id: "missing", status: "succeeded", output: [JSON.stringify(missingOpportunity)],
+      }), { status: 201 }))
+      .mockImplementationOnce(() => new Response(JSON.stringify({
+        id: "empty", status: "succeeded", output: [JSON.stringify(emptyRationale)],
+      }), { status: 201 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(planRoomComposition(input(), { info: vi.fn() }))
+      .rejects.toThrow(/transformationRationale must be a non-empty string/i);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("honors intentionally unnecessary needs without inventing fillers", () => {

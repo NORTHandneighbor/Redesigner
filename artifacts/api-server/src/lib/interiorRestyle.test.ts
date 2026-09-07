@@ -96,6 +96,18 @@ describe("image-role manifest", () => {
       requiredCategory: "workstation-anchor",
       shoppable: true,
       imageUrls: ["https://example.com/everett.jpg"],
+      notes: "turned-leg construction with a lower shelf",
+      visualAttributes: {
+        version: 1,
+        dominantColor: "natural brown",
+        colorValue: "mid",
+        undertone: "warm",
+        primaryMaterial: "wood",
+        woodTone: "natural oak",
+        formality: "tailored",
+        visualWeight: "medium",
+        finish: "matte",
+      },
     };
     const manifest = buildImageRoleManifest([everett]);
     expect(manifest).toEqual([expect.objectContaining({
@@ -108,8 +120,11 @@ describe("image-role manifest", () => {
 
     const prompt = buildRestylePrompt(undefined, "home-office", undefined, [everett], undefined,
       undefined, undefined, undefined, manifest);
-    expect(prompt).toContain("IMAGE 1 / ORIGINAL-ROOM AUTHORITY");
+    expect(prompt).toContain("ORIGINAL ROOM AUTHORITY");
     expect(prompt).toContain("primary product-fidelity reference for Everett Long Wood Foyer Table");
+    expect(prompt).toMatch(/long, narrow proportions.*support or leg construction.*shelf or drawer configuration/i);
+    expect(prompt).toContain("turned-leg construction with a lower shelf");
+    expect(prompt).not.toContain("legs/base, upholstery");
     expect(prompt).not.toMatch(/workstation-anchor|\bhero\b/i);
   });
 });
@@ -599,8 +614,8 @@ describe("buildRestylePrompt — catalog items present", () => {
 
   it("prompt prevents unplanned objects while allowing explicit missing-category filler", () => {
     const prompt = buildRestylePrompt("warm-minimal", "living-room", undefined, items);
-    expect(prompt).toContain("APPROVED DESIGNER FILLERS —");
-    expect(prompt).toContain("Add no non-catalog objects");
+    expect(prompt).toContain("EARTHY MODERN MATERIAL + STYLE DIRECTION —");
+    expect(prompt).toContain("Do not introduce supporting objects beyond those authorized here");
   });
 
   it("prompt prioritizes listed catalog products", () => {
@@ -645,23 +660,23 @@ describe("buildRestylePrompt — catalog items present", () => {
     ], { widthFt: 10, lengthFt: 12 }).items;
     const prompt = buildRestylePrompt(undefined, "play-room", { widthFt: 10, lengthFt: 12 }, planned);
     expect(prompt).toMatch(/complete, functional, professionally designed children's play room/i);
-    expect(prompt).toMatch(/APPROVED DESIGNER FILLERS/i);
-    expect(prompt).toMatch(/NOT SHOPPABLE/i);
+    expect(prompt).toMatch(/Use only restrained supporting/i);
+    expect(prompt).not.toMatch(/requiredRole|NOT SHOPPABLE/i);
     expect(prompt).toMatch(/central floor area for active play/i);
   });
 
   it("uses the shared Room_Rules design DNA when no legacy style is supplied", () => {
     const prompt = buildRestylePrompt(undefined, "living-room", undefined, items);
-    expect(prompt).toContain("Follow the current Earthy Modern North + Neighbor direction");
+    expect(prompt).toContain("EARTHY MODERN MATERIAL + STYLE DIRECTION");
     expect(prompt).toMatch(/Grounded architectural clarity|Earthy Modern/i);
     expect(prompt).not.toContain("Warm Minimal");
   });
 
   it("applies the North + Neighbor reference visual standard to rules-led designs", () => {
     const prompt = buildRestylePrompt(undefined, "living-room", undefined, items);
-    expect(prompt).toContain("North + Neighbor visual standard");
-    expect(prompt).toMatch(/balanced natural daylight|balanced warm natural daylight/i);
-    expect(prompt).toMatch(/tailored, lived-in/i);
+    expect(prompt).toContain("North + Neighbor interior");
+    expect(prompt).toMatch(/warm balanced exposure|warm natural daylight/i);
+    expect(prompt).toMatch(/tailored upholstery/i);
   });
 
   it("loads the reference visual standard from the live Room_Rules file", () => {
@@ -670,7 +685,7 @@ describe("buildRestylePrompt — catalog items present", () => {
 
   it("applies the shared visual standard even when a legacy style is selected", () => {
     const prompt = buildRestylePrompt("transitional", "living-room", undefined, items);
-    expect(prompt).toContain("North + Neighbor visual standard");
+    expect(prompt).toContain("North + Neighbor interior");
     expect(prompt).toMatch(/realistic exposure/i);
   });
 
@@ -693,31 +708,30 @@ describe("buildRestylePrompt — catalog items present", () => {
       layoutPlan,
     );
     const headings = [
-      "IMAGE 1 / ORIGINAL-ROOM AUTHORITY —",
-      "FINISHED-ROOM DESIGN INTENT —",
-      "PRESERVED EXISTING OBJECTS —",
+      "ORIGINAL ROOM AUTHORITY —",
+      "DESIGN INTENT —",
+      "PRESERVED FUNCTION / EXACT ITEMS —",
       "CATALOG PRODUCT REFERENCES —",
-      "VISUAL COMPOSITION —",
-      "APPROVED DESIGNER FILLERS —",
-      "MATERIAL APPLICATIONS —",
-      "LIGHTING STRATEGY —",
-      "EARTHY MODERN STYLE —",
-      "PHOTOGRAPHY / RENDERING STANDARD —",
-      "NEGATIVE CONSTRAINTS —",
+      "COMPOSITION —",
+      "EARTHY MODERN MATERIAL + STYLE DIRECTION —",
+      "LIGHTING / PHOTOGRAPHY —",
+      "SHORT NEGATIVE CONSTRAINTS —",
     ];
 
     for (let index = 1; index < headings.length; index++) {
       expect(prompt.indexOf(headings[index - 1])).toBeLessThan(prompt.indexOf(headings[index]));
     }
+    expect(prompt.split("\n")).toHaveLength(8);
     expect(prompt).toContain(
       "IMAGE 2 — primary product-fidelity reference for Oak Lounge Chair",
     );
     expect(prompt).not.toContain("chair-123");
-    expect(prompt).toContain("recognizable silhouette, proportions, material, finish, legs/base, upholstery");
-    expect(prompt).toContain("Do not substitute another design");
+    expect(prompt).toContain("frame proportions, back and arm profile, cushion count and tailoring, upholstery");
+    expect(prompt).toContain("Do not substitute, omit, duplicate, or redesign it");
     expect(prompt).toContain("Place Oak Lounge Chair");
-    expect(prompt).not.toMatch(/normalized|zoneId|required role|x=0\./i);
-    expect(prompt.split(/\s+/).length).toBeLessThan(900);
+    expect(prompt).not.toMatch(/normalized|zoneId|required role|x=0\.|verified fit|image-estimated|validation|chair-123/i);
+    expect(prompt.split(/\s+/).length).toBeGreaterThanOrEqual(300);
+    expect(prompt.split(/\s+/).length).toBeLessThanOrEqual(500);
   });
 
   it("compiles the validated composition plan into a grounded renderer prompt without planner internals or architecture contradictions", () => {
@@ -870,38 +884,39 @@ describe("buildRestylePrompt — catalog items present", () => {
     );
 
     const ordered = [
-      "IMAGE 1 / ORIGINAL-ROOM AUTHORITY —",
-      "FINISHED-ROOM DESIGN INTENT —",
-      "PRESERVED EXISTING OBJECTS —",
+      "ORIGINAL ROOM AUTHORITY —",
+      "DESIGN INTENT —",
+      "PRESERVED FUNCTION / EXACT ITEMS —",
       "CATALOG PRODUCT REFERENCES —",
-      "VISUAL COMPOSITION —",
-      "APPROVED DESIGNER FILLERS —",
-      "MATERIAL APPLICATIONS —",
-      "LIGHTING STRATEGY —",
-      "EARTHY MODERN STYLE —",
-      "PHOTOGRAPHY / RENDERING STANDARD —",
-      "NEGATIVE CONSTRAINTS —",
+      "COMPOSITION —",
+      "EARTHY MODERN MATERIAL + STYLE DIRECTION —",
+      "LIGHTING / PHOTOGRAPHY —",
+      "SHORT NEGATIVE CONSTRAINTS —",
     ];
     ordered.slice(1).forEach((heading, index) =>
       expect(prompt.indexOf(ordered[index])).toBeLessThan(prompt.indexOf(heading)));
+    expect(prompt.split("\n")).toHaveLength(8);
     expect(prompt).toContain("Exact preservation: keep the visible original artwork unchanged");
     expect(prompt).toContain("Functional preservation: retain the function of task chair, but allow visual restyling or replacement");
     expect(prompt).toContain("Optional preservation: keep basket only when compositionally useful");
-    expect(prompt).toContain("Use nubby oat wool on Oak Lounge Chair");
+    expect(prompt).toContain(
+      "Use nubby oat wool on Oak Lounge Chair to add tactile contrast and material depth",
+    );
     expect(prompt).toContain("Use compact floor lamp to create a warm reading pool");
     expect(prompt).toContain("Keep the entry-to-window circulation path completely open");
     expect(prompt).not.toMatch(/internal-zone|seating-role-internal|chair-123|normalized|x=0\./i);
     expect(prompt.match(/green wall paneling/gi)?.length).toBeGreaterThan(0);
-    expect(prompt).not.toMatch(/NEGATIVE CONSTRAINTS[^\n]*green wall paneling/i);
-    expect(prompt.split(/\s+/).length).toBeLessThan(900);
+    expect(prompt).not.toMatch(/SHORT NEGATIVE CONSTRAINTS[^\n]*green wall paneling/i);
+    expect(prompt.split(/\s+/).length).toBeGreaterThanOrEqual(300);
+    expect(prompt.split(/\s+/).length).toBeLessThanOrEqual(500);
   });
 
   it("separates strict architecture from high furniture and styling freedom", () => {
     const prompt = buildRestylePrompt(undefined, "bedroom", undefined, []);
 
-    expect(prompt).toMatch(/exact camera, perspective, crop, room proportions, walls, windows, doors, ceiling/i);
-    expect(prompt).toMatch(/permanent built-ins/i);
-    expect(prompt).toContain("FINISHED-ROOM DESIGN INTENT");
+    expect(prompt).toMatch(/exact camera, perspective, crop, room geometry, walls, ceiling, flooring/i);
+    expect(prompt).toMatch(/permanent architecture, and existing openings/i);
+    expect(prompt).toContain("DESIGN INTENT");
   });
 
   it("includes style palette materials and forms in the shared design brief", () => {
@@ -976,16 +991,16 @@ describe("buildRestylePrompt — empty catalog list (generic fallback)", () => {
 });
 
 describe("buildRestylePrompt — room dimensions", () => {
-  it("includes dimension text when dimensions are supplied", () => {
+  it("does not expose room-measurement metadata when dimensions are supplied", () => {
     const prompt = buildRestylePrompt(
       "modern",
       "living-room",
       { widthFt: 14, lengthFt: 20, ceilingHeightFt: 9 },
       [makeCatalogItem("Side Chair")],
     );
-    expect(prompt).toContain("14");
-    expect(prompt).toContain("20");
-    expect(prompt).toContain("9-foot");
+    expect(prompt).not.toContain("14");
+    expect(prompt).not.toContain("20");
+    expect(prompt).not.toContain("9-foot");
   });
 
   it("omits dimension text when no dimensions are supplied", () => {
@@ -1669,16 +1684,16 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
       "https://storage.example.com/table.jpg",
     ]);
     const prompt = String(mockEditWithGptImage.mock.calls[0][2]);
-    const roomInstruction = prompt.indexOf("IMAGE 1");
-    const chairInstruction = prompt.indexOf('Image 2 only as the product reference for catalog sofa "Oak Chair"');
-    const tableInstruction = prompt.indexOf('Image 3 only as the product reference for catalog sofa "Walnut Table"');
+    const roomInstruction = prompt.indexOf("Image 1");
+    const chairInstruction = prompt.indexOf("IMAGE 2 — primary product-fidelity reference for Oak Chair");
+    const tableInstruction = prompt.indexOf("IMAGE 3 — primary product-fidelity reference for Walnut Table");
     expect(roomInstruction).toBeGreaterThanOrEqual(0);
     expect(chairInstruction).toBeGreaterThanOrEqual(0);
     expect(tableInstruction).toBeGreaterThan(chairInstruction);
-    expect(prompt).not.toMatch(/Image 4 only as the product reference/);
-    expect(prompt).toContain('Image 2 only as the product reference for catalog sofa "Oak Chair"');
-    expect(prompt).toContain('Image 3 only as the product reference for catalog sofa "Walnut Table"');
-    expect(mockEditWithGptImage.mock.calls[0][2]).toContain("DESIGN BRIEF");
+    expect(prompt).not.toMatch(/IMAGE 4 — primary product-fidelity reference/);
+    expect(prompt).toContain("IMAGE 2 — primary product-fidelity reference for Oak Chair");
+    expect(prompt).toContain("IMAGE 3 — primary product-fidelity reference for Walnut Table");
+    expect(mockEditWithGptImage.mock.calls[0][2]).toContain("DESIGN INTENT —");
     expect(mockEditWithGptImage.mock.calls[0][3]).toBe("2048x2048");
   });
 
@@ -1701,9 +1716,9 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
       products.slice(0, 7).map((item) => item.imageUrls![0]),
     );
     const prompt = String(mockEditWithGptImage.mock.calls[0][2]);
-    expect(prompt).toContain('Image 8 only as the product reference for catalog sofa "Hero Product 7"');
-    expect(prompt).not.toMatch(/Image 9|Image 10/);
-    expect(prompt).toMatch(/catalog sofa "Hero Product 8".*from its catalog description only/);
+    expect(prompt).toContain("IMAGE 8 — primary product-fidelity reference for Hero Product 7");
+    expect(prompt).not.toMatch(/IMAGE 9|IMAGE 10/);
+    expect(prompt).toMatch(/Products without an attached image.*Hero Product 8 \(sofa\)/);
   });
 
   it("renders only validated placements and gives no-photo products the authoritative contract", async () => {
@@ -1746,7 +1761,7 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
       .not.toContain("https://storage.example.com/omitted.jpg");
     const insertionPrompt = String(mockEditWithGptImage.mock.calls[0][2]);
     expect(insertionPrompt).toContain("Place Placed Oak Chair");
-    expect(insertionPrompt).toMatch(/do not relocate, resize, substitute, omit, or duplicate/i);
+    expect(insertionPrompt).toMatch(/Do not substitute, omit, duplicate, or redesign it/i);
     expect(insertionPrompt).not.toMatch(/normalized|zoneId|required role|x=0\./i);
     expect(insertionPrompt).not.toContain("Omitted Walnut Table");
   });
@@ -1785,17 +1800,17 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
     expect(mockEditWithGptImage).toHaveBeenCalledTimes(1);
     const clearPrompt = String(mockEditWithGptImage.mock.calls[0][2]);
     expect(clearPrompt).toMatch(/soft clay limewash/i);
-    expect(clearPrompt).toMatch(/trim and millwork/i);
-    expect(clearPrompt).toMatch(/linen removable window treatments/i);
-    expect(clearPrompt).toMatch(/keep the existing flooring/i);
+    expect(clearPrompt).toMatch(/architectural profiles/i);
+    expect(clearPrompt).toMatch(/tailored linen accents/i);
+    expect(clearPrompt).toMatch(/retaining the flooring/i);
     expect(clearPrompt).toMatch(/Functional preservation: retain the use of desk, monitor/i);
     for (const call of mockEditWithGptImage.mock.calls) {
       const passPrompt = String(call[2]);
-      expect(passPrompt.match(/DESIGN BRIEF —/g)).toHaveLength(1);
-      expect(passPrompt.match(/IMAGE 1 \/ ORIGINAL-ROOM AUTHORITY —/g)).toHaveLength(1);
-      expect(passPrompt.match(/PHOTOGRAPHY \/ RENDERING STANDARD —/g)).toHaveLength(1);
-      expect(passPrompt.match(/NEGATIVE CONSTRAINTS —/g)).toHaveLength(1);
-      expect(passPrompt).toContain("Preserve exactly 0 observed windows and 0 observed doors");
+      expect(passPrompt.match(/^DESIGN INTENT —/gm)).toHaveLength(1);
+      expect(passPrompt.match(/^ORIGINAL ROOM AUTHORITY —/gm)).toHaveLength(1);
+      expect(passPrompt.match(/^LIGHTING \/ PHOTOGRAPHY —/gm)).toHaveLength(1);
+      expect(passPrompt.match(/^SHORT NEGATIVE CONSTRAINTS —/gm)).toHaveLength(1);
+      expect(passPrompt).not.toMatch(/normalizedX|observed windows|image-estimated|verified fit/i);
       expect(passPrompt).toContain("desk, monitor");
       expect(passPrompt).not.toContain("KEEP_EVERYTHING_ELSE");
       expect(passPrompt).not.toContain("OUTPUT QUALITY");
@@ -1833,9 +1848,9 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
     expect(mockEditWithGptImage.mock.calls[0][1]).toEqual([
       "https://storage.example.com/chair.jpg",
     ]);
-    expect(mockEditWithGptImage.mock.calls[0][2]).toMatch(/NOT SHOPPABLE/i);
-    expect(mockEditWithGptImage.mock.calls[0][2]).toMatch(/baskets-bins/i);
-    expect(mockEditWithGptImage.mock.calls[0][2]).toMatch(/walls, windows.*doors/i);
+    expect(mockEditWithGptImage.mock.calls[0][2]).toMatch(/Use only restrained supporting baskets or bins/i);
+    expect(mockEditWithGptImage.mock.calls[0][2]).not.toMatch(/requiredRole|NOT SHOPPABLE/i);
+    expect(mockEditWithGptImage.mock.calls[0][2]).toMatch(/walls, ceiling, flooring.*existing openings/i);
   });
 
   it("returns the passing first-pass structural grade", async () => {
@@ -1936,7 +1951,14 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
       "https://storage.example.com/chair.jpg",
     ]);
     expect(mockEditWithGptImage.mock.calls[1][2]).toMatch(/QUALITY CORRECTION RETRY/i);
-    expect(mockEditWithGptImage.mock.calls[1][2]).toMatch(/same frozen catalog-product reference chain/i);
+    expect(mockEditWithGptImage.mock.calls[1][2]).toContain(
+      "IMAGE 2 — primary product-fidelity reference for Oak Chair",
+    );
+    expect(String(mockEditWithGptImage.mock.calls[1][2])
+      .match(/^ORIGINAL ROOM AUTHORITY —/gm)).toHaveLength(1);
+    expect(mockEditWithGptImage.mock.calls[1][2]).not.toMatch(
+      /normalized|zoneId|requiredRole|evidenceObjectIds/i,
+    );
   });
 
   it("accepts a near-threshold total when every required quality dimension passes", async () => {
@@ -2072,9 +2094,27 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
     expect(mockEditWithGptImage.mock.calls[1][1]).toEqual([
       "https://storage.example.com/chair.jpg",
     ]);
-    expect(mockEditWithGptImage.mock.calls[1][2]).toMatch(/SINGLE PRODUCT REPAIR/i);
-    expect(mockEditWithGptImage.mock.calls[1][2]).toContain("chair-1");
-    expect(mockEditWithGptImage.mock.calls[1][2]).toMatch(/change only/i);
+    const repairPrompt = String(mockEditWithGptImage.mock.calls[1][2]);
+    expect(repairPrompt).toContain("IMAGE 2 is the sole product-fidelity reference for Oak Chair");
+    expect(repairPrompt).not.toContain("chair-1");
+    expect(repairPrompt).not.toContain("The chair has the wrong silhouette");
+    const retryHeadings = [
+      "ORIGINAL ROOM AUTHORITY —",
+      "DESIGN INTENT —",
+      "PRESERVED FUNCTION / EXACT ITEMS —",
+      "CATALOG PRODUCT REFERENCES —",
+      "COMPOSITION —",
+      "EARTHY MODERN MATERIAL + STYLE DIRECTION —",
+      "LIGHTING / PHOTOGRAPHY —",
+      "SHORT NEGATIVE CONSTRAINTS —",
+    ];
+    for (const heading of retryHeadings) {
+      expect(repairPrompt.match(new RegExp(`^${heading.replace(/[+/]/g, "\\$&")}`, "gm")))
+        .toHaveLength(1);
+    }
+    expect(repairPrompt).not.toMatch(
+      /normalized|zoneId|requiredRole|evidenceObjectIds|verified fit|image-estimated|validation/i,
+    );
     expect(result.graded).toBe(true);
   });
 

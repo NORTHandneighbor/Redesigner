@@ -13,17 +13,13 @@ Room_Rules.md (repo root) is the user's brand prompt playbook. `loadRoomRulesGui
 
 ## Compact GPT Image 2 production contract
 
-The cohesive render prompt has a fixed order: Image 1 authority; architecture lock; room goal; North + Neighbor / Earthy Modern style; numbered catalog references; authoritative layout placements; explicit non-catalog fillers; photography/rendering standard; concise negative constraints.
+The cohesive render prompt has eight visual sections only: original-room authority; design intent; preserved function/exact items; catalog product references; composition; Earthy Modern materials/style; lighting/photography; short negatives.
 
-**Why:** Explicit image roles reduce ambiguity and keep the untouched room authoritative without dumping the full rulebook into a paid render request.
+**Why:** GPT Image needs a concise designer brief, not serialized planner output. Internal geometry, IDs, evidence, fit disclaimers, validation language, and raw foreground/midground/background lists distract from visual judgment.
 
-**How to apply:** Continue extracting the named production-template sections from Room_Rules.md, but include only bounded render-relevant guidance. Number selected primary product references from Image 2 onward, state exact catalog identity, and have the cohesive render consume this contract directly rather than reconstructing a second prompt.
+**How to apply:** Keep Image 1 authoritative, number product-fidelity references from Image 2, translate validated placements and approved fillers into natural spatial prose, make fidelity category-aware, and keep initial/retry renderer prompts in the same eight-section shape.
 
-The prompt must also state three independent permissions: `architectureLock: strict`, `existingFurnitureFreedom: high`, and `stylingFreedom: high`.
-
-**Why:** A successful redesign must remain unmistakably the same photographed room without treating its movable furnishings or styling as immutable.
-
-**How to apply:** Define architecture as camera, perspective, walls, openings, ceiling, permanent built-ins, and room proportions. Movable furniture may be replaced unless explicitly kept or function-critical without a same-role replacement; styling may change freely within catalog, layout, and brand constraints.
+Composition judgment distinguishes technical presence from design-quality sufficiency. Existing conditions do not automatically satisfy a need; transformation opportunity may be high even with attractive architecture when the room remains sparse or overly functional.
 
 ## Rules-led customer flow
 

@@ -1,0 +1,171 @@
+Improve North + Neighbor design ambition and simplify the final GPT Image renderer prompt
+The redesign pipeline is now operationally stable and the latest office render achieved strong architecture preservation and product fidelity. Do not change catalog matching, RoomLayoutPlan, deterministic composition assembly, Replicate integration, GPT Image model, durable job architecture, or product-fidelity handling.
+This iteration has two goals:
+A. Improve the quality and ambition of CompositionDesignDecisions.
+B. Compile those decisions into a shorter, visually descriptive GPT Image prompt.
+A. Improve design judgment
+Update the Scout composition-decision prompt so it evaluates design opportunity, not merely whether an existing element can technically satisfy a composition requirement.
+Before selecting any existing_* strategy, Scout should consider:
+Does the existing condition merely satisfy the requirement, or does it contribute enough to a professionally designed finished room?
+Is the uploaded room visually sparse, flat, under-layered, or overly functional?
+Would an additional rug, soft seating element, plant, artwork, textile, or practical light materially improve depth, softness, vertical balance, or visual hierarchy?
+Can a supporting intervention improve the composition without creating clutter?
+Existing architecture should not automatically satisfy verticalBalanceStrategy or wallBalanceStrategy merely because a feature wall exists.
+Existing seating should not automatically satisfy softnessStrategy merely because it is upholstered.
+Existing foreground should not automatically satisfy foreground grounding merely because an object is visible near the camera.
+Encourage Scout to distinguish:
+technically present
+from:
+design-quality sufficient
+Transformation opportunity
+Add a small decision field such as:
+transformationOpportunity:
+  | "low"
+  | "moderate"
+  | "high";
+and optionally:
+transformationRationale: string;
+This should describe how much visual intervention the room needs while preserving architecture and required function.
+A sparse or highly functional room may legitimately have high transformation opportunity even when its architecture is attractive.
+Do not equate transformation with replacing architecture.
+Styling intensity
+Clarify that:
+minimal = intentionally spare finished design
+restrained = selective objects but still fully layered and complete
+layered = richer styling while remaining edited and sophisticated
+restrained must not mean “add almost nothing.”
+Earthy Modern judgment
+Strengthen the design-decision instruction so Earthy Modern favors:
+tactile natural materials
+material contrast
+organic/sculptural forms
+warm wood
+tailored upholstery
+intentional asymmetry
+varied object scale
+quiet but meaningful greenery
+edited negative space
+contemporary rather than farmhouse styling
+Explicitly distinguish Earthy Modern from:
+modern farmhouse
+rustic transitional
+cottage
+boho
+generic beige catalog styling
+Do not hard-code specific objects such as a plant, rug, art, or chair into every room. Scout should select them based on the room’s actual design needs.
+B. Simplify buildRestylePrompt()
+Rewrite the final GPT Image prompt compiler so it emits a concise visual design brief rather than serialized planner output.
+Target approximately 300–500 words for a typical room with one catalog product, increasing only when multiple important product references require additional fidelity instructions.
+The renderer prompt should contain these sections only:
+1. ORIGINAL ROOM AUTHORITY
+2. DESIGN INTENT
+3. PRESERVED FUNCTION / EXACT ITEMS
+4. CATALOG PRODUCT REFERENCES
+5. COMPOSITION
+6. EARTHY MODERN MATERIAL + STYLE DIRECTION
+7. LIGHTING / PHOTOGRAPHY
+8. SHORT NEGATIVE CONSTRAINTS
+Remove implementation metadata
+Never include:
+normalized x/y coordinates
+normalized width/depth
+internal zone IDs
+UUIDs unless absolutely required for product bookkeeping outside the visual prose
+requiredRole
+planner evidence IDs
+composition-needs evidence
+“image-estimated layout” disclaimers
+claims about verified/unverified measured fit
+internal filler IDs
+validation language
+The layout planner may still use all of this internally.
+Translate placement semantically
+Convert validated placement into natural relationships such as:
+against the teal paneled feature wall
+beside the workstation
+grounded beneath the primary seating area
+near the open wall while preserving circulation
+Do not expose planner coordinates to GPT Image.
+Remove repetition
+Architecture authority should be stated once.
+Do not separately repeat:
+camera lock
+opening inventory
+hard failure language
+room dimensions
+architecture preservation
+unless a genuinely unusual room condition requires clarification.
+A normal authority clause should be similar to:
+Preserve the exact camera, perspective, crop, room geometry,
+walls, ceiling, flooring, permanent architecture, and existing
+openings from Image 1. Do not add, remove, move, or resize
+architectural elements.
+Make catalog fidelity category-aware
+Do not use generic product language such as:
+"legs/base, upholstery, and visible construction"
+for every product.
+Generate fidelity descriptions based on category and available catalog attributes.
+Example for the Everett console:
+Preserve its long narrow proportions, turned-leg construction,
+lower shelf, natural wood finish, and recognizable silhouette.
+Convert composition structures into designer prose
+Do not emit:
+Foreground: ...
+Midground: ...
+Background: ...
+Vertical balance: ...
+as raw database-like lists unless necessary.
+Compile them into natural visual instructions:
+Keep the workstation as the visual hero in the midground.
+Ground the foreground with a generous tactile rug. Let the
+console quietly anchor the paneled wall while maintaining open
+circulation.
+Improve supporting styling freedom
+The prompt may tell GPT Image to use only the designer-filler categories authorized by the validated composition plan.
+Express them naturally rather than as inventory commands.
+For example:
+Use restrained greenery, ceramic objects, books, textiles and
+artwork where approved to build depth and visual balance.
+Do not use:
+Add one unbranded X with medium priority...
+Material applications
+Convert structured materials into visual relationships.
+Instead of:
+Use coordinate the existing desk with warm natural oak on...
+emit:
+Repeat warm natural wood between the existing desk and Everett
+console so they relate without appearing matched.
+Use tactile textiles and contrasting materials to prevent the room from becoming uniformly wood-and-beige.
+Lighting
+Compile lighting into one natural instruction.
+Example:
+Preserve the original daylight direction and use warm practical
+desk lighting to create soft dimensional shadows, richer wood
+tone, and realistic textile depth.
+Negative constraints
+Keep negatives short and design-relevant.
+For Earthy Modern, emphasize:
+no modern farmhouse styling
+no distressed-rustic decor
+no generic beige catalog staging
+no excessive rattan/boho styling
+no glossy synthetic finishes
+no warped or malformed furniture
+Do not maintain a large universal negative list.
+Acceptance test
+Run the same office once.
+Before image generation, report:
+raw CompositionDesignDecisions
+transformation opportunity
+deterministic strategy resolutions
+approved fillers
+final RoomCompositionPlan
+exact final renderer prompt
+renderer prompt word count
+product-reference manifest
+Generate exactly one image if validation succeeds.
+Stop after the result so we can compare:
+previous production render
+new shortened-prompt render
+successful ChatGPT reference
+Do not introduce unrelated architectural changes.
