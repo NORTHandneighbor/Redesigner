@@ -854,6 +854,21 @@ describe("RoomCompositionPlan", () => {
       shadowIntent: "soft dimensional shadows",
     },
     stylingIntensity: "restrained",
+    supportingLayerNeeded: true,
+    supportingLayerRationale: "The large rug and plant need smaller surface accents to connect the composition.",
+    supportingInterventions: [{
+      category: "ceramic",
+      purpose: "connect the large gestures with a low sculptural accent",
+      scaleClass: "small",
+    }, {
+      category: "books",
+      purpose: "add one restrained medium-small horizontal layer",
+      scaleClass: "small",
+    }],
+    functionalClutterRefinements: [
+      "present workstation cables neatly without implying impossible cable-free equipment",
+      "keep technology visually quiet while preserving full function",
+    ],
     rationale: "A warm oak workstation is grounded with restrained wool and a vertical plant.",
   });
 
@@ -1002,6 +1017,9 @@ describe("RoomCompositionPlan", () => {
       verticalBalanceStrategy: "existing_architecture",
       wallBalanceStrategy: "existing_architecture",
       softnessStrategy: "none_needed",
+      supportingLayerNeeded: false,
+      supportingLayerRationale: "Existing architecture and deliberate negative space are already resolved.",
+      supportingInterventions: [],
       lightingIntent: {
         useExistingDeskLamp: false,
         addSmallLighting: false,
@@ -1058,6 +1076,9 @@ describe("RoomCompositionPlan", () => {
       verticalBalanceStrategy: "none_needed",
       wallBalanceStrategy: "none_needed",
       softnessStrategy: "none_needed",
+      supportingLayerNeeded: false,
+      supportingLayerRationale: "No eligible surface or supporting role is available.",
+      supportingInterventions: [],
       lightingIntent: {
         useExistingDeskLamp: false,
         addSmallLighting: false,

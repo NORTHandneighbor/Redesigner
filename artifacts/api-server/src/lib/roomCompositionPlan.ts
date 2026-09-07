@@ -28,8 +28,14 @@ const FILLER_CATEGORIES = [
   "floating_shelf",
   "generic_soft_seating",
 ] as const;
+const SUPPORTING_FILLER_CATEGORIES = [
+  "plant", "books", "ceramic", "textile", "small_lighting", "desk_accessory", "floating_shelf",
+] as const;
 const PRIORITIES = ["low", "medium", "high"] as const;
-const RENDER_EXPECTATIONS = ["required_visible", "supporting", "optional"] as const;
+const RENDER_EXPECTATIONS = ["required_visible", "composition_support", "supporting", "optional"] as const;
+const INTERVENTION_TIERS = ["primary", "supporting", "micro"] as const;
+const SCALE_CLASSES = ["large", "medium", "small"] as const;
+const COVERAGE_STATUSES = ["resolved", "weak", "missing", "not_needed"] as const;
 const PRESERVATION_MODES = ["exact", "functional", "optional"] as const;
 const COMPOSITION_ROLES = [
   "hero",
@@ -58,6 +64,9 @@ export type VisualLayer = (typeof VISUAL_LAYERS)[number];
 export type VisualAssignmentRole = (typeof VISUAL_ASSIGNMENT_ROLES)[number];
 export type CompositionPlannerProvider = "scout" | "managed";
 export type RenderExpectation = (typeof RENDER_EXPECTATIONS)[number];
+export type InterventionTier = (typeof INTERVENTION_TIERS)[number];
+export type ScaleClass = (typeof SCALE_CLASSES)[number];
+export type CoverageStatus = (typeof COVERAGE_STATUSES)[number];
 
 export interface DesignerFiller {
   /** Code-owned stable identity. Legacy persisted plans may omit this. */
@@ -75,6 +84,33 @@ export interface DesignerFiller {
   styleSignal?: string;
   /** Natural-language explanation of what off-style signal this offsets. */
   counterbalanceRole?: string;
+  interventionTier?: InterventionTier;
+  scaleClass?: ScaleClass;
+}
+
+export interface CompositionRichness {
+  foregroundAnchor: CoverageStatus;
+  functionalHero: CoverageStatus;
+  backgroundAnchor: CoverageStatus;
+  verticalLayer: CoverageStatus;
+  softnessLayer: CoverageStatus;
+  supportingDecorLayer: CoverageStatus;
+  materialRepetition: CoverageStatus;
+  scaleVariation: CoverageStatus;
+  asymmetry: CoverageStatus;
+}
+
+export interface SurfaceStylingPlan {
+  surfaceObjectId: string;
+  stylingDensity: "minimal" | "restrained" | "layered";
+  arrangement: "asymmetric" | "balanced";
+  elements: string[];
+}
+
+export interface ScaleDistribution {
+  large: number;
+  medium: number;
+  small: number;
 }
 
 export interface MaterialApplication {
@@ -211,6 +247,12 @@ export interface RoomCompositionPlan {
   };
   preservedItems: PreservationRequirement[];
   compositionSummary: string;
+  compositionRichnessBefore?: CompositionRichness;
+  compositionRichnessAfter?: CompositionRichness;
+  supportingInterventionsAdded?: DesignerFiller[];
+  surfaceStylingPlans?: SurfaceStylingPlan[];
+  scaleDistribution?: ScaleDistribution;
+  functionalClutterRefinements?: string[];
 }
 
 export interface RoomCompositionPlannerResult {
@@ -262,6 +304,8 @@ const FILLER_SCHEMA = {
     renderExpectation: { type: "string", enum: RENDER_EXPECTATIONS },
     styleSignal: { type: "string" },
     counterbalanceRole: { type: "string" },
+    interventionTier: { type: "string", enum: INTERVENTION_TIERS },
+    scaleClass: { type: "string", enum: SCALE_CLASSES },
   },
 } as const;
 
@@ -569,6 +613,18 @@ function normalizeFiller(value: unknown, index: number): DesignerFiller {
     throw new Error("Room composition designer filler renderExpectation is invalid");
   }
   const state = filler.state === "discarded" ? "discarded" : "assigned";
+  const interventionTier = filler.interventionTier === undefined
+    ? (renderExpectation === "required_visible" ? "primary" : "supporting")
+    : text(filler.interventionTier, `designerFillers[${index}].interventionTier`, 20);
+  const scaleClass = filler.scaleClass === undefined
+    ? (interventionTier === "primary" ? "large" : "small")
+    : text(filler.scaleClass, `designerFillers[${index}].scaleClass`, 20);
+  if (!INTERVENTION_TIERS.includes(interventionTier as InterventionTier)) {
+    throw new Error("Room composition designer filler interventionTier is invalid");
+  }
+  if (!SCALE_CLASSES.includes(scaleClass as ScaleClass)) {
+    throw new Error("Room composition designer filler scaleClass is invalid");
+  }
   if (looksLikeSpatialInstruction(purpose) || looksLikeSpatialInstruction(placement)) {
     throw new Error("Room composition spatial constraints cannot become designer fillers");
   }
@@ -581,6 +637,8 @@ function normalizeFiller(value: unknown, index: number): DesignerFiller {
     shoppable: false,
     state,
     renderExpectation: renderExpectation as RenderExpectation,
+    interventionTier: interventionTier as InterventionTier,
+    scaleClass: scaleClass as ScaleClass,
     ...(styleSignal ? { styleSignal } : {}),
     ...(counterbalanceRole ? { counterbalanceRole } : {}),
   };
@@ -2056,13 +2114,22 @@ export interface CompositionDesignDecisions {
     shadowIntent: string;
   };
   stylingIntensity: (typeof STYLING_INTENSITIES)[number];
+  supportingLayerNeeded: boolean;
+  supportingLayerRationale: string;
+  supportingInterventions: Array<{
+    category: DesignerFillerCategory;
+    purpose: string;
+    scaleClass: ScaleClass;
+  }>;
+  functionalClutterRefinements: string[];
   rationale: string;
 }
 
 export const COMPOSITION_DESIGN_DECISIONS_JSON_SCHEMA = {
   type: "object", additionalProperties: false,
   required: ["heroObjectId", "transformationOpportunity", "styleRiskSignals", "styleResponse", "foregroundStrategy", "verticalBalanceStrategy", "wallBalanceStrategy",
-    "softnessStrategy", "materialIntent", "lightingIntent", "stylingIntensity", "rationale"],
+    "softnessStrategy", "materialIntent", "lightingIntent", "stylingIntensity", "supportingLayerNeeded",
+    "supportingLayerRationale", "supportingInterventions", "functionalClutterRefinements", "rationale"],
   properties: {
     heroObjectId: { type: "string" },
     transformationOpportunity: { type: "string", enum: TRANSFORMATION_OPPORTUNITIES },
@@ -2094,6 +2161,23 @@ export const COMPOSITION_DESIGN_DECISIONS_JSON_SCHEMA = {
         exposureIntent: { type: "string", minLength: 1 },
         shadowIntent: { type: "string", minLength: 1 } } },
     stylingIntensity: { type: "string", enum: STYLING_INTENSITIES },
+    supportingLayerNeeded: { type: "boolean" },
+    supportingLayerRationale: { type: "string", minLength: 1 },
+    supportingInterventions: {
+      type: "array", maxItems: 4,
+      items: {
+        type: "object", additionalProperties: false,
+        required: ["category", "purpose", "scaleClass"],
+        properties: {
+          category: { type: "string", enum: SUPPORTING_FILLER_CATEGORIES },
+          purpose: { type: "string", minLength: 1 },
+          scaleClass: { type: "string", enum: SCALE_CLASSES },
+        },
+      },
+    },
+    functionalClutterRefinements: {
+      type: "array", maxItems: 4, items: { type: "string", minLength: 1 },
+    },
     rationale: { type: "string", minLength: 1 },
   },
 } as const;
@@ -2118,7 +2202,8 @@ function decision(
     "heroObjectId", "transformationOpportunity", "transformationRationale", "styleRiskSignals", "styleResponse",
     "foregroundStrategy", "verticalBalanceStrategy",
     "wallBalanceStrategy", "softnessStrategy", "materialIntent",
-    "lightingIntent", "stylingIntensity", "rationale",
+    "lightingIntent", "stylingIntensity", "supportingLayerNeeded",
+    "supportingLayerRationale", "supportingInterventions", "functionalClutterRefinements", "rationale",
   ], "root");
   const choice = <T extends readonly string[]>(value: unknown, field: string, options: T): T[number] => {
     const selected = text(value, field, 80);
@@ -2162,6 +2247,27 @@ function decision(
   if (typeof lighting.useExistingDeskLamp !== "boolean" || typeof lighting.addSmallLighting !== "boolean") {
     throw new Error("Composition decision lighting booleans are invalid");
   }
+  if (typeof root.supportingLayerNeeded !== "boolean" ||
+    !Array.isArray(root.supportingInterventions) ||
+    !Array.isArray(root.functionalClutterRefinements)) {
+    throw new Error("Composition decision supporting-layer fields are invalid");
+  }
+  const supportingInterventions = root.supportingInterventions.slice(0, 4).map((entry, index) => {
+    const intervention = object(entry, `supportingInterventions[${index}]`);
+    assertOnlyKeys(intervention, ["category", "purpose", "scaleClass"], `supportingInterventions[${index}]`);
+    return {
+      category: choice(
+        intervention.category,
+        `supportingInterventions[${index}].category`,
+        SUPPORTING_FILLER_CATEGORIES,
+      ),
+      purpose: text(intervention.purpose, `supportingInterventions[${index}].purpose`, 240),
+      scaleClass: choice(intervention.scaleClass, `supportingInterventions[${index}].scaleClass`, SCALE_CLASSES),
+    };
+  });
+  if (!root.supportingLayerNeeded && supportingInterventions.length > 0) {
+    throw new Error("Composition decision cannot add supporting interventions when supportingLayerNeeded is false");
+  }
   return {
     heroObjectId,
     transformationOpportunity: choice(
@@ -2199,6 +2305,11 @@ function decision(
     lightingIntent: { useExistingDeskLamp: lighting.useExistingDeskLamp, addSmallLighting: lighting.addSmallLighting,
       exposureIntent: text(lighting.exposureIntent, "exposureIntent", 240), shadowIntent: text(lighting.shadowIntent, "shadowIntent", 240) },
     stylingIntensity: choice(root.stylingIntensity, "stylingIntensity", STYLING_INTENSITIES),
+    supportingLayerNeeded: root.supportingLayerNeeded,
+    supportingLayerRationale: text(root.supportingLayerRationale, "supportingLayerRationale", 500),
+    supportingInterventions,
+    functionalClutterRefinements: root.functionalClutterRefinements.slice(0, 4)
+      .map((entry, index) => text(entry, `functionalClutterRefinements[${index}]`, 180)),
     rationale: text(root.rationale, "rationale", 500),
   };
 }
@@ -2207,7 +2318,7 @@ function addFiller(fillers: DesignerFiller[], id: string, category: DesignerFill
   if (!fillers.some((entry) => entry.id === id)) fillers.push({
     id, category, purpose, placement, visualPriority: priority, shoppable: false, state: "assigned",
     renderExpectation: ["art", "plant", "rug", "textile", "small_lighting", "generic_soft_seating"].includes(category)
-      ? "required_visible" : "supporting",
+      ? "required_visible" : "composition_support",
   });
 }
 
@@ -2333,6 +2444,13 @@ export function resolveCompositionStrategies(
       throw new Error("Strategy feasibility error: existing_architecture has no compatible wall evidence or safe deterministic fallback");
     }
   }
+  if (decisions.verticalBalanceStrategy === "art" && decisions.wallBalanceStrategy === "art") {
+    resolve(
+      "verticalBalanceStrategy",
+      "plant",
+      "one major artwork already owns wall balance; a plant supplies distinct vertical layering",
+    );
+  }
   return { decisions, records };
 }
 
@@ -2395,7 +2513,12 @@ export function assembleRoomCompositionPlan(input: RoomCompositionPlannerInput, 
   ) => {
     addFiller(fillers, id, category, purpose, placement, priority);
     const filler = fillers.find((entry) => entry.id === id);
-    if (filler) Object.assign(filler, fillerStyle(category));
+    if (filler) Object.assign(filler, fillerStyle(category), {
+      interventionTier: "primary",
+      scaleClass: ["rug", "plant", "art", "generic_soft_seating"].includes(category)
+        ? "large"
+        : "medium",
+    });
     const current = fillerPolicies.get(id);
     fillerPolicies.set(id, {
       layer: current?.layer ?? layer,
@@ -2515,6 +2638,101 @@ export function assembleRoomCompositionPlan(input: RoomCompositionPlannerInput, 
       ["support"],
     );
   }
+  const primaryFillers = [...fillers];
+  const acceptedProducts = input.selectedProducts.filter((product) =>
+    product.id && input.layoutPlan.placements.some((placement) => placement.productId === product.id));
+  const catalogSurface = acceptedProducts.find((product) =>
+    /\b(console|foyer|coffee table|side table|dining table|desk|shelf|bookcase)\b/i
+      .test(`${product.name} ${product.category}`));
+  const preservedSurface = preserved.find((entry) =>
+    /\b(console|table|desk|shelf|bookcase|nightstand|dresser)\b/i.test(entry.item));
+  const surfaceObjectId = catalogSurface?.id
+    ? `catalog:${catalogSurface.id}`
+    : preservedSurface
+      ? `preserved:${normalized(preservedSurface.item)}`
+      : undefined;
+  const surfaceLabel = catalogSurface?.name ?? preservedSurface?.item;
+  const supportingInterventionsAdded: DesignerFiller[] = [];
+  if (choices.supportingLayerNeeded) {
+    choices.supportingInterventions.forEach((intervention, index) => {
+      const id = `support-${intervention.category}-${index + 1}`;
+      const surfaceAppropriate = ["books", "ceramic", "desk_accessory", "small_lighting", "plant"]
+        .includes(intervention.category);
+      const placement = surfaceAppropriate && surfaceLabel
+        ? `as restrained asymmetric styling on ${surfaceLabel}, leaving substantial exposed surface and clear of circulation`
+        : "within an eligible supporting area, clear of circulation and primary product silhouettes";
+      createFiller(
+        id,
+        intervention.category,
+        intervention.purpose,
+        placement,
+        "low",
+        surfaceObjectId?.startsWith("catalog:") ? "background" : "midground",
+        ["support"],
+      );
+      const filler = fillers.find((entry) => entry.id === id);
+      if (filler) {
+        Object.assign(filler, {
+          interventionTier: "supporting",
+          scaleClass: intervention.scaleClass,
+          renderExpectation: "composition_support",
+          ...(intervention.category === "plant"
+            ? { styleSignal: "one smaller organic greenery accent in a simple ceramic vessel" }
+            : {}),
+        });
+        supportingInterventionsAdded.push(filler);
+      }
+    });
+  }
+  const surfaceStylingPlans: SurfaceStylingPlan[] =
+    supportingInterventionsAdded.length > 0 && surfaceObjectId
+      ? [{
+          surfaceObjectId,
+          stylingDensity: choices.stylingIntensity === "layered" ? "layered" : "restrained",
+          arrangement: "asymmetric",
+          elements: supportingInterventionsAdded
+            .filter((filler) => ["plant", "books", "ceramic", "desk_accessory", "small_lighting"]
+              .includes(filler.category))
+            .map((filler) => filler.styleSignal ?? filler.category.replace(/_/g, " ")),
+        }]
+      : [];
+  const scaleDistribution = (entries: DesignerFiller[]): ScaleDistribution => ({
+    large: entries.filter((entry) => entry.scaleClass === "large").length,
+    medium: entries.filter((entry) => entry.scaleClass === "medium").length,
+    small: entries.filter((entry) => entry.scaleClass === "small").length,
+  });
+  const richness = (
+    entries: DesignerFiller[],
+    supportingCount: number,
+    plans: SurfaceStylingPlan[],
+  ): CompositionRichness => {
+    const scales = new Set(entries.map((entry) => entry.scaleClass).filter(Boolean));
+    const has = (...categories: DesignerFillerCategory[]) =>
+      entries.some((entry) => categories.includes(entry.category));
+    return {
+      foregroundAnchor: has("rug", "generic_soft_seating") ? "resolved" : "not_needed",
+      functionalHero: "resolved",
+      backgroundAnchor: has("art") || acceptedProducts.some((product) =>
+        /\b(console|foyer|bookcase|shelf)\b/i.test(`${product.name} ${product.category}`))
+        ? "resolved" : "weak",
+      verticalLayer: has("plant", "art", "floating_shelf") ? "resolved" : "weak",
+      softnessLayer: has("rug", "textile", "generic_soft_seating") ? "resolved" : "weak",
+      supportingDecorLayer: supportingCount > 0
+        ? "resolved"
+        : surfaceObjectId ? "missing" : "not_needed",
+      materialRepetition: entries.length > 0 ? "resolved" : "weak",
+      scaleVariation: scales.size >= 2 ? "resolved" : entries.length > 1 ? "weak" : "not_needed",
+      asymmetry: plans.some((plan) => plan.arrangement === "asymmetric")
+        ? "resolved"
+        : surfaceObjectId ? "weak" : "not_needed",
+    };
+  };
+  const compositionRichnessBefore = richness(primaryFillers, 0, []);
+  const compositionRichnessAfter = richness(
+    fillers,
+    supportingInterventionsAdded.length,
+    surfaceStylingPlans,
+  );
   const assignmentMap = new Map<string, VisualAssignment>();
   const assign = (
     objectId: string,
@@ -2689,7 +2907,16 @@ export function assembleRoomCompositionPlan(input: RoomCompositionPlannerInput, 
     lightingStrategy: { daylight: `Preserve ${input.roomAnalysis.naturalLight.direction} daylight.`, practicalLighting, exposureIntent: choices.lightingIntent.exposureIntent, shadowIntent: choices.lightingIntent.shadowIntent },
     preservedItems: preserved, compositionSummary: choices.rationale,
   };
-  return validateRoomCompositionPlan(raw, input);
+  const validated = validateRoomCompositionPlan(raw, input);
+  return {
+    ...validated,
+    compositionRichnessBefore,
+    compositionRichnessAfter,
+    supportingInterventionsAdded,
+    surfaceStylingPlans,
+    scaleDistribution: scaleDistribution(fillers),
+    functionalClutterRefinements: choices.functionalClutterRefinements,
+  };
 }
 
 function designDecisionPrompt(input: RoomCompositionPlannerInput, heroIds: string[]): string {
@@ -2711,6 +2938,7 @@ function designDecisionPrompt(input: RoomCompositionPlannerInput, heroIds: strin
     "Return one styleRiskSignal for every meaningful off-style cue, with source (architecture, catalog, preserved_furniture, or finishes), risk, strength (light, moderate, or strong), and a non-empty room-specific rationale. Return [] only when there are no meaningful risks. Then provide every styleResponse direction as concrete non-shoppable visual language: forms, artDirection, textileDirection, objectDirection, and greeneryDirection. A strong off-style catalog item must remain exact and fully visible; never alter, suppress, demote, or reject product fidelity. Counterbalance through surrounding forms, art, textiles, greenery, lighting, material contrast, and asymmetry instead.",
     "Do not choose existing_foreground merely because any object appears near the camera, existing_softness merely because seating is upholstered, or existing_architecture for vertical or wall balance merely because a feature wall exists. Choose an existing_* strategy only when that existing condition makes a strong enough contribution to the finished composition; otherwise select the most useful feasible intervention.",
     "Interpret stylingIntensity as follows: minimal means an intentionally spare but finished design; restrained means selective objects in a fully layered and complete composition, never 'add almost nothing'; layered means richer styling that remains edited and sophisticated.",
+    "After choosing the primary strategies, decide whether the room already feels visually resolved across foreground anchor, functional hero, background anchor, vertical layer, softness, supporting decor, material repetition, scale variation, and asymmetry. Set supportingLayerNeeded from design-role coverage, never an object-count target. If true, return only purposeful supportingInterventions with varied medium or small scale and concise purposes; if false return an empty array. Use functionalClutterRefinements for visually quieter technology, orderly but believable cable presentation, restrained work-surface accessories, and coordinated task lighting without removing required function.",
     "For Earthy Modern, favor clean architectural forms; organic but contemporary silhouettes; warm natural woods; stone and ceramic texture; tailored linen and wool; muted olive, clay, parchment, mushroom, and charcoal; restrained asymmetry; sculptural greenery; abstract, tonal, or minimally figurative art; and quiet handcrafted irregularity. Do not default to traditional landscapes, distressed farmhouse accessories, woven baskets, rustic stacks, cottage-style lamps, matching rustic wood, or symmetrical console styling. Use those only when explicitly justified, never as automatic accessory vocabulary.",
     `AUTHORITATIVE PRESERVED OBJECTS: ${JSON.stringify(
       input.preservationRequirements.filter((entry) => entry.mode !== "optional"),

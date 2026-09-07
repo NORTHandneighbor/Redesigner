@@ -1,0 +1,178 @@
+Add adaptive composition richness and supporting-layer design
+The latest acceptance run successfully solved renderer authority and intervention realization. Do not change the authority classes, catalog fidelity system, architecture lock, Replicate/GPT Image integration, durable execution, or existing realization QC.
+The new problem is design completeness.
+The current RoomCompositionPlan successfully chose rug + plant + artwork, but this produces a room composed mostly of a few large isolated gestures. We need the composition planner to reason about whether the room has enough supporting visual layers to feel professionally designed.
+1. Do NOT introduce a fixed object count
+Do not implement rules such as:
+minimumFillers = 6
+Different rooms need different amounts of styling.
+Instead introduce:
+compositionRichness
+based on visual coverage and design roles.
+Suggested structure:
+type CompositionRichness = {
+  foregroundAnchor: CoverageStatus;
+  functionalHero: CoverageStatus;
+  backgroundAnchor: CoverageStatus;
+  verticalLayer: CoverageStatus;
+  softnessLayer: CoverageStatus;
+  supportingDecorLayer: CoverageStatus;
+  materialRepetition: CoverageStatus;
+  scaleVariation: CoverageStatus;
+  asymmetry: CoverageStatus;
+};
+
+type CoverageStatus =
+  | "resolved"
+  | "weak"
+  | "missing"
+  | "not_needed";
+This is distinct from the existing physical composition needs.
+2. Add primary vs supporting interventions
+Keep the existing large interventions, but classify fillers:
+interventionTier:
+  | "primary"
+  | "supporting"
+  | "micro"
+Examples:
+Primary
+area rug
+guest/lounge chair
+large plant
+major artwork
+floor lamp
+Supporting
+smaller plant
+ceramic vessel
+sculptural object
+restrained books
+tray
+desk accessory
+small lamp
+textile
+floating shelf when architecturally appropriate
+Micro
+pencil vessel
+small bowl
+single book
+small ceramic
+These remain designer fillers, non-shoppable unless they correspond to actual catalog products.
+3. Let Scout determine whether supporting layers are needed
+After primary composition decisions, ask the composition designer:
+Does the room already feel visually resolved, or are supporting layers
+needed to connect the major furniture and styling gestures?
+Supporting fillers should have a design purpose.
+Do not add clutter merely to increase object count.
+4. Explicitly reason about scale variation
+The latest office has several large-scale interventions:
+large rug
+large artwork
+large plant
+large console
+but relatively little medium/small-scale visual information.
+Add:
+scaleClass: "large" | "medium" | "small"
+to designer fillers.
+Composition richness should flag cases where essentially every intervention is large.
+Do not require all three scales universally, but a professionally styled room should normally contain intentional scale variation when visible surfaces permit it.
+5. Add surface styling as an explicit design concept
+Introduce:
+SurfaceStylingPlan
+for eligible surfaces such as:
+console top
+desk surface
+shelf
+coffee table
+side table
+Example:
+{
+  surfaceObjectId: "catalog:everett",
+  stylingDensity: "restrained",
+  arrangement: "asymmetric",
+  elements: [
+    "low sculptural ceramic",
+    "small organic greenery"
+  ]
+}
+Surface styling must never change catalog-product identity or hide important product geometry.
+For shoppable catalog furniture, maintain enough exposed surface and silhouette for product recognition.
+6. Make asymmetry actionable
+The current style response says asymmetry, but the renderer is not given much composition-level asymmetry to execute.
+Translate this into relationships.
+Example for the office:
+Keep the console styling asymmetric: one low sculptural object toward one
+side and restrained greenery toward the other, leaving substantial open
+surface between them.
+Do not produce symmetrical pairs unless specifically justified.
+7. Allow functional clutter to be visually refined
+Because workstation objects are designMutable, explicitly allow:
+cleaner cable presentation
+restrained desk accessories
+simplified monitor presentation
+coordinated task lighting
+visually quieter technology
+Do not remove required function.
+Do not invent impossible cable-free equipment.
+But do not preserve incidental visual clutter merely because it existed in Image 1.
+8. Separate "required visible" from "supporting optional"
+The three major interventions can remain:
+renderExpectation = "required_visible"
+Supporting styling can use:
+renderExpectation =
+  | "required_visible"
+  | "composition_support"
+composition_support means GPT Image has freedom over exact manifestation while preserving the design purpose.
+This prevents the renderer prompt from becoming another long checklist.
+9. Update the prompt compiler
+Do not enumerate every micro object as a hard requirement.
+Compile primary interventions exactly.
+Then summarize supporting layers naturally.
+For example:
+Finish the room with restrained asymmetric styling: a few sculptural
+ceramic and organic accents on the console and workstation, varied in
+scale with intentional open surface around them. Keep technology visually
+quiet and cable presentation orderly. Avoid clutter and matching sets.
+This should give GPT Image controlled creative freedom.
+Keep the final prompt preferably under 425 words for a one-product room.
+10. Do not hard-code this office
+All richness logic must generalize to:
+living rooms
+bedrooms
+dining rooms
+offices
+entryways
+other supported room types
+A bedroom may resolve richness through bedding/textiles rather than decor.
+A living room may need layered seating and tables.
+A dining room may need lighting, centerpiece and wall composition.
+An office may need workstation refinement and restrained surface styling.
+Room function must determine the appropriate richness.
+11. Add richness diagnostics
+Persist:
+compositionRichnessBefore
+compositionRichnessAfter
+supportingInterventionsAdded
+surfaceStylingPlans
+scaleDistribution
+This is diagnostic data and should not automatically appear verbatim in the renderer prompt.
+12. Acceptance
+Use the same office.
+Generate exactly one image.
+Report:
+primary interventions
+supporting interventions
+micro interventions, if any
+composition richness before
+composition richness after
+scale distribution
+surface styling plans
+functional clutter refinements
+exact renderer prompt
+prompt word count
+realization QC
+composition/style score
+Earthy Modern confidence
+architecture fidelity
+Everett fidelity
+Do not regenerate based on score.
+The objective is not to maximize object count. The objective is for the room to feel layered, intentional and professionally designed while remaining restrained and preserving clear catalog-product identity.

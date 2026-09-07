@@ -1,0 +1,54 @@
+{
+  "heroObjectId": "preserved:desk",
+  "transformationOpportunity": "moderate",
+  "styleRiskSignals": [
+    {
+      "source": "architecture",
+      "risk": "generic_beige",
+      "strength": "moderate",
+      "rationale": "The room's teal accent wall and wood trim introduce a risk of leaning towards a more traditional or bold style, which may not align with Earthy Modern's subtle and natural aesthetic."
+    }
+  ],
+  "styleResponse": {
+    "forms": "clean architectural forms with organic silhouettes",
+    "artDirection": "abstract, tonal, or minimally figurative art",
+    "textileDirection": "tailored linen and wool",
+    "objectDirection": "warm natural woods and stone",
+    "greeneryDirection": "sculptural greenery"
+  },
+  "foregroundStrategy": "existing_foreground",
+  "verticalBalanceStrategy": "art",
+  "wallBalanceStrategy": "art",
+  "softnessStrategy": "existing_softness",
+  "materialIntent": {
+    "dominantWoodRelationship": "coordinate the existing desk with warm natural oak",
+    "textileIntent": "restrained low-pile wool",
+    "groundingMaterialIntent": "charcoal wool grounding"
+  },
+  "lightingIntent": {
+    "useExistingDeskLamp": true,
+    "addSmallLighting": false,
+    "exposureIntent": "balanced warm daylight",
+    "shadowIntent": "soft dimensional shadows"
+  },
+  "stylingIntensity": "restrained",
+  "supportingLayerNeeded": true,
+  "supportingLayerRationale": "The room needs additional layers to achieve a finished and cohesive look.",
+  "supportingInterventions": [
+    {
+      "category": "plant",
+      "purpose": "add visual interest and soften the space",
+      "scaleClass": "medium"
+    },
+    {
+      "category": "textile",
+      "purpose": "add warmth and texture",
+      "scaleClass": "small"
+    }
+  ],
+  "functionalClutterRefinements": [
+    "quiet technology integration",
+    "restrained accessories"
+  ],
+  "rationale": "The room requires a balance of natural materials, subtle color palette, and carefully curated furniture to achieve an Earthy Modern aesthetic."
+}

@@ -1806,8 +1806,17 @@ function compositionInstructions(
 function designerFillerInstructions(plan?: RoomCompositionPlan): string {
   const fillers = ((plan?.stylingStrategy.designerFillers ?? []) as RendererFiller[])
     .filter((filler) => filler.state === "assigned" && filler.renderExpectation !== "required_visible");
-  if (fillers.length === 0) return "";
-  return fillers.map(visibleFillerInstruction).join(" ");
+  const refinements = plan?.functionalClutterRefinements ?? [];
+  if (fillers.length === 0 && refinements.length === 0) return "";
+  const categories = [...new Set(fillers.map((filler) =>
+    filler.category.replace("small_lighting", "small lamp").replace("desk_accessory", "desk accessory")))];
+  const support = categories.length
+    ? `Add restrained asymmetric ${categories.join(" and ")} accents at varied scales, leaving catalog surfaces and silhouettes exposed.`
+    : "";
+  const functionRefinement = refinements.length
+    ? "Quiet the technology, coordinate task lighting, and present cables neatly but believably without reducing function."
+    : "";
+  return `${support} ${functionRefinement}`.trim();
 }
 
 function styleCounterbalanceInstruction(plan?: RoomCompositionPlan): string {

@@ -145,12 +145,18 @@ if (process.env.OFFICE_ACCEPTANCE_PREFLIGHT_ONLY === "1") {
     rawCompositionDesignDecisions: compositionResult.designDecisions,
     approvedFillers: compositionResult.plan.stylingStrategy.designerFillers,
     rendererAuthority,
+    compositionRichnessBefore: compositionResult.plan.compositionRichnessBefore,
+    compositionRichnessAfter: compositionResult.plan.compositionRichnessAfter,
+    supportingInterventionsAdded: compositionResult.plan.supportingInterventionsAdded,
+    surfaceStylingPlans: compositionResult.plan.surfaceStylingPlans,
+    scaleDistribution: compositionResult.plan.scaleDistribution,
+    functionalClutterRefinements: compositionResult.plan.functionalClutterRefinements,
   }, null, 2));
   process.exit(0);
 }
-if (rendererPromptWordCount < 325 || rendererPromptWordCount > 400) {
+if (rendererPromptWordCount < 325 || rendererPromptWordCount > 425) {
   throw new Error(
-    `Renderer prompt must be 325–400 words for persisted office acceptance; got ${rendererPromptWordCount}`,
+    `Renderer prompt must be 325–425 words for persisted office acceptance; got ${rendererPromptWordCount}`,
   );
 }
 if (prompt.split("\n").length !== 8) {
@@ -249,6 +255,12 @@ const report = {
   designMutable: rendererAuthority.designMutable,
   functionalHero: rendererAuthority.functionalHero,
   heroType: rendererAuthority.heroType,
+  compositionRichnessBefore: compositionResult.plan.compositionRichnessBefore,
+  compositionRichnessAfter: compositionResult.plan.compositionRichnessAfter,
+  supportingInterventionsAdded: compositionResult.plan.supportingInterventionsAdded ?? [],
+  surfaceStylingPlans: compositionResult.plan.surfaceStylingPlans ?? [],
+  scaleDistribution: compositionResult.plan.scaleDistribution,
+  functionalClutterRefinements: compositionResult.plan.functionalClutterRefinements ?? [],
   canonicalObjectRegistry,
   deterministicNormalizations: compositionResult.deterministicNormalizations ?? [],
   rawCompositionDesignDecisions: compositionResult.designDecisions ?? null,
@@ -275,6 +287,9 @@ const report = {
       objectId: `designer-filler:${filler.id ?? index + 1}`,
       category: filler.category,
       state: filler.state,
+      interventionTier: filler.interventionTier,
+      scaleClass: filler.scaleClass,
+      renderExpectation: filler.renderExpectation,
     }),
   ),
   compositionNeedsEvidence: compositionResult.plan.compositionNeeds,
