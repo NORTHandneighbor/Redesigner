@@ -3,11 +3,13 @@ import {
   buildCompositionRequirements,
   buildCompositionObjectRegistry,
   buildPreservationRequirements,
+  assembleRoomCompositionPlan,
   compositionPlanRequirements,
   planRoomComposition,
   selectShoppableRequirements,
   validateRoomCompositionPlan,
   type RoomCompositionPlan,
+  type CompositionDesignDecisions,
   type RoomCompositionPlannerInput,
 } from "./roomCompositionPlan.js";
 import type { RoomAnalysis } from "./roomAnalysis.js";
@@ -580,6 +582,8 @@ describe("RoomCompositionPlan", () => {
     ]);
   });
 
+  /*
+  describe("removed legacy free-form planner contract", () => {
   it("uses Scout's supported prompt contract and records direct provenance", async () => {
     vi.stubEnv("REPLICATE_API_TOKEN", "replicate-test-key");
     vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "");
@@ -807,5 +811,201 @@ describe("RoomCompositionPlan", () => {
     expect(request).not.toHaveProperty("temperature");
     expect(request.messages[1].content).toContain('"visualAssignments"');
     expect(request.messages[1].content).toContain('"sourceObjectId"');
+  });
+  */
+
+  const decisions = (): CompositionDesignDecisions => ({
+    heroObjectId: "preserved:wood desk",
+    foregroundStrategy: "rug_grounding",
+    verticalBalanceStrategy: "plant",
+    wallBalanceStrategy: "existing_architecture",
+    softnessStrategy: "rug",
+    materialIntent: {
+      dominantWoodRelationship: "warm oak",
+      textileIntent: "low-pile wool",
+      groundingMaterialIntent: "charcoal wool",
+    },
+    lightingIntent: {
+      useExistingDeskLamp: false,
+      addSmallLighting: true,
+      exposureIntent: "warm balanced exposure",
+      shadowIntent: "soft dimensional shadows",
+    },
+    stylingIntensity: "restrained",
+    rationale: "A warm oak workstation is grounded with restrained wool and a vertical plant.",
+  });
+
+  it("asks Scout for decision schema only, then deterministically derives the plan", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "replicate-test-key");
+    const fetchMock = vi.fn().mockImplementation(() => new Response(JSON.stringify({
+      id: "composition-prediction", status: "succeeded",
+      output: [JSON.stringify(decisions())],
+    }), { status: 201 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await planRoomComposition(input(), { info: vi.fn() });
+    const request = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    expect(request.input.prompt).toContain("CompositionDesignDecisions");
+    expect(request.input.prompt).not.toContain('"visualAssignments"');
+    expect(request.input.prompt).not.toContain('"sourceObjectId"');
+    expect(result.plan.heroObjectId).toBe("preserved:wood desk");
+    expect(result.rawDesignDecisions).toBe(JSON.stringify(decisions()));
+    expect(result.plan.stylingStrategy.designerFillers.map((filler) => filler.id))
+      .toEqual(expect.arrayContaining(["rug-1", "plant-1", "small-lighting-1"]));
+    expect(result.plan.compositionNeeds.foregroundGrounding.status).toBe("resolved");
+    expect(result.plan.materialStrategy.materialApplications[0].targetObjectIds).toContain("preserved:wood desk");
+    expect(result.plan.lightingStrategy.practicalLighting[0].sourceObjectId)
+      .toBe("designer-filler:small-lighting-1");
+  });
+
+  it("keeps an Everett console as a background support rather than hero", () => {
+    const plannerInput = input();
+    plannerInput.selectedProducts = [{
+      id: "everett", name: "Everett Console Table", category: "console", shoppable: true,
+    }];
+    plannerInput.layoutPlan = {
+      ...plannerInput.layoutPlan,
+      placements: plannerInput.layoutPlan.placements.map((placement) => ({
+        ...placement, productId: "everett", productName: "Everett Console Table",
+      })),
+    };
+    const plan = assembleRoomCompositionPlan(plannerInput, decisions());
+    expect(plan.visualAssignments.find((entry) => entry.objectId === "catalog:everett"))
+      .toMatchObject({ layer: "background", compositionRoles: ["background_anchor", "support"] });
+    expect(plan.heroObjectId).toBe("preserved:wood desk");
+  });
+
+  it("retries malformed decisions once, without plan repair prompting", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "replicate-test-key");
+    const fetchMock = vi.fn()
+      .mockImplementationOnce(() => new Response(JSON.stringify({
+        id: "bad", status: "succeeded", output: [JSON.stringify({ heroObjectId: "invented" })],
+      }), { status: 201 }))
+      .mockImplementationOnce(() => new Response(JSON.stringify({
+        id: "good", status: "succeeded", output: [JSON.stringify(decisions())],
+      }), { status: 201 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await planRoomComposition(input(), { info: vi.fn() });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(result.repairUsed).toBe(true);
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body)).input.prompt)
+      .not.toContain("bounded repair");
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body)).input.prompt)
+      .toContain("PREVIOUS DECISION JSON WAS INVALID");
+  });
+
+  it("honors intentionally unnecessary needs without inventing fillers", () => {
+    const noExtras: CompositionDesignDecisions = {
+      ...decisions(),
+      foregroundStrategy: "none_needed",
+      verticalBalanceStrategy: "existing_architecture",
+      wallBalanceStrategy: "existing_architecture",
+      softnessStrategy: "existing_softness",
+      lightingIntent: {
+        useExistingDeskLamp: false,
+        addSmallLighting: false,
+        exposureIntent: "balanced natural exposure",
+        shadowIntent: "soft dimensional shadows",
+      },
+    };
+
+    const plan = assembleRoomCompositionPlan(input(), noExtras);
+
+    expect(plan.stylingStrategy.designerFillers).toEqual([]);
+    expect(plan.compositionNeeds.foregroundGrounding.status).toBe("not_needed");
+    expect(plan.compositionNeeds.practicalLighting.status).toBe("not_needed");
+    expect(plan.compositionNeeds.softness).toMatchObject({
+      status: "resolved",
+      evidenceObjectIds: ["preserved:task chair"],
+    });
+    expect(plan.compositionNeeds.verticalBalance.status).toBe("resolved");
+  });
+
+  it("uses an existing desk lamp only when selected by the decisions", () => {
+    const plannerInput = input();
+    plannerInput.preservationRequirements = [
+      ...plannerInput.preservationRequirements,
+      { item: "desk lamp", mode: "functional" },
+    ];
+    const withExistingLamp: CompositionDesignDecisions = {
+      ...decisions(),
+      lightingIntent: {
+        useExistingDeskLamp: true,
+        addSmallLighting: false,
+        exposureIntent: "balanced work-surface exposure",
+        shadowIntent: "soft dimensional shadows",
+      },
+    };
+
+    const plan = assembleRoomCompositionPlan(plannerInput, withExistingLamp);
+
+    expect(plan.stylingStrategy.designerFillers.some((filler) =>
+      filler.id === "small-lighting-1")).toBe(false);
+    expect(plan.lightingStrategy.practicalLighting).toEqual([
+      expect.objectContaining({ sourceObjectId: "preserved:desk lamp" }),
+    ]);
+  });
+
+  it("does not retry Scout when deterministic assembly exposes a policy bug", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "replicate-test-key");
+    const sparseInput = input();
+    sparseInput.selectedProducts = [];
+    sparseInput.layoutPlan = { ...sparseInput.layoutPlan, placements: [] };
+    sparseInput.preservationRequirements = [
+      { item: "wood desk", mode: "functional" },
+    ];
+    const sparseDecisions: CompositionDesignDecisions = {
+      ...decisions(),
+      foregroundStrategy: "none_needed",
+      verticalBalanceStrategy: "none_needed",
+      wallBalanceStrategy: "none_needed",
+      softnessStrategy: "none_needed",
+      lightingIntent: {
+        useExistingDeskLamp: false,
+        addSmallLighting: false,
+        exposureIntent: "balanced natural exposure",
+        shadowIntent: "soft dimensional shadows",
+      },
+    };
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      id: "composition-prediction",
+      status: "succeeded",
+      output: [JSON.stringify(sparseDecisions)],
+    }), { status: 201 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(planRoomComposition(sparseInput, { info: vi.fn() }))
+      .rejects.toThrow(/material repetition/i);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("safely resolves infeasible existing-foreground and console strategies", () => {
+    const plannerInput = input();
+    plannerInput.preservationRequirements =
+      plannerInput.preservationRequirements.filter((entry) =>
+        !/\bchair\b/i.test(entry.item));
+    const infeasible: CompositionDesignDecisions = {
+      ...decisions(),
+      foregroundStrategy: "existing_foreground",
+      softnessStrategy: "existing_softness",
+      verticalBalanceStrategy: "existing_architecture",
+      wallBalanceStrategy: "console_styling",
+      lightingIntent: {
+        useExistingDeskLamp: false,
+        addSmallLighting: false,
+        exposureIntent: "balanced natural exposure",
+        shadowIntent: "soft dimensional shadows",
+      },
+    };
+
+    const plan = assembleRoomCompositionPlan(plannerInput, infeasible);
+
+    expect(plan.compositionNeeds.foregroundGrounding.status).toBe("not_needed");
+    expect(plan.compositionNeeds.softness.status).toBe("not_needed");
+    expect(plan.compositionNeeds.wallBalance.status).toBe("resolved");
+    expect(plan.visualAssignments).toContainEqual(expect.objectContaining({
+      objectId: "architecture:paneled feature wall",
+      layer: "background",
+      compositionRoles: expect.arrayContaining(["background_anchor"]),
+    }));
   });
 });

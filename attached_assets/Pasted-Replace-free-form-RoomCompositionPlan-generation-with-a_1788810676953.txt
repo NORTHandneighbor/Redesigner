@@ -1,0 +1,184 @@
+Replace free-form RoomCompositionPlan generation with a constrained design-decision plan plus deterministic composition assembly
+The current composition planner repeatedly fails the normalized contract despite repair prompts. The validator is working correctly, but too many bookkeeping fields are still being authored directly by the LLM.
+Do not change GPT Image, Replicate image rendering, catalog matching, RoomLayoutPlan, or the North + Neighbor design strategy.
+Change only the composition-planning architecture.
+1. Scout should no longer generate the final RoomCompositionPlan
+Create a smaller LLM output type called something like:
+type CompositionDesignDecisions = {
+  heroObjectId: string;
+
+  foregroundStrategy:
+    | "rug_grounding"
+    | "soft_seating"
+    | "rug_and_soft_seating"
+    | "existing_foreground"
+    | "none_needed";
+
+  verticalBalanceStrategy:
+    | "plant"
+    | "art"
+    | "shelf_styling"
+    | "existing_architecture"
+    | "none_needed";
+
+  wallBalanceStrategy:
+    | "art"
+    | "shelf_styling"
+    | "console_styling"
+    | "existing_architecture"
+    | "none_needed";
+
+  softnessStrategy:
+    | "rug"
+    | "upholstered_seating"
+    | "textiles"
+    | "existing_softness"
+    | "none_needed";
+
+  materialIntent: {
+    dominantWoodRelationship: string;
+    textileIntent: string;
+    groundingMaterialIntent: string;
+    accentMaterialIntent?: string;
+  };
+
+  lightingIntent: {
+    useExistingDeskLamp: boolean;
+    addSmallLighting: boolean;
+    exposureIntent: string;
+    shadowIntent: string;
+  };
+
+  stylingIntensity:
+    | "minimal"
+    | "restrained"
+    | "layered";
+
+  rationale: string;
+};
+Use exact enums.
+Scout should make these design decisions only.
+2. The only free-form identity Scout may select is an existing canonical object ID
+heroObjectId must come from a provided enum/list of eligible canonical IDs.
+Do not ask Scout to type product IDs from memory.
+Provide:
+[
+  "catalog:d7629033-3501-4209-8935-01aea122b8f0",
+  "preserved:desk",
+  "preserved:task chair"
+]
+and require one exact choice.
+For a home office, preserve the existing rule that a functional workstation is strongly preferred as hero unless there is a justified reason otherwise.
+3. Do not let Scout emit visualAssignments
+Build visualAssignments deterministically from:
+canonical registry
+validated RoomLayoutPlan
+CompositionDesignDecisions
+approved filler templates
+room type
+This code should produce only valid canonical IDs and only valid role enums.
+4. Create designer fillers deterministically from strategy choices
+Example:
+If:
+foregroundStrategy = rug_grounding
+create:
+designer-filler:rug-1
+with:
+layer = foreground
+role = grounding
+If:
+verticalBalanceStrategy = plant
+create:
+designer-filler:plant-1
+with:
+layer = background
+role = vertical_balance
+If:
+wallBalanceStrategy = art
+create a grounded art filler tied to an available wall zone.
+Do not let the model invent filler IDs.
+5. Assign accepted catalog products in code
+Every accepted catalog product must automatically receive a valid assignment.
+Its layer and role should be derived from the validated layout and composition intent.
+For console/foyer tables:
+generally background or midground
+generally support or background_anchor
+never automatically hero
+never use vertical_balance unless there is an explicit and semantically valid reason
+For the Everett console in this office, it should normally become:
+layer = background
+role = background_anchor or support
+6. Assign preserved objects in code
+The desk in a home office should be:
+layer = midground
+role = hero
+when heroObjectId === "preserved:desk".
+The task chair should normally be:
+layer = midground
+or foreground depending on camera position
+role = support or softness
+Technical objects such as monitor arms may remain subordinate.
+7. Derive composition needs entirely in code
+Stop asking Scout to declare whether needs are resolved.
+Derive:
+foregroundGrounding
+softness
+verticalBalance
+wallBalance
+practicalLighting
+materialRepetition
+from the assembled assignments, filler choices, material applications, and lighting strategy.
+8. Build material applications deterministically from design intent
+Scout should provide material intent, but code should attach it to valid object IDs.
+Example:
+dominant wood relationship
+can become applications to:
+preserved:desk
+Everett console
+if both are valid wood-bearing objects.
+If a rug filler exists, attach the grounding material intent to that filler.
+Do not let Scout emit target IDs directly.
+9. Build lighting strategy deterministically
+If:
+useExistingDeskLamp = true
+and preserved:desk lamp exists, create the practical-lighting assignment in code.
+If:
+addSmallLighting = true
+create a valid small-lighting filler only if placement is safe.
+Scout should not emit sourceObjectId.
+10. Remove composition repair for schema/identity problems
+The new design-decision schema should be small enough that:
+invalid enum
+invalid hero ID
+malformed response
+can trigger one retry or fallback.
+There should no longer be a repair loop for:
+object IDs
+role names
+hierarchy assignments
+composition evidence
+filler assignments
+because code now owns those.
+11. Keep validation, but validation should now mostly test assembly correctness
+Validate:
+every required product assigned
+hero ID eligible
+no object in multiple layers
+filler placement safe
+material targets valid
+lighting sources valid
+composition needs resolved or intentionally not needed
+These failures should now indicate code/planning-policy issues, not LLM formatting problems.
+12. Acceptance test
+Run the same office.
+Report:
+raw CompositionDesignDecisions
+deterministic fillers created
+deterministic visual assignments
+derived composition needs
+material applications
+lighting strategy
+final validated RoomCompositionPlan
+compiled GPT Image prompt
+If validation passes, generate one image and stop.
+Do not make any other architecture changes in this task.

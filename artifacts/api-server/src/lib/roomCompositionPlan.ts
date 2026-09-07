@@ -58,6 +58,8 @@ export type VisualAssignmentRole = (typeof VISUAL_ASSIGNMENT_ROLES)[number];
 export type CompositionPlannerProvider = "scout" | "managed";
 
 export interface DesignerFiller {
+  /** Code-owned stable identity. Legacy persisted plans may omit this. */
+  id?: string;
   category: DesignerFillerCategory;
   purpose: string;
   placement: string;
@@ -196,6 +198,9 @@ export interface RoomCompositionPlan {
 
 export interface RoomCompositionPlannerResult {
   plan: RoomCompositionPlan;
+  /** Small Scout-authored input retained for audit; the final plan is code assembled. */
+  designDecisions?: CompositionDesignDecisions;
+  rawDesignDecisions?: string;
   plannerProvider: CompositionPlannerProvider;
   plannerFallbackUsed: boolean;
   repairUsed?: boolean;
@@ -222,6 +227,7 @@ const FILLER_SCHEMA = {
   additionalProperties: false,
   required: ["category", "purpose", "placement", "visualPriority", "shoppable", "state"],
   properties: {
+    id: { type: "string" },
     category: { type: "string", enum: FILLER_CATEGORIES },
     purpose: { type: "string" },
     placement: { type: "string" },
@@ -326,7 +332,7 @@ export const ROOM_COMPOSITION_PLAN_JSON_SCHEMA = {
   ],
   properties: {
     version: { type: "integer", enum: [1] },
-    heroObjectId: { type: "string" },
+    heroObjectId: { type: "string", minLength: 1 },
     heroElement: { type: "string" },
     visualAssignments: {
       type: "array",
@@ -458,6 +464,7 @@ function looksLikeSpatialInstruction(value: string): boolean {
 
 function normalizeFiller(value: unknown, index: number): DesignerFiller {
   const filler = object(value, `stylingStrategy.designerFillers[${index}]`);
+  const id = filler.id === undefined ? undefined : text(filler.id, `designerFillers[${index}].id`, 80);
   const category = text(filler.category, `designerFillers[${index}].category`, 40);
   const purpose = text(filler.purpose, `designerFillers[${index}].purpose`, 240);
   const placement = text(filler.placement, `designerFillers[${index}].placement`, 240);
@@ -475,6 +482,7 @@ function normalizeFiller(value: unknown, index: number): DesignerFiller {
     throw new Error("Room composition spatial constraints cannot become designer fillers");
   }
   return {
+    ...(id ? { id } : {}),
     category: category as DesignerFillerCategory,
     purpose,
     placement,
@@ -502,6 +510,14 @@ function tokens(value: string): string[] {
     token.length >= 3 && !GENERIC_GROUNDING_WORDS.has(token));
 }
 
+function isMajorPreservedFurnishing(label: string): boolean {
+  if (/\b(desk lamp|monitor arm|computer monitor|desktop monitor|laptop)\b/i.test(label)) {
+    return false;
+  }
+  return /\b(desk|workstation|table|chair|sofa|bench|cabinet|console|bookcase|shelf)\b/i
+    .test(label);
+}
+
 function aliasMatches(value: string, alias: string): boolean {
   const valueTokens = new Set(tokens(value));
   const aliasTokens = tokens(alias);
@@ -511,12 +527,17 @@ function aliasMatches(value: string, alias: string): boolean {
 }
 
 function groundingSources(
-  input: Pick<RoomCompositionPlannerInput, "selectedProducts" | "roomAnalysis">,
+  input: Pick<RoomCompositionPlannerInput, "selectedProducts" | "roomAnalysis"> &
+    Partial<Pick<RoomCompositionPlannerInput, "layoutPlan">>,
   preservedItems: PreservationRequirement[],
   fillers: DesignerFiller[],
 ): GroundingSource[] {
+  const acceptedProductIds = input.layoutPlan
+    ? new Set(input.layoutPlan.placements.map((placement) => placement.productId))
+    : undefined;
   const products = input.selectedProducts
-    .filter((product) => !product.isPlaceholder && product.id)
+    .filter((product) => !product.isPlaceholder && product.id &&
+      (!acceptedProductIds || acceptedProductIds.has(product.id)))
     .map((product): GroundingSource => ({
       kind: "catalog-product",
       objectId: `catalog:${product.id}`,
@@ -532,7 +553,7 @@ function groundingSources(
     kind: "preserved-object",
     objectId: `preserved:${normalized(entry.item)}`,
     assignmentRequirement: entry.mode === "exact" ||
-        /\b(desk|workstation|table|chair|sofa|bench|cabinet|console|bookcase|shelf)\b/i.test(entry.item)
+        isMajorPreservedFurnishing(entry.item)
       ? "required"
       : "optional",
     label: entry.item,
@@ -543,7 +564,7 @@ function groundingSources(
   }));
   const designerFillers = fillers.map((filler, index): GroundingSource => ({
     kind: "designer-filler",
-    objectId: `designer-filler:${index + 1}`,
+    objectId: `designer-filler:${filler.id ?? index + 1}`,
     assignmentRequirement: filler.visualPriority === "low" ? "optional" : "required",
     label: `${filler.category}: ${filler.purpose}`,
     aliases: [
@@ -881,10 +902,10 @@ export function validateRoomCompositionPlan(
     validationErrors.push("Room composition cannot assign one object to multiple spatial layers");
   }
   const missingRequired = eligibleSources.filter((source) => {
-    const fillerIndex = source.kind === "designer-filler"
-      ? Number(source.objectId.split(":")[1]) - 1
-      : -1;
-    const filler = fillerIndex >= 0 ? designerFillers[fillerIndex] : undefined;
+    const filler = source.kind === "designer-filler"
+      ? designerFillers.find((entry, index) =>
+        `designer-filler:${entry.id ?? index + 1}` === source.objectId)
+      : undefined;
     return (source.assignmentRequirement === "required" || filler?.state === "assigned") &&
       !visualAssignments.some((entry) => entry.objectId === source.objectId);
   });
@@ -895,8 +916,29 @@ export function validateRoomCompositionPlan(
     );
   }
   for (const [index, filler] of designerFillers.entries()) {
-    const objectId = `designer-filler:${index + 1}`;
+    const objectId = `designer-filler:${filler.id ?? index + 1}`;
     const assigned = visualAssignments.some((entry) => entry.objectId === objectId);
+    if (filler.id) {
+      const floorOrSurfaceFiller = [
+        "rug", "plant", "generic_soft_seating", "small_lighting",
+      ].includes(filler.category);
+      if (
+        floorOrSurfaceFiller &&
+        !/\b(clear|outside|contained|without obstruct\w*)\b/i.test(filler.placement)
+      ) {
+        validationErrors.push(
+          `Code-owned filler "${objectId}" lacks an explicit safe-placement constraint`,
+        );
+      }
+      if (
+        ["art", "floating_shelf"].includes(filler.category) &&
+        !filler.placement.includes(input.layoutPlan.roomSummary.focalWall.wallId)
+      ) {
+        validationErrors.push(
+          `Code-owned wall filler "${objectId}" is not tied to the validated focal wall`,
+        );
+      }
+    }
     if (filler.state === "discarded" && assigned) {
       validationErrors.push(`Discarded filler "${objectId}" cannot have a visual assignment`);
     }
@@ -906,10 +948,11 @@ export function validateRoomCompositionPlan(
   }
   const objectDispositions: ObjectDisposition[] = eligibleSources.map((source) => {
     const assigned = visualAssignments.some((entry) => entry.objectId === source.objectId);
-    const fillerIndex = source.kind === "designer-filler"
-      ? Number(source.objectId.split(":")[1]) - 1
-      : -1;
-    const discarded = fillerIndex >= 0 && designerFillers[fillerIndex]?.state === "discarded";
+    const filler = source.kind === "designer-filler"
+      ? designerFillers.find((entry, index) =>
+        `designer-filler:${entry.id ?? index + 1}` === source.objectId)
+      : undefined;
+    const discarded = filler?.state === "discarded";
     return {
       objectId: source.objectId,
       assignmentRequirement: source.assignmentRequirement,
@@ -989,7 +1032,7 @@ export function validateRoomCompositionPlan(
       })
     : [];
   const discardedFillerIds = new Set(designerFillers.flatMap((filler, index) =>
-    filler.state === "discarded" ? [`designer-filler:${index + 1}`] : []));
+    filler.state === "discarded" ? [`designer-filler:${filler.id ?? index + 1}`] : []));
   for (const application of materialApplications) {
     for (const objectId of application.targetObjectIds) {
       if (discardedFillerIds.has(objectId)) {
@@ -1004,13 +1047,24 @@ export function validateRoomCompositionPlan(
       );
     }
   }
-  void needs;
+  const needDeclaredNotNeeded = (field: keyof CompositionNeeds): boolean => {
+    const rawNeed = needs[field];
+    return Boolean(
+      rawNeed &&
+      typeof rawNeed === "object" &&
+      !Array.isArray(rawNeed) &&
+      (rawNeed as Record<string, unknown>).status === "not_needed",
+    );
+  };
   const evidenceFor = (
     field: keyof CompositionNeeds,
     predicate: (assignment: VisualAssignment) => boolean,
   ): CompositionNeed => {
     const evidenceObjectIds = visualAssignments.filter(predicate).map((entry) => entry.objectId);
     if (evidenceObjectIds.length === 0) {
+      if (needDeclaredNotNeeded(field)) {
+        return { status: "not_needed", evidenceObjectIds: [] };
+      }
       validationErrors.push(`Room composition has no compatible evidence for "${field}"`);
       return { status: "unresolved", evidenceObjectIds: [] };
     }
@@ -1046,7 +1100,7 @@ export function validateRoomCompositionPlan(
         assignment.compositionRoles.includes("focal_accent"),
     ),
     practicalLighting: {
-      status: "resolved",
+      status: practicalLighting.length > 0 ? "resolved" : "not_needed",
       evidenceObjectIds: [...new Set(practicalLighting.map((entry) => entry.sourceObjectId))],
     },
     materialRepetition: {
@@ -1054,7 +1108,10 @@ export function validateRoomCompositionPlan(
       evidenceObjectIds: materialEvidence,
     },
   };
-  if (compositionNeeds.practicalLighting.evidenceObjectIds.length === 0) {
+  if (
+    compositionNeeds.practicalLighting.evidenceObjectIds.length === 0 &&
+    !needDeclaredNotNeeded("practicalLighting")
+  ) {
     validationErrors.push("Room composition has no grounded practical-lighting assignment");
   }
   const roleEntries = visualAssignments
@@ -1194,7 +1251,7 @@ export function compositionPlanRequirements(
   const fillers: DesignerFillerRequirement[] = plan.stylingStrategy.designerFillers.flatMap(
     (filler, index) => filler.state === "assigned" ? [{
       kind: "designer-filler",
-      id: `designer-filler:${index + 1}`,
+      id: `designer-filler:${filler.id ?? index + 1}`,
       label: filler.category.replace(/_/g, " "),
       filler,
       shoppable: false,
@@ -1595,7 +1652,7 @@ function parseCompositionResponse(
   return validateRoomCompositionPlan(parsed, input);
 }
 
-export async function planRoomComposition(
+async function legacyPlanRoomComposition(
   input: RoomCompositionPlannerInput,
   log: PipelineLogger,
   predictionContext?: ScoutPredictionContext,
@@ -1760,6 +1817,538 @@ export async function planRoomComposition(
   }
 
   throw lastError;
+}
+
+const FOREGROUND_STRATEGIES = [
+  "rug_grounding", "soft_seating", "rug_and_soft_seating", "existing_foreground", "none_needed",
+] as const;
+const BALANCE_STRATEGIES = [
+  "plant", "art", "shelf_styling", "existing_architecture", "none_needed",
+] as const;
+const WALL_STRATEGIES = [
+  "art", "shelf_styling", "console_styling", "existing_architecture", "none_needed",
+] as const;
+const SOFTNESS_STRATEGIES = [
+  "rug", "upholstered_seating", "textiles", "existing_softness", "none_needed",
+] as const;
+const STYLING_INTENSITIES = ["minimal", "restrained", "layered"] as const;
+
+export interface CompositionDesignDecisions {
+  heroObjectId: string;
+  foregroundStrategy: (typeof FOREGROUND_STRATEGIES)[number];
+  verticalBalanceStrategy: (typeof BALANCE_STRATEGIES)[number];
+  wallBalanceStrategy: (typeof WALL_STRATEGIES)[number];
+  softnessStrategy: (typeof SOFTNESS_STRATEGIES)[number];
+  materialIntent: {
+    dominantWoodRelationship: string;
+    textileIntent: string;
+    groundingMaterialIntent: string;
+    accentMaterialIntent?: string;
+  };
+  lightingIntent: {
+    useExistingDeskLamp: boolean;
+    addSmallLighting: boolean;
+    exposureIntent: string;
+    shadowIntent: string;
+  };
+  stylingIntensity: (typeof STYLING_INTENSITIES)[number];
+  rationale: string;
+}
+
+export const COMPOSITION_DESIGN_DECISIONS_JSON_SCHEMA = {
+  type: "object", additionalProperties: false,
+  required: ["heroObjectId", "foregroundStrategy", "verticalBalanceStrategy", "wallBalanceStrategy",
+    "softnessStrategy", "materialIntent", "lightingIntent", "stylingIntensity", "rationale"],
+  properties: {
+    heroObjectId: { type: "string" },
+    foregroundStrategy: { type: "string", enum: FOREGROUND_STRATEGIES },
+    verticalBalanceStrategy: { type: "string", enum: BALANCE_STRATEGIES },
+    wallBalanceStrategy: { type: "string", enum: WALL_STRATEGIES },
+    softnessStrategy: { type: "string", enum: SOFTNESS_STRATEGIES },
+    materialIntent: { type: "object", additionalProperties: false,
+      required: ["dominantWoodRelationship", "textileIntent", "groundingMaterialIntent"],
+      properties: {
+        dominantWoodRelationship: { type: "string", minLength: 1 },
+        textileIntent: { type: "string", minLength: 1 },
+        groundingMaterialIntent: { type: "string", minLength: 1 },
+        accentMaterialIntent: { type: "string", minLength: 1 },
+      } },
+    lightingIntent: { type: "object", additionalProperties: false,
+      required: ["useExistingDeskLamp", "addSmallLighting", "exposureIntent", "shadowIntent"],
+      properties: { useExistingDeskLamp: { type: "boolean" }, addSmallLighting: { type: "boolean" },
+        exposureIntent: { type: "string", minLength: 1 },
+        shadowIntent: { type: "string", minLength: 1 } } },
+    stylingIntensity: { type: "string", enum: STYLING_INTENSITIES },
+    rationale: { type: "string", minLength: 1 },
+  },
+} as const;
+
+function decision(
+  value: unknown,
+  eligibleHeroes: string[],
+  requiredHeroObjectId?: string,
+): CompositionDesignDecisions {
+  const root = object(value, "design decisions");
+  const assertOnlyKeys = (
+    record: Record<string, unknown>,
+    allowed: string[],
+    field: string,
+  ) => {
+    const unexpected = Object.keys(record).filter((key) => !allowed.includes(key));
+    if (unexpected.length > 0) {
+      throw new Error(`Composition decision ${field} has unexpected fields: ${unexpected.join(", ")}`);
+    }
+  };
+  assertOnlyKeys(root, [
+    "heroObjectId", "foregroundStrategy", "verticalBalanceStrategy",
+    "wallBalanceStrategy", "softnessStrategy", "materialIntent",
+    "lightingIntent", "stylingIntensity", "rationale",
+  ], "root");
+  const choice = <T extends readonly string[]>(value: unknown, field: string, options: T): T[number] => {
+    const selected = text(value, field, 80);
+    if (!options.includes(selected)) throw new Error(`Composition decision ${field} is invalid`);
+    return selected as T[number];
+  };
+  const materials = object(root.materialIntent, "materialIntent");
+  const lighting = object(root.lightingIntent, "lightingIntent");
+  assertOnlyKeys(materials, [
+    "dominantWoodRelationship", "textileIntent",
+    "groundingMaterialIntent", "accentMaterialIntent",
+  ], "materialIntent");
+  assertOnlyKeys(lighting, [
+    "useExistingDeskLamp", "addSmallLighting", "exposureIntent", "shadowIntent",
+  ], "lightingIntent");
+  const heroObjectId = text(root.heroObjectId, "heroObjectId", 240);
+  if (!eligibleHeroes.includes(heroObjectId)) throw new Error("Composition decision heroObjectId is not eligible");
+  if (requiredHeroObjectId && heroObjectId !== requiredHeroObjectId) {
+    throw new Error(`Composition decision heroObjectId must be ${requiredHeroObjectId}`);
+  }
+  if (typeof lighting.useExistingDeskLamp !== "boolean" || typeof lighting.addSmallLighting !== "boolean") {
+    throw new Error("Composition decision lighting booleans are invalid");
+  }
+  return {
+    heroObjectId,
+    foregroundStrategy: choice(root.foregroundStrategy, "foregroundStrategy", FOREGROUND_STRATEGIES),
+    verticalBalanceStrategy: choice(root.verticalBalanceStrategy, "verticalBalanceStrategy", BALANCE_STRATEGIES),
+    wallBalanceStrategy: choice(root.wallBalanceStrategy, "wallBalanceStrategy", WALL_STRATEGIES),
+    softnessStrategy: choice(root.softnessStrategy, "softnessStrategy", SOFTNESS_STRATEGIES),
+    materialIntent: {
+      dominantWoodRelationship: text(materials.dominantWoodRelationship, "dominantWoodRelationship", 240),
+      textileIntent: text(materials.textileIntent, "textileIntent", 240),
+      groundingMaterialIntent: text(materials.groundingMaterialIntent, "groundingMaterialIntent", 240),
+      ...(materials.accentMaterialIntent ? { accentMaterialIntent: text(materials.accentMaterialIntent, "accentMaterialIntent", 240) } : {}),
+    },
+    lightingIntent: { useExistingDeskLamp: lighting.useExistingDeskLamp, addSmallLighting: lighting.addSmallLighting,
+      exposureIntent: text(lighting.exposureIntent, "exposureIntent", 240), shadowIntent: text(lighting.shadowIntent, "shadowIntent", 240) },
+    stylingIntensity: choice(root.stylingIntensity, "stylingIntensity", STYLING_INTENSITIES),
+    rationale: text(root.rationale, "rationale", 500),
+  };
+}
+
+function addFiller(fillers: DesignerFiller[], id: string, category: DesignerFillerCategory, purpose: string, placement: string, priority: DesignerFiller["visualPriority"]) {
+  if (!fillers.some((entry) => entry.id === id)) fillers.push({ id, category, purpose, placement, visualPriority: priority, shoppable: false, state: "assigned" });
+}
+
+export function assembleRoomCompositionPlan(input: RoomCompositionPlannerInput, choices: CompositionDesignDecisions): RoomCompositionPlan {
+  const preserved = input.preservationRequirements.filter((entry) => entry.mode !== "optional");
+  const office = /home[\s-]*office|office/i.test(`${input.roomType} ${input.roomAnalysis.observedRoomType}`);
+  const desk = preserved.find((entry) => /\b(desk|workstation)\b/i.test(entry.item));
+  const heroObjectId = office && desk ? `preserved:${normalized(desk.item)}` : choices.heroObjectId;
+  const fillers: DesignerFiller[] = [];
+  const fillerPolicies = new Map<string, {
+    layer: VisualLayer;
+    roles: VisualAssignmentRole[];
+  }>();
+  const createFiller = (
+    id: string,
+    category: DesignerFillerCategory,
+    purpose: string,
+    placement: string,
+    priority: DesignerFiller["visualPriority"],
+    layer: VisualLayer,
+    roles: VisualAssignmentRole[],
+  ) => {
+    addFiller(fillers, id, category, purpose, placement, priority);
+    const current = fillerPolicies.get(id);
+    fillerPolicies.set(id, {
+      layer: current?.layer ?? layer,
+      roles: [...new Set([...(current?.roles ?? []), ...roles])].slice(0, 3),
+    });
+  };
+  const focalWallId = input.layoutPlan.roomSummary.focalWall.wallId;
+  const taskChair = preserved.find((entry) => /\b(task )?chair\b/i.test(entry.item));
+  const noPlacementSummary = input.layoutPlan.roomSummary.noPlacementZones
+    .map((zone) => zone.label).join(", ");
+  const rugPlacement = `under the workstation, contained clear of ${noPlacementSummary || "all circulation paths"}`;
+  if (choices.foregroundStrategy === "rug_grounding" ||
+    choices.foregroundStrategy === "rug_and_soft_seating") {
+    createFiller("rug-1", "rug", "ground the foreground", rugPlacement, "medium",
+      "foreground", ["grounding"]);
+  }
+  if (choices.foregroundStrategy === "soft_seating" ||
+    choices.foregroundStrategy === "rug_and_soft_seating") {
+    createFiller(
+      "soft-seating-1",
+      "generic_soft_seating",
+      "ground the foreground with restrained upholstered seating",
+      "at the camera-side edge outside every circulation zone",
+      "low",
+      "foreground",
+      ["grounding", "softness"],
+    );
+  }
+  if (choices.softnessStrategy === "rug") {
+    createFiller("rug-1", "rug", "add grounded textile softness", rugPlacement, "medium",
+      "foreground", ["softness"]);
+  }
+  if (choices.softnessStrategy === "upholstered_seating" && !taskChair) {
+    createFiller(
+      "soft-seating-1",
+      "generic_soft_seating",
+      "provide restrained upholstered softness",
+      "at the camera-side edge outside every circulation zone",
+      "low",
+      "foreground",
+      ["softness"],
+    );
+  }
+  if (choices.softnessStrategy === "textiles") {
+    createFiller(
+      "textile-1",
+      "textile",
+      "add a controlled textile layer",
+      "on the functional workstation seating",
+      "low",
+      "midground",
+      ["softness"],
+    );
+  }
+  if (choices.verticalBalanceStrategy === "plant") {
+    createFiller(
+      "plant-1",
+      "plant",
+      "provide vertical balance",
+      `against ${focalWallId} clear of openings and circulation`,
+      "medium",
+      "background",
+      ["vertical_balance"],
+    );
+  }
+  if (choices.verticalBalanceStrategy === "art") {
+    createFiller("art-1", "art", "provide vertical balance", `on an unobstructed segment of ${focalWallId}`,
+      "medium", "background", ["vertical_balance"]);
+  }
+  if (choices.verticalBalanceStrategy === "shelf_styling") {
+    createFiller(
+      "shelf-1",
+      "floating_shelf",
+      "provide vertical balance",
+      `on an unobstructed segment of ${focalWallId}`,
+      "low",
+      "background",
+      ["vertical_balance"],
+    );
+  }
+  if (choices.wallBalanceStrategy === "art") {
+    createFiller(
+      "wall-art-1",
+      "art",
+      "balance the focal wall",
+      `on an unobstructed segment of ${focalWallId}`,
+      "medium",
+      "background",
+      ["focal_accent", "background_anchor"],
+    );
+  }
+  if (choices.wallBalanceStrategy === "shelf_styling") {
+    createFiller(
+      "wall-shelf-1",
+      "floating_shelf",
+      "balance the focal wall",
+      `on an unobstructed segment of ${focalWallId}`,
+      "low",
+      "background",
+      ["background_anchor"],
+    );
+  }
+  const existingLamp = preserved.find((entry) => /\b(desk )?lamp\b/i.test(entry.item));
+  if (choices.lightingIntent.addSmallLighting) {
+    createFiller(
+      "small-lighting-1",
+      "small_lighting",
+      "provide grounded practical lighting",
+      "on the workstation surface without obstructing equipment",
+      "low",
+      "midground",
+      ["support"],
+    );
+  }
+  const assignmentMap = new Map<string, VisualAssignment>();
+  const assign = (
+    objectId: string,
+    layer: VisualLayer,
+    roles: VisualAssignmentRole[],
+    rationale: string,
+  ) => {
+    const current = assignmentMap.get(objectId);
+    assignmentMap.set(objectId, {
+      objectId,
+      layer: current?.layer ?? layer,
+      compositionRoles: [...new Set([
+        ...(current?.compositionRoles ?? []),
+        ...roles,
+      ])].slice(0, 3),
+      rationale: current ? `${current.rationale} ${rationale}` : rationale,
+    });
+  };
+  const acceptedProductIds = new Set(input.layoutPlan.placements.map((placement) => placement.productId));
+  for (const product of input.selectedProducts.filter((product) =>
+    product.id && !product.isPlaceholder && acceptedProductIds.has(product.id))) {
+    const id = `catalog:${product.id!}`;
+    const consoleLike = /\b(console|foyer)\b/i.test(`${product.name} ${product.category}`);
+    assign(id, id === heroObjectId ? "midground" : consoleLike ? "background" : "midground",
+      id === heroObjectId ? ["hero"] : consoleLike ? ["background_anchor", "support"] : ["support"],
+      id === heroObjectId ? "This accepted furnishing leads the composed room function." : consoleLike ? "The Everett console remains a background support anchor." : "This furnishing supports the established workstation composition.");
+  }
+  for (const item of preserved) {
+    const id = `preserved:${normalized(item.item)}`;
+    if (id === heroObjectId) {
+      assign(id, "midground", ["hero"], "The preserved workstation leads the home-office composition.");
+    } else if (isMajorPreservedFurnishing(item.item)) {
+      assign(
+        id,
+        "midground",
+        /\bchair\b/i.test(item.item) ? ["support"] : ["support"],
+        "The preserved functional furnishing remains visually subordinate.",
+      );
+    }
+  }
+  if (choices.foregroundStrategy === "existing_foreground" && taskChair) {
+    assign(`preserved:${normalized(taskChair.item)}`, "foreground", ["grounding"],
+      "The existing foreground seating grounds the camera-side composition.");
+  }
+  if (
+    (choices.softnessStrategy === "upholstered_seating" ||
+      choices.softnessStrategy === "existing_softness") &&
+    taskChair
+  ) {
+    assign(`preserved:${normalized(taskChair.item)}`, "midground", ["softness"],
+      "The existing upholstered task chair supplies restrained softness.");
+  }
+  for (const filler of fillers) {
+    const policy = fillerPolicies.get(filler.id!);
+    if (!policy) continue;
+    assign(
+      `designer-filler:${filler.id!}`,
+      policy.layer,
+      policy.roles,
+      `${filler.purpose} while remaining subordinate to the room function.`,
+    );
+  }
+  const architectureId = `architecture:${normalized(input.roomAnalysis.focalWall.rationale)}`;
+  if (choices.wallBalanceStrategy === "existing_architecture") {
+    assign(architectureId, "background", ["background_anchor"], "The existing focal-wall architecture anchors the background.");
+  }
+  if (choices.verticalBalanceStrategy === "existing_architecture") {
+    assign(architectureId, "background", ["vertical_balance", "background_anchor"], "The existing architecture provides vertical and wall balance.");
+  }
+  if (choices.wallBalanceStrategy === "console_styling") {
+    const consoleAssignment = [...assignmentMap.values()].find((entry) => {
+      if (!entry.objectId.startsWith("catalog:")) return false;
+      const product = input.selectedProducts.find((candidate) =>
+        `catalog:${candidate.id}` === entry.objectId);
+      return /\b(console|foyer)\b/i.test(`${product?.name ?? ""} ${product?.category ?? ""}`);
+    });
+    if (consoleAssignment) {
+      assign(consoleAssignment.objectId, "background", ["background_anchor"],
+        "The accepted console supports restrained wall balance.");
+    } else {
+      assign(
+        architectureId,
+        "background",
+        ["background_anchor"],
+        "The validated focal-wall architecture safely provides wall balance when no console is available.",
+      );
+    }
+  }
+  const assignments = [...assignmentMap.values()];
+  const movableAssignmentIds = assignments
+    .map((assignment) => assignment.objectId)
+    .filter((objectId) => !objectId.startsWith("architecture:"));
+  const woodTargets = [...new Set([
+    heroObjectId,
+    ...assignments.filter((assignment) => {
+      if (!assignment.objectId.startsWith("catalog:")) return false;
+      const product = input.selectedProducts.find((candidate) =>
+        `catalog:${candidate.id}` === assignment.objectId);
+      return /\b(wood|oak|desk|table|console|foyer)\b/i
+        .test(`${product?.name ?? ""} ${product?.category ?? ""}`);
+    }).map((assignment) => assignment.objectId),
+  ])].filter((objectId) => movableAssignmentIds.includes(objectId));
+  const rugId = fillers.find((filler) => filler.id === "rug-1")
+    ? "designer-filler:rug-1"
+    : undefined;
+  const softnessTarget = taskChair
+    ? `preserved:${normalized(taskChair.item)}`
+    : rugId ?? movableAssignmentIds.find((objectId) => !woodTargets.includes(objectId));
+  const materialApplications: MaterialApplication[] = [{
+    targetObjectIds: woodTargets.length > 0 ? woodTargets : [movableAssignmentIds[0]],
+    target: "",
+    material: choices.materialIntent.dominantWoodRelationship,
+    purpose: "coordinate the dominant wood relationship across grounded furnishings",
+  }];
+  const secondaryTarget = rugId ?? softnessTarget ??
+    movableAssignmentIds.find((objectId) => !materialApplications[0].targetObjectIds.includes(objectId));
+  if (secondaryTarget) {
+    materialApplications.push({
+      targetObjectIds: [secondaryTarget],
+      target: "",
+      material: rugId === secondaryTarget
+        ? choices.materialIntent.groundingMaterialIntent
+        : choices.materialIntent.textileIntent,
+      purpose: "repeat a supporting tactile material across the composed room",
+    });
+  }
+  const practicalLighting: PracticalLightingApplication[] = [];
+  if (existingLamp && choices.lightingIntent.useExistingDeskLamp) {
+    practicalLighting.push({
+      sourceObjectId: `preserved:${normalized(existingLamp.item)}`,
+      source: "",
+      purpose: "provide grounded work-surface lighting",
+    });
+  }
+  if (fillers.some((filler) => filler.id === "small-lighting-1")) {
+    practicalLighting.push({
+      sourceObjectId: "designer-filler:small-lighting-1",
+      source: "",
+      purpose: "provide a restrained warm practical light",
+    });
+  }
+  const constraints = input.requirements.filter((r): r is SpatialConstraint => r.kind === "spatial-constraint").map((r) => r.instruction);
+  const noNeed = (notNeeded: boolean): CompositionNeed => ({
+    status: notNeeded ? "not_needed" : "unresolved",
+    evidenceObjectIds: [],
+  });
+  const raw: RoomCompositionPlan = {
+    version: 1, heroObjectId, heroElement: assignments.find((a) => a.objectId === heroObjectId) ? (preserved.find((p) => `preserved:${normalized(p.item)}` === heroObjectId)?.item ?? input.selectedProducts.find((p) => `catalog:${p.id}` === heroObjectId)?.name ?? heroObjectId) : heroObjectId,
+    visualAssignments: assignments, objectDispositions: [], compositionRoles: [], compositionNeeds: {
+      foregroundGrounding: noNeed(
+        choices.foregroundStrategy === "none_needed" ||
+        (choices.foregroundStrategy === "existing_foreground" && !taskChair),
+      ),
+      softness: noNeed(
+        choices.softnessStrategy === "none_needed" ||
+        (choices.softnessStrategy === "existing_softness" && !taskChair),
+      ),
+      verticalBalance: noNeed(choices.verticalBalanceStrategy === "none_needed"),
+      wallBalance: noNeed(choices.wallBalanceStrategy === "none_needed"),
+      practicalLighting: noNeed(practicalLighting.length === 0),
+      materialRepetition: noNeed(false),
+    },
+    visualHierarchy: { foreground: [], midground: [], background: [], verticalAccents: [] },
+    materialStrategy: { dominantWood: choices.materialIntent.dominantWoodRelationship, secondaryMaterials: choices.materialIntent.accentMaterialIntent ? [choices.materialIntent.accentMaterialIntent] : [], textileStrategy: [choices.materialIntent.textileIntent], darkGroundingNote: choices.materialIntent.groundingMaterialIntent, materialApplications },
+    stylingStrategy: { designerFillers: fillers, negativeSpaceInstructions: constraints.length ? constraints : ["Maintain clear circulation."], focalMoments: [choices.rationale] },
+    lightingStrategy: { daylight: `Preserve ${input.roomAnalysis.naturalLight.direction} daylight.`, practicalLighting, exposureIntent: choices.lightingIntent.exposureIntent, shadowIntent: choices.lightingIntent.shadowIntent },
+    preservedItems: preserved, compositionSummary: choices.rationale,
+  };
+  return validateRoomCompositionPlan(raw, input);
+}
+
+function designDecisionPrompt(input: RoomCompositionPlannerInput, heroIds: string[]): string {
+  const rules = loadRoomRulesGuidance();
+  const decisionSchema = {
+    ...COMPOSITION_DESIGN_DECISIONS_JSON_SCHEMA,
+    properties: {
+      ...COMPOSITION_DESIGN_DECISIONS_JSON_SCHEMA.properties,
+      heroObjectId: { type: "string", enum: heroIds },
+    },
+  };
+  return ["Return only CompositionDesignDecisions JSON; do not return a RoomCompositionPlan, visualAssignments, fillers, needs, material targets, lighting source IDs, or any other plan fields.",
+    `Choose heroObjectId exactly from this enum: ${JSON.stringify(heroIds)}.`,
+    /home[\s-]*office|office/i.test(`${input.roomType} ${input.roomAnalysis.observedRoomType}`) ? "For this home office strongly prefer the preserved desk as hero." : "",
+    "Use only the exact strategy enums in the schema. Code will deterministically assemble and validate the plan.",
+    `AUTHORITATIVE PRESERVED OBJECTS: ${JSON.stringify(
+      input.preservationRequirements.filter((entry) => entry.mode !== "optional"),
+    )}.`,
+    `ACCEPTED CATALOG PRODUCTS: ${JSON.stringify(
+      input.selectedProducts.filter((product) =>
+        product.id &&
+        input.layoutPlan.placements.some((placement) => placement.productId === product.id))
+        .map((product) => ({ objectId: `catalog:${product.id}`, name: product.name })),
+    )}.`,
+    `FOCAL WALL: ${JSON.stringify(input.layoutPlan.roomSummary.focalWall)}.`,
+    "All material-intent, lighting-intent, and rationale strings must contain concise, room-specific design language; never return empty strings.",
+    'Example intent language: dominantWoodRelationship="coordinate the existing desk with warm natural oak"; textileIntent="restrained low-pile wool"; groundingMaterialIntent="charcoal wool grounding"; exposureIntent="balanced warm daylight"; shadowIntent="soft dimensional shadows".',
+    `ROOM: ${input.roomType}. STYLE: ${rules.styleName}. VALIDATED LAYOUT: ${JSON.stringify(input.layoutPlan)}.`,
+    `DECISION SCHEMA: ${JSON.stringify(decisionSchema)}.`].filter(Boolean).join(" ");
+}
+
+export async function planRoomComposition(input: RoomCompositionPlannerInput, log: PipelineLogger, predictionContext?: ScoutPredictionContext): Promise<RoomCompositionPlannerResult> {
+  const preserved = input.preservationRequirements.filter((entry) => entry.mode !== "optional");
+  const heroIds = groundingSources(input, preserved, [])
+    .filter((source) =>
+      source.kind === "catalog-product" ||
+      (source.kind === "preserved-object" && source.assignmentRequirement === "required"))
+    .map((source) => source.objectId);
+  const office = /home[\s-]*office|office/i.test(
+    `${input.roomType} ${input.roomAnalysis.observedRoomType}`,
+  );
+  const requiredHeroObjectId = office
+    ? heroIds.find((objectId) =>
+        objectId.startsWith("preserved:") &&
+        /\b(desk|workstation)\b/i.test(objectId.slice("preserved:".length)))
+    : undefined;
+  let prompt = designDecisionPrompt(input, heroIds);
+  const token = process.env.REPLICATE_API_TOKEN;
+  if (!token) throw new Error("No room composition planner is configured");
+  let firstRaw: string | undefined;
+  let firstError: string | undefined;
+  let lastError: unknown;
+  let acceptedDecisions: CompositionDesignDecisions | undefined;
+  let acceptedRaw: string | undefined;
+  let acceptedAttempt = 0;
+  for (let attempt = 1; attempt <= COMPOSITION_ATTEMPTS; attempt++) {
+    const scoutInput = { system_prompt: "Return valid CompositionDesignDecisions JSON only.", prompt, temperature: 0, top_p: 1, max_tokens: 1400 };
+    let raw = "";
+    try {
+      const result = await runScoutPrediction({ stage: "composition-plan", attempt, input: scoutInput, token, context: predictionContext ?? { log } });
+      raw = joinedOutput(result.output);
+      acceptedDecisions = decision(
+        jsonObjectFromOutput(raw),
+        heroIds,
+        requiredHeroObjectId,
+      );
+      acceptedRaw = raw;
+      acceptedAttempt = attempt;
+      break;
+    } catch (error) {
+      lastError = error;
+      if (attempt === 1) {
+        firstRaw = raw || undefined;
+        firstError = String(error);
+        prompt = `${prompt} PREVIOUS DECISION JSON WAS INVALID: ${String(error)}. ` +
+          "Return a complete replacement decision object. Correct the malformed field and keep every required intent and rationale string non-empty.";
+      }
+      await annotateScoutPrediction(predictionContext, "composition-plan", attempt, scoutInput, { retryReason: attempt < COMPOSITION_ATTEMPTS ? String(error) : undefined });
+      log.info({ attempt, err: String(error) }, "Scout composition decisions were unusable");
+      if (error instanceof ScoutPredictionError && !error.retryable) throw error;
+    }
+  }
+  if (!acceptedDecisions || !acceptedRaw) throw lastError;
+  const plan = assembleRoomCompositionPlan(input, acceptedDecisions);
+  return {
+    plan,
+    designDecisions: acceptedDecisions,
+    rawDesignDecisions: acceptedRaw,
+    plannerProvider: "scout",
+    plannerFallbackUsed: false,
+    repairUsed: acceptedAttempt === 2,
+    initialPlanRaw: firstRaw,
+    initialValidatorError: firstError,
+    ...(acceptedAttempt === 2
+      ? { repairedPlanRaw: acceptedRaw, repairStatus: "changed" as const }
+      : { repairStatus: "not_needed" as const }),
+  };
 }
 
 export function compositionLogSummary(

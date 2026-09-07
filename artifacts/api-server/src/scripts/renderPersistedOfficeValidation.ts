@@ -129,6 +129,8 @@ await fs.writeFile("reports/live-office-composition-validation.json", JSON.strin
   authoritativePreservationMap,
   canonicalObjectRegistry,
   deterministicNormalizations: compositionResult.deterministicNormalizations ?? [],
+  rawCompositionDesignDecisions: compositionResult.designDecisions ?? null,
+  rawCompositionDesignDecisionPayload: compositionResult.rawDesignDecisions ?? null,
   initialCompositionResult: compositionResult.initialPlanRaw ?? null,
   initialValidatorError: compositionResult.initialValidatorError ?? null,
   repairUsed: compositionResult.repairUsed ?? false,
@@ -141,7 +143,7 @@ await fs.writeFile("reports/live-office-composition-validation.json", JSON.strin
   },
   finalFillerStates: compositionResult.plan.stylingStrategy.designerFillers.map(
     (filler, index) => ({
-      objectId: `designer-filler:${index + 1}`,
+      objectId: `designer-filler:${filler.id ?? index + 1}`,
       category: filler.category,
       state: filler.state,
     }),
