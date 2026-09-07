@@ -228,26 +228,9 @@ router.post(
     // exhaust a shared IP's quota.
     if (!(await checkGenerationLimit(req, res))) return;
 
-    // Analyze the source before catalog selection. This is fail-soft by
-    // contract: provider or signing failures retain the Stage 0 behavior.
-    let roomAnalysis = null;
-    try {
-      const sourceUrl = await objectStorageService.getSignedDownloadUrl(storageKey, 3600);
-      roomAnalysis = await analyzeSourceRoom(sourceUrl, storageKey, roomType, req.log);
-    } catch (err) {
-      req.log.info({ err, storageKey, roomType }, "Could not prepare source room analysis; continuing");
-    }
-    const roomProgram = await generateRoomProgram(
-      roomAnalysis,
-      roomType,
-       normalizedStyleId,
-      parsedMood.moodId ?? DEFAULT_MOOD_ID,
-      parsedDims.dims,
-      req.log,
-    );
-
-    // Redesigns furnish exclusively from the product catalog — fail closed
-    // rather than let the model invent furniture.
+    // Queue before any Scout planning. The durable worker owns analysis,
+    // program, layout, and composition so this request never waits on a
+    // long-running Replicate prediction.
     let matchedItems;
     try {
       matchedItems = await matchCatalogItems(
@@ -267,54 +250,19 @@ router.post(
       res.status(409).json({ error: `No compatible products found for ${ROOM_LABELS[roomType]}.` });
       return;
     }
-    matchedItems = await enrichCatalogCandidatesForProgram(roomProgram, matchedItems, req.log);
-    const candidateSnapshot = {
-       ...buildFurnishingCandidateSnapshot(roomType, matchedItems, parsedDims.dims, roomProgram),
-      roomAnalysis,
-      roomProgram,
-       rulesVersion: "2.0",
-       houseStyle: loadRoomRulesGuidance(),
-    };
-    const roleCompatibleIds = new Set(candidateSnapshot.requirements.flatMap((requirement) =>
-      requirement.alternatives.flatMap((item) => item.id ? [item.id] : []),
-    ));
-    const rejectedProducts = matchedItems.flatMap((item) =>
-      item.id && roleCompatibleIds.has(item.id) ? [] : [{
-        id: item.id,
-        name: item.name,
-        category: item.category,
-        reason: `No supported ${ROOM_LABELS[roomType]} furnishing role matched`,
-      }],
-    );
-    if (candidateSnapshot.initialProductIds.length === 0) {
-      req.log.info({ roomType, rejectedProducts }, "No role-compatible catalog products found");
-      res.status(409).json({ error: `No compatible products found for ${ROOM_LABELS[roomType]}.` });
-      return;
-    }
-    req.log.info({
-      roomType,
-      compatibleProductCount: matchedItems.length,
-      categoriesFound: candidateSnapshot.requirements
-        .filter((requirement) => requirement.alternatives.length > 0)
-        .map((requirement) => requirement.requiredCategory),
-      rejectedProducts,
-    }, "Prepared room-compatible catalog candidate snapshot");
-    matchedItems = candidateSnapshot.initialProductIds.flatMap((id) =>
-      candidateSnapshot.requirements.flatMap((requirement) => requirement.alternatives).find((item) => item.id === id) ?? [],
-    );
+    // This prompt is only a non-null queue placeholder. The worker replaces it
+    // after all persisted planning checkpoints have completed.
     const prompt = buildRestylePrompt(
-       normalizedStyleId,
+      normalizedStyleId,
       roomType,
       parsedDims.dims,
       matchedItems,
       parsedMood.moodId,
-      roomAnalysis,
-      roomProgram,
     );
     req.log.info({
-      count: matchedItems.length,
-      categories: matchedItems.map((item) => item.requiredCategory),
-    }, "Prepared required furnishing plan for redesign");
+      roomType,
+      compatibleProductCount: matchedItems.length,
+    }, "Prepared catalog pool for asynchronous redesign planning");
 
     try {
       // Persist the final prompt and catalog snapshot before any provider
@@ -332,10 +280,8 @@ router.post(
           sourceStorageKey: storageKey,
           prompt,
           products: matchedItems,
-          candidateSnapshot,
-          roomAnalysis,
-          roomProgram,
-           styleId: normalizedStyleId,
+          styleId: normalizedStyleId,
+          moodId: parsedMood.moodId ?? DEFAULT_MOOD_ID,
           roomType,
           ...(parsedDims.dims ? { roomDimensions: parsedDims.dims } : {}),
         })

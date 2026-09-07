@@ -1,9 +1,6 @@
 import type { PipelineLogger } from "./interiorRestyle.js";
+import type { ScoutPredictionContext } from "./scoutPrediction.js";
 
-const ANALYSIS_URL =
-  "https://api.replicate.com/v1/models/meta/llama-4-scout-instruct/predictions";
-const ANALYSIS_ATTEMPTS = 2;
-const RETRY_DELAY_MS = 12_000;
 const CACHE_LIMIT = 256;
 
 export interface RoomAnalysis {
@@ -374,29 +371,6 @@ function joinedOutput(output: unknown): string {
   return typeof output === "string" ? output : "";
 }
 
-async function waitForAnalysis(
-  prediction: Record<string, unknown>,
-  token: string,
-): Promise<string> {
-  let current = prediction;
-  for (let poll = 0; poll < 90; poll += 1) {
-    if (current.status === "succeeded") return joinedOutput(current.output);
-    if (current.status === "failed" || current.status === "canceled") {
-      throw new Error(`Room analysis prediction ${String(current.status)}`);
-    }
-    const get = (current.urls as { get?: string } | undefined)?.get;
-    if (!get) throw new Error("Room analysis prediction returned no polling URL");
-    await sleep(2_000);
-    const response = await fetch(get, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(30_000),
-    });
-    if (!response.ok) throw new Error(`Room analysis polling failed (${response.status})`);
-    current = await response.json() as Record<string, unknown>;
-  }
-  throw new Error("Room analysis prediction timed out");
-}
-
 function analysisPrompt(selectedRoomType: string): string {
   return (
     "You are a professional residential interior room analyst. Observe only what is supported by the source photograph. " +
@@ -416,6 +390,7 @@ async function analyzeOnce(
   sourceUrl: string,
   selectedRoomType: string,
   log: PipelineLogger,
+  predictionContext?: ScoutPredictionContext,
 ): Promise<RoomAnalysis> {
   const token = process.env.REPLICATE_API_TOKEN;
   const managedToken = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
@@ -424,47 +399,18 @@ async function analyzeOnce(
   let lastError: unknown = new Error("No room analysis provider is configured");
 
   if (token) {
-    for (let attempt = 1; attempt <= ANALYSIS_ATTEMPTS; attempt += 1) {
-      try {
-        const response = await fetch(ANALYSIS_URL, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-            Prefer: "wait=30",
-          },
-          body: JSON.stringify({
-            input: {
-              messages: [
-                { role: "system", content: prompt },
-                {
-                  role: "user",
-                  content: [
-                    { type: "image_url", image_url: { url: sourceUrl } },
-                    { type: "text", text: "Analyze this exact source room and return the strict JSON object only." },
-                  ],
-                },
-              ],
-              max_tokens: 1800,
-            },
-          }),
-          signal: AbortSignal.timeout(60_000),
-        });
-        if (!response.ok) throw new Error(`Replicate room analysis unavailable (${response.status})`);
-        const prediction = await response.json() as Record<string, unknown>;
-        const raw = prediction.status === "succeeded"
-          ? joinedOutput(prediction.output)
-          : await waitForAnalysis(prediction, token);
-        return parseRoomAnalysisResponse(raw);
-      } catch (error) {
-        lastError = error;
-        log.info({ attempt, err: String(error) }, "Replicate room analysis was unusable");
-        if (attempt < ANALYSIS_ATTEMPTS) {
-          log.info({ attempt }, "Waiting before serialized room-analysis retry");
-          await sleep(RETRY_DELAY_MS);
-        }
-      }
-    }
+    lastError = new Error(
+      "Configured Scout deployment is text-only and cannot analyze the source image",
+    );
+    log.info(
+      {
+        redesignJobId: predictionContext?.store?.jobId ?? null,
+        plannerStage: "room-analysis",
+        model: "meta/llama-4-scout-instruct",
+        fallbackReason: "text_only_model_cannot_analyze_image",
+      },
+      "Skipping redundant Scout room-analysis prediction",
+    );
   }
 
   if (managedToken && managedBaseUrl) {
@@ -518,9 +464,10 @@ async function uncachedAnalysis(
   sourceStorageKey: string,
   selectedRoomType: string,
   log: PipelineLogger,
+  predictionContext?: ScoutPredictionContext,
 ): Promise<RoomAnalysis | null> {
   try {
-    const analysis = await analyzeOnce(sourceUrl, selectedRoomType, log);
+    const analysis = await analyzeOnce(sourceUrl, selectedRoomType, log, predictionContext);
     const selected = roomSlug(selectedRoomType);
     const observed = roomSlug(analysis.observedRoomType);
     log.info(
@@ -552,10 +499,11 @@ export function analyzeSourceRoom(
   sourceStorageKey: string,
   selectedRoomType: string,
   log: PipelineLogger,
+  predictionContext?: ScoutPredictionContext,
 ): Promise<RoomAnalysis | null> {
   const cached = analysisCache.get(sourceStorageKey);
   if (cached) return cached;
-  const pending = uncachedAnalysis(sourceUrl, sourceStorageKey, selectedRoomType, log);
+  const pending = uncachedAnalysis(sourceUrl, sourceStorageKey, selectedRoomType, log, predictionContext);
   analysisCache.set(sourceStorageKey, pending);
   while (analysisCache.size > CACHE_LIMIT) {
     const oldest = analysisCache.keys().next().value as string | undefined;

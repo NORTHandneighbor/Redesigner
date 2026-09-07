@@ -104,12 +104,12 @@ describe("roomAnalysis", () => {
       .toThrow(/canned identity/i);
   });
 
-  it("joins streamed Replicate chunks and caches the result per storage key", async () => {
+  it("uses the managed vision result and caches it per storage key", async () => {
     vi.stubEnv("REPLICATE_API_TOKEN", "replicate-test-token");
-    const serialized = `\`\`\`json\n${JSON.stringify(analysis)}\n\`\`\``;
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "managed-test-token");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "https://ai.example.test/v1");
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      status: "succeeded",
-      output: [serialized.slice(0, 100), serialized.slice(100)],
+      choices: [{ message: { content: JSON.stringify(analysis) } }],
     }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     const logger = log();
@@ -131,7 +131,8 @@ describe("roomAnalysis", () => {
     expect(second).toBe(first);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const request = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
-    expect(request.input.messages[0].content).toContain("recommendedPieceCount");
+    expect(request.messages[0].content).toContain("recommendedPieceCount");
+    expect(String(fetchMock.mock.calls[0][0])).toContain("ai.example.test");
     expect(logger.info).toHaveBeenCalledWith(
       expect.objectContaining({ roomAnalysis: analysis }),
       "Completed source room analysis",
@@ -190,7 +191,6 @@ describe("roomAnalysis", () => {
   });
 
   it("returns null rather than throwing when both configured providers fail", async () => {
-    vi.useFakeTimers();
     vi.stubEnv("REPLICATE_API_TOKEN", "replicate-test-token");
     vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "managed-test-token");
     vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "https://ai.example.test/v1");
@@ -203,13 +203,9 @@ describe("roomAnalysis", () => {
       "living-room",
       log(),
     );
-    await vi.advanceTimersByTimeAsync(12_000);
-
     await expect(pending).resolves.toBeNull();
-    expect(fetchMock).toHaveBeenCalledTimes(3);
-    expect(fetchMock.mock.calls[0][0]).toContain("replicate.com");
-    expect(fetchMock.mock.calls[1][0]).toContain("replicate.com");
-    expect(fetchMock.mock.calls[2][0]).toContain("ai.example.test");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toContain("ai.example.test");
   });
 
   it("describes fixed finishes, constraints, and restrained capacity for prompt assembly", () => {

@@ -7,10 +7,13 @@ import {
 import type { RoomAnalysis } from "./roomAnalysis.js";
 import type { RoomLayoutPlan } from "./roomLayoutPlan.js";
 import type { RoomProgram } from "./roomProgram.js";
+import {
+  annotateScoutPrediction,
+  runScoutPrediction,
+  ScoutPredictionError,
+  type ScoutPredictionContext,
+} from "./scoutPrediction.js";
 
-const COMPOSITION_MODEL = "meta/llama-4-scout-instruct";
-const COMPOSITION_URL =
-  `https://api.replicate.com/v1/models/${COMPOSITION_MODEL}/predictions`;
 const COMPOSITION_ATTEMPTS = 2;
 const FILLER_CATEGORIES = [
   "rug",
@@ -519,31 +522,6 @@ function joinedOutput(output: unknown): string {
   return typeof output === "string" ? output : "";
 }
 
-async function waitForPrediction(
-  prediction: Record<string, unknown>,
-  token: string,
-): Promise<string> {
-  let current = prediction;
-  for (let poll = 0; poll < 90; poll += 1) {
-    if (current.status === "succeeded") return joinedOutput(current.output);
-    if (current.status === "failed" || current.status === "canceled") {
-      throw new Error(`Room composition prediction ${String(current.status)}`);
-    }
-    const get = (current.urls as { get?: string } | undefined)?.get;
-    if (!get) throw new Error("Room composition prediction returned no polling URL");
-    await new Promise((resolve) => setTimeout(resolve, 2_000));
-    const response = await fetch(get, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(30_000),
-    });
-    if (!response.ok) {
-      throw new Error(`Room composition prediction polling failed (${response.status})`);
-    }
-    current = await response.json() as Record<string, unknown>;
-  }
-  throw new Error("Room composition prediction timed out");
-}
-
 function parseCompositionResponse(
   raw: string,
   input: RoomCompositionPlannerInput,
@@ -566,6 +544,7 @@ function parseCompositionResponse(
 export async function planRoomComposition(
   input: RoomCompositionPlannerInput,
   log: PipelineLogger,
+  predictionContext?: ScoutPredictionContext,
 ): Promise<RoomCompositionPlannerResult> {
   const prompt = compositionPrompt(input);
   const replicateToken = process.env.REPLICATE_API_TOKEN;
@@ -575,33 +554,23 @@ export async function planRoomComposition(
 
   if (replicateToken) {
     for (let attempt = 1; attempt <= COMPOSITION_ATTEMPTS; attempt += 1) {
+      const scoutInput = {
+        system_prompt:
+          "You are North + Neighbor's deterministic room-composition planning API. Return valid JSON only.",
+        prompt,
+        temperature: 0,
+        top_p: 1,
+        max_tokens: 3200,
+      };
       try {
-        const response = await fetch(COMPOSITION_URL, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${replicateToken}`,
-            "Content-Type": "application/json",
-            Prefer: "wait=30",
-          },
-          body: JSON.stringify({
-            input: {
-              system_prompt:
-                "You are North + Neighbor's deterministic room-composition planning API. Return valid JSON only.",
-              prompt,
-              temperature: 0,
-              top_p: 1,
-              max_tokens: 3200,
-            },
-          }),
-          signal: AbortSignal.timeout(60_000),
+        const result = await runScoutPrediction({
+          stage: "composition-plan",
+          attempt,
+          input: scoutInput,
+          token: replicateToken,
+          context: predictionContext ?? { log },
         });
-        if (!response.ok) {
-          throw new Error(`Replicate room composition unavailable (${response.status})`);
-        }
-        const prediction = await response.json() as Record<string, unknown>;
-        const raw = prediction.status === "succeeded"
-          ? joinedOutput(prediction.output)
-          : await waitForPrediction(prediction, replicateToken);
+        const raw = joinedOutput(result.output);
         return {
           plan: parseCompositionResponse(raw, input),
           plannerProvider: "scout",
@@ -609,15 +578,42 @@ export async function planRoomComposition(
         };
       } catch (error) {
         lastError = error;
+        await annotateScoutPrediction(
+          predictionContext,
+          "composition-plan",
+          attempt,
+          scoutInput,
+          { retryReason: attempt < COMPOSITION_ATTEMPTS ? String(error) : undefined },
+        );
         log.info(
           { attempt, err: String(error) },
           "Scout room-composition plan was unusable",
         );
+        if (error instanceof ScoutPredictionError && !error.retryable) {
+          throw error;
+        }
       }
     }
   }
 
   if (managedToken && managedBaseUrl) {
+    if (replicateToken) {
+      const scoutInput = {
+        system_prompt:
+          "You are North + Neighbor's deterministic room-composition planning API. Return valid JSON only.",
+        prompt,
+        temperature: 0,
+        top_p: 1,
+        max_tokens: 3200,
+      };
+      await annotateScoutPrediction(
+        predictionContext,
+        "composition-plan",
+        COMPOSITION_ATTEMPTS,
+        scoutInput,
+        { fallbackReason: String(lastError) },
+      );
+    }
     const response = await fetch(
       `${managedBaseUrl.replace(/\/$/, "")}/chat/completions`,
       {

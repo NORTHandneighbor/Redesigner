@@ -47,6 +47,11 @@ import {
   type CompositionPlannerProvider,
   type RoomCompositionPlannerResult,
 } from "./roomCompositionPlan.js";
+import {
+  plannerPredictionSummary,
+  type ScoutPredictionContext,
+  type ScoutPredictionRecord,
+} from "./scoutPrediction.js";
 
 const objectStorageService = new ObjectStorageService();
 const activeJobIds = new Set<string>();
@@ -169,6 +174,32 @@ async function setProgress(id: string, progress: string): Promise<void> {
     .where(eq(restyleJobsTable.id, id));
 }
 
+function asPlannerPredictions(value: unknown): ScoutPredictionRecord[] {
+  return Array.isArray(value) ? value as ScoutPredictionRecord[] : [];
+}
+
+function createScoutPredictionContext(
+  jobId: string,
+  initial: unknown,
+  log: PipelineLogger,
+): ScoutPredictionContext {
+  let records = asPlannerPredictions(initial);
+  return {
+    log,
+    store: {
+      jobId,
+      load: async () => records.map((record) => ({ ...record })),
+      save: async (next) => {
+        records = next.map((record) => ({ ...record }));
+        await db
+          .update(restyleJobsTable)
+          .set({ plannerPredictions: records, updatedAt: new Date() })
+          .where(eq(restyleJobsTable.id, jobId));
+      },
+    },
+  };
+}
+
 async function ensureReviewRecord(
   outputStorageKey: string,
   gradingStatus: string | null,
@@ -210,6 +241,7 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
     if (!job) return;
 
     const sourceUrl = await objectStorageService.getSignedDownloadUrl(job.sourceStorageKey, 3600);
+    const predictionContext = createScoutPredictionContext(jobId, job.plannerPredictions, log);
     let products = asCatalogItems(job.products);
     const roomDimensions = job.roomDimensions && typeof job.roomDimensions === "object" && !Array.isArray(job.roomDimensions)
       ? job.roomDimensions as Parameters<typeof planCatalogSnapshotWithRecovery>[3]
@@ -237,7 +269,12 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
         job.sourceStorageKey,
         job.roomType,
         log,
+        predictionContext,
       );
+      await db.update(restyleJobsTable).set({
+        roomAnalysis,
+        updatedAt: new Date(),
+      }).where(eq(restyleJobsTable.id, jobId));
     }
 
     await setProgress(jobId, "Planning the design");
@@ -246,10 +283,15 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
         roomAnalysis,
         job.roomType,
         job.styleId ?? undefined,
-        DEFAULT_MOOD_ID,
+        job.moodId ?? DEFAULT_MOOD_ID,
         roomDimensions,
         log,
+        predictionContext,
       );
+      await db.update(restyleJobsTable).set({
+        roomProgram,
+        updatedAt: new Date(),
+      }).where(eq(restyleJobsTable.id, jobId));
     }
 
     let candidateSnapshot = storedSnapshot;
@@ -260,6 +302,18 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
         roomAnalysis,
         roomProgram,
       };
+      products = candidateSnapshot.initialProductIds.flatMap((id) =>
+        candidateSnapshot!.requirements
+          .flatMap((requirement) => requirement.alternatives)
+          .find((item) => item.id === id) ?? [],
+      );
+      await db.update(restyleJobsTable).set({
+        products,
+        candidateSnapshot,
+        roomAnalysis,
+        roomProgram,
+        updatedAt: new Date(),
+      }).where(eq(restyleJobsTable.id, jobId));
     }
 
     await setProgress(jobId, "Planning furniture layout");
@@ -288,6 +342,7 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
             await db.update(restyleJobsTable).set({ attemptLog, updatedAt: new Date() }).where(eq(restyleJobsTable.id, jobId));
           },
         roomAnalysis,
+        predictionContext,
         );
     const layoutPlan = recovered.layoutPlan;
     const layoutOutcome = recovered.layoutOutcome;
@@ -325,7 +380,7 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
           plannerFallbackUsed: Boolean(job.compositionPlannerFallbackUsed),
         };
       } else {
-        compositionResult = await planRoomComposition(compositionInput, log);
+        compositionResult = await planRoomComposition(compositionInput, log, predictionContext);
       }
     }
     const imageRoleManifest = buildImageRoleManifest(finalRenderProducts);
@@ -334,7 +389,7 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
       job.roomType,
       roomDimensions,
       products,
-      roomProgram?.moodId ?? DEFAULT_MOOD_ID,
+      roomProgram?.moodId ?? job.moodId ?? DEFAULT_MOOD_ID,
       roomAnalysis,
       roomProgram,
       layoutPlan,
@@ -390,6 +445,12 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
       roomProgram,
       ...diagnostics,
     }, "Starting durable room redesign");
+    const plannerPredictions = await predictionContext.store!.load();
+    log.info({
+      jobId,
+      totalScoutPredictions: plannerPredictions.length,
+      predictions: plannerPredictionSummary(plannerPredictions),
+    }, "Scout planner prediction summary");
 
     const { buffer: generatedBuffer, graded, structuralGrade } = await callInteriorDesign(sourceUrl, prompt, log, {
       products,
@@ -509,14 +570,27 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
 /** Resume rows that were accepted just before a server restart. */
 export async function resumeRestyleJobs(log: PipelineLogger): Promise<void> {
   try {
-    // An in-process GPT chain cannot safely be resumed at its exact paid
-    // provider step. Reconcile completed checkpoints; otherwise fail clearly
-    // so the browser never polls "running" forever or triggers a duplicate.
+    // Planning predictions are durable and can resume by prediction ID. Image
+    // generation is not yet resumable, so only pre-composition jobs are requeued.
     const runningJobs = await db
       .select()
       .from(restyleJobsTable)
       .where(eq(restyleJobsTable.status, "running"));
     for (const job of runningJobs) {
+      const resumablePlanningJob =
+        !job.outputStorageKey &&
+        !job.compositionPlan &&
+        asPlannerPredictions(job.plannerPredictions).some((prediction) =>
+          prediction.status === "starting" || prediction.status === "processing",
+        );
+      if (resumablePlanningJob) {
+        await db
+          .update(restyleJobsTable)
+          .set({ status: "queued", progress: "Resuming planning", updatedAt: new Date() })
+          .where(eq(restyleJobsTable.id, job.id));
+        startRestyleJob(job.id, log);
+        continue;
+      }
       let completed = false;
       if (job.outputStorageKey) {
         try {

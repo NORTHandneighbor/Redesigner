@@ -25,6 +25,7 @@ export const restyleJobsTable = pgTable("restyle_jobs", {
   /** Structured, durable catalog/placement recovery diagnostics. */
   attemptLog: jsonb("attempt_log").notNull().default([]),
   styleId: text("style_id"),
+  moodId: text("mood_id"),
   roomType: text("room_type").notNull(),
   roomDimensions: jsonb("room_dimensions"),
   /** Immutable source-room analysis used to derive the accepted program. */
@@ -40,6 +41,8 @@ export const restyleJobsTable = pgTable("restyle_jobs", {
   compositionPlan: jsonb("composition_plan"),
   compositionPlannerProvider: text("composition_planner_provider"),
   compositionPlannerFallbackUsed: boolean("composition_planner_fallback_used").notNull().default(false),
+  /** Durable create-once/poll-many Replicate Scout prediction checkpoints. */
+  plannerPredictions: jsonb("planner_predictions").notNull().default([]),
   outputStorageKey: text("output_storage_key"),
   outputThumbnailStorageKey: text("output_thumbnail_storage_key"),
   gradingStatus: text("grading_status"),

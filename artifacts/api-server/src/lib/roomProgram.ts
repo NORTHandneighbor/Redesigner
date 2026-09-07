@@ -6,9 +6,13 @@ import {
   type RoomDimensions,
 } from "./interiorRestyle.js";
 import type { RoomAnalysis } from "./roomAnalysis.js";
+import {
+  annotateScoutPrediction,
+  runScoutPrediction,
+  ScoutPredictionError,
+  type ScoutPredictionContext,
+} from "./scoutPrediction.js";
 
-const PROGRAM_URL =
-  "https://api.replicate.com/v1/models/meta/llama-4-scout-instruct/predictions";
 const PROGRAM_ATTEMPTS = 2;
 const RETRY_DELAY_MS = 12_000;
 
@@ -318,29 +322,6 @@ function joinedOutput(output: unknown): string {
   return typeof output === "string" ? output : "";
 }
 
-async function waitForProgram(
-  prediction: Record<string, unknown>,
-  token: string,
-): Promise<string> {
-  let current = prediction;
-  for (let poll = 0; poll < 90; poll += 1) {
-    if (current.status === "succeeded") return joinedOutput(current.output);
-    if (current.status === "failed" || current.status === "canceled") {
-      throw new Error(`Room program prediction ${String(current.status)}`);
-    }
-    const get = (current.urls as { get?: string } | undefined)?.get;
-    if (!get) throw new Error("Room program prediction returned no polling URL");
-    await sleep(2_000);
-    const response = await fetch(get, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(30_000),
-    });
-    if (!response.ok) throw new Error(`Room program polling failed (${response.status})`);
-    current = await response.json() as Record<string, unknown>;
-  }
-  throw new Error("Room program prediction timed out");
-}
-
 function programPrompt(
   analysis: RoomAnalysis,
   selectedRoomType: string,
@@ -388,6 +369,7 @@ async function generateProgramOnce(
   moodId: string,
   dimensions: RoomDimensions | undefined,
   log: PipelineLogger,
+  predictionContext?: ScoutPredictionContext,
 ): Promise<RoomProgram> {
   const replicateToken = process.env.REPLICATE_API_TOKEN;
   const managedToken = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
@@ -397,40 +379,60 @@ async function generateProgramOnce(
 
   if (replicateToken) {
     for (let attempt = 1; attempt <= PROGRAM_ATTEMPTS; attempt += 1) {
+      const input = {
+        system_prompt:
+          "You are North + Neighbor's deterministic room-program planning API. Return valid JSON only.",
+        prompt: `${prompt}\nReturn the strict JSON room program only.`,
+        temperature: 0,
+        top_p: 1,
+        max_tokens: 2200,
+      };
       try {
-        const response = await fetch(PROGRAM_URL, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${replicateToken}`,
-            "Content-Type": "application/json",
-            Prefer: "wait=30",
-          },
-          body: JSON.stringify({
-            input: {
-              messages: [
-                { role: "system", content: prompt },
-                { role: "user", content: "Return the strict JSON room program only." },
-              ],
-              max_tokens: 2200,
-            },
-          }),
-          signal: AbortSignal.timeout(60_000),
+        const result = await runScoutPrediction({
+          stage: "room-program",
+          attempt,
+          input,
+          token: replicateToken,
+          context: predictionContext ?? { log },
         });
-        if (!response.ok) throw new Error(`Replicate room program unavailable (${response.status})`);
-        const prediction = await response.json() as Record<string, unknown>;
-        const raw = prediction.status === "succeeded"
-          ? joinedOutput(prediction.output)
-          : await waitForProgram(prediction, replicateToken);
+        const raw = joinedOutput(result.output);
         return parseRoomProgramResponse(raw, analysis, styleId, moodId, dimensions);
       } catch (error) {
         lastError = error;
+        await annotateScoutPrediction(
+          predictionContext,
+          "room-program",
+          attempt,
+          input,
+          { retryReason: attempt < PROGRAM_ATTEMPTS ? String(error) : undefined },
+        );
         log.info({ attempt, err: String(error) }, "Replicate room program was unusable");
+        if (error instanceof ScoutPredictionError && !error.retryable) {
+          throw error;
+        }
         if (attempt < PROGRAM_ATTEMPTS) await sleep(RETRY_DELAY_MS);
       }
     }
   }
 
   if (managedToken && managedBaseUrl) {
+    if (replicateToken) {
+      const input = {
+        system_prompt:
+          "You are North + Neighbor's deterministic room-program planning API. Return valid JSON only.",
+        prompt: `${prompt}\nReturn the strict JSON room program only.`,
+        temperature: 0,
+        top_p: 1,
+        max_tokens: 2200,
+      };
+      await annotateScoutPrediction(
+        predictionContext,
+        "room-program",
+        PROGRAM_ATTEMPTS,
+        input,
+        { fallbackReason: String(lastError) },
+      );
+    }
     log.info({ replicateError: String(lastError) }, "Trying backup structured room-program provider");
     const response = await fetch(`${managedBaseUrl.replace(/\/$/, "")}/chat/completions`, {
       method: "POST",
@@ -479,6 +481,7 @@ export async function generateRoomProgram(
   moodId: string,
   dimensions: RoomDimensions | undefined,
   log: PipelineLogger,
+  predictionContext?: ScoutPredictionContext,
 ): Promise<RoomProgram | null> {
   if (!analysis) return null;
   try {
@@ -489,6 +492,7 @@ export async function generateRoomProgram(
       moodId,
       dimensions,
       log,
+      predictionContext,
     );
     log.info({ selectedRoomType, roomProgram: program }, "Completed immutable room design program");
     return program;

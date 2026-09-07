@@ -25,3 +25,4 @@
 - [Image quality layers](image-quality-layers.md) — Sharp owns technical defects; vision grading owns room/design semantics and exact catalog-product fidelity.
 - [Catalog composition metadata](catalog-composition-metadata.md) — visual traits stay structured; taxonomy, style tags, and image-reference policy are explicit ranking fields.
 - [Room composition planning](room-composition-planning.md) — layout owns physical fit; composition owns hierarchy, styling, lighting, negative space, and non-shoppable fillers.
+- [Scout prediction lifecycle](scout-prediction-lifecycle.md) — create once, persist IDs, poll to terminal, and never retry or fall back until cancellation is confirmed.

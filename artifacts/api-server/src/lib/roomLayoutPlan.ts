@@ -4,10 +4,14 @@ import type {
   FurnishingCandidateSnapshot,
 } from "./interiorRestyle.js";
 import type { RoomAnalysis } from "./roomAnalysis.js";
+import {
+  annotateScoutPrediction,
+  runScoutPrediction,
+  ScoutPredictionError,
+  type ScoutPredictionContext,
+} from "./scoutPrediction.js";
 
 export const SCOUT_PLANNER_MODEL = "meta/llama-4-scout-instruct";
-const PLANNER_URL =
-  `https://api.replicate.com/v1/models/${SCOUT_PLANNER_MODEL}/predictions`;
 const PLANNER_ATTEMPTS = 2;
 const MIN_MAIN_WALKWAY_IN = 30;
 
@@ -1156,38 +1160,6 @@ function extractJson(raw: string): unknown {
   return JSON.parse(match[0]);
 }
 
-async function waitForPlanner(
-  prediction: Record<string, unknown>,
-  token: string,
-): Promise<string> {
-  let current = prediction;
-  for (let attempt = 0; attempt < 90; attempt += 1) {
-    if (current.status === "succeeded") {
-      const output = current.output;
-      return Array.isArray(output) ? output.join("") : String(output ?? "");
-    }
-    if (current.status === "failed" || current.status === "canceled") {
-      throw new RoomLayoutPlanningError(
-        `Room planner prediction ${String(current.status)}`,
-      );
-    }
-    const urls = current.urls as { get?: string } | undefined;
-    if (!urls?.get)
-      throw new RoomLayoutPlanningError("Room planner returned no polling URL");
-    await new Promise((resolve) => setTimeout(resolve, 2_000));
-    const response = await fetch(urls.get, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(30_000),
-    });
-    if (!response.ok)
-      throw new RoomLayoutPlanningError(
-        `Room planner polling failed (${response.status})`,
-      );
-    current = (await response.json()) as Record<string, unknown>;
-  }
-  throw new RoomLayoutPlanningError("Room planner timed out");
-}
-
 export function buildScoutPlannerInput(
   systemPrompt: string,
   prompt: string,
@@ -1280,6 +1252,7 @@ async function analyzeRoomLayoutOnce(
   roomDimensions: PlannerDimensions | undefined,
   log: PipelineLogger,
   roomAnalysis?: RoomAnalysis | null,
+  predictionContext?: ScoutPredictionContext,
 ): Promise<{ plan: RoomLayoutPlan } & PlannerProvenance> {
   const token = process.env.REPLICATE_API_TOKEN;
   const openAiToken = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
@@ -1310,40 +1283,18 @@ async function analyzeRoomLayoutOnce(
         `${prompt}\nFINAL CHECK: The root keys must be roomSummary and placements. ` +
         `roomSummary must directly contain every required spatial array. All wall, zone, segment, feature, and placement widths and depths ` +
         `must be greater than zero. mainWalkwayIn must be at least ${MIN_MAIN_WALKWAY_IN}.`;
-      const response = await fetch(PLANNER_URL, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-          Prefer: "wait=30",
-        },
-        body: JSON.stringify({
-          input: buildScoutPlannerInput(systemPrompt, userPrompt),
-        }),
-        signal: AbortSignal.timeout(60_000),
-      });
-      if (response.status === 429 && attempt < PLANNER_ATTEMPTS) {
-        log.info(
-          { attempt },
-          "Room layout planner rate-limited; waiting before serialized retry",
-        );
-        await new Promise((resolve) => setTimeout(resolve, 12_000));
-        continue;
-      }
-      if (!response.ok) {
-        lastError = new RoomLayoutPlanningError(
-          `Replicate room planner unavailable (${response.status})`,
-        );
-        break;
-      }
+      const input = buildScoutPlannerInput(systemPrompt, userPrompt);
       try {
-        const prediction = (await response.json()) as Record<string, unknown>;
-        const raw =
-          prediction.status === "succeeded"
-            ? Array.isArray(prediction.output)
-              ? prediction.output.join("")
-              : String(prediction.output ?? "")
-            : await waitForPlanner(prediction, token);
+        const result = await runScoutPrediction({
+          stage: "room-layout",
+          attempt,
+          input,
+          token,
+          context: predictionContext ?? { log },
+        });
+        const raw = Array.isArray(result.output)
+          ? result.output.join("")
+          : String(result.output ?? "");
         const plan = validateRoomLayoutPlan(
           extractJson(raw),
           products,
@@ -1352,8 +1303,8 @@ async function analyzeRoomLayoutOnce(
         log.info(
           {
             provider: "replicate-llama-scout",
-            runtimeModel: prediction.model ?? SCOUT_PLANNER_MODEL,
-            runtimeVersion: prediction.version ?? "provider-hidden",
+            runtimeModel: result.record.model,
+            predictionId: result.record.predictionId,
             attempt,
             placed: plan.placements.length,
             omitted: plan.omittedProducts.length,
@@ -1367,10 +1318,20 @@ async function analyzeRoomLayoutOnce(
         };
       } catch (error) {
         lastError = error;
+        await annotateScoutPrediction(
+          predictionContext,
+          "room-layout",
+          attempt,
+          input,
+          { retryReason: attempt < PLANNER_ATTEMPTS ? String(error) : undefined },
+        );
         log.info(
           { attempt, err: String(error) },
           "Replicate room layout plan was unusable",
         );
+        if (error instanceof ScoutPredictionError && !error.retryable) {
+          throw error;
+        }
         if (attempt < PLANNER_ATTEMPTS) {
           await new Promise((resolve) => setTimeout(resolve, 12_000));
         }
@@ -1387,6 +1348,21 @@ async function analyzeRoomLayoutOnce(
   }
 
   if (openAiToken && openAiBaseUrl) {
+    if (token && roomAnalysis) {
+      const systemPrompt =
+        "You are a deterministic JSON planning API. Follow the user's JSON Schema exactly. Return bare JSON only: no prose, markdown, or extra wrapper keys.";
+      const userPrompt =
+        `${prompt}\nFINAL CHECK: The root keys must be roomSummary and placements. ` +
+        `roomSummary must directly contain every required spatial array. All wall, zone, segment, feature, and placement widths and depths ` +
+        `must be greater than zero. mainWalkwayIn must be at least ${MIN_MAIN_WALKWAY_IN}.`;
+      await annotateScoutPrediction(
+        predictionContext,
+        "room-layout",
+        PLANNER_ATTEMPTS,
+        buildScoutPlannerInput(systemPrompt, userPrompt),
+        { fallbackReason: String(lastError) },
+      );
+    }
     log.info(
       { replicateError: String(lastError) },
       "Trying backup structured room-layout vision provider",
@@ -1513,6 +1489,7 @@ export async function planCatalogSnapshotWithRecovery(
   log: PipelineLogger,
   onAttempt?: (attempts: CatalogRecoveryAttempt[]) => Promise<void>,
   roomAnalysis?: RoomAnalysis | null,
+  predictionContext?: ScoutPredictionContext,
 ): Promise<{
   layoutPlan?: RoomLayoutPlan;
   layoutOutcome?: PersistedLayoutOutcome;
@@ -1554,6 +1531,7 @@ export async function planCatalogSnapshotWithRecovery(
         roomDimensions,
         log,
         roomAnalysis,
+        predictionContext,
       );
       const layoutPlan = plannerResult.plan;
       const placedIds = new Set(
@@ -1591,6 +1569,9 @@ export async function planCatalogSnapshotWithRecovery(
         plannerFallbackUsed: plannerResult.plannerFallbackUsed,
       };
     } catch (error) {
+      if (error instanceof ScoutPredictionError && !error.retryable) {
+        throw error;
+      }
       estimatedAttempt.rejectionReason =
         error instanceof Error ? error.message.slice(0, 1200) : "Estimated room-layout planning failed.";
       await onAttempt?.(attempts);
@@ -1661,6 +1642,7 @@ export async function planCatalogSnapshotWithRecovery(
         roomDimensions,
         log,
         roomAnalysis,
+        predictionContext,
       );
       const layoutPlan = plannerResult.plan;
       lastPlannerProvenance = plannerResult;
@@ -1706,6 +1688,9 @@ export async function planCatalogSnapshotWithRecovery(
         planningFailureFromOmissions(reasons, selected),
       );
     } catch (error) {
+      if (error instanceof ScoutPredictionError && !error.retryable) {
+        throw error;
+      }
       if (error instanceof RoomLayoutPlanningError) {
         // Missing authoritative measurements is not a catalog rejection. Do
         // not burn through candidates or mislabel this as catalog exhaustion.

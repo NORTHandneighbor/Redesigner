@@ -261,14 +261,7 @@ describe("POST /image-gen/restyle", () => {
     expect(mockMatchCatalogItems).toHaveBeenCalledWith(
       "living-room", "earthy-modern", 24, expect.anything(),
     );
-    expect(mockAnalyzeSourceRoom).toHaveBeenCalledWith(
-      "https://storage.example.com/photo.jpg",
-      BASE_BODY.storageKey,
-      "living-room",
-      expect.anything(),
-    );
-    expect(mockAnalyzeSourceRoom.mock.invocationCallOrder[0])
-      .toBeLessThan(mockMatchCatalogItems.mock.invocationCallOrder[0]);
+    expect(mockAnalyzeSourceRoom).not.toHaveBeenCalled();
     expect(res.body).toMatchObject({ jobId: JOB_ID, status: "queued" });
   });
 
@@ -394,7 +387,7 @@ describe("POST /image-gen/restyle", () => {
     expect(res.body.outputUrl).toBeUndefined();
   });
 
-  it("persists the prompt and catalog snapshot before launching the worker", async () => {
+  it("persists the catalog pool and queues before asynchronous planning", async () => {
     const valuesSpy = vi.fn().mockReturnValue({
       onConflictDoNothing: vi.fn().mockReturnValue({
         returning: vi.fn().mockResolvedValue([{
@@ -411,18 +404,13 @@ describe("POST /image-gen/restyle", () => {
     expect(valuesSpy).toHaveBeenCalledWith(expect.objectContaining({
       sourceStorageKey: BASE_BODY.storageKey,
       roomType: BASE_BODY.roomType,
-      // Final products are selected by the worker; all immutable alternatives
-      // are captured separately at acceptance time.
-      candidateSnapshot: expect.objectContaining({
-        version: 1,
-        requirements: expect.arrayContaining([
-          expect.objectContaining({
-            alternatives: expect.arrayContaining([expect.objectContaining({ name: CATALOG_ITEM.name, shoppable: true })]),
-          }),
-        ]),
-      }),
+      products: expect.arrayContaining([
+        expect.objectContaining({ name: CATALOG_ITEM.name }),
+      ]),
+      moodId: "warm-collected",
       prompt: expect.any(String),
     }));
+    expect(mockAnalyzeSourceRoom).not.toHaveBeenCalled();
     expect(mockStartRestyleJob).toHaveBeenCalledWith(JOB_ID, expect.anything());
   });
 
