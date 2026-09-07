@@ -157,6 +157,13 @@ export type PersistedLayoutOutcome =
   | RoomLayoutPlan
   | EstimatedLayoutPlanningFailure;
 
+export type PlannerProvider = "scout" | "managed" | "none";
+
+export interface PlannerProvenance {
+  plannerProvider: PlannerProvider;
+  plannerFallbackUsed: boolean;
+}
+
 export function isRoomLayoutPlan(
   outcome: PersistedLayoutOutcome | undefined,
 ): outcome is RoomLayoutPlan {
@@ -1273,7 +1280,7 @@ async function analyzeRoomLayoutOnce(
   roomDimensions: PlannerDimensions | undefined,
   log: PipelineLogger,
   roomAnalysis?: RoomAnalysis | null,
-): Promise<RoomLayoutPlan> {
+): Promise<{ plan: RoomLayoutPlan } & PlannerProvenance> {
   const token = process.env.REPLICATE_API_TOKEN;
   const openAiToken = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
   const openAiBaseUrl = process.env.AI_INTEGRATIONS_OPENAI_BASE_URL;
@@ -1353,7 +1360,11 @@ async function analyzeRoomLayoutOnce(
           },
           "Validated professional room layout plan",
         );
-        return plan;
+        return {
+          plan,
+          plannerProvider: "scout",
+          plannerFallbackUsed: false,
+        };
       } catch (error) {
         lastError = error;
         log.info(
@@ -1442,7 +1453,11 @@ async function analyzeRoomLayoutOnce(
       },
       "Validated professional room layout plan",
     );
-    return plan;
+    return {
+      plan,
+      plannerProvider: "managed",
+      plannerFallbackUsed: Boolean(token && roomAnalysis),
+    };
   }
   throw lastError;
 }
@@ -1503,6 +1518,8 @@ export async function planCatalogSnapshotWithRecovery(
   layoutOutcome?: PersistedLayoutOutcome;
   products: CatalogPromptItem[];
   attempts: CatalogRecoveryAttempt[];
+  plannerProvider: PlannerProvider;
+  plannerFallbackUsed: boolean;
 }> {
   let selected = snapshotInitialProducts(snapshot);
   const hasCompleteMeasurements = Boolean(
@@ -1530,7 +1547,7 @@ export async function planCatalogSnapshotWithRecovery(
     };
     const attempts = [estimatedAttempt];
     try {
-      const layoutPlan = await analyzeRoomLayoutOnce(
+      const plannerResult = await analyzeRoomLayoutOnce(
         sourceUrl,
         roomType,
         reducedForEstimate,
@@ -1538,6 +1555,7 @@ export async function planCatalogSnapshotWithRecovery(
         log,
         roomAnalysis,
       );
+      const layoutPlan = plannerResult.plan;
       const placedIds = new Set(
         layoutPlan.placements.map((placement) => placement.productId),
       );
@@ -1569,6 +1587,8 @@ export async function planCatalogSnapshotWithRecovery(
         layoutOutcome: layoutPlan,
         products: plannedProducts,
         attempts,
+        plannerProvider: plannerResult.plannerProvider,
+        plannerFallbackUsed: plannerResult.plannerFallbackUsed,
       };
     } catch (error) {
       estimatedAttempt.rejectionReason =
@@ -1606,6 +1626,8 @@ export async function planCatalogSnapshotWithRecovery(
         },
         products: selected,
         attempts,
+        plannerProvider: "none",
+        plannerFallbackUsed: false,
       };
     }
   }
@@ -1615,6 +1637,10 @@ export async function planCatalogSnapshotWithRecovery(
   let replacements: CatalogRecoveryAttempt["replacements"] = [];
   let partialLayoutPlan: RoomLayoutPlan | undefined;
   let partialProducts: CatalogPromptItem[] = [];
+  let lastPlannerProvenance: PlannerProvenance = {
+    plannerProvider: "none",
+    plannerFallbackUsed: false,
+  };
 
   while (selected.length > 0) {
     const attempt: CatalogRecoveryAttempt = {
@@ -1628,7 +1654,7 @@ export async function planCatalogSnapshotWithRecovery(
       replacements,
     };
     try {
-      const layoutPlan = await analyzeRoomLayoutOnce(
+      const plannerResult = await analyzeRoomLayoutOnce(
         sourceUrl,
         roomType,
         selected,
@@ -1636,6 +1662,8 @@ export async function planCatalogSnapshotWithRecovery(
         log,
         roomAnalysis,
       );
+      const layoutPlan = plannerResult.plan;
+      lastPlannerProvenance = plannerResult;
       if (
         layoutPlan.omittedProducts.length === 0 &&
         layoutPlan.placements.length === selected.length
@@ -1655,6 +1683,7 @@ export async function planCatalogSnapshotWithRecovery(
           layoutOutcome: layoutPlan,
           products: selected,
           attempts,
+          ...lastPlannerProvenance,
         };
       }
       const placedIds = new Set(
@@ -1720,6 +1749,7 @@ export async function planCatalogSnapshotWithRecovery(
           layoutOutcome: partialLayoutPlan,
           products: partialProducts,
           attempts,
+          ...lastPlannerProvenance,
         };
       }
       attempts.push(attempt);
@@ -1782,6 +1812,7 @@ export async function planCatalogSnapshotWithRecovery(
           layoutOutcome: partialLayoutPlan,
           products: partialProducts,
           attempts,
+          ...lastPlannerProvenance,
         };
       }
       log.info(

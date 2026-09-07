@@ -1,4 +1,4 @@
-import { index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -32,6 +32,10 @@ export const restyleJobsTable = pgTable("restyle_jobs", {
   /** Immutable request-time design program derived before catalog matching. */
   roomProgram: jsonb("room_program"),
   layoutPlan: jsonb("layout_plan"),
+  /** Provider that produced the accepted layout plan; null for legacy jobs. */
+  plannerProvider: text("planner_provider"),
+  /** True only when Scout was eligible but the managed planner produced the accepted plan. */
+  plannerFallbackUsed: boolean("planner_fallback_used").notNull().default(false),
   outputStorageKey: text("output_storage_key"),
   outputThumbnailStorageKey: text("output_thumbnail_storage_key"),
   gradingStatus: text("grading_status"),
