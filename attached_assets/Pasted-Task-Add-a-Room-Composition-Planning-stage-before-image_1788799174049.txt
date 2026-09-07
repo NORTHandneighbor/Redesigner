@@ -1,0 +1,206 @@
+Task: Add a Room Composition Planning stage before image prompt generation
+We have already fixed the Scout planner integration. Do not change the Replicate image-generation model call yet.
+I want you to implement a new RoomCompositionPlan stage in the existing redesign pipeline. It should run after the validated RoomLayoutPlan and catalog selection, but before buildRestylePrompt().
+The purpose of this new stage is to make intentional North + Neighbor interior-design composition decisions that are not covered by physical fit/layout planning.
+1. Create a new structured type
+Add a new type similar to:
+type RoomCompositionPlan = {
+  heroElement: string;
+
+  visualHierarchy: {
+    foreground: string[];
+    midground: string[];
+    background: string[];
+    verticalAccents: string[];
+  };
+
+  materialStrategy: {
+    dominantWood?: string;
+    secondaryMaterials: string[];
+    textileStrategy: string[];
+    darkGroundingNote?: string;
+    restrainedAccent?: string;
+  };
+
+  stylingStrategy: {
+    designerFillers: DesignerFiller[];
+    negativeSpaceInstructions: string[];
+    focalMoments: string[];
+  };
+
+  lightingStrategy: {
+    daylightIntent: string;
+    practicalLighting: string[];
+    mood: string;
+  };
+
+  preservedItems: {
+    item: string;
+    mode: "exact" | "functional" | "optional";
+  }[];
+
+  compositionSummary: string;
+};
+
+type DesignerFiller = {
+  category:
+    | "rug"
+    | "plant"
+    | "art"
+    | "books"
+    | "ceramic"
+    | "basket"
+    | "textile"
+    | "small_lighting"
+    | "desk_accessory"
+    | "other";
+
+  purpose: string;
+  placement: string;
+  visualPriority: "low" | "medium" | "high";
+  shoppable: false;
+};
+Use the existing project conventions and validation approach rather than introducing an unrelated schema library or pattern.
+2. Add a composition-planning LLM call
+Create a new planner function that consumes:
+RoomAnalysis
+validated RoomLayoutPlan
+selected catalog products
+North + Neighbor style
+room type
+current furnishing requirements
+preservation requirements
+It should return a validated RoomCompositionPlan.
+Use the same reliable structured-planning provider pattern that is now working for the other planning stages.
+This planner is not allowed to alter architecture or contradict the validated layout plan.
+It is also not responsible for deciding whether catalog furniture physically fits. That already belongs to RoomLayoutPlan.
+Its responsibility is visual design and composition:
+determine the visual hero
+establish foreground / midground / background layering
+determine vertical accents
+create intentional material repetition
+add textile softness where needed
+determine lighting strategy
+preserve useful negative space
+identify focal moments
+add restrained non-shoppable styling elements where they improve the design
+make the result feel complete, warm, editorial, and clearly North + Neighbor
+3. Introduce three requirement classes
+Refactor furnishing requirements so every requirement is exactly one of:
+type FurnishingRequirement =
+  | CatalogProductRequirement
+  | DesignerFillerRequirement
+  | SpatialConstraint;
+Definitions:
+CatalogProductRequirement
+actual catalog product
+shoppable
+may have product reference images
+can appear in Shop the Look
+DesignerFillerRequirement
+physical, renderable object
+AI-generated supporting styling
+never shoppable
+examples: rug, plant, books, pottery, basket, generic artwork, textiles, desk accessories, small lighting
+SpatialConstraint
+not an object
+describes space that must remain open or unobstructed
+examples: circulation, doorway clearance, walkway, negative space, preserve visibility of feature wall
+Make sure SpatialConstraint values can never be emitted into the prompt as objects to "add".
+Specifically prevent errors like:
+"Add one restrained, unbranded Preserve open floor and circulation"
+That must instead become a spatial instruction such as:
+"Preserve generous open circulation around the desk."
+4. Replace binary must-keep logic
+Introduce:
+type PreservationMode =
+  | "exact"
+  | "functional"
+  | "optional";
+Meaning:
+exact: preserve the visible object itself
+functional: preserve the function, but the visible object may be restyled or replaced
+optional: keep only if it benefits the redesign
+Update the existing pipeline so current "must keep" items are mapped into this new system.
+Do not automatically mark every existing functional object as exact.
+Example for a home office:
+{
+  "wood desk": "exact",
+  "desktop monitor": "functional",
+  "task chair": "functional",
+  "laptop": "functional"
+}
+5. Keep layout and composition responsibilities separate
+The validated RoomLayoutPlan remains authoritative for:
+physical product placement
+protected areas
+circulation
+approximate fit
+orientation
+scale constraints
+The new RoomCompositionPlan is authoritative for:
+visual hierarchy
+design layering
+styling
+material relationships
+lighting
+focal points
+negative space
+supporting non-shoppable decor
+The composition planner must not move a catalog product into a location that the layout plan rejected.
+6. Do not change buildRestylePrompt() yet
+For this task, stop before modifying the final GPT Image prompt structure.
+The pipeline should now produce:
+RoomAnalysis
+  ↓
+RoomProgram
+  ↓
+CatalogCasting
+  ↓
+RoomLayoutPlan
+  ↓
+RoomCompositionPlan   ← NEW
+  ↓
+buildRestylePrompt()
+buildRestylePrompt() may continue operating as it currently does for now, but the new composition plan should be available to it for the next phase.
+7. Add useful logging
+For each redesign job, log a concise structured summary of:
+planner provider used
+whether fallback was used
+heroElement
+foreground
+midground
+background
+selected designer fillers
+negative-space instructions
+preservation modes
+lighting strategy
+Do not log secrets or excessively large raw prompts.
+8. Add tests
+Add tests covering at minimum:
+valid RoomCompositionPlan creation
+composition planner cannot override rejected layout placement
+designer filler must represent a physical object
+spatial constraint cannot become a designer filler
+preservationMode supports exact / functional / optional
+functional items do not have to remain visually identical
+designer fillers are never shoppable
+designer fillers never enter Shop the Look
+composition plan contains foreground / midground / background
+composition plan contains lighting strategy
+composition plan contains negative-space instructions
+Preserve existing tests and behavior unless a change is required by this architecture.
+9. Definition of done
+Do not consider this task finished until one real redesign run logs a valid RoomCompositionPlan that sounds like an intentional interior-design composition.
+For the test office, a successful result should be capable of producing planning concepts such as:
+desk/workstation is the visual hero
+rug or seating creates foreground softness
+desk occupies the midground
+paneled feature wall acts as background
+a plant or art creates a vertical accent
+warm wood repeats intentionally
+textiles soften hard surfaces
+practical lighting adds warmth
+open circulation remains visually clear
+The exact wording does not need to match this example.
+Do not modify the Replicate image-generation call or perform the final prompt rewrite in this task.
