@@ -1,0 +1,856 @@
+{
+  "reportType": "live-office-composition-validation",
+  "acceptanceRunId": "2026-09-07T22-29-41-496Z-9eca11c8",
+  "acceptanceRunStartedAt": "2026-09-07T22:29:41.496Z",
+  "reportPath": "reports/office-acceptance-2026-09-07T22-29-41-496Z-9eca11c8.json",
+  "imagePath": "reports/office-acceptance-2026-09-07T22-29-41-496Z-9eca11c8.png",
+  "jobId": "9eca11c8-d339-4de6-afc0-5aa260df06c0",
+  "planningStatus": "validated",
+  "renderStatus": "completed-from-persisted-checkpoint",
+  "sourceStorageKey": "/objects/uploads/d5d4bb33-845d-4fc6-890c-4fc1d6ed3e2e",
+  "roomCompositionPlan": {
+    "version": 1,
+    "heroObjectId": "preserved:desk",
+    "heroElement": "desk",
+    "visualAssignments": [
+      {
+        "objectId": "catalog:d7629033-3501-4209-8935-01aea122b8f0",
+        "layer": "background",
+        "compositionRoles": [
+          "background_anchor",
+          "support"
+        ],
+        "rationale": "The Everett console remains a background support anchor."
+      },
+      {
+        "objectId": "preserved:desk",
+        "layer": "midground",
+        "compositionRoles": [
+          "hero"
+        ],
+        "rationale": "The preserved workstation leads the home-office composition."
+      },
+      {
+        "objectId": "preserved:task chair",
+        "layer": "midground",
+        "compositionRoles": [
+          "support"
+        ],
+        "rationale": "The preserved functional furnishing remains visually subordinate."
+      },
+      {
+        "objectId": "designer-filler:rug-1",
+        "layer": "foreground",
+        "compositionRoles": [
+          "grounding",
+          "softness"
+        ],
+        "rationale": "ground the foreground while remaining subordinate to the room function."
+      },
+      {
+        "objectId": "designer-filler:plant-1",
+        "layer": "background",
+        "compositionRoles": [
+          "vertical_balance"
+        ],
+        "rationale": "provide vertical balance while remaining subordinate to the room function."
+      },
+      {
+        "objectId": "designer-filler:wall-art-1",
+        "layer": "background",
+        "compositionRoles": [
+          "focal_accent",
+          "background_anchor"
+        ],
+        "rationale": "balance the focal wall while remaining subordinate to the room function."
+      }
+    ],
+    "objectDispositions": [
+      {
+        "objectId": "catalog:d7629033-3501-4209-8935-01aea122b8f0",
+        "assignmentRequirement": "required",
+        "disposition": "assigned",
+        "rationale": "Accounted for by a normalized visual assignment."
+      },
+      {
+        "objectId": "preserved:desk",
+        "assignmentRequirement": "required",
+        "disposition": "assigned",
+        "rationale": "Accounted for by a normalized visual assignment."
+      },
+      {
+        "objectId": "preserved:computer monitor",
+        "assignmentRequirement": "optional",
+        "disposition": "subordinate",
+        "rationale": "Retained as a visually subordinate technical object."
+      },
+      {
+        "objectId": "preserved:task chair",
+        "assignmentRequirement": "required",
+        "disposition": "assigned",
+        "rationale": "Accounted for by a normalized visual assignment."
+      },
+      {
+        "objectId": "preserved:monitor arm",
+        "assignmentRequirement": "optional",
+        "disposition": "subordinate",
+        "rationale": "Retained as a visually subordinate technical object."
+      },
+      {
+        "objectId": "preserved:desk lamp",
+        "assignmentRequirement": "optional",
+        "disposition": "subordinate",
+        "rationale": "Retained as a visually subordinate technical object."
+      },
+      {
+        "objectId": "designer-filler:rug-1",
+        "assignmentRequirement": "required",
+        "disposition": "assigned",
+        "rationale": "Accounted for by a normalized visual assignment."
+      },
+      {
+        "objectId": "designer-filler:plant-1",
+        "assignmentRequirement": "required",
+        "disposition": "assigned",
+        "rationale": "Accounted for by a normalized visual assignment."
+      },
+      {
+        "objectId": "designer-filler:wall-art-1",
+        "assignmentRequirement": "required",
+        "disposition": "assigned",
+        "rationale": "Accounted for by a normalized visual assignment."
+      }
+    ],
+    "compositionRoles": [
+      {
+        "item": "Everett Long Wood Foyer Table",
+        "sourceKind": "catalog_product",
+        "role": "background_anchor"
+      },
+      {
+        "item": "desk",
+        "sourceKind": "preserved_object",
+        "role": "hero"
+      },
+      {
+        "item": "task chair",
+        "sourceKind": "preserved_object",
+        "role": "secondary_support"
+      },
+      {
+        "item": "rug: ground the foreground",
+        "sourceKind": "designer_filler",
+        "role": "primary_support"
+      },
+      {
+        "item": "plant: provide vertical balance",
+        "sourceKind": "designer_filler",
+        "role": "accent"
+      },
+      {
+        "item": "art: balance the focal wall",
+        "sourceKind": "designer_filler",
+        "role": "background_anchor"
+      }
+    ],
+    "compositionNeeds": {
+      "foregroundGrounding": {
+        "status": "resolved",
+        "evidenceObjectIds": [
+          "designer-filler:rug-1"
+        ]
+      },
+      "softness": {
+        "status": "resolved",
+        "evidenceObjectIds": [
+          "designer-filler:rug-1"
+        ]
+      },
+      "verticalBalance": {
+        "status": "resolved",
+        "evidenceObjectIds": [
+          "designer-filler:plant-1"
+        ]
+      },
+      "wallBalance": {
+        "status": "resolved",
+        "evidenceObjectIds": [
+          "catalog:d7629033-3501-4209-8935-01aea122b8f0",
+          "designer-filler:wall-art-1"
+        ]
+      },
+      "practicalLighting": {
+        "status": "resolved",
+        "evidenceObjectIds": [
+          "preserved:desk lamp"
+        ]
+      },
+      "materialRepetition": {
+        "status": "resolved",
+        "evidenceObjectIds": [
+          "preserved:desk",
+          "catalog:d7629033-3501-4209-8935-01aea122b8f0",
+          "designer-filler:rug-1"
+        ]
+      }
+    },
+    "visualHierarchy": {
+      "foreground": [
+        "rug: ground the foreground"
+      ],
+      "midground": [
+        "desk",
+        "task chair"
+      ],
+      "background": [
+        "Everett Long Wood Foyer Table",
+        "plant: provide vertical balance",
+        "art: balance the focal wall"
+      ],
+      "verticalAccents": [
+        "plant: provide vertical balance"
+      ]
+    },
+    "materialStrategy": {
+      "dominantWood": "coordinate with warm natural wood tones",
+      "secondaryMaterials": [
+        "stone or ceramic texture"
+      ],
+      "textileStrategy": [
+        "restrained, low-pile wool and linen textiles"
+      ],
+      "darkGroundingNote": "charcoal wool grounding",
+      "materialApplications": [
+        {
+          "targetObjectIds": [
+            "preserved:desk",
+            "catalog:d7629033-3501-4209-8935-01aea122b8f0"
+          ],
+          "target": "desk + Everett Long Wood Foyer Table",
+          "material": "coordinate with warm natural wood tones",
+          "purpose": "coordinate the dominant wood relationship across grounded furnishings"
+        },
+        {
+          "targetObjectIds": [
+            "designer-filler:rug-1"
+          ],
+          "target": "rug: ground the foreground",
+          "material": "charcoal wool grounding",
+          "purpose": "repeat a supporting tactile material across the composed room"
+        }
+      ]
+    },
+    "stylingStrategy": {
+      "designerFillers": [
+        {
+          "id": "rug-1",
+          "category": "rug",
+          "purpose": "ground the foreground",
+          "placement": "within deterministic-rug-safe-region at normalized x=0.00, y=0.00, width=0.36, depth=0.28, contained clear of circulation, openings, and no-placement zones",
+          "visualPriority": "medium",
+          "shoppable": false,
+          "state": "assigned",
+          "renderExpectation": "required_visible",
+          "styleSignal": "a tailored natural wool rug with subtle woven texture in muted earth tones",
+          "counterbalanceRole": "counterbalance generic beige, cold minimal cues"
+        },
+        {
+          "id": "plant-1",
+          "category": "plant",
+          "purpose": "provide vertical balance",
+          "placement": "against back-wall clear of openings and circulation",
+          "visualPriority": "medium",
+          "shoppable": false,
+          "state": "assigned",
+          "renderExpectation": "required_visible",
+          "styleSignal": "one tall loose-branched sculptural plant in a simple stoneware vessel",
+          "counterbalanceRole": "counterbalance generic beige, cold minimal cues"
+        },
+        {
+          "id": "wall-art-1",
+          "category": "art",
+          "purpose": "balance the focal wall",
+          "placement": "on an unobstructed segment of back-wall",
+          "visualPriority": "medium",
+          "shoppable": false,
+          "state": "assigned",
+          "renderExpectation": "required_visible",
+          "styleSignal": "one large tonal abstract artwork in a simple narrow frame",
+          "counterbalanceRole": "counterbalance generic beige, cold minimal cues"
+        }
+      ],
+      "negativeSpaceInstructions": [
+        "Preserve clear circulation in Circulation zone 1: Clear path along the right side of the desk toward the back wall"
+      ],
+      "focalMoments": [
+        "art: balance the focal wall"
+      ],
+      "styleRiskSignals": [
+        {
+          "source": "architecture",
+          "risk": "generic_beige",
+          "strength": "moderate",
+          "rationale": "The room's teal accent wall and wood cap detail introduce a unique style element, but the overall aesthetic leans towards a neutral color palette, which may dilute the Earthy Modern style if not balanced with warmer, natural materials."
+        },
+        {
+          "source": "finishes",
+          "risk": "cold_minimal",
+          "strength": "light",
+          "rationale": "The light gray-beige carpet and white baseboards contribute to a clean but potentially cold atmosphere, which may require additional warmth and texture to align with Earthy Modern's cozy, natural aesthetic."
+        }
+      ],
+      "styleResponse": {
+        "forms": "clean architectural lines with organic silhouettes",
+        "artDirection": "abstract, tonal art with natural materials",
+        "textileDirection": "tailored linen and wool textiles in muted earth tones",
+        "objectDirection": "sculptural greenery and natural elements",
+        "greeneryDirection": "organic, sculptural greenery"
+      }
+    },
+    "lightingStrategy": {
+      "daylight": "Preserve left side of room daylight.",
+      "practicalLighting": [
+        {
+          "sourceObjectId": "preserved:desk lamp",
+          "source": "desk lamp",
+          "purpose": "provide grounded work-surface lighting"
+        }
+      ],
+      "exposureIntent": "balanced warm daylight",
+      "shadowIntent": "soft dimensional shadows"
+    },
+    "preservedItems": [
+      {
+        "item": "desk",
+        "mode": "functional"
+      },
+      {
+        "item": "computer monitor",
+        "mode": "functional"
+      },
+      {
+        "item": "task chair",
+        "mode": "functional"
+      },
+      {
+        "item": "monitor arm",
+        "mode": "functional"
+      },
+      {
+        "item": "desk lamp",
+        "mode": "functional"
+      }
+    ],
+    "compositionSummary": "The room's existing desk and teal accent wall provide a foundation for Earthy Modern style. Adding a rug, abstract art, and sculptural greenery will enhance the space's warmth, texture, and visual interest."
+  },
+  "authoritativePreservationMap": {
+    "desk": "functional",
+    "computer monitor": "functional",
+    "task chair": "functional",
+    "monitor arm": "functional",
+    "desk lamp": "functional"
+  },
+  "architectureLocked": [
+    "camera, perspective, and crop",
+    "room geometry, walls, and ceiling",
+    "windows, doors, and permanent openings",
+    "permanent built-ins and fixed architectural details",
+    "permanent flooring material",
+    "Tall paneled accent wall treatment on the back wall",
+    "High ceiling volume"
+  ],
+  "productExact": [
+    "Everett Long Wood Foyer Table"
+  ],
+  "designMutable": [
+    "desk",
+    "computer monitor",
+    "task chair",
+    "monitor arm",
+    "desk lamp"
+  ],
+  "functionalHero": "workstation",
+  "heroType": "functional_zone",
+  "canonicalObjectRegistry": [
+    {
+      "objectId": "catalog:d7629033-3501-4209-8935-01aea122b8f0",
+      "label": "Everett Long Wood Foyer Table",
+      "kind": "catalog",
+      "assignmentRequirement": "required"
+    },
+    {
+      "objectId": "preserved:desk",
+      "label": "desk",
+      "kind": "preserved",
+      "assignmentRequirement": "required"
+    },
+    {
+      "objectId": "preserved:computer monitor",
+      "label": "computer monitor",
+      "kind": "preserved",
+      "assignmentRequirement": "optional"
+    },
+    {
+      "objectId": "preserved:task chair",
+      "label": "task chair",
+      "kind": "preserved",
+      "assignmentRequirement": "required"
+    },
+    {
+      "objectId": "preserved:monitor arm",
+      "label": "monitor arm",
+      "kind": "preserved",
+      "assignmentRequirement": "optional"
+    },
+    {
+      "objectId": "preserved:desk lamp",
+      "label": "desk lamp",
+      "kind": "preserved",
+      "assignmentRequirement": "optional"
+    },
+    {
+      "objectId": "designer-filler:rug-1",
+      "label": "rug: ground the foreground",
+      "kind": "filler",
+      "assignmentRequirement": "required"
+    },
+    {
+      "objectId": "designer-filler:plant-1",
+      "label": "plant: provide vertical balance",
+      "kind": "filler",
+      "assignmentRequirement": "required"
+    },
+    {
+      "objectId": "designer-filler:wall-art-1",
+      "label": "art: balance the focal wall",
+      "kind": "filler",
+      "assignmentRequirement": "required"
+    },
+    {
+      "objectId": "architecture:tall paneled accent wall treatment on the back wall",
+      "label": "Tall paneled accent wall treatment on the back wall",
+      "kind": "architecture",
+      "assignmentRequirement": "optional"
+    },
+    {
+      "objectId": "architecture:high ceiling volume",
+      "label": "High ceiling volume",
+      "kind": "architecture",
+      "assignmentRequirement": "optional"
+    },
+    {
+      "objectId": "architecture:wall to wall low pile carpet in a light gray beige tone",
+      "label": "Wall-to-wall low-pile carpet in a light gray-beige tone.",
+      "kind": "architecture",
+      "assignmentRequirement": "optional"
+    },
+    {
+      "objectId": "architecture:white with one accent wall in muted teal green",
+      "label": "white with one accent wall in muted teal-green",
+      "kind": "architecture",
+      "assignmentRequirement": "optional"
+    },
+    {
+      "objectId": "architecture:white baseboards one full height paneled accent wall with natural wood cap trim near the ceiling",
+      "label": "White baseboards; one full-height paneled accent wall with natural wood cap/trim near the ceiling.",
+      "kind": "architecture",
+      "assignmentRequirement": "optional"
+    },
+    {
+      "objectId": "architecture:the back wall has the strongest visual emphasis due to the full height teal paneling and wood cap detail",
+      "label": "The back wall has the strongest visual emphasis due to the full-height teal paneling and wood cap detail.",
+      "kind": "architecture",
+      "assignmentRequirement": "optional"
+    }
+  ],
+  "deterministicNormalizations": [],
+  "rawCompositionDesignDecisions": {
+    "heroObjectId": "preserved:desk",
+    "transformationOpportunity": "moderate",
+    "styleRiskSignals": [
+      {
+        "source": "architecture",
+        "risk": "generic_beige",
+        "strength": "moderate",
+        "rationale": "The room's teal accent wall and wood cap detail introduce a unique style element, but the overall aesthetic leans towards a neutral color palette, which may dilute the Earthy Modern style if not balanced with warmer, natural materials."
+      },
+      {
+        "source": "finishes",
+        "risk": "cold_minimal",
+        "strength": "light",
+        "rationale": "The light gray-beige carpet and white baseboards contribute to a clean but potentially cold atmosphere, which may require additional warmth and texture to align with Earthy Modern's cozy, natural aesthetic."
+      }
+    ],
+    "styleResponse": {
+      "forms": "clean architectural lines with organic silhouettes",
+      "artDirection": "abstract, tonal art with natural materials",
+      "textileDirection": "tailored linen and wool textiles in muted earth tones",
+      "objectDirection": "sculptural greenery and natural elements",
+      "greeneryDirection": "organic, sculptural greenery"
+    },
+    "foregroundStrategy": "rug_grounding",
+    "verticalBalanceStrategy": "plant",
+    "wallBalanceStrategy": "art",
+    "softnessStrategy": "rug",
+    "materialIntent": {
+      "dominantWoodRelationship": "coordinate with warm natural wood tones",
+      "textileIntent": "restrained, low-pile wool and linen textiles",
+      "groundingMaterialIntent": "charcoal wool grounding",
+      "accentMaterialIntent": "stone or ceramic texture"
+    },
+    "lightingIntent": {
+      "useExistingDeskLamp": true,
+      "addSmallLighting": false,
+      "exposureIntent": "balanced warm daylight",
+      "shadowIntent": "soft dimensional shadows"
+    },
+    "stylingIntensity": "restrained",
+    "rationale": "The room's existing desk and teal accent wall provide a foundation for Earthy Modern style. Adding a rug, abstract art, and sculptural greenery will enhance the space's warmth, texture, and visual interest."
+  },
+  "transformationOpportunity": "moderate",
+  "styleRiskSignals": [
+    {
+      "source": "architecture",
+      "risk": "generic_beige",
+      "strength": "moderate",
+      "rationale": "The room's teal accent wall and wood cap detail introduce a unique style element, but the overall aesthetic leans towards a neutral color palette, which may dilute the Earthy Modern style if not balanced with warmer, natural materials."
+    },
+    {
+      "source": "finishes",
+      "risk": "cold_minimal",
+      "strength": "light",
+      "rationale": "The light gray-beige carpet and white baseboards contribute to a clean but potentially cold atmosphere, which may require additional warmth and texture to align with Earthy Modern's cozy, natural aesthetic."
+    }
+  ],
+  "styleResponse": {
+    "forms": "clean architectural lines with organic silhouettes",
+    "artDirection": "abstract, tonal art with natural materials",
+    "textileDirection": "tailored linen and wool textiles in muted earth tones",
+    "objectDirection": "sculptural greenery and natural elements",
+    "greeneryDirection": "organic, sculptural greenery"
+  },
+  "strategyResolutions": [],
+  "rawCompositionDesignDecisionPayload": "```json\n{\n  \"heroObjectId\": \"preserved:desk\",\n  \"transformationOpportunity\": \"moderate\",\n  \"styleRiskSignals\": [\n    {\n      \"source\": \"architecture\",\n      \"risk\": \"generic_beige\",\n      \"strength\": \"moderate\",\n      \"rationale\": \"The room's teal accent wall and wood cap detail introduce a unique style element, but the overall aesthetic leans towards a neutral color palette, which may dilute the Earthy Modern style if not balanced with warmer, natural materials.\"\n    },\n    {\n      \"source\": \"finishes\",\n      \"risk\": \"cold_minimal\",\n      \"strength\": \"light\",\n      \"rationale\": \"The light gray-beige carpet and white baseboards contribute to a clean but potentially cold atmosphere, which may require additional warmth and texture to align with Earthy Modern's cozy, natural aesthetic.\"\n    }\n  ],\n  \"styleResponse\": {\n    \"forms\": \"clean architectural lines with organic silhouettes\",\n    \"artDirection\": \"abstract, tonal art with natural materials\",\n    \"textileDirection\": \"tailored linen and wool textiles in muted earth tones\",\n    \"objectDirection\": \"sculptural greenery and natural elements\",\n    \"greeneryDirection\": \"organic, sculptural greenery\"\n  },\n  \"foregroundStrategy\": \"rug_grounding\",\n  \"verticalBalanceStrategy\": \"plant\",\n  \"wallBalanceStrategy\": \"art\",\n  \"softnessStrategy\": \"rug\",\n  \"materialIntent\": {\n    \"dominantWoodRelationship\": \"coordinate with warm natural wood tones\",\n    \"textileIntent\": \"restrained, low-pile wool and linen textiles\",\n    \"groundingMaterialIntent\": \"charcoal wool grounding\",\n    \"accentMaterialIntent\": \"stone or ceramic texture\"\n  },\n  \"lightingIntent\": {\n    \"useExistingDeskLamp\": true,\n    \"addSmallLighting\": false,\n    \"exposureIntent\": \"balanced warm daylight\",\n    \"shadowIntent\": \"soft dimensional shadows\"\n  },\n  \"stylingIntensity\": \"restrained\",\n  \"rationale\": \"The room's existing desk and teal accent wall provide a foundation for Earthy Modern style. Adding a rug, abstract art, and sculptural greenery will enhance the space's warmth, texture, and visual interest.\"\n}\n```",
+  "initialCompositionResult": null,
+  "initialValidatorError": null,
+  "repairUsed": false,
+  "repairStatus": "not_needed",
+  "repairedCompositionResult": null,
+  "finalNormalizedVisualAssignments": [
+    {
+      "objectId": "catalog:d7629033-3501-4209-8935-01aea122b8f0",
+      "layer": "background",
+      "compositionRoles": [
+        "background_anchor",
+        "support"
+      ],
+      "rationale": "The Everett console remains a background support anchor."
+    },
+    {
+      "objectId": "preserved:desk",
+      "layer": "midground",
+      "compositionRoles": [
+        "hero"
+      ],
+      "rationale": "The preserved workstation leads the home-office composition."
+    },
+    {
+      "objectId": "preserved:task chair",
+      "layer": "midground",
+      "compositionRoles": [
+        "support"
+      ],
+      "rationale": "The preserved functional furnishing remains visually subordinate."
+    },
+    {
+      "objectId": "designer-filler:rug-1",
+      "layer": "foreground",
+      "compositionRoles": [
+        "grounding",
+        "softness"
+      ],
+      "rationale": "ground the foreground while remaining subordinate to the room function."
+    },
+    {
+      "objectId": "designer-filler:plant-1",
+      "layer": "background",
+      "compositionRoles": [
+        "vertical_balance"
+      ],
+      "rationale": "provide vertical balance while remaining subordinate to the room function."
+    },
+    {
+      "objectId": "designer-filler:wall-art-1",
+      "layer": "background",
+      "compositionRoles": [
+        "focal_accent",
+        "background_anchor"
+      ],
+      "rationale": "balance the focal wall while remaining subordinate to the room function."
+    }
+  ],
+  "finalHero": {
+    "objectId": "preserved:desk",
+    "label": "desk"
+  },
+  "finalFillerStates": [
+    {
+      "objectId": "designer-filler:rug-1",
+      "category": "rug",
+      "state": "assigned"
+    },
+    {
+      "objectId": "designer-filler:plant-1",
+      "category": "plant",
+      "state": "assigned"
+    },
+    {
+      "objectId": "designer-filler:wall-art-1",
+      "category": "art",
+      "state": "assigned"
+    }
+  ],
+  "compositionNeedsEvidence": {
+    "foregroundGrounding": {
+      "status": "resolved",
+      "evidenceObjectIds": [
+        "designer-filler:rug-1"
+      ]
+    },
+    "softness": {
+      "status": "resolved",
+      "evidenceObjectIds": [
+        "designer-filler:rug-1"
+      ]
+    },
+    "verticalBalance": {
+      "status": "resolved",
+      "evidenceObjectIds": [
+        "designer-filler:plant-1"
+      ]
+    },
+    "wallBalance": {
+      "status": "resolved",
+      "evidenceObjectIds": [
+        "catalog:d7629033-3501-4209-8935-01aea122b8f0",
+        "designer-filler:wall-art-1"
+      ]
+    },
+    "practicalLighting": {
+      "status": "resolved",
+      "evidenceObjectIds": [
+        "preserved:desk lamp"
+      ]
+    },
+    "materialRepetition": {
+      "status": "resolved",
+      "evidenceObjectIds": [
+        "preserved:desk",
+        "catalog:d7629033-3501-4209-8935-01aea122b8f0",
+        "designer-filler:rug-1"
+      ]
+    }
+  },
+  "approvedFillers": [
+    {
+      "id": "rug-1",
+      "category": "rug",
+      "purpose": "ground the foreground",
+      "placement": "within deterministic-rug-safe-region at normalized x=0.00, y=0.00, width=0.36, depth=0.28, contained clear of circulation, openings, and no-placement zones",
+      "visualPriority": "medium",
+      "shoppable": false,
+      "state": "assigned",
+      "renderExpectation": "required_visible",
+      "styleSignal": "a tailored natural wool rug with subtle woven texture in muted earth tones",
+      "counterbalanceRole": "counterbalance generic beige, cold minimal cues"
+    },
+    {
+      "id": "plant-1",
+      "category": "plant",
+      "purpose": "provide vertical balance",
+      "placement": "against back-wall clear of openings and circulation",
+      "visualPriority": "medium",
+      "shoppable": false,
+      "state": "assigned",
+      "renderExpectation": "required_visible",
+      "styleSignal": "one tall loose-branched sculptural plant in a simple stoneware vessel",
+      "counterbalanceRole": "counterbalance generic beige, cold minimal cues"
+    },
+    {
+      "id": "wall-art-1",
+      "category": "art",
+      "purpose": "balance the focal wall",
+      "placement": "on an unobstructed segment of back-wall",
+      "visualPriority": "medium",
+      "shoppable": false,
+      "state": "assigned",
+      "renderExpectation": "required_visible",
+      "styleSignal": "one large tonal abstract artwork in a simple narrow frame",
+      "counterbalanceRole": "counterbalance generic beige, cold minimal cues"
+    }
+  ],
+  "compiledGptImagePrompt": "ORIGINAL ROOM AUTHORITY — Lock Image 1's camera, perspective, crop, room geometry, fixed architecture, openings, and permanent flooring. Specified rugs may cover the flooring. Do not alter architecture.\nCATALOG PRODUCT REFERENCES — Images 2 onward are exact product references, never composition authority. IMAGE 2 — primary product-fidelity reference for Everett Long Wood Foyer Table. Preserve long, narrow proportions, top profile, support or leg construction, shelf or drawer configuration, and overall silhouette. Match light beige wood, matte finish, medium visual weight, natural light oak wood tone. Use Acacia and white pine as specified. Do not substitute, omit, duplicate, or redesign it. \nPRESERVED FUNCTION / EXACT ITEMS — Maintain a fully functional workstation—desk, ergonomic task chair, monitor, and task lighting—in approximately the current relationship. These movable elements may be visually refined or replaced.\nCOMPOSITION — Complete the redesign with 3 clearly visible interventions: a generous tailored wool area rug grounding the open foreground, one tall loose-branched sculptural plant in a simple stoneware vessel near the Everett console, and one large tonal abstract artwork hung directly on the teal paneled wall above the Everett console. Make the workstation the compositional hero; its movable components may be aesthetically upgraded. Place Everett Long Wood Foyer Table against the paneled background wall as a secondary anchor, clearly subordinate to the workstation. Maintain edited negative space. Keep clear path along the right side of the desk toward the back wall.\nDESIGN INTENT — Create a resolved Earthy Modern home office; the workstation is the primary functional design moment, while its movable components remain open to refinement.\nEARTHY MODERN MATERIAL + STYLE DIRECTION — Use clean contemporary silhouettes, tailored linen and wool, asymmetry, sculptural greenery, and tonal abstract art in Parchment, bone, mushroom. Use clean architectural lines, organic silhouettes and sculptural greenery. Coordinate with warm natural wood tones across desk and Everett Long Wood Foyer Table without matching them. Use charcoal wool grounding on rug to add tactile contrast and material depth.\nLIGHTING / PHOTOGRAPHY — Preserve the daylight direction from the left side of the room. Use desk lamp to provide grounded work-surface lighting. Use balanced warm daylight with soft dimensional shadows.  Render a photorealistic North + Neighbor interior with natural texture, contact shadows, straight lines, and restrained contrast.\nSHORT NEGATIVE CONSTRAINTS — no farmhouse styling; no warped furniture, altered openings, haze, text, or collage.",
+  "exactFinalRendererPrompt": "ORIGINAL ROOM AUTHORITY — Lock Image 1's camera, perspective, crop, room geometry, fixed architecture, openings, and permanent flooring. Specified rugs may cover the flooring. Do not alter architecture.\nCATALOG PRODUCT REFERENCES — Images 2 onward are exact product references, never composition authority. IMAGE 2 — primary product-fidelity reference for Everett Long Wood Foyer Table. Preserve long, narrow proportions, top profile, support or leg construction, shelf or drawer configuration, and overall silhouette. Match light beige wood, matte finish, medium visual weight, natural light oak wood tone. Use Acacia and white pine as specified. Do not substitute, omit, duplicate, or redesign it. \nPRESERVED FUNCTION / EXACT ITEMS — Maintain a fully functional workstation—desk, ergonomic task chair, monitor, and task lighting—in approximately the current relationship. These movable elements may be visually refined or replaced.\nCOMPOSITION — Complete the redesign with 3 clearly visible interventions: a generous tailored wool area rug grounding the open foreground, one tall loose-branched sculptural plant in a simple stoneware vessel near the Everett console, and one large tonal abstract artwork hung directly on the teal paneled wall above the Everett console. Make the workstation the compositional hero; its movable components may be aesthetically upgraded. Place Everett Long Wood Foyer Table against the paneled background wall as a secondary anchor, clearly subordinate to the workstation. Maintain edited negative space. Keep clear path along the right side of the desk toward the back wall.\nDESIGN INTENT — Create a resolved Earthy Modern home office; the workstation is the primary functional design moment, while its movable components remain open to refinement.\nEARTHY MODERN MATERIAL + STYLE DIRECTION — Use clean contemporary silhouettes, tailored linen and wool, asymmetry, sculptural greenery, and tonal abstract art in Parchment, bone, mushroom. Use clean architectural lines, organic silhouettes and sculptural greenery. Coordinate with warm natural wood tones across desk and Everett Long Wood Foyer Table without matching them. Use charcoal wool grounding on rug to add tactile contrast and material depth.\nLIGHTING / PHOTOGRAPHY — Preserve the daylight direction from the left side of the room. Use desk lamp to provide grounded work-surface lighting. Use balanced warm daylight with soft dimensional shadows.  Render a photorealistic North + Neighbor interior with natural texture, contact shadows, straight lines, and restrained contrast.\nSHORT NEGATIVE CONSTRAINTS — no farmhouse styling; no warped furniture, altered openings, haze, text, or collage.",
+  "rendererPromptWordCount": 388,
+  "finalEverettPlacement": "Place Everett Long Wood Foyer Table against the Back wall, the room's established focal wall, facing naturally into the room. Keep its true 71\"W × 16\"D × 32\"H scale. This is a conservative image-estimated placement, not a verified measured fit; preserve generous clearance. Preserve this accepted placement and exact product identity; do not relocate, resize, substitute, omit, or duplicate it.",
+  "productReferenceManifest": [
+    {
+      "imageNumber": 2,
+      "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+      "productName": "Everett Long Wood Foyer Table",
+      "requiredRole": "background-support",
+      "referencePurpose": "product_fidelity",
+      "referenceAngle": "primary",
+      "catalogImageIndex": 0
+    }
+  ],
+  "generatedImageSha256": "30de66cf97cd6830c4ec376482c3586dee71e840bca55eb06190dc01d5029e26",
+  "structuralGrade": {
+    "hard_fail": false,
+    "hard_fail_reasons": [],
+    "scores": {
+      "architecture_camera": 29,
+      "function_must_keep": 13,
+      "style_legibility": 18,
+      "style_separation": 8,
+      "scale_layout": 8,
+      "buildability": 5,
+      "photorealism": 4,
+      "brand_quality": 4,
+      "catalog_product_fidelity": 17
+    },
+    "catalog_product_fidelity_details": [
+      {
+        "product_id": "d7629033-3501-4209-8935-01aea122b8f0",
+        "detected": true,
+        "identity_confidence": 0.92,
+        "shape_match": 0.95,
+        "material_match": 0.9,
+        "color_match": 0.88,
+        "placement_match": 0.97,
+        "score": 92,
+        "evidence": "Long narrow console with light natural wood, turned legs, lower shelf, and rustic farmhouse profile closely matches the catalog table; proportions and placement against the wall are highly consistent."
+      }
+    ],
+    "total": 106,
+    "detected_style": "modern farmhouse / soft rustic office",
+    "regeneration_instruction": ""
+  },
+  "requiredVisibleInterventionExpectations": [
+    {
+      "expectedDescription": "a generous tailored wool area rug grounding the open foreground"
+    },
+    {
+      "expectedDescription": "one tall loose-branched sculptural plant in a simple stoneware vessel near the Everett console"
+    },
+    {
+      "expectedDescription": "one large tonal abstract artwork hung directly on the teal paneled wall above the Everett console"
+    }
+  ],
+  "requiredVisibleInterventionQc": [
+    {
+      "expectedDescription": "a generous tailored wool area rug grounding the open foreground",
+      "realization": "realized",
+      "confidence": 0.99,
+      "evidence": "A large dark wool-like area rug fills and grounds the foreground, extending under the desk and across the open floor."
+    },
+    {
+      "expectedDescription": "one tall loose-branched sculptural plant in a simple stoneware vessel near the Everett console",
+      "realization": "realized",
+      "confidence": 0.98,
+      "evidence": "A tall loose-branched tree in a simple light stoneware pot is placed to the right of the Everett console."
+    },
+    {
+      "expectedDescription": "one large tonal abstract artwork hung directly on the teal paneled wall above the Everett console",
+      "realization": "realized",
+      "confidence": 0.99,
+      "evidence": "A large muted tonal abstract canvas is centered on the teal paneled wall directly above the Everett console."
+    }
+  ],
+  "compositionStyleAssessment": {
+    "score": 96,
+    "rationale": "The redesign strongly realizes the requested Earthy Modern direction: warm wood, muted teal paneling, tonal abstract art, a substantial rug, and a sculptural plant create a calm layered composition. The only minor limitation is that the workspace elements still read somewhat utilitarian, but all required interventions are present and well integrated."
+  },
+  "finalStyleAssessment": {
+    "requestedStyle": "Earthy Modern",
+    "perceivedPrimaryStyle": "Earthy Modern",
+    "requestedStyleConfidence": 0.97,
+    "conflictingStyleSignals": [
+      "office/workstation equipment and visible cables introduce a functional workspace signal",
+      "the room retains a slightly transitional/farmhouse undertone from the paneled wall and rustic wood trim"
+    ],
+    "strongestConflict": "visible office equipment and cabling"
+  },
+  "catalogFidelity": [
+    {
+      "product_id": "d7629033-3501-4209-8935-01aea122b8f0",
+      "detected": true,
+      "identity_confidence": 0.96,
+      "shape_match": 0.98,
+      "material_match": 0.95,
+      "color_match": 0.93,
+      "placement_match": 0.98,
+      "score": 97,
+      "evidence": "The Everett Long Wood Foyer Table is visible with the correct long rectangular profile, turned legs, lower shelf, light wood finish, and placement against the teal wall."
+    }
+  ],
+  "architectureFidelity": {
+    "preserved": true,
+    "confidence": 0.95,
+    "evidence": "Camera angle, crop, wall openings, room proportions, and fixed architectural elements remain faithful to the original room, with the teal paneled wall and trim preserved."
+  },
+  "postRenderQualityReport": {
+    "requiredVisibleInterventions": [
+      {
+        "expectedDescription": "a generous tailored wool area rug grounding the open foreground",
+        "realization": "realized",
+        "confidence": 0.99,
+        "evidence": "A large dark wool-like area rug fills and grounds the foreground, extending under the desk and across the open floor."
+      },
+      {
+        "expectedDescription": "one tall loose-branched sculptural plant in a simple stoneware vessel near the Everett console",
+        "realization": "realized",
+        "confidence": 0.98,
+        "evidence": "A tall loose-branched tree in a simple light stoneware pot is placed to the right of the Everett console."
+      },
+      {
+        "expectedDescription": "one large tonal abstract artwork hung directly on the teal paneled wall above the Everett console",
+        "realization": "realized",
+        "confidence": 0.99,
+        "evidence": "A large muted tonal abstract canvas is centered on the teal paneled wall directly above the Everett console."
+      }
+    ],
+    "compositionStyleAssessment": {
+      "score": 96,
+      "rationale": "The redesign strongly realizes the requested Earthy Modern direction: warm wood, muted teal paneling, tonal abstract art, a substantial rug, and a sculptural plant create a calm layered composition. The only minor limitation is that the workspace elements still read somewhat utilitarian, but all required interventions are present and well integrated."
+    },
+    "holisticStyleAssessment": {
+      "requestedStyle": "Earthy Modern",
+      "perceivedPrimaryStyle": "Earthy Modern",
+      "requestedStyleConfidence": 0.97,
+      "conflictingStyleSignals": [
+        "office/workstation equipment and visible cables introduce a functional workspace signal",
+        "the room retains a slightly transitional/farmhouse undertone from the paneled wall and rustic wood trim"
+      ],
+      "strongestConflict": "visible office equipment and cabling"
+    },
+    "catalogFidelity": [
+      {
+        "product_id": "d7629033-3501-4209-8935-01aea122b8f0",
+        "detected": true,
+        "identity_confidence": 0.96,
+        "shape_match": 0.98,
+        "material_match": 0.95,
+        "color_match": 0.93,
+        "placement_match": 0.98,
+        "score": 97,
+        "evidence": "The Everett Long Wood Foyer Table is visible with the correct long rectangular profile, turned legs, lower shelf, light wood finish, and placement against the teal wall."
+      }
+    ],
+    "architectureFidelity": {
+      "preserved": true,
+      "confidence": 0.95,
+      "evidence": "Camera angle, crop, wall openings, room proportions, and fixed architectural elements remain faithful to the original room, with the teal paneled wall and trim preserved."
+    }
+  }
+}

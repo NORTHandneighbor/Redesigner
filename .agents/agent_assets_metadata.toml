@@ -217,3 +217,59 @@ mtime_ms = 1788819450382
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/fc6d5009-3a8f-4795-86b0-6a3de52a554a/d7108e94-d3e4-4ffd-aad6-591186347d1e"
 storage_version_token = "1788819479977591"
 content_type = "text/plain"
+
+[[outputs]]
+id = "rq-w7mqubpJDnTtQWx9Yn"
+uri = "file://reports/office-acceptance-2026-09-07T22-29-41-496Z-9eca11c8.json"
+type = "unspecified"
+title = "Office Acceptance Report"
+description = "Immutable authority-class acceptance report with structural, intervention, style, catalog, and architecture QC."
+logical_id = "ba6e9a34-3644-4af6-adef-24526db83593"
+content_hash = "sha256:b4439b44ffb971ada1f351472ca64edbe82ca451ff44ba171f72bd427e70e6c9"
+size = 39157
+mtime_ms = 1788820336414
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/ba6e9a34-3644-4af6-adef-24526db83593/94bd0ad9-b98a-4a74-be01-85b568fab214"
+storage_version_token = "1788820365748060"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "AEKIojXqUUaeaodt-GUps"
+uri = "file://reports/office-acceptance-2026-09-07T22-29-41-496Z-9eca11c8.png"
+type = "image"
+title = "Persisted Office Candidate"
+description = "The single new GPT Image 2 candidate generated for this acceptance run."
+logical_id = "dfb1e36b-0679-4adf-9fdf-276905adc6dc"
+content_hash = "sha256:30de66cf97cd6830c4ec376482c3586dee71e840bca55eb06190dc01d5029e26"
+size = 8049045
+mtime_ms = 1788820336414
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/dfb1e36b-0679-4adf-9fdf-276905adc6dc/45e5e647-dc76-4eae-87df-664dd2ac6047"
+storage_version_token = "1788820367157917"
+content_type = "image/png"
+
+[[outputs]]
+id = "fHnZXeAvETk9PpNqWaYrz"
+uri = "file://reports/office-acceptance-2026-09-07T22-29-41-496Z-9eca11c8-exports/CompositionDesignDecisions.json"
+type = "unspecified"
+title = "Composition Design Decisions"
+description = "The strictly replayed Scout design decisions used for the render."
+logical_id = "102717fe-8e8c-4606-99c8-09450cd89593"
+content_hash = "sha256:8d5cbd5d71a818453fe0ea8e6b1ee10dad987a831933de589fed73e2b8e0ce36"
+size = 2032
+mtime_ms = 1788820336414
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/102717fe-8e8c-4606-99c8-09450cd89593/4c620e8f-c451-4bc9-8c83-db2a2cbe21e7"
+storage_version_token = "1788820367765096"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "LeJUTgm93pgdhZlHACjSy"
+uri = "file://reports/office-acceptance-2026-09-07T22-29-41-496Z-9eca11c8-exports/final-renderer-prompt.txt"
+type = "text"
+title = "Exact Renderer Prompt"
+description = "The exact 388-word, eight-section prompt sent for the one-product render."
+logical_id = "1dc8473c-b1c4-4f7b-a976-3b6da6c57834"
+content_hash = "sha256:f60dc3a2c7e2db040bcfc0d73887303f5afc2ea562f8f891b674b064955e7227"
+size = 2707
+mtime_ms = 1788820336414
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/1dc8473c-b1c4-4f7b-a976-3b6da6c57834/5e610e48-f75a-4bb1-8ec6-9f095a589355"
+storage_version_token = "1788820368374988"
+content_type = "text/plain"

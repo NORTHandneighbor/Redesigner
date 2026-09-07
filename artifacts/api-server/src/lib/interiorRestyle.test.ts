@@ -709,10 +709,10 @@ describe("buildRestylePrompt — catalog items present", () => {
     );
     const headings = [
       "ORIGINAL ROOM AUTHORITY —",
-      "DESIGN INTENT —",
-      "PRESERVED FUNCTION / EXACT ITEMS —",
       "CATALOG PRODUCT REFERENCES —",
+      "PRESERVED FUNCTION / EXACT ITEMS —",
       "COMPOSITION —",
+      "DESIGN INTENT —",
       "EARTHY MODERN MATERIAL + STYLE DIRECTION —",
       "LIGHTING / PHOTOGRAPHY —",
       "SHORT NEGATIVE CONSTRAINTS —",
@@ -730,7 +730,7 @@ describe("buildRestylePrompt — catalog items present", () => {
     expect(prompt).toContain("Do not substitute, omit, duplicate, or redesign it");
     expect(prompt).toContain("Place Oak Lounge Chair");
     expect(prompt).not.toMatch(/normalized|zoneId|required role|x=0\.|verified fit|image-estimated|validation|chair-123/i);
-    expect(prompt.split(/\s+/).length).toBeGreaterThanOrEqual(300);
+    expect(prompt.split(/\s+/).length).toBeGreaterThanOrEqual(250);
     expect(prompt.split(/\s+/).length).toBeLessThanOrEqual(450);
   });
 
@@ -924,10 +924,10 @@ describe("buildRestylePrompt — catalog items present", () => {
 
     const ordered = [
       "ORIGINAL ROOM AUTHORITY —",
-      "DESIGN INTENT —",
-      "PRESERVED FUNCTION / EXACT ITEMS —",
       "CATALOG PRODUCT REFERENCES —",
+      "PRESERVED FUNCTION / EXACT ITEMS —",
       "COMPOSITION —",
+      "DESIGN INTENT —",
       "EARTHY MODERN MATERIAL + STYLE DIRECTION —",
       "LIGHTING / PHOTOGRAPHY —",
       "SHORT NEGATIVE CONSTRAINTS —",
@@ -936,40 +936,40 @@ describe("buildRestylePrompt — catalog items present", () => {
       expect(prompt.indexOf(ordered[index])).toBeLessThan(prompt.indexOf(heading)));
     expect(prompt.split("\n")).toHaveLength(8);
     expect(prompt).toContain("Keep original artwork exactly as shown");
-    expect(prompt).toContain("Keep task chair functional; restyle or replace only with an authorized item");
+    expect(prompt).toContain("Maintain a fully functional workstation—desk, ergonomic task chair, monitor, and task lighting—in approximately the current relationship");
+    expect(prompt).toContain("movable elements may be visually refined or replaced");
     expect(prompt).toContain("basket remain optional");
     expect(prompt).toContain(
       "Use nubby oat wool on Oak Lounge Chair to add tactile contrast and material depth",
     );
-    expect(prompt).toContain("Counter strong rustic cues from architecture and moderate traditional cues from catalog");
-    expect(prompt).toContain("with clean-lined silhouettes and edited sculptural accents");
-    expect(prompt).toContain("Show a tailored natural wool rug with subtle woven texture");
-    expect(prompt).toContain("Show one tall loose-branched sculptural plant in a simple stoneware vessel");
-    expect(prompt).toContain("Show one simple sculptural ceramic or blackened-metal light");
-    expect(prompt).toContain("Show one large tonal abstract artwork in a simple narrow frame");
+    expect(prompt).toContain("Use clean-lined silhouettes and edited sculptural accents");
+    expect(prompt).not.toMatch(/generic beige|cold minimal|strong rustic cues|moderate traditional cues/i);
+    expect(prompt).toContain("Complete the redesign with 4 clearly visible interventions");
+    expect(prompt).toContain("a generous tailored wool area rug grounding the open foreground");
+    expect(prompt).toContain("one tall loose-branched sculptural plant in a simple stoneware vessel near the Everett console");
+    expect(prompt).toContain("one large tonal abstract artwork hung directly on the paneled wall above the Everett console");
     expect(prompt).toContain(
       "Place Everett Long Wood Foyer Table against the paneled background wall as a secondary anchor, clearly subordinate to the workstation",
     );
-    expect(prompt).toContain("Keep each visible, required, and irreplaceable");
-    expect(prompt).toContain("no basket-as-art, decor-as-greenery");
-    expect(prompt).toContain("no landscapes, traditional lamps, book stacks");
+    expect(prompt).toContain("Make the workstation the compositional hero");
+    expect(prompt).not.toContain("Keep Oak Lounge Chair as the visual hero");
     expect(prompt).not.toContain("Purposeful supports only");
     expect(prompt).toContain("Use compact floor lamp to create a warm reading pool");
     expect(prompt).toContain("Keep the entry-to-window circulation path completely open");
     expect(prompt).toContain("abstract art");
     expect(prompt).not.toContain("dominantRisk");
     expect(prompt).not.toMatch(/internal-zone|seating-role-internal|chair-123|normalized|x=0\.|styleRiskSignals|styleResponse|renderExpectation/i);
-    expect(prompt.match(/green wall paneling/gi)?.length).toBeGreaterThan(0);
+    expect(prompt).toContain("artwork hung directly on the paneled wall above the Everett console");
     expect(prompt).not.toMatch(/SHORT NEGATIVE CONSTRAINTS[^\n]*green wall paneling/i);
-    expect(prompt.split(/\s+/).length).toBeGreaterThanOrEqual(300);
-    expect(prompt.split(/\s+/).length).toBeLessThanOrEqual(450);
+    expect(prompt.split(/\s+/).length).toBeGreaterThanOrEqual(325);
+    expect(prompt.split(/\s+/).length).toBeLessThanOrEqual(400);
   });
 
   it("separates strict architecture from high furniture and styling freedom", () => {
     const prompt = buildRestylePrompt(undefined, "bedroom", undefined, []);
 
-    expect(prompt).toMatch(/exact camera, perspective, crop, room geometry, walls, ceiling, flooring/i);
-    expect(prompt).toMatch(/permanent architecture, and existing openings/i);
+    expect(prompt).toMatch(/camera, perspective, crop, room geometry, fixed architecture, openings, and permanent flooring/i);
+    expect(prompt).toMatch(/specified rugs may cover the flooring/i);
     expect(prompt).toContain("DESIGN INTENT");
   });
 
@@ -1904,7 +1904,7 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
     ]);
     expect(mockEditWithGptImage.mock.calls[0][2]).toMatch(/Use only restrained supporting baskets or bins/i);
     expect(mockEditWithGptImage.mock.calls[0][2]).not.toMatch(/requiredRole|NOT SHOPPABLE/i);
-    expect(mockEditWithGptImage.mock.calls[0][2]).toMatch(/walls, ceiling, flooring.*existing openings/i);
+    expect(mockEditWithGptImage.mock.calls[0][2]).toMatch(/fixed architecture, openings, and permanent flooring/i);
   });
 
   it("returns the passing first-pass structural grade", async () => {

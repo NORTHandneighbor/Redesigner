@@ -55,7 +55,7 @@ function rawPostRenderReport() {
   return {
     requiredVisibleInterventions: [{
       expectedDescription: "A large woven rug anchors the seating area.",
-      detected: true,
+      realization: "realized",
       confidence: 0.94,
       evidence: "A large natural-fiber rug is clearly visible beneath the sofa and chairs.",
     }],
@@ -173,7 +173,7 @@ describe("report-only post-render quality", () => {
     });
     expect(report?.requiredVisibleInterventions[0]).toMatchObject({
       expectedDescription: "A large woven rug anchors the seating area.",
-      detected: true,
+      realization: "realized",
     });
     expect(report?.architectureFidelity.preserved).toBe(true);
     expect(report?.compositionStyleAssessment.score).toBe(86);
@@ -209,10 +209,11 @@ describe("report-only post-render quality", () => {
       true,
     );
     expect(prompt).toMatch(/exactly one requiredVisibleInterventions result/i);
+    expect(prompt).toMatch(/use misplaced when the object exists on the wrong surface/i);
     expect(prompt).toMatch(/holistically/i);
     expect(prompt).toMatch(/catalog fidelity/i);
     expect(prompt).toMatch(/architecture fidelity/i);
-    expect(prompt).toMatch(/missing required-visible intervention must materially reduce this score/i);
+    expect(prompt).toMatch(/missing or misplaced required intervention must materially reduce this score/i);
     expect(prompt).toMatch(/do not request, recommend, instruct, or imply regeneration/i);
   });
 });

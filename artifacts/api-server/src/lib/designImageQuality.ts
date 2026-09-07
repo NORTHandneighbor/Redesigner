@@ -30,7 +30,7 @@ export interface RequiredVisibleInterventionExpectation {
 
 export interface RequiredVisibleInterventionResult {
   expectedDescription: string;
-  detected: boolean;
+  realization: "requested" | "realized" | "misplaced" | "missing";
   confidence: number;
   evidence: string;
 }
@@ -108,10 +108,13 @@ export const POST_RENDER_QUALITY_JSON_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["expectedDescription", "detected", "confidence", "evidence"],
+        required: ["expectedDescription", "realization", "confidence", "evidence"],
         properties: {
           expectedDescription: { type: "string", minLength: 1, maxLength: 500 },
-          detected: { type: "boolean" },
+          realization: {
+            type: "string",
+            enum: ["requested", "realized", "misplaced", "missing"],
+          },
           confidence: { type: "number", minimum: 0, maximum: 1 },
           evidence: { type: "string", maxLength: 500 },
         },
@@ -176,8 +179,8 @@ export function buildPostRenderQualitySystemPrompt(
     "Inspect the finished AI redesign image. Return strict JSON only matching the supplied schema.",
     `Requested finished-image style: ${requestedStyle}.`,
     `Required visible interventions: ${interventions}`,
-    "Return exactly one requiredVisibleInterventions result for each required intervention, preserving its expectedDescription exactly. Judge whether the described outcome is visibly present, not merely plausible. Include concise visual evidence and a confidence from 0 to 1.",
-    "Score compositionStyleAssessment from 0 to 100 for the finished composition and requested-style realization. Every missing required-visible intervention must materially reduce this score; explain the strongest reasons in its rationale.",
+    "Return exactly one requiredVisibleInterventions result for each required intervention, preserving its expectedDescription exactly. Set realization to realized only when the full object and specified architectural/spatial relationship are visible; use misplaced when the object exists on the wrong surface or outside the required composition, missing when absent, and requested only when the image cannot support a reliable judgment. Include concise evidence and confidence from 0 to 1.",
+    "Score compositionStyleAssessment from 0 to 100 for the finished composition and requested-style realization. Every missing or misplaced required intervention must materially reduce this score; explain the strongest reasons in its rationale.",
     "Assess the finished image holistically, not just individual objects. holisticStyleAssessment must report the requested style, perceived primary style, requested-style confidence from 0 to 1, all meaningful conflicting style signals, and the single strongest conflict or null when none exists.",
     hasCatalogReferences
       ? "Judge catalog fidelity for each supplied catalog reference using exact visible identity (silhouette, proportions, material, color, construction, and placement), not category similarity."
@@ -370,17 +373,17 @@ export function normalisePostRenderQualityReport(raw: unknown): PostRenderQualit
   const requiredVisibleInterventions: RequiredVisibleInterventionResult[] = [];
   const seenDescriptions = new Set<string>();
   for (const item of interventionsRaw) {
-    if (!isRecordWithOnlyKeys(item, ["expectedDescription", "detected", "confidence", "evidence"]) ||
+    if (!isRecordWithOnlyKeys(item, ["expectedDescription", "realization", "confidence", "evidence"]) ||
       !nonEmptyString(item.expectedDescription, 500) ||
       seenDescriptions.has(item.expectedDescription) ||
-      typeof item.detected !== "boolean" ||
+      !["requested", "realized", "misplaced", "missing"].includes(String(item.realization)) ||
       !unitScore(item.confidence) ||
       !stringWithin(item.evidence, 500)
     ) return null;
     seenDescriptions.add(item.expectedDescription);
     requiredVisibleInterventions.push({
       expectedDescription: item.expectedDescription,
-      detected: item.detected,
+      realization: item.realization as RequiredVisibleInterventionResult["realization"],
       confidence: item.confidence,
       evidence: item.evidence,
     });

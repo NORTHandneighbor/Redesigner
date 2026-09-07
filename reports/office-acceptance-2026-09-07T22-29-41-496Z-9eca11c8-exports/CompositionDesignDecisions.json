@@ -1,0 +1,43 @@
+{
+  "heroObjectId": "preserved:desk",
+  "transformationOpportunity": "moderate",
+  "styleRiskSignals": [
+    {
+      "source": "architecture",
+      "risk": "generic_beige",
+      "strength": "moderate",
+      "rationale": "The room's teal accent wall and wood cap detail introduce a unique style element, but the overall aesthetic leans towards a neutral color palette, which may dilute the Earthy Modern style if not balanced with warmer, natural materials."
+    },
+    {
+      "source": "finishes",
+      "risk": "cold_minimal",
+      "strength": "light",
+      "rationale": "The light gray-beige carpet and white baseboards contribute to a clean but potentially cold atmosphere, which may require additional warmth and texture to align with Earthy Modern's cozy, natural aesthetic."
+    }
+  ],
+  "styleResponse": {
+    "forms": "clean architectural lines with organic silhouettes",
+    "artDirection": "abstract, tonal art with natural materials",
+    "textileDirection": "tailored linen and wool textiles in muted earth tones",
+    "objectDirection": "sculptural greenery and natural elements",
+    "greeneryDirection": "organic, sculptural greenery"
+  },
+  "foregroundStrategy": "rug_grounding",
+  "verticalBalanceStrategy": "plant",
+  "wallBalanceStrategy": "art",
+  "softnessStrategy": "rug",
+  "materialIntent": {
+    "dominantWoodRelationship": "coordinate with warm natural wood tones",
+    "textileIntent": "restrained, low-pile wool and linen textiles",
+    "groundingMaterialIntent": "charcoal wool grounding",
+    "accentMaterialIntent": "stone or ceramic texture"
+  },
+  "lightingIntent": {
+    "useExistingDeskLamp": true,
+    "addSmallLighting": false,
+    "exposureIntent": "balanced warm daylight",
+    "shadowIntent": "soft dimensional shadows"
+  },
+  "stylingIntensity": "restrained",
+  "rationale": "The room's existing desk and teal accent wall provide a foundation for Earthy Modern style. Adding a rug, abstract art, and sculptural greenery will enhance the space's warmth, texture, and visual interest."
+}

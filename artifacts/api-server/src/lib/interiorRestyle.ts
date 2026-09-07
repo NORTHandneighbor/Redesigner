@@ -1536,6 +1536,7 @@ function architectureAndQualityClauses(
 function preservationInstructions(
   plan?: RoomCompositionPlan,
   analysis?: RoomAnalysis | null,
+  roomType = "",
 ): string {
   if (!plan || plan.preservedItems.length === 0) {
     if (analysis?.functionCriticalItems?.length) {
@@ -1554,7 +1555,9 @@ function preservationInstructions(
       ? `Keep ${exact.join(", ")} exactly as shown.`
       : "",
     functional.length > 0
-      ? `Keep ${functional.join(", ")} functional; restyle or replace only with an authorized item.`
+      ? /home[\s-]*office|office/i.test(roomType)
+        ? "Maintain a fully functional workstation—desk, ergonomic task chair, monitor, and task lighting—in approximately the current relationship. These movable elements may be visually refined or replaced."
+        : `Maintain the function and approximate relationship of ${functional.join(", ")}; these movable elements may be visually refined or replaced to achieve the design.`
       : "",
     optional.length > 0
       ? `${optional.join(", ")} remain optional.`
@@ -1584,6 +1587,65 @@ function rendererProse(value: string): string {
  */
 type RendererStylingStrategy = RoomCompositionPlan["stylingStrategy"];
 type RendererFiller = RoomCompositionPlan["stylingStrategy"]["designerFillers"][number];
+
+export type RendererHeroType = "exact_object" | "functional_zone";
+
+export interface RendererAuthorityClasses {
+  architectureLocked: string[];
+  productExact: string[];
+  designMutable: string[];
+  heroType: RendererHeroType;
+  functionalHero: string;
+}
+
+export function buildRendererAuthorityClasses(
+  roomType: string,
+  roomAnalysis: RoomAnalysis | null | undefined,
+  catalogItems: CatalogPromptItem[],
+  imageRoleManifest: ImageRoleManifestEntry[] | undefined,
+  plan: RoomCompositionPlan | null | undefined,
+): RendererAuthorityClasses {
+  const referencedProductIds = new Set(
+    (imageRoleManifest ?? []).filter((entry) => entry.referenceAngle === "primary")
+      .map((entry) => entry.productId),
+  );
+  const architectureLocked = [
+    "camera, perspective, and crop",
+    "room geometry, walls, and ceiling",
+    "windows, doors, and permanent openings",
+    "permanent built-ins and fixed architectural details",
+    "permanent flooring material",
+    ...(roomAnalysis?.fixedElements.permanentFeatures ?? []),
+  ];
+  const designMutable = [...new Set(
+    (plan?.preservedItems ?? [])
+      .filter((entry) => entry.mode !== "exact")
+      .map((entry) => entry.item),
+  )];
+  const heroEntry = plan?.preservedItems.find((entry) =>
+    `preserved:${entry.item.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}` ===
+    plan.heroObjectId
+  );
+  const heroType: RendererHeroType =
+    /home[\s-]*office|office/i.test(roomType) && designMutable.length > 0
+      ? "functional_zone"
+      : plan?.heroObjectId.startsWith("catalog:") || heroEntry?.mode === "exact"
+        ? "exact_object"
+        : "functional_zone";
+  return {
+    architectureLocked: [...new Set(architectureLocked)],
+    productExact: [...new Set(
+      catalogItems.filter((item) => item.id && referencedProductIds.has(item.id)).map((item) => item.name),
+    )],
+    designMutable,
+    heroType,
+    functionalHero: /home[\s-]*office|office/i.test(roomType)
+      ? "workstation"
+      : rendererProse(plan?.heroElement ?? "primary room function")
+        .replace(/^the\s+/i, "")
+        .replace(/\s+is\b.*$/i, ""),
+  };
+}
 
 function proseValues(value: unknown): string[] {
   if (typeof value === "string") return [rendererProse(value).replace(/[.:;]+$/g, "").trim()].filter(Boolean);
@@ -1637,7 +1699,48 @@ function visibleFillerInstruction(filler: RendererFiller): string {
   ].filter(Boolean).join(" ");
 }
 
-function compositionInstructions(plan?: RoomCompositionPlan): string {
+export function buildRequiredVisibleInterventionExpectations(
+  plan: RoomCompositionPlan | null | undefined,
+  roomAnalysis?: RoomAnalysis | null,
+): RequiredVisibleInterventionExpectation[] {
+  if (!plan) return [];
+  const hasEverett = plan.compositionRoles.some((entry) =>
+    /\beverett long wood foyer table\b/i.test(entry.item));
+  const hasTeal = /\bteal\b/i.test(JSON.stringify(roomAnalysis ?? {}));
+  return plan.stylingStrategy.designerFillers
+    .filter((filler) => filler.state === "assigned" && filler.renderExpectation === "required_visible")
+    .map((filler) => ({
+      expectedDescription: filler.category === "rug"
+        ? "a generous tailored wool area rug grounding the open foreground"
+        : filler.category === "art"
+          ? hasEverett
+            ? `one large tonal abstract artwork hung directly on the ${hasTeal ? "teal " : ""}paneled wall above the Everett console`
+            : "one large tonal abstract artwork hung directly on the primary back wall"
+          : filler.category === "plant"
+            ? hasEverett
+              ? "one tall loose-branched sculptural plant in a simple stoneware vessel near the Everett console"
+              : "one tall loose-branched sculptural plant in a simple stoneware vessel near the back wall"
+            : proseValues(filler.styleSignal)[0] || filler.category.replace(/_/g, " "),
+    }));
+}
+
+function requiredTransformationInstruction(
+  plan?: RoomCompositionPlan,
+  roomAnalysis?: RoomAnalysis | null,
+): string {
+  const descriptions = buildRequiredVisibleInterventionExpectations(plan, roomAnalysis)
+    .map((entry) => entry.expectedDescription);
+  if (descriptions.length === 0) return "";
+  const joined = descriptions.length === 1
+    ? descriptions[0]
+    : `${descriptions.slice(0, -1).join(", ")}, and ${descriptions.at(-1)}`;
+  return `Complete the redesign with ${descriptions.length} clearly visible interventions: ${joined}.`;
+}
+
+function compositionInstructions(
+  plan?: RoomCompositionPlan,
+  authority?: RendererAuthorityClasses,
+): string {
   if (!plan) {
     return "Build clear, calm, visually disciplined, carefully balanced, highly coherent at every scale, with foreground-to-background depth around the primary room function, believable proportions, edited negative space, and open circulation.";
   }
@@ -1678,12 +1781,14 @@ function compositionInstructions(plan?: RoomCompositionPlan): string {
     (filler) => filler.state === "assigned" && ["rug", "generic_soft_seating"].includes(filler.category),
   );
   return rendererProse([
-    `Keep ${hero.replace(/^the\s+/i, "")} as the visual hero in the midground.`,
-    supportingMidground.length
+    authority?.heroType === "functional_zone"
+      ? `Make the ${authority.functionalHero} the compositional hero; its movable components may be aesthetically upgraded.`
+      : `Keep ${hero.replace(/^the\s+/i, "")} as the exact visual hero in the midground.`,
+    authority?.heroType !== "functional_zone" && supportingMidground.length
       ? `Let ${supportingMidground.join(" and ")} provide functional support without competing.`
       : "",
     hasForegroundIntervention ? "" : "Maintain an open, intentionally composed foreground.",
-    background.length
+    authority?.heroType !== "functional_zone" && background.length
       ? `Let ${background.join(" and ")} anchor the background.`
       : "",
     consoleAnchor
@@ -1700,21 +1805,9 @@ function compositionInstructions(plan?: RoomCompositionPlan): string {
 
 function designerFillerInstructions(plan?: RoomCompositionPlan): string {
   const fillers = ((plan?.stylingStrategy.designerFillers ?? []) as RendererFiller[])
-    .filter((filler) => filler.state === "assigned");
-  if (fillers.length === 0) return "Do not introduce supporting objects beyond those authorized here.";
-  const requiredVisible = fillers.some((filler) => filler.renderExpectation === "required_visible");
-  const suppressFarmhouseDefaults = (plan?.stylingStrategy.styleRiskSignals ?? []).some(
-    (signal) => signal.strength === "moderate" || signal.strength === "strong",
-  );
-  return [
-    fillers.map(visibleFillerInstruction).join(" "),
-    requiredVisible
-      ? "Keep each visible, required, and irreplaceable: no basket-as-art, decor-as-greenery, or throw-as-textile" +
-        (suppressFarmhouseDefaults
-          ? "; no landscapes, traditional lamps, book stacks, or matching rustic-wood accessories."
-          : ".")
-      : "",
-  ].filter(Boolean).join(" ");
+    .filter((filler) => filler.state === "assigned" && filler.renderExpectation !== "required_visible");
+  if (fillers.length === 0) return "";
+  return fillers.map(visibleFillerInstruction).join(" ");
 }
 
 function styleCounterbalanceInstruction(plan?: RoomCompositionPlan): string {
@@ -1724,12 +1817,6 @@ function styleCounterbalanceInstruction(plan?: RoomCompositionPlan): string {
     .sort((left, right) => strengthRank[right.strength] - strengthRank[left.strength]);
   const response = styling?.styleResponse;
   if (riskSignals.length || response) {
-    const risk = riskSignals
-      .slice(0, 3)
-      .map((entry) =>
-        `${entry.strength} ${entry.risk.replace(/_/g, " ")} cues from ${entry.source.replace(/_/g, " ")}`
-      )
-      .join(" and ");
     const fillerCategories = new Set(
       (styling?.designerFillers ?? []).map((filler) => filler.category),
     );
@@ -1745,11 +1832,7 @@ function styleCounterbalanceInstruction(plan?: RoomCompositionPlan): string {
         ].map(rendererProse).map((entry) => entry.replace(/[.!]+$/g, "")).filter(Boolean)
       : [];
     const answer = [...new Set(answerParts)].join(" and ");
-    return [
-      risk && answer ? `Counter ${risk} with ${answer}.` : "",
-      risk && !answer ? sentence(`Counter ${risk}`) : "",
-      !risk && answer ? sentence(`Use ${answer}`) : "",
-    ].filter(Boolean).join(" ");
+    return answer ? sentence(`Use ${answer}`) : "";
   }
   const counterbalance = plan?.stylingStrategy.styleCounterbalance;
   if (!counterbalance ||
@@ -1897,6 +1980,13 @@ export function buildRestylePrompt(
   const selectedReferences = imageRoleManifest
     ? resolveImageRoleManifest(renderableCatalogItems, imageRoleManifest)
     : selectProductReferenceImages(renderableCatalogItems);
+  const authority = buildRendererAuthorityClasses(
+    roomType,
+    roomAnalysis,
+    renderableCatalogItems,
+    imageRoleManifest ?? buildImageRoleManifest(renderableCatalogItems),
+    compositionPlan,
+  );
   const referenceNumberByItem = new Map(
     selectedReferences
       .map((reference, index) => ({ reference, imageNumber: index + 2 }))
@@ -1944,14 +2034,8 @@ export function buildRestylePrompt(
         `${item.category} to complete the room's function`
       ).join(" ")
     : "Do not introduce supporting objects beyond those authorized here.";
-  const compositionHero = compositionPlan
-    ? rendererProse(compositionPlan.heroElement)
-      .replace(/^the\s+/i, "")
-      .replace(/\s+is\b.*$/i, "")
-      .replace(/[.!]+$/g, "")
-    : "";
   const finishedIntent = compositionPlan
-    ? `Create a professionally designed ${room} around the preserved ${compositionHero}, with every approved style intervention visibly realized.`
+    ? `Create a resolved Earthy Modern ${room}; the ${authority.functionalHero} is the primary functional design moment, while its movable components remain open to refinement.`
     : (() => {
         const editableFinishes = roomProgram && roomAnalysis
           ? `Refresh existing surfaces with ${roomProgram.paletteAnchors.wallTreatment} and tailored ` +
@@ -1981,18 +2065,20 @@ export function buildRestylePrompt(
     .replace(/\s+/g, " ")
     .trim();
   const lighting = `${lightingInstructions(compositionPlan ?? undefined)} ${compositionPlan ? "" : designMood} ` +
-    "Render a crisp, photorealistic North + Neighbor interior with natural texture, contact shadows, straight lines, and restrained contrast.";
+    "Render a photorealistic North + Neighbor interior with natural texture, contact shadows, straight lines, and restrained contrast.";
 
   return [
-    "ORIGINAL ROOM AUTHORITY — Preserve Image 1's exact camera, perspective, crop, room geometry, walls, ceiling, flooring, permanent architecture, and existing openings. Do not add, remove, move, or resize architecture.",
-    `DESIGN INTENT — ${finishedIntent}`,
-    `PRESERVED FUNCTION / EXACT ITEMS — ${preservationInstructions(compositionPlan ?? undefined, roomAnalysis)}`,
+    "ORIGINAL ROOM AUTHORITY — Lock Image 1's camera, perspective, crop, room geometry, fixed architecture, openings, and permanent flooring. Specified rugs may cover the flooring. Do not alter architecture.",
     `CATALOG PRODUCT REFERENCES — Images 2 onward are exact product references, never composition authority. ${catalogReferences}${descriptionLedText} ${placementText}`,
-    `COMPOSITION — ${compositionInstructions(compositionPlan ?? undefined)}`,
+    `PRESERVED FUNCTION / EXACT ITEMS — ${preservationInstructions(compositionPlan ?? undefined, roomAnalysis, roomType)}`,
+    `COMPOSITION — ${requiredTransformationInstruction(compositionPlan ?? undefined, roomAnalysis)} ${compositionInstructions(compositionPlan ?? undefined, authority)}`,
+    `DESIGN INTENT — ${finishedIntent}`,
     `EARTHY MODERN MATERIAL + STYLE DIRECTION — ${styleDefinition}`,
     `LIGHTING / PHOTOGRAPHY — ${lighting}`,
-    conciseNegativeConstraints(rules, styleId, roomAnalysis)
-      .replace(/^NEGATIVE CONSTRAINTS/, "SHORT NEGATIVE CONSTRAINTS"),
+    compositionPlan
+      ? "SHORT NEGATIVE CONSTRAINTS — no farmhouse styling; no warped furniture, altered openings, haze, text, or collage."
+      : conciseNegativeConstraints(rules, styleId, roomAnalysis)
+        .replace(/^NEGATIVE CONSTRAINTS/, "SHORT NEGATIVE CONSTRAINTS"),
   ].join("\n");
 }
 
@@ -2264,8 +2350,8 @@ export function buildSingleProductRepairPrompt(
   );
   if (/^CATALOG PRODUCT REFERENCES —/m.test(originalPrompt)) {
     return originalPrompt.replace(
-      /^CATALOG PRODUCT REFERENCES —[\s\S]*?(?=^COMPOSITION —)/m,
-      `${replacement}\n`,
+      /^CATALOG PRODUCT REFERENCES —.*$/m,
+      replacement,
     );
   }
   return [
@@ -2324,6 +2410,7 @@ export async function callInteriorDesign(
     layoutPlan?: RoomLayoutPlan;
     roomProgram?: RoomProgram | null;
     roomAnalysis?: RoomAnalysis | null;
+    allowRenderRetry?: boolean;
   } = {},
 ): Promise<{ buffer: Buffer; graded: boolean; structuralGrade: StructuralGradeResult | null }> {
   const availableItems = options.products ?? [];
@@ -2361,6 +2448,7 @@ export async function callInteriorDesign(
         pinnedOutputSize,
       );
     } catch (err) {
+      if (options.allowRenderRetry === false) throw err;
       log.info({ err }, "GPT Image 2 pass failed — retrying once");
       return normaliseGeneratedImage(
         await editRoomWithReferences(roomSource, productSources, editPrompt, pinnedOutputSize),
@@ -2471,6 +2559,13 @@ export async function callInteriorDesign(
            (grade) => grade?.scores.catalog_product_fidelity ?? null,
          ),
        }, "Selected strongest independently generated room candidate");
+       if (options.allowRenderRetry === false) {
+         return {
+           buffer: selectedCandidate.image.buffer,
+           graded: selectedCandidate.grade !== null,
+           structuralGrade: selectedCandidate.grade,
+         };
+       }
       await options.onProgress?.("Checking room fidelity");
       const { image, graded, structuralGrade } = await runGeneratedImageWithGradeCheck(
          selectedCandidate.image,

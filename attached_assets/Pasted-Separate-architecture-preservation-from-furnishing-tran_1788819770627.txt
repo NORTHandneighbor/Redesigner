@@ -1,0 +1,118 @@
+Separate architecture preservation from furnishing transformation authority
+The pipeline is structurally stable. Do not change catalog matching, RoomLayoutPlan, Scout provider, Replicate integration, GPT Image model, durable jobs, canonical identity, product-fidelity handling, or post-render QC.
+The latest acceptance run shows strong architecture preservation and catalog fidelity, but required design interventions are inconsistently realized and the preserved workstation remains visually dominant.
+This iteration should change the renderer contract so GPT Image clearly understands what is immutable versus what it is actively expected to redesign.
+1. Establish three renderer authority classes
+Compile every relevant room element into one of:
+architectureLocked
+productExact
+designMutable
+architectureLocked
+Includes camera, perspective, crop, room geometry, walls, ceiling, windows, doors, permanent built-ins, fixed architectural details and other truly architectural elements.
+These must remain visually unchanged.
+productExact
+Accepted catalog products with reference images.
+Preserve recognizable product identity and validated placement.
+designMutable
+Existing movable furniture and decor whose function may need to remain but whose appearance, styling, prominence or exact object identity is not protected.
+Functional preservation belongs here.
+2. Change the meaning of functional preservation in renderer prose
+Do not compile:
+Keep desk, computer monitor, task chair, monitor arm, desk lamp functional
+This reads visually like a preservation command.
+Instead compile the underlying functional requirement.
+Example:
+Maintain a fully functional workstation with a desk, ergonomic task chair,
+monitor and practical task lighting. These movable elements may be visually
+refined or replaced as needed to achieve the design, while preserving their
+function and approximate working relationship.
+Exact preservation should only be stated for objects whose preservation mode is actually exact.
+3. Separate functional hero from immutable object
+heroObjectId = preserved:desk should not mean:
+Keep the existing desk visually unchanged.
+It should mean:
+Make the workstation the compositional hero.
+The hero should be the functional design moment, not necessarily the exact existing object.
+Introduce, if necessary:
+heroType: "exact_object" | "functional_zone"
+For this office:
+heroType = functional_zone
+The workstation remains the primary function and visual focus, but its movable components can be aesthetically upgraded.
+4. Give approved interventions explicit transformation authority
+Required-visible fillers should not merely be suggestions.
+Compile them together in one short high-priority transformation sentence before secondary styling.
+For this office:
+Complete the redesign with three clearly visible interventions: a generous
+tailored wool rug grounding the foreground, one large tonal abstract artwork
+on the teal paneled wall, and one tall loose-branched plant in a simple
+stoneware vessel near the console.
+Do not separate these instructions across multiple distant parts of the prompt.
+5. Resolve the rug contradiction
+The internal plan says the rug is required foreground grounding. The final image did not realize it even though QC correctly expected it.
+Investigate whether the renderer is interpreting:
+Preserve ... flooring
+as meaning the floor covering itself cannot change.
+Clarify:
+Preserve the existing permanent flooring material. Area rugs may be added
+over it as specified by the design.
+This distinction should apply globally.
+6. Resolve wall-art placement authority
+The approved filler requires art on the back wall, and the internal plan explicitly assigns it there.
+Yet the renderer moved it to the left wall.
+When a required-visible intervention has a validated architectural relationship, compile that relationship directly and unambiguously.
+For this office:
+Hang the large tonal abstract artwork directly on the teal paneled wall above
+the Everett console.
+Do not use generic wording such as “against the back wall” when a stronger semantic relationship is known.
+7. Stop making preservation language stronger than design language
+The renderer prompt should communicate priority approximately as:
+Preserve architecture/camera.
+Preserve exact catalog-product identity.
+Maintain required room functions.
+Execute required composition interventions.
+Exercise design freedom over movable non-exact furnishings and styling.
+The compiler should not accidentally elevate existing movable furniture to the same authority as architecture.
+8. Further simplify the prompt
+Target 325–400 words for this one-product case.
+Keep eight sections for compatibility if desired, but remove repetition between Design Intent, Composition, Earthy Modern Direction and Negative Constraints.
+Do not mention internal risk labels such as:
+generic beige
+cold minimal
+Translate those into actual visual direction.
+The renderer does not need to know why Scout chose the design. It needs to know what to render.
+9. Do not overuse negatives
+The current prompt spends substantial attention telling GPT Image what not to create.
+Prefer strong positive art direction.
+Instead of a long list of:
+no farmhouse
+no rustic
+no beige staging
+no rattan
+no traditional lamps
+no book stacks
+describe the desired alternative clearly.
+Keep only a short final negative section for common image-generation defects and the most important style exclusion.
+10. Add transformation-realization QC
+Continue existing intervention QC, but add a distinction between:
+requested
+realized
+misplaced
+missing
+Art on the wrong architectural surface should be misplaced, not simply present.
+A partial rug outside the intended foreground composition should be misplaced or insufficient, not present.
+11. Acceptance run
+Run the same office exactly once.
+Report:
+architectureLocked elements
+productExact elements
+designMutable elements
+functional hero/hero type
+required-visible interventions
+exact final renderer prompt
+word count
+one generated image
+realization QC
+Earthy Modern visual assessment
+catalog fidelity
+architecture fidelity
+Do not generate a second candidate.

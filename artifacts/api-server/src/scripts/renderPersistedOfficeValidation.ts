@@ -4,6 +4,8 @@ import { eq } from "drizzle-orm";
 import { catalogItems, db, restyleJobsTable } from "@workspace/db";
 import {
   buildImageRoleManifest,
+  buildRendererAuthorityClasses,
+  buildRequiredVisibleInterventionExpectations,
   buildRestylePrompt,
   callInteriorDesign,
   gradePostRenderQuality,
@@ -115,6 +117,13 @@ const canonicalObjectRegistry = buildCompositionObjectRegistry(
     .filter((entry) => entry.mode === "exact" || entry.mode === "functional"),
   compositionResult.plan.stylingStrategy.designerFillers,
 );
+const rendererAuthority = buildRendererAuthorityClasses(
+  job.roomType,
+  roomAnalysis,
+  compositionProducts,
+  manifest,
+  compositionResult.plan,
+);
 const prompt = buildRestylePrompt(
   job.styleId ?? undefined,
   job.roomType,
@@ -135,12 +144,13 @@ if (process.env.OFFICE_ACCEPTANCE_PREFLIGHT_ONLY === "1") {
     exactFinalRendererPrompt: prompt,
     rawCompositionDesignDecisions: compositionResult.designDecisions,
     approvedFillers: compositionResult.plan.stylingStrategy.designerFillers,
+    rendererAuthority,
   }, null, 2));
   process.exit(0);
 }
-if (rendererPromptWordCount < 350 || rendererPromptWordCount > 450) {
+if (rendererPromptWordCount < 325 || rendererPromptWordCount > 400) {
   throw new Error(
-    `Renderer prompt must be 350–450 words for persisted office acceptance; got ${rendererPromptWordCount}`,
+    `Renderer prompt must be 325–400 words for persisted office acceptance; got ${rendererPromptWordCount}`,
   );
 }
 if (prompt.split("\n").length !== 8) {
@@ -156,15 +166,7 @@ const redactedManifest = manifest.map((entry) => ({
   catalogImageIndex: entry.catalogImageIndex,
 }));
 const requiredVisibleInterventions: RequiredVisibleInterventionExpectation[] =
-  compositionResult.plan.stylingStrategy.designerFillers
-    .filter((filler) => filler.state === "assigned" && filler.renderExpectation === "required_visible")
-    .map((filler) => ({
-      expectedDescription: [
-        filler.styleSignal ?? filler.category.replace(/_/g, " "),
-        filler.placement,
-        filler.purpose ? `to ${filler.purpose.replace(/^to\s+/i, "")}` : "",
-      ].filter(Boolean).join(" "),
-    }));
+  buildRequiredVisibleInterventionExpectations(compositionResult.plan, roomAnalysis);
 const catalogGradeReferences: CatalogGradeReference[] = manifest
   .filter((entry) => entry.referenceAngle === "primary")
   .map((entry) => ({
@@ -205,6 +207,7 @@ const result = await callInteriorDesign(sourceUrl, prompt, log, {
   roomProgram: roomProgram ?? undefined,
   roomAnalysis,
   layoutPlan,
+  allowRenderRetry: false,
 });
 const postRenderQuality = await gradePostRenderQuality(
   sourceUrl,
@@ -241,6 +244,11 @@ const report = {
   sourceStorageKey: job.sourceStorageKey,
   roomCompositionPlan: compositionResult.plan,
   authoritativePreservationMap,
+  architectureLocked: rendererAuthority.architectureLocked,
+  productExact: rendererAuthority.productExact,
+  designMutable: rendererAuthority.designMutable,
+  functionalHero: rendererAuthority.functionalHero,
+  heroType: rendererAuthority.heroType,
   canonicalObjectRegistry,
   deterministicNormalizations: compositionResult.deterministicNormalizations ?? [],
   rawCompositionDesignDecisions: compositionResult.designDecisions ?? null,
