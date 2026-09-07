@@ -1,0 +1,226 @@
+Strengthen RoomCompositionPlan grounding and make it authoritative input to the final image prompt
+We now have a working RoomCompositionPlan, but the latest debug report showed:
+it is valid but sparse
+it contains hierarchy entries that are not backed by accepted catalog products or approved designer fillers
+materials and lighting are generic rather than mapped to actual objects/surfaces
+some composition instructions merely repeat layout constraints
+most importantly, RoomCompositionPlan is not currently passed into buildRestylePrompt() or callInteriorDesign()
+Do not change the GPT Image model, Replicate provider, catalog-matching algorithm, or durable render architecture in this task.
+The goal is to make RoomCompositionPlan both more grounded and actually used by rendering.
+1. Make every composition hierarchy entry grounded
+Every item in:
+visualHierarchy.foreground
+visualHierarchy.midground
+visualHierarchy.background
+visualHierarchy.verticalAccents
+must correspond to exactly one of:
+accepted catalog product
+preserved existing object
+approved DesignerFiller
+existing architectural feature
+Do not allow abstract or nonexistent entries such as:
+storage-support
+printer-landing
+softening-art
+unless there is an actual accepted product, preserved object, or approved designer filler representing it.
+Add validation that rejects or removes ungrounded hierarchy entries.
+2. Increase useful designer-fill freedom
+The current plan has only one low-priority rug filler, which is too sparse to create a finished North + Neighbor room.
+Allow the composition planner to add restrained non-shoppable supporting objects when they materially improve the composition.
+Approved categories should include:
+rug
+plant
+art
+books
+ceramic
+basket
+textile
+small_lighting
+desk_accessory
+floating_shelf
+generic_soft_seating
+These objects:
+are not catalog products
+are never shoppable
+never appear in Shop the Look
+must not imitate a named catalog product
+must respect the validated layout and protected architecture
+Do not require the planner to use all categories.
+The planner should use the minimum number necessary to make the room feel complete and professionally designed.
+For a room with only one accepted catalog product, it should still be possible to produce a visually complete composition using appropriate non-shoppable supporting styling.
+3. Require deliberate foreground / midground / background composition
+Update the composition-planner instruction so it must intentionally create photographic depth.
+It should answer:
+What creates foreground depth?
+What is the primary midground/hero?
+What architectural feature or furnishing anchors the background?
+Where is vertical balance needed?
+Where should negative space remain?
+Do not allow it to satisfy these fields with generic role names.
+For example, valid output could be:
+{
+  "foreground": [
+    "large woven neutral rug",
+    "edge of a restrained cream guest chair"
+  ],
+  "midground": [
+    "existing wood desk and monitor workstation"
+  ],
+  "background": [
+    "existing muted green paneled wall",
+    "Everett console table"
+  ],
+  "verticalAccents": [
+    "tall olive tree in ceramic planter",
+    "small floating shelf and framed art grouping"
+  ]
+}
+Only include objects the plan has actually authorized.
+4. Map materials to actual objects and surfaces
+Change materialStrategy so it does more than list materials.
+Add or use a structure such as:
+materialApplications: {
+  target: string;
+  material: string;
+  purpose: string;
+}[];
+Example:
+[
+  {
+    "target": "desk and Everett console",
+    "material": "warm walnut / oak wood grain",
+    "purpose": "repeat warm natural wood through the midground and background"
+  },
+  {
+    "target": "guest seating",
+    "material": "textured cream upholstery",
+    "purpose": "soften the hard wood and paneled architecture"
+  },
+  {
+    "target": "floor",
+    "material": "woven natural-fiber rug",
+    "purpose": "ground the foreground composition"
+  }
+]
+Material instructions must refer to real objects or architectural surfaces.
+5. Map lighting to actual sources
+Do the same for lighting.
+Instead of:
+warm editorial lighting
+require:
+{
+  "daylightIntent": "preserve the existing natural-light direction",
+  "practicalLighting": [
+    {
+      "source": "desk lamp",
+      "purpose": "warm the main workstation and wood surface"
+    }
+  ],
+  "exposureIntent": "warm residential editorial exposure with soft dimensional shadows"
+}
+Do not invent architectural light sources.
+6. Keep spatial constraints out of composition objects
+Preserve circulation path, doorway clearance, walkway protection, etc. must remain spatial constraints.
+Do not place them in:
+visual hierarchy
+designer fillers
+material strategy
+focal moments
+The composition plan may reference them only as negative-space instructions.
+Preserve the more precise validated layout constraint instead of replacing it with a vague sentence.
+7. Pass RoomCompositionPlan into buildRestylePrompt()
+This is required.
+Change the relevant function signatures so buildRestylePrompt() receives the final validated RoomCompositionPlan.
+The prompt compiler must use:
+RoomAnalysis
+RoomProgram
+accepted catalog products
+RoomLayoutPlan
+RoomCompositionPlan
+preservation modes
+The composition plan must now directly influence the final GPT Image prompt.
+Do not call another LLM between RoomCompositionPlan and buildRestylePrompt().
+8. Stop exposing planner implementation details to GPT Image
+The final image prompt must no longer contain implementation-oriented data such as:
+x=0.420
+y=0.140
+width=0.360
+depth=0.080
+rfz-display-right
+normalized top-down position
+internal UUIDs
+planner role identifiers
+Keep these values internally for layout validation.
+Add a deterministic translation layer that converts validated placement into natural visual language.
+Example:
+Instead of:
+x=.420, y=.140, width=.360...
+emit:
+Place the Everett console shallow against the open portion of the paneled feature wall, preserving generous circulation around the primary desk.
+9. Rewrite the final prompt hierarchy
+buildRestylePrompt() should now compile the final prompt in this order:
+1. IMAGE 1 / original-room authority
+2. finished-room design intent
+3. preserved existing objects and preservation modes
+4. catalog product references
+5. visual composition from RoomCompositionPlan
+6. supporting designer fillers
+7. material applications
+8. lighting strategy
+9. concise Earthy Modern style definition
+10. concise photography standard
+11. short negative constraints
+Avoid repeating the architecture lock in multiple sections.
+10. Allow the room to feel fully designed
+Remove or replace any renderer instruction equivalent to:
+Do not add any unlisted objects except explicitly identified fillers.
+The renderer may add only the approved designer fillers from the validated RoomCompositionPlan, but the composition planner itself must have enough freedom to authorize supporting styling before rendering.
+The final image should read as a complete professionally designed room rather than a catalog-placement visualization.
+11. Fix preservation language
+Ensure the final prompt differentiates:
+exact
+functional
+optional
+Do not emit:
+Preserve these existing functional items exactly
+for objects whose preservation mode is functional.
+Instead:
+exact: preserve the visible object itself
+functional: preserve the function but allow visual restyling/replacement
+optional: keep only if compositionally useful
+12. Fix contradictory negatives
+Add validation preventing the negative-constraint section from prohibiting an existing architectural feature that the room-authority section requires preserving.
+For example, if the room contains an existing green paneled wall that must remain, the prompt must never contain:
+no green wall paneling
+13. Target a materially shorter final renderer prompt
+The final prompt should communicate the design visually rather than dumping planning metadata.
+Prefer concise sentences such as:
+Make the existing wood desk and workstation the visual hero.
+Ground the foreground with a large woven neutral rug.
+Use a restrained cream guest chair to create softness at the edge of the frame.
+Treat the existing paneled wall as a strong architectural background.
+Balance it with one tall plant and one restrained wall-styling moment.
+Repeat warm wood across the desk, console, and small styling details.
+Do not sacrifice required architecture or product-fidelity constraints, but eliminate redundant implementation language.
+14. Tests
+Add tests verifying:
+RoomCompositionPlan reaches buildRestylePrompt()
+ungrounded visual-hierarchy entries are rejected
+designer fillers are present in the renderer prompt
+spatial constraints are not rendered as objects
+normalized coordinates and internal zone IDs do not appear in the final prompt
+functional-preservation objects are not described as exact-preserve
+catalog references remain labeled and correctly ordered
+designer fillers never become Shop the Look products
+material applications reference real surfaces/objects
+lighting strategy references real or approved lighting objects
+architecture-required features cannot simultaneously appear in negative constraints
+Preserve all existing passing tests.
+15. Definition of done
+Run one real office redesign.
+Provide:
+final RoomCompositionPlan
+final compiled GPT Image prompt
+product-reference manifest
+generated image
+Do not make additional architecture changes after that test. Stop and report the results so we can compare the new render with the previous Replicate output and the successful ChatGPT reference.
