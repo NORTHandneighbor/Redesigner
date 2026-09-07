@@ -1,0 +1,94 @@
+Task: Diagnose and fix excessive / hanging Scout planner predictions before making any more design-pipeline changes.
+A real redesign now creates many meta/llama-4-scout-instruct predictions in Replicate. Some complete in approximately 77–92 seconds, while several remain in processing, and the customer redesign request times out.
+Do not change the composition-planning logic, prompt quality, catalog logic, or GPT Image call yet. First make the planning pipeline operationally reliable.
+1. Trace every Scout call in one redesign job
+Instrument the redesign job so every Llama/Scout invocation logs:
+redesign job ID
+planner stage name
+attempt number
+Replicate prediction ID
+exact model
+call start timestamp
+call completion timestamp
+elapsed time
+terminal status
+retry reason
+fallback reason
+I want to know exactly how many Scout predictions one redesign creates and which stage creates each one.
+Produce a log summary at the end similar to:
+room-analysis       Scout prediction abc123   succeeded   81s
+room-program        Scout prediction def456   succeeded   74s
+room-layout         Scout prediction ghi789   timeout     90s
+room-layout retry   Scout prediction jkl012   succeeded   87s
+composition-plan    Scout prediction mno345   processing  ...
+2. Audit for accidental duplicate calls
+Inspect the redesign orchestration for:
+retries starting before the previous prediction is terminal
+frontend retries creating duplicate backend jobs
+polling code accidentally creating a new prediction instead of fetching the existing prediction
+multiple workers processing the same durable job
+composition planning being invoked more than once for the same validated layout
+fallback being started while the original Scout prediction is still running
+candidate image generation causing planning stages to rerun
+A retry must never create another Scout prediction while the previous attempt for that same stage is still actively processing, unless the previous one has explicitly been canceled.
+3. Separate prediction creation from waiting
+Do not rely on a synchronous HTTP request remaining open until Scout finishes.
+Create a Replicate prediction once, save its prediction ID to the durable redesign-job state, and then poll/retrieve that same prediction until it reaches a terminal state.
+Do not call the model again merely because a 60-second synchronous wait expires.
+Replicate returning processing after the HTTP wait expires is not a failed model call.
+4. Persist prediction IDs
+For every planning stage, persist:
+{
+  provider: "replicate",
+  model: "meta/llama-4-scout-instruct",
+  predictionId: string,
+  status: "starting" | "processing" | "succeeded" | "failed" | "canceled",
+  attempt: number,
+  startedAt: string,
+  completedAt?: string
+}
+If the Replit/server process restarts or the request times out, resume polling the existing Replicate prediction instead of creating a new one.
+5. Add explicit planner deadlines
+Set a reasonable prediction deadline for Scout planning calls.
+Start with approximately 3 minutes per planning prediction unless the current architecture has a justified shorter value.
+If a prediction exceeds the deadline:
+cancel it
+record the timeout explicitly
+only then start one fallback or retry
+Do not leave abandoned Replicate predictions running in the background.
+6. Limit retries
+Each planning stage may have:
+1 primary Scout attempt
+at most 1 retry if the failure is retryable
+then 1 managed fallback
+Never start unlimited or overlapping retries.
+A malformed response may be retried once.
+A still-processing prediction is not a malformed response and must be polled rather than retried.
+7. Prevent planning from rerunning for image candidates
+Candidate A and Candidate B must use the exact same persisted:
+RoomAnalysis
+RoomProgram
+CatalogCasting result
+RoomLayoutPlan
+RoomCompositionPlan
+Generating multiple GPT Image candidates must not cause any planning-stage LLM calls to run again.
+8. Review whether every current LLM stage actually needs a separate Scout call
+Do not combine stages yet unless necessary, but report:
+number of Scout calls per normal successful redesign
+purpose of each call
+average runtime observed
+Flag any redundant stage.
+9. Fix customer-facing timeout behavior
+The redesign API should behave as a durable asynchronous job.
+A browser/API request timing out must not mark the redesign as failed if its saved Replicate prediction is still running.
+The frontend should continue polling the redesign job status rather than waiting on one long HTTP request.
+10. Acceptance criteria
+Run one real redesign and report:
+total Scout predictions created
+stage associated with each prediction
+no duplicate predictions for the same stage/attempt
+no abandoned processing predictions after the job finishes or fails
+prediction IDs persisted and reused during polling
+no planning stage runs twice for Candidate A/B
+redesign completes without the customer request timing out
+Do not implement further visual-quality or prompt changes until this test succeeds.
