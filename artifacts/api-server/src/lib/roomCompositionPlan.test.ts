@@ -129,7 +129,63 @@ function layout(): RoomLayoutPlan {
 function validPlan(): RoomCompositionPlan {
   return {
     version: 1,
-    heroElement: "The Oak Work Desk is the workstation hero",
+    heroElement: "wood desk",
+    visualAssignments: [
+      {
+        objectId: "catalog:desk-1",
+        layer: "background",
+        compositionRoles: ["background_anchor", "support"],
+        rationale: "The accepted console supports storage against the paneled focal wall.",
+      },
+      {
+        objectId: "preserved:wood desk",
+        layer: "midground",
+        compositionRoles: ["hero"],
+        rationale: "The preserved wood desk anchors the room's primary working function.",
+      },
+      {
+        objectId: "preserved:desktop monitor",
+        layer: "midground",
+        compositionRoles: ["support"],
+        rationale: "The monitor supports the workstation without competing for visual priority.",
+      },
+      {
+        objectId: "preserved:task chair",
+        layer: "midground",
+        compositionRoles: ["support"],
+        rationale: "The task chair completes the functional workstation grouping.",
+      },
+      {
+        objectId: "preserved:laptop",
+        layer: "midground",
+        compositionRoles: ["support"],
+        rationale: "The laptop remains a subordinate functional work object.",
+      },
+      {
+        objectId: "designer-filler:1",
+        layer: "background",
+        compositionRoles: ["vertical_balance", "focal_accent"],
+        rationale: "The plant adds restrained height and a natural secondary focal accent.",
+      },
+      {
+        objectId: "designer-filler:2",
+        layer: "foreground",
+        compositionRoles: ["grounding", "softness"],
+        rationale: "The low rug grounds the camera edge while adding restrained textile softness.",
+      },
+      {
+        objectId: "designer-filler:3",
+        layer: "midground",
+        compositionRoles: ["support"],
+        rationale: "The compact task lamp supports the workstation with practical light.",
+      },
+      {
+        objectId: "architecture:paneled feature wall",
+        layer: "background",
+        compositionRoles: ["background_anchor"],
+        rationale: "The paneled feature wall frames the workstation without becoming a movable object.",
+      },
+    ],
     compositionRoles: [
       { item: "Oak Work Desk", sourceKind: "catalog_product", role: "hero" },
       { item: "desktop monitor", sourceKind: "preserved_object", role: "primary_support" },
@@ -140,12 +196,15 @@ function validPlan(): RoomCompositionPlan {
       { item: "small_lighting: provide a compact task lamp", sourceKind: "designer_filler", role: "accent" },
     ],
     compositionNeeds: {
-      foregroundGrounding: "resolved",
-      softness: "resolved",
-      verticalBalance: "resolved",
-      wallBalance: "resolved",
-      practicalLighting: "resolved",
-      materialRepetition: "resolved",
+      foregroundGrounding: { status: "resolved", evidenceObjectIds: ["designer-filler:2"] },
+      softness: { status: "resolved", evidenceObjectIds: ["designer-filler:2"] },
+      verticalBalance: { status: "resolved", evidenceObjectIds: ["designer-filler:1"] },
+      wallBalance: {
+        status: "resolved",
+        evidenceObjectIds: ["architecture:paneled feature wall"],
+      },
+      practicalLighting: { status: "resolved", evidenceObjectIds: ["designer-filler:3"] },
+      materialRepetition: { status: "resolved", evidenceObjectIds: ["catalog:desk-1"] },
     },
     visualHierarchy: {
       foreground: ["The rug creates restrained foreground softness at the camera edge"],
@@ -208,6 +267,7 @@ function validPlan(): RoomCompositionPlan {
       { item: "desktop monitor", mode: "functional" },
       { item: "task chair", mode: "functional" },
       { item: "laptop", mode: "functional" },
+      { item: "wood desk", mode: "functional" },
     ],
     compositionSummary:
       "A warm oak workstation leads the room, softened by wool and balanced by a vertical plant while circulation stays visibly open.",
@@ -253,9 +313,14 @@ describe("RoomCompositionPlan", () => {
 
   it("rejects any attempt to restore a layout-rejected product", () => {
     const plan = validPlan();
-    plan.visualHierarchy.foreground = ["Place the Oversized Lounge Chair beside the desk"];
+    plan.visualAssignments.push({
+      objectId: "catalog:chair-rejected",
+      layer: "foreground",
+      compositionRoles: ["support"],
+      rationale: "The rejected chair would improperly return to the room.",
+    });
     expect(() => validateRoomCompositionPlan(plan, input()))
-      .toThrow(/rejected by the layout plan/i);
+      .toThrow(/ineligible object/i);
   });
 
   it.each([
@@ -266,25 +331,15 @@ describe("RoomCompositionPlan", () => {
     plan.stylingStrategy.designerFillers[0].category = category;
     plan.stylingStrategy.designerFillers[0].purpose =
       `provide one sculptural ${category.replace(/_/g, " ")} for vertical balance`;
-    plan.visualHierarchy.verticalAccents = [
-      `The sculptural ${category.replace(/_/g, " ")} provides vertical balance`,
+    plan.visualAssignments.find((entry) => entry.objectId === "designer-filler:1")!
+      .compositionRoles = ["support"];
+    plan.visualAssignments.find((entry) => entry.objectId === "designer-filler:1")!
+      .rationale = "This approved filler supplies restrained secondary support in the background.";
+    plan.visualAssignments.find((entry) => entry.objectId === "architecture:paneled feature wall")!
+      .compositionRoles = ["background_anchor", "vertical_balance"];
+    plan.compositionNeeds.verticalBalance.evidenceObjectIds = [
+      "architecture:paneled feature wall",
     ];
-    if (category === "small_lighting") {
-      plan.stylingStrategy.designerFillers.splice(2, 1);
-      plan.lightingStrategy.practicalLighting[0].source = "small lighting";
-      plan.compositionRoles = plan.compositionRoles.filter(
-        (entry) => !entry.item.startsWith("small_lighting:"),
-      );
-    }
-    if (category === "desk_accessory") {
-      plan.visualHierarchy.verticalAccents = ["The paneled feature wall provides vertical balance"];
-    }
-    const fillerRole = plan.compositionRoles.find((entry) =>
-      entry.sourceKind === "designer_filler" && entry.item.startsWith("plant:"));
-    if (fillerRole) {
-      fillerRole.item =
-        `${category}: provide one sculptural ${category.replace(/_/g, " ")} for vertical balance`;
-    }
     expect(() => validateRoomCompositionPlan(plan, input())).not.toThrow();
   });
 
@@ -301,29 +356,38 @@ describe("RoomCompositionPlan", () => {
       .toThrow(/spatial constraints cannot become designer fillers/i);
   });
 
-  it.each(["exact", "functional", "optional"])(
+  it.each(["exact", "functional"])(
     "supports the %s preservation mode",
     (mode) => {
-      const source = analysis();
-      source.functionCriticalItems = mode === "functional" ? ["desktop monitor"] : [];
-      source.existingFurnishings = ["desktop monitor"];
-      const preservationRequirements = [{
-        item: "desktop monitor",
-        mode,
-      }] as RoomCompositionPlannerInput["preservationRequirements"];
+      const preservationRequirements = buildPreservationRequirements(analysis()).map((entry) =>
+        entry.item === "desktop monitor" ? { ...entry, mode } : entry) as
+        RoomCompositionPlannerInput["preservationRequirements"];
       const plan = validPlan();
-      plan.preservedItems = [{ item: "desktop monitor", mode: mode as never }];
-      plan.compositionRoles = [
-        ...plan.compositionRoles.filter((entry) => entry.sourceKind !== "preserved_object"),
-        { item: "desktop monitor", sourceKind: "preserved_object", role: "primary_support" },
-      ];
+      plan.preservedItems.find((entry) => entry.item === "desktop monitor")!.mode =
+        mode as "exact" | "functional";
       expect(validateRoomCompositionPlan(plan, {
         ...input(),
         layoutPlan: layout(),
         preservationRequirements,
-      }).preservedItems).toEqual([{ item: "desktop monitor", mode }]);
+      }).preservedItems).toContainEqual({ item: "desktop monitor", mode });
     },
   );
+
+  it("excludes optional objects from eligibility and rejects them if returned", () => {
+    const plannerInput = {
+      ...input(),
+      preservationRequirements: [
+        ...input().preservationRequirements,
+        { item: "small drawer unit", mode: "optional" as const },
+      ],
+    };
+    expect(validateRoomCompositionPlan(validPlan(), plannerInput).preservedItems)
+      .not.toContainEqual(expect.objectContaining({ item: "small drawer unit" }));
+    const plan = validPlan();
+    plan.preservedItems.push({ item: "small drawer unit", mode: "optional" });
+    expect(() => validateRoomCompositionPlan(plan, plannerInput))
+      .toThrow(/contradicts preservation requirements/i);
+  });
 
   it("keeps functional preservation distinct from exact visual identity", () => {
     const plan = validPlan();
@@ -347,9 +411,14 @@ describe("RoomCompositionPlan", () => {
 
   it("rejects hierarchy objects that are not authorized by catalog, preservation, fillers, or architecture", () => {
     const plan = validPlan();
-    plan.visualHierarchy.foreground = ["A marble pedestal creates foreground depth"];
+    plan.visualAssignments.push({
+      objectId: "preserved:marble pedestal",
+      layer: "foreground",
+      compositionRoles: ["grounding"],
+      rationale: "An unauthorized pedestal would falsely ground the foreground.",
+    });
     expect(() => validateRoomCompositionPlan(plan, input()))
-      .toThrow(/must resolve to an accepted product/i);
+      .toThrow(/ineligible object/i);
   });
 
   it("rejects ungrounded material and practical-lighting targets", () => {
@@ -363,45 +432,34 @@ describe("RoomCompositionPlan", () => {
 
   it("resolves evidenced needs but rejects malformed analysis-prose material targets", () => {
     const plan = validPlan();
-    plan.compositionNeeds.softness = "unresolved";
-    expect(validateRoomCompositionPlan(plan, input()).compositionNeeds.softness)
-      .toBe("resolved");
-    plan.compositionNeeds.softness = "resolved";
+    plan.compositionNeeds.softness = {
+      status: "unresolved",
+      evidenceObjectIds: ["designer-filler:2"],
+    };
+    expect(() => validateRoomCompositionPlan(plan, input()))
+      .toThrow(/unresolved high-value need/i);
+    plan.compositionNeeds.softness = {
+      status: "resolved",
+      evidenceObjectIds: ["designer-filler:2"],
+    };
     plan.materialStrategy.materialApplications[0].target =
       "White baseboards; one full-height paneled accent wall with natural wood cap.";
     expect(() => validateRoomCompositionPlan(plan, input())).toThrow(/concise accepted product/i);
   });
 
   it("keeps the preserved workstation function visually ahead of a supporting catalog product", () => {
-    const source = analysis();
-    const preservationRequirements = buildPreservationRequirements(source);
-    const plan = validPlan();
-    plan.preservedItems.push({ item: "wood desk", mode: "functional" });
-    plan.compositionRoles.push({
-      item: "wood desk",
-      sourceKind: "preserved_object",
-      role: "secondary_support",
-    });
-    plan.compositionRoles.find((entry) => entry.role === "hero")!.role = "accent";
-    plan.compositionRoles.find((entry) => entry.sourceKind === "catalog_product")!.role = "hero";
-    plan.heroElement = "The Oak Work Desk is the catalog hero";
-    const validated = validateRoomCompositionPlan(plan, {
-      ...input(),
-      preservationRequirements,
-    });
+    const validated = validateRoomCompositionPlan(validPlan(), input());
     expect(validated.heroElement).toBe("wood desk");
-    expect(validated.compositionRoles).toEqual(expect.arrayContaining([
-      expect.objectContaining({
-        item: "wood desk",
-        sourceKind: "preserved_object",
-        role: "hero",
-      }),
-      expect.objectContaining({
-        item: "Oak Work Desk",
-        sourceKind: "catalog_product",
-        role: "primary_support",
-      }),
-    ]));
+    expect(validated.visualAssignments.find((entry) =>
+      entry.objectId === "preserved:wood desk")).toMatchObject({
+        layer: "midground",
+        compositionRoles: ["hero"],
+      });
+    expect(validated.visualAssignments.find((entry) =>
+      entry.objectId === "catalog:desk-1")).toMatchObject({
+        layer: "background",
+        compositionRoles: ["background_anchor", "support"],
+      });
   });
 
   it("requires each precise validated spatial constraint in negative-space instructions", () => {
@@ -458,5 +516,59 @@ describe("RoomCompositionPlan", () => {
       plannerFallbackUsed: false,
       plan: { version: 1 },
     });
+  });
+
+  it("removes omitted optional objects from planner context", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "replicate-test-key");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "");
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      id: "composition-prediction",
+      status: "succeeded",
+      model: "meta/llama-4-scout-instruct",
+      output: [JSON.stringify(validPlan())],
+    }), { status: 201 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await planRoomComposition({
+      ...input(),
+      preservationRequirements: [
+        ...input().preservationRequirements,
+        { item: "small drawer unit", mode: "optional" },
+      ],
+    }, { info: vi.fn() });
+    const request = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    expect(request.input.prompt).not.toContain("small drawer unit");
+  });
+
+  it("uses one bounded repair pass with the validator error and eligible-object set", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "replicate-test-key");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "");
+    const invalid = structuredClone(validPlan());
+    invalid.preservedItems.find((entry) => entry.item === "desktop monitor")!.mode = "exact";
+    const response = (id: string, plan: RoomCompositionPlan) =>
+      new Response(JSON.stringify({
+        id,
+        status: "succeeded",
+        model: "meta/llama-4-scout-instruct",
+        output: [JSON.stringify(plan)],
+      }), { status: 201 });
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response("initial-composition", invalid))
+      .mockResolvedValueOnce(response("repaired-composition", validPlan()));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await planRoomComposition(input(), { info: vi.fn() });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(result).toMatchObject({
+      repairUsed: true,
+      initialValidatorError: expect.stringMatching(/contradicts preservation requirements/i),
+      plan: { heroElement: "wood desk" },
+    });
+    const repairRequest = JSON.parse(String(fetchMock.mock.calls[1][1]?.body));
+    expect(repairRequest.input.prompt).toContain("BOUNDED REPAIR PASS");
+    expect(repairRequest.input.prompt).toContain("ELIGIBLE COMPOSITION OBJECTS");
+    expect(repairRequest.input.prompt).toContain("contradicts preservation requirements");
   });
 });

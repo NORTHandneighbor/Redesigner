@@ -694,6 +694,44 @@ describe("buildRestylePrompt — catalog items present", () => {
     const composition: RoomCompositionPlan = {
       version: 1,
       heroElement: "The Oak Lounge Chair is the midground hero",
+      visualAssignments: [
+        {
+          objectId: "catalog:chair-123",
+          layer: "midground",
+          compositionRoles: ["hero"],
+          rationale: "The accepted lounge chair leads the reading-room composition.",
+        },
+        {
+          objectId: "preserved:original artwork",
+          layer: "background",
+          compositionRoles: ["background_anchor"],
+          rationale: "The original artwork anchors the background while remaining exact.",
+        },
+        {
+          objectId: "preserved:task chair",
+          layer: "midground",
+          compositionRoles: ["support"],
+          rationale: "The task chair remains visually subordinate functional support.",
+        },
+        {
+          objectId: "designer-filler:1",
+          layer: "foreground",
+          compositionRoles: ["grounding", "softness"],
+          rationale: "The wool rug grounds the camera edge and adds textile softness.",
+        },
+        {
+          objectId: "designer-filler:2",
+          layer: "background",
+          compositionRoles: ["vertical_balance"],
+          rationale: "The sculptural plant provides natural height beside the paneling.",
+        },
+        {
+          objectId: "designer-filler:3",
+          layer: "midground",
+          compositionRoles: ["support"],
+          rationale: "The compact floor lamp supplies practical reading light.",
+        },
+      ],
       compositionRoles: [
         { item: "Oak Lounge Chair", sourceKind: "catalog_product", role: "hero" },
         { item: "original artwork", sourceKind: "preserved_object", role: "background_anchor" },
@@ -704,12 +742,12 @@ describe("buildRestylePrompt — catalog items present", () => {
         { item: "small_lighting: provide a compact floor lamp", sourceKind: "designer_filler", role: "accent" },
       ],
       compositionNeeds: {
-        foregroundGrounding: "resolved",
-        softness: "resolved",
-        verticalBalance: "resolved",
-        wallBalance: "resolved",
-        practicalLighting: "resolved",
-        materialRepetition: "resolved",
+        foregroundGrounding: { status: "resolved", evidenceObjectIds: ["designer-filler:1"] },
+        softness: { status: "resolved", evidenceObjectIds: ["designer-filler:1"] },
+        verticalBalance: { status: "resolved", evidenceObjectIds: ["designer-filler:2"] },
+        wallBalance: { status: "resolved", evidenceObjectIds: ["preserved:original artwork"] },
+        practicalLighting: { status: "resolved", evidenceObjectIds: ["designer-filler:3"] },
+        materialRepetition: { status: "resolved", evidenceObjectIds: ["catalog:chair-123"] },
       },
       visualHierarchy: {
         foreground: ["The wool rug creates foreground softness"],
