@@ -1,0 +1,194 @@
+Make RoomCompositionPlan generation schema-safe and make the bounded repair call actually correct invalid plans
+The latest office acceptance run failed because the composition model returned a semantic role outside the allowed enum (practicalLighting), omitted required eligible objects, left multiple composition needs unresolved, and then repeated the exact same invalid payload during the repair call.
+Do not change catalog matching, Replicate model choice, GPT Image, rendering strategy, or design intent.
+The goal of this task is to make the composition planner reliably produce a valid contract.
+1. Stop using free-form semantic-role generation
+The planner must only be able to emit these exact composition roles:
+type CompositionRole =
+  | "hero"
+  | "grounding"
+  | "softness"
+  | "vertical_balance"
+  | "background_anchor"
+  | "focal_accent"
+  | "support";
+practicalLighting is not a composition role.
+Practical lighting belongs only in lightingStrategy.
+Strengthen the planner schema and prompt so the model sees the exact enum values and examples.
+Do not accept aliases such as:
+practicalLighting
+practical_lighting
+lighting
+task_lighting
+in visualAssignments[].compositionRoles.
+2. Separate visual assignments from lighting assignments
+A desk lamp may participate in the visual composition with:
+support
+focal_accent
+if appropriate.
+Its lighting function belongs in:
+lightingStrategy.practicalLighting
+Example:
+{
+  "objectId": "preserved:desk-lamp",
+  "layer": "midground",
+  "compositionRoles": ["support"],
+  "rationale": "Supports the primary workstation without competing with the desk."
+}
+and separately:
+{
+  "sourceObjectId": "preserved:desk-lamp",
+  "purpose": "Create a warm focal glow around the workstation."
+}
+3. Define which eligible objects are required to appear in assignments
+Do not require every eligible object to become compositionally important, but every accepted major object must be accounted for.
+Add:
+assignmentRequirement:
+  | "required"
+  | "optional"
+Suggested rules:
+required
+accepted catalog products
+exact preserved furniture
+major functional preserved furniture
+approved designer fillers with medium/high visual priority
+optional
+monitor arm
+small desk accessories
+low-priority fillers
+visually subordinate technical objects
+For this office, the Everett console must be assigned.
+The monitor and monitor arm may either receive support assignments or be explicitly marked compositionally subordinate.
+Do not silently omit accepted catalog products.
+4. Add explicit object disposition
+For every eligible object, require one of:
+type CompositionDisposition =
+  | "assigned"
+  | "subordinate"
+  | "not_visually_relevant";
+If assigned, it must have a VisualAssignment.
+If subordinate, it remains in the room but does not need to satisfy a composition need.
+If not_visually_relevant, require a short rationale.
+Accepted catalog products cannot be not_visually_relevant.
+This prevents silent omissions.
+5. Make composition-needs evidence semantically compatible
+The latest invalid plan used the midground desk as evidence for foreground grounding.
+Add deterministic compatibility checks:
+foregroundGrounding
+  must reference an object assigned to foreground
+  and preferably role grounding
+
+softness
+  must reference role softness
+
+verticalBalance
+  must reference role vertical_balance
+
+wallBalance
+  must reference background_anchor or focal_accent
+
+practicalLighting
+  must reference lightingStrategy.practicalLighting sourceObjectId
+
+materialRepetition
+  must reference at least two valid material applications/targets
+Do not ask the model to infer whether evidence is compatible after generation. Validate this deterministically.
+6. Resolve composition needs deterministically where possible
+After the model returns visualAssignments, materialApplications, and lightingStrategy, derive compositionNeeds in code when possible instead of letting the LLM independently declare them.
+For example:
+foregroundGrounding =
+  exists assignment where
+    layer === "foreground" &&
+    roles includes "grounding"
+Similar logic should derive:
+softness
+vertical balance
+practical lighting
+material repetition
+Only leave genuinely subjective needs such as wallBalance to model judgment if necessary.
+Prefer one source of truth over parallel LLM-generated claims.
+7. Make the repair call a true repair call
+The current repair call returned the exact invalid payload unchanged.
+Change the repair request so it does not merely ask the model to “fix” the plan.
+The repair prompt must include:
+exact invalid fields
+exact allowed enum values
+exact eligible object IDs
+exact authoritative preservation map
+exact missing required assignments
+exact incompatible evidence
+Instruct:
+Return a complete replacement RoomCompositionPlan.
+Do not repeat the invalid plan.
+Change every field implicated by the validator errors.
+Use only the allowed enum values.
+8. Reject unchanged repair output
+Before validating the repaired plan, compare its canonical JSON hash to the invalid plan.
+If identical:
+repair_status = unchanged_invalid_payload
+Do not waste another validation cycle pretending it was repaired.
+Proceed immediately to fallback/failure policy.
+Add a test for this.
+9. Improve the repair input
+Do not send the entire original planner prompt plus a generic error message if that encourages repetition.
+Use a compact repair-focused prompt containing:
+authoritative object list
+authoritative preservation modes
+allowed role enums
+invalid plan
+validator errors
+required corrections
+output schema
+The repair task should be significantly shorter and more explicit than the original planning task.
+10. Investigate the managed fallback HTTP 400
+The managed fallback returned HTTP 400.
+Diagnose and fix this separately in the same task.
+Log:
+fallback provider
+request schema keys
+HTTP status
+response body/error message
+Confirm whether the fallback is rejecting:
+the schema size
+unsupported structured-output parameters
+malformed request shape
+unsupported enum/schema construct
+prompt length
+Do not silently swallow the 400.
+Add a focused fallback smoke test using the exact current RoomCompositionPlan schema.
+11. Prefer deterministic normalization before calling repair
+For mechanically fixable issues, normalize in code rather than spend another LLM call.
+Examples:
+remove unsupported role aliases
+map known alias practicalLighting out of composition roles and into lighting only if the underlying object is a valid light source
+remove duplicate roles
+normalize object IDs
+Do not invent missing design decisions deterministically.
+Missing assignments, missing fillers, unresolved design needs, or wrong hierarchy still require planner repair/fallback.
+12. Tests
+Add tests for:
+practicalLighting cannot appear in composition roles
+lighting sources are represented in lightingStrategy
+accepted catalog product cannot be silently omitted
+optional technical objects may be subordinate
+foreground-grounding evidence must come from foreground
+practical-lighting need derives from lighting strategy
+unchanged repair payload is detected
+repair prompt contains exact validator errors and allowed enums
+deterministic alias normalization works only for safe mechanical cases
+fallback smoke test succeeds with the current schema
+13. Acceptance run
+Run the same office again.
+Report:
+eligible objects and required/optional assignment status
+initial plan
+deterministic normalizations applied
+validator errors
+repair prompt summary
+repaired plan
+whether repair changed the payload
+fallback diagnostics if fallback was needed
+final accepted visual assignments
+derived composition needs
+If the plan validates, compile the GPT Image prompt and generate one image.
+Stop after that run.
