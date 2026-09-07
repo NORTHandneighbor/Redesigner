@@ -186,6 +186,7 @@ function validPlan(): RoomCompositionPlan {
         rationale: "The paneled feature wall frames the workstation without becoming a movable object.",
       },
     ],
+    objectDispositions: [],
     compositionRoles: [
       { item: "Oak Work Desk", sourceKind: "catalog_product", role: "hero" },
       { item: "desktop monitor", sourceKind: "preserved_object", role: "primary_support" },
@@ -222,6 +223,10 @@ function validPlan(): RoomCompositionPlan {
         target: "Oak Work Desk",
         material: "warm oak",
         purpose: "ground the accepted desk as the dominant natural-material anchor",
+      }, {
+        target: "task chair",
+        material: "charcoal textile",
+        purpose: "repeat the grounding tone across the functional workstation grouping",
       }],
     },
     stylingStrategy: {
@@ -257,6 +262,7 @@ function validPlan(): RoomCompositionPlan {
     lightingStrategy: {
       daylight: "Keep the left-window daylight directional and warm",
       practicalLighting: [{
+        sourceObjectId: "designer-filler:3",
         source: "small lighting",
         purpose: "add a warm pool of functional light across the work surface",
       }],
@@ -426,18 +432,21 @@ describe("RoomCompositionPlan", () => {
     plan.materialStrategy.materialApplications[0].target = "new marble pedestal";
     expect(() => validateRoomCompositionPlan(plan, input())).toThrow(/material target/i);
     plan.materialStrategy.materialApplications[0].target = "Oak Work Desk";
-    plan.lightingStrategy.practicalLighting[0].source = "new ceiling chandelier";
+    plan.lightingStrategy.practicalLighting[0].sourceObjectId = "preserved:new ceiling chandelier";
     expect(() => validateRoomCompositionPlan(plan, input())).toThrow(/lighting source/i);
   });
 
-  it("resolves evidenced needs but rejects malformed analysis-prose material targets", () => {
+  it("derives needs from assignments and rejects malformed analysis-prose material targets", () => {
     const plan = validPlan();
     plan.compositionNeeds.softness = {
       status: "unresolved",
       evidenceObjectIds: ["designer-filler:2"],
     };
-    expect(() => validateRoomCompositionPlan(plan, input()))
-      .toThrow(/unresolved high-value need/i);
+    expect(validateRoomCompositionPlan(plan, input()).compositionNeeds.softness)
+      .toEqual({
+        status: "resolved",
+        evidenceObjectIds: ["designer-filler:2"],
+      });
     plan.compositionNeeds.softness = {
       status: "resolved",
       evidenceObjectIds: ["designer-filler:2"],
@@ -567,8 +576,80 @@ describe("RoomCompositionPlan", () => {
       plan: { heroElement: "wood desk" },
     });
     const repairRequest = JSON.parse(String(fetchMock.mock.calls[1][1]?.body));
-    expect(repairRequest.input.prompt).toContain("BOUNDED REPAIR PASS");
-    expect(repairRequest.input.prompt).toContain("ELIGIBLE COMPOSITION OBJECTS");
+    expect(repairRequest.input.prompt).toContain("bounded repair");
+    expect(repairRequest.input.prompt).toContain("ELIGIBLE OBJECTS");
     expect(repairRequest.input.prompt).toContain("contradicts preservation requirements");
+  });
+
+  it("normalizes a known lighting-role alias out of visual assignments only", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "replicate-test-key");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "");
+    const aliased = structuredClone(validPlan());
+    aliased.visualAssignments.find((entry) =>
+      entry.objectId === "designer-filler:3")!.compositionRoles =
+        ["practicalLighting" as never];
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      id: "composition-prediction",
+      status: "succeeded",
+      model: "meta/llama-4-scout-instruct",
+      output: [JSON.stringify(aliased)],
+    }), { status: 201 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await planRoomComposition(input(), { info: vi.fn() });
+
+    expect(result.plan.visualAssignments.find((entry) =>
+      entry.objectId === "designer-filler:3")?.compositionRoles).toEqual(["support"]);
+    expect(result.plan.lightingStrategy.practicalLighting[0]).toMatchObject({
+      sourceObjectId: "designer-filler:3",
+      source: "small_lighting: provide a compact task lamp",
+    });
+    expect(result.deterministicNormalizations).toContain(
+      "removed lighting-only role alias from designer-filler:3",
+    );
+  });
+
+  it("detects an unchanged invalid repair payload", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "replicate-test-key");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "");
+    const invalid = structuredClone(validPlan());
+    invalid.visualAssignments = invalid.visualAssignments.filter(
+      (entry) => entry.objectId !== "catalog:desk-1",
+    );
+    const response = () => new Response(JSON.stringify({
+      id: "composition-prediction",
+      status: "succeeded",
+      model: "meta/llama-4-scout-instruct",
+      output: [JSON.stringify(invalid)],
+    }), { status: 201 });
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response())
+      .mockResolvedValueOnce(response());
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(planRoomComposition(input(), { info: vi.fn() }))
+      .rejects.toThrow(/unchanged invalid payload/i);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("uses a schema-in-prompt JSON fallback request accepted by the managed endpoint", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "managed-test-key");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "https://managed.example.test");
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      choices: [{ message: { content: JSON.stringify(validPlan()) } }],
+    }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await planRoomComposition(input(), { info: vi.fn() });
+
+    expect(result.plannerProvider).toBe("managed");
+    const request = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    expect(request.response_format).toEqual({ type: "json_object" });
+    expect(request).not.toHaveProperty("temperature");
+    expect(request.messages[1].content).toContain('"visualAssignments"');
+    expect(request.messages[1].content).toContain('"sourceObjectId"');
   });
 });

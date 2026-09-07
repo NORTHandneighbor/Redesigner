@@ -72,8 +72,19 @@ export interface MaterialApplication {
 }
 
 export interface PracticalLightingApplication {
+  sourceObjectId: string;
   source: string;
   purpose: string;
+}
+
+export type CompositionDisposition = "assigned" | "subordinate" | "not_visually_relevant";
+export type AssignmentRequirement = "required" | "optional";
+
+export interface ObjectDisposition {
+  objectId: string;
+  assignmentRequirement: AssignmentRequirement;
+  disposition: CompositionDisposition;
+  rationale: string;
 }
 
 export interface CompositionRoleAssignment {
@@ -141,6 +152,7 @@ export interface RoomCompositionPlan {
   version: 1;
   heroElement: string;
   visualAssignments: VisualAssignment[];
+  objectDispositions: ObjectDisposition[];
   compositionRoles: CompositionRoleAssignment[];
   compositionNeeds: CompositionNeeds;
   visualHierarchy: {
@@ -180,6 +192,8 @@ export interface RoomCompositionPlannerResult {
   initialPlanRaw?: string;
   initialValidatorError?: string;
   repairedPlanRaw?: string;
+  deterministicNormalizations?: string[];
+  repairStatus?: "not_needed" | "changed" | "unchanged_invalid_payload";
 }
 
 export interface RoomCompositionPlannerInput {
@@ -220,9 +234,9 @@ const MATERIAL_APPLICATION_SCHEMA = {
 const PRACTICAL_LIGHTING_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["source", "purpose"],
+  required: ["sourceObjectId", "purpose"],
   properties: {
-    source: { type: "string" },
+    sourceObjectId: { type: "string" },
     purpose: { type: "string" },
   },
 } as const;
@@ -453,6 +467,7 @@ function normalizeFiller(value: unknown, index: number): DesignerFiller {
 type GroundingSource = {
   kind: "catalog-product" | "preserved-object" | "designer-filler" | "architectural-feature";
   objectId: string;
+  assignmentRequirement: AssignmentRequirement;
   label: string;
   aliases: string[];
 };
@@ -485,6 +500,7 @@ function groundingSources(
     .map((product): GroundingSource => ({
       kind: "catalog-product",
       objectId: `catalog:${product.id}`,
+      assignmentRequirement: "required",
       label: product.name,
       aliases: [product.name],
     }));
@@ -495,6 +511,10 @@ function groundingSources(
   const preserved = preservedItems.map((entry): GroundingSource => ({
     kind: "preserved-object",
     objectId: `preserved:${normalized(entry.item)}`,
+    assignmentRequirement: entry.mode === "exact" ||
+        /\b(desk|workstation|table|chair|sofa|bench|cabinet|console|bookcase|shelf)\b/i.test(entry.item)
+      ? "required"
+      : "optional",
     label: entry.item,
     aliases: [
       entry.item,
@@ -504,6 +524,7 @@ function groundingSources(
   const designerFillers = fillers.map((filler, index): GroundingSource => ({
     kind: "designer-filler",
     objectId: `designer-filler:${index + 1}`,
+    assignmentRequirement: filler.visualPriority === "low" ? "optional" : "required",
     label: `${filler.category}: ${filler.purpose}`,
     aliases: [
       filler.category.replace(/_/g, " "),
@@ -526,6 +547,7 @@ function groundingSources(
   ).values()].map((label): GroundingSource => ({
     kind: "architectural-feature",
     objectId: `architecture:${normalized(label)}`,
+    assignmentRequirement: "optional",
     label,
     aliases: [label],
   }));
@@ -596,12 +618,18 @@ function normalizePracticalLighting(
   sources: GroundingSource[],
 ): PracticalLightingApplication {
   const lighting = object(value, `lightingStrategy.practicalLighting[${index}]`);
-  const source = text(lighting.source, `practicalLighting[${index}].source`, 160);
-  if (matchingGroundingSources(source, sources).length === 0) {
-    throw new Error(`Room composition lighting source "${source}" is not grounded in an existing or approved object`);
+  const sourceObjectId = text(
+    lighting.sourceObjectId,
+    `practicalLighting[${index}].sourceObjectId`,
+    240,
+  );
+  const source = sources.find((candidate) => candidate.objectId === sourceObjectId);
+  if (!source || source.kind === "architectural-feature") {
+    throw new Error(`Room composition lighting source "${sourceObjectId}" is not a grounded movable object`);
   }
   return {
-    source,
+    sourceObjectId,
+    source: source.label,
     purpose: text(lighting.purpose, `practicalLighting[${index}].purpose`, 240),
   };
 }
@@ -789,11 +817,26 @@ export function validateRoomCompositionPlan(
   if (new Set(visualAssignments.map((entry) => entry.objectId)).size !== visualAssignments.length) {
     throw new Error("Room composition cannot assign one object to multiple spatial layers");
   }
-  for (const source of eligibleSources) {
-    if (!visualAssignments.some((entry) => entry.objectId === source.objectId)) {
-      throw new Error(`Room composition omitted eligible object "${source.label}" from visual assignments`);
-    }
+  const missingRequired = eligibleSources.filter((source) =>
+    source.assignmentRequirement === "required" &&
+    !visualAssignments.some((entry) => entry.objectId === source.objectId));
+  if (missingRequired.length > 0) {
+    throw new Error(
+      `Room composition omitted required assignments: ${missingRequired
+        .map((source) => `${source.objectId} (${source.label})`).join(", ")}`,
+    );
   }
+  const objectDispositions: ObjectDisposition[] = eligibleSources.map((source) => {
+    const assigned = visualAssignments.some((entry) => entry.objectId === source.objectId);
+    return {
+      objectId: source.objectId,
+      assignmentRequirement: source.assignmentRequirement,
+      disposition: assigned ? "assigned" : "subordinate",
+      rationale: assigned
+        ? "Accounted for by a normalized visual assignment."
+        : "Retained as a visually subordinate technical or low-priority object.",
+    };
+  });
   const isHomeOffice = /home[\s-]*office|office/i.test(
     `${input.roomType} ${input.roomAnalysis.observedRoomType}`,
   );
@@ -839,26 +882,59 @@ export function validateRoomCompositionPlan(
     ? lighting.practicalLighting.map((entry, index) =>
         normalizePracticalLighting(entry, index, sources))
     : [];
-  const compositionNeeds: CompositionNeeds = {
-    foregroundGrounding: normalizeCompositionNeed(
-      needs.foregroundGrounding, "foregroundGrounding", visualAssignments, sources,
-      materialApplications, practicalLighting),
-    softness: normalizeCompositionNeed(
-      needs.softness, "softness", visualAssignments, sources,
-      materialApplications, practicalLighting),
-    verticalBalance: normalizeCompositionNeed(
-      needs.verticalBalance, "verticalBalance", visualAssignments, sources,
-      materialApplications, practicalLighting),
-    wallBalance: normalizeCompositionNeed(
-      needs.wallBalance, "wallBalance", visualAssignments, sources,
-      materialApplications, practicalLighting),
-    practicalLighting: normalizeCompositionNeed(
-      needs.practicalLighting, "practicalLighting", visualAssignments, sources,
-      materialApplications, practicalLighting),
-    materialRepetition: normalizeCompositionNeed(
-      needs.materialRepetition, "materialRepetition", visualAssignments, sources,
-      materialApplications, practicalLighting),
+  void needs;
+  const evidenceFor = (
+    field: keyof CompositionNeeds,
+    predicate: (assignment: VisualAssignment) => boolean,
+  ): CompositionNeed => {
+    const evidenceObjectIds = visualAssignments.filter(predicate).map((entry) => entry.objectId);
+    if (evidenceObjectIds.length === 0) {
+      throw new Error(`Room composition has no compatible evidence for "${field}"`);
+    }
+    return { status: "resolved", evidenceObjectIds };
   };
+  const materialEvidence = [...new Set(materialApplications.flatMap((application) =>
+    sources
+      .filter((source) =>
+        source.kind !== "architectural-feature" &&
+        matchingGroundingSources(application.target, [source]).length > 0)
+      .map((source) => source.objectId)))];
+  if (materialEvidence.length < 2) {
+    throw new Error("Room composition material repetition requires at least two grounded material targets");
+  }
+  const compositionNeeds: CompositionNeeds = {
+    foregroundGrounding: evidenceFor(
+      "foregroundGrounding",
+      (assignment) =>
+        assignment.layer === "foreground" &&
+        assignment.compositionRoles.includes("grounding"),
+    ),
+    softness: evidenceFor(
+      "softness",
+      (assignment) => assignment.compositionRoles.includes("softness"),
+    ),
+    verticalBalance: evidenceFor(
+      "verticalBalance",
+      (assignment) => assignment.compositionRoles.includes("vertical_balance"),
+    ),
+    wallBalance: evidenceFor(
+      "wallBalance",
+      (assignment) =>
+        assignment.compositionRoles.includes("background_anchor") ||
+        assignment.compositionRoles.includes("focal_accent"),
+    ),
+    practicalLighting: {
+      status: "resolved",
+      evidenceObjectIds: [...new Set(practicalLighting.map((entry) => entry.sourceObjectId))],
+    },
+    materialRepetition: {
+      status: "resolved",
+      evidenceObjectIds: materialEvidence,
+    },
+  };
+  if (compositionNeeds.practicalLighting.evidenceObjectIds.length === 0) {
+    throw new Error("Room composition has no grounded practical-lighting assignment");
+  }
   const roleEntries = visualAssignments
     .filter((assignment) =>
       sources.find((source) => source.objectId === assignment.objectId)?.kind !== "architectural-feature")
@@ -890,6 +966,7 @@ export function validateRoomCompositionPlan(
     version: 1,
     heroElement,
     visualAssignments,
+    objectDispositions,
     compositionRoles: roleEntries,
     compositionNeeds,
     visualHierarchy: { foreground, midground, background, verticalAccents },
@@ -1132,6 +1209,44 @@ function compositionPrompt(
   );
 }
 
+function compositionRepairPrompt(
+  input: RoomCompositionPlannerInput,
+  invalidPlan: string,
+  validatorError: string,
+): string {
+  const authoritativePreservation = input.preservationRequirements.filter(
+    (entry) => entry.mode === "exact" || entry.mode === "functional",
+  );
+  const eligibleObjects = groundingSources(input, authoritativePreservation, []).map((source) => ({
+    objectId: source.objectId,
+    kind: source.kind,
+    assignmentRequirement: source.assignmentRequirement,
+    label: source.label,
+  }));
+  return [
+    "Return a complete replacement RoomCompositionPlan as JSON only.",
+    "This is a bounded repair, not a review. Do not repeat the invalid plan.",
+    "Change every field implicated by the validator error.",
+    `VALIDATOR ERROR: ${validatorError}`,
+    `ALLOWED visual assignment roles, exactly and only: ${JSON.stringify(VISUAL_ASSIGNMENT_ROLES)}.`,
+    "practicalLighting, practical_lighting, lighting, and task_lighting are never visual composition roles.",
+    "A lamp uses support or focal_accent visually; its lighting function belongs only in lightingStrategy.practicalLighting.",
+    "Each practicalLighting item must use sourceObjectId and purpose.",
+    `ELIGIBLE OBJECTS: ${JSON.stringify(eligibleObjects)}.`,
+    "Every required object needs a visualAssignment. Optional technical objects may remain unassigned and subordinate.",
+    "Accepted catalog products cannot be omitted or declared not visually relevant.",
+    `AUTHORITATIVE PRESERVATION MAP: ${JSON.stringify(Object.fromEntries(
+      authoritativePreservation.map((entry) => [entry.item, entry.mode]),
+    ))}.`,
+    "Designer filler IDs are designer-filler:1, designer-filler:2, and so on in designerFillers order.",
+    "Foreground grounding requires foreground + grounding. Softness requires softness. Vertical balance requires vertical_balance.",
+    "Wall balance requires background_anchor or focal_accent. Practical lighting uses practicalLighting sourceObjectId.",
+    "Material repetition requires at least two grounded material targets.",
+    `INVALID PLAN: ${invalidPlan}`,
+    `OUTPUT SCHEMA: ${JSON.stringify(ROOM_COMPOSITION_PLAN_JSON_SCHEMA)}`,
+  ].join(" ");
+}
+
 function joinedOutput(output: unknown): string {
   if (Array.isArray(output)) {
     return output.map((chunk) =>
@@ -1146,10 +1261,17 @@ function joinedOutput(output: unknown): string {
   return typeof output === "string" ? output : "";
 }
 
-function parseCompositionResponse(
-  raw: string,
-  input: RoomCompositionPlannerInput,
-): RoomCompositionPlan {
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    return `{${Object.keys(record).sort().map((key) =>
+      `${JSON.stringify(key)}:${canonicalJson(record[key])}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
+function jsonObjectFromOutput(raw: string): Record<string, unknown> {
   const trimmed = raw.trim();
   if (/my name is meta ai/i.test(trimmed)) {
     throw new Error("Room composition provider returned its canned identity response");
@@ -1162,7 +1284,89 @@ function parseCompositionResponse(
   if (!objectMatch) {
     throw new Error("Room composition provider returned no JSON object");
   }
-  return validateRoomCompositionPlan(JSON.parse(objectMatch[0]), input);
+  return object(JSON.parse(objectMatch[0]), "root");
+}
+
+function mechanicallyNormalizeCompositionPayload(
+  root: Record<string, unknown>,
+  input: RoomCompositionPlannerInput,
+): string[] {
+  const normalizations: string[] = [];
+  const authoritative = input.preservationRequirements.filter(
+    (entry) => entry.mode === "exact" || entry.mode === "functional",
+  );
+  const sources = groundingSources(input, authoritative, []);
+  if (Array.isArray(root.visualAssignments)) {
+    for (const rawAssignment of root.visualAssignments) {
+      if (!rawAssignment || typeof rawAssignment !== "object" || Array.isArray(rawAssignment)) continue;
+      const assignment = rawAssignment as Record<string, unknown>;
+      if (typeof assignment.objectId === "string") {
+        const id = assignment.objectId;
+        const exact = sources.find((source) => source.objectId === id);
+        const normalizedMatch = exact ?? sources.find((source) =>
+          source.objectId.startsWith("preserved:") &&
+          id.startsWith("preserved:") &&
+          normalized(source.objectId.slice("preserved:".length)) ===
+            normalized(id.slice("preserved:".length)));
+        if (normalizedMatch && normalizedMatch.objectId !== id) {
+          assignment.objectId = normalizedMatch.objectId;
+          normalizations.push(`normalized objectId ${id} to ${normalizedMatch.objectId}`);
+        }
+      }
+      if (Array.isArray(assignment.compositionRoles)) {
+        const original = assignment.compositionRoles.filter((role): role is string =>
+          typeof role === "string");
+        const lightingAliases = new Set([
+          "practicallighting", "practical_lighting", "lighting", "task_lighting",
+        ]);
+        const valid = [...new Set(original.filter((role) =>
+          VISUAL_ASSIGNMENT_ROLES.includes(role as VisualAssignmentRole)))];
+        const removedLightingAlias = original.some((role) =>
+          lightingAliases.has(role.replace(/\s+/g, "").toLowerCase()));
+        if (removedLightingAlias) {
+          if (valid.length === 0) valid.push("support");
+          assignment.compositionRoles = valid;
+          normalizations.push(
+            `removed lighting-only role alias from ${String(assignment.objectId)}`,
+          );
+        } else if (valid.length !== original.length &&
+          original.every((role) => VISUAL_ASSIGNMENT_ROLES.includes(role as VisualAssignmentRole))) {
+          assignment.compositionRoles = valid;
+          normalizations.push(`removed duplicate roles from ${String(assignment.objectId)}`);
+        }
+      }
+    }
+  }
+  const lighting = root.lightingStrategy;
+  if (lighting && typeof lighting === "object" && !Array.isArray(lighting)) {
+    const practical = (lighting as Record<string, unknown>).practicalLighting;
+    if (Array.isArray(practical)) {
+      for (const rawLight of practical) {
+        if (!rawLight || typeof rawLight !== "object" || Array.isArray(rawLight)) continue;
+        const light = rawLight as Record<string, unknown>;
+        if (!light.sourceObjectId && typeof light.source === "string") {
+          const matches = sources.filter((source) =>
+            normalized(source.label) === normalized(light.source as string));
+          if (matches.length === 1) {
+            light.sourceObjectId = matches[0].objectId;
+            delete light.source;
+            normalizations.push(`mapped practical light ${matches[0].label} to its objectId`);
+          }
+        }
+      }
+    }
+  }
+  return normalizations;
+}
+
+function parseCompositionResponse(
+  raw: string,
+  input: RoomCompositionPlannerInput,
+  normalizations: string[] = [],
+): RoomCompositionPlan {
+  const parsed = jsonObjectFromOutput(raw);
+  normalizations.push(...mechanicallyNormalizeCompositionPayload(parsed, input));
+  return validateRoomCompositionPlan(parsed, input);
 }
 
 export async function planRoomComposition(
@@ -1177,6 +1381,8 @@ export async function planRoomComposition(
   let lastError: unknown = new Error("No room composition planner is configured");
   let initialPlanRaw: string | undefined;
   let initialValidatorError: string | undefined;
+  const deterministicNormalizations: string[] = [];
+  let repairStatus: RoomCompositionPlannerResult["repairStatus"] = "not_needed";
 
   if (replicateToken) {
     for (let attempt = 1; attempt <= COMPOSITION_ATTEMPTS; attempt += 1) {
@@ -1189,6 +1395,7 @@ export async function planRoomComposition(
         max_tokens: 3200,
       };
       let raw = "";
+      const attemptNormalizations: string[] = [];
       try {
         const result = await runScoutPrediction({
           stage: "composition-plan",
@@ -1198,11 +1405,25 @@ export async function planRoomComposition(
           context: predictionContext ?? { log },
         });
         raw = joinedOutput(result.output);
+        if (attempt === 2 && initialPlanRaw) {
+          const repairedObject = jsonObjectFromOutput(raw);
+          mechanicallyNormalizeCompositionPayload(repairedObject, input);
+          if (canonicalJson(repairedObject) === canonicalJson(JSON.parse(initialPlanRaw))) {
+            repairStatus = "unchanged_invalid_payload";
+            throw new Error("Room composition repair returned unchanged invalid payload");
+          }
+          repairStatus = "changed";
+        }
         return {
-          plan: parseCompositionResponse(raw, input),
+          plan: parseCompositionResponse(raw, input, attemptNormalizations),
           plannerProvider: "scout",
           plannerFallbackUsed: false,
           repairUsed: attempt === 2,
+          deterministicNormalizations: [
+            ...deterministicNormalizations,
+            ...attemptNormalizations,
+          ],
+          repairStatus,
           ...(initialPlanRaw ? { initialPlanRaw } : {}),
           ...(initialValidatorError ? { initialValidatorError } : {}),
           ...(attempt === 2 ? { repairedPlanRaw: raw } : {}),
@@ -1210,12 +1431,13 @@ export async function planRoomComposition(
       } catch (error) {
         lastError = error;
         if (attempt === 1 && raw) {
-          initialPlanRaw = raw;
+          const invalidObject = jsonObjectFromOutput(raw);
+          deterministicNormalizations.push(
+            ...mechanicallyNormalizeCompositionPayload(invalidObject, input),
+          );
+          initialPlanRaw = JSON.stringify(invalidObject);
           initialValidatorError = String(error);
-          prompt = compositionPrompt(input, {
-            invalidPlan: raw,
-            validatorError: String(error),
-          });
+          prompt = compositionRepairPrompt(input, initialPlanRaw, String(error));
         }
         await annotateScoutPrediction(
           predictionContext,
@@ -1271,22 +1493,24 @@ export async function planRoomComposition(
             },
             { role: "user", content: prompt },
           ],
-          response_format: {
-            type: "json_schema",
-            json_schema: {
-              name: "room_composition_plan",
-              strict: true,
-              schema: ROOM_COMPOSITION_PLAN_JSON_SCHEMA,
-            },
-          },
+          response_format: { type: "json_object" },
           max_completion_tokens: 4000,
-          temperature: 0,
         }),
         signal: AbortSignal.timeout(90_000),
       },
     );
     if (!response.ok) {
-      throw new Error(`Managed room composition unavailable (${response.status})`);
+      const responseBody = (await response.text()).slice(0, 2000);
+      log.info({
+        fallbackProvider: "managed",
+        requestSchemaKeys: Object.keys(ROOM_COMPOSITION_PLAN_JSON_SCHEMA.properties),
+        responseFormat: "json_object",
+        httpStatus: response.status,
+        responseBody,
+      }, "Managed room-composition fallback rejected the request");
+      throw new Error(
+        `Managed room composition unavailable (${response.status}): ${responseBody}`,
+      );
     }
     const payload = await response.json() as {
       choices?: Array<{ message?: { content?: unknown } }>;
@@ -1298,6 +1522,8 @@ export async function planRoomComposition(
       ),
       plannerProvider: "managed",
       plannerFallbackUsed: Boolean(replicateToken),
+      deterministicNormalizations,
+      repairStatus,
     };
   }
 

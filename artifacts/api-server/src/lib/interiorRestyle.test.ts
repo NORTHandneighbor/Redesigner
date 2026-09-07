@@ -732,6 +732,7 @@ describe("buildRestylePrompt — catalog items present", () => {
           rationale: "The compact floor lamp supplies practical reading light.",
         },
       ],
+      objectDispositions: [],
       compositionRoles: [
         { item: "Oak Lounge Chair", sourceKind: "catalog_product", role: "hero" },
         { item: "original artwork", sourceKind: "preserved_object", role: "background_anchor" },
@@ -795,6 +796,7 @@ describe("buildRestylePrompt — catalog items present", () => {
       lightingStrategy: {
         daylight: "Preserve warm daylight from the existing window",
         practicalLighting: [{
+          sourceObjectId: "designer-filler:3",
           source: "compact floor lamp",
           purpose: "create a warm reading pool beside the chair",
         }],
