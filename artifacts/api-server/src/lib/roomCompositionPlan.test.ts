@@ -820,11 +820,23 @@ describe("RoomCompositionPlan", () => {
     transformationOpportunity: "high",
     transformationRationale:
       "The functional workstation is visually sparse and needs selective layering without architectural change.",
-    styleCounterbalance: {
-      dominantRisk: "rustic",
+    styleRiskSignals: [{
+      source: "architecture",
+      risk: "rustic",
       strength: "strong",
-      rationale:
-        "The accepted turned-leg console and existing paneled wall carry strong rustic and traditional cues.",
+      rationale: "The paneled wall carries a strong rustic cue.",
+    }, {
+      source: "preserved_furniture",
+      risk: "traditional",
+      strength: "moderate",
+      rationale: "The existing workstation has traditional detailing.",
+    }],
+    styleResponse: {
+      forms: "clean-lined contemporary forms with restrained asymmetry",
+      artDirection: "large-scale abstract tonal art",
+      textileDirection: "tailored low-pile wool with quiet texture",
+      objectDirection: "sparse sculptural ceramic objects",
+      greeneryDirection: "sculptural organic greenery",
     },
     foregroundStrategy: "rug_grounding",
     verticalBalanceStrategy: "plant",
@@ -862,16 +874,16 @@ describe("RoomCompositionPlan", () => {
     expect(request.input.prompt).toContain("restrained means selective objects in a fully layered and complete composition");
     expect(request.input.prompt).toContain("Do not default to traditional landscapes");
     expect(request.input.prompt).toContain('"transformationOpportunity"');
-    expect(request.input.prompt).toContain('"styleCounterbalance"');
+    expect(request.input.prompt).toContain('"styleRiskSignals"');
+    expect(request.input.prompt).toContain('"styleResponse"');
     expect(request.input.prompt).toContain("requestedStyleSignals");
     expect(request.input.prompt).toContain("never alter, suppress, demote, or reject product fidelity");
     expect(result.designDecisions).toMatchObject({
       transformationOpportunity: "high",
       transformationRationale: expect.stringMatching(/visually sparse/i),
-      styleCounterbalance: expect.objectContaining({
-        dominantRisk: "rustic",
-        strength: "strong",
-      }),
+      styleRiskSignals: expect.arrayContaining([
+        expect.objectContaining({ risk: "rustic", strength: "strong" }),
+      ]),
     });
     expect(result.plan.heroObjectId).toBe("preserved:wood desk");
     expect(result.rawDesignDecisions).toBe(JSON.stringify(decisions()));
@@ -938,13 +950,13 @@ describe("RoomCompositionPlan", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("requires valid non-empty style counterbalance reasoning", async () => {
+  it("requires strict non-empty weighted style-risk reasoning", async () => {
     vi.stubEnv("REPLICATE_API_TOKEN", "replicate-test-key");
     const missing = { ...decisions() } as Partial<CompositionDesignDecisions>;
-    delete missing.styleCounterbalance;
+    delete missing.styleRiskSignals;
     const empty = {
       ...decisions(),
-      styleCounterbalance: { dominantRisk: "rustic", strength: "strong", rationale: "   " },
+      styleRiskSignals: [{ source: "architecture", risk: "rustic", strength: "strong", rationale: "   " }],
     };
     const fetchMock = vi.fn()
       .mockImplementationOnce(() => new Response(JSON.stringify({
@@ -956,27 +968,29 @@ describe("RoomCompositionPlan", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(planRoomComposition(input(), { info: vi.fn() }))
-      .rejects.toThrow(/styleCounterbalance\.rationale must be a non-empty string/i);
+      .rejects.toThrow(/styleRiskSignals\[0\]\.rationale must be a non-empty string/i);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("makes deterministic Earthy Modern fillers explain style signal and counterbalance", () => {
     const plan = assembleRoomCompositionPlan(input(), decisions());
 
-    expect(plan.stylingStrategy.styleCounterbalance).toEqual(decisions().styleCounterbalance);
+    expect(plan.stylingStrategy.styleRiskSignals).toEqual(decisions().styleRiskSignals);
+    expect(plan.stylingStrategy.styleResponse).toEqual(decisions().styleResponse);
     expect(plan.stylingStrategy.designerFillers).toEqual(expect.arrayContaining([
       expect.objectContaining({
         category: "rug",
-        styleSignal: expect.stringMatching(/wool|natural-fiber/i),
-        counterbalanceRole: expect.stringMatching(/offset rustic cues/i),
+        styleSignal: expect.stringMatching(/natural wool rug with subtle woven texture/i),
+        counterbalanceRole: expect.stringMatching(/rustic.*traditional/i),
       }),
       expect.objectContaining({
         category: "plant",
-        styleSignal: expect.stringMatching(/sculptural organic greenery/i),
+        styleSignal: expect.stringMatching(/tall.*loose-branched.*stoneware/i),
       }),
       expect.objectContaining({
         category: "small_lighting",
         styleSignal: expect.stringMatching(/sculptural.*light/i),
+        renderExpectation: "required_visible",
       }),
     ]));
   });

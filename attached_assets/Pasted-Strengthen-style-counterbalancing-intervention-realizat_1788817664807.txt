@@ -1,0 +1,142 @@
+Strengthen style counterbalancing, intervention realization, renderer prose, and visual QC
+The latest pipeline is structurally successful. Do not change Scout provider, catalog matching, RoomLayoutPlan, canonical identity, deterministic spatial assembly, Replicate integration, GPT Image model, durable jobs, or product-fidelity architecture.
+The latest render still reads transitional/farmhouse even though Scout selected better interventions.
+This iteration should address four specific issues.
+1. Replace single dominantRisk with weighted style signals
+Do not force Scout to classify the room into one style-risk enum.
+Use:
+type StyleRiskSignal = {
+  risk:
+    | "farmhouse"
+    | "rustic"
+    | "traditional"
+    | "boho"
+    | "generic_beige"
+    | "cold_minimal";
+  strength: "light" | "moderate" | "strong";
+  source: "architecture" | "catalog" | "preserved_furniture" | "finishes";
+  rationale: string;
+};
+
+styleRiskSignals: StyleRiskSignal[];
+Scout may return multiple signals.
+For this office, the system should be capable of recognizing independently:
+rustic/traditional signal from Everett
+rustic signal from rough wood cap
+traditional signal from wall paneling
+neutral/generic risk from the existing palette
+Do not hard-code those conclusions for this room.
+2. Add styleResponse
+Scout should explicitly describe how the requested style will counterbalance the strongest existing signals:
+styleResponse: {
+  forms: string;
+  artDirection: string;
+  textileDirection: string;
+  objectDirection: string;
+  greeneryDirection: string;
+};
+These are design descriptions, not object IDs.
+For Earthy Modern, the response should favor contemporary organic forms rather than simply adding more “earthy” rustic objects.
+3. Make selected interventions visually mandatory
+If Scout selects:
+wallBalanceStrategy = art
+and deterministic assembly approves the art filler, the final image should be expected to contain visible art in the intended region.
+The same applies to:
+plant
+rug
+textile
+lighting filler
+soft seating
+Add:
+renderExpectation:
+  "required_visible"
+  | "supporting"
+  | "optional";
+Major composition interventions selected specifically to solve a design need should normally be required_visible.
+Do not use required_visible for tiny styling accessories.
+4. Do not allow unauthorized substitute fillers to satisfy a selected intervention
+If the plan calls for contemporary art, a woven basket cannot substitute for it.
+If the plan calls for vertical greenery, unrelated decor cannot satisfy it.
+If the plan calls for textiles, define what textile intervention is intended rather than letting the renderer invent a farmhouse basket-and-throw vignette.
+5. Add post-render intervention QC
+Extend image QC to evaluate whether each required_visible intervention actually appears.
+Example:
+expected: large-scale contemporary art on focal wall
+detected: false
+This should reduce the composition/style score.
+Do not automatically regenerate during this acceptance test.
+Report missing interventions instead.
+6. Evaluate style at the image level
+Add a dedicated final visual-style assessment separate from structural grading:
+{
+  requestedStyle: "Earthy Modern",
+  perceivedPrimaryStyle: string,
+  requestedStyleConfidence: number,
+  conflictingStyleSignals: [...],
+  strongestConflict: string | null
+}
+This should judge the finished image holistically rather than checking whether individual Earthy Modern ingredients exist.
+7. Rewrite the renderer compiler as fluent prose
+Keep the eight-section architecture, but target roughly 350–450 words for this one-product case.
+Do not achieve the target through crude truncation.
+Eliminate compiler fragments such as:
+Purposeful supports only:
+Circulation zone 1
+balanced warm daylight.
+soft dimensional shadows.
+No zone names, role names, strategy names, IDs, priorities, evidence, or planner terminology should reach GPT Image.
+Every sentence should sound like something an interior designer or art director would tell a visualization artist.
+8. Collapse repetitive style instructions
+Do not separately repeat Earthy Modern ingredients, counterbalance rationale, filler descriptions and negative constraints when they communicate the same thing.
+Synthesize them.
+Example:
+Counterbalance the traditional character of the paneled wall and turned-leg
+console with cleaner contemporary forms: one large tonal abstract artwork,
+sculptural greenery, tailored linen and wool, simple ceramics and restrained
+asymmetry. Keep the palette warm and natural without drifting into farmhouse,
+cottage, boho or generic beige styling.
+That one paragraph can replace several current sentences.
+9. Improve Everett placement prose
+Do not say:
+Place Everett ... in the workstation-area
+for this validated layout.
+Translate the actual spatial relationship:
+Place Everett against the paneled background wall as a secondary anchor,
+clearly subordinate to the workstation.
+Placement prose must come from validated room relationships, not generic room-function labels.
+10. Make filler descriptors specific enough to influence form
+Instead of:
+artwork
+greenery
+textile
+the final approved filler may carry visual descriptors such as:
+large tonal abstract artwork with a simple narrow frame
+one tall loose-branched sculptural plant in a simple stoneware vessel
+tailored natural linen or wool textile with subtle woven texture
+These descriptors are non-shoppable design direction.
+Do not specify exact branded products.
+11. Avoid farmhouse accessory defaults
+When farmhouse/rustic/traditional risk is moderate or strong, suppress default filler generation for:
+woven storage baskets
+distressed accessories
+conventional landscape prints
+overly traditional lamps
+decorative book stacks as a primary styling device
+matching rustic wood accessories
+unless specifically justified by the composition.
+This does not ban those objects globally.
+12. Acceptance
+Run the same office exactly once.
+Report:
+raw design decisions
+weighted style-risk signals
+style response
+approved fillers and renderExpectation
+exact final renderer prompt
+prompt word count
+one generated image
+intervention QC
+perceived final style assessment
+catalog fidelity
+architecture fidelity
+Do not generate a second candidate.

@@ -734,7 +734,7 @@ describe("buildRestylePrompt — catalog items present", () => {
     expect(prompt.split(/\s+/).length).toBeLessThanOrEqual(450);
   });
 
-  it("compiles the validated composition plan into a grounded renderer prompt without planner internals or architecture contradictions", () => {
+  it("compiles a one-product, four-filler office into fluent required-visible design direction", () => {
     const product: CatalogPromptItem = {
       ...makeCatalogItem("Oak Lounge Chair"),
       id: "chair-123",
@@ -791,6 +791,7 @@ describe("buildRestylePrompt — catalog items present", () => {
       objectDispositions: [],
       compositionRoles: [
         { item: "Oak Lounge Chair", sourceKind: "catalog_product", role: "hero" },
+        { item: "Everett Long Wood Foyer Table", sourceKind: "catalog_product", role: "background_anchor" },
         { item: "original artwork", sourceKind: "preserved_object", role: "background_anchor" },
         { item: "task chair", sourceKind: "preserved_object", role: "secondary_support" },
         { item: "basket", sourceKind: "preserved_object", role: "accent" },
@@ -834,6 +835,7 @@ describe("buildRestylePrompt — catalog items present", () => {
             state: "assigned",
             styleSignal: "a refined wool or natural-fiber field",
             counterbalanceRole: "offset rustic cues",
+            renderExpectation: "required_visible",
           },
           {
             category: "plant",
@@ -844,6 +846,7 @@ describe("buildRestylePrompt — catalog items present", () => {
             state: "assigned",
             styleSignal: "sculptural organic greenery",
             counterbalanceRole: "offset rustic cues",
+            renderExpectation: "required_visible",
           },
           {
             category: "small_lighting",
@@ -854,15 +857,39 @@ describe("buildRestylePrompt — catalog items present", () => {
             state: "assigned",
             styleSignal: "a simple sculptural ceramic or blackened-metal light",
             counterbalanceRole: "offset rustic cues",
+            renderExpectation: "required_visible",
+          },
+          {
+            category: "art",
+            purpose: "give the work wall a quiet focal counterpoint",
+            placement: "on the wall above the workstation",
+            visualPriority: "medium",
+            shoppable: false,
+            state: "assigned",
+            styleSignal: "one large tonal abstract artwork",
+            counterbalanceRole: "offset traditional cues",
+            renderExpectation: "required_visible",
           },
         ],
         negativeSpaceInstructions: ["Keep the entry-to-window circulation path completely open"],
         focalMoments: ["The Oak Lounge Chair is the primary focal moment"],
-        styleCounterbalance: {
-          dominantRisk: "rustic",
+        styleRiskSignals: [{
+          source: "architecture",
+          risk: "rustic",
           strength: "strong",
-          rationale:
-            "the existing millwork and accepted wood furnishings carry strong rustic and traditional cues",
+          rationale: "the existing millwork carries strong rustic cues",
+        }, {
+          source: "catalog",
+          risk: "traditional",
+          strength: "moderate",
+          rationale: "the accepted wood furnishing carries traditional cues",
+        }],
+        styleResponse: {
+          forms: "clean-lined silhouettes",
+          artDirection: "one large tonal artwork",
+          textileDirection: "tailored linen and wool",
+          objectDirection: "edited sculptural accents",
+          greeneryDirection: "tall loose-branched greenery",
         },
       },
       lightingStrategy: {
@@ -884,7 +911,7 @@ describe("buildRestylePrompt — catalog items present", () => {
     };
     const prompt = buildRestylePrompt(
       program.styleId,
-      "living-room",
+      "home-office",
       undefined,
       [product],
       program.moodId,
@@ -908,20 +935,30 @@ describe("buildRestylePrompt — catalog items present", () => {
     ordered.slice(1).forEach((heading, index) =>
       expect(prompt.indexOf(ordered[index])).toBeLessThan(prompt.indexOf(heading)));
     expect(prompt.split("\n")).toHaveLength(8);
-    expect(prompt).toContain("Exact preservation: keep the visible original artwork unchanged");
-    expect(prompt).toContain("Functional preservation: retain the function of task chair, but allow visual restyling or replacement");
-    expect(prompt).toContain("Optional preservation: keep basket only when compositionally useful");
+    expect(prompt).toContain("Keep original artwork exactly as shown");
+    expect(prompt).toContain("Keep task chair functional; restyle or replace only with an authorized item");
+    expect(prompt).toContain("basket remain optional");
     expect(prompt).toContain(
       "Use nubby oat wool on Oak Lounge Chair to add tactile contrast and material depth",
     );
+    expect(prompt).toContain("Counter strong rustic cues from architecture and moderate traditional cues from catalog");
+    expect(prompt).toContain("with clean-lined silhouettes and edited sculptural accents");
+    expect(prompt).toContain("Show a tailored natural wool rug with subtle woven texture");
+    expect(prompt).toContain("Show one tall loose-branched sculptural plant in a simple stoneware vessel");
+    expect(prompt).toContain("Show one simple sculptural ceramic or blackened-metal light");
+    expect(prompt).toContain("Show one large tonal abstract artwork in a simple narrow frame");
+    expect(prompt).toContain(
+      "Place Everett Long Wood Foyer Table against the paneled background wall as a secondary anchor, clearly subordinate to the workstation",
+    );
+    expect(prompt).toContain("Keep each visible, required, and irreplaceable");
+    expect(prompt).toContain("no basket-as-art, decor-as-greenery");
+    expect(prompt).toContain("no landscapes, traditional lamps, book stacks");
+    expect(prompt).not.toContain("Purposeful supports only");
     expect(prompt).toContain("Use compact floor lamp to create a warm reading pool");
     expect(prompt).toContain("Keep the entry-to-window circulation path completely open");
-    expect(prompt).toContain(
-      "Because the existing millwork and accepted wood furnishings carry strong rustic and traditional cues",
-    );
     expect(prompt).toContain("abstract art");
     expect(prompt).not.toContain("dominantRisk");
-    expect(prompt).not.toMatch(/internal-zone|seating-role-internal|chair-123|normalized|x=0\./i);
+    expect(prompt).not.toMatch(/internal-zone|seating-role-internal|chair-123|normalized|x=0\.|styleRiskSignals|styleResponse|renderExpectation/i);
     expect(prompt.match(/green wall paneling/gi)?.length).toBeGreaterThan(0);
     expect(prompt).not.toMatch(/SHORT NEGATIVE CONSTRAINTS[^\n]*green wall paneling/i);
     expect(prompt.split(/\s+/).length).toBeGreaterThanOrEqual(300);

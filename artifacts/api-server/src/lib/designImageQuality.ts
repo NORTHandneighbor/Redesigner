@@ -18,6 +18,175 @@ export interface CatalogGradeReference {
   prominent: boolean;
 }
 
+/**
+ * A change the composition plan says must be visibly present in the completed
+ * render. This is intentionally descriptive rather than prescriptive: QC
+ * reports whether it can see the expected outcome, rather than directing a
+ * second rendering pass.
+ */
+export interface RequiredVisibleInterventionExpectation {
+  expectedDescription: string;
+}
+
+export interface RequiredVisibleInterventionResult {
+  expectedDescription: string;
+  detected: boolean;
+  confidence: number;
+  evidence: string;
+}
+
+/**
+ * A whole-image style reading. Keep these property names in camel case: this
+ * report is consumed as application data, not as the structural grader's
+ * provider response.
+ */
+export interface HolisticStyleAssessment {
+  requestedStyle: string;
+  perceivedPrimaryStyle: string;
+  requestedStyleConfidence: number;
+  conflictingStyleSignals: string[];
+  strongestConflict: string | null;
+}
+
+export interface ArchitectureFidelityAssessment {
+  preserved: boolean;
+  confidence: number;
+  evidence: string;
+}
+
+export interface CompositionStyleAssessment {
+  score: number;
+  rationale: string;
+}
+
+export interface PostRenderQualityReport {
+  requiredVisibleInterventions: RequiredVisibleInterventionResult[];
+  compositionStyleAssessment: CompositionStyleAssessment;
+  holisticStyleAssessment: HolisticStyleAssessment;
+  catalogFidelity: CatalogProductFidelityFinding[];
+  architectureFidelity: ArchitectureFidelityAssessment;
+}
+
+const CATALOG_FIDELITY_FINDING_JSON_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: [
+    "product_id", "detected", "identity_confidence", "shape_match",
+    "material_match", "color_match", "placement_match", "score", "evidence",
+  ],
+  properties: {
+    product_id: { type: "string", minLength: 1 },
+    detected: { type: "boolean" },
+    identity_confidence: { type: "number", minimum: 0, maximum: 1 },
+    shape_match: { type: "number", minimum: 0, maximum: 1 },
+    material_match: { type: "number", minimum: 0, maximum: 1 },
+    color_match: { type: "number", minimum: 0, maximum: 1 },
+    placement_match: { type: "number", minimum: 0, maximum: 1 },
+    score: { type: "integer", minimum: 0, maximum: 100 },
+    evidence: { type: "string", maxLength: 500 },
+  },
+} as const;
+
+/**
+ * JSON response contract for report-only QC after a render exists. It is
+ * separate from STRUCTURAL_GRADE_JSON_SCHEMA so it cannot affect acceptance
+ * thresholds or regeneration/provider behavior.
+ */
+export const POST_RENDER_QUALITY_JSON_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: [
+    "requiredVisibleInterventions",
+    "compositionStyleAssessment",
+    "holisticStyleAssessment",
+    "catalogFidelity",
+    "architectureFidelity",
+  ],
+  properties: {
+    requiredVisibleInterventions: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["expectedDescription", "detected", "confidence", "evidence"],
+        properties: {
+          expectedDescription: { type: "string", minLength: 1, maxLength: 500 },
+          detected: { type: "boolean" },
+          confidence: { type: "number", minimum: 0, maximum: 1 },
+          evidence: { type: "string", maxLength: 500 },
+        },
+      },
+    },
+    compositionStyleAssessment: {
+      type: "object",
+      additionalProperties: false,
+      required: ["score", "rationale"],
+      properties: {
+        score: { type: "integer", minimum: 0, maximum: 100 },
+        rationale: { type: "string", minLength: 1, maxLength: 500 },
+      },
+    },
+    holisticStyleAssessment: {
+      type: "object",
+      additionalProperties: false,
+      required: [
+        "requestedStyle", "perceivedPrimaryStyle", "requestedStyleConfidence",
+        "conflictingStyleSignals", "strongestConflict",
+      ],
+      properties: {
+        requestedStyle: { type: "string", minLength: 1, maxLength: 200 },
+        perceivedPrimaryStyle: { type: "string", minLength: 1, maxLength: 200 },
+        requestedStyleConfidence: { type: "number", minimum: 0, maximum: 1 },
+        conflictingStyleSignals: {
+          type: "array",
+          items: { type: "string", minLength: 1, maxLength: 300 },
+        },
+        strongestConflict: {
+          anyOf: [
+            { type: "string", minLength: 1, maxLength: 300 },
+            { type: "null" },
+          ],
+        },
+      },
+    },
+    catalogFidelity: { type: "array", items: CATALOG_FIDELITY_FINDING_JSON_SCHEMA },
+    architectureFidelity: {
+      type: "object",
+      additionalProperties: false,
+      required: ["preserved", "confidence", "evidence"],
+      properties: {
+        preserved: { type: "boolean" },
+        confidence: { type: "number", minimum: 0, maximum: 1 },
+        evidence: { type: "string", maxLength: 500 },
+      },
+    },
+  },
+} as const;
+
+export function buildPostRenderQualitySystemPrompt(
+  requestedStyle: string,
+  expectedInterventions: readonly RequiredVisibleInterventionExpectation[],
+  hasCatalogReferences: boolean,
+): string {
+  const interventions = expectedInterventions.length
+    ? expectedInterventions.map((item, index) => `${index + 1}. ${item.expectedDescription}`).join(" ")
+    : "None.";
+  return [
+    "You are an interior-design post-render quality-control reporter.",
+    "Inspect the finished AI redesign image. Return strict JSON only matching the supplied schema.",
+    `Requested finished-image style: ${requestedStyle}.`,
+    `Required visible interventions: ${interventions}`,
+    "Return exactly one requiredVisibleInterventions result for each required intervention, preserving its expectedDescription exactly. Judge whether the described outcome is visibly present, not merely plausible. Include concise visual evidence and a confidence from 0 to 1.",
+    "Score compositionStyleAssessment from 0 to 100 for the finished composition and requested-style realization. Every missing required-visible intervention must materially reduce this score; explain the strongest reasons in its rationale.",
+    "Assess the finished image holistically, not just individual objects. holisticStyleAssessment must report the requested style, perceived primary style, requested-style confidence from 0 to 1, all meaningful conflicting style signals, and the single strongest conflict or null when none exists.",
+    hasCatalogReferences
+      ? "Judge catalog fidelity for each supplied catalog reference using exact visible identity (silhouette, proportions, material, color, construction, and placement), not category similarity."
+      : "No catalog references were supplied; return an empty catalogFidelity array.",
+    "Judge architecture fidelity against the original room: preserved is true only when camera, crop, openings, room proportions, and fixed architecture remain faithful.",
+    "This is report-only QC. Do not request, recommend, instruct, or imply regeneration, editing, or another rendering pass.",
+  ].join(" ");
+}
+
 export const SCORE_BOUNDS: Readonly<Record<keyof StructuralGradeScores, number>> = {
   architecture_camera: 30,
   function_must_keep: 15,
@@ -187,6 +356,150 @@ export function normaliseGrade(raw: unknown): StructuralGradeResult | null {
 
 function unitScore(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1;
+}
+
+/** Parse only complete, schema-conformant report-only post-render QC output. */
+export function normalisePostRenderQualityReport(raw: unknown): PostRenderQualityReport | null {
+  if (!isRecordWithOnlyKeys(raw, [
+    "requiredVisibleInterventions", "compositionStyleAssessment",
+    "holisticStyleAssessment", "catalogFidelity", "architectureFidelity",
+  ])) return null;
+
+  const interventionsRaw = raw.requiredVisibleInterventions;
+  if (!Array.isArray(interventionsRaw)) return null;
+  const requiredVisibleInterventions: RequiredVisibleInterventionResult[] = [];
+  const seenDescriptions = new Set<string>();
+  for (const item of interventionsRaw) {
+    if (!isRecordWithOnlyKeys(item, ["expectedDescription", "detected", "confidence", "evidence"]) ||
+      !nonEmptyString(item.expectedDescription, 500) ||
+      seenDescriptions.has(item.expectedDescription) ||
+      typeof item.detected !== "boolean" ||
+      !unitScore(item.confidence) ||
+      !stringWithin(item.evidence, 500)
+    ) return null;
+    seenDescriptions.add(item.expectedDescription);
+    requiredVisibleInterventions.push({
+      expectedDescription: item.expectedDescription,
+      detected: item.detected,
+      confidence: item.confidence,
+      evidence: item.evidence,
+    });
+  }
+
+  const style = raw.holisticStyleAssessment;
+  if (!isRecordWithOnlyKeys(style, [
+    "requestedStyle", "perceivedPrimaryStyle", "requestedStyleConfidence",
+    "conflictingStyleSignals", "strongestConflict",
+  ]) ||
+    !nonEmptyString(style.requestedStyle, 200) ||
+    !nonEmptyString(style.perceivedPrimaryStyle, 200) ||
+    !unitScore(style.requestedStyleConfidence) ||
+    !Array.isArray(style.conflictingStyleSignals) ||
+    !style.conflictingStyleSignals.every((signal) => nonEmptyString(signal, 300)) ||
+    !(style.strongestConflict === null || nonEmptyString(style.strongestConflict, 300))
+  ) return null;
+
+  const compositionStyle = raw.compositionStyleAssessment;
+  if (!isRecordWithOnlyKeys(compositionStyle, ["score", "rationale"]) ||
+    !integerInRange(compositionStyle.score, 0, 100) ||
+    !nonEmptyString(compositionStyle.rationale, 500)
+  ) return null;
+
+  const catalogRaw = raw.catalogFidelity;
+  if (!Array.isArray(catalogRaw)) return null;
+  const catalogFidelity: CatalogProductFidelityFinding[] = [];
+  const catalogIds = new Set<string>();
+  for (const item of catalogRaw) {
+    const finding = normaliseCatalogFidelityFinding(item);
+    if (!finding || catalogIds.has(finding.product_id)) return null;
+    catalogIds.add(finding.product_id);
+    catalogFidelity.push(finding);
+  }
+
+  const architecture = raw.architectureFidelity;
+  if (!isRecordWithOnlyKeys(architecture, ["preserved", "confidence", "evidence"]) ||
+    typeof architecture.preserved !== "boolean" ||
+    !unitScore(architecture.confidence) ||
+    !stringWithin(architecture.evidence, 500)
+  ) return null;
+
+  return {
+    requiredVisibleInterventions,
+    compositionStyleAssessment: {
+      score: compositionStyle.score,
+      rationale: compositionStyle.rationale,
+    },
+    holisticStyleAssessment: {
+      requestedStyle: style.requestedStyle,
+      perceivedPrimaryStyle: style.perceivedPrimaryStyle,
+      requestedStyleConfidence: style.requestedStyleConfidence,
+      conflictingStyleSignals: [...style.conflictingStyleSignals],
+      strongestConflict: style.strongestConflict,
+    },
+    catalogFidelity,
+    architectureFidelity: {
+      preserved: architecture.preserved,
+      confidence: architecture.confidence,
+      evidence: architecture.evidence,
+    },
+  };
+}
+
+/** Ensure a report accounted for every expected visible intervention once. */
+export function hasCompleteRequiredVisibleInterventionResults(
+  report: PostRenderQualityReport,
+  expectations: readonly RequiredVisibleInterventionExpectation[],
+): boolean {
+  const expected = new Set(expectations.map((item) => item.expectedDescription));
+  const actual = new Set(report.requiredVisibleInterventions.map((item) => item.expectedDescription));
+  return expected.size === actual.size && [...expected].every((description) => actual.has(description));
+}
+
+function normaliseCatalogFidelityFinding(raw: unknown): CatalogProductFidelityFinding | null {
+  if (!isRecordWithOnlyKeys(raw, [
+    "product_id", "detected", "identity_confidence", "shape_match", "material_match",
+    "color_match", "placement_match", "score", "evidence",
+  ]) ||
+    !nonEmptyString(raw.product_id) ||
+    typeof raw.detected !== "boolean" ||
+    !unitScore(raw.identity_confidence) ||
+    !unitScore(raw.shape_match) ||
+    !unitScore(raw.material_match) ||
+    !unitScore(raw.color_match) ||
+    !unitScore(raw.placement_match) ||
+    !integerInRange(raw.score, 0, 100) ||
+    !stringWithin(raw.evidence, 500)
+  ) return null;
+  return {
+    product_id: raw.product_id,
+    detected: raw.detected,
+    identity_confidence: raw.identity_confidence,
+    shape_match: raw.shape_match,
+    material_match: raw.material_match,
+    color_match: raw.color_match,
+    placement_match: raw.placement_match,
+    score: raw.score,
+    evidence: raw.evidence,
+  };
+}
+
+function isRecordWithOnlyKeys(value: unknown, keys: readonly string[]): value is Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const record = value as Record<string, unknown>;
+  return Object.keys(record).length === keys.length &&
+    Object.keys(record).every((key) => keys.includes(key));
+}
+
+function stringWithin(value: unknown, maxLength: number): value is string {
+  return typeof value === "string" && value.length <= maxLength;
+}
+
+function nonEmptyString(value: unknown, maxLength = Number.POSITIVE_INFINITY): value is string {
+  return stringWithin(value, maxLength) && value.length > 0;
+}
+
+function integerInRange(value: unknown, minimum: number, maximum: number): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= minimum && value <= maximum;
 }
 
 export function isGradePassing(

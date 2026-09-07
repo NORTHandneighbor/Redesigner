@@ -9,6 +9,7 @@ import { ObjectStorageService } from "../lib/objectStorage.js";
 import { ProcessImageBody } from "@workspace/api-zod";
 import {
   buildRestylePrompt,
+  describeDimensions,
   parseRoomDimensions,
   parseMoodId,
   EARTHY_MODERN_STYLE_ID,
@@ -252,13 +253,13 @@ router.post(
     }
     // This prompt is only a non-null queue placeholder. The worker replaces it
     // after all persisted planning checkpoints have completed.
-    const prompt = buildRestylePrompt(
+    const prompt = `${buildRestylePrompt(
       normalizedStyleId,
       roomType,
       parsedDims.dims,
       matchedItems,
       parsedMood.moodId,
-    );
+    )} ${describeDimensions(parsedDims.dims)}`.trim();
     req.log.info({
       roomType,
       compatibleProductCount: matchedItems.length,

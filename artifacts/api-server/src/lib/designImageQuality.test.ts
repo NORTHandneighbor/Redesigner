@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  POST_RENDER_QUALITY_JSON_SCHEMA,
+  buildPostRenderQualitySystemPrompt,
   buildDesignQualitySystemPrompt,
+  hasCompleteRequiredVisibleInterventionResults,
   hasCompleteCatalogFidelityDetails,
   isGradePassing,
+  normalisePostRenderQualityReport,
   normaliseGrade,
   type CatalogGradeReference,
 } from "./designImageQuality.js";
@@ -44,6 +48,44 @@ function rawGrade() {
     total: 108,
     detected_style: "earthy modern",
     regeneration_instruction: "",
+  };
+}
+
+function rawPostRenderReport() {
+  return {
+    requiredVisibleInterventions: [{
+      expectedDescription: "A large woven rug anchors the seating area.",
+      detected: true,
+      confidence: 0.94,
+      evidence: "A large natural-fiber rug is clearly visible beneath the sofa and chairs.",
+    }],
+    compositionStyleAssessment: {
+      score: 86,
+      rationale: "The required rug is visible and the composition reads as a coherent Earthy Modern room.",
+    },
+    holisticStyleAssessment: {
+      requestedStyle: "Earthy Modern",
+      perceivedPrimaryStyle: "Earthy Modern",
+      requestedStyleConfidence: 0.91,
+      conflictingStyleSignals: ["The chrome side table reads slightly industrial."],
+      strongestConflict: "The chrome side table reads slightly industrial.",
+    },
+    catalogFidelity: [{
+      product_id: "sofa-1",
+      detected: true,
+      identity_confidence: 0.9,
+      shape_match: 0.92,
+      material_match: 0.86,
+      color_match: 0.9,
+      placement_match: 0.88,
+      score: 88,
+      evidence: "Matching oak frame, arms, cushions, and upholstery.",
+    }],
+    architectureFidelity: {
+      preserved: true,
+      confidence: 0.97,
+      evidence: "The original window wall, door opening, perspective, and proportions remain intact.",
+    },
   };
 }
 
@@ -106,5 +148,71 @@ describe("semantic/design image quality", () => {
     const prompt = buildDesignQualitySystemPrompt(true);
     expect(prompt).toMatch(/identity fidelity, not category similarity/i);
     expect(prompt).toMatch(/silhouette, proportions, upholstery or material/i);
+  });
+});
+
+describe("report-only post-render quality", () => {
+  it("defines a strict report schema with the required style-assessment shape", () => {
+    expect(POST_RENDER_QUALITY_JSON_SCHEMA.additionalProperties).toBe(false);
+    expect(POST_RENDER_QUALITY_JSON_SCHEMA.required).toContain("compositionStyleAssessment");
+    expect(POST_RENDER_QUALITY_JSON_SCHEMA.properties.holisticStyleAssessment.required).toEqual([
+      "requestedStyle",
+      "perceivedPrimaryStyle",
+      "requestedStyleConfidence",
+      "conflictingStyleSignals",
+      "strongestConflict",
+    ]);
+  });
+
+  it("normalizes a complete report without changing structural grading", () => {
+    const report = normalisePostRenderQualityReport(rawPostRenderReport());
+    expect(report?.holisticStyleAssessment).toMatchObject({
+      requestedStyle: "Earthy Modern",
+      perceivedPrimaryStyle: "Earthy Modern",
+      requestedStyleConfidence: 0.91,
+    });
+    expect(report?.requiredVisibleInterventions[0]).toMatchObject({
+      expectedDescription: "A large woven rug anchors the seating area.",
+      detected: true,
+    });
+    expect(report?.architectureFidelity.preserved).toBe(true);
+    expect(report?.compositionStyleAssessment.score).toBe(86);
+  });
+
+  it("rejects extra fields, invalid confidence, and malformed style conflicts", () => {
+    const extra = rawPostRenderReport();
+    Object.assign(extra, { regenerationInstruction: "Try again" });
+    expect(normalisePostRenderQualityReport(extra)).toBeNull();
+
+    const invalidConfidence = rawPostRenderReport();
+    invalidConfidence.requiredVisibleInterventions[0].confidence = 1.01;
+    expect(normalisePostRenderQualityReport(invalidConfidence)).toBeNull();
+
+    const invalidConflict = rawPostRenderReport();
+    invalidConflict.holisticStyleAssessment.strongestConflict = "";
+    expect(normalisePostRenderQualityReport(invalidConflict)).toBeNull();
+  });
+
+  it("requires each expected visible intervention exactly once", () => {
+    const report = normalisePostRenderQualityReport(rawPostRenderReport())!;
+    const expectations = [{ expectedDescription: "A large woven rug anchors the seating area." }];
+    expect(hasCompleteRequiredVisibleInterventionResults(report, expectations)).toBe(true);
+    expect(hasCompleteRequiredVisibleInterventionResults(report, [
+      { expectedDescription: "A sculptural floor lamp is visible." },
+    ])).toBe(false);
+  });
+
+  it("instructs report-only assessment of interventions, style, catalog, and architecture", () => {
+    const prompt = buildPostRenderQualitySystemPrompt(
+      "Earthy Modern",
+      [{ expectedDescription: "A large woven rug anchors the seating area." }],
+      true,
+    );
+    expect(prompt).toMatch(/exactly one requiredVisibleInterventions result/i);
+    expect(prompt).toMatch(/holistically/i);
+    expect(prompt).toMatch(/catalog fidelity/i);
+    expect(prompt).toMatch(/architecture fidelity/i);
+    expect(prompt).toMatch(/missing required-visible intervention must materially reduce this score/i);
+    expect(prompt).toMatch(/do not request, recommend, instruct, or imply regeneration/i);
   });
 });

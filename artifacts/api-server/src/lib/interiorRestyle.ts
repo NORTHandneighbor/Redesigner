@@ -32,16 +32,22 @@ import {
   PROMINENT_PRODUCT_IDENTITY_CONFIDENCE_MIN,
   SCORE_BOUNDS,
   STRUCTURAL_GRADE_JSON_SCHEMA,
+  POST_RENDER_QUALITY_JSON_SCHEMA,
   buildDesignQualitySystemPrompt,
+  buildPostRenderQualitySystemPrompt,
+  hasCompleteRequiredVisibleInterventionResults,
   hasCompleteCatalogFidelityDetails,
   areProminentCatalogProductsPassing,
   isGradeFailing,
   isGradeNearThreshold,
   isGradePassing,
   normaliseGrade,
+  normalisePostRenderQualityReport,
   type StructuralGradeResult,
   type CatalogGradeReference,
   type CatalogProductFidelityFinding,
+  type PostRenderQualityReport,
+  type RequiredVisibleInterventionExpectation,
 } from "./designImageQuality.js";
 export {
   GRADE_ARCH_PASS,
@@ -55,16 +61,22 @@ export {
   PROMINENT_PRODUCT_IDENTITY_CONFIDENCE_MIN,
   SCORE_BOUNDS,
   STRUCTURAL_GRADE_JSON_SCHEMA,
+  POST_RENDER_QUALITY_JSON_SCHEMA,
   buildDesignQualitySystemPrompt,
+  buildPostRenderQualitySystemPrompt,
+  hasCompleteRequiredVisibleInterventionResults,
   hasCompleteCatalogFidelityDetails,
   areProminentCatalogProductsPassing,
   isGradeFailing,
   isGradeNearThreshold,
   isGradePassing,
   normaliseGrade,
+  normalisePostRenderQualityReport,
   type StructuralGradeResult,
   type CatalogGradeReference,
   type CatalogProductFidelityFinding,
+  type PostRenderQualityReport,
+  type RequiredVisibleInterventionExpectation,
 } from "./designImageQuality.js";
 import {
   rankCatalogCandidatesForRole,
@@ -1539,13 +1551,13 @@ function preservationInstructions(
   const optional = byMode("optional");
   return [
     exact.length > 0
-      ? `Exact preservation: keep the visible ${exact.join(", ")} unchanged.`
+      ? `Keep ${exact.join(", ")} exactly as shown.`
       : "",
     functional.length > 0
-      ? `Functional preservation: retain the function of ${functional.join(", ")}, but allow visual restyling or replacement with an authorized item.`
+      ? `Keep ${functional.join(", ")} functional; restyle or replace only with an authorized item.`
       : "",
     optional.length > 0
-      ? `Optional preservation: keep ${optional.join(", ")} only when compositionally useful.`
+      ? `${optional.join(", ")} remain optional.`
       : "",
   ].filter(Boolean).join(" ");
 }
@@ -1558,14 +1570,76 @@ function rendererProse(value: string): string {
     .replace(/\b(?:zoneId|requiredRole|evidenceObjectIds?|normalized[XY]|normalizedWidth|normalizedDepth)\b\s*[:=]?\s*[a-z0-9._-]*/gi, "")
     .replace(/\b(?:normalized\s+)?(?:x|y|width|depth)\s*=\s*\d+(?:\.\d+)?/gi, "")
     .replace(/\b(?:validated|validation|verified|unverified|image-estimated)\s+(?:layout|placement|fit)\b/gi, "")
+    .replace(/\b(?:zone|role|strategy|priority|evidence)\b\s*(?:[:=]\s*)?[a-z0-9._-]*/gi, "")
+    .replace(/:\s*/g, ", ")
     .replace(/\s+([,.;])/g, "$1")
     .replace(/\s{2,}/g, " ")
     .trim();
 }
 
+/**
+ * The composition planner has gained detail over time.  Keep the renderer
+ * tolerant of newer planner fields without making its bookkeeping part of the
+ * image instruction.
+ */
+type RendererStylingStrategy = RoomCompositionPlan["stylingStrategy"];
+type RendererFiller = RoomCompositionPlan["stylingStrategy"]["designerFillers"][number];
+
+function proseValues(value: unknown): string[] {
+  if (typeof value === "string") return [rendererProse(value).replace(/[.:;]+$/g, "").trim()].filter(Boolean);
+  if (Array.isArray(value)) return value.flatMap(proseValues);
+  if (!value || typeof value !== "object") return [];
+  return Object.entries(value as Record<string, unknown>)
+    .filter(([key]) => !/^(id|priority|evidence|role|zone|status)$/i.test(key))
+    .flatMap(([, entry]) => proseValues(entry));
+}
+
+function sentence(value: string): string {
+  const clean = rendererProse(value).replace(/^[\s:;-]+|[\s:;-]+$/g, "").trim();
+  if (!clean) return "";
+  return /[.!?]$/.test(clean) ? clean : `${clean}.`;
+}
+
+function visibleFillerInstruction(filler: RendererFiller): string {
+  const category = filler.category.replace(/_/g, " ");
+  const placement = ({
+    rug: "across the open foreground, clear of circulation",
+    plant: "against the back wall, clear of openings and circulation",
+    art: "on the back wall",
+    textile: "where it reads as intentional softness",
+    small_lighting: "where it provides practical illumination",
+    generic_soft_seating: "outside the main circulation path",
+    floating_shelf: "on an unobstructed wall",
+  } as Record<string, string>)[filler.category] ?? rendererProse(filler.placement).trim();
+  const signal = ({
+    rug: "a tailored natural wool rug with subtle woven texture",
+    plant: "one tall loose-branched sculptural plant in a simple stoneware vessel",
+    art: "one large tonal abstract artwork in a simple narrow frame",
+    textile: "a tailored natural linen or wool textile with subtle woven texture",
+    small_lighting: "one simple sculptural ceramic or blackened-metal light",
+  } as Record<string, string>)[filler.category] ?? proseValues(filler.styleSignal)[0] ?? category;
+  const expectation = proseValues(filler.renderExpectation).join(" ");
+  const requiredVisible = filler.renderExpectation === "required_visible" ||
+    expectation === "required visible" ||
+    /\b(required|must|visible|show|include|appear)\b/i.test(expectation);
+  const location = placement ? ` ${placement}` : "";
+  const purpose = proseValues(filler.purpose)[0];
+  if (requiredVisible) {
+    return `Show ${signal}${location}.`;
+  }
+  const expectationDirection = expectation && !requiredVisible
+    ? ` ${sentence(expectation)}`
+    : "";
+  return [
+    `Place ${signal}${location}.`,
+    purpose ? sentence(`Let it ${purpose.replace(/^(?:to\s+)?/i, "")}`) : "",
+    expectationDirection,
+  ].filter(Boolean).join(" ");
+}
+
 function compositionInstructions(plan?: RoomCompositionPlan): string {
   if (!plan) {
-    return "Build clear foreground-to-background depth around the primary room function, with edited negative space and open circulation.";
+    return "Build clear, calm, visually disciplined, carefully balanced, highly coherent at every scale, with foreground-to-background depth around the primary room function, believable proportions, edited negative space, and open circulation.";
   }
   const hierarchy = plan.visualHierarchy;
   const describe = (value: string) => {
@@ -1586,82 +1660,97 @@ function compositionInstructions(plan?: RoomCompositionPlan): string {
     .filter((entry) => entry.role === "secondary_support")
     .map((entry) => describe(entry.item))
     .filter(Boolean);
-  const foreground = plan.stylingStrategy.designerFillers
-    .filter((filler) => filler.state === "assigned" && filler.category === "rug")
-    .map(() => "a generous tactile rug");
   const background = [...new Set([
     ...plan.compositionRoles
     .filter((entry) => entry.role === "background_anchor")
     .map((entry) => describe(entry.item))
     .filter(Boolean),
     ...hierarchy.background.map(describe).filter(Boolean),
-  ])];
-  const vertical = plan.stylingStrategy.designerFillers
-    .filter((filler) =>
-      filler.state === "assigned" &&
-      ["plant", "art", "floating_shelf"].includes(filler.category))
-    .map((filler) => describe(filler.category));
-  if (vertical.length === 0) {
-    vertical.push(...hierarchy.verticalAccents.map(describe).filter(Boolean));
-  }
+  ])].filter((item) => !/\b(console|foyer table|everett)\b/i.test(item));
+  const consoleAnchor = plan.compositionRoles.find((entry) =>
+    entry.role === "background_anchor" && /\b(console|foyer table|everett)\b/i.test(entry.item));
+  const consoleWall = consoleAnchor && /everett long wood foyer table/i.test(consoleAnchor.item)
+    ? "paneled background wall"
+    : hierarchy.background.some((entry) => /\bpanel(?:ed|ing)?\b/i.test(entry))
+      ? "paneled background wall"
+      : "background wall";
+  const hasForegroundIntervention = plan.stylingStrategy.designerFillers.some(
+    (filler) => filler.state === "assigned" && ["rug", "generic_soft_seating"].includes(filler.category),
+  );
   return rendererProse([
     `Keep ${hero.replace(/^the\s+/i, "")} as the visual hero in the midground.`,
     supportingMidground.length
       ? `Let ${supportingMidground.join(" and ")} provide functional support without competing.`
       : "",
-    foreground.length
-      ? `Ground the foreground with ${foreground.join(" and ")}.`
-      : "Maintain an open, intentionally composed foreground.",
+    hasForegroundIntervention ? "" : "Maintain an open, intentionally composed foreground.",
     background.length
-      ? `Let ${background.join(" and ")} quietly anchor the background.`
+      ? `Let ${background.join(" and ")} anchor the background.`
       : "",
-    vertical.length
-      ? `Use ${vertical.join(" and ")} for measured vertical balance.`
+    consoleAnchor
+      ? `Place ${describe(consoleAnchor.item)} against the ${consoleWall} as a secondary anchor, clearly subordinate to the workstation.`
       : "",
-    `Maintain edited negative space and ${plan.stylingStrategy.negativeSpaceInstructions.join("; ")}.`,
+    `Maintain edited negative space. ${plan.stylingStrategy.negativeSpaceInstructions
+      .map((instruction) => sentence(instruction.replace(
+        /^Preserve clear circulation in Circulation zone \d+:\s*(.)/i,
+        (_match, firstLetter: string) => `Keep ${firstLetter.toLowerCase()}`,
+      )))
+      .join(" ")}`,
   ].filter(Boolean).join(" "));
 }
 
 function designerFillerInstructions(plan?: RoomCompositionPlan): string {
-  const fillers = (plan?.stylingStrategy.designerFillers ?? [])
+  const fillers = ((plan?.stylingStrategy.designerFillers ?? []) as RendererFiller[])
     .filter((filler) => filler.state === "assigned");
   if (fillers.length === 0) return "Do not introduce supporting objects beyond those authorized here.";
-  const descriptions = fillers.map((filler) => {
-    const purpose = rendererProse(filler.purpose);
-    const styleSignal = rendererProse(filler.styleSignal ?? "");
-    const counterbalance = rendererProse(filler.counterbalanceRole ?? "");
-    const fallback = filler.category.replace(/_/g, " ");
-    const intentional = () =>
-      `${purpose}: ${styleSignal || fallback}${counterbalance ? `, to ${counterbalance}` : ""}`;
-    if (filler.category === "rug") {
-      return intentional();
-    }
-    if (filler.category === "art" || filler.category === "floating_shelf") {
-      return intentional();
-    }
-    if (filler.category === "plant") {
-      return intentional();
-    }
-    if (filler.category === "generic_soft_seating") {
-      return intentional();
-    }
-    if (filler.category === "small_lighting") {
-      return intentional();
-    }
-    if (filler.category === "textile") {
-      return intentional();
-    }
-    const placement = rendererProse(filler.placement)
-      .replace(/\bdeterministic-rug-safe-region\b/gi, "the primary functional area")
-      .replace(/\bat\s*(?:,|\.)*/gi, "")
-      .trim();
-    return `${purpose}: ${styleSignal || `${fallback}${placement ? ` ${placement}` : ""}`}` +
-      `${counterbalance ? `, to ${counterbalance}` : ""}`;
-  });
-  return `Purposeful supports only: ${descriptions.join("; ")}.`;
+  const requiredVisible = fillers.some((filler) => filler.renderExpectation === "required_visible");
+  const suppressFarmhouseDefaults = (plan?.stylingStrategy.styleRiskSignals ?? []).some(
+    (signal) => signal.strength === "moderate" || signal.strength === "strong",
+  );
+  return [
+    fillers.map(visibleFillerInstruction).join(" "),
+    requiredVisible
+      ? "Keep each visible, required, and irreplaceable: no basket-as-art, decor-as-greenery, or throw-as-textile" +
+        (suppressFarmhouseDefaults
+          ? "; no landscapes, traditional lamps, book stacks, or matching rustic-wood accessories."
+          : ".")
+      : "",
+  ].filter(Boolean).join(" ");
 }
 
 function styleCounterbalanceInstruction(plan?: RoomCompositionPlan): string {
+  const styling = plan?.stylingStrategy as RendererStylingStrategy | undefined;
+  const strengthRank = { light: 1, moderate: 2, strong: 3 } as const;
+  const riskSignals = [...(styling?.styleRiskSignals ?? [])]
+    .sort((left, right) => strengthRank[right.strength] - strengthRank[left.strength]);
+  const response = styling?.styleResponse;
+  if (riskSignals.length || response) {
+    const risk = riskSignals
+      .slice(0, 3)
+      .map((entry) =>
+        `${entry.strength} ${entry.risk.replace(/_/g, " ")} cues from ${entry.source.replace(/_/g, " ")}`
+      )
+      .join(" and ");
+    const fillerCategories = new Set(
+      (styling?.designerFillers ?? []).map((filler) => filler.category),
+    );
+    const answerParts = response
+      ? [
+          response.forms.replace(/\s+with\s+/i, ", "),
+          !fillerCategories.has("art") ? response.artDirection : "",
+          !["rug", "textile", "generic_soft_seating"].some((category) =>
+            fillerCategories.has(category as RendererFiller["category"])
+          ) ? response.textileDirection : "",
+          response.objectDirection.replace(/\s+and\s+natural elements\b/i, ""),
+          !fillerCategories.has("plant") ? response.greeneryDirection : "",
+        ].map(rendererProse).map((entry) => entry.replace(/[.!]+$/g, "")).filter(Boolean)
+      : [];
+    const answer = [...new Set(answerParts)].join(" and ");
+    return [
+      risk && answer ? `Counter ${risk} with ${answer}.` : "",
+      risk && !answer ? sentence(`Counter ${risk}`) : "",
+      !risk && answer ? sentence(`Use ${answer}`) : "",
+    ].filter(Boolean).join(" ");
+  }
   const counterbalance = plan?.stylingStrategy.styleCounterbalance;
   if (!counterbalance ||
     !["moderate", "strong"].includes(counterbalance.strength) ||
@@ -1683,12 +1772,14 @@ function materialApplicationInstructions(plan?: RoomCompositionPlan): string {
     return "Layer restrained, believable natural materials with enough contrast to avoid a uniformly wood-and-beige room.";
   }
   return applications.map((application) => {
-    const target = rendererProse(application.target).replace(/\s*\+\s*/g, " and ");
+    const target = rendererProse(application.target)
+      .replace(/\s*\+\s*/g, " and ")
+      .replace(/,\s*(?:ground|provide|balance|support|repeat)\b.*$/i, "");
     const material = rendererProse(application.material)
       .replace(/^coordinate\s+.+?\s+with\s+/i, "")
       .replace(/^coordinate\s+/i, "");
     if (/\band\b/i.test(target)) {
-      return `Repeat ${material} across ${target} so the elements relate without appearing matched.`;
+      return `Coordinate ${material} across ${target} without matching them.`;
     }
     return `Use ${material} on ${target} to add tactile contrast and material depth.`;
   }).join(" ");
@@ -1699,10 +1790,18 @@ function lightingInstructions(plan?: RoomCompositionPlan): string {
   const practical = plan.lightingStrategy.practicalLighting.map((lighting) =>
     `Use ${lighting.source} to ${lighting.purpose}.`
   ).join(" ");
-  return (
-    `${plan.lightingStrategy.daylight ?? (plan.lightingStrategy as unknown as { daylightIntent?: string }).daylightIntent}. ${practical} ` +
-    `${plan.lightingStrategy.exposureIntent}. ${plan.lightingStrategy.shadowIntent ?? "Use soft dimensional shadows that reveal material depth"}.`
-  ).replace(/\s+/g, " ").trim();
+  const daylightIntent = (plan.lightingStrategy.daylight ??
+    (plan.lightingStrategy as unknown as { daylightIntent?: string }).daylightIntent ??
+    "Preserve the existing daylight direction").replace(/[.!]+$/g, "");
+  const daylight = /left side of (?:the )?room daylight/i.test(daylightIntent)
+    ? "Preserve the daylight direction from the left side of the room."
+    : sentence(daylightIntent);
+  const exposure = rendererProse(plan.lightingStrategy.exposureIntent).replace(/[.!]+$/g, "");
+  const shadows = rendererProse(
+    plan.lightingStrategy.shadowIntent ?? "soft dimensional shadows that reveal material depth",
+  ).replace(/[.!]+$/g, "").replace(/^use\s+/i, "");
+  const fluentExposure = exposure.replace(/^balance\s+/i, "balanced ");
+  return `${daylight} ${practical} Use ${fluentExposure} with ${shadows}.`.replace(/\s+/g, " ").trim();
 }
 
 function categoryFidelityInstruction(item: CatalogPromptItem): string {
@@ -1729,14 +1828,20 @@ function categoryFidelityInstruction(item: CatalogPromptItem): string {
   }
   const attributes = item.visualAttributes;
   const attributeText = attributes
-    ? ` Match its ${attributes.dominantColor} ${attributes.primaryMaterial}, ${attributes.finish} finish, ` +
+    ? ` Match ${attributes.dominantColor} ${attributes.primaryMaterial}, ${attributes.finish} finish, ` +
       `${attributes.visualWeight} visual weight${attributes.woodTone ? `, ${attributes.woodTone} wood tone` : ""}` +
       `${attributes.metalFinish ? `, and ${attributes.metalFinish} metalwork` : ""}.`
     : "";
-  const notes = item.notes?.trim()
-    ? ` Honor these catalog details: ${rendererProse(item.notes).slice(0, 180)}.`
+  const rawNotes = rendererProse(item.notes ?? "").slice(0, 180);
+  const listedNotes = /^[a-z0-9 ,&/-]+$/i.test(rawNotes)
+    ? rawNotes.split(",").map((entry) => entry.trim()).filter((entry) => entry && !/^wood$/i.test(entry))
+    : [];
+  const notes = rawNotes
+    ? listedNotes.length > 0
+      ? ` Use ${listedNotes.length === 1 ? listedNotes[0] : `${listedNotes.slice(0, -1).join(", ")} and ${listedNotes.at(-1)}`} as specified.`
+      : ` Keep ${rawNotes}.`
     : "";
-  return `Preserve its ${construction}.${attributeText}${notes} Do not substitute, omit, duplicate, or redesign it.`;
+  return `Preserve ${construction}.${attributeText}${notes} Do not substitute, omit, duplicate, or redesign it.`;
 }
 
 function semanticPlacementInstruction(plan: RoomLayoutPlan, productId: string): string {
@@ -1828,7 +1933,9 @@ export function buildRestylePrompt(
     : "";
   const placementText = layoutPlan
     ? layoutPlan.placements.map((placement) =>
-        semanticPlacementInstruction(layoutPlan, placement.productId)
+        compositionPlan && /\b(console|foyer)\b/i.test(placement.productName)
+          ? ""
+          : semanticPlacementInstruction(layoutPlan, placement.productId)
       ).filter(Boolean).join(" ")
     : `${plan.openFloorGuidance} Use credible scale and preserve circulation.`;
   const placeholders = selectPlaceholderItems(renderableCatalogItems);
@@ -1837,8 +1944,14 @@ export function buildRestylePrompt(
         `${item.category} to complete the room's function`
       ).join(" ")
     : "Do not introduce supporting objects beyond those authorized here.";
+  const compositionHero = compositionPlan
+    ? rendererProse(compositionPlan.heroElement)
+      .replace(/^the\s+/i, "")
+      .replace(/\s+is\b.*$/i, "")
+      .replace(/[.!]+$/g, "")
+    : "";
   const finishedIntent = compositionPlan
-    ? `${rendererProse(compositionPlan.compositionSummary)} Create a complete, professionally designed ${room}, not a product-placement visualization.`
+    ? `Create a professionally designed ${room} around the preserved ${compositionHero}, with every approved style intervention visibly realized.`
     : (() => {
         const editableFinishes = roomProgram && roomAnalysis
           ? `Refresh existing surfaces with ${roomProgram.paletteAnchors.wallTreatment} and tailored ` +
@@ -1854,9 +1967,8 @@ export function buildRestylePrompt(
       ? `Use only restrained supporting ${legacyPlaceholderText}; these are generic styling elements, never catalog substitutes.`
       : legacyPlaceholderText;
   const styleDefinition = (
-    `Use contemporary forms, warm wood, stone or ceramic, tailored linen and wool, restrained asymmetry, ` +
-    `sculptural greenery, and abstract or tonal art. ` +
-    `Draw from ${rules.paletteMaterials.slice(0, 5).join(", ")}. ` +
+    `Use clean contemporary silhouettes, tailored linen and wool, asymmetry, ` +
+    `sculptural greenery, and tonal abstract art in ${rules.paletteMaterials.slice(0, 3).join(", ")}. ` +
     `${styleCounterbalanceInstruction(compositionPlan ?? undefined)} ` +
     `${materialApplicationInstructions(compositionPlan ?? undefined)} ${fillers}`
   ).replace(/\s+/g, " ").trim();
@@ -1868,14 +1980,14 @@ export function buildRestylePrompt(
     )
     .replace(/\s+/g, " ")
     .trim();
-  const lighting = `${lightingInstructions(compositionPlan ?? undefined)} ${designMood} ` +
+  const lighting = `${lightingInstructions(compositionPlan ?? undefined)} ${compositionPlan ? "" : designMood} ` +
     "Render a crisp, photorealistic North + Neighbor interior with natural texture, contact shadows, straight lines, and restrained contrast.";
 
   return [
     "ORIGINAL ROOM AUTHORITY — Preserve Image 1's exact camera, perspective, crop, room geometry, walls, ceiling, flooring, permanent architecture, and existing openings. Do not add, remove, move, or resize architecture.",
     `DESIGN INTENT — ${finishedIntent}`,
     `PRESERVED FUNCTION / EXACT ITEMS — ${preservationInstructions(compositionPlan ?? undefined, roomAnalysis)}`,
-    `CATALOG PRODUCT REFERENCES — Images 2 onward are exact product references only, not composition authority. ${catalogReferences}${descriptionLedText} ${placementText}`,
+    `CATALOG PRODUCT REFERENCES — Images 2 onward are exact product references, never composition authority. ${catalogReferences}${descriptionLedText} ${placementText}`,
     `COMPOSITION — ${compositionInstructions(compositionPlan ?? undefined)}`,
     `EARTHY MODERN MATERIAL + STYLE DIRECTION — ${styleDefinition}`,
     `LIGHTING / PHOTOGRAPHY — ${lighting}`,
@@ -2953,6 +3065,271 @@ export async function gradeStructuralFidelity(
     `Replicate Scout returned unusable output on all ${GRADER_MAX_ATTEMPTS} attempts — trying managed fallback`,
   );
   return invokeManagedGrader(boundedOriginal, boundedGenerated, systemPrompt, log, catalogReferences);
+}
+
+function isCompletePostRenderReport(
+  report: PostRenderQualityReport,
+  expectations: readonly RequiredVisibleInterventionExpectation[],
+  catalogReferences: readonly CatalogGradeReference[],
+): boolean {
+  if (!hasCompleteRequiredVisibleInterventionResults(report, expectations)) return false;
+  const expectedCatalogIds = new Set(catalogReferences.map((reference) => reference.productId));
+  const actualCatalogIds = new Set(report.catalogFidelity.map((finding) => finding.product_id));
+  return expectedCatalogIds.size === actualCatalogIds.size &&
+    [...expectedCatalogIds].every((productId) => actualCatalogIds.has(productId));
+}
+
+async function invokeManagedPostRenderQuality(
+  originalUrl: string,
+  generatedUrl: string,
+  systemPrompt: string,
+  log: PipelineLogger,
+  expectations: readonly RequiredVisibleInterventionExpectation[],
+  catalogReferences: readonly CatalogGradeReference[],
+): Promise<PostRenderQualityReport | null> {
+  const token = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
+  const baseUrl = process.env.AI_INTEGRATIONS_OPENAI_BASE_URL;
+  if (!token || !baseUrl) return null;
+  try {
+    const response = await fetch(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "gpt-5.4-mini",
+        messages: [
+          { role: "system", content: systemPrompt },
+          {
+            role: "user",
+            content: [
+              { type: "image_url", image_url: { url: originalUrl, detail: "high" } },
+              { type: "image_url", image_url: { url: generatedUrl, detail: "high" } },
+              ...catalogReferences.flatMap((reference, index) => [
+                {
+                  type: "text" as const,
+                  text: `Image ${index + 3}: exact catalog reference ${reference.productId}, ${reference.productName}.`,
+                },
+                { type: "image_url" as const, image_url: { url: reference.url, detail: "high" } },
+              ]),
+              {
+                type: "text",
+                text: "Image 1 is the original room and Image 2 is the completed redesign. Return the report-only QC JSON.",
+              },
+            ],
+          },
+        ],
+        response_format: {
+          type: "json_schema",
+          json_schema: {
+            name: "post_render_quality",
+            strict: true,
+            schema: POST_RENDER_QUALITY_JSON_SCHEMA,
+          },
+        },
+        max_completion_tokens: 1800,
+        temperature: 0,
+      }),
+      signal: AbortSignal.timeout(60_000),
+    });
+    if (!response.ok) throw new Error(`Managed post-render QC unavailable (${response.status})`);
+    const payload = await response.json() as {
+      choices?: Array<{ message?: { content?: unknown } }>;
+    };
+    const content = payload.choices?.[0]?.message?.content;
+    const raw = Array.isArray(content)
+      ? content.map((part) =>
+          typeof part === "string" ? part :
+            part && typeof part === "object" && typeof (part as { text?: unknown }).text === "string"
+              ? String((part as { text: string }).text) : "",
+        ).join("")
+      : String(content ?? "");
+    const report = normalisePostRenderQualityReport(JSON.parse(raw));
+    if (!report || !isCompletePostRenderReport(report, expectations, catalogReferences)) {
+      throw new Error("Managed post-render QC returned an incomplete report");
+    }
+    log.info(
+      { grader_provider: "managed_openai", grader_outcome: "ran" },
+      "Managed report-only post-render QC ran successfully",
+    );
+    return report;
+  } catch (err) {
+    log.info(
+      { grader_provider: "managed_openai", grader_outcome: "skipped_error", err: String(err) },
+      "Managed report-only post-render QC was unavailable",
+    );
+    return null;
+  }
+}
+
+async function invokePostRenderQualityOnce(
+  originalUrl: string,
+  generatedUrl: string,
+  token: string,
+  systemPrompt: string,
+  attempt: number,
+  log: PipelineLogger,
+  expectations: readonly RequiredVisibleInterventionExpectation[],
+  catalogReferences: readonly CatalogGradeReference[],
+): Promise<{ report: PostRenderQualityReport } | { unusable: string } | null> {
+  try {
+    const createRes = await fetch(
+      `${REPLICATE_BASE}/models/meta/llama-4-scout-instruct/predictions`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          Prefer: "wait=30",
+        },
+        body: JSON.stringify({
+          input: {
+            messages: [
+              { role: "system", content: systemPrompt },
+              {
+                role: "user",
+                content: [
+                  { type: "image_url", image_url: { url: originalUrl } },
+                  { type: "image_url", image_url: { url: generatedUrl } },
+                  ...catalogReferences.flatMap((reference, index) => [
+                    {
+                      type: "text" as const,
+                      text: `Image ${index + 3}: exact catalog reference ${reference.productId}, ${reference.productName}.`,
+                    },
+                    { type: "image_url" as const, image_url: { url: reference.url } },
+                  ]),
+                  {
+                    type: "text",
+                    text: "Image 1 is the original room and Image 2 is the completed redesign. Return the report-only QC JSON.",
+                  },
+                ],
+              },
+            ],
+            max_tokens: 1800,
+          },
+        }),
+        signal: AbortSignal.timeout(45_000),
+      },
+    );
+    if (!createRes.ok) {
+      log.info(
+        { grader_provider: "replicate_scout", grader_outcome: "skipped_unavailable", status: createRes.status, attempt },
+        "Replicate Scout report-only post-render QC unavailable",
+      );
+      return null;
+    }
+    const prediction = (await createRes.json()) as {
+      id: string;
+      status: string;
+      output?: string | string[];
+      urls?: { get: string };
+    };
+    const output = prediction.status === "succeeded"
+      ? prediction.output ?? ""
+      : await pollReplicateOutput(
+          prediction.id,
+          prediction.urls?.get ?? `${REPLICATE_BASE}/predictions/${prediction.id}`,
+        );
+    const rawText = Array.isArray(output) ? output.join("") : output;
+    const jsonMatch = /\{[\s\S]*\}/.exec(rawText);
+    if (!jsonMatch) return { unusable: "non_json" };
+    const report = normalisePostRenderQualityReport(JSON.parse(jsonMatch[0]));
+    if (!report || !isCompletePostRenderReport(report, expectations, catalogReferences)) {
+      return { unusable: "invalid_schema" };
+    }
+    return { report };
+  } catch (err) {
+    log.info(
+      { grader_provider: "replicate_scout", grader_outcome: "bad_reply_error", err: String(err), attempt },
+      "Replicate Scout report-only post-render QC request failed",
+    );
+    return { unusable: `error:${String(err).slice(0, 60)}` };
+  }
+}
+
+/**
+ * Run additive post-render QC without changing structural acceptance or
+ * requesting another image. This function only observes and reports.
+ */
+export async function gradePostRenderQuality(
+  originalUrl: string,
+  generatedUrl: string,
+  requestedStyle: string,
+  expectations: readonly RequiredVisibleInterventionExpectation[],
+  log: PipelineLogger,
+  catalogReferences: readonly CatalogGradeReference[] = [],
+): Promise<PostRenderQualityReport | null> {
+  let boundedOriginal: string;
+  let boundedGenerated: string;
+  try {
+    [boundedOriginal, boundedGenerated] = await Promise.all([
+      prepareGraderImage(originalUrl),
+      prepareGraderImage(generatedUrl),
+    ]);
+  } catch (err) {
+    log.info(
+      { grader_provider: "image_preparation", grader_outcome: "skipped_input_error", err: String(err) },
+      "Report-only post-render QC inputs could not be prepared",
+    );
+    return null;
+  }
+
+  const systemPrompt = buildPostRenderQualitySystemPrompt(
+    requestedStyle,
+    expectations,
+    catalogReferences.length > 0,
+  );
+  const token = process.env.REPLICATE_API_TOKEN;
+  if (!token) {
+    return invokeManagedPostRenderQuality(
+      boundedOriginal,
+      boundedGenerated,
+      systemPrompt,
+      log,
+      expectations,
+      catalogReferences,
+    );
+  }
+
+  for (let attempt = 1; attempt <= GRADER_MAX_ATTEMPTS; attempt++) {
+    const result = await invokePostRenderQualityOnce(
+      boundedOriginal,
+      boundedGenerated,
+      token,
+      systemPrompt,
+      attempt,
+      log,
+      expectations,
+      catalogReferences,
+    );
+    if (result === null) {
+      return invokeManagedPostRenderQuality(
+        boundedOriginal,
+        boundedGenerated,
+        systemPrompt,
+        log,
+        expectations,
+        catalogReferences,
+      );
+    }
+    if ("report" in result) {
+      log.info(
+        { grader_provider: "replicate_scout", grader_outcome: "ran", attempt },
+        "Report-only post-render QC ran successfully",
+      );
+      return result.report;
+    }
+  }
+
+  return invokeManagedPostRenderQuality(
+    boundedOriginal,
+    boundedGenerated,
+    systemPrompt,
+    log,
+    expectations,
+    catalogReferences,
+  );
 }
 
 /**

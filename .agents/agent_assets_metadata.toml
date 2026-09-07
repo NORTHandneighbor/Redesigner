@@ -161,3 +161,59 @@ mtime_ms = 1788817378828
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/9dd7a597-b9ad-4fd1-85a6-5cff418e25b0/3ad4e672-03e9-44ab-9a62-95062e168661"
 storage_version_token = "1788817384389455"
 content_type = "text/plain"
+
+[[outputs]]
+id = "AXfqIt1JasyngLcU65Aa4"
+uri = "file://reports/office-acceptance-2026-09-07T22-13-35-073Z-9eca11c8.json"
+type = "unspecified"
+title = "Office acceptance report"
+description = "Immutable report for the single persisted-office candidate, including structural grade, intervention QC, final-style assessment, catalog fidelity, architecture fidelity, and hashes."
+logical_id = "2ccc4534-b38b-4301-bfb5-a361d618fdc8"
+content_hash = "sha256:10613232aefb0cf3791d3ccc4f690516902c88417d43478933a2fa36dd2b8e4a"
+size = 41525
+mtime_ms = 1788819373590
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/2ccc4534-b38b-4301-bfb5-a361d618fdc8/43ad192c-9b06-40f8-8c58-7ac136929d47"
+storage_version_token = "1788819477351970"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "q2fYXGD1A-aLzI3sfdyeu"
+uri = "file://reports/office-acceptance-2026-09-07T22-13-35-073Z-9eca11c8.png"
+type = "image"
+title = "Office acceptance render"
+description = "The one and only GPT Image 2 candidate generated for the persisted office acceptance run."
+logical_id = "1d8dfe97-c783-4756-a5bb-57ec66aace2a"
+content_hash = "sha256:df6a68e7ae9bf69babc5893d2aab9d94a929c935c807113ff42751c309d5fc0c"
+size = 7200786
+mtime_ms = 1788819373590
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/1d8dfe97-c783-4756-a5bb-57ec66aace2a/c36570cb-d513-4c01-9236-8be43b31818e"
+storage_version_token = "1788819478561793"
+content_type = "image/png"
+
+[[outputs]]
+id = "I9oSN7u-XmAdG2O_EJIKQ"
+uri = "file://reports/office-acceptance-2026-09-07T22-13-35-073Z-9eca11c8-exports/CompositionDesignDecisions.json"
+type = "unspecified"
+title = "CompositionDesignDecisions export"
+description = "The exact strictly validated Scout decisions reused for the final render."
+logical_id = "53a514cf-977e-4d70-813f-92ee6a13f937"
+content_hash = "sha256:8d5cbd5d71a818453fe0ea8e6b1ee10dad987a831933de589fed73e2b8e0ce36"
+size = 2032
+mtime_ms = 1788819450382
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/53a514cf-977e-4d70-813f-92ee6a13f937/7afc4cee-8ba9-4cf2-9bab-aeb425b826d6"
+storage_version_token = "1788819479328365"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "AJeB2Ftql4Yq-VxpK8UEd"
+uri = "file://reports/office-acceptance-2026-09-07T22-13-35-073Z-9eca11c8-exports/final-renderer-prompt.txt"
+type = "text"
+title = "Final renderer prompt"
+description = "The exact fluent eight-section, 447-word prompt sent to GPT Image 2."
+logical_id = "fc6d5009-3a8f-4795-86b0-6a3de52a554a"
+content_hash = "sha256:1a70aadcf8f6ab34fc79093258ef108888902adab699240cc67a5d65965d59f7"
+size = 3100
+mtime_ms = 1788819450382
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/fc6d5009-3a8f-4795-86b0-6a3de52a554a/d7108e94-d3e4-4ffd-aad6-591186347d1e"
+storage_version_token = "1788819479977591"
+content_type = "text/plain"
