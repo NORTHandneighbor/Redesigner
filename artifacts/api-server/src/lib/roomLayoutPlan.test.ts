@@ -188,6 +188,8 @@ describe("validateRoomLayoutPlan", () => {
     expect(describeRoomLayout(plan)).toMatch(/Preserve every identified circulation path/);
     expect(placementInstruction(plan, "carolina")).toMatch(/right side of the room/);
     expect(placementInstruction(plan, "carolina")).toMatch(/accepted placement.*do not relocate.*substitute/i);
+    expect(placementInstruction(plan, "cubby")).toMatch(/against the window wall/i);
+    expect(placementInstruction(plan, "cubby")).not.toMatch(/through the middle depth/i);
   });
 
   it("rejects overlap and reduces the product count instead of squeezing products together", () => {

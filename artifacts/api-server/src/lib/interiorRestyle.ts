@@ -1560,8 +1560,11 @@ function rendererOpeningInventory(analysis?: RoomAnalysis | null): string {
 function compositionInstructions(plan?: RoomCompositionPlan): string {
   if (!plan) return "Create clear foreground, midground, and background depth around the accepted room layout.";
   const hierarchy = plan.visualHierarchy;
+  const roles = (plan.compositionRoles ?? []).map((entry) =>
+    `${entry.item}: ${entry.role.replace(/_/g, " ")}`).join("; ");
   return (
     `Make ${plan.heroElement} the visual hero. ` +
+    (roles ? `Visual roles: ${roles}. ` : "") +
     `Foreground: ${hierarchy.foreground.join("; ")}. ` +
     `Midground: ${hierarchy.midground.join("; ")}. ` +
     `Background: ${hierarchy.background.join("; ")}. ` +
@@ -1596,8 +1599,8 @@ function lightingInstructions(plan?: RoomCompositionPlan): string {
     `Use ${lighting.source} to ${lighting.purpose}.`
   ).join(" ");
   return (
-    `${plan.lightingStrategy.daylightIntent}. ${practical} ` +
-    `${plan.lightingStrategy.exposureIntent}.`
+    `${plan.lightingStrategy.daylight ?? (plan.lightingStrategy as unknown as { daylightIntent?: string }).daylightIntent}. ${practical} ` +
+    `${plan.lightingStrategy.exposureIntent}. ${plan.lightingStrategy.shadowIntent ?? "Use soft dimensional shadows that reveal material depth"}.`
   ).replace(/\s+/g, " ").trim();
 }
 

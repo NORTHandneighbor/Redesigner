@@ -356,12 +356,15 @@ async function runRestyleJob(jobId: string, log: PipelineLogger): Promise<void> 
       : products;
     let compositionResult: RoomCompositionPlannerResult | null = null;
     if (layoutPlan && roomAnalysis) {
-      const requirements = buildCompositionRequirements(layoutPlan, finalRenderProducts);
+      const compositionProducts = finalRenderProducts.filter(
+        (product) => !product.isPlaceholder && Boolean(product.id),
+      );
+      const requirements = buildCompositionRequirements(layoutPlan, compositionProducts);
       const preservationRequirements = buildPreservationRequirements(roomAnalysis);
       const compositionInput = {
         roomAnalysis,
         layoutPlan,
-        selectedProducts: finalRenderProducts,
+        selectedProducts: compositionProducts,
         roomProgram,
         roomType: job.roomType,
         styleId: job.styleId ?? undefined,

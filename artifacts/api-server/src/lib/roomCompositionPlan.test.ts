@@ -130,6 +130,23 @@ function validPlan(): RoomCompositionPlan {
   return {
     version: 1,
     heroElement: "The Oak Work Desk is the workstation hero",
+    compositionRoles: [
+      { item: "Oak Work Desk", sourceKind: "catalog_product", role: "hero" },
+      { item: "desktop monitor", sourceKind: "preserved_object", role: "primary_support" },
+      { item: "task chair", sourceKind: "preserved_object", role: "primary_support" },
+      { item: "laptop", sourceKind: "preserved_object", role: "secondary_support" },
+      { item: "plant: soften the workstation geometry", sourceKind: "designer_filler", role: "accent" },
+      { item: "rug: create restrained foreground softness", sourceKind: "designer_filler", role: "primary_support" },
+      { item: "small_lighting: provide a compact task lamp", sourceKind: "designer_filler", role: "accent" },
+    ],
+    compositionNeeds: {
+      foregroundGrounding: "resolved",
+      softness: "resolved",
+      verticalBalance: "resolved",
+      wallBalance: "resolved",
+      practicalLighting: "resolved",
+      materialRepetition: "resolved",
+    },
     visualHierarchy: {
       foreground: ["The rug creates restrained foreground softness at the camera edge"],
       midground: ["The Oak Work Desk anchors the working area"],
@@ -145,7 +162,7 @@ function validPlan(): RoomCompositionPlan {
       materialApplications: [{
         target: "Oak Work Desk",
         material: "warm oak",
-        purpose: "make the accepted desk the dominant natural-material anchor",
+        purpose: "ground the accepted desk as the dominant natural-material anchor",
       }],
     },
     stylingStrategy: {
@@ -179,12 +196,13 @@ function validPlan(): RoomCompositionPlan {
       focalMoments: ["The Oak Work Desk reads as the composed workstation focal point"],
     },
     lightingStrategy: {
-      daylightIntent: "Keep the left-window daylight directional and warm",
+      daylight: "Keep the left-window daylight directional and warm",
       practicalLighting: [{
-        source: "compact task lamp",
+        source: "small lighting",
         purpose: "add a warm pool of functional light across the work surface",
       }],
       exposureIntent: "Use warm, focused, editorial exposure without clipping the window",
+      shadowIntent: "Use soft dimensional shadows that reveal wool and oak texture",
     },
     preservedItems: [
       { item: "desktop monitor", mode: "functional" },
@@ -229,7 +247,7 @@ describe("RoomCompositionPlan", () => {
     expect(plan.visualHierarchy.foreground).not.toHaveLength(0);
     expect(plan.visualHierarchy.midground).not.toHaveLength(0);
     expect(plan.visualHierarchy.background).not.toHaveLength(0);
-    expect(plan.lightingStrategy.daylightIntent).toMatch(/daylight/i);
+    expect(plan.lightingStrategy.daylight).toMatch(/daylight/i);
     expect(plan.stylingStrategy.negativeSpaceInstructions[0]).toMatch(/circulation/i);
   });
 
@@ -254,11 +272,18 @@ describe("RoomCompositionPlan", () => {
     if (category === "small_lighting") {
       plan.stylingStrategy.designerFillers.splice(2, 1);
       plan.lightingStrategy.practicalLighting[0].source = "small lighting";
+      plan.compositionRoles = plan.compositionRoles.filter(
+        (entry) => !entry.item.startsWith("small_lighting:"),
+      );
     }
     if (category === "desk_accessory") {
-      plan.heroElement = "The accepted Oak Work product is the room hero";
-      plan.visualHierarchy.midground = ["The accepted Oak Work product anchors the midground"];
-      plan.stylingStrategy.focalMoments = ["The accepted Oak Work product is the focal moment"];
+      plan.visualHierarchy.verticalAccents = ["The paneled feature wall provides vertical balance"];
+    }
+    const fillerRole = plan.compositionRoles.find((entry) =>
+      entry.sourceKind === "designer_filler" && entry.item.startsWith("plant:"));
+    if (fillerRole) {
+      fillerRole.item =
+        `${category}: provide one sculptural ${category.replace(/_/g, " ")} for vertical balance`;
     }
     expect(() => validateRoomCompositionPlan(plan, input())).not.toThrow();
   });
@@ -288,6 +313,10 @@ describe("RoomCompositionPlan", () => {
       }] as RoomCompositionPlannerInput["preservationRequirements"];
       const plan = validPlan();
       plan.preservedItems = [{ item: "desktop monitor", mode: mode as never }];
+      plan.compositionRoles = [
+        ...plan.compositionRoles.filter((entry) => entry.sourceKind !== "preserved_object"),
+        { item: "desktop monitor", sourceKind: "preserved_object", role: "primary_support" },
+      ];
       expect(validateRoomCompositionPlan(plan, {
         ...input(),
         layoutPlan: layout(),
@@ -332,6 +361,49 @@ describe("RoomCompositionPlan", () => {
     expect(() => validateRoomCompositionPlan(plan, input())).toThrow(/lighting source/i);
   });
 
+  it("resolves evidenced needs but rejects malformed analysis-prose material targets", () => {
+    const plan = validPlan();
+    plan.compositionNeeds.softness = "unresolved";
+    expect(validateRoomCompositionPlan(plan, input()).compositionNeeds.softness)
+      .toBe("resolved");
+    plan.compositionNeeds.softness = "resolved";
+    plan.materialStrategy.materialApplications[0].target =
+      "White baseboards; one full-height paneled accent wall with natural wood cap.";
+    expect(() => validateRoomCompositionPlan(plan, input())).toThrow(/concise accepted product/i);
+  });
+
+  it("keeps the preserved workstation function visually ahead of a supporting catalog product", () => {
+    const source = analysis();
+    const preservationRequirements = buildPreservationRequirements(source);
+    const plan = validPlan();
+    plan.preservedItems.push({ item: "wood desk", mode: "functional" });
+    plan.compositionRoles.push({
+      item: "wood desk",
+      sourceKind: "preserved_object",
+      role: "secondary_support",
+    });
+    plan.compositionRoles.find((entry) => entry.role === "hero")!.role = "accent";
+    plan.compositionRoles.find((entry) => entry.sourceKind === "catalog_product")!.role = "hero";
+    plan.heroElement = "The Oak Work Desk is the catalog hero";
+    const validated = validateRoomCompositionPlan(plan, {
+      ...input(),
+      preservationRequirements,
+    });
+    expect(validated.heroElement).toBe("wood desk");
+    expect(validated.compositionRoles).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        item: "wood desk",
+        sourceKind: "preserved_object",
+        role: "hero",
+      }),
+      expect.objectContaining({
+        item: "Oak Work Desk",
+        sourceKind: "catalog_product",
+        role: "primary_support",
+      }),
+    ]));
+  });
+
   it("requires each precise validated spatial constraint in negative-space instructions", () => {
     const plan = validPlan();
     plan.stylingStrategy.negativeSpaceInstructions = ["Keep the room open"];
@@ -357,7 +429,7 @@ describe("RoomCompositionPlan", () => {
       { item: "desktop monitor", mode: "functional" },
       { item: "task chair", mode: "functional" },
       { item: "laptop", mode: "functional" },
-      { item: "wood desk", mode: "optional" },
+      { item: "wood desk", mode: "functional" },
     ]);
   });
 

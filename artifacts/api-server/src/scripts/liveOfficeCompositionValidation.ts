@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import { eq } from "drizzle-orm";
-import { db, restyleJobsTable } from "@workspace/db";
+import { catalogItems, db, restyleJobsTable } from "@workspace/db";
 import { buildImageRoleManifest, type CatalogPromptItem, type PipelineLogger } from "../lib/interiorRestyle.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { startRestyleJob } from "../lib/restyleJobs.js";
@@ -15,6 +15,29 @@ if (!source || source.roomType !== "home-office") {
   throw new Error("Source job must be an existing home-office redesign");
 }
 
+const storage = new ObjectStorageService();
+const sourceProducts = (Array.isArray(source.products) ? source.products : []) as CatalogPromptItem[];
+const refreshedProducts = await Promise.all(sourceProducts.map(async (product) => {
+  if (!product.id || product.isPlaceholder) return product;
+  const [catalog] = await db.select().from(catalogItems)
+    .where(eq(catalogItems.id, product.id)).limit(1);
+  if (!catalog) return product;
+  const primary = catalog.imageStorageKey
+    ? await storage.getSignedDownloadUrl(catalog.imageStorageKey, 3600)
+    : catalog.externalImageUrl;
+  return primary
+    ? {
+        ...product,
+        imageUrls: [primary],
+        heroReferenceImage: {
+          url: primary,
+          score: product.heroReferenceImage?.score ?? 0,
+          reasons: product.heroReferenceImage?.reasons ?? ["Refreshed from stable catalog storage key"],
+        },
+      }
+    : product;
+}));
+
 const validationJobId = randomUUID();
 const [job] = await db.insert(restyleJobsTable).values({
   id: validationJobId,
@@ -24,7 +47,7 @@ const [job] = await db.insert(restyleJobsTable).values({
   progress: "Preparing live office validation",
   sourceStorageKey: source.sourceStorageKey,
   prompt: "Pending validated composition prompt",
-  products: source.products,
+  products: refreshedProducts,
   candidateSnapshot: source.candidateSnapshot,
   styleId: "earthy-modern",
   moodId: source.moodId,
@@ -64,7 +87,14 @@ const report = {
   outputStorageKey: completed.outputStorageKey,
   roomCompositionPlan: completed.compositionPlan,
   compiledGptImagePrompt: completed.prompt,
-  productReferenceManifest: manifest,
+  productReferenceManifest: manifest.map((entry) => ({
+    imageNumber: entry.imageNumber,
+    productId: entry.productId,
+    productName: entry.productName,
+    requiredRole: entry.requiredRole,
+    referenceKind: entry.referenceKind,
+    catalogImageIndex: entry.catalogImageIndex,
+  })),
   structuralGrade: completed.structuralGrade,
 };
 await fs.mkdir("reports", { recursive: true });
@@ -73,7 +103,6 @@ await fs.writeFile(
   JSON.stringify(report, null, 2),
 );
 
-const storage = new ObjectStorageService();
 const outputUrl = await storage.getSignedDownloadUrl(completed.outputStorageKey, 300);
 const imageResponse = await fetch(outputUrl);
 if (!imageResponse.ok) throw new Error(`Could not download generated image: ${imageResponse.status}`);

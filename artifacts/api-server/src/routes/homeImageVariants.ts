@@ -336,16 +336,19 @@ router.post(
             (Boolean(product.id) &&
               layoutPlan.placements.some((placement) => placement.productId === product.id)))
         : matchedItems;
+      const compositionProducts = renderProducts.filter(
+        (product) => !product.isPlaceholder && Boolean(product.id),
+      );
       const compositionResult = layoutPlan && roomAnalysis
         ? await planRoomComposition(
             {
               roomAnalysis,
               layoutPlan,
-              selectedProducts: renderProducts,
+              selectedProducts: compositionProducts,
               roomProgram,
               roomType: roomType ?? "room",
               styleId: resolvedStyleId,
-              requirements: buildCompositionRequirements(layoutPlan, renderProducts),
+              requirements: buildCompositionRequirements(layoutPlan, compositionProducts),
               preservationRequirements: buildPreservationRequirements(roomAnalysis),
             },
             req.log,

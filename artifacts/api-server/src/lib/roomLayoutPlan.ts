@@ -1227,7 +1227,8 @@ export function buildRoomLayoutPlannerPrompt(
     "recommended furniture zone ID and include normalized coordinates, orientation, attachment surface, wall ID when relevant, " +
     "and front, side, and main-walkway clearance values. Large storage anchors to a wall; " +
     "wall items attach to a wall plane; ceiling fixtures attach to the ceiling; tables preserve chair pull-out clearance; " +
-    "rugs center on a furniture zone. Never block doors, windows, closets, vents, or circulation. For a play room preserve " +
+    "rugs center on a furniture zone. Console tables and foyer tables are supporting wall furniture: anchor them to a usable or " +
+    "focal wall rather than treating them as freestanding workstations, even when a catalog role label is misleading. Never block doors, windows, closets, vents, or circulation. For a play room preserve " +
     "separate play, wall-storage, reading/lounge, and activity zones with an open center. Use fewer products rather than crowding. " +
     "Coordinates are normalized top-down room-plane coordinates from 0 to 1; x/y are top-left and width/depth are extents. " +
     "For front-facing floor products with measured rooms, calculate normalized width exactly as product widthIn / (12 * room widthFt), " +
@@ -2009,13 +2010,31 @@ export function placementInstruction(
   const orientation = placement.orientation
     .replace(/-/g, " ")
     .replace(/\bfront facing\b/i, "facing naturally into the room");
-  const anchor = wall ? ` against the ${wall}` : ` on the ${placement.surface}`;
+  const semanticPlacement = [placement.intendedZone, placement.reason].find((candidate) =>
+    /\b(wall|desk|workstation|art|artwork|bed|window|sofa|fireplace|built-in|shelving)\b/i.test(candidate) &&
+    !/\b(zone[-_ ]?\d+|normalized|coordinate)\b/i.test(candidate));
+  const relation = wall
+    ? `against the ${wall}`
+    : /\b(console|foyer)\b/i.test(placement.productName)
+      ? (() => {
+          const focalWall = plan.roomSummary.walls.find(
+            (candidate) => candidate.id === plan.roomSummary.focalWall.wallId,
+          );
+          return focalWall
+            ? `against the ${focalWall.label}, the room's established focal wall`
+            : `against the established focal wall`;
+        })()
+      : semanticPlacement
+      ? semanticPlacement
+          .replace(/^(place|position|locate)\s+(it\s+)?/i, "")
+          .replace(/[.!]+$/g, "")
+        : `on the ${horizontal} ${depth}`;
   const clearanceStatus =
     plan.roomSummary.dimensionSource === "provided"
       ? "Keep its validated front and side clearances and the main walkway fully open."
       : "This is a conservative image-estimated placement, not a verified measured fit; preserve generous clearance.";
   return (
-    `Place ${placement.productName}${anchor}, on the ${horizontal} ${depth}, ${orientation}. ` +
+    `Place ${placement.productName} ${relation}, ${orientation}. ` +
     `Keep its true ${placement.widthIn}"W × ${placement.depthIn}"D × ${placement.heightIn}"H scale. ` +
     `${clearanceStatus} Preserve this accepted placement and exact product identity; do not relocate, resize, substitute, omit, or duplicate it.`
   );

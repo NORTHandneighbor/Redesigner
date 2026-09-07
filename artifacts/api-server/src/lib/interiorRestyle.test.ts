@@ -694,6 +694,23 @@ describe("buildRestylePrompt — catalog items present", () => {
     const composition: RoomCompositionPlan = {
       version: 1,
       heroElement: "The Oak Lounge Chair is the midground hero",
+      compositionRoles: [
+        { item: "Oak Lounge Chair", sourceKind: "catalog_product", role: "hero" },
+        { item: "original artwork", sourceKind: "preserved_object", role: "background_anchor" },
+        { item: "task chair", sourceKind: "preserved_object", role: "secondary_support" },
+        { item: "basket", sourceKind: "preserved_object", role: "accent" },
+        { item: "rug: create foreground softness", sourceKind: "designer_filler", role: "primary_support" },
+        { item: "plant: create vertical balance", sourceKind: "designer_filler", role: "accent" },
+        { item: "small_lighting: provide a compact floor lamp", sourceKind: "designer_filler", role: "accent" },
+      ],
+      compositionNeeds: {
+        foregroundGrounding: "resolved",
+        softness: "resolved",
+        verticalBalance: "resolved",
+        wallBalance: "resolved",
+        practicalLighting: "resolved",
+        materialRepetition: "resolved",
+      },
       visualHierarchy: {
         foreground: ["The wool rug creates foreground softness"],
         midground: ["The Oak Lounge Chair anchors the midground"],
@@ -707,7 +724,7 @@ describe("buildRestylePrompt — catalog items present", () => {
         materialApplications: [{
           target: "Oak Lounge Chair",
           material: "nubby oat wool",
-          purpose: "make the accepted chair tactile and prominent",
+          purpose: "soften the accepted chair while keeping it tactile and prominent",
         }],
       },
       stylingStrategy: {
@@ -738,12 +755,13 @@ describe("buildRestylePrompt — catalog items present", () => {
         focalMoments: ["The Oak Lounge Chair is the primary focal moment"],
       },
       lightingStrategy: {
-        daylightIntent: "Preserve warm daylight from the existing window",
+        daylight: "Preserve warm daylight from the existing window",
         practicalLighting: [{
           source: "compact floor lamp",
           purpose: "create a warm reading pool beside the chair",
         }],
         exposureIntent: "Balance interior exposure without clipping the window",
+        shadowIntent: "Use soft dimensional shadows to reveal wool and oak texture",
       },
       preservedItems: [
         { item: "original artwork", mode: "exact" },

@@ -27,3 +27,4 @@
 - [Room composition planning](room-composition-planning.md) — layout owns physical fit; composition owns hierarchy, styling, lighting, negative space, and non-shoppable fillers.
 - [Scout prediction lifecycle](scout-prediction-lifecycle.md) — create once, persist IDs, poll to terminal, and never retry or fall back until cancellation is confirmed.
 - [Catalog reference URL lifecycle](catalog-reference-url-lifecycle.md) — persist stable catalog object identity; refresh signed product-reference URLs immediately before rendering.
+- [Composition planner strictness](composition-planner-strictness.md) — sparse-office Scout outputs may violate exact role/preservation sets; fail closed and inspect raw predictions before retrying.
