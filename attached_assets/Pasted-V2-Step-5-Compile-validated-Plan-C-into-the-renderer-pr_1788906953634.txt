@@ -1,0 +1,68 @@
+V2 Step 5 — Compile validated Plan C into the renderer prompt
+Use the exact corrected and validated Plan C from the immutable Step 4.1 revalidation record.
+This is a renderer-compilation acceptance test only.
+Do not:
+rerun the Design Director
+invoke a correction call
+change Plan C
+regenerate or rerank catalog candidates
+change deterministic validation
+change the V2 renderer compiler before seeing its output
+generate an image
+send the design-quality exemplar images to GPT Image
+The purpose of this step is to determine whether the existing V2 semantic renderer compiler can faithfully translate the now-approved Plan C into a concise visual execution brief.
+Use the existing buildV2RendererPrompt() implementation.
+The renderer prompt must continue to use exactly these five sections:
+ORIGINAL ROOM
+DESIGN
+CATALOG PRODUCTS
+MATERIAL + STYLING
+LIGHTING + PHOTOGRAPHY
+Preserve the existing semantic-compression rules and 325-word hard maximum.
+Critical visual priorities from Plan C
+The compiled prompt should preserve, without mechanically serializing the plan:
+original room as sole camera/perspective/architecture authority
+substantial existing wood desk as left-side working anchor
+existing monitor and monitor arm
+replacement tailored dark ergonomic task chair
+compact guest/reading vignette in the open right half
+low-profile clay/tobacco upholstered guest chair
+compact round travertine or dark-walnut pedestal table
+selected ceramic catalog lamp base + selected burlap shade assembled as one lamp
+tall airy olive tree behind/right of the guest vignette
+large abstract artwork replacing the underscaled tree print on the white wall
+plug-in blackened-metal desk task lamp
+teal paneled wall remaining substantially visible
+intentional open carpet/circulation between workstation and guest zone
+restrained textiles on the guest chair
+warm, tactile Earthy Modern material relationships
+layered warm plug-in lighting
+collected residential character rather than a sparse commercial office
+Do not allow invisible implementation details to consume renderer vocabulary. Cable trays, power strips, cord sleeves, waste-management hardware, peripheral ventilation, validation rationale, catalog rejection rationale, IDs, schemas, evidence terminology, and other implementation metadata should not appear unless needed to describe a visible outcome.
+Catalog references sent to GPT Image later must include only the selected catalog products:
+b271278c-ba8c-430a-9011-6cbf8a639c39
+d9fb520c-81e2-4102-b502-5c80b140db22
+The design-quality exemplar images used by the Design Director are reasoning references only and must not become renderer input images.
+The chandelier must not appear in the renderer prompt or renderer references.
+SupportingDesign items are non-shoppable and must not receive catalog IDs or product-reference images.
+OUTPUT
+Report:
+exact source Plan C SHA-256
+confirmation source validation status is valid
+exact compiled renderer prompt, unabridged
+renderer prompt word count
+exact image/reference manifest that would be supplied to GPT Image
+selected catalog IDs represented
+confirmation rejected products are absent
+confirmation design-quality exemplars are absent from renderer references
+confirmation supportingDesign items remain non-shoppable
+semantic-compression decisions—what Plan C information was intentionally omitted or merged
+Design Director call count
+correction call count
+image-generation call count
+Expected:
+Design Director calls = 0
+correction calls = 0
+image-generation calls = 0
+renderer prompt <= 325 words
+Stop before GPT Image generation. Do not render an image.

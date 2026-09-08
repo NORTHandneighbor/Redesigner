@@ -27,6 +27,7 @@ async function buildAll() {
       "run-v2-cross-room-experiment": path.resolve(artifactDir, "src/scripts/runV2CrossRoomExperiment.ts"),
       "validate-v2-cross-room-experiment": path.resolve(artifactDir, "src/scripts/validateV2CrossRoomExperiment.ts"),
       "revalidate-corrected-v2-cross-room-plan": path.resolve(artifactDir, "src/scripts/revalidateCorrectedV2CrossRoomPlan.ts"),
+      "compile-validated-v2-cross-room-plan": path.resolve(artifactDir, "src/scripts/compileValidatedV2CrossRoomPlan.ts"),
       "run-persisted-office-design-director-v2-validation": path.resolve(artifactDir, "src/scripts/runPersistedOfficeDesignDirectorV2Validation.ts"),
       "run-persisted-office-design-director-v2-renderer-compiler": path.resolve(artifactDir, "src/scripts/runPersistedOfficeDesignDirectorV2RendererCompiler.ts"),
       "render-persisted-office-design-director-v2-acceptance": path.resolve(artifactDir, "src/scripts/renderPersistedOfficeDesignDirectorV2Acceptance.ts"),
