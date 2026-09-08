@@ -1,0 +1,70 @@
+Create the compact Design Director contract
+Task: Implement the compact V2 DesignDirectorPlan contract
+Do not reuse the V1 RoomProgram or RoomCompositionPlan as the Design Director output.
+The purpose of V2 is to let a strong multimodal reasoning model make the actual interior-design decisions while code remains responsible for objective truth.
+Create a compact schema approximately like:
+type DesignDirectorPlan = {
+  roomType: string;
+
+  designIntent: string;
+
+  functionalPriorities: string[];
+
+  transformationLevel:
+    | "light"
+    | "moderate"
+    | "substantial";
+
+  catalogSelections: {
+    productId: string;
+    role: string;
+    placementIntent: string;
+    designPurpose: string;
+  }[];
+
+  preserveExisting: string[];
+
+  redesignExisting: string[];
+
+  designMoves: {
+    instruction: string;
+    priority: "primary" | "supporting";
+  }[];
+
+  materialDirection: string;
+
+  lightingDirection: string;
+
+  stylingDirection: string;
+
+  negativeDirection?: string;
+};
+Keep this schema intentionally small.
+The Design Director should not emit:
+coordinates
+normalized regions
+product dimensions
+evidence IDs
+object disposition graphs
+foreground/midground/background database assignments
+composition-needs resolution flags
+filler IDs
+catalog search terms
+arbitrary internal role IDs
+Identity rules:
+productId must come from the provided eligible catalog candidate IDs.
+The Design Director may select zero or more eligible catalog products.
+It may not invent catalog products.
+Supporting non-shoppable decor should be described naturally inside designMoves, not represented as fake catalog products.
+Design moves should sound like interior-design decisions, for example:
+Ground the workstation with a warm heathered wool rug.
+Use one oversized tonal abstract above the console to make the paneled wall intentional.
+Introduce a loose-branched tree to balance the right side of the composition.
+not:
+verticalBalance = resolved
+Add strict schema validation for identity and basic required fields, but do not add stylistic bookkeeping validation.
+Definition of done:
+compact schema exists
+eligible catalog IDs are enforceable
+model cannot invent product IDs
+no V1 composition schema is required to represent a V2 design
