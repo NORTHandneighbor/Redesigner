@@ -1,0 +1,128 @@
+V2 Step 6 — Single controlled render of validated Plan C
+We have an approved Step 5.1 renderer prompt. Render it exactly once.
+This is a controlled image-generation acceptance test.
+Do not modify anything upstream.
+Do not:
+rerun the Design Director
+invoke a correction call
+modify Plan C
+modify deterministic validation
+modify buildV2RendererPrompt()
+rewrite, expand, shorten, or otherwise alter the approved 280-word renderer prompt
+regenerate or rerank catalog candidates
+add design-quality exemplar images to the renderer
+perform a second image generation
+automatically repair or regenerate the result
+Use the exact Step 5.1 compiled renderer prompt, byte-for-byte if practical.
+Renderer references
+Supply exactly:
+Image 1 = original customer room
+Image 2 = Ceramic Lamp Base Black - Threshold designed with Studio McGee
+Image 3 = Burlap Tapered Lamp Shade Brown - Threshold designed with Studio McGee
+No other images.
+In particular, do NOT send:
+Design Director exemplar images
+rejected catalog products
+chandelier reference
+supportingDesign reference images
+previous generated redesigns
+Generation
+Use the existing production V2 GPT Image renderer configuration.
+Generate exactly one candidate.
+Do not regenerate regardless of quality.
+Preserve the generated image as an experiment artifact even if QC identifies problems.
+Post-render evaluation
+After generation, run the existing objective QC, but do not let QC trigger regeneration.
+Also produce a separate qualitative comparison against the design intent.
+Evaluate:
+architecture/camera preservation
+room geometry preservation
+teal paneling preservation
+existing desk preservation
+monitor + monitor arm preservation
+
+whole-room transformation
+foreground / middle-ground / background depth
+guest-zone realization
+guest-chair scale
+pedestal-table scale
+catalog-lamp placement
+olive-tree placement and scale
+artwork scale
+task-chair replacement
+desk-task-lamp realization
+open circulation / negative space
+
+softness
+material layering
+scale variation
+organic form
+styling richness
+residential character
+Earthy Modern character
+North + Neighbor design quality
+lighting atmosphere
+photorealism
+
+catalog lamp-base fidelity
+catalog shade fidelity
+correct base + shade assembly
+Do not collapse these into one aggregate score.
+Important comparison
+This experiment exists specifically to test whether the new pipeline closes the visual-quality gap we observed earlier.
+Compare the generated image qualitatively with:
+A. the earlier V2 credenza render
+B. the design-quality level represented by the cross-room exemplars
+Do not compare literal furniture or layouts.
+Compare design qualities such as:
+composition
+spatial layering
+softness
+material richness
+scale
+visual hierarchy
+styling
+negative space
+atmosphere
+residential completeness
+Explicitly answer:
+Did the cross-room-exemplar Design Director produce a visibly better finished room than the earlier V2 render?
+
+Did the richer Plan C survive image generation?
+
+Does the result still look like an organized office with added objects, or does it read as a professionally designed residential interior?
+
+Where is the remaining quality gap relative to the exemplar set?
+Provenance
+Record:
+source Plan C SHA-256
+corrected Plan C SHA-256
+Step 5.1 renderer prompt SHA-256
+exact renderer prompt
+exact image reference manifest
+image model/provider
+generation settings
+generation call count
+output artifact path
+Controls
+Expected:
+Design Director calls = 0
+correction calls = 0
+renderer compiler calls = 0 during this acceptance run
+image-generation calls = 1
+generated candidates = 1
+automatic regeneration = false
+Output
+Return:
+the generated image
+exact renderer prompt used
+exact reference manifest
+generation configuration
+objective QC results
+qualitative design-intent evaluation
+catalog fidelity evaluation
+comparison with the earlier V2 credenza render
+comparison with the exemplar design-quality level
+provenance/integrity record
+all call counts
+Do not make any code, prompt, planning, validation, catalog, or design changes after seeing the image. Stop and report the result.
