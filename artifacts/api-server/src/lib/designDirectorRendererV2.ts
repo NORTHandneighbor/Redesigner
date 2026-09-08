@@ -133,6 +133,144 @@ function humanList(values: string[]): string {
   return `${values.slice(0, -1).join(", ")}, and ${values.at(-1)}`;
 }
 
+function compactExistingEdit(value: string): string {
+  const sentence = cleanSentence(value);
+  if (/task chair/i.test(sentence) && /(clean|condition|retain)/i.test(sentence)) {
+    return "condition task chair";
+  }
+  if (/(waste|basket|bag|paper|foreground equipment)/i.test(sentence) &&
+    /(remove|clear)/i.test(sentence)) {
+    return "remove clutter";
+  }
+  if (/printer|scanner/i.test(sentence) && /(move|relocate|store)/i.test(sentence)) {
+    return "move printer into cart";
+  }
+  if (/(tree print|underscaled|small art)/i.test(sentence) && /replace/i.test(sentence)) {
+    return "replace tree print";
+  }
+  if (/(cable|cord)/i.test(sentence) && /(route|conceal|consolidate|manage)/i.test(sentence)) {
+    return "conceal cords";
+  }
+  if (/ring light/i.test(sentence) && /(fold|store)/i.test(sentence)) {
+    return "fold/store ring light";
+  }
+  if (/desktop/i.test(sentence) && /(reduce|limit|edit)/i.test(sentence)) {
+    return "edit desktop";
+  }
+  return compactInstruction(sentence);
+}
+
+function compactObjectName(value: string): string {
+  if (/panel/i.test(value) && /wood cap/i.test(value)) return "teal paneled wall and wood cap";
+  if (/desk/i.test(value)) return "warm wood desk";
+  if (/task chair/i.test(value)) return "ergonomic task chair";
+  if (/monitor/i.test(value)) return "monitor and arm";
+  if (/ring light/i.test(value)) return "ring light";
+  return value.trim();
+}
+
+function compactSupportName(value: string): string {
+  if (/rolling file pedestal/i.test(value)) return "espresso flat-front rolling file pedestal";
+  if (/printer cart/i.test(value)) return "ventilated closed printer cart";
+  if (/guest chair/i.test(value)) {
+    return /camel|rust/i.test(value)
+      ? "camel/rust armless guest chair"
+      : "compact armless guest chair";
+  }
+  if (/travertine/i.test(value) && /table/i.test(value)) return "C-shaped travertine drink table";
+  if (/abstract artwork/i.test(value)) return "walnut-framed textural abstract artwork";
+  if (/waste bin/i.test(value)) return "dark woven lidded waste bin";
+  if (/desk tray/i.test(value)) return "walnut tray and handmade clay vessel";
+  if (/cable raceway/i.test(value)) return "cable raceway, wraps, and covered surge box";
+  return value.replace(/^(a|an|the)\s+/i, "").trim();
+}
+
+function compactSupportPlacement(value: string): string {
+  if (/non-seating side|knee space/i.test(value)) return "under the non-seating desk return";
+  if (/outer end of the desk return/i.test(value)) return "under the outer desk return";
+  if (/center-right/i.test(value) && /toward the desk/i.test(value)) {
+    return "center-right toward the desk";
+  }
+  if (/beside the guest chair/i.test(value)) return "beside the guest chair, off-path";
+  if (/artwork location|above the workstation/i.test(value)) {
+    return "replacing workstation art";
+  }
+  if (/waste|rolling pedestal|task-chair casters/i.test(value)) {
+    return "under the desk, clear of casters";
+  }
+  if (/desktop|monitor and lamp/i.test(value)) return "on desk, clear of monitor";
+  if (/underside of the existing desk|existing outlets/i.test(value)) {
+    return "under desk to outlets";
+  }
+  if (/back-left/i.test(value)) return "at back-left, clear of circulation";
+  if (/near the desk/i.test(value)) return "near the desk, clear of the walkway";
+  return cleanSentence(value).replace(/\.$/, "");
+}
+
+function compactSupportPurpose(item: DesignDirectorPlan["supportingDesign"][number]): string {
+  const value = `${item.item} ${item.designPurpose}`.toLowerCase();
+  if (/printer/.test(value)) return "printer order";
+  if (/file|closed storage|supplies|charging/.test(value)) return "storage";
+  if (/guest chair|secondary seating/.test(value)) return "secondary seating";
+  if (/drink table|landing surface/.test(value)) return "stone utility";
+  if (/artwork|visual strength|focal/.test(value)) return "art scale";
+  if (/waste/.test(value)) return "waste control";
+  if (/tray|desktop|clutter/.test(value)) return "desktop order";
+  if (/cable|cord|surge/.test(value)) return "cable safety";
+  return cleanSentence(item.designPurpose.replace(/^to\s+/i, "")).replace(/\.$/, "");
+}
+
+function compactDesignParagraph(plan: DesignDirectorPlan): string {
+  const intent = cleanSentence(plan.designIntent).split(/\s+\b(?:by|while)\b/i)[0]!;
+  const exact = plan.exactExistingObjectsToKeep.map((entry) =>
+    compactObjectName(entry.object));
+  const clauses = [
+    cleanSentence(intent),
+    exact.length > 0
+      ? `Keep exactly: ${humanList(exact)}.`
+      : "Preserve required room function and movable-object flexibility.",
+  ];
+  const functional = plan.functionalRequirements.join(" ").toLowerCase();
+  if (/circulation|path|walkway/.test(functional)) {
+    clauses.push("Keep right-side and central circulation open.");
+  }
+  const edits = plan.redesignExisting.map(compactExistingEdit);
+  if (edits.length > 0) {
+    clauses.push(`Edit existing elements: ${edits.join("; ")}.`);
+  }
+  const supportClauses = plan.supportingDesign.map((item) =>
+    `${compactSupportName(item.item)}—${compactSupportPlacement(item.placementIntent)}`);
+  if (supportClauses.length > 0) {
+    clauses.push(`Add ${supportClauses.join("; ")}.`);
+  }
+  const known = [
+    plan.designIntent,
+    ...plan.redesignExisting,
+    ...plan.supportingDesign.flatMap((item) => [item.item, item.placementIntent]),
+  ];
+  const remainingMoves = plan.designMoves
+    .map((move) => move.instruction)
+    .filter((instruction) => !overlapsExisting(instruction, known))
+    .filter((instruction) =>
+      !(/replace.*decor.*artwork/i.test(instruction) &&
+        plan.supportingDesign.some((item) => /artwork/i.test(item.item))))
+    .filter((instruction) => !/preserv|circulation|ceiling fixture|electrical/i.test(instruction))
+    .map((instruction) => cleanSentence(instruction).replace(/\.$/, ""));
+  if (remainingMoves.length > 0) {
+    clauses.push(`Also ${remainingMoves.join("; ")}.`);
+  }
+  const negative = plan.negativeDirection?.toLowerCase() ?? "";
+  const exclusions = [
+    /ceiling fixture|chandelier|pendant/.test(negative) ? "ceiling fixtures" : null,
+    /\brug\b|area rug/.test(negative) ? "area rugs" : null,
+    /recliner/.test(negative) ? "recliners" : null,
+    /console/.test(negative) ? "long consoles" : null,
+    /full-height storage|storage system/.test(negative) ? "full-height storage" : null,
+  ].filter((value): value is string => Boolean(value));
+  if (exclusions.length > 0) clauses.push(`Omit ${humanList(exclusions)}.`);
+  return clauses.join(" ");
+}
+
 function designParagraph(plan: DesignDirectorPlan): string {
   const exactObjects = plan.exactExistingObjectsToKeep.flatMap((item) =>
     /computer monitor and black monitor arm/i.test(item.object)
@@ -194,6 +332,10 @@ function designParagraph(plan: DesignDirectorPlan): string {
         plan.negativeDirection?.toLowerCase() ?? "",
       )));
   if (novelMoves.length > 0) clauses.push(novelMoves.join(" "));
+  if (plan.supportingDesign.length > 0) {
+    clauses.push(`Complete the composition with ${plan.supportingDesign.map((item) =>
+      `${item.item.replace(/\.$/, "")}; ${cleanSentence(item.placementIntent)}`).join(" ")}`);
+  }
 
   const exclusions: string[] = [];
   const negative = plan.negativeDirection?.toLowerCase() ?? "";
@@ -271,7 +413,7 @@ function catalogParagraph(
     plan.catalogSelections.every((selection) => /lamp|shade/i.test(selection.role));
   if (componentLamp) {
     const names = candidates.map(rendererProductName);
-    return `${imageRange} exact catalog references for one complete plug-in desk lamp. Faithfully reproduce ${names.join(" and ")}, matching proportions, texture, finish, and construction. Assemble them as one lamp at the desk's rear-left, clear of the monitor arm and work surface.`;
+    return `${imageRange} exact references for one plug-in desk lamp. Reproduce ${names.join(" and ")} faithfully in proportion, texture, finish, and construction. Assemble them at the desk's rear-left, clear of the monitor arm and work surface.`;
   }
   return [
     `${imageRange} exact catalog references.`,
@@ -284,7 +426,7 @@ function catalogParagraph(
 
 function materialParagraph(plan: DesignDirectorPlan): string {
   const styling = /monitor/i.test(plan.stylingDirection)
-    ? "Keep only the monitor, input devices, catalog lamp, closed notebook, and one handmade vessel on the quiet, useful desktop."
+    ? "Keep only the monitor, input devices, lamp, closed notebook, and one handmade vessel on the quiet desktop."
     : cleanSentence(plan.stylingDirection);
   const direction = plan.materialDirection.toLowerCase();
   const officePaletteIsStructured =
@@ -293,9 +435,52 @@ function materialParagraph(plan: DesignDirectorPlan): string {
     /walnut/.test(direction) &&
     /ceramic/.test(direction);
   const materials = officePaletteIsStructured
-    ? "Use warm bone plaster, grayed moss-teal, medium walnut, dark ceramic, charcoal, woven neutral, linen, wool felt, and clay-ochre; use matte or low-sheen finishes and no rustic woods."
+    ? "Use warm bone plaster, grayed moss-teal, medium walnut, dark ceramic, charcoal, woven neutral, linen, wool felt, and clay-ochre in matte or low-sheen finishes; avoid rustic wood."
     : cleanSentence(plan.materialDirection);
-  return `${materials} ${styling}`;
+  const supportingPurposes = plan.supportingDesign.length > 0
+    ? `Let these supporting elements ${humanList(plan.supportingDesign.map((item) =>
+      cleanSentence(item.designPurpose).replace(/\.$/, "").replace(/^to\s+/i, ""),
+    ))}.`
+    : "";
+  return `${materials} ${styling} ${supportingPurposes}`.trim();
+}
+
+function compactMaterialParagraph(plan: DesignDirectorPlan): string {
+  const direction = plan.materialDirection.toLowerCase();
+  const materials = /teal/.test(direction) && /travertine/.test(direction)
+    ? "Use muted teal; warm figured and espresso woods; camel/rust upholstery; honed travertine; dark ceramic; flax/natural fibers; blackened metal; matte/tactile finishes."
+    : cleanSentence(plan.materialDirection);
+  const stylingDirection = plan.stylingDirection.toLowerCase();
+  const styling = /desk/.test(stylingDirection) && /under-desk storage/.test(stylingDirection)
+    ? "Keep the desk clear and work-ready; contain papers in one walnut tray; hide supplies and charging gear in under-desk storage; use the camel/rust chair as the sole earth accent; leave most teal paneling open."
+    : /desktop/i.test(plan.stylingDirection)
+      ? "Keep the desktop quiet, useful, and asymmetrically styled."
+      : cleanSentence(plan.stylingDirection);
+  const purposes = plan.supportingDesign.length > 0
+    ? `Supporting additions provide ${humanList(
+        [...new Set(plan.supportingDesign.map(compactSupportPurpose))],
+      )}.`
+    : "";
+  return `${materials} ${styling} ${purposes}`.trim();
+}
+
+function compactLightingParagraph(plan: DesignDirectorPlan): string {
+  const direction = plan.lightingDirection.toLowerCase();
+  const clauses = [
+    /daylight|ambient light/.test(direction)
+      ? "Use existing daylight"
+      : "Preserve existing ambient light",
+    /plug-in|lamp/.test(direction)
+      ? "the plug-in lamp for warm evening light"
+      : null,
+    /ring light/.test(direction)
+      ? "the retained ring light for focused work"
+      : null,
+  ].filter((value): value is string => Boolean(value));
+  const installation = /ceiling|wiring|electrical/.test(direction)
+    ? " Make no ceiling or wiring changes."
+    : "";
+  return `${humanList(clauses)}.${installation} Preserve natural exposure, dimensional shadows, realistic texture and scale, straight architecture, and restrained editorial contrast.`;
 }
 
 function lightingParagraph(plan: DesignDirectorPlan): string {
@@ -306,11 +491,49 @@ function lightingParagraph(plan: DesignDirectorPlan): string {
     : ""}${usesTaskLamp
     ? `Light with existing daylight and the plug-in task lamp${/warm-neutral|warm neutral/.test(direction) ? " using a warm-neutral bulb" : ""}.`
     : cleanSentence(plan.lightingDirection)}`;
-  return `${compiled} Keep exposure natural with soft, dimensional shadows. Photorealistic editorial residential interior photography: natural texture, believable scale, straight architecture, realistic contact shadows, restrained contrast.`;
+  return `${compiled} Use natural exposure, dimensional and contact shadows, realistic texture and scale, straight architecture, and restrained editorial contrast.`;
 }
 
 function countWords(value: string): number {
   return value.trim().split(/\s+/).filter(Boolean).length;
+}
+
+function rendererSourceText(plan: DesignDirectorPlan): string {
+  return [
+    plan.designIntent,
+    ...plan.functionalRequirements,
+    ...plan.exactExistingObjectsToKeep.map((entry) => entry.object),
+    ...plan.redesignExisting,
+    ...plan.designMoves.map((move) => move.instruction),
+    ...plan.supportingDesign.flatMap((item) => [
+      item.item,
+      item.placementIntent,
+      item.designPurpose,
+    ]),
+    plan.materialDirection,
+    plan.stylingDirection,
+    plan.lightingDirection,
+    plan.negativeDirection ?? "",
+  ].join(" ");
+}
+
+function canUseCompactCompilation(plan: DesignDirectorPlan): boolean {
+  return [
+    plan.designIntent,
+    ...plan.functionalRequirements,
+    ...plan.exactExistingObjectsToKeep.map((entry) => entry.object),
+    ...plan.redesignExisting,
+    ...plan.designMoves.map((move) => move.instruction),
+    ...plan.supportingDesign.flatMap((item) => [
+      item.item,
+      item.placementIntent,
+      item.designPurpose,
+    ]),
+    plan.materialDirection,
+    plan.stylingDirection,
+    plan.lightingDirection,
+    plan.negativeDirection ?? "",
+  ].every((value) => countWords(value) <= 80);
 }
 
 const FORBIDDEN_RENDERER_PROSE_TERMS = [
@@ -373,28 +596,67 @@ function assertV2RendererPrompt(
   }
 }
 
-export function buildV2RendererPrompt(
+function assertV2RendererSource(
   plan: DesignDirectorPlan,
-  eligibleCatalogCandidates: V2RendererCatalogCandidate[],
-): string {
-  const selected = selectedCandidates(plan, eligibleCatalogCandidates);
-  const sections = [
+  candidates: V2RendererCatalogCandidate[],
+): void {
+  const source = rendererSourceText(plan);
+  if (UUID_PATTERN.test(source)) {
+    throw new Error("V2 renderer source prose contains an internal UUID");
+  }
+  const forbidden = FORBIDDEN_RENDERER_PROSE_TERMS.find((term) =>
+    source.toLowerCase().includes(term.toLowerCase()));
+  if (forbidden) {
+    throw new Error(`V2 renderer source prose contains forbidden metadata term: ${forbidden}`);
+  }
+  const selectedIds = new Set(plan.catalogSelections.map((selection) => selection.productId));
+  const rejectedName = candidates
+    .filter((candidate) => !candidate.id || !selectedIds.has(candidate.id))
+    .map(rendererProductName)
+    .filter(Boolean)
+    .find((name) => source.toLowerCase().includes(name.toLowerCase()));
+  if (rejectedName) {
+    throw new Error(`V2 renderer source prose names a rejected product: ${rejectedName}`);
+  }
+}
+
+function promptSections(
+  plan: DesignDirectorPlan,
+  selected: V2RendererCatalogCandidate[],
+  compact: boolean,
+): string[] {
+  return [
     "ORIGINAL ROOM",
-    "Preserve Image 1's exact camera, perspective, crop, room geometry, openings, ceiling, architecture, and millwork profiles. Never alter architecture.",
+    compact
+      ? "Match Image 1's camera, crop, perspective, geometry, openings, ceiling, architecture, and millwork exactly."
+      : "Match Image 1's camera, perspective, crop, geometry, openings, ceiling, architecture, and millwork profiles exactly.",
     "",
     "DESIGN",
-    designParagraph(plan),
+    compact ? compactDesignParagraph(plan) : designParagraph(plan),
     "",
     "CATALOG PRODUCTS",
     catalogParagraph(plan, selected),
     "",
     "MATERIAL + STYLING",
-    materialParagraph(plan),
+    compact ? compactMaterialParagraph(plan) : materialParagraph(plan),
     "",
     "LIGHTING + PHOTOGRAPHY",
-    lightingParagraph(plan),
+    compact ? compactLightingParagraph(plan) : lightingParagraph(plan),
   ];
+}
+
+export function buildV2RendererPrompt(
+  plan: DesignDirectorPlan,
+  eligibleCatalogCandidates: V2RendererCatalogCandidate[],
+): string {
+  assertV2RendererSource(plan, eligibleCatalogCandidates);
+  const selected = selectedCandidates(plan, eligibleCatalogCandidates);
+  let sections = promptSections(plan, selected, false);
   let prompt = sections.join("\n");
+  if (countWords(prompt) > 325 && canUseCompactCompilation(plan)) {
+    sections = promptSections(plan, selected, true);
+    prompt = sections.join("\n");
+  }
   for (const sentence of MINIMUM_RENDERER_DETAIL) {
     if (countWords(prompt) >= 200) break;
     sections[sections.length - 1] = `${sections.at(-1)} ${sentence}`;

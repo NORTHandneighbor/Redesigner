@@ -66,6 +66,18 @@ const plan: DesignDirectorPlan = {
     { productId: lampShade.id!, decision: "selected", rationale: "Completes lamp." },
     { productId: rejected.id!, decision: "rejected", rationale: "Unsupported." },
   ],
+  supportingDesign: [
+    {
+      item: "a tall sculptural olive tree in a dark earthenware vessel",
+      placementIntent: "Place it at the back-left transition, clear of the chair and circulation.",
+      designPurpose: "add organic height and soften the rectilinear room",
+    },
+    {
+      item: "a restrained woven floor basket with a folded neutral throw",
+      placementIntent: "Set it near the desk without narrowing the walkway.",
+      designPurpose: "bring softness and useful visual weight to the open floor",
+    },
+  ],
   exactExistingObjectsToKeep: [
     { object: "dark-wood desk", reason: "Functional anchor." },
     { object: "ergonomic task chair", reason: "Supports work." },
@@ -81,14 +93,16 @@ const plan: DesignDirectorPlan = {
   ],
   designMoves: [
     { instruction: "Keep right-side circulation open.", priority: "primary" },
-    { instruction: "Keep the ceiling unchanged.", priority: "primary" },
-    { instruction: "Add one medium sculptural floor plant near the back-left transition.", priority: "supporting" },
   ],
   materialDirection: "Use warm bone plaster-like walls, grayed moss-teal paneling, medium walnut, dark ceramic, woven neutral texture, linen, wool felt, and one clay-ochre accent in matte or low-sheen finishes.",
   lightingDirection: "Keep the ceiling unchanged. Use existing daylight and the plug-in task lamp with a warm-neutral bulb and soft natural exposure.",
   stylingDirection: "Keep the desktop visually quiet and useful with only the monitor, input devices, catalog lamp, one closed notebook, and one small handmade vessel.",
-  negativeDirection: "Do not add a ceiling fixture, area rug, secondary seating, console, or large storage. Keep the paneled wall open.",
-  wholeRoomAssessment: { status: "resolved", rationale: "Complete." },
+  negativeDirection: "Do not add a ceiling fixture because no supported ceiling connection is observed.",
+  wholeRoomAssessment: {
+    status: "resolved",
+    rationale: "Complete.",
+    compositionAssessment: "Every visible zone feels intentional and complete.",
+  },
 };
 
 describe("Design Director V2 renderer compiler", () => {
@@ -114,12 +128,14 @@ describe("Design Director V2 renderer compiler", () => {
       lampBase.name,
       lampShade.name,
     ]);
-    expect(result.prompt).toContain("one complete plug-in desk lamp");
-    expect(result.prompt).toContain("Assemble them as one lamp");
+    expect(result.prompt).toContain("one plug-in desk lamp");
+    expect(result.prompt).toContain("Assemble them at the desk");
     expect(result.prompt).not.toContain(rejected.name);
     expect(result.references).not.toEqual(expect.arrayContaining([
       expect.objectContaining({ productId: rejected.id }),
     ]));
+    expect(result.references).toHaveLength(3);
+    expect(result.prompt).not.toContain("non-shoppable");
   });
 
   it("keeps internal identifiers and V1 planning vocabulary out of prose", () => {
@@ -132,13 +148,15 @@ describe("Design Director V2 renderer compiler", () => {
 
   it("compiles architecture, finishes, function, styling, and photography", () => {
     const prompt = buildV2RendererPrompt(plan, [lampBase, lampShade]);
-    expect(prompt).toContain("exact camera, perspective, crop");
+    expect(prompt).toContain("camera, perspective, crop");
     expect(prompt).toContain("warm bone-plaster");
     expect(prompt).toContain("grayed moss-teal");
     expect(prompt).toContain("medium walnut");
     expect(prompt).toContain("right-side circulation");
-    expect(prompt).toContain("medium sculptural floor plant");
-    expect(prompt).toContain("Photorealistic editorial residential interior photography");
+    expect(prompt).toContain("tall sculptural olive tree");
+    expect(prompt).toContain("restrained woven floor basket");
+    expect(prompt).toContain("organic height");
+    expect(prompt).toContain("restrained editorial contrast");
   });
 
   it("logs only the redacted reference manifest", () => {

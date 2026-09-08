@@ -11,6 +11,12 @@ Design Director V2 is a separate durable orchestration path. V1 remains the defa
 
 The V2 creative output is a compact `DesignDirectorPlan`: broad intent, function, transformation level, eligible catalog selections, preserve/redesign lists, natural-language design moves, and material/lighting/styling direction. Product IDs must come from the supplied eligible set. The plan never carries coordinates, dimensions, evidence IDs, fake products, search terms, or V1 composition bookkeeping.
 
+V2 may complete the visible room with generated supporting furnishings and decor, chosen through Design Director judgment rather than category quotas, furnishing counts, or layer checklists. These additions must stay in explicit supporting-design metadata and never carry catalog identities, create product records, become renderer references, enter Shop the Look, or receive catalog-fidelity grading. Rejecting one catalog product never bans its broader category.
+
+**Why:** The catalog is the shoppable vocabulary, not the full design vocabulary. Keeping supporting additions separate lets V2 resolve inactive room areas without weakening product provenance.
+
+**How to apply:** Include supporting additions in whole-room composition assessment and natural renderer prose. Apply objective architecture, opening, circulation, fit, installation, infrastructure, and required-function checks where facts allow; do not impose subjective taste scoring or catalog checks on them.
+
 V2 makes one provider-abstracted multimodal creative call with the source room, structured facts, house guidance, request context, and eligible catalog references together. It checkpoints the validated compact plan and stops before rendering.
 
 The director must account for every eligible catalog product exactly once, separate functional requirements from exact-object retention, and self-assess whole-room completeness. Major exclusions need room-specific reasons, not a generic negative list.
@@ -26,3 +32,5 @@ The V2 renderer compiler is also a standalone boundary: it produces five fixed n
 **Why:** Acceptance initially passed one office fixture while unsafe schema-valid prose and overlong plans could still escape through the reusable compiler. Compiler-owned invariants prevent later runtime callers from bypassing acceptance-only checks.
 
 **How to apply:** Keep reference sources and product IDs internal, log only image number/kind/label, combine compatible lamp base and shade selections as one complete lamp, and keep compiler acceptance separate from image generation.
+
+When a complete plan is too verbose for the renderer budget, the compiler may compress recognized semantic patterns but must preserve all design decisions and supporting additions. Unrecognized prose stays complete and either fits or fails closed; never truncate arbitrary words to force acceptance.

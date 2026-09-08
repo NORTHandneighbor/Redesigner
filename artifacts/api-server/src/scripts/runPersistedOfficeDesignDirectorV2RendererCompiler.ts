@@ -112,6 +112,10 @@ const acceptance = {
   onlySelectedProductReferences:
     referenceProductIds.every((id) => selectedIds.has(id)) &&
     referenceProductIds.length === selectedIds.size,
+  supportingDesignExcludedFromProductReferences:
+    compilation.references.every((reference) =>
+      reference.kind !== "selected-catalog-product" ||
+      Boolean(reference.productId && selectedIds.has(reference.productId))),
   selectedReferenceOrderCorrect,
   v1PlanningMetadataAbsent: v1TermsPresent.length === 0,
   internalIdsAbsent: uuidMatches.length === 0,
@@ -137,6 +141,15 @@ const report = {
   exactFinalRendererPrompt: compilation.prompt,
   wordCount: compilation.wordCount,
   referenceImageManifest: compilation.redactedReferenceManifest,
+  supportingDesign:
+    validationReport.finalValidatedDesignDirectorPlan.supportingDesign,
+  wholeRoomCompositionAssessment:
+    validationReport.finalValidatedDesignDirectorPlan
+      .wholeRoomAssessment.compositionAssessment,
+  shopTheLookProvenance: {
+    shoppableSource: "catalogSelections",
+    supportingDesignExcluded: true,
+  },
   acceptance,
   diagnostics: {
     rejectedProductNamesPresent: rejectedProductsPresent.map((item) => item.name),

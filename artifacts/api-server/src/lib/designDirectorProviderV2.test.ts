@@ -45,6 +45,10 @@ describe("V2 multimodal Design Director provider", () => {
     expect(prompt).toContain("complete visual");
     expect(prompt).toContain("catalog-console");
     expect(prompt).toContain("Existing function may remain");
+    expect(prompt).toContain("Design the entire visible room");
+    expect(prompt).toContain("supportingDesign");
+    expect(prompt).toContain("not its entire category");
+    expect(prompt).toContain("compositionAssessment");
     expect(prompt).not.toContain("RoomProgram");
     expect(content).toEqual(expect.arrayContaining([
       expect.objectContaining({
@@ -73,6 +77,11 @@ describe("V2 multimodal Design Director provider", () => {
         decision: "selected",
         rationale: "It materially improves the open wall.",
       }],
+      supportingDesign: [{
+        item: "woven floor basket with a folded neutral throw",
+        placementIntent: "Place beside the desk without narrowing circulation.",
+        designPurpose: "Add softness and useful visual weight.",
+      }],
       exactExistingObjectsToKeep: [{
         object: "desk",
         reason: "Its scale and warm material already support the design.",
@@ -88,6 +97,7 @@ describe("V2 multimodal Design Director provider", () => {
       wholeRoomAssessment: {
         status: "resolved",
         rationale: "The full visible room has a coherent composition.",
+        compositionAssessment: "The room has intentional hierarchy and breathing room.",
       },
     };
     const fetchMock = vi.fn().mockResolvedValue({

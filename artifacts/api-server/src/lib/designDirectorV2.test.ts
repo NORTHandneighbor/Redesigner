@@ -49,6 +49,7 @@ const plan = {
   transformationLevel: "moderate" as const,
   catalogSelections: [],
   catalogDecisions: [],
+  supportingDesign: [],
   exactExistingObjectsToKeep: [{
     object: "desk",
     reason: "Its scale and warm wood support the room.",
@@ -61,6 +62,7 @@ const plan = {
   wholeRoomAssessment: {
     status: "resolved" as const,
     rationale: "The full visible room has a coherent hierarchy.",
+    compositionAssessment: "The visible room feels intentionally balanced and complete.",
   },
 };
 

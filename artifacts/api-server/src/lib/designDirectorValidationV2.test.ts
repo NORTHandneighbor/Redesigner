@@ -94,13 +94,18 @@ function planFor(
       decision: selected ? "selected" : "rejected",
       rationale: selected ? "It provides useful storage." : "Negative space is better.",
     }],
+    supportingDesign: [],
     exactExistingObjectsToKeep: [],
     redesignExisting: [],
     designMoves: [{ instruction: "Use quiet asymmetry.", priority: "primary" }],
     materialDirection: "Warm wood.",
     lightingDirection: "Retain task lighting.",
     stylingDirection: "Keep styling edited.",
-    wholeRoomAssessment: { status: "resolved", rationale: "All zones are addressed." },
+    wholeRoomAssessment: {
+      status: "resolved",
+      rationale: "All zones are addressed.",
+      compositionAssessment: "The room is intentionally composed rather than merely empty.",
+    },
     ...overrides,
   };
 }
@@ -177,6 +182,15 @@ describe("V2 deterministic truth validation", () => {
     });
   });
 
+  it("does not misread explicit clear-path language as an obstruction", () => {
+    expect(validate(planFor(false, {
+      designMoves: [{
+        instruction: "Keep the back wall unobstructed and preserve the right-side path.",
+        priority: "primary",
+      }],
+    }))).toMatchObject({ status: "valid" });
+  });
+
   it("rejects curtains when no window exists", () => {
     const curtain = { ...candidate, name: "Linen Curtains", category: "decor" };
     expect(validate(planFor(true), [curtain], [{ ...record, name: curtain.name, category: "decor" }]))
@@ -223,6 +237,28 @@ describe("V2 deterministic truth validation", () => {
     });
   });
 
+  it("does not misread a lower wall area or explicit no-install direction as construction", () => {
+    expect(validate(planFor(false, {
+      supportingDesign: [{
+        item: "low freestanding cabinet",
+        placementIntent: "Set against the lower right portion of the wall.",
+        designPurpose: "Add closed storage.",
+      }],
+      lightingDirection:
+        "Use plug-in lamps; do not install a ceiling fixture or alter electrical infrastructure.",
+    }))).toMatchObject({ status: "valid" });
+  });
+
+  it("recognizes task and ambient lighting as retained task lighting", () => {
+    expect(validate(planFor(false, {
+      functionalRequirements: [
+        "Maintain an ergonomic workstation with monitor use.",
+        "Improve task and ambient lighting using plug-in fixtures.",
+        "Keep right-side circulation clear.",
+      ],
+    }))).toMatchObject({ status: "valid" });
+  });
+
   it("rejects invented exact-preserve objects", () => {
     expect(validate(planFor(false, {
       exactExistingObjectsToKeep: [{ object: "velvet sofa", reason: "Keep it." }],
@@ -246,6 +282,81 @@ describe("V2 deterministic truth validation", () => {
         priority: "primary",
       }],
     }))).toMatchObject({ status: "valid" });
+  });
+
+  it("allows supporting design without catalog identity or reference validation", () => {
+    expect(validate(planFor(false, {
+      supportingDesign: [{
+        item: "tall olive tree in a dark vessel",
+        placementIntent: "Place at the back-left clear of the chair and walkway.",
+        designPurpose: "Add organic height and soften the composition.",
+      }],
+    }))).toMatchObject({ status: "valid" });
+  });
+
+  it("rejects eligible catalog identities disguised as supporting design", () => {
+    expect(validate(planFor(false, {
+      supportingDesign: [{
+        item: "Shallow Console",
+        placementIntent: "Place against the back wall.",
+        designPurpose: "Add storage.",
+      }],
+    }))).toMatchObject({
+      status: "objective_conflict",
+      conflicts: expect.arrayContaining([
+        expect.objectContaining({ code: "V2_INVALID_CATALOG_ID" }),
+      ]),
+    });
+  });
+
+  it("applies opening, circulation, and installation truth checks to supporting design", () => {
+    for (const [placementIntent, code] of [
+      ["Place a basket across the door opening.", "V2_OPENING_CONFLICT"],
+      ["Let a lounge chair obstruct the circulation path.", "V2_CIRCULATION_CONFLICT"],
+      ["Rewire the electrical junction for a wall lamp.", "V2_UNSUPPORTED_INSTALLATION"],
+    ] as const) {
+      expect(validate(planFor(false, {
+        supportingDesign: [{
+          item: "supporting design object",
+          placementIntent,
+          designPurpose: "Complete the room.",
+        }],
+      }))).toMatchObject({
+        status: "objective_conflict",
+        conflicts: expect.arrayContaining([expect.objectContaining({ code })]),
+      });
+    }
+  });
+
+  it("rejects explicit support-item fit, construction, and required-function conflicts", () => {
+    for (const [item, placementIntent, code] of [
+      [
+        "a 20 foot wide freestanding shelving unit",
+        "Place it along the back wall.",
+        "V2_PHYSICAL_FIT_CONFLICT",
+      ],
+      [
+        "floor-to-ceiling built-in bookcase",
+        "Construct it on the back wall.",
+        "V2_UNSUPPORTED_INSTALLATION",
+      ],
+      [
+        "large lounge chair",
+        "Place it to block the workstation.",
+        "V2_REQUIRED_FUNCTION_LOST",
+      ],
+    ] as const) {
+      expect(validate(planFor(false, {
+        supportingDesign: [{
+          item,
+          placementIntent,
+          designPurpose: "Complete the composition.",
+        }],
+      }))).toMatchObject({
+        status: "objective_conflict",
+        conflicts: expect.arrayContaining([expect.objectContaining({ code })]),
+      });
+    }
   });
 
   it("allows one correction to remove an invalid selected product", async () => {

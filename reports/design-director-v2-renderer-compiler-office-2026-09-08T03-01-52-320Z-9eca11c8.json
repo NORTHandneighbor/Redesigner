@@ -1,0 +1,94 @@
+{
+  "pipelineVersion": "v2",
+  "acceptanceStage": "renderer_compiler",
+  "sourceJobId": "9eca11c8-d339-4de6-afc0-5aa260df06c0",
+  "sourceValidationReportPath": "reports/design-director-v2-validation-office-2026-09-08T02-57-16-529Z-9eca11c8.json",
+  "exactFinalRendererPrompt": "ORIGINAL ROOM\nMatch Image 1's camera, crop, perspective, geometry, openings, ceiling, architecture, and millwork exactly.\n\nDESIGN\nCreate a warm, collected Earthy Modern office that preserves the teal millwork, substantial wood desk, and existing ergonomic workstation. Keep exactly: teal paneled wall and wood cap, warm wood desk, ergonomic task chair, monitor and arm, and ring light. Keep right-side and central circulation open. Edit existing elements: condition task chair; remove clutter; move printer into cart; replace tree print; conceal cords; fold/store ring light; edit desktop. Add espresso flat-front rolling file pedestal—under the non-seating desk return; ventilated closed printer cart—under the outer desk return; camel/rust armless guest chair—center-right toward the desk; C-shaped travertine drink table—beside the guest chair, off-path; walnut-framed textural abstract artwork—replacing workstation art; dark woven lidded waste bin—under the desk, clear of casters; walnut tray and handmade clay vessel—on desk, clear of monitor; cable raceway, wraps, and covered surge box—under desk to outlets. Omit ceiling fixtures, area rugs, recliners, long consoles, and full-height storage.\n\nCATALOG PRODUCTS\nImages 2–3 are exact references for one plug-in desk lamp. Reproduce Ceramic Lamp Base Black and Burlap Tapered Lamp Shade Brown faithfully in proportion, texture, finish, and construction. Assemble them at the desk's rear-left, clear of the monitor arm and work surface.\n\nMATERIAL + STYLING\nUse muted teal; warm figured and espresso woods; camel/rust upholstery; honed travertine; dark ceramic; flax/natural fibers; blackened metal; matte/tactile finishes. Keep the desk clear and work-ready; contain papers in one walnut tray; hide supplies and charging gear in under-desk storage; use the camel/rust chair as the sole earth accent; leave most teal paneling open. Supporting additions provide storage, printer order, secondary seating, stone utility, art scale, waste control, desktop order, and cable safety.\n\nLIGHTING + PHOTOGRAPHY\nUse existing daylight, the plug-in lamp for warm evening light, and the retained ring light for focused work. Make no ceiling or wiring changes. Preserve natural exposure, dimensional shadows, realistic texture and scale, straight architecture, and restrained editorial contrast.",
+  "wordCount": 325,
+  "referenceImageManifest": [
+    {
+      "imageNumber": 1,
+      "kind": "original-room",
+      "label": "Original room authority"
+    },
+    {
+      "imageNumber": 2,
+      "kind": "selected-catalog-product",
+      "label": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee"
+    },
+    {
+      "imageNumber": 3,
+      "kind": "selected-catalog-product",
+      "label": "Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee"
+    }
+  ],
+  "supportingDesign": [
+    {
+      "item": "Compact freestanding rolling file pedestal with flat fronts in espresso-stained wood",
+      "placementIntent": "Tuck beneath the non-seating side of the existing desk return, keeping the primary knee space and task-chair movement fully clear.",
+      "designPurpose": "Provides closed storage for paper, small supplies, charging equipment, and personal items without adding millwork or occupying the accent wall."
+    },
+    {
+      "item": "Ventilated freestanding printer cart with a closed lower compartment",
+      "placementIntent": "Place beneath the outer end of the desk return where it remains accessible but does not narrow the right-side circulation path.",
+      "designPurpose": "Moves the printer and related supplies off the desktop while concealing paper and accessories in a compact movable unit."
+    },
+    {
+      "item": "Compact armless guest chair in camel or restrained rust upholstery with dark wood legs",
+      "placementIntent": "Angle it toward the desk within the open center-right area while preserving a continuous clear route along the desk's right side and across the room.",
+      "designPurpose": "Adds comfortable secondary seating and a controlled earth-tone accent without the footprint or operating clearance of a recliner."
+    },
+    {
+      "item": "Small C-shaped honed travertine drink table",
+      "placementIntent": "Nest beside the guest chair on the side away from the circulation route.",
+      "designPurpose": "Adds a useful landing surface and natural stone contrast with minimal floor occupation."
+    },
+    {
+      "item": "Large textural abstract artwork in a slim walnut frame",
+      "placementIntent": "Use the existing artwork location on the white wall above the workstation, replacing the underscaled tree print without changing wall geometry.",
+      "designPurpose": "Balances the visual strength of the teal paneling with clay, moss, parchment, and charcoal tones."
+    },
+    {
+      "item": "Lidded woven waste bin in dark natural fiber",
+      "placementIntent": "Tuck beneath the desk return beside the rolling pedestal, clear of task-chair casters.",
+      "designPurpose": "Replaces the exposed plastic wastebasket with a functional object integrated into the material palette."
+    },
+    {
+      "item": "Walnut desk tray with a small handmade clay vessel",
+      "placementIntent": "Limit the desktop to one contained paper zone and one sculptural accent positioned away from the monitor and lamp.",
+      "designPurpose": "Controls workday clutter while adding restrained handcrafted warmth."
+    },
+    {
+      "item": "Adhesive under-desk cable raceway, reusable cord wraps, and a covered surge-protector box",
+      "placementIntent": "Attach only to the underside of the existing desk and route cords down the least visible desk support to the existing outlets.",
+      "designPurpose": "Removes cords from the carpet, improves safety, and preserves outlet access without electrical construction."
+    }
+  ],
+  "wholeRoomCompositionAssessment": "The room is intentionally balanced rather than under-designed: the workstation remains the substantial left-side anchor, compact under-desk storage consolidates visual noise, and one tailored guest chair with a small stone table gives the center-right area a clear secondary function. The exposed teal paneling, open back-wall frontage, and generous circulation remain purposeful negative space that protects the room's strongest architectural feature instead of signaling missing furniture.",
+  "shopTheLookProvenance": {
+    "shoppableSource": "catalogSelections",
+    "supportingDesignExcluded": true
+  },
+  "acceptance": {
+    "promptWordCountInTargetRange": true,
+    "rejectedProductsAbsent": true,
+    "onlySelectedProductReferences": true,
+    "supportingDesignExcludedFromProductReferences": true,
+    "selectedReferenceOrderCorrect": true,
+    "v1PlanningMetadataAbsent": true,
+    "internalIdsAbsent": true,
+    "coordinatesAbsent": true,
+    "normalizedCoordinatesAbsent": true,
+    "evidenceIdsAbsent": true,
+    "validationTerminologyAbsent": true,
+    "allForbiddenInternalTermsAbsent": true,
+    "stoppedBeforeRendering": true,
+    "imageGenerationInvoked": false
+  },
+  "diagnostics": {
+    "rejectedProductNamesPresent": [],
+    "v1TermsPresent": [],
+    "internalTermsPresent": [],
+    "uuidMatches": []
+  }
+}

@@ -32,6 +32,11 @@ export interface DesignDirectorPlan {
     decision: (typeof DESIGN_DIRECTOR_CATALOG_DECISIONS)[number];
     rationale: string;
   }>;
+  supportingDesign: Array<{
+    item: string;
+    placementIntent: string;
+    designPurpose: string;
+  }>;
   exactExistingObjectsToKeep: Array<{
     object: string;
     reason: string;
@@ -48,6 +53,7 @@ export interface DesignDirectorPlan {
   wholeRoomAssessment: {
     status: (typeof DESIGN_DIRECTOR_WHOLE_ROOM_STATUSES)[number];
     rationale: string;
+    compositionAssessment: string;
   };
 }
 
@@ -112,6 +118,7 @@ export function validateDesignDirectorPlan(
     "transformationLevel",
     "catalogSelections",
     "catalogDecisions",
+    "supportingDesign",
     "exactExistingObjectsToKeep",
     "redesignExisting",
     "designMoves",
@@ -170,6 +177,28 @@ export function validateDesignDirectorPlan(
       rationale: text(item.rationale, `catalogDecisions[${index}].rationale`, 750),
     };
   });
+  if (!Array.isArray(input.supportingDesign) || input.supportingDesign.length > 12) {
+    throw new Error("DesignDirectorPlan supportingDesign must contain at most 12 entries");
+  }
+  const supportingDesign = input.supportingDesign.map((entry, index) => {
+    const item = record(entry, `supportingDesign[${index}]`);
+    exactKeys(item, `supportingDesign[${index}]`, [
+      "item", "placementIntent", "designPurpose",
+    ]);
+    return {
+      item: text(item.item, `supportingDesign[${index}].item`, 300),
+      placementIntent: text(
+        item.placementIntent,
+        `supportingDesign[${index}].placementIntent`,
+        500,
+      ),
+      designPurpose: text(
+        item.designPurpose,
+        `supportingDesign[${index}].designPurpose`,
+        500,
+      ),
+    };
+  });
   if (!Array.isArray(input.exactExistingObjectsToKeep) ||
     input.exactExistingObjectsToKeep.length > 12) {
     throw new Error("DesignDirectorPlan exactExistingObjectsToKeep must be an array");
@@ -202,7 +231,9 @@ export function validateDesignDirectorPlan(
     };
   });
   const assessment = record(input.wholeRoomAssessment, "wholeRoomAssessment");
-  exactKeys(assessment, "wholeRoomAssessment", ["status", "rationale"]);
+  exactKeys(assessment, "wholeRoomAssessment", [
+    "status", "rationale", "compositionAssessment",
+  ]);
   const wholeRoomStatus = text(assessment.status, "wholeRoomAssessment.status", 30);
   if (!DESIGN_DIRECTOR_WHOLE_ROOM_STATUSES.includes(
     wholeRoomStatus as (typeof DESIGN_DIRECTOR_WHOLE_ROOM_STATUSES)[number],
@@ -214,6 +245,7 @@ export function validateDesignDirectorPlan(
     transformationLevel: transformationLevel as DesignDirectorTransformationLevel,
     catalogSelections,
     catalogDecisions,
+    supportingDesign,
     exactExistingObjectsToKeep,
     redesignExisting: textList(input.redesignExisting, "redesignExisting", 12),
     designMoves,
@@ -226,6 +258,11 @@ export function validateDesignDirectorPlan(
     wholeRoomAssessment: {
       status: wholeRoomStatus as (typeof DESIGN_DIRECTOR_WHOLE_ROOM_STATUSES)[number],
       rationale: text(assessment.rationale, "wholeRoomAssessment.rationale", 1_000),
+      compositionAssessment: text(
+        assessment.compositionAssessment,
+        "wholeRoomAssessment.compositionAssessment",
+        1_500,
+      ),
     },
   };
   const eligible = new Set(eligibleCatalogIds);
@@ -266,6 +303,7 @@ export function validateDesignDirectorPlan(
   uniqueStrings(parsed.functionalRequirements, "functionalRequirements");
   uniqueStrings(parsed.exactExistingObjectsToKeep.map((item) => item.object), "exactExistingObjectsToKeep");
   uniqueStrings(parsed.redesignExisting, "redesignExisting");
+  uniqueStrings(parsed.supportingDesign.map((item) => item.item), "supportingDesign");
   const redesigned = new Set(parsed.redesignExisting.map((item) => item.toLowerCase()));
   const contradiction = parsed.exactExistingObjectsToKeep.find((item) =>
     redesigned.has(item.object.toLowerCase()));
@@ -337,6 +375,7 @@ export function buildDesignDirectorPlanJsonSchema(
       "transformationLevel",
       "catalogSelections",
       "catalogDecisions",
+      "supportingDesign",
       "exactExistingObjectsToKeep",
       "redesignExisting",
       "designMoves",
@@ -357,6 +396,20 @@ export function buildDesignDirectorPlanJsonSchema(
       },
       catalogSelections,
       catalogDecisions,
+      supportingDesign: {
+        type: "array",
+        maxItems: 12,
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["item", "placementIntent", "designPurpose"],
+          properties: {
+            item: textSchema(300),
+            placementIntent: textSchema(500),
+            designPurpose: textSchema(500),
+          },
+        },
+      },
       exactExistingObjectsToKeep: {
         type: "array",
         maxItems: 12,
@@ -401,10 +454,11 @@ export function buildDesignDirectorPlanJsonSchema(
       wholeRoomAssessment: {
         type: "object",
         additionalProperties: false,
-        required: ["status", "rationale"],
+        required: ["status", "rationale", "compositionAssessment"],
         properties: {
           status: { type: "string", enum: [...DESIGN_DIRECTOR_WHOLE_ROOM_STATUSES] },
           rationale: textSchema(1_000),
+          compositionAssessment: textSchema(1_500),
         },
       },
     },

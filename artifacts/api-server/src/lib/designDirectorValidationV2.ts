@@ -156,6 +156,38 @@ function isCeilingFixture(candidate: CatalogPromptItem, placement: string): bool
   );
 }
 
+function statesOpeningObstruction(instruction: string): boolean {
+  if (/\b(unobstructed|clear of|keep.{0,25}clear|preserv\w*.{0,30}(opening|door|window)|do not block|does not block|without blocking)\b/i
+    .test(instruction)) return false;
+  return /(block|cover|across|in front of).{0,30}(door|window|opening)|(door|window|opening).{0,30}(block|cover)/i
+    .test(instruction);
+}
+
+function statesCirculationObstruction(instruction: string): boolean {
+  if (/\b(unobstructed|clear route|clear path|keep.{0,30}clear|preserv\w*.{0,40}(circulation|walkway|path)|do not block|does not block|without blocking|without obstructing)\b/i
+    .test(instruction)) return false;
+  return /(block|obstruct|occupy).{0,40}(circulation|walkway|path)|(circulation|walkway|path).{0,40}(block|obstruct)/i
+    .test(instruction);
+}
+
+function requestsCeilingInstallation(instruction: string): boolean {
+  if (/\b(do not|don't|no|avoid|without|make no)\b.{0,80}\b(install|add|hang|mount|ceiling fixture|ceiling light|chandelier|pendant)\b/i
+    .test(instruction)) return false;
+  return /\b(install|add|hang|mount)\b.{0,50}\b(chandelier|pendant|ceiling fixture|ceiling light)\b/i
+    .test(instruction);
+}
+
+function explicitMeasurementsInInches(value: string): number[] {
+  const measurements: number[] = [];
+  const pattern = /(\d+(?:\.\d+)?)\s*(feet|foot|ft|inches|inch|in)\b/gi;
+  for (const match of value.matchAll(pattern)) {
+    const amount = Number(match[1]);
+    if (!Number.isFinite(amount)) continue;
+    measurements.push(/^f/i.test(match[2] ?? "") ? amount * 12 : amount);
+  }
+  return measurements;
+}
+
 function add(
   conflicts: V2ObjectiveConflict[],
   code: V2ObjectiveConflictCode,
@@ -256,14 +288,12 @@ export function evaluateV2DesignDirectorPlan(
         `Selected product ${id} cannot fit within the known room dimensions.`,
         { productId: id, affectedInstruction: selection.placementIntent });
     }
-    if (/(block|cover|across|in front of).{0,30}(door|window|opening)|(door|window|opening).{0,30}(block|cover)/i
-      .test(selection.placementIntent)) {
+    if (statesOpeningObstruction(selection.placementIntent)) {
       add(conflicts, "V2_OPENING_CONFLICT",
         `Selected product ${id} is instructed to obstruct a known opening.`,
         { productId: id, affectedInstruction: selection.placementIntent });
     }
-    if (/(block|obstruct|occupy).{0,40}(circulation|walkway|path)|(circulation|walkway|path).{0,40}(block|obstruct)/i
-      .test(selection.placementIntent)) {
+    if (statesCirculationObstruction(selection.placementIntent)) {
       add(conflicts, "V2_CIRCULATION_CONFLICT",
         `Selected product ${id} is instructed to block required circulation.`,
         { productId: id, affectedInstruction: selection.placementIntent });
@@ -285,10 +315,59 @@ export function evaluateV2DesignDirectorPlan(
     }
   }
 
+  const eligibleCatalogIdentities = [...candidates.values()].flatMap((candidate) => [
+    ...(candidate.id ? [candidate.id] : []),
+    candidate.name,
+  ]).filter((identity) => identity.trim().length > 0);
+  const knownRoomLimitsInches = [
+    input.roomDimensions?.widthFt ? input.roomDimensions.widthFt * 12 : null,
+    input.roomDimensions?.lengthFt ? input.roomDimensions.lengthFt * 12 : null,
+    input.roomDimensions?.ceilingHeightFt
+      ? input.roomDimensions.ceilingHeightFt * 12
+      : input.roomAnalysis.estimatedCeilingHeightFt * 12,
+  ].filter((value): value is number => typeof value === "number" && value > 0);
+  const largestKnownRoomLimit = knownRoomLimitsInches.length > 0
+    ? Math.max(...knownRoomLimitsInches)
+    : null;
+  for (const support of input.plan.supportingDesign) {
+    const supportText = `${support.item} ${support.placementIntent} ${support.designPurpose}`;
+    const catalogIdentity = eligibleCatalogIdentities.find((identity) =>
+      supportText.toLowerCase().includes(identity.toLowerCase()));
+    if (catalogIdentity) {
+      add(conflicts, "V2_INVALID_CATALOG_ID",
+        "supportingDesign must describe a generated non-catalog object rather than an eligible catalog identity.",
+        { affectedInstruction: supportText });
+    }
+    const measurements = explicitMeasurementsInInches(supportText);
+    if (largestKnownRoomLimit !== null &&
+      measurements.some((measurement) => measurement > largestKnownRoomLimit)) {
+      add(conflicts, "V2_PHYSICAL_FIT_CONFLICT",
+        "A supporting design item explicitly exceeds the largest known room dimension.",
+        { affectedInstruction: supportText });
+    }
+    if (/\b(built-in|floor-to-ceiling|wall-to-wall)\b.{0,50}\b(shelving|shelves|cabinet|storage|bookcase|millwork)\b/i
+      .test(supportText) && !permissions.construction.millwork) {
+      add(conflicts, "V2_UNSUPPORTED_INSTALLATION",
+        "A supporting design item requires new millwork construction that is not authorized.",
+        { affectedInstruction: supportText });
+    }
+    if (/\b(remove|block|obstruct|disable)\b.{0,40}\b(workstation|desk|task chair|monitor|task light|task lighting)\b/i
+      .test(supportText)) {
+      add(conflicts, "V2_REQUIRED_FUNCTION_LOST",
+        "A supporting design item conflicts with a required room function.",
+        { affectedInstruction: supportText });
+    }
+  }
+
   const positiveInstructions = [
     ...input.plan.redesignExisting,
     ...input.plan.designMoves.map((move) => move.instruction),
     ...input.plan.catalogSelections.map((selection) => selection.placementIntent),
+    ...input.plan.supportingDesign.flatMap((item) => [
+      item.item,
+      item.placementIntent,
+      item.designPurpose,
+    ]),
     input.plan.lightingDirection,
   ];
   for (const instruction of positiveInstructions) {
@@ -299,20 +378,37 @@ export function evaluateV2DesignDirectorPlan(
         "The plan references a window that is not present in the source analysis.",
         { affectedInstruction: instruction });
     }
-    if (/\b(move|remove|relocate|resize|raise|lower|add)\b.{0,30}\b(wall|window|door|opening|ceiling|built-in)\b/i
+    if (/\b(move|remove|relocate|resize|raise|add)\b.{0,30}\b(wall|window|door|opening|ceiling|built-in)\b/i
       .test(instruction) ||
+      /\blower\b\s+(?:the|an?|existing)\s+\b(wall|window|door|opening|ceiling|built-in)\b/i
+        .test(instruction) ||
       /\b(change|alter)\b.{0,30}\b(wall location|ceiling geometry|millwork profile|opening size)\b/i
         .test(instruction)) {
       add(conflicts, "V2_INVENTED_ARCHITECTURE",
         "The plan attempts to alter locked architecture geometry.",
         { affectedInstruction: instruction });
     }
-    if (/\b(install|add|hang|mount)\b.{0,50}\b(chandelier|pendant|ceiling fixture|ceiling light)\b/i
-      .test(instruction) &&
+    if (requestsCeilingInstallation(instruction) &&
       !ceilingInstallationObserved &&
       !permissions.construction.electrical) {
       add(conflicts, "V2_UNSUPPORTED_INSTALLATION",
         "The instruction requires a ceiling fixture, but no supported ceiling electrical or mounting point is observed.",
+        { affectedInstruction: instruction });
+    }
+    if (statesOpeningObstruction(instruction)) {
+      add(conflicts, "V2_OPENING_CONFLICT",
+        "A design instruction obstructs a known opening.",
+        { affectedInstruction: instruction });
+    }
+    if (statesCirculationObstruction(instruction)) {
+      add(conflicts, "V2_CIRCULATION_CONFLICT",
+        "A design instruction blocks required circulation.",
+        { affectedInstruction: instruction });
+    }
+    if (/\b(move|relocate|rewire)\b.{0,30}\b(outlet|junction|electrical|plumbing|pipe)\b/i
+      .test(instruction)) {
+      add(conflicts, "V2_UNSUPPORTED_INSTALLATION",
+        "A design instruction requires unapproved hidden infrastructure work.",
         { affectedInstruction: instruction });
     }
   }
@@ -364,7 +460,7 @@ export function evaluateV2DesignDirectorPlan(
       ["workstation", /workstation|desk|computer/],
       ["ergonomic seating", /ergonomic|seating|chair/],
       ["monitor use", /monitor|computer display/],
-      ["task lighting", /task light|task lighting|work light/],
+      ["task lighting", /\btask\b.{0,20}\b(light|lighting)\b|work light/],
     ] as const) {
       if (!pattern.test(functions)) {
         add(conflicts, "V2_REQUIRED_FUNCTION_LOST",

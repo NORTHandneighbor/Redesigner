@@ -1,0 +1,1330 @@
+{
+  "pipelineVersion": "v2",
+  "acceptanceStage": "deterministic_truth_validation",
+  "sourceJobId": "9eca11c8-d339-4de6-afc0-5aa260df06c0",
+  "sourcePlanReportPath": "reports/design-director-v2-validation-office-2026-09-08T02-53-59-562Z-9eca11c8.json",
+  "resumedCorrectedPlanValidation": true,
+  "stoppedBeforeRendering": true,
+  "imageGenerationInvoked": false,
+  "originalDesignDirectorPlan": {
+    "roomType": "home office",
+    "designIntent": "Create a warm, collected Earthy Modern office that preserves the teal millwork, substantial wood desk, and existing ergonomic workstation while resolving visible clutter, portable storage, lighting, and the inactive right side with compact freestanding furnishings and tactile contrast.",
+    "functionalRequirements": [
+      "Maintain the primary computer workstation, existing ergonomic task chair, monitor, and production-light capability.",
+      "Preserve a clear path along the right side of the desk and open circulation across the center-right floor area.",
+      "Provide freestanding closed storage for the printer, supplies, bags, waste, and charging equipment without adding millwork or covering the accent wall.",
+      "Conceal and safely route visible cords while retaining access to the existing outlets.",
+      "Add compact secondary seating without encroaching on primary circulation.",
+      "Improve task and ambient lighting using plug-in fixtures only and avoid monitor glare."
+    ],
+    "transformationLevel": "moderate",
+    "catalogSelections": [
+      {
+        "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+        "role": "plug-in accent lamp base",
+        "placementIntent": "Place on the rear corner of the existing desk return, outside the primary work surface and clear of the monitor sightline.",
+        "designPurpose": "The dark ceramic mass introduces an espresso grounding note and provides lower evening illumination without requiring electrical construction."
+      },
+      {
+        "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+        "role": "accent lamp shade",
+        "placementIntent": "Pair with the selected ceramic lamp base on the existing desk return.",
+        "designPurpose": "The tapered burlap texture diffuses warm light and connects the dark base to the room's wood, carpet, and woven materials."
+      }
+    ],
+    "catalogDecisions": [
+      {
+        "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+        "decision": "rejected",
+        "rationale": "At 29 inches wide and 38 inches deep before reclining clearance, this substantial chair would crowd the center-right circulation and conceal too much of the paneled focal wall."
+      },
+      {
+        "productId": "1274128b-7978-4a07-a747-1d7046dc07d6",
+        "decision": "rejected",
+        "rationale": "The room already contains a substantial warm wood desk with adequate work surface, so this similarly weighted replacement would be redundant."
+      },
+      {
+        "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+        "decision": "rejected",
+        "rationale": "Its 71-inch span, open shelf, and turned legs would obstruct the accent wall and circulation while failing to provide the closed storage needed for office equipment."
+      },
+      {
+        "productId": "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+        "decision": "rejected",
+        "rationale": "A 60-inch floor mirror has limited office value, would reflect workstation clutter, and would interrupt the teal panel rhythm."
+      },
+      {
+        "productId": "6ca36994-798f-4c5c-9820-ce5d369df016",
+        "decision": "rejected",
+        "rationale": "No ceiling electrical or mounting point is observed, and electrical construction is not authorized."
+      },
+      {
+        "productId": "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+        "decision": "rejected",
+        "rationale": "Layering a thin plaid rug over the existing wall-to-wall carpet would compromise rolling-chair stability and repeat the paneled wall's grid."
+      },
+      {
+        "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+        "decision": "rejected",
+        "rationale": "Its raised plaid texture would impede the rolling task chair and add unnecessary rectilinear pattern over the existing carpet."
+      },
+      {
+        "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+        "decision": "rejected",
+        "rationale": "The cool gray distressed pattern would flatten the warm wood and teal relationship while adding another gray layer over the existing gray-beige carpet."
+      },
+      {
+        "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+        "decision": "rejected",
+        "rationale": "The 9-by-12-foot vintage-pattern rug would dominate the compact office, interfere with chair movement, and visually crowd the open floor."
+      },
+      {
+        "productId": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+        "decision": "rejected",
+        "rationale": "The 9-by-12-foot rug is oversized for the visible office zone and would create an unstable layered surface beneath the active workstation."
+      },
+      {
+        "productId": "2b426cae-e311-4c79-9a84-3e7734974521",
+        "decision": "rejected",
+        "rationale": "No ceiling electrical or mounting point is observed, electrical construction is not authorized, and its 50-inch iron span is excessive for the compact office."
+      },
+      {
+        "productId": "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+        "decision": "rejected",
+        "rationale": "No ceiling electrical or mounting point is observed and electrical construction is not authorized."
+      },
+      {
+        "productId": "fbdbd2c7-30af-4952-8463-90538458efdd",
+        "decision": "rejected",
+        "rationale": "No ceiling electrical or mounting point is observed, electrical construction is not authorized, and the oversized fixture would visually crowd the ceiling volume."
+      },
+      {
+        "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+        "decision": "rejected",
+        "rationale": "The authoritative room facts identify no windows, so there is no supported location or functional need for curtains."
+      },
+      {
+        "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+        "decision": "selected",
+        "rationale": "The plug-in ceramic lamp base supplies grounded contrast and ambient light without altering the room's architecture or electrical infrastructure."
+      },
+      {
+        "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+        "decision": "selected",
+        "rationale": "Paired with the selected base, its woven neutral texture softens the lamp and reinforces the room's earthy material story."
+      },
+      {
+        "productId": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+        "decision": "rejected",
+        "rationale": "The navy stripes would compete with the panel geometry and create an unstable rolling surface over the existing carpet."
+      },
+      {
+        "productId": "d720bbd7-199a-4857-b765-9cf1e38b3767",
+        "decision": "rejected",
+        "rationale": "The large modular storage system would obscure the focal wall, overwhelm the compact layout, and exceed the need for small-scale freestanding office storage."
+      }
+    ],
+    "supportingDesign": [
+      {
+        "item": "Compact freestanding rolling file pedestal with flat fronts in espresso-stained wood",
+        "placementIntent": "Tuck beneath the non-seating side of the existing desk return, keeping the primary knee space and task-chair movement fully clear.",
+        "designPurpose": "Provides closed storage for paper, small supplies, charging equipment, and personal items without adding millwork or occupying the accent wall."
+      },
+      {
+        "item": "Ventilated freestanding printer cart with a closed lower compartment",
+        "placementIntent": "Place beneath the outer end of the desk return where it remains accessible but does not narrow the right-side circulation path.",
+        "designPurpose": "Moves the printer and related supplies off the desktop while concealing paper and accessories in a compact movable unit."
+      },
+      {
+        "item": "Compact armless guest chair in camel or restrained rust upholstery with dark wood legs",
+        "placementIntent": "Angle it toward the desk within the open center-right area while preserving a continuous clear route along the desk's right side and across the room.",
+        "designPurpose": "Adds comfortable secondary seating and a controlled earth-tone accent without the footprint or operating clearance of a recliner."
+      },
+      {
+        "item": "Small C-shaped honed travertine drink table",
+        "placementIntent": "Nest beside the guest chair on the side away from the circulation route.",
+        "designPurpose": "Adds a useful landing surface and natural stone contrast with minimal floor occupation."
+      },
+      {
+        "item": "Large textural abstract artwork in a slim walnut frame",
+        "placementIntent": "Use the existing artwork location on the white wall above the workstation, replacing the underscaled tree print without changing wall geometry.",
+        "designPurpose": "Balances the visual strength of the teal paneling with clay, moss, parchment, and charcoal tones."
+      },
+      {
+        "item": "Lidded woven waste bin in dark natural fiber",
+        "placementIntent": "Tuck beneath the desk return beside the rolling pedestal, clear of task-chair casters.",
+        "designPurpose": "Replaces the exposed plastic wastebasket with a functional object integrated into the material palette."
+      },
+      {
+        "item": "Walnut desk tray with a small handmade clay vessel",
+        "placementIntent": "Limit the desktop to one contained paper zone and one sculptural accent positioned away from the monitor and lamp.",
+        "designPurpose": "Controls workday clutter while adding restrained handcrafted warmth."
+      },
+      {
+        "item": "Adhesive under-desk cable raceway, reusable cord wraps, and a covered surge-protector box",
+        "placementIntent": "Attach only to the underside of the existing desk and route cords down the least visible desk support to the existing outlets.",
+        "designPurpose": "Removes cords from the carpet, improves safety, and preserves outlet access without electrical construction."
+      }
+    ],
+    "exactExistingObjectsToKeep": [
+      {
+        "object": "Teal paneled accent wall and natural wood cap",
+        "reason": "This is the room's defining fixed architecture and strongest focal element; it should remain visually unobstructed."
+      },
+      {
+        "object": "Existing substantial warm wood desk",
+        "reason": "Its scale, matte grain, and work surface already anchor the office effectively, making replacement unnecessary."
+      },
+      {
+        "object": "Existing white ergonomic task chair with headrest and arms",
+        "reason": "It supplies the required adjustable, supportive workstation seating and must remain in active service."
+      },
+      {
+        "object": "Computer monitor and monitor arm",
+        "reason": "They are function-critical and efficiently consolidate the primary workstation."
+      },
+      {
+        "object": "Existing ring light and articulated support",
+        "reason": "It provides the visible workstation's production-light function and can remain available for calls or recording."
+      }
+    ],
+    "redesignExisting": [
+      "Clean and condition the existing ergonomic task chair, but retain its headrest, arms, base, and workstation position.",
+      "Remove the exposed plastic wastebasket, loose floor basket, visible bag, scattered paperwork, and unrelated foreground equipment from the finished view.",
+      "Move the printer or scanner and associated supplies from the desktop into the freestanding ventilated printer cart.",
+      "Replace the underscaled tree print at its existing wall location with the larger textural artwork.",
+      "Consolidate monitor, charging, ring-light, and lamp cords in an under-desk raceway and covered surge-protector box; keep all cords off the circulation path.",
+      "Fold the ring light toward the desk or store detachable production accessories in the rolling pedestal when not in use.",
+      "Reduce desktop objects to necessary technology, the contained paper tray, one ceramic accent, and the assembled plug-in lamp."
+    ],
+    "designMoves": [
+      {
+        "instruction": "Preserve the paneled accent wall, wood cap, white walls, baseboards, wall-to-wall carpet, high ceiling, visible proportions, and all circulation geometry.",
+        "priority": "primary"
+      },
+      {
+        "instruction": "Retain the existing desk and ergonomic task chair in the workstation zone, then unify the technology through disciplined cable routing and desktop editing.",
+        "priority": "primary"
+      },
+      {
+        "instruction": "Concentrate closed storage beneath the existing desk return so the back wall remains unobstructed and the open right-side path is preserved.",
+        "priority": "primary"
+      },
+      {
+        "instruction": "Add only one compact armless guest chair and a nesting-scale stone table to the center-right area, maintaining clear circulation around both.",
+        "priority": "primary"
+      },
+      {
+        "instruction": "Use the selected plug-in ceramic lamp and burlap shade as the room's ambient source; do not install a ceiling fixture or alter electrical infrastructure.",
+        "priority": "supporting"
+      },
+      {
+        "instruction": "Replace small accidental-looking decor with one appropriately scaled artwork and a limited set of tactile functional objects.",
+        "priority": "supporting"
+      }
+    ],
+    "materialDirection": "Maintain the muted teal paneling and warm figured wood as the core material story, then layer espresso-stained wood, camel or restrained rust upholstery, honed travertine, dark ceramic, flax burlap, natural fiber, and limited blackened metal. Keep finishes matte, tactile, and non-glossy.",
+    "lightingDirection": "Use the room's existing ambient light conditions during the day. Add the selected plug-in ceramic lamp with burlap shade for warm, diffused evening light and retain the existing ring light only for focused calls or recording. Use warm-neutral LED lamps, position the accent lamp outside the monitor sightline, and make no ceiling-light, dimmer, wiring, or electrical-box installation.",
+    "stylingDirection": "Keep the desk clear and work-ready. Confine loose papers to one walnut tray, hide supplies and charging equipment in the freestanding under-desk storage, and use the camel or rust guest chair as the sole saturated earth accent. Repeat dark notes only through the monitor hardware, lamp base, storage fronts, and small details while leaving most of the teal panel field bare.",
+    "negativeDirection": "Do not install any ceiling fixture because no ceiling electrical or mounting point is observed and electrical construction is prohibited. Do not add an area rug over the existing wall-to-wall carpet. Avoid a recliner, long console, full-height storage system, or cabinet against the focal wall. Do not replace the existing ergonomic task chair or allow guest seating, storage, cords, or decor to obstruct the right-side and center-right circulation paths.",
+    "wholeRoomAssessment": {
+      "status": "resolved",
+      "rationale": "The corrected plan preserves the defining architecture, existing desk, functional ergonomic chair, monitor, and production light while resolving exposed storage, printer placement, waste, cords, art scale, ambient lighting, and the unused right-side zone entirely through compact freestanding and plug-in elements.",
+      "compositionAssessment": "The room is intentionally balanced rather than under-designed: the workstation remains the substantial left-side anchor, compact under-desk storage consolidates visual noise, and one tailored guest chair with a small stone table gives the center-right area a clear secondary function. The exposed teal paneling, open back-wall frontage, and generous circulation remain purposeful negative space that protects the room's strongest architectural feature instead of signaling missing furniture."
+    }
+  },
+  "originalSelectedCatalogProducts": [
+    {
+      "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+      "name": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee",
+      "placementIntent": "Place on the rear corner of the existing desk return, outside the primary work surface and clear of the monitor sightline."
+    },
+    {
+      "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+      "name": "Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee",
+      "placementIntent": "Pair with the selected ceramic lamp base on the existing desk return."
+    }
+  ],
+  "eligibleCatalogCandidateCount": 19,
+  "eligibleCatalogCandidates": [
+    {
+      "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+      "name": "Carter's by DaVinci Arlo Recliner, Cozy Cream",
+      "category": "chair",
+      "productSubcategory": "chair",
+      "dimensionsIn": {
+        "width": 29,
+        "depth": 38,
+        "height": 41.5
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "off-white",
+        "colorValue": "light",
+        "undertone": "neutral",
+        "primaryMaterial": "fabric upholstery",
+        "metalFinish": "black",
+        "formality": "casual",
+        "visualWeight": "substantial",
+        "finish": "matte"
+      },
+      "notes": "Soft smooth texture, cozy cream, linen",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "1274128b-7978-4a07-a747-1d7046dc07d6",
+      "name": "Farmhouse Executive Desk – Vintage Wood Computer Workstation With Thickened Tabletop, Large Writing & Conference Table For Home Office Or Study",
+      "category": "table",
+      "productSubcategory": "table",
+      "dimensionsIn": {
+        "width": 63,
+        "depth": 31,
+        "height": 30
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "brown",
+        "colorValue": "dark",
+        "undertone": "warm",
+        "primaryMaterial": "wood",
+        "woodTone": "medium brown",
+        "formality": "tailored",
+        "visualWeight": "substantial",
+        "finish": "matte"
+      },
+      "notes": "desk, walnut, wood, office",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+      "name": "Everett Long Wood Foyer Table",
+      "category": "table",
+      "productSubcategory": "table",
+      "dimensionsIn": {
+        "width": 71,
+        "depth": 16,
+        "height": 32
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "light beige",
+        "colorValue": "light",
+        "undertone": "warm",
+        "primaryMaterial": "wood",
+        "woodTone": "natural light oak",
+        "formality": "tailored",
+        "visualWeight": "medium",
+        "finish": "matte"
+      },
+      "notes": "Acacia, white pine, wood",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+      "name": "French Country Easel",
+      "category": "decor",
+      "productSubcategory": "decor",
+      "dimensionsIn": {
+        "width": 20,
+        "depth": null,
+        "height": 60
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "light brown",
+        "colorValue": "mid",
+        "undertone": "warm",
+        "primaryMaterial": "wood",
+        "woodTone": "light oak",
+        "formality": "tailored",
+        "visualWeight": "medium",
+        "finish": "matte"
+      },
+      "notes": "mirror, wall art, wall mirror, standing mirror",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "6ca36994-798f-4c5c-9820-ce5d369df016",
+      "name": "Rattan Chandelier for Dining Room, Large Boho Pendant Light",
+      "category": "lamp",
+      "productSubcategory": "lamp",
+      "dimensionsIn": {
+        "width": 18,
+        "depth": null,
+        "height": 12
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "neutral",
+        "colorValue": "light",
+        "undertone": "neutral",
+        "primaryMaterial": "wood",
+        "woodTone": "natural wood",
+        "formality": "tailored",
+        "visualWeight": "medium",
+        "finish": "matte"
+      },
+      "notes": "Rattan, light wood",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+      "name": "Washable Area Rug 8x10 Plaid Rugs for Living Room Non Slip Bedroom Rug Soft Non-Shedding Floor Cover Classic Foldable Accent Carpet Low Pile Thin Mat for Bedroom Office Nursery Beige",
+      "category": "rug",
+      "productSubcategory": "rug",
+      "dimensionsIn": {
+        "width": 96,
+        "depth": 120,
+        "height": null
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "beige",
+        "colorValue": "light",
+        "undertone": "warm",
+        "primaryMaterial": "woven textile",
+        "woodTone": "medium oak",
+        "formality": "casual",
+        "visualWeight": "medium",
+        "finish": "matte"
+      },
+      "notes": "rug, vintage, washable",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+      "name": "Loloi Chris Loves Julia Polly Cream/Sand Area Rug",
+      "category": "rug",
+      "productSubcategory": "rug",
+      "dimensionsIn": {
+        "width": 95,
+        "depth": 117,
+        "height": null
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "beige",
+        "colorValue": "light",
+        "undertone": "warm",
+        "primaryMaterial": "textile",
+        "formality": "casual",
+        "visualWeight": "medium",
+        "finish": "matte"
+      },
+      "notes": "Hand tuffed",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+      "name": "DISTRESSED VINTAGE KENDRA ASH IN GREY-BROWN RUG",
+      "category": "rug",
+      "productSubcategory": "rug",
+      "dimensionsIn": {
+        "width": 96,
+        "depth": 120,
+        "height": null
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "gray",
+        "colorValue": "light",
+        "undertone": "cool",
+        "primaryMaterial": "textile rug",
+        "formality": "formal",
+        "visualWeight": "medium",
+        "finish": "matte"
+      },
+      "notes": "Rug, vintage, gray",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+      "name": "Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet",
+      "category": "rug",
+      "productSubcategory": "rug",
+      "dimensionsIn": {
+        "width": 108,
+        "depth": 144,
+        "height": null
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "beige",
+        "colorValue": "light",
+        "undertone": "warm",
+        "primaryMaterial": "textile",
+        "woodTone": "light oak",
+        "metalFinish": "black",
+        "formality": "tailored",
+        "visualWeight": "medium",
+        "finish": "matte"
+      },
+      "notes": "rug, vintage, washable",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+      "name": "Washable Bedroom Rug Non Slip Soft Large Carpet",
+      "category": "rug",
+      "productSubcategory": "rug",
+      "dimensionsIn": {
+        "width": 108,
+        "depth": 144,
+        "height": null
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "ivory",
+        "colorValue": "light",
+        "undertone": "warm",
+        "primaryMaterial": "textile rug",
+        "formality": "casual",
+        "visualWeight": "medium",
+        "finish": "matte"
+      },
+      "notes": "rug, vintage, washable",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "2b426cae-e311-4c79-9a84-3e7734974521",
+      "name": "Lucca Iron Chandelier",
+      "category": "lamp",
+      "productSubcategory": "lamp",
+      "dimensionsIn": {
+        "width": 50,
+        "depth": null,
+        "height": null
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "neutral",
+        "colorValue": "mid",
+        "undertone": "neutral",
+        "primaryMaterial": "unspecified material",
+        "metalFinish": "iron",
+        "formality": "tailored",
+        "visualWeight": "medium",
+        "finish": "matte"
+      },
+      "notes": null,
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+      "name": "Black Farmhouse Candle Chandelier",
+      "category": "lamp",
+      "productSubcategory": "lamp",
+      "dimensionsIn": {
+        "width": 26,
+        "depth": null,
+        "height": null
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "black",
+        "colorValue": "dark",
+        "undertone": "neutral",
+        "primaryMaterial": "metal",
+        "metalFinish": "metal",
+        "formality": "tailored",
+        "visualWeight": "medium",
+        "finish": "matte"
+      },
+      "notes": "Black metal, modern farmhouse",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+      "name": "Dominique 3-light Chandelier",
+      "category": "lamp",
+      "productSubcategory": "lamp",
+      "dimensionsIn": {
+        "width": 22,
+        "depth": null,
+        "height": null
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "oak",
+        "colorValue": "light",
+        "undertone": "warm",
+        "primaryMaterial": "oak",
+        "woodTone": "oak",
+        "formality": "tailored",
+        "visualWeight": "medium",
+        "finish": "matte"
+      },
+      "notes": "Rattan, white oak",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "fbdbd2c7-30af-4952-8463-90538458efdd",
+      "name": "Oversized Farmhouse Chandelier with Shades, 6-Light Foyer Chandelier",
+      "category": "lamp",
+      "productSubcategory": "lamp",
+      "dimensionsIn": {
+        "width": 47,
+        "depth": null,
+        "height": null
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "black",
+        "colorValue": "dark",
+        "undertone": "neutral",
+        "primaryMaterial": "metal",
+        "metalFinish": "metal",
+        "formality": "tailored",
+        "visualWeight": "substantial",
+        "finish": "matte"
+      },
+      "notes": "black metal, chandelier, modern",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+      "name": "Classic Voile Sheer Curtain, Set of 2",
+      "category": "decor",
+      "productSubcategory": "decor",
+      "dimensionsIn": {
+        "width": null,
+        "depth": null,
+        "height": null
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "white",
+        "colorValue": "light",
+        "undertone": "neutral",
+        "primaryMaterial": "sheer fabric",
+        "metalFinish": "black",
+        "formality": "casual",
+        "visualWeight": "light",
+        "finish": "matte"
+      },
+      "notes": "Set of two lightweight sheer curtain panels that soften natural light while keeping the room bright. Price varies by selected length.",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+      "name": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee",
+      "category": "lamp",
+      "productSubcategory": "lamp",
+      "dimensionsIn": {
+        "width": null,
+        "depth": null,
+        "height": null
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "dark brown",
+        "colorValue": "dark",
+        "undertone": "warm",
+        "primaryMaterial": "wood",
+        "woodTone": "dark walnut",
+        "metalFinish": "black",
+        "formality": "tailored",
+        "visualWeight": "substantial",
+        "finish": "satin"
+      },
+      "notes": "lamp, ceramic",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+      "name": "Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee",
+      "category": "lamp",
+      "productSubcategory": "lamp",
+      "dimensionsIn": {
+        "width": null,
+        "depth": null,
+        "height": null
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "off-white",
+        "colorValue": "light",
+        "undertone": "neutral",
+        "primaryMaterial": "fabric",
+        "metalFinish": "black",
+        "formality": "casual",
+        "visualWeight": "light",
+        "finish": "matte"
+      },
+      "notes": "Lamp shade",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+      "name": "Performance Mini Stripe Rug",
+      "category": "rug",
+      "productSubcategory": "rug",
+      "dimensionsIn": {
+        "width": null,
+        "depth": null,
+        "height": null
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "off-white with navy stripes",
+        "colorValue": "light",
+        "undertone": "cool",
+        "primaryMaterial": "textile",
+        "formality": "casual",
+        "visualWeight": "light",
+        "finish": "matte"
+      },
+      "notes": "Performance rug designed for high-traffic spaces with a subtle striped pattern. Neutral and versatile for bedrooms, playrooms and living spaces. Dimensions vary by selected rug size.",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "d720bbd7-199a-4857-b765-9cf1e38b3767",
+      "name": "Cameron 3 x 3 Cubby & Cabinet Wall Storage System",
+      "category": "storage",
+      "productSubcategory": "storage",
+      "dimensionsIn": {
+        "width": null,
+        "depth": null,
+        "height": null
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "white",
+        "colorValue": "light",
+        "undertone": "neutral",
+        "primaryMaterial": "painted wood",
+        "formality": "casual",
+        "visualWeight": "substantial",
+        "finish": "matte"
+      },
+      "notes": "Large modular wall storage system combining open cubbies with closed cabinet storage. GREENGUARD Gold Certified. Dimensions vary by configuration, so verify the selected system before using for true-scale rendering.",
+      "hasReferenceImage": true
+    }
+  ],
+  "catalogDecisionCompletenessResult": "passed",
+  "architectureValidation": "passed",
+  "finishEditingValidation": "passed",
+  "physicalFitValidation": "passed",
+  "circulationValidation": "passed",
+  "installationBuildabilityValidation": "passed",
+  "selectedChandelierHasObservedSupportedInstallationPoint": null,
+  "objectiveConflicts": [],
+  "correctionUsed": true,
+  "correctedDesignDirectorPlan": {
+    "roomType": "home office",
+    "designIntent": "Create a warm, collected Earthy Modern office that preserves the teal millwork, substantial wood desk, and existing ergonomic workstation while resolving visible clutter, portable storage, lighting, and the inactive right side with compact freestanding furnishings and tactile contrast.",
+    "functionalRequirements": [
+      "Maintain the primary computer workstation, existing ergonomic task chair, monitor, and production-light capability.",
+      "Preserve a clear path along the right side of the desk and open circulation across the center-right floor area.",
+      "Provide freestanding closed storage for the printer, supplies, bags, waste, and charging equipment without adding millwork or covering the accent wall.",
+      "Conceal and safely route visible cords while retaining access to the existing outlets.",
+      "Add compact secondary seating without encroaching on primary circulation.",
+      "Improve task and ambient lighting using plug-in fixtures only and avoid monitor glare."
+    ],
+    "transformationLevel": "moderate",
+    "catalogSelections": [
+      {
+        "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+        "role": "plug-in accent lamp base",
+        "placementIntent": "Place on the rear corner of the existing desk return, outside the primary work surface and clear of the monitor sightline.",
+        "designPurpose": "The dark ceramic mass introduces an espresso grounding note and provides lower evening illumination without requiring electrical construction."
+      },
+      {
+        "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+        "role": "accent lamp shade",
+        "placementIntent": "Pair with the selected ceramic lamp base on the existing desk return.",
+        "designPurpose": "The tapered burlap texture diffuses warm light and connects the dark base to the room's wood, carpet, and woven materials."
+      }
+    ],
+    "catalogDecisions": [
+      {
+        "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+        "decision": "rejected",
+        "rationale": "At 29 inches wide and 38 inches deep before reclining clearance, this substantial chair would crowd the center-right circulation and conceal too much of the paneled focal wall."
+      },
+      {
+        "productId": "1274128b-7978-4a07-a747-1d7046dc07d6",
+        "decision": "rejected",
+        "rationale": "The room already contains a substantial warm wood desk with adequate work surface, so this similarly weighted replacement would be redundant."
+      },
+      {
+        "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+        "decision": "rejected",
+        "rationale": "Its 71-inch span, open shelf, and turned legs would obstruct the accent wall and circulation while failing to provide the closed storage needed for office equipment."
+      },
+      {
+        "productId": "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+        "decision": "rejected",
+        "rationale": "A 60-inch floor mirror has limited office value, would reflect workstation clutter, and would interrupt the teal panel rhythm."
+      },
+      {
+        "productId": "6ca36994-798f-4c5c-9820-ce5d369df016",
+        "decision": "rejected",
+        "rationale": "No ceiling electrical or mounting point is observed, and electrical construction is not authorized."
+      },
+      {
+        "productId": "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+        "decision": "rejected",
+        "rationale": "Layering a thin plaid rug over the existing wall-to-wall carpet would compromise rolling-chair stability and repeat the paneled wall's grid."
+      },
+      {
+        "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+        "decision": "rejected",
+        "rationale": "Its raised plaid texture would impede the rolling task chair and add unnecessary rectilinear pattern over the existing carpet."
+      },
+      {
+        "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+        "decision": "rejected",
+        "rationale": "The cool gray distressed pattern would flatten the warm wood and teal relationship while adding another gray layer over the existing gray-beige carpet."
+      },
+      {
+        "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+        "decision": "rejected",
+        "rationale": "The 9-by-12-foot vintage-pattern rug would dominate the compact office, interfere with chair movement, and visually crowd the open floor."
+      },
+      {
+        "productId": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+        "decision": "rejected",
+        "rationale": "The 9-by-12-foot rug is oversized for the visible office zone and would create an unstable layered surface beneath the active workstation."
+      },
+      {
+        "productId": "2b426cae-e311-4c79-9a84-3e7734974521",
+        "decision": "rejected",
+        "rationale": "No ceiling electrical or mounting point is observed, electrical construction is not authorized, and its 50-inch iron span is excessive for the compact office."
+      },
+      {
+        "productId": "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+        "decision": "rejected",
+        "rationale": "No ceiling electrical or mounting point is observed and electrical construction is not authorized."
+      },
+      {
+        "productId": "fbdbd2c7-30af-4952-8463-90538458efdd",
+        "decision": "rejected",
+        "rationale": "No ceiling electrical or mounting point is observed, electrical construction is not authorized, and the oversized fixture would visually crowd the ceiling volume."
+      },
+      {
+        "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+        "decision": "rejected",
+        "rationale": "The authoritative room facts identify no windows, so there is no supported location or functional need for curtains."
+      },
+      {
+        "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+        "decision": "selected",
+        "rationale": "The plug-in ceramic lamp base supplies grounded contrast and ambient light without altering the room's architecture or electrical infrastructure."
+      },
+      {
+        "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+        "decision": "selected",
+        "rationale": "Paired with the selected base, its woven neutral texture softens the lamp and reinforces the room's earthy material story."
+      },
+      {
+        "productId": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+        "decision": "rejected",
+        "rationale": "The navy stripes would compete with the panel geometry and create an unstable rolling surface over the existing carpet."
+      },
+      {
+        "productId": "d720bbd7-199a-4857-b765-9cf1e38b3767",
+        "decision": "rejected",
+        "rationale": "The large modular storage system would obscure the focal wall, overwhelm the compact layout, and exceed the need for small-scale freestanding office storage."
+      }
+    ],
+    "supportingDesign": [
+      {
+        "item": "Compact freestanding rolling file pedestal with flat fronts in espresso-stained wood",
+        "placementIntent": "Tuck beneath the non-seating side of the existing desk return, keeping the primary knee space and task-chair movement fully clear.",
+        "designPurpose": "Provides closed storage for paper, small supplies, charging equipment, and personal items without adding millwork or occupying the accent wall."
+      },
+      {
+        "item": "Ventilated freestanding printer cart with a closed lower compartment",
+        "placementIntent": "Place beneath the outer end of the desk return where it remains accessible but does not narrow the right-side circulation path.",
+        "designPurpose": "Moves the printer and related supplies off the desktop while concealing paper and accessories in a compact movable unit."
+      },
+      {
+        "item": "Compact armless guest chair in camel or restrained rust upholstery with dark wood legs",
+        "placementIntent": "Angle it toward the desk within the open center-right area while preserving a continuous clear route along the desk's right side and across the room.",
+        "designPurpose": "Adds comfortable secondary seating and a controlled earth-tone accent without the footprint or operating clearance of a recliner."
+      },
+      {
+        "item": "Small C-shaped honed travertine drink table",
+        "placementIntent": "Nest beside the guest chair on the side away from the circulation route.",
+        "designPurpose": "Adds a useful landing surface and natural stone contrast with minimal floor occupation."
+      },
+      {
+        "item": "Large textural abstract artwork in a slim walnut frame",
+        "placementIntent": "Use the existing artwork location on the white wall above the workstation, replacing the underscaled tree print without changing wall geometry.",
+        "designPurpose": "Balances the visual strength of the teal paneling with clay, moss, parchment, and charcoal tones."
+      },
+      {
+        "item": "Lidded woven waste bin in dark natural fiber",
+        "placementIntent": "Tuck beneath the desk return beside the rolling pedestal, clear of task-chair casters.",
+        "designPurpose": "Replaces the exposed plastic wastebasket with a functional object integrated into the material palette."
+      },
+      {
+        "item": "Walnut desk tray with a small handmade clay vessel",
+        "placementIntent": "Limit the desktop to one contained paper zone and one sculptural accent positioned away from the monitor and lamp.",
+        "designPurpose": "Controls workday clutter while adding restrained handcrafted warmth."
+      },
+      {
+        "item": "Adhesive under-desk cable raceway, reusable cord wraps, and a covered surge-protector box",
+        "placementIntent": "Attach only to the underside of the existing desk and route cords down the least visible desk support to the existing outlets.",
+        "designPurpose": "Removes cords from the carpet, improves safety, and preserves outlet access without electrical construction."
+      }
+    ],
+    "exactExistingObjectsToKeep": [
+      {
+        "object": "Teal paneled accent wall and natural wood cap",
+        "reason": "This is the room's defining fixed architecture and strongest focal element; it should remain visually unobstructed."
+      },
+      {
+        "object": "Existing substantial warm wood desk",
+        "reason": "Its scale, matte grain, and work surface already anchor the office effectively, making replacement unnecessary."
+      },
+      {
+        "object": "Existing white ergonomic task chair with headrest and arms",
+        "reason": "It supplies the required adjustable, supportive workstation seating and must remain in active service."
+      },
+      {
+        "object": "Computer monitor and monitor arm",
+        "reason": "They are function-critical and efficiently consolidate the primary workstation."
+      },
+      {
+        "object": "Existing ring light and articulated support",
+        "reason": "It provides the visible workstation's production-light function and can remain available for calls or recording."
+      }
+    ],
+    "redesignExisting": [
+      "Clean and condition the existing ergonomic task chair, but retain its headrest, arms, base, and workstation position.",
+      "Remove the exposed plastic wastebasket, loose floor basket, visible bag, scattered paperwork, and unrelated foreground equipment from the finished view.",
+      "Move the printer or scanner and associated supplies from the desktop into the freestanding ventilated printer cart.",
+      "Replace the underscaled tree print at its existing wall location with the larger textural artwork.",
+      "Consolidate monitor, charging, ring-light, and lamp cords in an under-desk raceway and covered surge-protector box; keep all cords off the circulation path.",
+      "Fold the ring light toward the desk or store detachable production accessories in the rolling pedestal when not in use.",
+      "Reduce desktop objects to necessary technology, the contained paper tray, one ceramic accent, and the assembled plug-in lamp."
+    ],
+    "designMoves": [
+      {
+        "instruction": "Preserve the paneled accent wall, wood cap, white walls, baseboards, wall-to-wall carpet, high ceiling, visible proportions, and all circulation geometry.",
+        "priority": "primary"
+      },
+      {
+        "instruction": "Retain the existing desk and ergonomic task chair in the workstation zone, then unify the technology through disciplined cable routing and desktop editing.",
+        "priority": "primary"
+      },
+      {
+        "instruction": "Concentrate closed storage beneath the existing desk return so the back wall remains unobstructed and the open right-side path is preserved.",
+        "priority": "primary"
+      },
+      {
+        "instruction": "Add only one compact armless guest chair and a nesting-scale stone table to the center-right area, maintaining clear circulation around both.",
+        "priority": "primary"
+      },
+      {
+        "instruction": "Use the selected plug-in ceramic lamp and burlap shade as the room's ambient source; do not install a ceiling fixture or alter electrical infrastructure.",
+        "priority": "supporting"
+      },
+      {
+        "instruction": "Replace small accidental-looking decor with one appropriately scaled artwork and a limited set of tactile functional objects.",
+        "priority": "supporting"
+      }
+    ],
+    "materialDirection": "Maintain the muted teal paneling and warm figured wood as the core material story, then layer espresso-stained wood, camel or restrained rust upholstery, honed travertine, dark ceramic, flax burlap, natural fiber, and limited blackened metal. Keep finishes matte, tactile, and non-glossy.",
+    "lightingDirection": "Use the room's existing ambient light conditions during the day. Add the selected plug-in ceramic lamp with burlap shade for warm, diffused evening light and retain the existing ring light only for focused calls or recording. Use warm-neutral LED lamps, position the accent lamp outside the monitor sightline, and make no ceiling-light, dimmer, wiring, or electrical-box installation.",
+    "stylingDirection": "Keep the desk clear and work-ready. Confine loose papers to one walnut tray, hide supplies and charging equipment in the freestanding under-desk storage, and use the camel or rust guest chair as the sole saturated earth accent. Repeat dark notes only through the monitor hardware, lamp base, storage fronts, and small details while leaving most of the teal panel field bare.",
+    "negativeDirection": "Do not install any ceiling fixture because no ceiling electrical or mounting point is observed and electrical construction is prohibited. Do not add an area rug over the existing wall-to-wall carpet. Avoid a recliner, long console, full-height storage system, or cabinet against the focal wall. Do not replace the existing ergonomic task chair or allow guest seating, storage, cords, or decor to obstruct the right-side and center-right circulation paths.",
+    "wholeRoomAssessment": {
+      "status": "resolved",
+      "rationale": "The corrected plan preserves the defining architecture, existing desk, functional ergonomic chair, monitor, and production light while resolving exposed storage, printer placement, waste, cords, art scale, ambient lighting, and the unused right-side zone entirely through compact freestanding and plug-in elements.",
+      "compositionAssessment": "The room is intentionally balanced rather than under-designed: the workstation remains the substantial left-side anchor, compact under-desk storage consolidates visual noise, and one tailored guest chair with a small stone table gives the center-right area a clear secondary function. The exposed teal paneling, open back-wall frontage, and generous circulation remain purposeful negative space that protects the room's strongest architectural feature instead of signaling missing furniture."
+    }
+  },
+  "correctedObjectiveConflicts": [],
+  "terminalFailure": null,
+  "finalValidatedDesignDirectorPlan": {
+    "roomType": "home office",
+    "designIntent": "Create a warm, collected Earthy Modern office that preserves the teal millwork, substantial wood desk, and existing ergonomic workstation while resolving visible clutter, portable storage, lighting, and the inactive right side with compact freestanding furnishings and tactile contrast.",
+    "functionalRequirements": [
+      "Maintain the primary computer workstation, existing ergonomic task chair, monitor, and production-light capability.",
+      "Preserve a clear path along the right side of the desk and open circulation across the center-right floor area.",
+      "Provide freestanding closed storage for the printer, supplies, bags, waste, and charging equipment without adding millwork or covering the accent wall.",
+      "Conceal and safely route visible cords while retaining access to the existing outlets.",
+      "Add compact secondary seating without encroaching on primary circulation.",
+      "Improve task and ambient lighting using plug-in fixtures only and avoid monitor glare."
+    ],
+    "transformationLevel": "moderate",
+    "catalogSelections": [
+      {
+        "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+        "role": "plug-in accent lamp base",
+        "placementIntent": "Place on the rear corner of the existing desk return, outside the primary work surface and clear of the monitor sightline.",
+        "designPurpose": "The dark ceramic mass introduces an espresso grounding note and provides lower evening illumination without requiring electrical construction."
+      },
+      {
+        "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+        "role": "accent lamp shade",
+        "placementIntent": "Pair with the selected ceramic lamp base on the existing desk return.",
+        "designPurpose": "The tapered burlap texture diffuses warm light and connects the dark base to the room's wood, carpet, and woven materials."
+      }
+    ],
+    "catalogDecisions": [
+      {
+        "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+        "decision": "rejected",
+        "rationale": "At 29 inches wide and 38 inches deep before reclining clearance, this substantial chair would crowd the center-right circulation and conceal too much of the paneled focal wall."
+      },
+      {
+        "productId": "1274128b-7978-4a07-a747-1d7046dc07d6",
+        "decision": "rejected",
+        "rationale": "The room already contains a substantial warm wood desk with adequate work surface, so this similarly weighted replacement would be redundant."
+      },
+      {
+        "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+        "decision": "rejected",
+        "rationale": "Its 71-inch span, open shelf, and turned legs would obstruct the accent wall and circulation while failing to provide the closed storage needed for office equipment."
+      },
+      {
+        "productId": "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+        "decision": "rejected",
+        "rationale": "A 60-inch floor mirror has limited office value, would reflect workstation clutter, and would interrupt the teal panel rhythm."
+      },
+      {
+        "productId": "6ca36994-798f-4c5c-9820-ce5d369df016",
+        "decision": "rejected",
+        "rationale": "No ceiling electrical or mounting point is observed, and electrical construction is not authorized."
+      },
+      {
+        "productId": "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+        "decision": "rejected",
+        "rationale": "Layering a thin plaid rug over the existing wall-to-wall carpet would compromise rolling-chair stability and repeat the paneled wall's grid."
+      },
+      {
+        "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+        "decision": "rejected",
+        "rationale": "Its raised plaid texture would impede the rolling task chair and add unnecessary rectilinear pattern over the existing carpet."
+      },
+      {
+        "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+        "decision": "rejected",
+        "rationale": "The cool gray distressed pattern would flatten the warm wood and teal relationship while adding another gray layer over the existing gray-beige carpet."
+      },
+      {
+        "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+        "decision": "rejected",
+        "rationale": "The 9-by-12-foot vintage-pattern rug would dominate the compact office, interfere with chair movement, and visually crowd the open floor."
+      },
+      {
+        "productId": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+        "decision": "rejected",
+        "rationale": "The 9-by-12-foot rug is oversized for the visible office zone and would create an unstable layered surface beneath the active workstation."
+      },
+      {
+        "productId": "2b426cae-e311-4c79-9a84-3e7734974521",
+        "decision": "rejected",
+        "rationale": "No ceiling electrical or mounting point is observed, electrical construction is not authorized, and its 50-inch iron span is excessive for the compact office."
+      },
+      {
+        "productId": "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+        "decision": "rejected",
+        "rationale": "No ceiling electrical or mounting point is observed and electrical construction is not authorized."
+      },
+      {
+        "productId": "fbdbd2c7-30af-4952-8463-90538458efdd",
+        "decision": "rejected",
+        "rationale": "No ceiling electrical or mounting point is observed, electrical construction is not authorized, and the oversized fixture would visually crowd the ceiling volume."
+      },
+      {
+        "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+        "decision": "rejected",
+        "rationale": "The authoritative room facts identify no windows, so there is no supported location or functional need for curtains."
+      },
+      {
+        "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+        "decision": "selected",
+        "rationale": "The plug-in ceramic lamp base supplies grounded contrast and ambient light without altering the room's architecture or electrical infrastructure."
+      },
+      {
+        "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+        "decision": "selected",
+        "rationale": "Paired with the selected base, its woven neutral texture softens the lamp and reinforces the room's earthy material story."
+      },
+      {
+        "productId": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+        "decision": "rejected",
+        "rationale": "The navy stripes would compete with the panel geometry and create an unstable rolling surface over the existing carpet."
+      },
+      {
+        "productId": "d720bbd7-199a-4857-b765-9cf1e38b3767",
+        "decision": "rejected",
+        "rationale": "The large modular storage system would obscure the focal wall, overwhelm the compact layout, and exceed the need for small-scale freestanding office storage."
+      }
+    ],
+    "supportingDesign": [
+      {
+        "item": "Compact freestanding rolling file pedestal with flat fronts in espresso-stained wood",
+        "placementIntent": "Tuck beneath the non-seating side of the existing desk return, keeping the primary knee space and task-chair movement fully clear.",
+        "designPurpose": "Provides closed storage for paper, small supplies, charging equipment, and personal items without adding millwork or occupying the accent wall."
+      },
+      {
+        "item": "Ventilated freestanding printer cart with a closed lower compartment",
+        "placementIntent": "Place beneath the outer end of the desk return where it remains accessible but does not narrow the right-side circulation path.",
+        "designPurpose": "Moves the printer and related supplies off the desktop while concealing paper and accessories in a compact movable unit."
+      },
+      {
+        "item": "Compact armless guest chair in camel or restrained rust upholstery with dark wood legs",
+        "placementIntent": "Angle it toward the desk within the open center-right area while preserving a continuous clear route along the desk's right side and across the room.",
+        "designPurpose": "Adds comfortable secondary seating and a controlled earth-tone accent without the footprint or operating clearance of a recliner."
+      },
+      {
+        "item": "Small C-shaped honed travertine drink table",
+        "placementIntent": "Nest beside the guest chair on the side away from the circulation route.",
+        "designPurpose": "Adds a useful landing surface and natural stone contrast with minimal floor occupation."
+      },
+      {
+        "item": "Large textural abstract artwork in a slim walnut frame",
+        "placementIntent": "Use the existing artwork location on the white wall above the workstation, replacing the underscaled tree print without changing wall geometry.",
+        "designPurpose": "Balances the visual strength of the teal paneling with clay, moss, parchment, and charcoal tones."
+      },
+      {
+        "item": "Lidded woven waste bin in dark natural fiber",
+        "placementIntent": "Tuck beneath the desk return beside the rolling pedestal, clear of task-chair casters.",
+        "designPurpose": "Replaces the exposed plastic wastebasket with a functional object integrated into the material palette."
+      },
+      {
+        "item": "Walnut desk tray with a small handmade clay vessel",
+        "placementIntent": "Limit the desktop to one contained paper zone and one sculptural accent positioned away from the monitor and lamp.",
+        "designPurpose": "Controls workday clutter while adding restrained handcrafted warmth."
+      },
+      {
+        "item": "Adhesive under-desk cable raceway, reusable cord wraps, and a covered surge-protector box",
+        "placementIntent": "Attach only to the underside of the existing desk and route cords down the least visible desk support to the existing outlets.",
+        "designPurpose": "Removes cords from the carpet, improves safety, and preserves outlet access without electrical construction."
+      }
+    ],
+    "exactExistingObjectsToKeep": [
+      {
+        "object": "Teal paneled accent wall and natural wood cap",
+        "reason": "This is the room's defining fixed architecture and strongest focal element; it should remain visually unobstructed."
+      },
+      {
+        "object": "Existing substantial warm wood desk",
+        "reason": "Its scale, matte grain, and work surface already anchor the office effectively, making replacement unnecessary."
+      },
+      {
+        "object": "Existing white ergonomic task chair with headrest and arms",
+        "reason": "It supplies the required adjustable, supportive workstation seating and must remain in active service."
+      },
+      {
+        "object": "Computer monitor and monitor arm",
+        "reason": "They are function-critical and efficiently consolidate the primary workstation."
+      },
+      {
+        "object": "Existing ring light and articulated support",
+        "reason": "It provides the visible workstation's production-light function and can remain available for calls or recording."
+      }
+    ],
+    "redesignExisting": [
+      "Clean and condition the existing ergonomic task chair, but retain its headrest, arms, base, and workstation position.",
+      "Remove the exposed plastic wastebasket, loose floor basket, visible bag, scattered paperwork, and unrelated foreground equipment from the finished view.",
+      "Move the printer or scanner and associated supplies from the desktop into the freestanding ventilated printer cart.",
+      "Replace the underscaled tree print at its existing wall location with the larger textural artwork.",
+      "Consolidate monitor, charging, ring-light, and lamp cords in an under-desk raceway and covered surge-protector box; keep all cords off the circulation path.",
+      "Fold the ring light toward the desk or store detachable production accessories in the rolling pedestal when not in use.",
+      "Reduce desktop objects to necessary technology, the contained paper tray, one ceramic accent, and the assembled plug-in lamp."
+    ],
+    "designMoves": [
+      {
+        "instruction": "Preserve the paneled accent wall, wood cap, white walls, baseboards, wall-to-wall carpet, high ceiling, visible proportions, and all circulation geometry.",
+        "priority": "primary"
+      },
+      {
+        "instruction": "Retain the existing desk and ergonomic task chair in the workstation zone, then unify the technology through disciplined cable routing and desktop editing.",
+        "priority": "primary"
+      },
+      {
+        "instruction": "Concentrate closed storage beneath the existing desk return so the back wall remains unobstructed and the open right-side path is preserved.",
+        "priority": "primary"
+      },
+      {
+        "instruction": "Add only one compact armless guest chair and a nesting-scale stone table to the center-right area, maintaining clear circulation around both.",
+        "priority": "primary"
+      },
+      {
+        "instruction": "Use the selected plug-in ceramic lamp and burlap shade as the room's ambient source; do not install a ceiling fixture or alter electrical infrastructure.",
+        "priority": "supporting"
+      },
+      {
+        "instruction": "Replace small accidental-looking decor with one appropriately scaled artwork and a limited set of tactile functional objects.",
+        "priority": "supporting"
+      }
+    ],
+    "materialDirection": "Maintain the muted teal paneling and warm figured wood as the core material story, then layer espresso-stained wood, camel or restrained rust upholstery, honed travertine, dark ceramic, flax burlap, natural fiber, and limited blackened metal. Keep finishes matte, tactile, and non-glossy.",
+    "lightingDirection": "Use the room's existing ambient light conditions during the day. Add the selected plug-in ceramic lamp with burlap shade for warm, diffused evening light and retain the existing ring light only for focused calls or recording. Use warm-neutral LED lamps, position the accent lamp outside the monitor sightline, and make no ceiling-light, dimmer, wiring, or electrical-box installation.",
+    "stylingDirection": "Keep the desk clear and work-ready. Confine loose papers to one walnut tray, hide supplies and charging equipment in the freestanding under-desk storage, and use the camel or rust guest chair as the sole saturated earth accent. Repeat dark notes only through the monitor hardware, lamp base, storage fronts, and small details while leaving most of the teal panel field bare.",
+    "negativeDirection": "Do not install any ceiling fixture because no ceiling electrical or mounting point is observed and electrical construction is prohibited. Do not add an area rug over the existing wall-to-wall carpet. Avoid a recliner, long console, full-height storage system, or cabinet against the focal wall. Do not replace the existing ergonomic task chair or allow guest seating, storage, cords, or decor to obstruct the right-side and center-right circulation paths.",
+    "wholeRoomAssessment": {
+      "status": "resolved",
+      "rationale": "The corrected plan preserves the defining architecture, existing desk, functional ergonomic chair, monitor, and production light while resolving exposed storage, printer placement, waste, cords, art scale, ambient lighting, and the unused right-side zone entirely through compact freestanding and plug-in elements.",
+      "compositionAssessment": "The room is intentionally balanced rather than under-designed: the workstation remains the substantial left-side anchor, compact under-desk storage consolidates visual noise, and one tailored guest chair with a small stone table gives the center-right area a clear secondary function. The exposed teal paneling, open back-wall frontage, and generous circulation remain purposeful negative space that protects the room's strongest architectural feature instead of signaling missing furniture."
+    }
+  },
+  "finalSelectedCatalogProducts": [
+    {
+      "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+      "name": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee"
+    },
+    {
+      "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+      "name": "Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee"
+    }
+  ],
+  "supportingDesign": [
+    {
+      "item": "Compact freestanding rolling file pedestal with flat fronts in espresso-stained wood",
+      "placementIntent": "Tuck beneath the non-seating side of the existing desk return, keeping the primary knee space and task-chair movement fully clear.",
+      "designPurpose": "Provides closed storage for paper, small supplies, charging equipment, and personal items without adding millwork or occupying the accent wall."
+    },
+    {
+      "item": "Ventilated freestanding printer cart with a closed lower compartment",
+      "placementIntent": "Place beneath the outer end of the desk return where it remains accessible but does not narrow the right-side circulation path.",
+      "designPurpose": "Moves the printer and related supplies off the desktop while concealing paper and accessories in a compact movable unit."
+    },
+    {
+      "item": "Compact armless guest chair in camel or restrained rust upholstery with dark wood legs",
+      "placementIntent": "Angle it toward the desk within the open center-right area while preserving a continuous clear route along the desk's right side and across the room.",
+      "designPurpose": "Adds comfortable secondary seating and a controlled earth-tone accent without the footprint or operating clearance of a recliner."
+    },
+    {
+      "item": "Small C-shaped honed travertine drink table",
+      "placementIntent": "Nest beside the guest chair on the side away from the circulation route.",
+      "designPurpose": "Adds a useful landing surface and natural stone contrast with minimal floor occupation."
+    },
+    {
+      "item": "Large textural abstract artwork in a slim walnut frame",
+      "placementIntent": "Use the existing artwork location on the white wall above the workstation, replacing the underscaled tree print without changing wall geometry.",
+      "designPurpose": "Balances the visual strength of the teal paneling with clay, moss, parchment, and charcoal tones."
+    },
+    {
+      "item": "Lidded woven waste bin in dark natural fiber",
+      "placementIntent": "Tuck beneath the desk return beside the rolling pedestal, clear of task-chair casters.",
+      "designPurpose": "Replaces the exposed plastic wastebasket with a functional object integrated into the material palette."
+    },
+    {
+      "item": "Walnut desk tray with a small handmade clay vessel",
+      "placementIntent": "Limit the desktop to one contained paper zone and one sculptural accent positioned away from the monitor and lamp.",
+      "designPurpose": "Controls workday clutter while adding restrained handcrafted warmth."
+    },
+    {
+      "item": "Adhesive under-desk cable raceway, reusable cord wraps, and a covered surge-protector box",
+      "placementIntent": "Attach only to the underside of the existing desk and route cords down the least visible desk support to the existing outlets.",
+      "designPurpose": "Removes cords from the carpet, improves safety, and preserves outlet access without electrical construction."
+    }
+  ],
+  "wholeRoomCompositionAssessment": "The room is intentionally balanced rather than under-designed: the workstation remains the substantial left-side anchor, compact under-desk storage consolidates visual noise, and one tailored guest chair with a small stone table gives the center-right area a clear secondary function. The exposed teal paneling, open back-wall frontage, and generous circulation remain purposeful negative space that protects the room's strongest architectural feature instead of signaling missing furniture.",
+  "shopTheLookProvenance": {
+    "shoppableSource": "catalogSelections",
+    "supportingDesignExcluded": true
+  },
+  "finalValidation": {
+    "architectureGeometryLocked": true,
+    "editableFixedFinishes": [
+      "wallPaint",
+      "panelFinish",
+      "trimFinish",
+      "woodFinish"
+    ],
+    "catalogDecisionCompleteness": "passed",
+    "architectureValidation": "passed",
+    "finishEditingValidation": "passed",
+    "physicalFitValidation": "passed",
+    "circulationValidation": "passed",
+    "installationValidation": "passed",
+    "functionValidation": "passed",
+    "exactExistingObjectValidation": "passed",
+    "selectedCatalogProductIds": [
+      "b271278c-ba8c-430a-9011-6cbf8a639c39",
+      "d9fb520c-81e2-4102-b502-5c80b140db22"
+    ],
+    "rejectedCatalogProductIds": [
+      "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+      "1274128b-7978-4a07-a747-1d7046dc07d6",
+      "d7629033-3501-4209-8935-01aea122b8f0",
+      "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+      "6ca36994-798f-4c5c-9820-ce5d369df016",
+      "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+      "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+      "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+      "b8e64e31-8bc5-4890-9564-029d330a98c3",
+      "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+      "2b426cae-e311-4c79-9a84-3e7734974521",
+      "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+      "fbdbd2c7-30af-4952-8463-90538458efdd",
+      "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+      "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+      "d720bbd7-199a-4857-b765-9cf1e38b3767"
+    ],
+    "selectedCeilingFixtureHasObservedInstallationPoint": null
+  },
+  "events": [
+    {
+      "message": "Ranked room-compatible catalog products",
+      "fields": {
+        "roomType": "home-office",
+        "styleId": "earthy-modern",
+        "compatibleProductCount": 19,
+        "exactStyleMatchCount": 0,
+        "roomFallbackCount": 19,
+        "categoriesFound": [
+          "chair",
+          "table",
+          "decor",
+          "lamp",
+          "rug",
+          "storage"
+        ],
+        "rejectedProducts": [
+          {
+            "id": "58393654-9b58-4b0c-a371-326fda8ed6b6",
+            "name": "Deliah II Tall Natural Wood 3-Drawer Nightstand",
+            "category": "storage",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "6e30ab9a-e206-44b0-808c-4d6f638ec0b8",
+            "name": "Natural Wood Basketball Hoop",
+            "category": "decor",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "78195134-5e0b-415c-bd1e-162e22838420",
+            "name": "Macy's Radley Couch",
+            "category": "sofa",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "a0e877fd-d1d8-4a3f-86d0-545b614d9f02",
+            "name": "Play Your Way Play Set, Chenille",
+            "category": "sofa",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "a2c299eb-6306-4c27-a68a-bb2921ef01a2",
+            "name": "Deliah Tall Natural Wood 46\" 9 Drawer Chest",
+            "category": "storage",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "d7f2a431-3d07-497a-9a46-bf038ad3b76d",
+            "name": "Chris Loves Julia Ruffle Rattan Chandelier",
+            "category": "chandelier",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "e25ea452-99a9-4974-8ae9-bf60017a181f",
+            "name": "Carolina Craft Table",
+            "category": "table",
+            "reason": "not tagged for home-office"
+          }
+        ]
+      }
+    }
+  ]
+}

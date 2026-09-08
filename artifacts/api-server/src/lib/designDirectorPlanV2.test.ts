@@ -23,6 +23,11 @@ const basePlan = {
     decision: "selected",
     rationale: "It gives the open wall useful structure.",
   }],
+  supportingDesign: [{
+    item: "tall sculptural olive tree in a dark earthenware vessel",
+    placementIntent: "Place it in the back-left transition clear of circulation.",
+    designPurpose: "Add organic height and soften the room geometry.",
+  }],
   exactExistingObjectsToKeep: [{
     object: "desk",
     reason: "Its scale, warm material, and position support the composition.",
@@ -45,6 +50,7 @@ const basePlan = {
   wholeRoomAssessment: {
     status: "resolved",
     rationale: "The proposal addresses every visible zone with a coherent hierarchy.",
+    compositionAssessment: "The active and quiet areas feel intentionally balanced.",
   },
 } as const;
 
@@ -107,9 +113,24 @@ describe("DesignDirectorPlan V2", () => {
     expect(itemProperties.productId.enum).toEqual(["everett", "storage"]);
     expect(schema).not.toHaveProperty("properties.coordinates");
     expect(schema).not.toHaveProperty("properties.compositionNeeds");
+    expect(properties.supportingDesign).toBeDefined();
+    expect((properties.wholeRoomAssessment.required as string[]))
+      .toContain("compositionAssessment");
 
     const emptySchema = buildDesignDirectorPlanJsonSchema([]);
     const emptyProperties = emptySchema.properties as Record<string, Record<string, unknown>>;
     expect(emptyProperties.catalogSelections.maxItems).toBe(0);
+  });
+
+  it("keeps supporting design compact and free of catalog identity fields", () => {
+    expect(validateDesignDirectorPlan(basePlan, ["everett"]).supportingDesign)
+      .toEqual(basePlan.supportingDesign);
+    expect(() => validateDesignDirectorPlan({
+      ...basePlan,
+      supportingDesign: [{
+        ...basePlan.supportingDesign[0],
+        productId: "invented-product",
+      }],
+    }, ["everett"])).toThrow(/unknown field "productId"/i);
   });
 });

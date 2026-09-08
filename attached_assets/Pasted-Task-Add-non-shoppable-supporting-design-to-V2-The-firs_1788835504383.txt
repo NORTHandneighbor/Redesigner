@@ -1,0 +1,126 @@
+Task: Add non-shoppable supporting design to V2
+The first V2 render successfully preserved architecture and catalog fidelity, but the resulting room is visually under-designed because the Design Director treated the absence or rejection of catalog products as a reason to leave large areas of the composition empty.
+We need to correct this without reintroducing V1-style furnishing checklists or deterministic composition rules.
+Core principle:
+Catalog products determine what is shoppable.
+They do NOT define everything that may appear in the finished design.
+The Design Director is responsible for producing a complete, professionally designed North + Neighbor / Earthy Modern room. When eligible catalog products do not provide all of the supporting furnishings, decor, greenery, textiles, storage, art, or styling needed for a complete composition, the Design Director may freely introduce appropriate non-shoppable design items.
+These items exist only to complete the interior design and must never be represented in Shop the Look as catalog products.
+1. Update the Design Director instruction
+Add this concept to the existing V2 Design Director prompt without adding a new planning stage:
+Design the entire visible room, not merely the catalog products.
+
+Eligible catalog products should be incorporated when they genuinely improve
+the design, but the catalog is not the complete furnishing vocabulary of the
+finished room.
+
+You may introduce non-shoppable supporting furnishings and decor whenever
+they are needed to create a complete North + Neighbor interior. These may
+include, where appropriate, plants, baskets, art, books, ceramics, textiles,
+pillows, throws, small tables, lamps, shelving, storage pieces, occasional
+seating, rugs, or other supporting elements.
+
+Choose these items through design judgment rather than a required checklist.
+Do not add an item merely because its category is available.
+
+Evaluate the complete image composition: foreground, middle ground,
+background, vertical surfaces, floor area, visual weight, scale, softness,
+texture, and negative space.
+
+Negative space should be intentional. Do not leave a large visually inactive
+area merely because no suitable catalog product exists for it.
+
+Before finalizing the plan, imagine the resulting room as a finished
+editorial interior photograph. Ask whether any visible area feels unfinished,
+sparse, accidental, or under-designed. If so, improve the composition using
+appropriate non-shoppable supporting elements while preserving architecture,
+circulation, function, and intentional breathing room.
+2. Do NOT create category requirements
+Do not implement rules such as:
+must have plant
+must have rug
+must have chair
+must have basket
+must have three accessories
+must fill right wall
+minimum furnishing count
+foreground/midground/background item quotas
+Those would recreate V1.
+The Design Director decides what the room needs.
+3. Make non-shoppable additions explicit in the plan
+Add one compact field:
+supportingDesign: {
+  item: string;
+  placementIntent: string;
+  designPurpose: string;
+}[];
+These are explicitly:
+non-shoppable
+non-catalog
+generated for design completeness
+They do not require catalog IDs.
+Do not create product records for them.
+Do not include them in Shop the Look.
+Do not run catalog-product fidelity validation against them.
+They remain subject to objective architecture, fit, opening, circulation,
+installation, and function validation where applicable.
+4. Distinguish negative space from under-design
+Update wholeRoomAssessment so the Design Director explicitly evaluates:
+wholeRoomAssessment: {
+  status: "resolved" | "under_transformed";
+  rationale: string;
+  compositionAssessment: string;
+}
+compositionAssessment should consider whether the visible room feels
+intentionally composed and complete rather than simply uncluttered.
+Large empty areas are acceptable when they serve the composition.
+Large empty areas are not automatically desirable.
+5. Reconsider exclusions
+A catalog product being rejected must NOT imply that its entire furnishing
+category is prohibited.
+Example:
+Rejecting a catalog storage unit does not mean the room may never contain
+non-shoppable storage.
+
+Rejecting a catalog rug does not automatically mean no rug may be used.
+
+Rejecting a catalog chair does not automatically mean no supporting chair
+may be used.
+Category-wide exclusions should occur only when there is a genuine
+room-specific design, architecture, circulation, function, or buildability
+reason.
+6. Renderer compiler
+Update buildV2RendererPrompt() so supportingDesign is compiled naturally
+into the DESIGN and MATERIAL + STYLING sections.
+Do not call these objects “non-shoppable” in the GPT Image prompt.
+GPT Image should simply receive them as part of the finished design.
+Example:
+Complete the room with a tall sculptural olive tree in a dark earthenware
+vessel, a restrained woven floor basket with a soft neutral throw, and a
+narrow warm-wood open shelving piece styled sparingly with books, pottery
+and trailing greenery.
+The commercial distinction is internal metadata, not visual language.
+7. Shop the Look
+Maintain strict provenance:
+catalogSelections -> shoppable
+supportingDesign -> never shoppable
+Only actual validated catalog products may appear in Shop the Look.
+8. Re-run this exact office through Design Director
+Do not reuse the previous plan.
+Let the Design Director reconsider the entire room with the new supporting
+design freedom.
+Do not tell it which additional objects to add.
+Do not tell it to imitate a previous image.
+We specifically want to see whether the model independently recognizes that
+the room needs additional visual composition.
+Run through deterministic validation and compile the renderer prompt.
+Stop before image generation.
+Report:
+complete new DesignDirectorPlan
+catalog selections
+supportingDesign
+whole-room composition assessment
+objective validation results
+exact renderer prompt
+renderer prompt word count
+confirmation that supporting-design items are excluded from Shop the Look

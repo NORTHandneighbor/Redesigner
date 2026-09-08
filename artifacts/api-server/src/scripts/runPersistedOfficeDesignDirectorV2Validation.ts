@@ -26,7 +26,8 @@ import {
 import { loadCurrentCatalogRecords } from "../lib/designDirectorV2.js";
 
 const args = process.argv.slice(2).filter((argument) => argument !== "--");
-const [jobId, originalReportPath] = args;
+const [jobId, originalReportPath, mode] = args;
+const resumeCorrectedPlan = mode === "resume-corrected";
 if (!jobId || !originalReportPath) {
   throw new Error("Pass the persisted office job ID and Step 3 report path");
 }
@@ -44,6 +45,10 @@ const resolvedOriginalReportPath = path.isAbsolute(originalReportPath)
   : path.resolve(workspaceRoot, originalReportPath);
 const step3 = JSON.parse(await fs.readFile(resolvedOriginalReportPath, "utf8")) as {
   designDirectorPlan?: unknown;
+  terminalFailure?: {
+    correctedPlan?: unknown;
+    initialConflicts?: Array<{ productId?: string }>;
+  } | null;
 };
 const events: Array<{ message: string; fields: unknown }> = [];
 const log: PipelineLogger = {
@@ -60,10 +65,29 @@ const candidates = await matchCatalogItems(
   500,
   log,
 );
-const eligibleIds = candidates.flatMap((candidate) => candidate.id ? [candidate.id] : []);
-const originalPlan = validateDesignDirectorPlan(step3.designDirectorPlan, eligibleIds);
+const blockedProductIds = new Set(
+  resumeCorrectedPlan
+    ? step3.terminalFailure?.initialConflicts?.flatMap((conflict) =>
+        conflict.productId ? [conflict.productId] : []) ?? []
+    : [],
+);
+const validationCandidates = resumeCorrectedPlan
+  ? candidates.filter((candidate) =>
+      !candidate.id || !blockedProductIds.has(candidate.id))
+  : candidates;
+const eligibleIds = validationCandidates.flatMap((candidate) =>
+  candidate.id ? [candidate.id] : []);
+const sourcePlan = resumeCorrectedPlan
+  ? step3.terminalFailure?.correctedPlan
+  : step3.designDirectorPlan;
+if (!sourcePlan) {
+  throw new Error(resumeCorrectedPlan
+    ? "Validation report has no corrected plan to resume"
+    : "Step 3 report has no DesignDirectorPlan");
+}
+const originalPlan = validateDesignDirectorPlan(sourcePlan, eligibleIds);
 const roomAnalysis = job.roomAnalysis as RoomAnalysis;
-const catalogRecords = await loadCurrentCatalogRecords(candidates);
+const catalogRecords = await loadCurrentCatalogRecords(validationCandidates);
 const dimensions = job.roomDimensions && typeof job.roomDimensions === "object"
   ? job.roomDimensions as {
       widthFt?: number;
@@ -74,7 +98,7 @@ const dimensions = job.roomDimensions && typeof job.roomDimensions === "object"
 const validationInput = {
   plan: originalPlan,
   roomAnalysis,
-  eligibleCatalogCandidates: candidates,
+  eligibleCatalogCandidates: validationCandidates,
   catalogRecords,
   roomDimensions: dimensions,
   permissions: DEFAULT_V2_REDESIGN_PERMISSIONS,
@@ -97,12 +121,29 @@ let terminalFailure: {
   correctedPlan: unknown;
 } | null = null;
 try {
-  outcome = await validateAndCorrectV2Plan(
-    validationInput,
-    providerInput,
-    configuredDesignDirectorV2Corrector(),
-    log,
-  );
+  outcome = resumeCorrectedPlan && initial.result.status === "valid"
+    ? {
+        finalPlan: originalPlan,
+        correctedPlan: originalPlan,
+        correctionUsed: true,
+        diagnostics: initial.diagnostics,
+      }
+    : resumeCorrectedPlan
+      ? null
+      : await validateAndCorrectV2Plan(
+          validationInput,
+          providerInput,
+          configuredDesignDirectorV2Corrector(),
+          log,
+        );
+  if (resumeCorrectedPlan && initial.result.status === "objective_conflict") {
+    terminalFailure = {
+      code: "V2_CORRECTION_FAILED",
+      initialConflicts: initial.result.conflicts,
+      correctedConflicts: initial.result.conflicts,
+      correctedPlan: originalPlan,
+    };
+  }
 } catch (error) {
   if (!(error instanceof V2CorrectionFailedError)) throw error;
   terminalFailure = {
@@ -121,6 +162,7 @@ const report = {
   acceptanceStage: "deterministic_truth_validation",
   sourceJobId: jobId,
   sourcePlanReportPath: originalReportPath,
+  resumedCorrectedPlanValidation: resumeCorrectedPlan,
   stoppedBeforeRendering: true,
   imageGenerationInvoked: false,
   originalDesignDirectorPlan: originalPlan,
@@ -152,6 +194,13 @@ const report = {
     productId,
     name: candidateNames.get(productId) ?? null,
   })),
+  supportingDesign: finalPlan?.supportingDesign ?? null,
+  wholeRoomCompositionAssessment:
+    finalPlan?.wholeRoomAssessment.compositionAssessment ?? null,
+  shopTheLookProvenance: {
+    shoppableSource: "catalogSelections",
+    supportingDesignExcluded: true,
+  },
   finalValidation: outcome?.diagnostics ?? null,
   events,
 };

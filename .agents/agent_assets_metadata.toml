@@ -371,3 +371,17 @@ mtime_ms = 1788834021902
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/f757a639-10c3-46ee-9dfa-061dcc90d19e/1a41dde7-5fe3-4c9c-ad16-52d1b5eee530"
 storage_version_token = "1788834110910451"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "roP2FSoHvEyQgPlPm-tRe"
+uri = "file://reports/design-director-v2-supporting-design-acceptance.html"
+type = "text"
+title = "Design Director V2 Supporting Design Acceptance"
+description = "Complete fresh and corrected plans, catalog selections, eight supporting additions, objective validation, exact 325-word renderer prompt, reference provenance, and SHA-256 hashes. Image generation was not invoked."
+logical_id = "cb37a126-2a5e-40e2-bad4-2fbb01ec7348"
+content_hash = "sha256:3af24e5c858a0b83eda01e1a0840d2b9d46339618d3841bee5ce2b97c9c7f871"
+size = 53742
+mtime_ms = 1788836712925
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/cb37a126-2a5e-40e2-bad4-2fbb01ec7348/44f28a0d-7d21-4b34-8b01-d153a2dec491"
+storage_version_token = "1788836738017862"
+content_type = "text/html"
