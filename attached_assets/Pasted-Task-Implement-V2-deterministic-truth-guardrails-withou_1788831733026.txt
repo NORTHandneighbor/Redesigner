@@ -1,0 +1,288 @@
+Task: Implement V2 deterministic truth guardrails without turning V2 back into V1
+We have a validated DesignDirectorPlan from the V2 multimodal design director. Do not change the Design Director prompt, do not add new creative-planning stages, and do not port V1’s composition bookkeeping into V2.
+The purpose of this step is to validate objective truth only before rendering.
+The V2 rule is:
+LLM decides design. Code validates facts.
+1. Add a V2 validation stage after DesignDirectorPlan
+Create a deterministic validator that consumes:
+validated DesignDirectorPlan
+source room analysis
+architecture/opening facts
+circulation/no-placement constraints
+eligible catalog candidate snapshot
+catalog product metadata
+catalog product dimensions
+product reference-image availability
+current redesign permissions for architecture and finishes
+It should return either:
+type V2ValidationResult =
+  | {
+      status: "valid";
+      plan: DesignDirectorPlan;
+    }
+  | {
+      status: "objective_conflict";
+      conflicts: V2ObjectiveConflict[];
+    };
+Example:
+type V2ObjectiveConflict = {
+  code: string;
+  message: string;
+  productId?: string;
+  affectedInstruction?: string;
+};
+Do not make subjective design judgments in this validator.
+2. Validate catalog identity
+Every catalogSelections[].productId must:
+exist in the exact eligible catalog candidate snapshot supplied to the Design Director
+have a real catalog record
+have the expected product metadata
+have at least one usable product reference image if it is intended for image-generation fidelity
+Reject:
+invented IDs
+stale IDs
+products not supplied to the Design Director
+unavailable products
+Do not substitute another product in code.
+3. Validate catalog decision completeness
+Every eligible candidate supplied to the Design Director must appear exactly once in:
+catalogDecisions[]
+with:
+decision: "selected" | "rejected"
+Every product in catalogSelections must also be marked selected in catalogDecisions.
+A product marked rejected must never flow into image generation.
+This is a consistency check only.
+Do not evaluate whether the design rationale itself is tasteful.
+4. Validate product dimensions and basic physical plausibility
+For every selected catalog product:
+validate known width/depth/height values
+verify units
+verify dimensions are plausible
+validate that the proposed placement is not obviously incompatible with the room
+Use the existing deterministic geometry/layout utilities where they are reliable.
+Do not recreate V1’s full RoomLayoutPlan.
+V2 only needs to reject obvious hard conflicts such as:
+product cannot physically fit within the intended region
+product blocks a known opening
+product blocks required circulation
+product overlaps a hard no-placement region
+product conflicts with a permanent built-in
+Do not reject a product for subjective visual reasons such as:
+insufficient symmetry
+weak vertical balance
+too much visual weight
+style preference
+Those remain Design Director decisions.
+5. Add installation/buildability validation
+Selected products may require infrastructure that the room does not visibly contain.
+Validate whether the product can be installed without unauthorized construction.
+Examples:
+Ceiling fixture / chandelier
+Requires an observed existing ceiling fixture location, junction box, or other supported electrical mounting point unless the current redesign permissions explicitly allow electrical/construction changes.
+Wall sconce
+Requires an observed supported wall electrical location unless construction is authorized.
+Curtains
+Require an actual window.
+Wall-mounted products
+Require a valid wall relationship and must not conflict with windows, doors, trim, built-ins, or prohibited surfaces.
+Plumbed products
+Require supported plumbing infrastructure if relevant.
+Do not infer hidden infrastructure merely because installation would be convenient.
+If infrastructure is not observed and construction is not authorized, return an objective conflict.
+For the current office acceptance case, explicitly determine whether the selected woven chandelier has a supported existing ceiling electrical/mounting location.
+Do not assume one exists just because the ceiling is high.
+6. Separate architecture geometry from editable finishes
+Introduce a clear V2 distinction:
+architectureGeometryLocked
+editableFixedFinishes
+Architecture geometry locked
+Includes:
+camera
+perspective
+crop
+wall locations
+ceiling geometry
+openings
+built-ins
+millwork profiles
+permanent architectural dimensions
+These cannot change.
+Editable fixed finishes
+May include, only when permitted by the existing redesign policy:
+wall paint color
+panel paint/stain color
+trim paint/stain
+wood finish/tone
+A finish change must not alter geometry, profile, construction, or dimensions.
+Example from this plan:
+repaint white walls warm bone
+deepen teal panel color
+tone/seal wood cap to quieter walnut
+These should be allowed only if finish editing is authorized.
+Do not confuse finish changes with architecture changes.
+7. Validate architectural references
+Any design instruction referencing:
+windows
+doors
+focal walls
+ceiling fixtures
+built-ins
+openings
+permanent architectural features
+must match observed source-room facts.
+Examples:
+no window exists → cannot place curtains
+no observed ceiling fixture point → cannot install chandelier unless construction is allowed
+focal wall must correspond to a real wall
+Do not allow invented architecture to pass.
+8. Validate circulation and room function
+The Design Director’s plan must retain the required room function.
+For this office, verify:
+workstation function remains
+ergonomic seating remains possible
+monitor use remains possible
+task lighting remains possible
+right-side circulation path remains open
+Do not require the exact original movable objects unless they are explicitly in:
+exactExistingObjectsToKeep
+Preserve function, not incidental furniture identity.
+9. Validate exact-existing-object decisions
+Every item in:
+exactExistingObjectsToKeep[]
+must actually exist in source-room analysis.
+Do not allow the Design Director to exact-preserve an invented object.
+Keep the reason as diagnostic metadata only.
+Do not add additional exact-preserve objects in code.
+10. Validate redesign/removal instructions
+Every instruction in:
+redesignExisting[]
+must refer to:
+an observed existing object
+an observed finish
+an allowed utility/clutter refinement
+Reject instructions that invent source objects or require unsupported construction.
+Cable-management instructions may be allowed when they are visually plausible and do not imply impossible hidden rewiring.
+Example:
+conceal cables beneath desk
+is acceptable.
+Example:
+move electrical outlet to opposite wall
+is construction and requires explicit authorization.
+11. Do not validate subjective design taste
+The validator must not decide whether the plan has:
+enough art
+enough softness
+enough asymmetry
+enough visual layering
+the correct color balance
+proper Earthy Modern richness
+sufficient greenery
+correct styling density
+visual hierarchy quality
+Do not introduce V1-style concepts such as:
+foregroundGrounding
+verticalBalance
+compositionRichness
+scaleDistribution
+styleCounterbalance
+into the V2 validator.
+Those decisions belong entirely to the Design Director and post-render QC.
+12. Add at most one objective-conflict correction call
+If the deterministic validator finds one or more objective conflicts:
+do not repair the plan in code.
+Send the Design Director one compact correction request containing:
+the original validated DesignDirectorPlan
+exact objective conflicts
+remaining eligible catalog candidates
+authoritative architecture facts
+authoritative circulation facts
+allowed finish-editing permissions
+Use wording conceptually like:
+Your design plan contains the following objective conflicts.
+Revise the design while preserving your overall design intent.
+
+Do not argue with these facts.
+Do not invent architecture or infrastructure.
+Use only the remaining eligible catalog products.
+Return a complete replacement DesignDirectorPlan.
+Allow:
+1 original Design Director call
+1 objective-conflict correction call maximum
+No additional repair loop.
+If the corrected plan still has an objective conflict, fail V2 validation with full diagnostics.
+13. Special handling for rejected selected products
+If a selected catalog product fails objective validation:
+include that exact product conflict in the correction call.
+Example:
+Selected chandelier cannot be validated because no existing ceiling
+electrical/mounting point is observed and construction is not authorized.
+Revise using another eligible product or omit the chandelier.
+Do not automatically choose the next candidate.
+The Design Director should make the replacement design decision.
+14. Persist the final validated V2 plan
+Once valid, persist:
+original DesignDirectorPlan
+any objective conflicts
+whether correction was used
+corrected DesignDirectorPlan if applicable
+selected catalog products
+rejected catalog products
+architecture validation result
+circulation validation result
+installation/buildability validation
+finish-editing validation
+Do not persist a large new planning graph.
+The final artifact should remain the compact V2 DesignDirectorPlan.
+15. Add V2 diagnostic status codes
+Use specific failure states instead of a generic planning failure.
+Include at least:
+V2_INVALID_CATALOG_ID
+V2_MISSING_PRODUCT_REFERENCE
+V2_PHYSICAL_FIT_CONFLICT
+V2_CIRCULATION_CONFLICT
+V2_OPENING_CONFLICT
+V2_UNSUPPORTED_INSTALLATION
+V2_UNAUTHORIZED_FINISH_CHANGE
+V2_INVENTED_ARCHITECTURE
+V2_REQUIRED_FUNCTION_LOST
+V2_INVALID_EXACT_PRESERVE
+V2_CORRECTION_FAILED
+Logs should make the cause obvious.
+16. Tests
+Add focused tests for:
+selected product must exist in eligible candidate snapshot
+rejected product cannot flow into renderer
+every eligible candidate receives selected/rejected decision
+selected product reference image must exist
+selected furniture cannot block a known opening
+selected furniture cannot block required circulation
+curtains cannot be selected when no window exists
+chandelier fails when no supported ceiling fixture/electrical point is observed and construction is not authorized
+chandelier passes when supported infrastructure is explicitly observed
+wall paint change is allowed when finish editing is authorized
+paint/stain change does not permit changing wall or millwork geometry
+exact-existing object must exist in source analysis
+functional workstation can remain without preserving every exact original object
+subjective design decisions are not rejected by the deterministic validator
+one objective correction call can replace/remove an invalid selected product
+second objective failure stops the pipeline
+Do not modify V1 tests except where shared utilities require safe compatibility changes.
+17. Acceptance test
+Run the same office through V2 up to the end of deterministic validation only.
+Do not call GPT Image yet.
+Report:
+Original DesignDirectorPlan
+Selected catalog product(s)
+Catalog decision completeness result
+Architecture validation
+Finish-editing validation
+Physical fit validation
+Circulation validation
+Installation/buildability validation
+Whether the selected chandelier has an observed supported installation point
+Objective conflicts, if any
+Whether the one correction call was used
+Corrected DesignDirectorPlan, if applicable
+Final validated V2 DesignDirectorPlan
+Stop after validation.
+Do not implement the V2 renderer compiler in this task.
