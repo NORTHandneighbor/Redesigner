@@ -177,6 +177,25 @@ function requestsCeilingInstallation(instruction: string): boolean {
     .test(instruction);
 }
 
+const ARCHITECTURE_MODIFICATION_ACTION =
+  /\b(move|remove|relocate|resize|raise|lower|add|install|create|change|alter|modify)\b/i;
+const ARCHITECTURE_MODIFICATION_TARGET =
+  /\b(wall|window|door|doorway|opening|ceiling|built-?in|sconce|junction box|electrical system|electrical infrastructure|fixture|millwork)\b/i;
+const NEGATED_ARCHITECTURE_ACTION =
+  /\b(do not|don't|avoid|without|preserve|retain|keep(?:\s+\w+){0,4}\s+(?:unchanged|intact|as[-\s]?is))\b/i;
+
+function hasAffirmativeArchitectureModification(instruction: string): boolean {
+  // Evaluate each independent clause so a prohibition does not mask a separate
+  // affirmative request, e.g. "Preserve the ceiling but add a hardwired sconce."
+  const clauses = instruction.split(/[.;]|\b(?:but|however|while)\b/gi);
+  return clauses.some((clause) => {
+    const action = ARCHITECTURE_MODIFICATION_ACTION.exec(clause);
+    if (!action || !ARCHITECTURE_MODIFICATION_TARGET.test(clause)) return false;
+    const beforeAction = clause.slice(0, action.index);
+    return !NEGATED_ARCHITECTURE_ACTION.test(beforeAction);
+  });
+}
+
 function explicitMeasurementsInInches(value: string): number[] {
   const measurements: number[] = [];
   const pattern = /(\d+(?:\.\d+)?)\s*(feet|foot|ft|inches|inch|in)\b/gi;
@@ -378,12 +397,7 @@ export function evaluateV2DesignDirectorPlan(
         "The plan references a window that is not present in the source analysis.",
         { affectedInstruction: instruction });
     }
-    if (/\b(move|remove|relocate|resize|raise|add)\b.{0,30}\b(wall|window|door|opening|ceiling|built-in)\b/i
-      .test(instruction) ||
-      /\blower\b\s+(?:the|an?|existing)\s+\b(wall|window|door|opening|ceiling|built-in)\b/i
-        .test(instruction) ||
-      /\b(change|alter)\b.{0,30}\b(wall location|ceiling geometry|millwork profile|opening size)\b/i
-        .test(instruction)) {
+    if (hasAffirmativeArchitectureModification(instruction)) {
       add(conflicts, "V2_INVENTED_ARCHITECTURE",
         "The plan attempts to alter locked architecture geometry.",
         { affectedInstruction: instruction });

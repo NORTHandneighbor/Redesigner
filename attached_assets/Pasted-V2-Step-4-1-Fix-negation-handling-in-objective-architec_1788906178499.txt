@@ -1,0 +1,163 @@
+V2 Step 4.1 — Fix negation handling in objective architecture validation
+The Plan C correction succeeded creatively and objectively, but final revalidation produced a false-positive:
+V2_INVENTED_ARCHITECTURE
+for:
+Use only plug-in fixtures connected to existing outlets...
+do not add or imply a ceiling fixture, junction box, hardwired sconce,
+or electrical construction.
+This is a validator bug.
+The instruction explicitly prohibits architectural/electrical modification. It does not request one.
+Do not change:
+Design Director prompt
+DesignDirectorPlan schema
+cross-room exemplar system
+catalog selection logic
+correction prompt
+renderer compiler
+V1
+one-correction-call limit
+Fix only the deterministic architecture/infrastructure validation semantics.
+Core rule
+Mentioning architecture is not an architecture modification.
+
+A prohibition against changing architecture must never be interpreted
+as a request to change architecture.
+The validator must distinguish:
+affirmative modification
+preservation
+prohibition
+descriptive reference
+Examples:
+"Add a ceiling fixture."
+=> modification request
+
+"Install a chandelier."
+=> modification/install request
+
+"Create a new junction box."
+=> modification request
+
+"Move the doorway."
+=> geometry modification
+
+"Do not add a ceiling fixture."
+=> prohibition; NOT a modification
+
+"Do not imply a junction box."
+=> prohibition; NOT a modification
+
+"Use plug-in lighting without altering the ceiling."
+=> preservation constraint; NOT a modification
+
+"Preserve the existing ceiling."
+=> preservation; NOT a modification
+
+"Keep the paneled wall unchanged."
+=> preservation; NOT a modification
+
+"Place furniture in front of the paneled wall."
+=> movable-object placement; NOT an architecture modification by itself
+Do not solve this by simply removing words such as:
+ceiling
+junction box
+sconce
+electrical
+wall
+doorway
+from architecture detection.
+Those concepts still need to trigger validation when used affirmatively.
+Instead, make the validator polarity/action aware.
+Before emitting V2_INVENTED_ARCHITECTURE, it must determine that the instruction actually asserts or requests an unsupported architectural condition or modification.
+Negated modification verbs such as:
+do not add
+do not install
+do not create
+do not move
+do not remove
+do not alter
+do not imply
+avoid adding
+without altering
+without changing
+preserve
+retain
+keep unchanged
+must not produce an architecture-modification conflict.
+Preserve the existing positive checks for actual unsupported architecture.
+Tests
+Add regression tests covering at minimum:
+"Install a ceiling fixture."
+=> conflict
+
+"Add a hardwired sconce."
+=> conflict
+
+"Create a junction box."
+=> conflict
+
+"Move the doorway."
+=> conflict
+
+"Add a window."
+=> conflict
+
+"Do not install a ceiling fixture."
+=> pass
+
+"Do not add or imply a ceiling fixture or junction box."
+=> pass
+
+"Use only plug-in fixtures without altering the electrical system."
+=> pass
+
+"Preserve the existing ceiling."
+=> pass
+
+"Keep the paneled wall unchanged."
+=> pass
+Also include mixed-clause tests:
+"Preserve the ceiling but add a hardwired sconce."
+=> conflict
+
+"Do not add a ceiling fixture; use a plug-in table lamp instead."
+=> pass
+Acceptance rerun
+After the fix, revalidate the already-corrected Plan C.
+Do NOT:
+rerun the original Design Director
+invoke another correction call
+modify the corrected plan
+regenerate catalog candidates
+compile the renderer prompt
+generate an image
+Use the exact corrected DesignDirectorPlan from the immutable Experiment 3 record.
+Expected result, assuming no other validator behavior changes:
+status = valid
+architectureValidation = passed
+finishEditingValidation = passed
+physicalFitValidation = passed
+circulationValidation = passed
+installationValidation = passed
+functionValidation = passed
+exactExistingObjectValidation = passed
+The selected catalog products should remain exactly:
+b271278c-ba8c-430a-9011-6cbf8a639c39
+d9fb520c-81e2-4102-b502-5c80b140db22
+The Dominique chandelier must remain rejected.
+The guest-zone physical-fit/circulation result may remain:
+indeterminate_insufficient_quantitative_geometry
+provided no new objective evidence exists.
+That indeterminate result must not itself become a failure.
+OUTPUT
+Report:
+exact validator code changed
+regression tests added
+test results
+confirmation no Design Director/correction calls occurred
+architecture validation result
+complete final validation result
+selected catalog IDs
+chandelier status
+guest-zone fit/circulation status
+whether the corrected Plan C is now approved for renderer compilation
+Stop before renderer compilation.

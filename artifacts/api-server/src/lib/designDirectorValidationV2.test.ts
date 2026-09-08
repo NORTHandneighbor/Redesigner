@@ -237,6 +237,51 @@ describe("V2 deterministic truth validation", () => {
     });
   });
 
+  it("keeps affirmative architecture and infrastructure modifications objective conflicts", () => {
+    for (const instruction of [
+      "Install a ceiling fixture.",
+      "Add a hardwired sconce.",
+      "Create a junction box.",
+      "Move the doorway.",
+      "Add a window.",
+    ]) {
+      expect(validate(planFor(false, {
+        lightingDirection: instruction,
+      })).toMatchObject({
+        status: "objective_conflict",
+        conflicts: expect.arrayContaining([
+          expect.objectContaining({ code: "V2_INVENTED_ARCHITECTURE" }),
+        ]),
+      });
+    }
+  });
+
+  it("does not treat negated or preservation architecture language as modification", () => {
+    for (const instruction of [
+      "Do not install a ceiling fixture.",
+      "Do not add or imply a ceiling fixture or junction box.",
+      "Use only plug-in fixtures without altering the electrical system.",
+      "Preserve the existing ceiling.",
+      "Keep the paneled wall unchanged.",
+      "Do not add a ceiling fixture; use a plug-in table lamp instead.",
+    ]) {
+      expect(validate(planFor(false, {
+        lightingDirection: instruction,
+      })).toMatchObject({ status: "valid" });
+    }
+  });
+
+  it("still rejects a mixed preservation and affirmative modification clause", () => {
+    expect(validate(planFor(false, {
+      lightingDirection: "Preserve the ceiling but add a hardwired sconce.",
+    })).toMatchObject({
+      status: "objective_conflict",
+      conflicts: expect.arrayContaining([
+        expect.objectContaining({ code: "V2_INVENTED_ARCHITECTURE" }),
+      ]),
+    });
+  });
+
   it("does not misread a lower wall area or explicit no-install direction as construction", () => {
     expect(validate(planFor(false, {
       supportingDesign: [{
