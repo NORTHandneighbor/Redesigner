@@ -237,7 +237,11 @@ async function claimQueuedJob(jobId: string): Promise<RestyleJob | undefined> {
   const [job] = await db
     .update(restyleJobsTable)
     .set({ status: "running", progress: "Preparing your redesign", updatedAt: new Date() })
-    .where(and(eq(restyleJobsTable.id, jobId), eq(restyleJobsTable.status, "queued")))
+    .where(and(
+      eq(restyleJobsTable.id, jobId),
+      eq(restyleJobsTable.status, "queued"),
+      eq(restyleJobsTable.pipelineVersion, "v1"),
+    ))
     .returning();
   return job;
 }
@@ -597,7 +601,10 @@ export async function resumeRestyleJobs(log: PipelineLogger): Promise<void> {
     const runningJobs = await db
       .select()
       .from(restyleJobsTable)
-      .where(eq(restyleJobsTable.status, "running"));
+      .where(and(
+        eq(restyleJobsTable.status, "running"),
+        eq(restyleJobsTable.pipelineVersion, "v1"),
+      ));
     for (const job of runningJobs) {
       const resumablePlanningJob =
         !job.outputStorageKey &&
@@ -660,7 +667,10 @@ export async function resumeRestyleJobs(log: PipelineLogger): Promise<void> {
     const jobs = await db
       .select({ id: restyleJobsTable.id })
       .from(restyleJobsTable)
-      .where(eq(restyleJobsTable.status, "queued"));
+      .where(and(
+        eq(restyleJobsTable.status, "queued"),
+        eq(restyleJobsTable.pipelineVersion, "v1"),
+      ));
     for (const job of jobs) startRestyleJob(job.id, log);
   } catch (err) {
     log.info({ err }, "Could not resume queued room redesigns");

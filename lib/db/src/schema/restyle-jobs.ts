@@ -1,9 +1,12 @@
-import { boolean, index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { boolean, check, index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
 export const RESTYLE_JOB_STATUSES = ["queued", "running", "completed", "failed"] as const;
 export type RestyleJobStatus = (typeof RESTYLE_JOB_STATUSES)[number];
+export const REDESIGN_PIPELINE_VERSIONS = ["v1", "v2"] as const;
+export type RedesignPipelineVersion = (typeof REDESIGN_PIPELINE_VERSIONS)[number];
 
 /**
  * A durable record for a guest-web redesign. The request stores the finalized
@@ -12,6 +15,7 @@ export type RestyleJobStatus = (typeof RESTYLE_JOB_STATUSES)[number];
  */
 export const restyleJobsTable = pgTable("restyle_jobs", {
   id: uuid("id").primaryKey().defaultRandom(),
+  pipelineVersion: text("pipeline_version").notNull().default("v1"),
   requestKey: text("request_key").notNull(),
   accessToken: text("access_token").notNull(),
   libraryToken: text("library_token"),
@@ -54,6 +58,7 @@ export const restyleJobsTable = pgTable("restyle_jobs", {
 }, (table) => [
   uniqueIndex("restyle_jobs_request_key_idx").on(table.requestKey),
   index("restyle_jobs_library_token_idx").on(table.libraryToken),
+  check("restyle_jobs_pipeline_version_check", sql`${table.pipelineVersion} in ('v1', 'v2')`),
 ]);
 
 export const insertRestyleJobSchema = createInsertSchema(restyleJobsTable).omit({

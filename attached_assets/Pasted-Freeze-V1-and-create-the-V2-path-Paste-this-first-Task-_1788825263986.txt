@@ -1,0 +1,59 @@
+Freeze V1 and create the V2 path
+Paste this first:
+Task: Create a parallel V2 redesign pipeline without changing V1
+We are beginning a simplified redesign architecture called Design Director V2.
+Do not remove, rewrite, or modify the current V1 production pipeline except where necessary to expose shared utilities.
+V1 must remain runnable as our baseline.
+Create a separate V2 orchestration path behind a feature flag such as:
+REDESIGN_PIPELINE_VERSION = "v1" | "v2"
+or the equivalent convention already used in this codebase.
+V2 should initially be callable only from an internal acceptance/test route. Do not switch customer traffic yet.
+Target V2 architecture:
+Source room image
++ room understanding
++ North + Neighbor / Earthy Modern design guidance
++ eligible catalog candidates
++ catalog reference images
+         ↓
+One multimodal Design Director call
+         ↓
+Compact DesignDirectorPlan
+         ↓
+Deterministic truth/fit/catalog validation
+         ↓
+Concise GPT Image renderer brief
+         ↓
+GPT Image
+         ↓
+Existing post-render QC
+V2 must deliberately avoid recreating V1's multi-stage creative planning architecture.
+Do not port these V1 concepts into V2 unless they are necessary for deterministic truth validation:
+RoomProgram furnishing-role generation
+composition-needs evidence graphs
+visual-assignment bookkeeping
+composition richness matrices
+scale-distribution requirements
+filler intervention tiers
+style-risk enums
+repair loops for design schemas
+V2 may reuse deterministic utilities for:
+job durability
+catalog retrieval
+product IDs
+product dimensions
+source/reference image loading
+architecture/opening detection
+circulation constraints
+product fidelity
+image-generation transport
+post-render QC
+Add logging so every V2 job clearly identifies:
+pipelineVersion=v2
+Do not implement the Design Director yet.
+Definition of done:
+V1 remains unchanged and runnable
+V2 has a separate orchestration entry point
+feature flag works
+V2 test route can start a durable job
+existing tests continue passing
+no customer traffic uses V2 yet

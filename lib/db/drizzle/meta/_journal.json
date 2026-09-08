@@ -211,6 +211,13 @@
       "when": 1788802200000,
       "tag": "0029_restyle_job_planner_predictions",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1788825263986,
+      "tag": "0030_restyle_job_pipeline_version",
+      "breakpoints": true
     }
   ]
 }

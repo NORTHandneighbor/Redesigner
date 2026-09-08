@@ -1,0 +1,10 @@
+---
+name: Design Director V2 boundary
+description: Product constraints for proving the simplified V2 redesign pipeline alongside the frozen V1 baseline.
+---
+
+Design Director V2 is a separate durable orchestration path. V1 remains the default customer pipeline and baseline. Enabling V2 exposes only its internal acceptance path; it does not redirect customer requests. Durable claims and restart recovery must always filter by pipeline version.
+
+**Why:** V2 is intended to prove a simpler architecture without risking production behavior or accidentally inheriting V1's multi-stage creative-planning complexity.
+
+**How to apply:** Reuse deterministic transport, storage, catalog truth, fit, architecture, fidelity, and post-render QC utilities where appropriate. Do not port RoomProgram role generation, evidence graphs, composition richness/assignment bookkeeping, creative schema repair loops, or other V1 creative planners unless a later V2 specification explicitly requires them.
