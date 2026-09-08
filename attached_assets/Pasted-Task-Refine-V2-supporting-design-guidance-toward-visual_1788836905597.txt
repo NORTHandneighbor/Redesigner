@@ -1,0 +1,80 @@
+Task: Refine V2 supporting-design guidance toward visual completeness
+The new supportingDesign architecture is correct and should be retained.
+Do not add another planning stage.
+Do not add furnishing quotas or required categories.
+Do not change deterministic validation.
+Do not change catalog provenance or Shop the Look behavior.
+We need one refinement to the Design Director and renderer compiler.
+Design Director refinement
+Add the following guidance to the existing supporting-design instruction:
+Supporting design should make the room feel visually complete, layered,
+welcoming, and professionally styled—not merely functionally organized.
+
+Prioritize additions that materially improve the visible composition:
+visual weight, softness, organic form, texture, scale variation, vertical
+interest, foreground/middle-ground/background depth, and the relationship
+between furnished and open areas.
+
+Functional support items such as cable management, printer storage, waste
+storage, and organizational hardware may be specified when useful, but they
+should not consume the design's supporting vocabulary at the expense of
+visible interior-design elements.
+
+Think like an interior designer preparing the room for an editorial
+photograph, while keeping it believable as a real home.
+
+Consider furnishings, greenery, textiles, art, lighting, baskets, books,
+ceramics, occasional furniture, and other supporting elements freely when
+they improve the composition. These are examples, not requirements.
+
+Do not maximize item count. A few substantial, well-scaled additions are
+preferable to many small accessories.
+
+Preserve negative space where it strengthens the design, but make sure the
+finished image has enough visual layering, softness, scale variation, and
+material richness to feel intentionally designed rather than sparsely
+furnished.
+
+Existing finishes may also be refined when authorized and when doing so
+materially strengthens the design. Do not preserve an existing finish merely
+because it already exists.
+Renderer compiler refinement
+Keep operational details in the validated plan but omit visually
+insignificant implementation hardware from the GPT Image prompt.
+For example, the validated plan may contain:
+adhesive cable raceway
+reusable cord wraps
+surge-protector box
+printer ventilation
+The renderer should translate that simply into:
+Keep workstation cables concealed and the printer and office supplies
+discreetly organized.
+The renderer prompt should prioritize visible design outcomes over
+implementation mechanics.
+Supporting design should be compiled as fluent composition rather than an
+itemized installation list.
+For example:
+Activate the open right side with a compact camel upholstered guest chair
+angled toward the desk and a small sculptural travertine drink table. Layer
+the room with appropriately scaled art, tactile natural materials, restrained
+handcrafted objects, and other supporting elements specified by the Design
+Director while preserving comfortable circulation and intentional areas of
+exposed paneling.
+Do not hard-code this example into every room.
+Acceptance
+Run the same office again from the Design Director, not from the existing
+plan.
+Do not tell the Design Director to add a plant, basket, shelf, rug, or any
+specific decorative category.
+Let it decide.
+Run through objective validation and compile the final renderer prompt.
+Stop before image generation.
+Report:
+final DesignDirectorPlan
+supportingDesign
+wholeRoomAssessment
+final renderer prompt
+renderer prompt word count
+objective validation result
+selected shoppable catalog products
+confirmation that non-catalog supporting items remain non-shoppable

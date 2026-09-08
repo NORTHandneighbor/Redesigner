@@ -17,6 +17,12 @@ V2 may complete the visible room with generated supporting furnishings and decor
 
 **How to apply:** Include supporting additions in whole-room composition assessment and natural renderer prose. Apply objective architecture, opening, circulation, fit, installation, infrastructure, and required-function checks where facts allow; do not impose subjective taste scoring or catalog checks on them.
 
+Supporting design must prioritize visible interior-design completeness over operational organization. Layering, softness, organic form, scale variation, and intentional open areas are matters of judgment, not category requirements. Authorized finishes remain editable when design benefits justify it.
+
+**Why:** A plan dominated by printer storage, waste storage, and cable hardware can be functional yet still look under-designed. The user explicitly wants editorial warmth and visual completeness without another planning stage or furnishing quotas.
+
+**How to apply:** Keep implementation mechanics in the validated plan, but express them as concealed cables and discreet organization in renderer prose. Compile visible supporting items into fluent composition, not an installation inventory; never hard-code the illustrative chair/table example into every room.
+
 V2 makes one provider-abstracted multimodal creative call with the source room, structured facts, house guidance, request context, and eligible catalog references together. It checkpoints the validated compact plan and stops before rendering.
 
 The director must account for every eligible catalog product exactly once, separate functional requirements from exact-object retention, and self-assess whole-room completeness. Major exclusions need room-specific reasons, not a generic negative list.

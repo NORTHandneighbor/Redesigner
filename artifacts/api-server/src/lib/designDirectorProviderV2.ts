@@ -35,6 +35,17 @@ export interface DesignDirectorV2Provider {
   ): Promise<DesignDirectorV2Result>;
 }
 
+export const V2_SUPPORTING_DESIGN_GUIDANCE = [
+  "Supporting design should make the room feel visually complete, layered, welcoming, and professionally styled—not merely functionally organized.",
+  "Prioritize additions that materially improve the visible composition: visual weight, softness, organic form, texture, scale variation, vertical interest, foreground/middle-ground/background depth, and the relationship between furnished and open areas.",
+  "Functional support items such as cable management, printer storage, waste storage, and organizational hardware may be specified when useful, but they should not consume the design's supporting vocabulary at the expense of visible interior-design elements.",
+  "Think like an interior designer preparing the room for an editorial photograph, while keeping it believable as a real home.",
+  "Consider furnishings, greenery, textiles, art, lighting, baskets, books, ceramics, occasional furniture, and other supporting elements freely when they improve the composition. These are examples, not requirements.",
+  "Do not maximize item count. A few substantial, well-scaled additions are preferable to many small accessories.",
+  "Preserve negative space where it strengthens the design, but make sure the finished image has enough visual layering, softness, scale variation, and material richness to feel intentionally designed rather than sparsely furnished.",
+  "Existing finishes may also be refined when authorized and when doing so materially strengthens the design. Do not preserve an existing finish merely because it already exists.",
+].join("\n");
+
 export function designDirectorCatalogFacts(candidate: CatalogPromptItem) {
   return {
     productId: candidate.id,
@@ -70,6 +81,7 @@ export function buildDesignDirectorV2Prompt(input: DesignDirectorV2Input): strin
     "- Design the entire visible room, not merely the catalog products. Eligible catalog products should be incorporated when they genuinely improve the design, but the catalog is not the complete furnishing vocabulary of the finished room.",
     "- You may introduce non-shoppable supporting furnishings and decor whenever needed for a complete North + Neighbor interior. These may include, where appropriate, plants, baskets, art, books, ceramics, textiles, pillows, throws, small tables, lamps, shelving, storage pieces, occasional seating, rugs, or other supporting elements.",
     "- Record those generated, non-catalog additions only in supportingDesign. Choose them through design judgment, never a required checklist or category quota. Do not add an item merely because its category is available.",
+    V2_SUPPORTING_DESIGN_GUIDANCE,
     "- A rejected catalog product rejects that exact product, not its entire category. Exclude a whole category only for a genuine room-specific design, architecture, circulation, function, or buildability reason.",
     "- Evaluate foreground, middle ground, background, vertical surfaces, floor area, visual weight, scale, softness, texture, and negative space as one complete composition.",
     "- Negative space must be intentional. Do not leave a large visually inactive area merely because no suitable catalog product exists.",

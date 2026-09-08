@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import type { DesignDirectorPlan } from "./designDirectorPlanV2.js";
 import {
   buildV2RendererPrompt,
@@ -106,6 +107,26 @@ const plan: DesignDirectorPlan = {
 };
 
 describe("Design Director V2 renderer compiler", () => {
+  it("fails closed rather than losing real-plan decisions to meet the budget", () => {
+    const report = JSON.parse(readFileSync(
+      "../../reports/design-director-v2-validation-office-2026-09-08T03-14-35-478Z-9eca11c8.json",
+      "utf8",
+    ));
+    const realPlan = report.finalValidatedDesignDirectorPlan as DesignDirectorPlan;
+    const candidates = report.eligibleCatalogCandidates.map((candidate: {
+      productId: string;
+      name: string;
+      category: string;
+    }) => ({
+      id: candidate.productId,
+      name: candidate.name,
+      category: candidate.category,
+      imageUrls: ["https://example.com/product.jpg"],
+    }));
+    expect(() => buildV2RendererPrompt(realPlan, candidates))
+      .toThrow(/compiler produced 690/);
+  });
+
   it("compiles exactly five sections and stays within the target range", () => {
     const prompt = buildV2RendererPrompt(plan, [lampBase, lampShade, rejected]);
     for (const heading of V2_RENDERER_SECTION_HEADINGS) {
@@ -117,7 +138,7 @@ describe("Design Director V2 renderer compiler", () => {
     expect(count).toBeLessThanOrEqual(325);
   });
 
-  it("uses only selected references in plan order and combines lamp components", () => {
+  it("uses only selected references in plan order", () => {
     const result = compileV2RendererInput({
       plan,
       originalRoomImage: "https://example.com/room.jpg",
@@ -128,8 +149,8 @@ describe("Design Director V2 renderer compiler", () => {
       lampBase.name,
       lampShade.name,
     ]);
-    expect(result.prompt).toContain("one plug-in desk lamp");
-    expect(result.prompt).toContain("Assemble them at the desk");
+    expect(result.prompt).toContain("Image 2: exact");
+    expect(result.prompt).toContain("Image 3: exact");
     expect(result.prompt).not.toContain(rejected.name);
     expect(result.references).not.toEqual(expect.arrayContaining([
       expect.objectContaining({ productId: rejected.id }),
@@ -155,8 +176,31 @@ describe("Design Director V2 renderer compiler", () => {
     expect(prompt).toContain("right-side circulation");
     expect(prompt).toContain("tall sculptural olive tree");
     expect(prompt).toContain("restrained woven floor basket");
-    expect(prompt).toContain("organic height");
-    expect(prompt).toContain("restrained editorial contrast");
+    expect(prompt).toContain("Supporting composition");
+    expect(prompt).toContain("restrained contrast");
+  });
+
+  it("renders supporting design as composition and translates implementation hardware", () => {
+    const prompt = buildV2RendererPrompt({
+      ...plan,
+      supportingDesign: [
+        ...plan.supportingDesign,
+        {
+          item: "adhesive cable raceway, reusable cord wraps, and surge-protector box",
+          placementIntent: "Install beneath the desktop and down the rear leg.",
+          designPurpose: "route power safely without visible loose cords",
+        },
+        {
+          item: "ventilated printer cabinet",
+          placementIntent: "Maintain a printer ventilation gap behind the cabinet.",
+          designPurpose: "keep printing supplies operational",
+        },
+      ],
+    }, [lampBase, lampShade]);
+    expect(prompt).toContain("Place a tall sculptural olive tree");
+    expect(prompt).toContain("Keep cables concealed");
+    expect(prompt).toContain("printer and office supplies discreetly organized");
+    expect(prompt).not.toMatch(/raceway|cord wraps|surge-protector|ventilation gap/i);
   });
 
   it("logs only the redacted reference manifest", () => {

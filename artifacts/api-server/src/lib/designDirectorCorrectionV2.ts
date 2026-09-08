@@ -3,6 +3,7 @@ import {
   buildDesignDirectorV2UserContent,
   designDirectorCatalogFacts,
   OPENAI_DESIGN_DIRECTOR_V2_MODEL,
+  V2_SUPPORTING_DESIGN_GUIDANCE,
   type DesignDirectorV2Input,
 } from "./designDirectorProviderV2.js";
 import {
@@ -38,6 +39,7 @@ function correctionPrompt(request: V2CorrectionRequest): string {
     "Do not argue with these facts. Do not invent architecture or infrastructure.",
     "Use only the remaining eligible catalog products. Return a complete replacement DesignDirectorPlan.",
     "Continue to design the entire visible room. supportingDesign remains available for generated, non-catalog furnishings and decor needed for a complete composition.",
+    V2_SUPPORTING_DESIGN_GUIDANCE,
     "A rejected catalog product does not prohibit its category. supportingDesign must remain separate from catalogSelections and must not contain catalog product identities.",
     "Reassess intentional negative space versus under-design in wholeRoomAssessment.compositionAssessment.",
     "This is the only correction pass.",

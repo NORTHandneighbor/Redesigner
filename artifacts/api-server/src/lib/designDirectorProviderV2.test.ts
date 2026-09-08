@@ -49,6 +49,10 @@ describe("V2 multimodal Design Director provider", () => {
     expect(prompt).toContain("supportingDesign");
     expect(prompt).toContain("not its entire category");
     expect(prompt).toContain("compositionAssessment");
+    expect(prompt).toContain("visually complete, layered, welcoming");
+    expect(prompt).toContain("examples, not requirements");
+    expect(prompt).toContain("Do not maximize item count");
+    expect(prompt).toContain("Do not preserve an existing finish merely");
     expect(prompt).not.toContain("RoomProgram");
     expect(content).toEqual(expect.arrayContaining([
       expect.objectContaining({
