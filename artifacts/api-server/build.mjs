@@ -25,6 +25,7 @@ async function buildAll() {
       "run-persisted-office-design-director-v2": path.resolve(artifactDir, "src/scripts/runPersistedOfficeDesignDirectorV2.ts"),
       "run-v2-exemplar-office-experiment": path.resolve(artifactDir, "src/scripts/runV2ExemplarOfficeExperiment.ts"),
       "run-v2-cross-room-experiment": path.resolve(artifactDir, "src/scripts/runV2CrossRoomExperiment.ts"),
+      "validate-v2-cross-room-experiment": path.resolve(artifactDir, "src/scripts/validateV2CrossRoomExperiment.ts"),
       "run-persisted-office-design-director-v2-validation": path.resolve(artifactDir, "src/scripts/runPersistedOfficeDesignDirectorV2Validation.ts"),
       "run-persisted-office-design-director-v2-renderer-compiler": path.resolve(artifactDir, "src/scripts/runPersistedOfficeDesignDirectorV2RendererCompiler.ts"),
       "render-persisted-office-design-director-v2-acceptance": path.resolve(artifactDir, "src/scripts/renderPersistedOfficeDesignDirectorV2Acceptance.ts"),

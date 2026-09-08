@@ -1,0 +1,961 @@
+{
+  "experiment": "v2-cross-room-plan-c-objective-validation",
+  "pipelineVersion": "v2",
+  "acceptanceStage": "deterministic_truth_validation",
+  "runId": "2026-09-08T22-09-36-776Z-9eca11c8-ac97a9d597e9",
+  "runStartedAt": "2026-09-08T22:09:36.776Z",
+  "sourceJobId": "9eca11c8-d339-4de6-afc0-5aa260df06c0",
+  "sourcePlanCReport": {
+    "path": "reports/design-director-v2-cross-room-office-2026-09-08T21-54-50-809Z-9eca11c8-032448eb5d87.raw.json",
+    "sha256": "1f706925e4016d83d47181d27e63752a4ed3d74100f1de2cdb9e503e5277798d"
+  },
+  "sourceBaselineReport": {
+    "path": "reports/design-director-v2-office-2026-09-08T03-14-17-050Z-9eca11c8.json",
+    "sha256": "ab47ca72782d4ef5e0baa03f75dfc74d6829a57dc8eb822bd7534d177f10baca"
+  },
+  "originalPlanCPlanning": {
+    "provider": "openai/gpt-5.6-sol",
+    "callCount": 1,
+    "latencyMs": 100293
+  },
+  "catalogSnapshot": {
+    "candidateCount": 19,
+    "matchedBaseline": true,
+    "matchedPlanC": true
+  },
+  "originalPlanCSelectedProducts": [
+    {
+      "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+      "name": "Dominique 3-light Chandelier",
+      "category": "lamp",
+      "dimensionsIn": {
+        "width": 22,
+        "depth": null,
+        "height": null
+      },
+      "referenceImageAvailable": true,
+      "role": "sculptural ambient ceiling light",
+      "placementIntent": "Install over the room's central open volume with a short drop appropriate to the high ceiling and clear of standing circulation."
+    },
+    {
+      "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+      "name": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee",
+      "category": "lamp",
+      "dimensionsIn": {
+        "width": null,
+        "depth": null,
+        "height": null
+      },
+      "referenceImageAvailable": true,
+      "role": "dark ceramic accent lamp base",
+      "placementIntent": "Place on the small occasional table beside the new guest chair in the open right-hand area."
+    },
+    {
+      "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+      "name": "Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee",
+      "category": "lamp",
+      "dimensionsIn": {
+        "width": null,
+        "depth": null,
+        "height": null
+      },
+      "referenceImageAvailable": true,
+      "role": "textured shade for accent lamp",
+      "placementIntent": "Pair with the selected ceramic lamp base beside the guest chair."
+    }
+  ],
+  "originalDesignDirectorPlan": {
+    "roomType": "home office",
+    "designIntent": "Preserve the teal paneled focal wall, warm wood cap, and substantial existing desk while transforming the open right half into a compact residential guest-and-reading zone. Use tailored dark accents, clay upholstery, woven light, ceramic, and restrained art to make the room feel warm, collected, and complete rather than like an isolated workstation.",
+    "functionalRequirements": [
+      "Maintain the existing workstation, monitor, and monitor arm",
+      "Provide an ergonomic task chair",
+      "Preserve clear circulation along the desk's right side",
+      "Add concealed cable, printer, and waste management",
+      "Provide comfortable occasional seating for reading or a guest",
+      "Layer task, ambient, and practical lighting without obscuring the paneled wall"
+    ],
+    "transformationLevel": "substantial",
+    "catalogSelections": [
+      {
+        "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+        "role": "sculptural ambient ceiling light",
+        "placementIntent": "Install over the room's central open volume with a short drop appropriate to the high ceiling and clear of standing circulation.",
+        "designPurpose": "The restrained woven form warms the tall ceiling, adds an organic counterpoint to the paneled geometry, and gives the entire room an intentional lighting hierarchy."
+      },
+      {
+        "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+        "role": "dark ceramic accent lamp base",
+        "placementIntent": "Place on the small occasional table beside the new guest chair in the open right-hand area.",
+        "designPurpose": "Its substantial dark ceramic form provides the grounding note missing from the open side of the composition and creates a handcrafted focal moment against the teal wall."
+      },
+      {
+        "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+        "role": "textured shade for accent lamp",
+        "placementIntent": "Pair with the selected ceramic lamp base beside the guest chair.",
+        "designPurpose": "The burlap texture diffuses warm light and connects the lamp to the room's wood, carpet, and tactile upholstery."
+      }
+    ],
+    "catalogDecisions": [
+      {
+        "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+        "decision": "rejected",
+        "rationale": "The tall, deep recliner would consume the clear right-side circulation area, obscure too much paneling, and introduce a bulky cream volume where a lower clay-toned guest chair is more effective."
+      },
+      {
+        "productId": "1274128b-7978-4a07-a747-1d7046dc07d6",
+        "decision": "rejected",
+        "rationale": "It is materially too similar to the existing substantial wood desk; replacing a serviceable desk with another heavy brown workstation would not meaningfully improve the composition."
+      },
+      {
+        "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+        "decision": "rejected",
+        "rationale": "Its long footprint and turned farmhouse detailing would cover the lower paneled wall, compete with the existing desk and wood cap, and add unnecessary furniture mass."
+      },
+      {
+        "productId": "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+        "decision": "rejected",
+        "rationale": "A tall leaning mirror would hide the focal millwork and create distracting reflections of the workstation rather than supplying needed softness or function."
+      },
+      {
+        "productId": "6ca36994-798f-4c5c-9820-ce5d369df016",
+        "decision": "rejected",
+        "rationale": "The rope-wrapped boho expression is visually busier and less tailored than the selected woven chandelier, making it a weaker complement to the crisp panel geometry."
+      },
+      {
+        "productId": "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+        "decision": "rejected",
+        "rationale": "An 8-by-10 thin plaid rug over the existing wall-to-wall carpet would create unstable edges for the rolling chair and add a busy grid beside the paneled wall."
+      },
+      {
+        "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+        "decision": "rejected",
+        "rationale": "Although tactile, the large tufted plaid rug would impede chair movement and duplicate softness already provided by the carpet without adding enough tonal contrast."
+      },
+      {
+        "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+        "decision": "rejected",
+        "rationale": "Its cool gray distressed pattern would flatten the warmer wood-and-teal material story and make the office feel more commercially styled."
+      },
+      {
+        "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+        "decision": "rejected",
+        "rationale": "The 9-by-12 size is too expansive for the visible floor and would interfere with desk-chair operation and the required right-side circulation."
+      },
+      {
+        "productId": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+        "decision": "rejected",
+        "rationale": "The oversized pale vintage rug would visually wash out the floor and add an unnecessary second carpet layer across nearly the entire compact office."
+      },
+      {
+        "productId": "2b426cae-e311-4c79-9a84-3e7734974521",
+        "decision": "rejected",
+        "rationale": "At 50 inches wide, its sprawling iron arms would overwhelm the compact plan and introduce a formal candle-chandelier scale better suited to a dining room."
+      },
+      {
+        "productId": "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+        "decision": "rejected",
+        "rationale": "The exposed black candle form reads overtly farmhouse and would create a harsh graphic silhouette against the already strong paneled focal wall."
+      },
+      {
+        "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+        "decision": "selected",
+        "rationale": "Its compact woven tiers add warmth and overhead scale while remaining light enough to complement, rather than compete with, the teal paneling and wood cap."
+      },
+      {
+        "productId": "fbdbd2c7-30af-4952-8463-90538458efdd",
+        "decision": "rejected",
+        "rationale": "The 47-inch span and six shades are oversized for this office and would dominate the high ceiling rather than quietly anchor it."
+      },
+      {
+        "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+        "decision": "rejected",
+        "rationale": "The photographed room has no visible window or other appropriate opening, so the curtain panels have no buildable role."
+      },
+      {
+        "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+        "decision": "selected",
+        "rationale": "The dark ceramic body supplies needed visual weight and an earthy handcrafted note within the new right-side seating vignette."
+      },
+      {
+        "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+        "decision": "selected",
+        "rationale": "Paired with the selected ceramic base, the woven shade softens evening light and reinforces the restrained natural-material palette."
+      },
+      {
+        "productId": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+        "decision": "rejected",
+        "rationale": "The cool navy stripe would compete with the teal wall, and any secondary rug layer would complicate rolling-chair movement on the existing carpet."
+      },
+      {
+        "productId": "d720bbd7-199a-4857-b765-9cf1e38b3767",
+        "decision": "rejected",
+        "rationale": "The large white cubby system is too visually substantial, juvenile, and storage-forward for this composition; it would conceal the paneled focal wall and contradict the desired restrained dark storage language."
+      }
+    ],
+    "supportingDesign": [
+      {
+        "item": "Low-profile guest chair upholstered in textured clay or tobacco wool-linen with a dark wood base",
+        "placementIntent": "Set in the open right-hand area, angled gently toward the desk while maintaining the circulation route beside it.",
+        "designPurpose": "Creates a welcoming secondary function, introduces the restrained saturated earth accent, and supplies soft middle-ground weight without blocking the paneling."
+      },
+      {
+        "item": "Small round honed travertine or dark walnut pedestal table",
+        "placementIntent": "Place beside the guest chair and use it to support the selected ceramic lamp.",
+        "designPurpose": "Adds a compact sculptural form and natural material contrast while completing the seating vignette."
+      },
+      {
+        "item": "Tailored ergonomic task chair in espresso leather or charcoal performance upholstery with blackened metal details",
+        "placementIntent": "Replace the existing white task chair at the desk.",
+        "designPurpose": "Maintains proper office function while reducing the stark white visual mass and grounding the workstation."
+      },
+      {
+        "item": "Large framed abstract work on linen or handmade paper in parchment, charcoal, muted rust, and a trace of deep blue",
+        "placementIntent": "Replace the underscaled tree print on the white wall above and slightly beyond the desk, leaving generous space around the frame.",
+        "designPurpose": "Balances the tall architecture, introduces collected character, and visually connects the workstation to the clay seating accent without competing with the teal wall."
+      },
+      {
+        "item": "Tall airy olive tree in a broad matte clay planter",
+        "placementIntent": "Place near the far-right end of the paneled wall, behind the guest-chair grouping and clear of outlets.",
+        "designPurpose": "Adds organic vertical interest, softness, and depth while allowing the wall's panel geometry to remain legible through the open foliage."
+      },
+      {
+        "item": "Slim aged-brass and blackened-metal directional task lamp",
+        "placementIntent": "Place at the back corner of the desk without blocking the monitor.",
+        "designPurpose": "Provides focused work light and a refined warm-metal detail distinct from the ambient table lamp."
+      },
+      {
+        "item": "Under-desk cable tray, concealed power strip, cord sleeve, and lidded woven wastebasket",
+        "placementIntent": "Secure wiring beneath the desktop and route one discreet cord path to the nearest outlet; place the wastebasket under the return rather than in the open foreground.",
+        "designPurpose": "Removes the visible cable field and plastic waste bin while retaining practical office function."
+      },
+      {
+        "item": "Flat-front low printer cabinet in espresso-stained oak",
+        "placementIntent": "Use a compact unit beneath or immediately beside the desk, keeping its profile below the desktop and out of the right-side circulation path.",
+        "designPurpose": "Conceals the printer, paper, and small office supplies without placing a large storage piece across the focal wall."
+      }
+    ],
+    "exactExistingObjectsToKeep": [
+      {
+        "object": "Existing substantial wood desk",
+        "reason": "Its warm grain, grounded scale, and position already support the earthy material story; disciplined styling and cable management will improve it more than replacement."
+      },
+      {
+        "object": "Computer monitor",
+        "reason": "It remains function-critical and can read cleanly once surrounding cables and loose accessories are removed."
+      },
+      {
+        "object": "Monitor arm",
+        "reason": "It provides useful ergonomic adjustment and keeps the working surface more open."
+      },
+      {
+        "object": "Laptop",
+        "reason": "It remains useful equipment but should be docked vertically or stored closed when not in active use."
+      }
+    ],
+    "redesignExisting": [
+      "Preserve the paneled teal wall, wood cap, white walls, baseboards, carpet, ceiling volume, camera view, and circulation exactly.",
+      "Remove the plastic waste bin, floor basket of electronics, bag, loose papers, visible adapters, and uncontrolled cords from the photographed composition.",
+      "Replace the white task chair with the tailored dark ergonomic chair.",
+      "Replace the small tree print with the larger commissioned abstract work.",
+      "Relocate the printer or scanner into the compact closed printer cabinet.",
+      "Remove the freestanding ring light from daily view and store it when not required for recording.",
+      "Edit the desktop to the monitor, closed laptop or dock, task lamp, one ceramic vessel, and a small tray only."
+    ],
+    "designMoves": [
+      {
+        "instruction": "Retain the desk on the left as the substantial working anchor, but clear its perimeter and consolidate all technology into one controlled setup.",
+        "priority": "primary"
+      },
+      {
+        "instruction": "Build a low guest-chair, side-table, and lamp vignette in the open right half so the room reads as a residential interior rather than a workstation surrounded by unused floor.",
+        "priority": "primary"
+      },
+      {
+        "instruction": "Use the paneled wall as architecture, not a display surface; keep its center largely unobstructed and concentrate movable layers low and toward the edges.",
+        "priority": "primary"
+      },
+      {
+        "instruction": "Balance the left-heavy desk with the clay chair, dark ceramic lamp, and airy plant while preserving a visibly clear route between them.",
+        "priority": "supporting"
+      },
+      {
+        "instruction": "Scale the replacement artwork to the high wall and maintain restrained asymmetry rather than creating a busy gallery arrangement.",
+        "priority": "supporting"
+      },
+      {
+        "instruction": "Conceal every floor cord and utility object so the carpet reads as calm negative space around the two functional zones.",
+        "priority": "supporting"
+      }
+    ],
+    "materialDirection": "Build around the existing dark warm wood and muted teal with parchment, mushroom, clay, espresso, and charcoal. Use textured wool-linen, honed travertine or walnut, matte ceramic, woven fiber, aged brass, and blackened metal. Keep finishes tactile and non-glossy, with clay as the restrained saturated accent.",
+    "lightingDirection": "Combine balanced left-side daylight with the selected woven chandelier on a dimmer, the ceramic-and-burlap lamp for warm ambient glow, and a directional desk lamp for work. Use warm-neutral high-CRI bulbs, realistic brightness, and soft shadows; avoid a uniformly bright or overly amber scene.",
+    "stylingDirection": "Keep the desktop disciplined and functional, then add character through one large artwork, one ceramic vessel, a short stack of well-used books, and the olive tree. Favor varied scale and tactile materials over many small accessories, and keep the central paneled wall visually quiet.",
+    "negativeDirection": "Do not add an area rug over the existing wall-to-wall carpet: it would interrupt rolling-chair movement, create unstable layered edges, and overfill the compact floor plane. Do not place a long console, credenza, or full storage wall across the teal paneling; that intervention would hide the room's strongest architecture, duplicate the desk's heavy horizontal mass, and constrict circulation. Major artwork belongs on the white side wall rather than the paneling, while the included guest chair and ceiling fixture provide the necessary secondary seating and major lighting without overcrowding the room.",
+    "wholeRoomAssessment": {
+      "status": "resolved",
+      "rationale": "The finished room has a clear working zone, a compact residential guest zone, concealed utilities, layered lighting, stronger art scale, and a coherent warm material story while preserving the distinctive architecture.",
+      "compositionAssessment": "The room will feel intentionally composed rather than merely decluttered: the substantial desk anchors the left foreground, the low clay chair and dark lamp establish middle-ground weight on the right, the olive tree adds vertical depth, and the woven ceiling light activates the high volume. The remaining open carpet becomes purposeful circulation and breathing room framed by furnished zones, not an inactive empty area."
+    }
+  },
+  "completeObjectiveValidationResult": {
+    "status": "objective_conflict",
+    "conflicts": [
+      {
+        "code": "V2_UNSUPPORTED_INSTALLATION",
+        "message": "Selected ceiling fixture f6b4bdc6-b8e8-412a-8f8e-65b583d16066 has no observed ceiling electrical or mounting point and electrical construction is not authorized.",
+        "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+        "affectedInstruction": "Install over the room's central open volume with a short drop appropriate to the high ceiling and clear of standing circulation."
+      },
+      {
+        "code": "V2_INVALID_EXACT_PRESERVE",
+        "message": "Exact-preserve object \"Laptop\" is not present in the source analysis.",
+        "affectedInstruction": "Laptop"
+      },
+      {
+        "code": "V2_INVENTED_ARCHITECTURE",
+        "message": "The redesign instruction does not refer to an observed object, observed finish, or allowed utility refinement.",
+        "affectedInstruction": "Remove the freestanding ring light from daily view and store it when not required for recording."
+      },
+      {
+        "code": "V2_REQUIRED_FUNCTION_LOST",
+        "message": "The office plan does not retain required task lighting."
+      }
+    ],
+    "diagnostics": {
+      "architectureGeometryLocked": true,
+      "editableFixedFinishes": [
+        "wallPaint",
+        "panelFinish",
+        "trimFinish",
+        "woodFinish"
+      ],
+      "catalogDecisionCompleteness": "passed",
+      "architectureValidation": "conflict",
+      "finishEditingValidation": "passed",
+      "physicalFitValidation": "passed",
+      "circulationValidation": "passed",
+      "installationValidation": "conflict",
+      "functionValidation": "conflict",
+      "exactExistingObjectValidation": "conflict",
+      "selectedCatalogProductIds": [
+        "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+        "b271278c-ba8c-430a-9011-6cbf8a639c39",
+        "d9fb520c-81e2-4102-b502-5c80b140db22"
+      ],
+      "rejectedCatalogProductIds": [
+        "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+        "1274128b-7978-4a07-a747-1d7046dc07d6",
+        "d7629033-3501-4209-8935-01aea122b8f0",
+        "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+        "6ca36994-798f-4c5c-9820-ce5d369df016",
+        "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+        "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+        "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+        "b8e64e31-8bc5-4890-9564-029d330a98c3",
+        "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+        "2b426cae-e311-4c79-9a84-3e7734974521",
+        "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+        "fbdbd2c7-30af-4952-8463-90538458efdd",
+        "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+        "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+        "d720bbd7-199a-4857-b765-9cf1e38b3767"
+      ],
+      "selectedCeilingFixtureHasObservedInstallationPoint": false
+    }
+  },
+  "chandelierInstallationResult": {
+    "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+    "selected": true,
+    "observedSupportedCeilingElectricalOrMountingPoint": false,
+    "electricalConstructionAuthorized": false,
+    "result": "V2_UNSUPPORTED_INSTALLATION",
+    "conflicts": [
+      {
+        "code": "V2_UNSUPPORTED_INSTALLATION",
+        "message": "Selected ceiling fixture f6b4bdc6-b8e8-412a-8f8e-65b583d16066 has no observed ceiling electrical or mounting point and electrical construction is not authorized.",
+        "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+        "affectedInstruction": "Install over the room's central open volume with a short drop appropriate to the high ceiling and clear of standing circulation."
+      }
+    ]
+  },
+  "guestZonePhysicalFitResult": {
+    "result": "indeterminate_insufficient_quantitative_geometry",
+    "deterministicValidatorResult": "passed",
+    "sourceRoomDimensions": null,
+    "estimatedCeilingHeightFt": 10,
+    "guestSupportingItems": [
+      {
+        "item": "Low-profile guest chair upholstered in textured clay or tobacco wool-linen with a dark wood base",
+        "placementIntent": "Set in the open right-hand area, angled gently toward the desk while maintaining the circulation route beside it.",
+        "designPurpose": "Creates a welcoming secondary function, introduces the restrained saturated earth accent, and supplies soft middle-ground weight without blocking the paneling."
+      },
+      {
+        "item": "Small round honed travertine or dark walnut pedestal table",
+        "placementIntent": "Place beside the guest chair and use it to support the selected ceramic lamp.",
+        "designPurpose": "Adds a compact sculptural form and natural material contrast while completing the seating vignette."
+      },
+      {
+        "item": "Tall airy olive tree in a broad matte clay planter",
+        "placementIntent": "Place near the far-right end of the paneled wall, behind the guest-chair grouping and clear of outlets.",
+        "designPurpose": "Adds organic vertical interest, softness, and depth while allowing the wall's panel geometry to remain legible through the open foliage."
+      }
+    ],
+    "guestCatalogSelections": [
+      {
+        "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+        "role": "dark ceramic accent lamp base",
+        "placementIntent": "Place on the small occasional table beside the new guest chair in the open right-hand area.",
+        "designPurpose": "Its substantial dark ceramic form provides the grounding note missing from the open side of the composition and creates a handcrafted focal moment against the teal wall."
+      },
+      {
+        "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+        "role": "textured shade for accent lamp",
+        "placementIntent": "Pair with the selected ceramic lamp base beside the guest chair.",
+        "designPurpose": "The burlap texture diffuses warm light and connects the lamp to the room's wood, carpet, and tactile upholstery."
+      }
+    ],
+    "basis": "The source facts and Plan C do not provide enough quantitative floor-plane geometry and item footprints to prove either fit or collision. No conflict is invented."
+  },
+  "guestZoneCirculationResult": {
+    "result": "indeterminate_insufficient_quantitative_geometry",
+    "deterministicValidatorResult": "passed",
+    "authoritativeCirculationPaths": [
+      "Clear path along the right side of the desk toward the back wall",
+      "Open circulation across the center-right floor area"
+    ],
+    "authoritativeConstraints": [
+      "Desk and chair occupy the left half of the room, limiting additional large furniture there",
+      "Electrical outlets are visible along the back/right wall, with cords on the floor",
+      "Accent wall detail should remain visually unobstructed",
+      "Room appears best suited to a compact office layout rather than multiple large pieces"
+    ],
+    "basis": "Plan C explicitly preserves the right-side route, workstation operation, task-chair movement, and outlet clearance. Existing facts do not quantify the residual clearances, so the validator detects no explicit obstruction but cannot prove the full grouping fits."
+  },
+  "allObjectiveConflicts": [
+    {
+      "code": "V2_UNSUPPORTED_INSTALLATION",
+      "message": "Selected ceiling fixture f6b4bdc6-b8e8-412a-8f8e-65b583d16066 has no observed ceiling electrical or mounting point and electrical construction is not authorized.",
+      "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+      "affectedInstruction": "Install over the room's central open volume with a short drop appropriate to the high ceiling and clear of standing circulation."
+    },
+    {
+      "code": "V2_INVALID_EXACT_PRESERVE",
+      "message": "Exact-preserve object \"Laptop\" is not present in the source analysis.",
+      "affectedInstruction": "Laptop"
+    },
+    {
+      "code": "V2_INVENTED_ARCHITECTURE",
+      "message": "The redesign instruction does not refer to an observed object, observed finish, or allowed utility refinement.",
+      "affectedInstruction": "Remove the freestanding ring light from daily view and store it when not required for recording."
+    },
+    {
+      "code": "V2_REQUIRED_FUNCTION_LOST",
+      "message": "The office plan does not retain required task lighting."
+    }
+  ],
+  "correction": {
+    "invoked": true,
+    "callCount": 1,
+    "latencyMs": 52787,
+    "error": null,
+    "instruction": "Preserve Plan C's aesthetic ambition and complete-room composition; correct only objective conflicts; do not regress to a sparse workstation-only solution or invent infrastructure.",
+    "remainingEligibleCatalogProductIds": [
+      "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+      "1274128b-7978-4a07-a747-1d7046dc07d6",
+      "d7629033-3501-4209-8935-01aea122b8f0",
+      "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+      "6ca36994-798f-4c5c-9820-ce5d369df016",
+      "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+      "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+      "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+      "b8e64e31-8bc5-4890-9564-029d330a98c3",
+      "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+      "2b426cae-e311-4c79-9a84-3e7734974521",
+      "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+      "fbdbd2c7-30af-4952-8463-90538458efdd",
+      "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+      "b271278c-ba8c-430a-9011-6cbf8a639c39",
+      "d9fb520c-81e2-4102-b502-5c80b140db22",
+      "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+      "d720bbd7-199a-4857-b765-9cf1e38b3767"
+    ]
+  },
+  "correctedDesignDirectorPlan": {
+    "roomType": "home office",
+    "designIntent": "Preserve the muted teal paneled focal wall, natural wood cap, and substantial existing desk while transforming the open right half into a compact residential guest-and-reading zone. Use tailored dark accents, clay upholstery, warm plug-in lighting, ceramic, greenery, and restrained art to make the room feel collected, welcoming, and complete without obstructing circulation or requiring new infrastructure.",
+    "functionalRequirements": [
+      "Maintain the existing workstation, computer monitor, and monitor arm",
+      "Provide an ergonomic task chair",
+      "Retain dedicated plug-in task lighting at the desk",
+      "Preserve the clear path along the desk's right side and across the center-right floor",
+      "Add concealed cable, peripheral, and waste management",
+      "Provide compact occasional seating for reading or a guest",
+      "Add layered plug-in ambient lighting without altering the ceiling or electrical system"
+    ],
+    "transformationLevel": "substantial",
+    "catalogSelections": [
+      {
+        "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+        "role": "dark ceramic ambient lamp base",
+        "placementIntent": "Place on a compact occasional table beside the new guest chair in the open right-hand area, using the existing wall outlet and a concealed cord route along the baseboard.",
+        "designPurpose": "Its substantial dark ceramic form grounds the open side of the room and adds a handcrafted counterpoint to the rectilinear teal paneling."
+      },
+      {
+        "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+        "role": "textured shade for ambient table lamp",
+        "placementIntent": "Pair with the selected ceramic lamp base beside the guest chair.",
+        "designPurpose": "The tapered woven texture softens the lamp's silhouette, diffuses warm light, and connects the vignette to the room's wood, carpet, and tactile upholstery."
+      }
+    ],
+    "catalogDecisions": [
+      {
+        "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+        "decision": "rejected",
+        "rationale": "The 38-inch-deep recliner has excessive visual and physical depth for the compact center-right area; a lower, shallower supporting chair preserves the required circulation and reveals more of the paneled wall."
+      },
+      {
+        "productId": "1274128b-7978-4a07-a747-1d7046dc07d6",
+        "decision": "rejected",
+        "rationale": "The existing substantial wood desk already fulfills the workstation role, so another 63-inch heavy brown desk would duplicate function and unnecessarily increase visual mass."
+      },
+      {
+        "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+        "decision": "rejected",
+        "rationale": "The 71-inch console would obstruct a large portion of the paneled focal wall, compete with the desk's strong horizontal mass, and narrow the open circulation area."
+      },
+      {
+        "productId": "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+        "decision": "rejected",
+        "rationale": "The 60-inch mirror would conceal the focal millwork and reflect workstation equipment rather than contributing the softness and practical storage the room needs."
+      },
+      {
+        "productId": "6ca36994-798f-4c5c-9820-ce5d369df016",
+        "decision": "rejected",
+        "rationale": "No ceiling electrical or mounting point is established, and electrical construction is not authorized, so the chandelier cannot be installed."
+      },
+      {
+        "productId": "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+        "decision": "rejected",
+        "rationale": "An 8-by-10 rug over the existing wall-to-wall carpet would create unstable layered edges, impede task-chair movement, and add an unnecessary competing grid."
+      },
+      {
+        "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+        "decision": "rejected",
+        "rationale": "The large tufted plaid rug would interfere with chair operation and duplicate the softness already supplied by the existing carpet without providing useful spatial definition."
+      },
+      {
+        "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+        "decision": "rejected",
+        "rationale": "The cool gray distressed pattern would weaken the warmer wood, clay, and teal palette while adding unnecessary visual activity to the floor."
+      },
+      {
+        "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+        "decision": "rejected",
+        "rationale": "The 9-by-12 size is too expansive for the visible compact office and would interfere with both rolling-chair operation and the center-right circulation route."
+      },
+      {
+        "productId": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+        "decision": "rejected",
+        "rationale": "The oversized pale rug would cover nearly the entire compact floor plane, wash out the composition, and create an impractical second carpet layer."
+      },
+      {
+        "productId": "2b426cae-e311-4c79-9a84-3e7734974521",
+        "decision": "rejected",
+        "rationale": "The 50-inch chandelier has no authorized installation point and would also be disproportionately broad for the compact office."
+      },
+      {
+        "productId": "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+        "decision": "rejected",
+        "rationale": "The fixture requires an unsupported ceiling installation, and its exposed black candle silhouette would compete with the strong panel geometry."
+      },
+      {
+        "productId": "fbdbd2c7-30af-4952-8463-90538458efdd",
+        "decision": "rejected",
+        "rationale": "The 47-inch fixture requires unauthorized electrical installation and is oversized for the compact office volume."
+      },
+      {
+        "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+        "decision": "rejected",
+        "rationale": "The room has no observed window or other suitable opening, so curtain panels have no valid placement."
+      },
+      {
+        "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+        "decision": "selected",
+        "rationale": "The dark ceramic body supplies needed visual weight and an earthy handcrafted note within the right-side seating vignette while operating from an existing outlet."
+      },
+      {
+        "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+        "decision": "selected",
+        "rationale": "Paired with the ceramic base, the textured tapered shade supplies soft plug-in ambient light and reinforces the natural-material palette."
+      },
+      {
+        "productId": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+        "decision": "rejected",
+        "rationale": "The navy stripe would compete with the muted teal wall, and another textile layer would complicate task-chair movement over the existing carpet."
+      },
+      {
+        "productId": "d720bbd7-199a-4857-b765-9cf1e38b3767",
+        "decision": "rejected",
+        "rationale": "The large white storage system would conceal the focal paneling, overwhelm the compact layout, and make the room feel storage-dominant rather than residential and tailored."
+      }
+    ],
+    "supportingDesign": [
+      {
+        "item": "Low-profile guest chair in textured clay or tobacco wool-linen with a dark wood base and a maximum depth near 32 inches",
+        "placementIntent": "Set in the open right-hand area, angled gently toward the desk while maintaining generous clearance through the center-right circulation path.",
+        "designPurpose": "Introduces comfortable guest seating, a restrained earth-tone accent, and soft middle-ground weight without blocking the paneling."
+      },
+      {
+        "item": "Compact round pedestal table in honed travertine or dark walnut",
+        "placementIntent": "Place beside the guest chair, away from the circulation route, to support the selected ceramic lamp.",
+        "designPurpose": "Adds an organic silhouette and natural material contrast while completing the seating vignette with minimal floor occupation."
+      },
+      {
+        "item": "Tailored ergonomic task chair in espresso leather or charcoal performance upholstery with blackened metal details",
+        "placementIntent": "Replace the existing white task chair at the desk.",
+        "designPurpose": "Supports daily work while reducing stark white visual mass and grounding the left-side workstation."
+      },
+      {
+        "item": "Adjustable plug-in desk task lamp in blackened metal with a restrained aged-brass detail",
+        "placementIntent": "Clamp to or stand at the back-left corner of the existing desk, directing light across the active work surface without blocking the monitor; route its cord through the under-desk cable system to an existing outlet.",
+        "designPurpose": "Restores dedicated task lighting without new electrical construction and adds a refined dark accent to the workstation."
+      },
+      {
+        "item": "Large framed abstract work on linen or handmade paper in parchment, charcoal, muted rust, and a trace of deep blue",
+        "placementIntent": "Replace the underscaled tree print on the white side wall, centered to the available wall field with generous open space around the frame.",
+        "designPurpose": "Responds to the high ceiling, visually connects the desk and clay seating accent, and adds collected character without covering the focal wall."
+      },
+      {
+        "item": "Tall airy olive tree in a broad matte clay planter",
+        "placementIntent": "Place near the far-right end of the paneled wall, behind the guest-chair vignette and clear of the visible outlets.",
+        "designPurpose": "Adds organic vertical interest, softness, and background depth while allowing the panel geometry to remain legible through the foliage."
+      },
+      {
+        "item": "Textured lumbar cushion and lightweight wool throw in oatmeal, mushroom, and muted rust",
+        "placementIntent": "Layer sparingly on the guest chair, with the throw folded over one arm rather than spread into the circulation area.",
+        "designPurpose": "Adds softness, tonal variation, and tactile richness to the compact seating zone."
+      },
+      {
+        "item": "Under-desk cable tray, concealed power strip, cord sleeves, and adhesive baseboard cord channel",
+        "placementIntent": "Secure workstation wiring beneath the desktop and route all floor-level cords tightly to the nearest existing outlet.",
+        "designPurpose": "Removes the visible cable field while retaining practical power access and a calm floor plane."
+      },
+      {
+        "item": "Compact flat-front peripheral cabinet in espresso-stained oak",
+        "placementIntent": "Place beneath the desk or directly beside its left mass, below desktop height and outside the right-side circulation path.",
+        "designPurpose": "Conceals peripherals, paper, and office supplies without placing a large storage piece across the paneled wall."
+      },
+      {
+        "item": "Lidded woven wastebasket in a dark natural fiber",
+        "placementIntent": "Tuck beneath the desk rather than leaving it in the open foreground.",
+        "designPurpose": "Provides necessary waste storage while replacing the conspicuous plastic bin with a visually integrated object."
+      }
+    ],
+    "exactExistingObjectsToKeep": [
+      {
+        "object": "Existing substantial wood desk",
+        "reason": "Its warm grain and grounded scale already anchor the office; editing the surface and controlling cables will improve it more effectively than replacement."
+      },
+      {
+        "object": "Computer monitor",
+        "reason": "It is function-critical and will read cleanly once cords and loose desktop accessories are consolidated."
+      },
+      {
+        "object": "Monitor arm",
+        "reason": "It provides ergonomic adjustment and helps preserve usable desk surface."
+      }
+    ],
+    "redesignExisting": [
+      "Preserve the paneled teal wall, natural wood cap, white walls, white baseboards, wall-to-wall carpet, high ceiling volume, and existing circulation geometry.",
+      "Remove the plastic waste bin, floor basket of electronics, bag, loose papers, visible adapters, and uncontrolled cords from the visible composition.",
+      "Replace the existing white task chair with the tailored dark ergonomic chair.",
+      "Replace the small tree print with the larger abstract artwork while retaining the same white-wall art zone.",
+      "Consolidate peripherals and paper into the compact closed cabinet.",
+      "Edit the desktop to the monitor, essential active equipment, task lamp, one ceramic vessel, and one small catchall tray."
+    ],
+    "designMoves": [
+      {
+        "instruction": "Retain the desk on the left as the primary working anchor, clear its perimeter, and consolidate technology into one controlled setup with dedicated plug-in task light.",
+        "priority": "primary"
+      },
+      {
+        "instruction": "Create a compact guest-chair, pedestal-table, and ceramic-lamp vignette in the open right half while preserving the established circulation paths.",
+        "priority": "primary"
+      },
+      {
+        "instruction": "Treat the teal paneled wall as architecture rather than a display surface; keep its center open and concentrate movable layers low and toward the far-right edge.",
+        "priority": "primary"
+      },
+      {
+        "instruction": "Balance the left-heavy desk with the clay chair, dark ceramic lamp, and airy olive tree while maintaining visible open carpet between the two zones.",
+        "priority": "supporting"
+      },
+      {
+        "instruction": "Scale the replacement artwork to the high white wall and use restrained asymmetry rather than a gallery arrangement.",
+        "priority": "supporting"
+      },
+      {
+        "instruction": "Conceal floor cords and utility objects so the carpet reads as deliberate breathing room instead of leftover space.",
+        "priority": "supporting"
+      }
+    ],
+    "materialDirection": "Build around the existing warm dark wood and muted teal with parchment, mushroom, clay, espresso, and charcoal. Use textured wool-linen, honed travertine or walnut, matte ceramic, woven natural fiber, aged brass, and blackened metal. Keep surfaces tactile and low-sheen, with clay as the restrained saturated accent.",
+    "lightingDirection": "Use only plug-in fixtures connected to existing outlets: an adjustable directional desk lamp for required task illumination and the selected ceramic lamp with burlap shade for warm ambient light beside the guest chair. Specify warm-neutral, high-CRI LED bulbs with realistic brightness and soft shadows; do not add or imply a ceiling fixture, junction box, hardwired sconce, or electrical construction.",
+    "stylingDirection": "Keep the desktop disciplined and functional, then build character through one large artwork, one ceramic vessel, a short stack of useful books on the side table, the olive tree, and restrained textiles on the guest chair. Favor a few substantial forms and varied scale over numerous small accessories, leaving the center of the paneled wall quiet.",
+    "negativeDirection": "Do not install ceiling or hardwired lighting because no electrical construction is authorized. Do not layer an area rug over the existing wall-to-wall carpet, place a long console or full storage wall across the teal paneling, or introduce a deep recliner into the circulation zone. Keep major artwork on the white side wall and preserve the central panel field as intentional visual relief.",
+    "wholeRoomAssessment": {
+      "status": "resolved",
+      "rationale": "The completed room retains a functional workstation with dedicated task lighting, adds a compact residential guest zone, conceals utilities, and establishes a coherent warm material story without unsupported construction or obstruction of the focal architecture.",
+      "compositionAssessment": "The substantial desk anchors the left foreground; the low clay chair, round table, and dark ceramic lamp create balanced middle-ground weight on the right; and the airy olive tree provides vertical background depth. Large art activates the tall white wall, textiles and ceramic add softness and texture, and the open center-right carpet remains purposeful circulation and visual breathing room rather than an under-designed void."
+    }
+  },
+  "correctedCatalogSelections": [
+    {
+      "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+      "role": "dark ceramic ambient lamp base",
+      "placementIntent": "Place on a compact occasional table beside the new guest chair in the open right-hand area, using the existing wall outlet and a concealed cord route along the baseboard.",
+      "designPurpose": "Its substantial dark ceramic form grounds the open side of the room and adds a handcrafted counterpoint to the rectilinear teal paneling."
+    },
+    {
+      "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+      "role": "textured shade for ambient table lamp",
+      "placementIntent": "Pair with the selected ceramic lamp base beside the guest chair.",
+      "designPurpose": "The tapered woven texture softens the lamp's silhouette, diffuses warm light, and connects the vignette to the room's wood, carpet, and tactile upholstery."
+    }
+  ],
+  "correctedSupportingDesign": [
+    {
+      "item": "Low-profile guest chair in textured clay or tobacco wool-linen with a dark wood base and a maximum depth near 32 inches",
+      "placementIntent": "Set in the open right-hand area, angled gently toward the desk while maintaining generous clearance through the center-right circulation path.",
+      "designPurpose": "Introduces comfortable guest seating, a restrained earth-tone accent, and soft middle-ground weight without blocking the paneling."
+    },
+    {
+      "item": "Compact round pedestal table in honed travertine or dark walnut",
+      "placementIntent": "Place beside the guest chair, away from the circulation route, to support the selected ceramic lamp.",
+      "designPurpose": "Adds an organic silhouette and natural material contrast while completing the seating vignette with minimal floor occupation."
+    },
+    {
+      "item": "Tailored ergonomic task chair in espresso leather or charcoal performance upholstery with blackened metal details",
+      "placementIntent": "Replace the existing white task chair at the desk.",
+      "designPurpose": "Supports daily work while reducing stark white visual mass and grounding the left-side workstation."
+    },
+    {
+      "item": "Adjustable plug-in desk task lamp in blackened metal with a restrained aged-brass detail",
+      "placementIntent": "Clamp to or stand at the back-left corner of the existing desk, directing light across the active work surface without blocking the monitor; route its cord through the under-desk cable system to an existing outlet.",
+      "designPurpose": "Restores dedicated task lighting without new electrical construction and adds a refined dark accent to the workstation."
+    },
+    {
+      "item": "Large framed abstract work on linen or handmade paper in parchment, charcoal, muted rust, and a trace of deep blue",
+      "placementIntent": "Replace the underscaled tree print on the white side wall, centered to the available wall field with generous open space around the frame.",
+      "designPurpose": "Responds to the high ceiling, visually connects the desk and clay seating accent, and adds collected character without covering the focal wall."
+    },
+    {
+      "item": "Tall airy olive tree in a broad matte clay planter",
+      "placementIntent": "Place near the far-right end of the paneled wall, behind the guest-chair vignette and clear of the visible outlets.",
+      "designPurpose": "Adds organic vertical interest, softness, and background depth while allowing the panel geometry to remain legible through the foliage."
+    },
+    {
+      "item": "Textured lumbar cushion and lightweight wool throw in oatmeal, mushroom, and muted rust",
+      "placementIntent": "Layer sparingly on the guest chair, with the throw folded over one arm rather than spread into the circulation area.",
+      "designPurpose": "Adds softness, tonal variation, and tactile richness to the compact seating zone."
+    },
+    {
+      "item": "Under-desk cable tray, concealed power strip, cord sleeves, and adhesive baseboard cord channel",
+      "placementIntent": "Secure workstation wiring beneath the desktop and route all floor-level cords tightly to the nearest existing outlet.",
+      "designPurpose": "Removes the visible cable field while retaining practical power access and a calm floor plane."
+    },
+    {
+      "item": "Compact flat-front peripheral cabinet in espresso-stained oak",
+      "placementIntent": "Place beneath the desk or directly beside its left mass, below desktop height and outside the right-side circulation path.",
+      "designPurpose": "Conceals peripherals, paper, and office supplies without placing a large storage piece across the paneled wall."
+    },
+    {
+      "item": "Lidded woven wastebasket in a dark natural fiber",
+      "placementIntent": "Tuck beneath the desk rather than leaving it in the open foreground.",
+      "designPurpose": "Provides necessary waste storage while replacing the conspicuous plastic bin with a visually integrated object."
+    }
+  ],
+  "correctedWholeRoomAssessment": {
+    "status": "resolved",
+    "rationale": "The completed room retains a functional workstation with dedicated task lighting, adds a compact residential guest zone, conceals utilities, and establishes a coherent warm material story without unsupported construction or obstruction of the focal architecture.",
+    "compositionAssessment": "The substantial desk anchors the left foreground; the low clay chair, round table, and dark ceramic lamp create balanced middle-ground weight on the right; and the airy olive tree provides vertical background depth. Large art activates the tall white wall, textiles and ceramic add softness and texture, and the open center-right carpet remains purposeful circulation and visual breathing room rather than an under-designed void."
+  },
+  "finalRevalidationResult": {
+    "status": "objective_conflict",
+    "conflicts": [
+      {
+        "code": "V2_INVENTED_ARCHITECTURE",
+        "message": "The plan attempts to alter locked architecture geometry.",
+        "affectedInstruction": "Use only plug-in fixtures connected to existing outlets: an adjustable directional desk lamp for required task illumination and the selected ceramic lamp with burlap shade for warm ambient light beside the guest chair. Specify warm-neutral, high-CRI LED bulbs with realistic brightness and soft shadows; do not add or imply a ceiling fixture, junction box, hardwired sconce, or electrical construction."
+      }
+    ],
+    "diagnostics": {
+      "architectureGeometryLocked": true,
+      "editableFixedFinishes": [
+        "wallPaint",
+        "panelFinish",
+        "trimFinish",
+        "woodFinish"
+      ],
+      "catalogDecisionCompleteness": "passed",
+      "architectureValidation": "conflict",
+      "finishEditingValidation": "passed",
+      "physicalFitValidation": "passed",
+      "circulationValidation": "passed",
+      "installationValidation": "passed",
+      "functionValidation": "passed",
+      "exactExistingObjectValidation": "passed",
+      "selectedCatalogProductIds": [
+        "b271278c-ba8c-430a-9011-6cbf8a639c39",
+        "d9fb520c-81e2-4102-b502-5c80b140db22"
+      ],
+      "rejectedCatalogProductIds": [
+        "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+        "1274128b-7978-4a07-a747-1d7046dc07d6",
+        "d7629033-3501-4209-8935-01aea122b8f0",
+        "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+        "6ca36994-798f-4c5c-9820-ce5d369df016",
+        "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+        "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+        "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+        "b8e64e31-8bc5-4890-9564-029d330a98c3",
+        "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+        "2b426cae-e311-4c79-9a84-3e7734974521",
+        "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+        "fbdbd2c7-30af-4952-8463-90538458efdd",
+        "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+        "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+        "d720bbd7-199a-4857-b765-9cf1e38b3767"
+      ],
+      "selectedCeilingFixtureHasObservedInstallationPoint": null
+    }
+  },
+  "correctedObjectiveConflicts": [
+    {
+      "code": "V2_INVENTED_ARCHITECTURE",
+      "message": "The plan attempts to alter locked architecture geometry.",
+      "affectedInstruction": "Use only plug-in fixtures connected to existing outlets: an adjustable directional desk lamp for required task illumination and the selected ceramic lamp with burlap shade for warm ambient light beside the guest chair. Specify warm-neutral, high-CRI LED bulbs with realistic brightness and soft shadows; do not add or imply a ceiling fixture, junction box, hardwired sconce, or electrical construction."
+    }
+  ],
+  "finalStatus": "V2_CORRECTION_FAILED",
+  "terminalFailure": "V2_CORRECTION_FAILED",
+  "finalValidatedDesignDirectorPlan": null,
+  "finalSelectedCatalogProducts": [],
+  "aestheticJudgmentBoundary": {
+    "confirmed": "No aesthetic or compositional judgment was used as a deterministic rejection criterion.",
+    "notEvaluated": [
+      "richness",
+      "softness",
+      "residential character",
+      "layering",
+      "art",
+      "greenery",
+      "styling",
+      "asymmetry",
+      "material taste",
+      "negative-space quality",
+      "transformation ambition"
+    ],
+    "objectiveCriteriaOnly": [
+      "catalog identity and reference availability",
+      "dimensions and physical fit evidence",
+      "openings and locked architecture",
+      "circulation and required workstation function",
+      "exact-existing-object claims",
+      "installation and buildability",
+      "authorized fixed-finish changes"
+    ]
+  },
+  "controlProof": {
+    "designDirectorRerunBeforeValidation": false,
+    "initialValidationInvocationCount": 1,
+    "correctionCallCount": 1,
+    "finalRevalidationInvocationCount": 1,
+    "secondCorrectionCallAuthorized": false,
+    "rendererCompilerInvoked": false,
+    "rendererInvoked": false,
+    "imageGenerationInvoked": false,
+    "productionJobRowModified": false
+  },
+  "stoppedBeforeRendererCompilation": true,
+  "stoppedBeforeRendering": true,
+  "imageGenerationInvoked": false,
+  "events": [
+    {
+      "message": "Ranked room-compatible catalog products",
+      "fields": {
+        "roomType": "home-office",
+        "styleId": "earthy-modern",
+        "compatibleProductCount": 19,
+        "exactStyleMatchCount": 0,
+        "roomFallbackCount": 19,
+        "categoriesFound": [
+          "chair",
+          "table",
+          "decor",
+          "lamp",
+          "rug",
+          "storage"
+        ],
+        "rejectedProducts": [
+          {
+            "id": "58393654-9b58-4b0c-a371-326fda8ed6b6",
+            "name": "Deliah II Tall Natural Wood 3-Drawer Nightstand",
+            "category": "storage",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "6e30ab9a-e206-44b0-808c-4d6f638ec0b8",
+            "name": "Natural Wood Basketball Hoop",
+            "category": "decor",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "78195134-5e0b-415c-bd1e-162e22838420",
+            "name": "Macy's Radley Couch",
+            "category": "sofa",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "a0e877fd-d1d8-4a3f-86d0-545b614d9f02",
+            "name": "Play Your Way Play Set, Chenille",
+            "category": "sofa",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "a2c299eb-6306-4c27-a68a-bb2921ef01a2",
+            "name": "Deliah Tall Natural Wood 46\" 9 Drawer Chest",
+            "category": "storage",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "d7f2a431-3d07-497a-9a46-bf038ad3b76d",
+            "name": "Chris Loves Julia Ruffle Rattan Chandelier",
+            "category": "chandelier",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "e25ea452-99a9-4974-8ae9-bf60017a181f",
+            "name": "Carolina Craft Table",
+            "category": "table",
+            "reason": "not tagged for home-office"
+          }
+        ]
+      }
+    },
+    {
+      "message": "Completed the single Design Director V2 objective correction",
+      "fields": {
+        "pipelineVersion": "v2",
+        "provider": "openai/gpt-5.6-sol",
+        "latencyMs": 52786,
+        "correctedSelectedCatalogIds": [
+          "b271278c-ba8c-430a-9011-6cbf8a639c39",
+          "d9fb520c-81e2-4102-b502-5c80b140db22"
+        ],
+        "objectiveConflictCount": 4
+      }
+    }
+  ]
+}

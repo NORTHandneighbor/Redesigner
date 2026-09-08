@@ -567,3 +567,31 @@ mtime_ms = 1788904697987
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/6eb320fb-1c96-451d-9db0-10e57ebbc956/a22dce7a-f6cd-471f-8222-9abe074c322f"
 storage_version_token = "1788904736556537"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "WyQSt63SGSmwHOACGN7ok"
+uri = "file://reports/design-director-v2-cross-room-validation-2026-09-08T22-09-36-776Z-9eca11c8-ac97a9d597e9.html"
+type = "text"
+title = "V2 Experiment 3 — Plan C validation"
+description = "Readable objective-validation report with initial conflicts, one correction, guest-zone findings, corrected plan, and terminal revalidation result."
+logical_id = "221e2e5d-4d77-4e23-bde6-f38769244736"
+content_hash = "sha256:410a48c4ec01b6b09a33f0b5d260d9c039e849bb32efc73116016b7b17211c93"
+size = 39301
+mtime_ms = 1788905470827
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/221e2e5d-4d77-4e23-bde6-f38769244736/dd7851e2-39ae-41bc-8ab0-8976548eecd2"
+storage_version_token = "1788905498254179"
+content_type = "text/html"
+
+[[outputs]]
+id = "mR7kr3g7x4x6uP6bM-a_i"
+uri = "file://reports/design-director-v2-cross-room-validation-2026-09-08T22-09-36-776Z-9eca11c8-ac97a9d597e9.json"
+type = "unspecified"
+title = "Experiment 3 immutable validation record"
+description = "Complete machine-readable record of Plan C validation, correction, revalidation, control proof, and hashes."
+logical_id = "0855d1ea-b7ff-4747-893c-6b2a3ea5fa7a"
+content_hash = "sha256:c5acacfa04abae4f5af64d71f2d9af087067d7be6bf9c1b2267694402aa0758f"
+size = 57109
+mtime_ms = 1788905429755
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/0855d1ea-b7ff-4747-893c-6b2a3ea5fa7a/332125a2-7b68-40ea-ad09-6ef1e6e7a98e"
+storage_version_token = "1788905498968363"
+content_type = "application/octet-stream"

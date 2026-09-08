@@ -1,0 +1,10 @@
+{
+  "experiment": "v2-cross-room-plan-c-objective-validation",
+  "sourceJobId": "9eca11c8-d339-4de6-afc0-5aa260df06c0",
+  "sourcePlanCReport": "reports/design-director-v2-cross-room-office-2026-09-08T21-54-50-809Z-9eca11c8-032448eb5d87.raw.json",
+  "sourcePlanCSha256": "1f706925e4016d83d47181d27e63752a4ed3d74100f1de2cdb9e503e5277798d",
+  "validationStartedAt": "2026-09-08T22:09:36.776Z",
+  "maximumCorrectionCalls": 1,
+  "rendererCompilationAuthorized": false,
+  "imageGenerationAuthorized": false
+}
