@@ -399,3 +399,17 @@ mtime_ms = 1788837950541
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/af2c58af-0f77-45b4-b73c-ff7224acbed1/17e599c7-24ef-4710-8b52-b4f32e7f9b36"
 storage_version_token = "1788838004546115"
 content_type = "text/html"
+
+[[outputs]]
+id = "VpGFKnRAvj7TwH9Nx7slW"
+uri = "file://reports/design-director-v2-renderer-compiler-office-2026-09-08T03-41-05-996Z-9eca11c8.html"
+type = "text"
+title = "V2 renderer compiler — acceptance passed"
+description = "Exact 298-word prompt, preserved visual transformations, omitted implementation details, catalog reference mapping, passing acceptance checks, and unchanged-plan provenance. No image generated."
+logical_id = "75292639-0ca8-4b88-99df-ad91018c388e"
+content_hash = "sha256:56e6160c939b9b3ab8bb8d918ee35af6b1b889d7072fb7e15d9410b6b04f8af9"
+size = 8389
+mtime_ms = 1788838925854
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/75292639-0ca8-4b88-99df-ad91018c388e/4966deff-9f45-4a92-b18d-964a3440e24f"
+storage_version_token = "1788838943509162"
+content_type = "text/html"

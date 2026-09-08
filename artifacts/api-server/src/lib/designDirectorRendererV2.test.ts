@@ -107,12 +107,14 @@ const plan: DesignDirectorPlan = {
 };
 
 describe("Design Director V2 renderer compiler", () => {
-  it("fails closed rather than losing real-plan decisions to meet the budget", () => {
+  function approvedFixture(): {
+    plan: DesignDirectorPlan;
+    candidates: V2RendererCatalogCandidate[];
+  } {
     const report = JSON.parse(readFileSync(
       "../../reports/design-director-v2-validation-office-2026-09-08T03-14-35-478Z-9eca11c8.json",
       "utf8",
     ));
-    const realPlan = report.finalValidatedDesignDirectorPlan as DesignDirectorPlan;
     const candidates = report.eligibleCatalogCandidates.map((candidate: {
       productId: string;
       name: string;
@@ -123,18 +125,139 @@ describe("Design Director V2 renderer compiler", () => {
       category: candidate.category,
       imageUrls: ["https://example.com/product.jpg"],
     }));
-    expect(() => buildV2RendererPrompt(realPlan, candidates))
-      .toThrow(/compiler produced 690/);
-  });
+    return {
+      plan: report.finalValidatedDesignDirectorPlan as DesignDirectorPlan,
+      candidates,
+    };
+  }
 
-  it("compiles exactly five sections and stays within the target range", () => {
-    const prompt = buildV2RendererPrompt(plan, [lampBase, lampShade, rejected]);
+  function expectFiveCompleteSections(prompt: string): void {
     for (const heading of V2_RENDERER_SECTION_HEADINGS) {
       expect(prompt.match(new RegExp(`^${heading.replace("+", "\\+")}$`, "gm")))
         .toHaveLength(1);
     }
+    const proseLines = prompt.split("\n")
+      .map((line) => line.trim())
+      .filter((line) =>
+        line.length > 0 &&
+        !(V2_RENDERER_SECTION_HEADINGS as readonly string[]).includes(line));
+    expect(proseLines.length).toBeGreaterThan(0);
+    for (const line of proseLines) expect(line).toMatch(/[.!?]$/);
+  }
+
+  function compileOrExpectExplicitFailure(
+    inputPlan: DesignDirectorPlan,
+    candidates: V2RendererCatalogCandidate[],
+  ): string | null {
+    try {
+      return buildV2RendererPrompt(inputPlan, candidates);
+    } catch (error) {
+      expect(error).toBeInstanceOf(Error);
+      expect((error as Error).message)
+        .toMatch(/budget|cannot|preserv|unsupported|compile/i);
+      return null;
+    }
+  }
+
+  it("semantically compiles the approved report fixture within its target budget", () => {
+    const fixture = approvedFixture();
+    const originalPlan = JSON.parse(JSON.stringify(fixture.plan));
+    const result = compileV2RendererInput({
+      plan: fixture.plan,
+      originalRoomImage: "https://example.com/approved-room.jpg",
+      eligibleCatalogCandidates: fixture.candidates,
+    });
+
+    expect(result.wordCount).toBe(result.prompt.trim().split(/\s+/).length);
+    expect(result.wordCount).toBeGreaterThanOrEqual(220);
+    expect(result.wordCount).toBeLessThanOrEqual(300);
+    expect(result.wordCount).toBeLessThanOrEqual(325);
+    expectFiveCompleteSections(result.prompt);
+
+    // The compiler consumes the already-approved reasoning artifact; it does
+    // not revise it or require another designer pass.
+    expect(fixture.plan).toEqual(originalPlan);
+    expect(buildV2RendererPrompt(fixture.plan, fixture.candidates))
+      .toBe(result.prompt);
+  });
+
+  it("compiles deterministically without a network or designer call", () => {
+    const { plan: approvedPlan, candidates } = approvedFixture();
+    const network = vi.spyOn(globalThis, "fetch");
+    try {
+      const first = buildV2RendererPrompt(approvedPlan, candidates);
+      const second = buildV2RendererPrompt(approvedPlan, candidates);
+      expect(second).toBe(first);
+      expect(network).not.toHaveBeenCalled();
+    } finally {
+      network.mockRestore();
+    }
+  });
+
+  it("preserves every major approved visual outcome under semantic reduction", () => {
+    const { plan: approvedPlan, candidates } = approvedFixture();
+    const prompt = buildV2RendererPrompt(approvedPlan, candidates);
+
+    expect(prompt).toMatch(/(?:retain|keep|preserve)[^.]*substantial wood desk/i);
+    expect(prompt).toMatch(/(?:(?:replace|replacing)[^.]*white task chair[^.]*(?:mushroom|camel)|(?:mushroom|camel)[^.]*task chair)/i);
+    expect(prompt).toMatch(/low[^.]*walnut credenza/i);
+    expect(prompt).toMatch(/(?:larger|large)[^.]*abstract (?:artwork|art)/i);
+    expect(prompt).toMatch(/tall olive tree[^.]*dark clay planter/i);
+    expect(prompt).toMatch(/(?:remove|without|no)[^.]*ring light/i);
+    expect(prompt).toMatch(/(?:clear|declutter|edited|uncluttered)[^.]*workstation|desktop[^.]*(?:clear|declutter|edited|uncluttered)/i);
+    expect(prompt).toMatch(/(?:compact|articulated)[^.]*task lamp/i);
+    expect(prompt).toMatch(/(?:open|clear|uninterrupted)[^.]*circulation/i);
+  });
+
+  it("fully locks architecture while retaining approved materials and lighting", () => {
+    const { plan: approvedPlan, candidates } = approvedFixture();
+    const prompt = buildV2RendererPrompt(approvedPlan, candidates);
+    const originalRoom = prompt.split("\n\n")[0]!;
+
+    for (const authority of [
+      "Image 1", "camera", "crop", "perspective", "room geometry",
+      "openings", "ceiling", "permanent architecture", "exactly",
+    ]) expect(originalRoom.toLowerCase()).toContain(authority.toLowerCase());
+
+    expect(prompt).toMatch(/teal[^.]*walnut|walnut[^.]*teal/i);
+    expect(prompt).toMatch(/mushroom[^.]*woven upholstery/i);
+    expect(prompt).toMatch(/(?:dark clay|matte dark ceramic)/i);
+    expect(prompt).toMatch(/blackened bronze/i);
+    expect(prompt).toMatch(/(?:left-side|side) daylight/i);
+    expect(prompt).toMatch(/warm[^.]*ambient/i);
+    expect(prompt).toMatch(/focused[^.]*task (?:light|lamp)|task lamp[^.]*focused/i);
+    expect(prompt).toMatch(/(?:photorealistic|realistic)[^.]*photograph/i);
+  });
+
+  it("maps only the two selected products plus the source image", () => {
+    const { plan: approvedPlan, candidates } = approvedFixture();
+    const result = compileV2RendererInput({
+      plan: approvedPlan,
+      originalRoomImage: "https://example.com/approved-room.jpg",
+      eligibleCatalogCandidates: candidates,
+    });
+
+    expect(result.references).toHaveLength(3);
+    expect(result.references.map((reference) => reference.kind)).toEqual([
+      "original-room",
+      "selected-catalog-product",
+      "selected-catalog-product",
+    ]);
+    expect(result.references.slice(1).map((reference) => reference.productId))
+      .toEqual(approvedPlan.catalogSelections.map((selection) => selection.productId));
+    expect(result.prompt).toMatch(/Image 2[^.\n]*Ceramic Lamp Base Black/i);
+    expect(result.prompt).toMatch(/Image 3[^.\n]*Burlap Tapered Lamp Shade Brown/i);
+    expect(result.prompt).toMatch(/(?:exact|faithful)[^.\n]*(?:proportions|materials|texture|finish|construction)|(?:proportions|materials|texture|finish|construction)[^.\n]*(?:exact|faithful)/i);
+    expect(result.prompt).toMatch(/(?:lamp|assembled)[^.]*credenza/i);
+    expect(result.references).not.toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: "supporting-design" }),
+    ]));
+  });
+
+  it("compiles exactly five sections and enforces only the hard maximum", () => {
+    const prompt = buildV2RendererPrompt(plan, [lampBase, lampShade, rejected]);
+    expectFiveCompleteSections(prompt);
     const count = prompt.trim().split(/\s+/).length;
-    expect(count).toBeGreaterThanOrEqual(200);
     expect(count).toBeLessThanOrEqual(325);
   });
 
@@ -149,8 +272,8 @@ describe("Design Director V2 renderer compiler", () => {
       lampBase.name,
       lampShade.name,
     ]);
-    expect(result.prompt).toContain("Image 2: exact");
-    expect(result.prompt).toContain("Image 3: exact");
+    expect(result.prompt).toMatch(/Image 2[^.\n]*Ceramic Lamp Base Black/i);
+    expect(result.prompt).toMatch(/Image 3[^.\n]*Burlap Tapered Lamp Shade Brown/i);
     expect(result.prompt).not.toContain(rejected.name);
     expect(result.references).not.toEqual(expect.arrayContaining([
       expect.objectContaining({ productId: rejected.id }),
@@ -169,18 +292,17 @@ describe("Design Director V2 renderer compiler", () => {
 
   it("compiles architecture, finishes, function, styling, and photography", () => {
     const prompt = buildV2RendererPrompt(plan, [lampBase, lampShade]);
-    expect(prompt).toContain("camera, perspective, crop");
-    expect(prompt).toContain("warm bone-plaster");
-    expect(prompt).toContain("grayed moss-teal");
-    expect(prompt).toContain("medium walnut");
-    expect(prompt).toContain("right-side circulation");
-    expect(prompt).toContain("tall sculptural olive tree");
-    expect(prompt).toContain("restrained woven floor basket");
-    expect(prompt).toContain("Supporting composition");
-    expect(prompt).toContain("restrained contrast");
+    expect(prompt).toMatch(/camera[^.\n]*(?:crop|perspective)/i);
+    expect(prompt).toMatch(/bone[- ]plaster/i);
+    expect(prompt).toMatch(/moss[- ]teal/i);
+    expect(prompt).toMatch(/medium walnut/i);
+    expect(prompt).toMatch(/right-side circulation/i);
+    expect(prompt).toMatch(/tall sculptural olive tree/i);
+    expect(prompt).toMatch(/woven floor basket/i);
+    expect(prompt).toMatch(/restrained contrast/i);
   });
 
-  it("renders supporting design as composition and translates implementation hardware", () => {
+  it("omits minor operational hardware but keeps a visible cabinet that mentions wires", () => {
     const prompt = buildV2RendererPrompt({
       ...plan,
       supportingDesign: [
@@ -195,12 +317,200 @@ describe("Design Director V2 renderer compiler", () => {
           placementIntent: "Maintain a printer ventilation gap behind the cabinet.",
           designPurpose: "keep printing supplies operational",
         },
+        {
+          item: "low fluted walnut cabinet with a discreet rear opening for wires",
+          placementIntent: "Place the cabinet against the long wall beside the olive tree.",
+          designPurpose: "create a visible storage anchor",
+        },
       ],
     }, [lampBase, lampShade]);
-    expect(prompt).toContain("Place a tall sculptural olive tree");
-    expect(prompt).toContain("Keep cables concealed");
-    expect(prompt).toContain("printer and office supplies discreetly organized");
-    expect(prompt).not.toMatch(/raceway|cord wraps|surge-protector|ventilation gap/i);
+    expect(prompt).toMatch(/low fluted walnut cabinet/i);
+    expect(prompt).toMatch(/(?:cables|cords|wires)[^.]*concealed|concealed[^.]*(?:cables|cords|wires)/i);
+    expect(prompt).toMatch(/printer[^.]*(?:stored|organized|concealed)|(?:stored|organized|concealed)[^.]*printer/i);
+    expect(prompt).not.toMatch(/raceway|cord wraps|surge-protector|ventilation gap|cable tray|power strip|cord sleeve|outlet lead/i);
+  });
+
+  it("does not hallucinate office contents for a non-office plan", () => {
+    const livingPlan: DesignDirectorPlan = {
+      roomType: "living room",
+      designIntent: "Create a serene collected living room centered on conversation and the garden view.",
+      functionalRequirements: ["Maintain a clear path to the garden doors."],
+      transformationLevel: "moderate",
+      catalogSelections: [],
+      catalogDecisions: [],
+      supportingDesign: [{
+        item: "sculptural ficus in a weathered clay vessel",
+        placementIntent: "Place beside the garden doors without narrowing the path.",
+        designPurpose: "add organic height",
+      }],
+      exactExistingObjectsToKeep: [
+        { object: "linen sofa", reason: "Primary seating." },
+        { object: "stone fireplace", reason: "Permanent focal point." },
+      ],
+      redesignExisting: [
+        "Replace the small print with one broad landscape painting.",
+        "Edit the coffee table to a ceramic bowl and two books.",
+      ],
+      designMoves: [{
+        instruction: "Orient the lounge chairs toward the sofa and fireplace.",
+        priority: "primary",
+      }],
+      materialDirection: "Use oat linen, smoked oak, weathered clay, aged brass, and honed limestone.",
+      lightingDirection: "Preserve garden daylight and add warm light from the existing floor lamp.",
+      stylingDirection: "Keep the room calm, tactile, and lightly layered.",
+      negativeDirection: "Do not block the garden doors.",
+      wholeRoomAssessment: {
+        status: "resolved",
+        rationale: "The seating and view are balanced.",
+        compositionAssessment: "The room has a clear conversational center.",
+      },
+    };
+    const prompt = buildV2RendererPrompt(livingPlan, []);
+    expect(prompt).toMatch(/linen sofa/i);
+    expect(prompt).toMatch(/stone fireplace/i);
+    expect(prompt).toMatch(/garden doors/i);
+    expect(prompt).not.toMatch(/\boffice\b|\bdesk\b|\bworkstation\b|\bprinter\b|\btask chair\b/i);
+    expect(prompt.trim().split(/\s+/).length).toBeLessThanOrEqual(325);
+  });
+
+  it("preserves arbitrary major finishes and placements or fails closed explicitly", () => {
+    const unusualPlan: DesignDirectorPlan = {
+      ...plan,
+      redesignExisting: [
+        ...plan.redesignExisting,
+        "Finish the full-height hearth surround in moonstone terrazzo.",
+      ],
+      designMoves: [
+        ...plan.designMoves,
+        {
+          instruction: "Suspend the ribbed zinc screen precisely within the north alcove.",
+          priority: "primary",
+        },
+      ],
+    };
+
+    let prompt: string;
+    try {
+      prompt = buildV2RendererPrompt(unusualPlan, [lampBase, lampShade]);
+    } catch (error) {
+      expect(error).toBeInstanceOf(Error);
+      expect((error as Error).message).toMatch(/budget|cannot|preserv|unsupported|compile/i);
+      return;
+    }
+    expect(prompt).toMatch(/moonstone terrazzo/i);
+    expect(prompt).toMatch(/ribbed zinc screen/i);
+    expect(prompt).toMatch(/north alcove/i);
+    expectFiveCompleteSections(prompt);
+    expect(prompt.trim().split(/\s+/).length).toBeLessThanOrEqual(325);
+  });
+
+  it.each(["redesignExisting", "designMoves"] as const)(
+    "never quietly drops a primary zinc-screen instruction from %s",
+    (sourceField) => {
+      const instruction = "Clear the wall and install a ribbed zinc screen.";
+      const edgePlan: DesignDirectorPlan = {
+        ...plan,
+        ...(sourceField === "redesignExisting"
+          ? { redesignExisting: [...plan.redesignExisting, instruction] }
+          : {
+            designMoves: [
+              ...plan.designMoves,
+              { instruction, priority: "primary" as const },
+            ],
+          }),
+      };
+      const prompt = compileOrExpectExplicitFailure(edgePlan, [lampBase, lampShade]);
+      if (prompt === null) return;
+
+      expect(prompt).toMatch(/ribbed zinc screen/i);
+      expect(prompt).toMatch(/(?:clear|cleared|empty)[^.]*wall/i);
+      expect(prompt.trim().split(/\s+/).length).toBeLessThanOrEqual(325);
+    },
+  );
+
+  it("keeps a major sofa replacement and its specific wall placement under pressure", () => {
+    const { plan: approvedPlan, candidates } = approvedFixture();
+    const pressuredPlan: DesignDirectorPlan = {
+      ...approvedPlan,
+      supportingDesign: [
+        ...approvedPlan.supportingDesign,
+        {
+          item: "full-length channel-tufted camel sofa",
+          placementIntent: "Replace the underscaled loveseat specifically on the west wall.",
+          designPurpose: "establish the room's primary seating composition",
+        },
+      ],
+    };
+    const prompt = compileOrExpectExplicitFailure(pressuredPlan, candidates);
+    if (prompt === null) return;
+
+    expect(prompt).toMatch(/channel-tufted camel sofa/i);
+    expect(prompt).toMatch(/(?:sofa|loveseat)[^.]*west wall|west wall[^.]*(?:sofa|loveseat)/i);
+    expect(prompt.trim().split(/\s+/).length).toBeLessThanOrEqual(325);
+  });
+
+  it("keeps a visible credenza while dropping its integrated cable hardware", () => {
+    const edgePlan: DesignDirectorPlan = {
+      ...plan,
+      supportingDesign: [
+        ...plan.supportingDesign,
+        {
+          item: "low walnut credenza with integrated cable management",
+          placementIntent: "Place along the right wall beneath the abstract artwork.",
+          designPurpose: "anchor the visible storage composition",
+        },
+      ],
+    };
+    const prompt = buildV2RendererPrompt(edgePlan, [lampBase, lampShade]);
+
+    expect(prompt).toMatch(/low walnut credenza/i);
+    expect(prompt).toMatch(/right wall|beneath the abstract artwork/i);
+    expect(prompt).not.toMatch(/integrated cable management/i);
+  });
+
+  it("pairs reversed selected base and shade references with their source images", () => {
+    const reversedPlan: DesignDirectorPlan = {
+      ...plan,
+      catalogSelections: [...plan.catalogSelections].reverse(),
+    };
+    const result = compileV2RendererInput({
+      plan: reversedPlan,
+      originalRoomImage: "https://example.com/room.jpg",
+      eligibleCatalogCandidates: [lampBase, lampShade],
+    });
+
+    expect(result.references.map((reference) => reference.source)).toEqual([
+      "https://example.com/room.jpg",
+      lampShade.imageUrls![0],
+      lampBase.imageUrls![0],
+    ]);
+    expect(result.references.map((reference) => reference.label)).toEqual([
+      "Original room authority",
+      lampShade.name,
+      lampBase.name,
+    ]);
+    expect(result.prompt).toMatch(/Image 2[^.\n]*Burlap Tapered Lamp Shade Brown/i);
+    expect(result.prompt).toMatch(/Image 3[^.\n]*Ceramic Lamp Base Black/i);
+  });
+
+  it("preserves primary cabinet placement while omitting a harmless ventilation clause", () => {
+    const edgePlan: DesignDirectorPlan = {
+      ...plan,
+      supportingDesign: [
+        ...plan.supportingDesign,
+        {
+          item: "tall fluted walnut printer cabinet",
+          placementIntent: "Place the cabinet on the east wall beside the doorway, with a printer ventilation gap behind it.",
+          designPurpose: "provide a visible storage anchor",
+        },
+      ],
+    };
+    const prompt = buildV2RendererPrompt(edgePlan, [lampBase, lampShade]);
+
+    expect(prompt).toMatch(/tall fluted walnut printer cabinet/i);
+    expect(prompt).toMatch(/(?:cabinet|printer)[^.]*east wall|east wall[^.]*(?:cabinet|printer)/i);
+    expect(prompt).toMatch(/(?:cabinet|printer)[^.]*doorway|doorway[^.]*(?:cabinet|printer)/i);
+    expect(prompt).not.toMatch(/printer ventilation|ventilation gap/i);
   });
 
   it("logs only the redacted reference manifest", () => {
@@ -275,11 +585,32 @@ describe("Design Director V2 renderer compiler", () => {
     }, [lampBase, lampShade])).toThrow(/forbidden metadata term/i);
   });
 
-  it("fails closed when overlong schema-valid prose cannot fit the renderer budget", () => {
-    expect(() => buildV2RendererPrompt({
+  it("never raw-truncates over-budget semantic instructions into fragments", () => {
+    const longPlan: DesignDirectorPlan = {
       ...plan,
-      designIntent: `Create a tailored office ${"with deliberate layered detail ".repeat(100)}`,
-    }, [lampBase, lampShade])).toThrow(/200–325 words/i);
+      stylingDirection: `${plan.stylingDirection} ${[
+        "Add a hand-thrown bowl beside the notebook.",
+        "Keep a folded textile inside the floor basket.",
+        "Place one pencil cup beside the monitor.",
+        "Leave the center of the work surface open.",
+        "Use a small stone tray for loose objects.",
+        "Keep the credenza arrangement asymmetrical.",
+      ].join(" ")}`,
+    };
+    let prompt: string;
+    try {
+      prompt = buildV2RendererPrompt(longPlan, [lampBase, lampShade]);
+    } catch (error) {
+      expect(error).toBeInstanceOf(Error);
+      expect((error as Error).message).toMatch(/budget|cannot|preserv|compile/i);
+      return;
+    }
+    expect(prompt.trim().split(/\s+/).length).toBeLessThanOrEqual(325);
+    expectFiveCompleteSections(prompt);
+    expect(prompt).toMatch(/dark-wood desk/i);
+    expect(prompt).toMatch(/right-side circulation/i);
+    expect(prompt).toMatch(/Image 2[^.\n]*Ceramic Lamp Base Black/i);
+    expect(prompt).toMatch(/Image 3[^.\n]*Burlap Tapered Lamp Shade Brown/i);
   });
 
   it("fails closed when renderer prose names a rejected product", () => {

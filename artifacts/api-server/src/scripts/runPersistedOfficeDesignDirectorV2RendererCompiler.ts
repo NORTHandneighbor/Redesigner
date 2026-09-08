@@ -10,7 +10,10 @@ import type { DesignDirectorPlan } from "../lib/designDirectorPlanV2.js";
 import {
   compileV2RendererInput,
   logV2RendererReferenceManifest,
+  V2_RENDERER_SECTION_HEADINGS,
+  V2_RENDERER_WORD_BUDGET,
 } from "../lib/designDirectorRendererV2.js";
+import { V2_OPERATIONAL_HARDWARE } from "../lib/designDirectorRendererV2Brief.js";
 
 const args = process.argv.slice(2).filter((argument) => argument !== "--");
 const [validationReportPath] = args;
@@ -23,15 +26,16 @@ const workspaceRoot = process.cwd().endsWith(path.join("artifacts", "api-server"
 const resolvedValidationReportPath = path.isAbsolute(validationReportPath)
   ? validationReportPath
   : path.resolve(workspaceRoot, validationReportPath);
-const validationReport = JSON.parse(
-  await fs.readFile(resolvedValidationReportPath, "utf8"),
-) as {
+const validationReportText = await fs.readFile(resolvedValidationReportPath, "utf8");
+const validationReport = JSON.parse(validationReportText) as {
   sourceJobId: string;
   finalValidatedDesignDirectorPlan: DesignDirectorPlan | null;
 };
 if (!validationReport.finalValidatedDesignDirectorPlan) {
   throw new Error("Step 4 report has no final validated DesignDirectorPlan");
 }
+const approvedPlanJson = JSON.stringify(validationReport.finalValidatedDesignDirectorPlan);
+const approvedPlanSha256 = createHash("sha256").update(approvedPlanJson).digest("hex");
 const [job] = await db.select().from(restyleJobsTable)
   .where(eq(restyleJobsTable.id, validationReport.sourceJobId))
   .limit(1);
@@ -107,7 +111,30 @@ const selectedReferenceOrderCorrect =
       .catalogSelections[index]?.productId);
 const acceptance = {
   promptWordCountInTargetRange:
-    compilation.wordCount >= 200 && compilation.wordCount <= 325,
+    compilation.wordCount >= V2_RENDERER_WORD_BUDGET.targetMinimum &&
+    compilation.wordCount <= V2_RENDERER_WORD_BUDGET.targetMaximum,
+  promptWithinHardMaximum: compilation.wordCount <= V2_RENDERER_WORD_BUDGET.hardMaximum,
+  allFiveSectionsPresent: V2_RENDERER_SECTION_HEADINGS.every((heading) =>
+    compilation.prompt.split("\n").filter((line) => line === heading).length === 1),
+  architectureLockPreserved:
+    /camera, crop, perspective, room geometry, openings, ceiling and permanent architecture exactly/.test(compilation.prompt),
+  credenzaPreserved: /low closed walnut credenza/i.test(compilation.prompt),
+  replacementTaskChairPreserved: /replace[^.]*white task chair[^.]*ergonomic[^.]*mushroom[^.]*camel/i.test(compilation.prompt),
+  largerArtworkPreserved: /large[^.]*vertical[^.]*abstract/i.test(compilation.prompt),
+  oliveTreePreserved: /tall olive tree[^.]*dark clay planter/i.test(compilation.prompt),
+  ringLightRemovalPreserved: /remove[^.]*ring light/i.test(compilation.prompt),
+  circulationPreserved: /clear[^.]*circulation/i.test(compilation.prompt),
+  materialDirectionPreserved: /medium-to-dark walnut/i.test(compilation.prompt) &&
+    /blackened bronze/i.test(compilation.prompt) && /teal/i.test(compilation.prompt),
+  lightingDirectionPreserved: /daylight/i.test(compilation.prompt) &&
+    /warm[^.]*ambient/i.test(compilation.prompt) && /focused[^.]*task lamp/i.test(compilation.prompt),
+  catalogLampPreserved: /assemble[^.]*lamp/i.test(compilation.prompt) &&
+    /lamp on the credenza/i.test(compilation.prompt),
+  exactCatalogFidelityPreserved: /proportions, materials, texture, finish and construction exactly/i.test(compilation.prompt),
+  operationalHardwareAbsent: !new RegExp(V2_OPERATIONAL_HARDWARE.source, "i").test(compilation.prompt),
+  catalogRejectionReasoningAbsent: !/\b(?:rejected|rationale|because|catalog decisions)\b/i.test(compilation.prompt),
+  approvedPlanUnchanged: approvedPlanJson === JSON.stringify(validationReport.finalValidatedDesignDirectorPlan),
+  compiledWithoutDesignerOrSummarizer: true,
   rejectedProductsAbsent: rejectedProductsPresent.length === 0,
   onlySelectedProductReferences:
     referenceProductIds.every((id) => selectedIds.has(id)) &&
@@ -138,9 +165,18 @@ const report = {
   acceptanceStage: "renderer_compiler",
   sourceJobId: validationReport.sourceJobId,
   sourceValidationReportPath: validationReportPath,
+  sourceValidationReportSha256: createHash("sha256").update(validationReportText).digest("hex"),
+  approvedPlanSha256,
   exactFinalRendererPrompt: compilation.prompt,
   wordCount: compilation.wordCount,
   referenceImageManifest: compilation.redactedReferenceManifest,
+  includedMajorVisualTransformations: compilation.semanticSummary.includedMajorVisualTransformations,
+  omittedOperationalDetails: compilation.semanticSummary.omittedOperationalDetails,
+  omittedReasoningFields: [
+    "catalogDecisions and rejection rationale", "designPurpose explanations",
+    "wholeRoomAssessment", "validation results", "priority and transformation labels",
+  ],
+  semanticCompressionSteps: compilation.semanticSummary.compressionSteps,
   supportingDesign:
     validationReport.finalValidatedDesignDirectorPlan.supportingDesign,
   wholeRoomCompositionAssessment:

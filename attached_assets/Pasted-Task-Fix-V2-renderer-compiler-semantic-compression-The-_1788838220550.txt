@@ -1,0 +1,154 @@
+Task: Fix V2 renderer compiler semantic compression
+The current DesignDirectorPlan is approved. Do not change the Design Director prompt or plan schema.
+The current 690-word renderer draft is not acceptable. The problem is that buildV2RendererPrompt() is serializing too much of the DesignDirectorPlan instead of compiling it into a concise visualization brief.
+The DesignDirectorPlan is the reasoning artifact.
+The renderer prompt is the visual execution artifact.
+Do not rerun the Design Director for this task.
+Hard renderer contract
+buildV2RendererPrompt() must produce:
+target: 220–300 words
+hard maximum: 325 words
+The compiler must achieve this deterministically. Do not make another LLM call to summarize the plan.
+Do not serialize plan fields independently
+Do NOT append these fields one after another:
+designIntent
+functionalRequirements
+exactExistingObjectsToKeep
+redesignExisting
+designMoves
+supportingDesign
+materialDirection
+lightingDirection
+stylingDirection
+negativeDirection
+wholeRoomAssessment
+These fields contain overlapping reasoning.
+Instead, synthesize their non-duplicative visible outcomes.
+Information priority
+When compiling, preserve information in this order:
+1. Architecture lock — mandatory
+One concise sentence.
+Match Image 1's camera, crop, perspective, room geometry, openings,
+ceiling and permanent architecture exactly.
+2. Primary design intent — mandatory
+One concise sentence describing the finished room.
+3. Major visible transformations — mandatory
+Include only changes that materially affect the rendered photograph.
+Examples from this plan:
+retain substantial wood desk
+replace white task chair with mushroom/camel upholstered ergonomic chair
+add low walnut credenza
+replace small artwork with larger abstract
+add tall olive tree
+remove ring light
+declutter workstation
+4. Selected catalog products — mandatory
+Exact reference fidelity and placement.
+5. Supporting visual design — important
+Include visually meaningful supporting elements, but merge related objects into fluent composition.
+6. Materials/style — concise
+One or two sentences maximum.
+7. Lighting/photography — concise
+One or two sentences maximum.
+Omit implementation details
+Do not send invisible or operational implementation mechanics to GPT Image.
+Omit:
+cable trays
+power strips
+cord sleeves
+outlet leads
+printer ventilation
+storage rationale
+waste-bin rationale
+product rejection rationale
+catalog decisions
+wholeRoomAssessment
+validation results
+designPurpose explanations
+priority labels
+transformationLevel labels
+Convert them to visible outcomes where necessary:
+"Keep cables concealed and office supplies discreetly stored."
+Deduplicate semantically
+If several plan fields express the same visual instruction, emit it once.
+For example:
+designIntent: resolve inactive right side
+designMove: resolve empty right side with credenza and plant
+supportingDesign: walnut credenza
+supportingDesign: olive tree
+wholeRoomAssessment: credenza and plant create middle-ground interest
+should compile approximately to:
+Anchor the open right side with a low walnut credenza and a tall olive
+tree in a dark clay planter, leaving generous teal paneling visible.
+Do not repeat the reasoning.
+Negative instructions
+Only include negatives necessary to prevent a likely rendering error.
+For this plan, something like:
+Do not add a rug, ceiling fixture, or furniture that blocks circulation.
+is sufficient.
+Do not include explanations for why rejected objects were rejected.
+Five-section format remains
+Keep:
+ORIGINAL ROOM
+DESIGN
+CATALOG PRODUCTS
+MATERIAL + STYLING
+LIGHTING + PHOTOGRAPHY
+Word-budget enforcement
+Implement deterministic word-budget enforcement inside the compiler.
+Suggested budgets:
+ORIGINAL ROOM             20–30
+DESIGN                   120–160
+CATALOG PRODUCTS           35–55
+MATERIAL + STYLING         30–45
+LIGHTING + PHOTOGRAPHY     25–40
+Total must never exceed 325 words.
+If the initial compilation exceeds the budget, progressively remove:
+1. redundant styling adjectives
+2. minor accessory details
+3. secondary placement detail
+4. minor functional organization instructions
+Never remove:
+architecture lock
+primary composition
+major furniture changes
+selected catalog products/reference mapping
+exact catalog fidelity
+critical circulation constraint
+Do not truncate raw text at 325 words. Compression must happen at the semantic instruction level so sentences remain complete.
+Acceptance test
+Use the existing final validated DesignDirectorPlan from this acceptance run.
+Do not rerun the Design Director.
+Compile it again and report:
+exact final renderer prompt
+word count
+included major visual transformations
+omitted operational details
+catalog reference mapping
+Acceptance requires:
+<= 325 words
+all five sections present
+architecture lock preserved
+credenza preserved
+replacement task chair preserved
+larger artwork preserved
+olive tree preserved
+catalog lamp preserved
+selected lamp references mapped correctly
+material direction preserved
+lighting direction preserved
+no cable-management hardware language
+no catalog rejection reasoning
+no validation/planning metadata
+Stop before image generation.
+I would expect the resulting prompt to look roughly like this—not necessarily verbatim:
+ORIGINAL ROOM
+Match Image 1's camera, crop, perspective, room geometry, openings, ceiling and permanent architecture exactly.
+DESIGN
+Create a warm, collected Earthy Modern office centered on the existing teal millwork and substantial wood desk. Keep the desk, monitor and monitor arm. Replace the white task chair with a tailored ergonomic chair in mushroom or camel woven upholstery with a charcoal frame. Anchor the open right side with a low closed walnut credenza with dark bronze details, leaving generous teal paneling exposed. Place a tall olive tree in a matte dark-clay planter at the credenza's far end. Replace the small tree print with one large vertical textural abstract in clay, parchment, charcoal and muted deep blue. Remove the ring light and add a compact blackened-bronze articulated task lamp at the desk. Keep the workstation edited and uncluttered, with cables and office supplies concealed. Style the credenza asymmetrically with the catalog lamp, a ceramic vessel, shallow stone tray and a few art books. Preserve open circulation. No area rug or ceiling fixture.
+CATALOG PRODUCTS
+Images 2–3 are exact references for one complete lamp: Ceramic Lamp Base Black with Burlap Tapered Lamp Shade Brown. Reproduce their proportions, materials, texture, finish and construction faithfully. Place the assembled lamp on the walnut credenza.
+MATERIAL + STYLING
+Layer muted teal, medium-to-dark walnut, mushroom/camel woven upholstery, matte dark ceramic, flax, dark clay, honed stone and restrained blackened bronze. Keep the styling tactile, asymmetrical, collected and refined.
+LIGHTING + PHOTOGRAPHY
+Preserve natural side daylight. Add warm diffused ambient light from the catalog lamp and focused light from the articulated desk lamp. Photorealistic editorial residential interior photography with believable scale, natural texture, dimensional shadows, straight architecture and restrained contrast.

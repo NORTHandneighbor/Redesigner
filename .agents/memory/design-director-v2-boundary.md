@@ -39,4 +39,8 @@ The V2 renderer compiler is also a standalone boundary: it produces five fixed n
 
 **How to apply:** Keep reference sources and product IDs internal, log only image number/kind/label, combine compatible lamp base and shade selections as one complete lamp, and keep compiler acceptance separate from image generation.
 
-When a complete plan is too verbose for the renderer budget, the compiler may compress recognized semantic patterns but must preserve all design decisions and supporting additions. Unrecognized prose stays complete and either fits or fails closed; never truncate arbitrary words to force acceptance.
+The approved plan is the reasoning artifact, not a field-by-field renderer transcript. Deterministic compilation targets 220–300 words with a hard maximum of 325, without another model call. Preserve architecture, primary composition, major furniture/finish changes, primary placement, catalog fidelity/reference mapping, and critical circulation. Supporting purposes, rejection rationale, assessments, and hardware mechanics are not renderer instructions.
+
+**Why:** The user explicitly authorized semantic prioritization after field serialization produced an unusably long brief. Minor supporting details are expendable; preserving every explanation is not the contract.
+
+**How to apply:** Merge duplicate visible outcomes. Reduce redundant adjectives first, then minor accessory details, secondary placement, and minor organization. Never slice raw text to fit. Unknown major changes or placements remain complete or fail closed, even when introduced with words such as “clear” or “edit.” Keep furniture when its description also mentions cable hardware. The lower target is not a hard minimum for genuinely sparse plans.
