@@ -27,13 +27,15 @@ vi.mock("./roomAnalysis.js", () => ({
   analyzeSourceRoom: vi.fn(),
 }));
 
-vi.mock("./designDirectorProviderV2.js", () => ({
+vi.mock("./designDirectorProviderV2.js", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./designDirectorProviderV2.js")>(),
   configuredDesignDirectorV2Provider: () => ({ createPlan: mockCreatePlan }),
 }));
 
 vi.mock("drizzle-orm", () => ({
   eq: mockEq,
   and: vi.fn((...conditions: unknown[]) => conditions),
+  inArray: vi.fn((...conditions: unknown[]) => conditions),
 }));
 
 import { startDesignDirectorV2Job } from "./designDirectorV2.js";
@@ -41,7 +43,9 @@ import { startDesignDirectorV2Job } from "./designDirectorV2.js";
 const plan = {
   roomType: "home-office",
   designIntent: "A warm, resolved office.",
-  functionalRequirements: ["workstation"],
+  functionalRequirements: [
+    "Retain a workstation, ergonomic chair, monitor use, and task lighting.",
+  ],
   transformationLevel: "moderate" as const,
   catalogSelections: [],
   catalogDecisions: [],
@@ -78,7 +82,46 @@ describe("Design Director V2 orchestration", () => {
                   sourceStorageKey: "/objects/source",
                   roomType: "home-office",
                   moodId: "warm-collected",
-                  roomAnalysis: { observedRoomType: "home-office" },
+                  roomAnalysis: {
+                    version: 1,
+                    observedRoomType: "home-office",
+                    shape: "rectangular",
+                    proportions: "balanced",
+                    estimatedFloorAreaSqFt: 120,
+                    estimatedCeilingHeightFt: 9,
+                    confidence: "high",
+                    fixedElements: {
+                      flooring: {
+                        material: "wood",
+                        tone: "warm",
+                        value: "mid",
+                        description: "warm wood floor",
+                      },
+                      wallFinish: {
+                        color: "white",
+                        value: "light",
+                        undertone: "warm",
+                      },
+                      trimAndMillwork: "painted trim",
+                      builtIns: [],
+                      permanentFeatures: [],
+                    },
+                    naturalLight: {
+                      direction: "left",
+                      strength: "moderate",
+                      quality: "neutral",
+                    },
+                    openings: { windows: [], doors: [] },
+                    focalWall: { wallId: "back-wall", rationale: "Main wall" },
+                    circulationPaths: [],
+                    existingFurnishings: ["wood desk"],
+                    functionCriticalItems: ["desk"],
+                    constraints: [],
+                    capacity: {
+                      recommendedPieceCount: { min: 0, max: 2 },
+                      rationale: "Compact office",
+                    },
+                  },
                   products: [],
                 }]),
               }
@@ -93,7 +136,7 @@ describe("Design Director V2 orchestration", () => {
     });
   });
 
-  it("claims only V2, invokes the V2 provider, and completes at the plan boundary", async () => {
+  it("claims only V2, invokes the provider, and completes at the validation boundary", async () => {
     const info = vi.fn();
     startDesignDirectorV2Job("v2-job", { info });
     await vi.waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(2));
@@ -101,8 +144,10 @@ describe("Design Director V2 orchestration", () => {
     expect(mockEq).toHaveBeenCalledWith("pipelineVersion", "v2");
     expect(mockSet).toHaveBeenCalledWith(expect.objectContaining({
       status: "completed",
-      progress: "Design Director V2 plan complete",
+      progress: "Design Director V2 objective validation complete",
+      designDirectorOriginalPlan: plan,
       designDirectorPlan: plan,
+      designDirectorCorrectionUsed: false,
       designDirectorProvider: "openai/gpt-5.6-sol",
       designDirectorLatencyMs: 123,
     }));

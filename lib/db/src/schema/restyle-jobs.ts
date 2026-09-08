@@ -38,6 +38,11 @@ export const restyleJobsTable = pgTable("restyle_jobs", {
   roomProgram: jsonb("room_program"),
   /** Compact V2 creative decision checkpoint; never populated by V1. */
   designDirectorPlan: jsonb("design_director_plan"),
+  /** Original pre-guardrail V2 plan and compact deterministic validation audit. */
+  designDirectorOriginalPlan: jsonb("design_director_original_plan"),
+  designDirectorValidation: jsonb("design_director_validation"),
+  designDirectorConflicts: jsonb("design_director_conflicts").notNull().default([]),
+  designDirectorCorrectionUsed: boolean("design_director_correction_used").notNull().default(false),
   designDirectorProvider: text("design_director_provider"),
   designDirectorLatencyMs: integer("design_director_latency_ms"),
   layoutPlan: jsonb("layout_plan"),

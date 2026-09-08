@@ -1,13 +1,60 @@
-import { and, eq } from "drizzle-orm";
-import { db, restyleJobsTable, type RestyleJob } from "@workspace/db";
+import { and, eq, inArray } from "drizzle-orm";
+import {
+  catalogItems,
+  db,
+  restyleJobsTable,
+  type RestyleJob,
+} from "@workspace/db";
 import type { PipelineLogger } from "./interiorRestyle.js";
 import type { CatalogPromptItem } from "./interiorRestyle.js";
 import { ObjectStorageService } from "./objectStorage.js";
 import { analyzeSourceRoom, type RoomAnalysis } from "./roomAnalysis.js";
 import { configuredDesignDirectorV2Provider } from "./designDirectorProviderV2.js";
+import { configuredDesignDirectorV2Corrector } from "./designDirectorCorrectionV2.js";
+import {
+  DEFAULT_V2_REDESIGN_PERMISSIONS,
+  type V2CatalogRecord,
+} from "./designDirectorValidationV2.js";
+import {
+  V2CorrectionFailedError,
+  validateAndCorrectV2Plan,
+} from "./designDirectorGuardrailV2.js";
 
 const activeV2JobIds = new Set<string>();
 const objectStorageService = new ObjectStorageService();
+
+function hasCatalogReference(row: typeof catalogItems.$inferSelect): boolean {
+  if (row.imageStorageKey || row.externalImageUrl) return true;
+  try {
+    if ((JSON.parse(row.extraImageKeys) as unknown[]).length > 0) return true;
+  } catch {
+    // Malformed optional metadata does not create a usable reference.
+  }
+  try {
+    return (JSON.parse(row.externalImageUrls) as unknown[]).length > 0;
+  } catch {
+    return false;
+  }
+}
+
+export async function loadCurrentCatalogRecords(
+  candidates: CatalogPromptItem[],
+): Promise<V2CatalogRecord[]> {
+  const ids = candidates.flatMap((candidate) => candidate.id ? [candidate.id] : []);
+  if (ids.length === 0) return [];
+  const rows = await db.select().from(catalogItems)
+    .where(inArray(catalogItems.id, ids));
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    category: row.category,
+    widthIn: row.widthIn,
+    depthIn: row.depthIn,
+    heightIn: row.heightIn,
+    referenceImageAvailable: hasCatalogReference(row),
+    available: true,
+  }));
+}
 
 async function claimQueuedV2Job(jobId: string): Promise<RestyleJob | undefined> {
   const [job] = await db
@@ -63,19 +110,85 @@ async function runDesignDirectorV2Job(
         typeof (item as CatalogPromptItem).id === "string" &&
         typeof (item as CatalogPromptItem).name === "string")
     : [];
-  const result = await configuredDesignDirectorV2Provider().createPlan({
+  const providerInput = {
     sourceImageUrl,
     roomAnalysis,
     roomType: job.roomType,
     moodId: job.moodId,
     eligibleCatalogCandidates: candidates,
-  }, log);
+  };
+  const result = await configuredDesignDirectorV2Provider().createPlan(
+    providerInput,
+    log,
+  );
+  const catalogRecords = await loadCurrentCatalogRecords(candidates);
+  let guardrail;
+  try {
+    guardrail = await validateAndCorrectV2Plan({
+      plan: result.plan,
+      roomAnalysis,
+      eligibleCatalogCandidates: candidates,
+      catalogRecords,
+      roomDimensions: job.roomDimensions && typeof job.roomDimensions === "object"
+        ? job.roomDimensions as {
+            widthFt?: number;
+            lengthFt?: number;
+            ceilingHeightFt?: number;
+          }
+        : undefined,
+      permissions: DEFAULT_V2_REDESIGN_PERMISSIONS,
+    }, providerInput, configuredDesignDirectorV2Corrector(), log);
+  } catch (error) {
+    if (error instanceof V2CorrectionFailedError) {
+      await db.update(restyleJobsTable)
+        .set({
+          status: "failed",
+          progress: "Design Director V2 objective validation failed",
+          designDirectorOriginalPlan: result.plan,
+          designDirectorPlan: error.correctedPlan ?? result.plan,
+          designDirectorConflicts: [
+            ...error.initialConflicts,
+            ...error.correctedConflicts,
+          ],
+          designDirectorCorrectionUsed: true,
+          designDirectorValidation: {
+            status: "objective_conflict",
+            code: error.code,
+            initialConflicts: error.initialConflicts,
+            correctedConflicts: error.correctedConflicts,
+          },
+          errorMessage: error.code,
+          updatedAt: new Date(),
+        })
+        .where(and(
+          eq(restyleJobsTable.id, jobId),
+          eq(restyleJobsTable.pipelineVersion, "v2"),
+        ));
+      return;
+    }
+    throw error;
+  }
   await db
     .update(restyleJobsTable)
     .set({
       status: "completed",
-      progress: "Design Director V2 plan complete",
-      designDirectorPlan: result.plan,
+      progress: "Design Director V2 objective validation complete",
+      designDirectorOriginalPlan: guardrail.originalPlan,
+      designDirectorPlan: guardrail.finalPlan,
+      designDirectorConflicts: guardrail.initialConflicts,
+      designDirectorCorrectionUsed: guardrail.correctionUsed,
+      designDirectorValidation: {
+        status: "valid",
+        diagnostics: guardrail.diagnostics,
+        correctedPlan: guardrail.correctedPlan,
+        selectedCatalogProductIds:
+          guardrail.finalPlan.catalogSelections.map((selection) => selection.productId),
+        rejectedCatalogProductIds:
+          guardrail.finalPlan.catalogDecisions
+            .filter((decision) => decision.decision === "rejected")
+            .map((decision) => decision.productId),
+        finalEligibleCatalogProductIds: guardrail.finalEligibleCatalogProductIds,
+      },
       designDirectorProvider: result.provider,
       designDirectorLatencyMs: result.latencyMs,
       errorMessage: null,
@@ -89,8 +202,12 @@ async function runDesignDirectorV2Job(
     pipelineVersion: "v2",
     jobId,
     provider: result.provider,
-    selectedCatalogIds: result.plan.catalogSelections.map((selection) => selection.productId),
-  }, "Completed Design Director V2 job at the plan boundary");
+    selectedCatalogIds:
+      guardrail.finalPlan.catalogSelections.map((selection) => selection.productId),
+    correctionUsed: guardrail.correctionUsed,
+    objectiveConflictCount: guardrail.initialConflicts.length,
+    validationDiagnostics: guardrail.diagnostics,
+  }, "Completed Design Director V2 job at the deterministic validation boundary");
 }
 
 /** Starts only the isolated V2 orchestration path; it never imports or calls V1. */

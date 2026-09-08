@@ -225,6 +225,13 @@
       "when": 1788830279057,
       "tag": "0031_restyle_job_design_director",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1788831733026,
+      "tag": "0032_restyle_job_design_director_validation",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,163 @@
+import type { PipelineLogger } from "./interiorRestyle.js";
+import {
+  buildDesignDirectorV2UserContent,
+  designDirectorCatalogFacts,
+  OPENAI_DESIGN_DIRECTOR_V2_MODEL,
+  type DesignDirectorV2Input,
+} from "./designDirectorProviderV2.js";
+import {
+  buildDesignDirectorPlanJsonSchema,
+  validateDesignDirectorPlan,
+  type DesignDirectorPlan,
+} from "./designDirectorPlanV2.js";
+import type {
+  V2ObjectiveConflict,
+  V2RedesignPermissions,
+} from "./designDirectorValidationV2.js";
+
+export interface V2CorrectionRequest {
+  originalPlan: DesignDirectorPlan;
+  conflicts: V2ObjectiveConflict[];
+  providerInput: DesignDirectorV2Input;
+  remainingEligibleCatalogCandidates: DesignDirectorV2Input["eligibleCatalogCandidates"];
+  permissions: V2RedesignPermissions;
+}
+
+export interface V2DesignDirectorCorrector {
+  readonly id: string;
+  correctPlan(
+    request: V2CorrectionRequest,
+    log: PipelineLogger,
+  ): Promise<DesignDirectorPlan>;
+}
+
+function correctionPrompt(request: V2CorrectionRequest): string {
+  return [
+    "Your DesignDirectorPlan contains the following objective conflicts.",
+    "Revise the design while preserving your overall design intent.",
+    "Do not argue with these facts. Do not invent architecture or infrastructure.",
+    "Use only the remaining eligible catalog products. Return a complete replacement DesignDirectorPlan.",
+    "This is the only correction pass.",
+    "ORIGINAL VALIDATED PLAN",
+    JSON.stringify(request.originalPlan),
+    "OBJECTIVE CONFLICTS",
+    JSON.stringify(request.conflicts),
+    "AUTHORITATIVE ARCHITECTURE FACTS",
+    JSON.stringify({
+      fixedElements: request.providerInput.roomAnalysis.fixedElements,
+      openings: request.providerInput.roomAnalysis.openings,
+      focalWall: request.providerInput.roomAnalysis.focalWall,
+      estimatedCeilingHeightFt:
+        request.providerInput.roomAnalysis.estimatedCeilingHeightFt,
+    }),
+    "AUTHORITATIVE CIRCULATION FACTS",
+    JSON.stringify({
+      circulationPaths: request.providerInput.roomAnalysis.circulationPaths,
+      constraints: request.providerInput.roomAnalysis.constraints,
+    }),
+    "ALLOWED FINISH-EDITING AND CONSTRUCTION PERMISSIONS",
+    JSON.stringify(request.permissions),
+    "REMAINING ELIGIBLE CATALOG CANDIDATES",
+    JSON.stringify(
+      request.remainingEligibleCatalogCandidates.map(designDirectorCatalogFacts),
+    ),
+  ].join("\n");
+}
+
+function responseText(payload: unknown): string {
+  const content = (payload as {
+    choices?: Array<{ message?: { content?: unknown } }>;
+  }).choices?.[0]?.message?.content;
+  if (Array.isArray(content)) {
+    return content.map((part) =>
+      typeof part === "string"
+        ? part
+        : part && typeof part === "object" &&
+            typeof (part as { text?: unknown }).text === "string"
+          ? String((part as { text: string }).text)
+          : "",
+    ).join("");
+  }
+  return String(content ?? "");
+}
+
+export class OpenAiDesignDirectorV2Corrector
+implements V2DesignDirectorCorrector {
+  readonly id = `openai/${OPENAI_DESIGN_DIRECTOR_V2_MODEL}`;
+
+  async correctPlan(
+    request: V2CorrectionRequest,
+    log: PipelineLogger,
+  ): Promise<DesignDirectorPlan> {
+    const token = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
+    const baseUrl = process.env.AI_INTEGRATIONS_OPENAI_BASE_URL;
+    if (!token || !baseUrl) {
+      throw new Error("Managed OpenAI correction provider is not configured");
+    }
+    const eligibleIds = request.remainingEligibleCatalogCandidates.flatMap(
+      (candidate) => candidate.id ? [candidate.id] : [],
+    );
+    const userContent = buildDesignDirectorV2UserContent({
+      ...request.providerInput,
+      eligibleCatalogCandidates: request.remainingEligibleCatalogCandidates,
+    });
+    userContent.push({
+      type: "text",
+      text: correctionPrompt(request),
+    });
+    const startedAt = Date.now();
+    const response = await fetch(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: OPENAI_DESIGN_DIRECTOR_V2_MODEL,
+        messages: [
+          {
+            role: "system",
+            content:
+              "You are correcting objective truth conflicts in a design you already created. " +
+              "Code owns the supplied facts; you retain all subjective design decisions.",
+          },
+          { role: "user", content: userContent },
+        ],
+        response_format: {
+          type: "json_schema",
+          json_schema: {
+            name: "corrected_design_director_plan_v2",
+            strict: true,
+            schema: buildDesignDirectorPlanJsonSchema(eligibleIds),
+          },
+        },
+        max_completion_tokens: 8_000,
+      }),
+      signal: AbortSignal.timeout(180_000),
+    });
+    if (!response.ok) {
+      const detail = (await response.text()).slice(0, 2_000);
+      throw new Error(
+        `Design Director V2 correction unavailable (${response.status}): ${detail}`,
+      );
+    }
+    const raw = responseText(await response.json())
+      .replace(/^```(?:json)?\s*/i, "")
+      .replace(/\s*```$/i, "")
+      .trim();
+    const plan = validateDesignDirectorPlan(JSON.parse(raw), eligibleIds);
+    log.info({
+      pipelineVersion: "v2",
+      provider: this.id,
+      latencyMs: Date.now() - startedAt,
+      correctedSelectedCatalogIds:
+        plan.catalogSelections.map((selection) => selection.productId),
+      objectiveConflictCount: request.conflicts.length,
+    }, "Completed the single Design Director V2 objective correction");
+    return plan;
+  }
+}
+
+export function configuredDesignDirectorV2Corrector(): V2DesignDirectorCorrector {
+  return new OpenAiDesignDirectorV2Corrector();
+}

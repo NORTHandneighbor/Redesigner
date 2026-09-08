@@ -14,3 +14,9 @@ The V2 creative output is a compact `DesignDirectorPlan`: broad intent, function
 V2 makes one provider-abstracted multimodal creative call with the source room, structured facts, house guidance, request context, and eligible catalog references together. It checkpoints the validated compact plan and stops before rendering.
 
 The director must account for every eligible catalog product exactly once, separate functional requirements from exact-object retention, and self-assess whole-room completeness. Major exclusions need room-specific reasons, not a generic negative list.
+
+Before rendering, V2 code validates objective truth only: exact catalog identity/reference availability, known physical conflicts, observed architecture and infrastructure, authorized fixed-finish edits, exact-preserve existence, circulation, and required room function. It must not score taste or recreate V1 composition bookkeeping.
+
+**Why:** The Design Director owns design judgment, while deterministic code prevents invented products, architecture, infrastructure, or impossible installation from reaching an image model.
+
+**How to apply:** Keep the compact plan as the final artifact. If objective conflicts exist, allow one complete replacement-plan correction call with authoritative facts and remaining eligible products; never repair design choices in code or run a second correction loop.
