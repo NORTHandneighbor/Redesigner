@@ -169,7 +169,7 @@ export function validateDesignDirectorPlan(
     materialDirection: text(input.materialDirection, "materialDirection", 1_500),
     lightingDirection: text(input.lightingDirection, "lightingDirection", 1_500),
     stylingDirection: text(input.stylingDirection, "stylingDirection", 1_500),
-    ...(input.negativeDirection === undefined
+    ...(input.negativeDirection === undefined || input.negativeDirection === null
       ? {}
       : { negativeDirection: text(input.negativeDirection, "negativeDirection", 1_500) }),
   };
@@ -250,6 +250,7 @@ export function buildDesignDirectorPlanJsonSchema(
       "materialDirection",
       "lightingDirection",
       "stylingDirection",
+      "negativeDirection",
     ],
     properties: {
       roomType: textSchema(100),
@@ -286,7 +287,12 @@ export function buildDesignDirectorPlanJsonSchema(
       materialDirection: textSchema(1_500),
       lightingDirection: textSchema(1_500),
       stylingDirection: textSchema(1_500),
-      negativeDirection: textSchema(1_500),
+      negativeDirection: {
+        anyOf: [
+          textSchema(1_500),
+          { type: "null" },
+        ],
+      },
     },
   };
 }

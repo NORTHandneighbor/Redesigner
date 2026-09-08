@@ -1,0 +1,75 @@
+{
+  "pipelineVersion": "v2",
+  "sourceJobId": "9eca11c8-d339-4de6-afc0-5aa260df06c0",
+  "stoppedBeforeRendering": true,
+  "imageGenerationInvoked": false,
+  "provider": "openai/gpt-5.6-sol",
+  "latencyMs": 35762,
+  "eligibleCatalogCandidateCount": 19,
+  "designDirectorPlan": {
+    "roomType": "home office",
+    "designIntent": "Refine the existing workspace into a warm, collected earthy-modern office that lets the teal millwork and substantial wood desk lead, while replacing visual clutter with tactile lighting, stronger art, and disciplined negative space.",
+    "functionalPriorities": [
+      "Maintain an ergonomic workstation and clear right-side circulation",
+      "Conceal cables, power strips, office supplies, and waste",
+      "Provide warm ambient light without crowding the work surface",
+      "Keep the monitor setup practical while improving the camera-facing composition"
+    ],
+    "transformationLevel": "moderate",
+    "catalogSelections": [
+      {
+        "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+        "role": "ambient lamp base",
+        "placementIntent": "Place on the cleared rear corner of the desk, away from the primary work area and monitor arm.",
+        "designPurpose": "Introduces a compact handcrafted ceramic form and the restrained dark grounding note missing from the room."
+      },
+      {
+        "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+        "role": "textured lamp shade",
+        "placementIntent": "Pair with the selected ceramic lamp base as one complete desk lamp.",
+        "designPurpose": "Softens the dark base with warm woven texture and provides a diffused evening glow."
+      }
+    ],
+    "preserveExisting": [
+      "Teal paneled accent wall and natural wood cap",
+      "White walls, baseboards, high ceiling volume, carpet, openings, and circulation",
+      "Substantial warm wood desk",
+      "Ergonomic task chair",
+      "Computer monitor and monitor arm",
+      "Essential technology and office equipment"
+    ],
+    "redesignExisting": [
+      "Remove the desktop riser, loose paperwork, disposable cup, exposed wastebasket, floor basket, bag, and other visible incidental clutter",
+      "Route monitor, lamp, and charging cables beneath the desk and along the baseboard in a concealed cable channel; secure the power strip out of sight",
+      "Relocate the printer or scanner and daily supplies to discreet existing storage rather than leaving them on the desktop",
+      "Replace the underscaled tree print with one larger, quietly expressive artwork in clay, parchment, charcoal, and muted blue-green tones",
+      "Keep the desktop limited to the monitor, keyboard and mouse, selected lamp, one closed tray, and one small ceramic vessel"
+    ],
+    "designMoves": [
+      {
+        "instruction": "Treat the paneled wall as the architectural focal point and leave its central field unobstructed.",
+        "priority": "primary"
+      },
+      {
+        "instruction": "Create a clean, asymmetrical desk composition with technology concentrated toward the working side and the ceramic lamp providing visual balance.",
+        "priority": "primary"
+      },
+      {
+        "instruction": "Add one tall, restrained plant in a matte earthenware pot near the back corner where it will soften the wall junction without covering the panel pattern or outlets.",
+        "priority": "supporting"
+      },
+      {
+        "instruction": "Use a slim charcoal or espresso frame for the new artwork to connect the monitor hardware and lamp base.",
+        "priority": "supporting"
+      },
+      {
+        "instruction": "Use a lidded wastebasket and one matching closed document box tucked beneath the desk so practical storage reads as intentional rather than exposed.",
+        "priority": "supporting"
+      }
+    ],
+    "materialDirection": "Build around the existing teal, warm brown wood, and mushroom carpet with parchment, flax, dark ceramic, matte charcoal, and one restrained clay accent. Favor linen-like texture, unglazed ceramics, paper, and warm wood; avoid glossy white storage, chrome, and additional rustic wood furniture.",
+    "lightingDirection": "Preserve the moderate daylight from the left and add only the shaded ceramic desk lamp with a warm bulb for soft ambient glow. Keep exposure natural and balanced; avoid a chandelier or decorative pendant that would compete with the wood cap and tall wall treatment.",
+    "stylingDirection": "Use one larger collected artwork, a sculptural plant, a closed paper tray, and a single handmade ceramic object. Keep styling tactile and useful, with no stacks of generic office decor or repeated baskets.",
+    "negativeDirection": "Do not add a lounge chair, console, large storage wall, area rug, mirror, curtains, or chandelier. Preserve the open right half of the room, maintain chair movement, and allow the teal paneling and wood cap to remain visually dominant."
+  }
+}

@@ -1,0 +1,54 @@
+Task: Implement the V2 multimodal Design Director
+The V2 Design Director should replace the current sequence of creative RoomProgram + composition-design LLM calls.
+It should receive, in one reasoning context:
+Original room image
+Structured room analysis
+North + Neighbor design principles
+Earthy Modern style guidance
+Customer request / room type
+Existing functional furnishings
+Architecture and circulation facts
+Eligible catalog candidates with:
+product ID
+name
+category
+dimensions
+material/finish attributes
+reference image
+The Design Director must reason about the room as a complete visual composition, not as a catalog-role checklist.
+Its central question is:
+Given this exact photographed room, what would a North + Neighbor designer
+actually change, preserve, add, remove, and emphasize to create the strongest
+finished room while incorporating only catalog products that genuinely improve
+the design?
+It should explicitly understand:
+architecture is not furniture
+existing function may remain without preserving the exact visible object
+a catalog product should be selected because it improves the room, not because a generic room-type checklist asks for its category
+supporting plants, rugs, art, textiles, ceramics and small decor may be non-shoppable design elements
+catalog products remain exact and shoppable
+negative space is a valid design choice
+Strongly discourage generic room-type behavior such as:
+home office => desk + chair + lamp + storage
+when the photographed room already contains those functions.
+The Design Director should instead identify design opportunities.
+Example:
+Existing desk already fulfills workstation function.
+Do not shop for another desk unless replacement is materially beneficial.
+The open paneled wall can accept a shallow console that adds storage,
+warmth and background structure.
+The model should directly inspect the image if the chosen provider supports multimodal input.
+Do not use Scout if the configured Scout endpoint cannot actually inspect the image.
+Use the strongest currently configured multimodal reasoning provider available in the application for this V2 experiment.
+Keep the provider behind an abstraction so it can be changed without rewriting V2.
+Return only the compact DesignDirectorPlan.
+Add logging for:
+provider
+latency
+eligible catalog candidate count
+selected catalog IDs
+transformation level
+design move count
+raw plan after validation
+Do not render an image yet.
+Run the known office test and report the resulting DesignDirectorPlan only.

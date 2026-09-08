@@ -1,11 +1,13 @@
 import { and, eq } from "drizzle-orm";
 import { db, restyleJobsTable, type RestyleJob } from "@workspace/db";
 import type { PipelineLogger } from "./interiorRestyle.js";
-
-export const DESIGN_DIRECTOR_V2_NOT_IMPLEMENTED =
-  "Design Director V2 is not implemented yet.";
+import type { CatalogPromptItem } from "./interiorRestyle.js";
+import { ObjectStorageService } from "./objectStorage.js";
+import { analyzeSourceRoom, type RoomAnalysis } from "./roomAnalysis.js";
+import { configuredDesignDirectorV2Provider } from "./designDirectorProviderV2.js";
 
 const activeV2JobIds = new Set<string>();
+const objectStorageService = new ObjectStorageService();
 
 async function claimQueuedV2Job(jobId: string): Promise<RestyleJob | undefined> {
   const [job] = await db
@@ -34,12 +36,49 @@ async function runDesignDirectorV2Job(
     return;
   }
   log.info({ pipelineVersion: "v2", jobId }, "Started durable Design Director V2 job");
+  const sourceImageUrl = await objectStorageService.getSignedDownloadUrl(
+    job.sourceStorageKey,
+    3600,
+  );
+  const roomAnalysis = job.roomAnalysis && typeof job.roomAnalysis === "object"
+    ? job.roomAnalysis as RoomAnalysis
+    : await analyzeSourceRoom(
+        sourceImageUrl,
+        job.sourceStorageKey,
+        job.roomType,
+        log,
+      );
+  if (!roomAnalysis) throw new Error("Design Director V2 requires structured room analysis");
+  if (!job.roomAnalysis) {
+    await db.update(restyleJobsTable)
+      .set({ roomAnalysis, updatedAt: new Date() })
+      .where(and(
+        eq(restyleJobsTable.id, jobId),
+        eq(restyleJobsTable.pipelineVersion, "v2"),
+      ));
+  }
+  const candidates = Array.isArray(job.products)
+    ? job.products.filter((item): item is CatalogPromptItem =>
+        Boolean(item) && typeof item === "object" &&
+        typeof (item as CatalogPromptItem).id === "string" &&
+        typeof (item as CatalogPromptItem).name === "string")
+    : [];
+  const result = await configuredDesignDirectorV2Provider().createPlan({
+    sourceImageUrl,
+    roomAnalysis,
+    roomType: job.roomType,
+    moodId: job.moodId,
+    eligibleCatalogCandidates: candidates,
+  }, log);
   await db
     .update(restyleJobsTable)
     .set({
-      status: "failed",
-      progress: "Design Director V2 scaffold ready",
-      errorMessage: DESIGN_DIRECTOR_V2_NOT_IMPLEMENTED,
+      status: "completed",
+      progress: "Design Director V2 plan complete",
+      designDirectorPlan: result.plan,
+      designDirectorProvider: result.provider,
+      designDirectorLatencyMs: result.latencyMs,
+      errorMessage: null,
       updatedAt: new Date(),
     })
     .where(and(
@@ -49,8 +88,9 @@ async function runDesignDirectorV2Job(
   log.info({
     pipelineVersion: "v2",
     jobId,
-    reason: "design_director_not_implemented",
-  }, "Stopped Design Director V2 job at the Step 1 boundary");
+    provider: result.provider,
+    selectedCatalogIds: result.plan.catalogSelections.map((selection) => selection.productId),
+  }, "Completed Design Director V2 job at the plan boundary");
 }
 
 /** Starts only the isolated V2 orchestration path; it never imports or calls V1. */

@@ -22,6 +22,7 @@ async function buildAll() {
       "live-office-composition-validation": path.resolve(artifactDir, "src/scripts/liveOfficeCompositionValidation.ts"),
       "render-persisted-office-validation": path.resolve(artifactDir, "src/scripts/renderPersistedOfficeValidation.ts"),
       "validate-room-program-catalog-casting": path.resolve(artifactDir, "src/scripts/validateRoomProgramCatalogCasting.ts"),
+      "run-persisted-office-design-director-v2": path.resolve(artifactDir, "src/scripts/runPersistedOfficeDesignDirectorV2.ts"),
     },
     platform: "node",
     bundle: true,

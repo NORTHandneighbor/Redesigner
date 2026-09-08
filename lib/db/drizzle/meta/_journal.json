@@ -218,6 +218,13 @@
       "when": 1788825263986,
       "tag": "0030_restyle_job_pipeline_version",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1788830279057,
+      "tag": "0031_restyle_job_design_director",
+      "breakpoints": true
     }
   ]
 }

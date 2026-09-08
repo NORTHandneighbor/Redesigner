@@ -1,0 +1,208 @@
+import type { CatalogPromptItem, PipelineLogger } from "./interiorRestyle.js";
+import {
+  loadRoomRulesGuidance,
+} from "./interiorRestyle.js";
+import { inferProductVisualAttributes } from "./catalogCasting.js";
+import type { RoomAnalysis } from "./roomAnalysis.js";
+import {
+  buildDesignDirectorPlanJsonSchema,
+  validateDesignDirectorPlan,
+  type DesignDirectorPlan,
+} from "./designDirectorPlanV2.js";
+
+export const OPENAI_DESIGN_DIRECTOR_V2_MODEL = "gpt-5.6-sol";
+
+export interface DesignDirectorV2Input {
+  sourceImageUrl: string;
+  roomAnalysis: RoomAnalysis;
+  roomType: string;
+  customerRequest?: string | null;
+  moodId?: string | null;
+  eligibleCatalogCandidates: CatalogPromptItem[];
+}
+
+export interface DesignDirectorV2Result {
+  plan: DesignDirectorPlan;
+  provider: string;
+  latencyMs: number;
+}
+
+export interface DesignDirectorV2Provider {
+  readonly id: string;
+  createPlan(
+    input: DesignDirectorV2Input,
+    log: PipelineLogger,
+  ): Promise<DesignDirectorV2Result>;
+}
+
+function catalogFacts(candidate: CatalogPromptItem) {
+  return {
+    productId: candidate.id,
+    name: candidate.name,
+    category: candidate.category,
+    productSubcategory: candidate.productSubcategory ?? null,
+    dimensionsIn: {
+      width: candidate.widthIn ?? null,
+      depth: candidate.depthIn ?? null,
+      height: candidate.heightIn ?? null,
+    },
+    materialFinishAttributes:
+      candidate.visualAttributes ?? inferProductVisualAttributes(candidate),
+    notes: candidate.notes ?? null,
+    hasReferenceImage: Boolean(candidate.primaryReferenceImage?.url ?? candidate.imageUrls?.[0]),
+  };
+}
+
+export function buildDesignDirectorV2Prompt(input: DesignDirectorV2Input): string {
+  const rules = loadRoomRulesGuidance();
+  return [
+    "You are North + Neighbor's senior Design Director. Inspect the exact source room image directly and make one coherent set of interior-design decisions.",
+    "CENTRAL QUESTION",
+    "Given this exact photographed room, what would a North + Neighbor designer actually change, preserve, add, remove, and emphasize to create the strongest finished room while incorporating only catalog products that genuinely improve the design?",
+    "Reason about the room as one complete visual composition, never as a catalog-role checklist.",
+    "DECISION RULES",
+    "- Architecture is not furniture. Preserve all grounded architecture, openings, camera, crop, proportions, and circulation.",
+    "- Existing function may remain without preserving the exact visible movable object, but replace it only when replacement is materially beneficial.",
+    "- Never use a generic room checklist. A home office does not automatically need a new desk, chair, lamp, and storage when those functions already exist.",
+    "- Select zero or more catalog products only when they genuinely improve this exact composition. Selected products remain exact and shoppable.",
+    "- Plants, rugs, art, textiles, ceramics, and small decor may be described naturally as non-shoppable design moves.",
+    "- Negative space is a valid design choice. Use fewer, better decisions.",
+    "NORTH + NEIGHBOR",
+    rules.houseStyle,
+    `Quality: ${rules.visualQuality}`,
+    "EARTHY MODERN",
+    `Design thesis: ${rules.designThesis}`,
+    `Required signals: ${rules.requiredSignals.join("; ")}`,
+    `Palette and materials: ${rules.paletteMaterials.join("; ")}`,
+    `Forms: ${rules.forms.join("; ")}`,
+    `Avoid: ${rules.styleAvoid.join("; ")}`,
+    "CUSTOMER CONTEXT",
+    JSON.stringify({
+      requestedRoomType: input.roomType,
+      customerRequest: input.customerRequest ?? null,
+      moodId: input.moodId ?? rules.defaultMoodId,
+    }),
+    "STRUCTURED ROOM ANALYSIS — objective source facts",
+    JSON.stringify(input.roomAnalysis),
+    "ELIGIBLE CATALOG CANDIDATES — these are the only shoppable product identities",
+    JSON.stringify(input.eligibleCatalogCandidates.map(catalogFacts)),
+    "OUTPUT",
+    "Return only the compact DesignDirectorPlan JSON. Do not emit coordinates, regions, dimensions, evidence IDs, search terms, filler IDs, internal role IDs, scene graphs, composition bookkeeping, or commentary.",
+  ].join("\n");
+}
+
+export function buildDesignDirectorV2UserContent(input: DesignDirectorV2Input): unknown[] {
+  const content: unknown[] = [
+    {
+      type: "text",
+      text: "IMAGE 1 is the authoritative original room photograph. Inspect it directly.",
+    },
+    {
+      type: "image_url",
+      image_url: { url: input.sourceImageUrl, detail: "high" },
+    },
+  ];
+  for (const candidate of input.eligibleCatalogCandidates) {
+    const imageUrl = candidate.primaryReferenceImage?.url ?? candidate.imageUrls?.[0];
+    if (!candidate.id || !imageUrl) continue;
+    content.push({
+      type: "text",
+      text: `CATALOG REFERENCE — exact productId=${candidate.id}; name=${candidate.name}; category=${candidate.category}.`,
+    });
+    content.push({
+      type: "image_url",
+      image_url: { url: imageUrl, detail: "high" },
+    });
+  }
+  content.push({
+    type: "text",
+    text: "Make the complete room decision now and return only the strict JSON plan.",
+  });
+  return content;
+}
+
+function responseText(payload: unknown): string {
+  const content = (payload as {
+    choices?: Array<{ message?: { content?: unknown } }>;
+  }).choices?.[0]?.message?.content;
+  if (Array.isArray(content)) {
+    return content.map((part) =>
+      typeof part === "string"
+        ? part
+        : part && typeof part === "object" &&
+            typeof (part as { text?: unknown }).text === "string"
+          ? String((part as { text: string }).text)
+          : "",
+    ).join("");
+  }
+  return String(content ?? "");
+}
+
+export class OpenAiDesignDirectorV2Provider implements DesignDirectorV2Provider {
+  readonly id = `openai/${OPENAI_DESIGN_DIRECTOR_V2_MODEL}`;
+
+  async createPlan(
+    input: DesignDirectorV2Input,
+    log: PipelineLogger,
+  ): Promise<DesignDirectorV2Result> {
+    const token = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
+    const baseUrl = process.env.AI_INTEGRATIONS_OPENAI_BASE_URL;
+    if (!token || !baseUrl) {
+      throw new Error("Managed OpenAI multimodal provider is not configured");
+    }
+    const eligibleIds = input.eligibleCatalogCandidates.flatMap((candidate) =>
+      candidate.id ? [candidate.id] : []);
+    const startedAt = Date.now();
+    const response = await fetch(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: OPENAI_DESIGN_DIRECTOR_V2_MODEL,
+        messages: [
+          { role: "system", content: buildDesignDirectorV2Prompt(input) },
+          { role: "user", content: buildDesignDirectorV2UserContent(input) },
+        ],
+        response_format: {
+          type: "json_schema",
+          json_schema: {
+            name: "design_director_plan_v2",
+            strict: true,
+            schema: buildDesignDirectorPlanJsonSchema(eligibleIds),
+          },
+        },
+        max_completion_tokens: 8_000,
+      }),
+      signal: AbortSignal.timeout(180_000),
+    });
+    if (!response.ok) {
+      const providerDetail = (await response.text()).slice(0, 2_000);
+      throw new Error(
+        `Design Director V2 provider unavailable (${response.status}): ${providerDetail}`,
+      );
+    }
+    const raw = responseText(await response.json())
+      .replace(/^```(?:json)?\s*/i, "")
+      .replace(/\s*```$/i, "")
+      .trim();
+    const plan = validateDesignDirectorPlan(JSON.parse(raw), eligibleIds);
+    const latencyMs = Date.now() - startedAt;
+    log.info({
+      pipelineVersion: "v2",
+      provider: this.id,
+      latencyMs,
+      eligibleCatalogCandidateCount: eligibleIds.length,
+      selectedCatalogIds: plan.catalogSelections.map((selection) => selection.productId),
+      transformationLevel: plan.transformationLevel,
+      designMoveCount: plan.designMoves.length,
+      rawPlanAfterValidation: plan,
+    }, "Completed multimodal Design Director V2 plan");
+    return { plan, provider: this.id, latencyMs };
+  }
+}
+
+export function configuredDesignDirectorV2Provider(): DesignDirectorV2Provider {
+  return new OpenAiDesignDirectorV2Provider();
+}

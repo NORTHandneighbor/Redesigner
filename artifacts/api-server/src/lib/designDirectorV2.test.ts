@@ -4,6 +4,7 @@ const mockUpdate = vi.hoisted(() => vi.fn());
 const mockSet = vi.hoisted(() => vi.fn());
 const mockSelect = vi.hoisted(() => vi.fn());
 const mockEq = vi.hoisted(() => vi.fn((column: unknown, value: unknown) => ({ column, value })));
+const mockCreatePlan = vi.hoisted(() => vi.fn());
 
 vi.mock("@workspace/db", () => ({
   restyleJobsTable: {
@@ -14,17 +15,44 @@ vi.mock("@workspace/db", () => ({
   db: { update: mockUpdate, select: mockSelect },
 }));
 
+vi.mock("./objectStorage.js", () => ({
+  ObjectStorageService: class {
+    getSignedDownloadUrl() {
+      return Promise.resolve("https://example.com/source.jpg");
+    }
+  },
+}));
+
+vi.mock("./roomAnalysis.js", () => ({
+  analyzeSourceRoom: vi.fn(),
+}));
+
+vi.mock("./designDirectorProviderV2.js", () => ({
+  configuredDesignDirectorV2Provider: () => ({ createPlan: mockCreatePlan }),
+}));
+
 vi.mock("drizzle-orm", () => ({
   eq: mockEq,
   and: vi.fn((...conditions: unknown[]) => conditions),
 }));
 
-import {
-  DESIGN_DIRECTOR_V2_NOT_IMPLEMENTED,
-  startDesignDirectorV2Job,
-} from "./designDirectorV2.js";
+import { startDesignDirectorV2Job } from "./designDirectorV2.js";
 
-describe("Design Director V2 orchestration scaffold", () => {
+const plan = {
+  roomType: "home-office",
+  designIntent: "A warm, resolved office.",
+  functionalPriorities: ["workstation"],
+  transformationLevel: "moderate" as const,
+  catalogSelections: [],
+  preserveExisting: ["desk"],
+  redesignExisting: [],
+  designMoves: [{ instruction: "Edit the open wall.", priority: "primary" as const }],
+  materialDirection: "Warm oak and linen.",
+  lightingDirection: "Balanced daylight.",
+  stylingDirection: "Restrained and collected.",
+};
+
+describe("Design Director V2 orchestration", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     let updateCall = 0;
@@ -39,25 +67,38 @@ describe("Design Director V2 orchestration scaffold", () => {
                   id: "v2-job",
                   status: "running",
                   pipelineVersion: "v2",
+                  sourceStorageKey: "/objects/source",
+                  roomType: "home-office",
+                  moodId: "warm-collected",
+                  roomAnalysis: { observedRoomType: "home-office" },
+                  products: [],
                 }]),
               }
             : Promise.resolve([]),
         };
       },
     }));
+    mockCreatePlan.mockResolvedValue({
+      plan,
+      provider: "openai/gpt-5.6-sol",
+      latencyMs: 123,
+    });
   });
 
-  it("claims only V2, emits versioned logs, and stops before Design Director", async () => {
+  it("claims only V2, invokes the V2 provider, and completes at the plan boundary", async () => {
     const info = vi.fn();
     startDesignDirectorV2Job("v2-job", { info });
     await vi.waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(2));
 
     expect(mockEq).toHaveBeenCalledWith("pipelineVersion", "v2");
     expect(mockSet).toHaveBeenCalledWith(expect.objectContaining({
-      status: "failed",
-      progress: "Design Director V2 scaffold ready",
-      errorMessage: DESIGN_DIRECTOR_V2_NOT_IMPLEMENTED,
+      status: "completed",
+      progress: "Design Director V2 plan complete",
+      designDirectorPlan: plan,
+      designDirectorProvider: "openai/gpt-5.6-sol",
+      designDirectorLatencyMs: 123,
     }));
+    expect(mockCreatePlan).toHaveBeenCalledOnce();
     expect(info).toHaveBeenCalledWith(
       expect.objectContaining({ pipelineVersion: "v2", jobId: "v2-job" }),
       expect.any(String),

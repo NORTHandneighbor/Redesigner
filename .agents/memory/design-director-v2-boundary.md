@@ -10,3 +10,5 @@ Design Director V2 is a separate durable orchestration path. V1 remains the defa
 **How to apply:** Reuse deterministic transport, storage, catalog truth, fit, architecture, fidelity, and post-render QC utilities where appropriate. Do not port RoomProgram role generation, evidence graphs, composition richness/assignment bookkeeping, creative schema repair loops, or other V1 creative planners unless a later V2 specification explicitly requires them.
 
 The V2 creative output is a compact `DesignDirectorPlan`: broad intent, function, transformation level, eligible catalog selections, preserve/redesign lists, natural-language design moves, and material/lighting/styling direction. Product IDs must come from the supplied eligible set. The plan never carries coordinates, dimensions, evidence IDs, fake products, search terms, or V1 composition bookkeeping.
+
+V2 makes one provider-abstracted multimodal creative call with the source room, structured facts, house guidance, request context, and eligible catalog references together. It checkpoints the validated compact plan and stops before rendering.
