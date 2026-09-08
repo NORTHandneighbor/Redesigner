@@ -18,3 +18,17 @@ more complete than the baseline despite stronger compositional reasoning.
 renderer. For cleaner causal tests, exclude references that depict the same
 room archetype or source-specific arrangement, then compare one-call plans
 without aggregate scores or downstream rendering.
+
+Cross-room exemplars reduce direct arrangement copying and can restore
+whole-room ambition, but they may overcorrect toward generic residential
+completeness when exemplar motifs conflict with source constraints.
+
+**Why:** Removing the similar-office exemplar produced stronger depth, softness,
+scale variation, and a furnished secondary zone, but also introduced guest
+seating despite prior circulation concerns and a ceiling fixture without a
+verified junction.
+
+**How to apply:** Keep exemplar-led creative judgment subordinate to source
+architecture, circulation, and buildability facts. Treat new categories that
+appear prominently across exemplars as possible motif transfer and require
+objective validation before adoption.

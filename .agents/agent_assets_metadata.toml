@@ -511,3 +511,59 @@ mtime_ms = 1788903674211
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/45aa4877-fc34-45eb-be48-fd365c6749b8/e7c12d93-ef19-42d5-bed6-7298e3bbcf33"
 storage_version_token = "1788903674641497"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "eRrdkCmOzh8ImlRQsR6b9"
+uri = "file://reports/design-director-v2-cross-room-office-2026-09-08T21-54-50-809Z-9eca11c8-032448eb5d87.comparison.html"
+type = "text"
+title = "V2 Experiment 2 — cross-room exemplars"
+description = "Complete Plan C, exact 23-image manifest, A/B/C comparison, explicit experiment answers, and over-copying assessment."
+logical_id = "22821a18-24d1-41dc-bc3a-71ef92c9a068"
+content_hash = "sha256:69e0be0ee188e93eb22db620f4556bb4d97236e4f20a100dcdf6d559e913ecfc"
+size = 41399
+mtime_ms = 1788904697483
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/22821a18-24d1-41dc-bc3a-71ef92c9a068/682359c3-e420-4492-8bf8-c95633dbbc9d"
+storage_version_token = "1788904734457246"
+content_type = "text/html"
+
+[[outputs]]
+id = "pqVE2Zf8SF9m3WEtwqaDp"
+uri = "file://reports/v2-cross-room-plan-c-complete.json"
+type = "unspecified"
+title = "Plan C — complete DesignDirectorPlan"
+description = "Exact complete Plan C from the one-call cross-room exemplar experiment."
+logical_id = "8ef0b253-141d-4f20-b0f8-e5be324df76f"
+content_hash = "sha256:a6799b32ca8f30397d06f5ddb1bfcecf9dbf32ce8b2687f0583ad5ce6b54f0eb"
+size = 15793
+mtime_ms = 1788904697655
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/8ef0b253-141d-4f20-b0f8-e5be324df76f/7766bcaa-2f95-41aa-aaa9-fd332b65b8dd"
+storage_version_token = "1788904735154710"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "R1v6oexhtbjfCvMQuwAws"
+uri = "file://reports/v2-cross-room-plan-a-vs-b-vs-c-comparison.json"
+type = "unspecified"
+title = "Plans A vs B vs C comparison"
+description = "Full qualitative comparison across whole-room design, layering, realism, originality, and exemplar influence; no aggregate score."
+logical_id = "3f1c03f5-7d9b-4d66-963c-cbbb9498f146"
+content_hash = "sha256:d2f29795542a042a8f0d3030b007127791af2df40e9f3084806ee866a74f012e"
+size = 13309
+mtime_ms = 1788904697799
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/3f1c03f5-7d9b-4d66-963c-cbbb9498f146/fdf582c0-a6ae-451b-a22f-b456b2407821"
+storage_version_token = "1788904735810574"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "nEZL_JnXjgwhIRdTSDxQy"
+uri = "file://reports/v2-cross-room-multimodal-reference-manifest.json"
+type = "unspecified"
+title = "Cross-room multimodal reference manifest"
+description = "Exact manifest: original room, References 02–04 only, then 19 product-identity catalog references."
+logical_id = "6eb320fb-1c96-451d-9db0-10e57ebbc956"
+content_hash = "sha256:c18d0d035f0eb4bd64897e74fa06c6833bbabe95f813eb3b9469cf97d1c17bbe"
+size = 12143
+mtime_ms = 1788904697987
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/6eb320fb-1c96-451d-9db0-10e57ebbc956/a22dce7a-f6cd-471f-8222-9abe074c322f"
+storage_version_token = "1788904736556537"
+content_type = "application/octet-stream"
