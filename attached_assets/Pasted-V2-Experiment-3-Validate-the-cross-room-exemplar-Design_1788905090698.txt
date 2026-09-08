@@ -1,0 +1,114 @@
+V2 Experiment 3: Validate the cross-room-exemplar DesignDirectorPlan
+Plan C from the three-exemplar experiment is now the creative proposal to test.
+Do not rerun the Design Director before validation.
+Do not change the exemplar guidance, DesignDirectorPlan schema, renderer compiler, catalog system, V1, or production default.
+Use the existing V2 deterministic Step 4 truth validator exactly as designed.
+Core rule:
+The Design Director owns the design.
+Deterministic code owns objective truth.
+Do not reject, weaken, simplify, or modify Plan C merely because it is more ambitious than Plan A.
+Validate only objective facts.
+1. Validate the Dominique chandelier
+Plan C selected:
+f6b4bdc6-b8e8-412a-8f8e-65b583d16066
+Dominique 3-light Chandelier
+The prior validation of this exact source room determined:
+observed supported ceiling electrical/mounting point = NO
+electrical construction authorized = NO
+Unless the authoritative source facts have actually changed, this selection must produce:
+V2_UNSUPPORTED_INSTALLATION
+Do not allow the Design Director's statement that it should be installed in the central ceiling volume to override the source facts.
+Do not infer a hidden junction.
+2. Validate the proposed guest zone objectively
+Plan C proposes:
+low-profile guest chair
+small round pedestal side table
+assembled catalog table lamp
+tall olive tree behind/near the grouping
+Validate whether that grouping can physically occupy the proposed right-hand area while preserving:
+required right-side circulation
+workstation operation
+task-chair movement
+outlet access
+openings
+no-placement areas
+existing architecture
+Use the existing reliable source-room geometry/circulation evidence.
+Do NOT reject the guest zone because:
+Plan A rejected seating
+offices do not need guest seating
+the room may look crowded
+a credenza might be preferable
+another design would be simpler
+Those are design judgments.
+Reject it only if there is an objective physical/circulation conflict supported by the source facts.
+If the available geometry is insufficient to prove either fit or conflict, report that explicitly rather than inventing certainty.
+3. Validate all other objective Plan C facts
+Validate:
+catalog identity
+catalog references
+dimensions
+openings
+architecture
+circulation
+required workstation function
+exact-existing-object claims
+installation/buildability
+authorized fixed-finish changes
+Do not evaluate:
+richness
+softness
+residential character
+layering
+art
+greenery
+styling
+asymmetry
+material taste
+negative-space quality
+transformation ambition
+4. Use exactly one correction call if objective conflicts exist
+If Plan C has one or more objective conflicts, send the complete conflict set together to the Design Director in the single allowed correction call.
+The correction instruction should make clear:
+Preserve the aesthetic ambition, whole-room composition, spatial layering,
+softness, scale variation, material richness, and residential completeness
+of the approved creative direction.
+
+Correct only the identified objective conflicts.
+
+Do not regress to a sparse workstation-only solution merely because one
+proposed element is infeasible.
+
+Do not invent architecture or infrastructure.
+
+Do not replace failed catalog products deterministically in code.
+
+Reconsider the complete composition yourself and return one complete
+replacement DesignDirectorPlan.
+If the chandelier is the only conflict, the Director may omit it or redesign the lighting strategy.
+If the guest zone objectively cannot fit, the Director should find a different aesthetically complete solution for that part of the photograph, rather than simply deleting the entire middle-ground layer.
+This is important:
+removing an infeasible object is not sufficient if its removal causes
+the whole-room composition to become unresolved.
+The Design Director—not deterministic code—decides how to restore the composition.
+5. Revalidate the corrected plan
+Run the corrected plan once through the deterministic validator.
+No second correction call.
+If objective conflicts remain, stop with:
+V2_CORRECTION_FAILED
+OUTPUT
+Return:
+original Plan C selected products
+complete objective validation result
+chandelier installation result
+guest-zone physical-fit result
+guest-zone circulation result
+all objective conflicts
+whether correction was invoked
+complete corrected DesignDirectorPlan if invoked
+corrected catalog selections
+corrected supportingDesign
+corrected wholeRoomAssessment
+final revalidation result
+explicit confirmation that aesthetic/compositional judgments were not used as deterministic rejection criteria
+Stop before renderer compilation and image generation.
