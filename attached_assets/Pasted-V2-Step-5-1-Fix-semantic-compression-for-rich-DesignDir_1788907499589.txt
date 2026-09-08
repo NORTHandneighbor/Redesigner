@@ -1,0 +1,199 @@
+V2 Step 5.1 — Fix semantic compression for rich DesignDirectorPlans
+The validated corrected Plan C is approved and must remain unchanged.
+Do not:
+rerun the Design Director
+invoke a correction call
+modify Plan C
+modify deterministic validation
+change catalog selection
+regenerate catalog candidates
+change the visual exemplar system
+generate an image
+Fix only buildV2RendererPrompt() so it can compile richer validated plans into a concise visual brief.
+The current 650-word output demonstrates that the compiler is still partially serializing plan fields instead of semantically merging them.
+Core principle:
+DesignDirectorPlan = rich reasoning/design artifact
+Renderer prompt = compressed visual execution brief
+The renderer prompt should describe the finished photograph, not repeat every plan instruction that led to it.
+1. Keep the existing five-section contract
+ORIGINAL ROOM
+DESIGN
+CATALOG PRODUCTS
+MATERIAL + STYLING
+LIGHTING + PHOTOGRAPHY
+Target:
+220–300 words
+hard maximum 325
+Do not raw-truncate.
+2. Add true semantic merging across plan fields
+The compiler must merge overlapping information from:
+designIntent
+functionalRequirements
+exactExistingObjectsToKeep
+redesignExisting
+designMoves
+supportingDesign
+materialDirection
+lightingDirection
+stylingDirection
+negativeDirection
+wholeRoomAssessment
+Do not render each field independently.
+Example:
+These:
+keep the desk as anchor
+retain substantial wood desk
+clear desk perimeter
+consolidate technology
+declutter workstation
+preserve monitor and monitor arm
+should compile into something like:
+Retain the substantial wood desk, monitor and monitor arm as the left-side workstation anchor; keep the desktop edited and organized.
+One visual instruction, not six.
+3. Treat wholeRoomAssessment as reasoning, not renderer prose
+Do not serialize wholeRoomAssessment.
+Use it only to verify that the compiler preserved the intended visible composition.
+For Plan C, its compositional result should be encoded visually through:
+workstation on left
+guest vignette on right
+tree behind
+large art on white wall
+open carpet between the two zones
+Do not additionally explain why this creates balance, depth, or intentional negative space.
+4. Merge the catalog lamp by compatibility, not role-string matching
+The compiler currently missed the assembled lamp because the shade role is:
+textured shade for ambient table lamp
+rather than a narrower expected phrase.
+Fix lamp-component assembly detection using product relationship / component compatibility rather than exact or near-exact role wording.
+For the current plan:
+Image 2 = Ceramic Lamp Base Black
+Image 3 = Burlap Tapered Lamp Shade Brown
+must compile as one complete lamp.
+Example:
+Assemble Image 2's black ceramic base with Image 3's tapered burlap shade as one complete table lamp. Match both references faithfully and place the assembled lamp on the pedestal table beside the guest chair.
+Do not describe them as two separate decorative objects.
+5. Compress supportingDesign into visible composition groups
+Do not give every supportingDesign item a standalone sentence.
+Group related items.
+For Plan C, the right-side grouping can be compiled approximately as:
+Create a compact guest vignette on the open right side with a low clay/tobacco upholstered chair, a small round travertine or dark-walnut pedestal table, the catalog lamp, and a tall airy olive tree behind.
+The chair textiles can be folded into the chair description:
+Add a restrained lumbar cushion and light wool throw.
+Hidden/utility objects such as:
+cable trays
+concealed power strips
+cord sleeves
+wastebasket
+peripheral cabinet
+should not each become renderer instructions.
+Convert them into one visible outcome:
+Keep cables, peripherals and office supplies discreetly concealed.
+6. Preserve only visually important placement detail
+Remove implementation mechanics such as:
+use the existing wall outlet
+route cord along baseboard
+clamp or stand
+nearest existing outlet
+below desktop height
+exact hidden utility location
+unless they are essential to the visible composition.
+The renderer needs:
+desk lamp at rear-left of desk
+guest lamp on side table
+tree behind guest chair
+not wiring instructions.
+7. Reduce repeated preservation language
+Architecture authority should appear once in ORIGINAL ROOM.
+Do not repeat:
+preserve ceiling
+preserve walls
+preserve baseboards
+preserve carpet
+preserve circulation geometry
+preserve paneled wall
+throughout DESIGN.
+In DESIGN, mention only visually relevant retained finishes/items:
+retain teal paneled wall, wood cap, carpet, desk, monitor and monitor arm
+8. Collapse negativeDirection
+Keep only exclusions that are likely to prevent visible mistakes.
+For Plan C, approximately:
+No ceiling fixture, area rug, long console, storage wall, or deep recliner.
+Do not include the rationale for each rejection.
+9. Restore residential-character language
+The current compiler lost the explicit residential character even though the Plan C design is residentially layered.
+The DESIGN section should preserve one concise phrase such as:
+Create a warm, collected Earthy Modern office with a compact residential guest-and-reading zone.
+This is important.
+Do not create new style scoring or planning metadata.
+10. Expected Plan C renderer content
+The final prompt should preserve:
+original-room authority
+teal paneled wall + natural wood cap
+existing substantial desk
+monitor + monitor arm
+dark replacement task chair
+right-side guest chair
+round pedestal table
+assembled catalog lamp
+olive tree
+larger abstract art on white wall
+plug-in desk task lamp
+restrained chair textiles
+open carpet/circulation between the zones
+concealed clutter/cables
+tactile Earthy Modern material palette
+layered plug-in lighting
+residential, collected character
+It should NOT spend meaningful words on:
+cable-management hardware
+power-strip placement
+cord routes
+outlet mechanics
+printer ventilation
+storage rationale
+validation facts
+geometry uncertainty
+catalog rejection reasoning
+designPurpose explanations
+exact internal schema language
+11. Suggested target structure
+Aim approximately for:
+ORIGINAL ROOM             20–30 words
+DESIGN                   130–160 words
+CATALOG PRODUCTS           35–50 words
+MATERIAL + STYLING         30–40 words
+LIGHTING + PHOTOGRAPHY     30–40 words
+Total:
+245–300 words preferred
+<=325 hard maximum
+12. Regression tests
+Add tests proving:
+Plan C compiles <=325 words
+lamp base + compatible shade merge into one lamp
+residential character survives compression
+guest vignette survives compression
+olive tree survives compression
+art survives compression
+desk task lamp survives compression
+open circulation survives compression
+catalog references remain Images 2–3 only
+exemplar images never become renderer references
+rejected chandelier remains absent
+implementation hardware is omitted
+no raw truncation occurs
+Also retain the previous simpler-plan compiler tests.
+13. Acceptance rerun
+Recompile the exact same validated corrected Plan C.
+Do not rerun any planning or validation.
+Report:
+exact final renderer prompt
+word count
+semantic merges applied
+omitted operational details
+exact renderer image manifest
+lamp assembly result
+residential-character preservation result
+all acceptance checks
+test suite results
+confirmation of 0 Design Director calls, 0 correction calls, 0 image calls
+Stop before image generation.
