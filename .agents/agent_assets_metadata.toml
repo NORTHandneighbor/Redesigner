@@ -343,3 +343,31 @@ mtime_ms = 1788823579186
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/1e367c15-5fe0-4161-b03c-bd6f09d01bd0/19f028d5-2640-429f-b866-3613e0b8d0f8"
 storage_version_token = "1788823631079012"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "b5BxJYEPTvlj4X4L_exha"
+uri = "file://reports/design-director-v2-render-office-2026-09-08T02-17-36-631Z-9eca11c8.png"
+type = "image"
+title = "V2 Acceptance Render — Home Office"
+description = "The single immutable GPT Image 2 candidate generated from Image 1 plus the selected ceramic lamp base and burlap shade references."
+logical_id = "5f064258-55bd-4525-a0c5-b1da33e6c184"
+content_hash = "sha256:a09450757615baac203a5a50d372115b260b99d8868d53c02a17e0f16c07e047"
+size = 6750779
+mtime_ms = 1788834007713
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/5f064258-55bd-4525-a0c5-b1da33e6c184/92f5f63e-c193-4a6b-be28-7337d7053950"
+storage_version_token = "1788834110206387"
+content_type = "image/png"
+
+[[outputs]]
+id = "qhRGVhb4u4i4HRV7nwHw1"
+uri = "file://reports/design-director-v2-render-office-2026-09-08T02-17-36-631Z-9eca11c8.json"
+type = "unspecified"
+title = "V2 Acceptance Render QC Report"
+description = "Immutable report with prompt, hashes, ordered references, planning call counts and latency, and complete post-render QC findings."
+logical_id = "f757a639-10c3-46ee-9dfa-061dcc90d19e"
+content_hash = "sha256:5876b25a8d4f6108b8c9f36b80f5d4662a0950e60e6512f2998ad42664a840a9"
+size = 16013
+mtime_ms = 1788834021902
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/f757a639-10c3-46ee-9dfa-061dcc90d19e/1a41dde7-5fe3-4c9c-ad16-52d1b5eee530"
+storage_version_token = "1788834110910451"
+content_type = "application/octet-stream"

@@ -1,0 +1,315 @@
+{
+  "reportType": "design-director-v2-single-render-acceptance",
+  "pipelineVersion": "v2",
+  "acceptanceStage": "single_render_and_report_only_qc",
+  "runId": "2026-09-08T02-17-36-631Z-9eca11c8",
+  "runStartedAt": "2026-09-08T02:17:36.631Z",
+  "sourceJobId": "9eca11c8-d339-4de6-afc0-5aa260df06c0",
+  "sourceValidationReport": {
+    "path": "reports/design-director-v2-validation-office-2026-09-08T01-52-42-675Z-9eca11c8.json",
+    "sha256": "cc7b6646f09a017959f6b4f069db14d6540cdf615e63e0c0e6be6489e65eab3b"
+  },
+  "sourceCompilerReport": {
+    "path": "reports/design-director-v2-renderer-compiler-office-2026-09-08T02-12-02-428Z-9eca11c8.json",
+    "sha256": "e5814ded73a1258b9a1962d995fe40fb609bafbadd0068b5bc4897e31e40a902"
+  },
+  "sourceInitialPlanReport": {
+    "path": "reports/design-director-v2-office-2026-09-08T01-33-06-672Z-9eca11c8.json",
+    "sha256": "6de2baa6554d62cdd170c3c644505719802dfc65773925691726b950f18add2d"
+  },
+  "imagePath": "reports/design-director-v2-render-office-2026-09-08T02-17-36-631Z-9eca11c8.png",
+  "generatedImageSha256": "a09450757615baac203a5a50d372115b260b99d8868d53c02a17e0f16c07e047",
+  "generatedContentType": "image/png",
+  "imageGeneration": {
+    "model": "openai/gpt-image-2",
+    "invocationCount": 1,
+    "candidateCount": 1,
+    "autoRegenerationEnabled": false,
+    "stoppedAfterThisImage": true
+  },
+  "rendererPrompt": "ORIGINAL ROOM\nPreserve Image 1's exact camera, perspective, crop, room geometry, openings, ceiling, architecture, and millwork profiles. Never alter architecture.\n\nDESIGN\nTurn the functional but visually fragmented office into a grounded, tailored workspace. Retain the existing substantial dark-wood desk, white ergonomic task chair, monitor, and black monitor arm. Keep right-side circulation open. Make a substantial redesign: Repaint white walls warm bone-plaster. Refinish the teal paneling deeper grayed moss-teal low-sheen finish, preserving its full profile. Tone and seal the wood cap medium walnut. Replace the small tree print with one larger vertical abstract on the left wall. Organize the printer and essential supplies accessibly beneath the desk. Remove visible waste, papers, bags, baskets, and clutter. Hide cables under the desktop and down the desk leg; cover any floor cord to existing outlets. Add a medium sculptural floor plant in a dark vessel at back-left, clear of the chair zone and paneling. Add one small rust-ochre desk accent. Keep the ceiling unchanged; omit area rug, secondary seating, console, large storage; keep the paneled wall visually open.\n\nCATALOG PRODUCTS\nImages 2–3 are exact catalog references for one complete plug-in desk lamp. Faithfully reproduce Ceramic Lamp Base Black and Burlap Tapered Lamp Shade Brown, matching proportions, texture, finish, and construction. Assemble them as one lamp at the desk's rear-left, clear of the monitor arm and work surface.\n\nMATERIAL + STYLING\nUse warm bone plaster, grayed moss-teal, medium walnut, dark ceramic, charcoal, woven neutral, linen, wool felt, and clay-ochre; use matte or low-sheen finishes and no rustic woods. Keep only the monitor, input devices, catalog lamp, closed notebook, and one handmade vessel on the quiet, useful desktop.\n\nLIGHTING + PHOTOGRAPHY\nKeep the ceiling unchanged and add no hardwired lighting. Light with existing daylight and the plug-in task lamp using a warm-neutral bulb. Keep exposure natural with soft, dimensional shadows. Photorealistic editorial residential interior photography: natural texture, believable scale, straight architecture, realistic contact shadows, restrained contrast.",
+  "rendererPromptWordCount": 320,
+  "wordingAdjustment": {
+    "replaced": "Keep exactly the Substantial dark-wood desk, White ergonomic task chair, monitor, and black monitor arm.",
+    "with": "Retain the existing substantial dark-wood desk, white ergonomic task chair, monitor, and black monitor arm.",
+    "otherPromptChanges": false
+  },
+  "referenceManifest": [
+    {
+      "imageNumber": 1,
+      "kind": "original-room",
+      "label": "Original room authority"
+    },
+    {
+      "imageNumber": 2,
+      "kind": "selected-catalog-product",
+      "label": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee"
+    },
+    {
+      "imageNumber": 3,
+      "kind": "selected-catalog-product",
+      "label": "Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee"
+    }
+  ],
+  "planning": {
+    "totalV2PlanningCalls": 2,
+    "initialPlanningLatencyMs": 56799,
+    "correctionPlanningLatencyMs": 43308,
+    "totalV2PlanningLatencyMs": 100107,
+    "initialProvider": "openai/gpt-5.6-sol",
+    "correctionUsed": true
+  },
+  "requestedAssessment": {
+    "architectureFidelity": {
+      "preserved": true,
+      "confidence": 0.98,
+      "evidence": "Camera angle, crop, room proportions, wall openings, and fixed architectural elements remain faithful to the original room."
+    },
+    "selectedCatalogProductFidelity": [
+      {
+        "product_id": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+        "detected": true,
+        "identity_confidence": 0.93,
+        "shape_match": 0.95,
+        "material_match": 0.92,
+        "color_match": 0.9,
+        "placement_match": 0.98,
+        "score": 94,
+        "evidence": "The lamp base appears as a dark ceramic, rounded Threshold-style base placed on the desk and paired with the shade.",
+        "productName": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee"
+      },
+      {
+        "product_id": "d9fb520c-81e2-4102-b502-5c80b140db22",
+        "detected": true,
+        "identity_confidence": 0.96,
+        "shape_match": 0.98,
+        "material_match": 0.97,
+        "color_match": 0.95,
+        "placement_match": 0.98,
+        "score": 97,
+        "evidence": "The tapered burlap shade closely matches the reference in silhouette, texture, and warm neutral tone.",
+        "productName": "Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee"
+      }
+    ],
+    "lampBaseAndShadeCombinedIntoOneLamp": {
+      "expectedDescription": "the selected ceramic lamp base and tapered burlap shade combined as one complete plug-in desk lamp",
+      "realization": "realized",
+      "confidence": 0.98,
+      "evidence": "A black ceramic lamp base with a tapered burlap shade is visible on the left side of the desk as a complete table lamp."
+    },
+    "exactRetainedFurnishingsRecognizable": {
+      "expectedDescription": "the existing substantial dark-wood desk, white ergonomic task chair, monitor, and black monitor arm retained and recognizable",
+      "realization": "realized",
+      "confidence": 0.99,
+      "evidence": "The dark-wood desk, white task chair, monitor, and black monitor arm are all clearly present and match the original room layout."
+    },
+    "approvedFinishChangesRealized": {
+      "expectedDescription": "warm bone walls, deeper grayed moss-teal paneling with preserved profiles, and a medium-walnut wood cap",
+      "realization": "realized",
+      "confidence": 0.97,
+      "evidence": "The walls read as warm bone, the paneled feature wall is a deeper grayed moss-teal, the panel profiles remain intact, and a medium-walnut cap runs across the top."
+    },
+    "artworkReplacementRealized": {
+      "expectedDescription": "the small tree print replaced by one larger vertical abstract artwork on the left wall",
+      "realization": "realized",
+      "confidence": 0.96,
+      "evidence": "A larger vertical abstract artwork now hangs on the left wall in place of the small tree print."
+    },
+    "floorPlantRealized": {
+      "expectedDescription": "one medium sculptural floor plant in a dark vessel at the back-left, clear of the chair zone and paneling",
+      "realization": "realized",
+      "confidence": 0.95,
+      "evidence": "A medium sculptural plant in a dark pot is placed behind the chair toward the back-left, separated from the chair zone and not overlapping the paneling."
+    },
+    "clutterAndCableCleanupRealized": {
+      "expectedDescription": "visible clutter removed, printer and supplies organized beneath the desk, and workstation cables concealed",
+      "realization": "realized",
+      "confidence": 0.9,
+      "evidence": "Surface clutter is largely removed, the printer/supplies appear tidier under or on the desk, and cables are mostly hidden or minimized."
+    },
+    "perceivedPrimaryStyle": "Earthy Modern",
+    "earthyModernConfidence": 0.97,
+    "overallCompositionStyleScore": 94
+  },
+  "postRenderQualityStatus": "completed",
+  "postRenderQualityReport": {
+    "requiredVisibleInterventions": [
+      {
+        "expectedDescription": "the selected ceramic lamp base and tapered burlap shade combined as one complete plug-in desk lamp",
+        "realization": "realized",
+        "confidence": 0.98,
+        "evidence": "A black ceramic lamp base with a tapered burlap shade is visible on the left side of the desk as a complete table lamp."
+      },
+      {
+        "expectedDescription": "the existing substantial dark-wood desk, white ergonomic task chair, monitor, and black monitor arm retained and recognizable",
+        "realization": "realized",
+        "confidence": 0.99,
+        "evidence": "The dark-wood desk, white task chair, monitor, and black monitor arm are all clearly present and match the original room layout."
+      },
+      {
+        "expectedDescription": "warm bone walls, deeper grayed moss-teal paneling with preserved profiles, and a medium-walnut wood cap",
+        "realization": "realized",
+        "confidence": 0.97,
+        "evidence": "The walls read as warm bone, the paneled feature wall is a deeper grayed moss-teal, the panel profiles remain intact, and a medium-walnut cap runs across the top."
+      },
+      {
+        "expectedDescription": "the small tree print replaced by one larger vertical abstract artwork on the left wall",
+        "realization": "realized",
+        "confidence": 0.96,
+        "evidence": "A larger vertical abstract artwork now hangs on the left wall in place of the small tree print."
+      },
+      {
+        "expectedDescription": "one medium sculptural floor plant in a dark vessel at the back-left, clear of the chair zone and paneling",
+        "realization": "realized",
+        "confidence": 0.95,
+        "evidence": "A medium sculptural plant in a dark pot is placed behind the chair toward the back-left, separated from the chair zone and not overlapping the paneling."
+      },
+      {
+        "expectedDescription": "visible clutter removed, printer and supplies organized beneath the desk, and workstation cables concealed",
+        "realization": "realized",
+        "confidence": 0.9,
+        "evidence": "Surface clutter is largely removed, the printer/supplies appear tidier under or on the desk, and cables are mostly hidden or minimized."
+      }
+    ],
+    "compositionStyleAssessment": {
+      "score": 94,
+      "rationale": "The redesign strongly matches the requested earthy modern direction with cohesive warm bone and moss-teal tones, walnut trim, simplified styling, and the required furniture retained. The main deductions are minor: some workstation cabling and under-desk organization still read a bit visible, and the composition is functional rather than fully polished editorial styling."
+    },
+    "holisticStyleAssessment": {
+      "requestedStyle": "Earthy Modern",
+      "perceivedPrimaryStyle": "Earthy Modern",
+      "requestedStyleConfidence": 0.97,
+      "conflictingStyleSignals": [
+        "Office/workstation utilitarian cues from the monitor arm, visible monitor back, and task-chair ergonomics",
+        "A slightly staged showroom feel from the sparse accessory set"
+      ],
+      "strongestConflict": "Utilitarian office equipment remains prominent, tempering the otherwise earthy modern styling."
+    },
+    "catalogFidelity": [
+      {
+        "product_id": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+        "detected": true,
+        "identity_confidence": 0.93,
+        "shape_match": 0.95,
+        "material_match": 0.92,
+        "color_match": 0.9,
+        "placement_match": 0.98,
+        "score": 94,
+        "evidence": "The lamp base appears as a dark ceramic, rounded Threshold-style base placed on the desk and paired with the shade."
+      },
+      {
+        "product_id": "d9fb520c-81e2-4102-b502-5c80b140db22",
+        "detected": true,
+        "identity_confidence": 0.96,
+        "shape_match": 0.98,
+        "material_match": 0.97,
+        "color_match": 0.95,
+        "placement_match": 0.98,
+        "score": 97,
+        "evidence": "The tapered burlap shade closely matches the reference in silhouette, texture, and warm neutral tone."
+      }
+    ],
+    "architectureFidelity": {
+      "preserved": true,
+      "confidence": 0.98,
+      "evidence": "Camera angle, crop, room proportions, wall openings, and fixed architectural elements remain faithful to the original room."
+    }
+  },
+  "events": [
+    {
+      "message": "Ranked room-compatible catalog products",
+      "fields": {
+        "roomType": "home-office",
+        "styleId": "earthy-modern",
+        "compatibleProductCount": 19,
+        "exactStyleMatchCount": 0,
+        "roomFallbackCount": 19,
+        "categoriesFound": [
+          "chair",
+          "table",
+          "decor",
+          "lamp",
+          "rug",
+          "storage"
+        ],
+        "rejectedProducts": [
+          {
+            "id": "58393654-9b58-4b0c-a371-326fda8ed6b6",
+            "name": "Deliah II Tall Natural Wood 3-Drawer Nightstand",
+            "category": "storage",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "6e30ab9a-e206-44b0-808c-4d6f638ec0b8",
+            "name": "Natural Wood Basketball Hoop",
+            "category": "decor",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "78195134-5e0b-415c-bd1e-162e22838420",
+            "name": "Macy's Radley Couch",
+            "category": "sofa",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "a0e877fd-d1d8-4a3f-86d0-545b614d9f02",
+            "name": "Play Your Way Play Set, Chenille",
+            "category": "sofa",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "a2c299eb-6306-4c27-a68a-bb2921ef01a2",
+            "name": "Deliah Tall Natural Wood 46\" 9 Drawer Chest",
+            "category": "storage",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "d7f2a431-3d07-497a-9a46-bf038ad3b76d",
+            "name": "Chris Loves Julia Ruffle Rattan Chandelier",
+            "category": "chandelier",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "e25ea452-99a9-4974-8ae9-bf60017a181f",
+            "name": "Carolina Craft Table",
+            "category": "table",
+            "reason": "not tagged for home-office"
+          }
+        ]
+      }
+    },
+    {
+      "message": "Starting the single Design Director V2 acceptance render",
+      "fields": {
+        "pipelineVersion": "v2",
+        "candidateCount": 1,
+        "autoRegenerationEnabled": false,
+        "rendererPromptWordCount": 320,
+        "referenceManifest": [
+          {
+            "imageNumber": 1,
+            "kind": "original-room",
+            "label": "Original room authority"
+          },
+          {
+            "imageNumber": 2,
+            "kind": "selected-catalog-product",
+            "label": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee"
+          },
+          {
+            "imageNumber": 3,
+            "kind": "selected-catalog-product",
+            "label": "Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee"
+          }
+        ]
+      }
+    },
+    {
+      "message": "Managed report-only post-render QC ran successfully",
+      "fields": {
+        "grader_provider": "managed_openai",
+        "grader_outcome": "ran"
+      }
+    }
+  ]
+}
