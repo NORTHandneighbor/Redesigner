@@ -14,11 +14,8 @@ import { ObjectStorageService } from "../lib/objectStorage.js";
 import { editRoomWithReferences } from "../lib/openaiImage.js";
 import type { DesignDirectorPlan } from "../lib/designDirectorPlanV2.js";
 import { compileV2RendererInput } from "../lib/designDirectorRendererV2.js";
-
-const ORIGINAL_RETENTION_WORDING =
-  "Keep exactly the Substantial dark-wood desk, White ergonomic task chair, monitor, and black monitor arm.";
-const APPROVED_RETENTION_WORDING =
-  "Retain the existing substantial dark-wood desk, white ergonomic task chair, monitor, and black monitor arm.";
+import { validateGeneratedImage } from "../lib/technicalImageQuality.js";
+import { assessV2VisualAcceptance } from "../lib/designDirectorV2VisualAcceptance.js";
 
 const args = process.argv.slice(2).filter((argument) => argument !== "--");
 const [validationReportPath, compilerReportPath] = args;
@@ -52,6 +49,8 @@ type CompilerReport = {
   exactFinalRendererPrompt: string;
   wordCount: number;
   acceptance?: Record<string, boolean>;
+  approvedPlanSha256: string;
+  sourceValidationReportSha256: string;
 };
 type InitialPlanReport = {
   latencyMs?: number;
@@ -65,9 +64,15 @@ const compiler = compilerArtifact.parsed;
 if (!validation.finalValidatedDesignDirectorPlan) {
   throw new Error("Step 4 report has no final validated V2 DesignDirectorPlan");
 }
-if (!compiler.acceptance || Object.values(compiler.acceptance).some((value) => value !== true) &&
-  compiler.acceptance.imageGenerationInvoked !== false) {
+if (!compiler.acceptance || Object.entries(compiler.acceptance).some(([key, value]) =>
+  key === "imageGenerationInvoked" ? value !== false : value !== true)) {
   throw new Error("Step 5 compiler report did not pass acceptance");
+}
+const approvedPlanSha256 = createHash("sha256")
+  .update(JSON.stringify(validation.finalValidatedDesignDirectorPlan)).digest("hex");
+if (compiler.sourceValidationReportSha256 !== validationArtifact.sha256 ||
+  compiler.approvedPlanSha256 !== approvedPlanSha256) {
+  throw new Error("Compiler and approved plan are not the same immutable acceptance pair");
 }
 const initialPlanArtifact = await readImmutableJson<InitialPlanReport>(
   validation.sourcePlanReportPath,
@@ -102,20 +107,11 @@ const compilation = compileV2RendererInput({
 if (compilation.prompt !== compiler.exactFinalRendererPrompt) {
   throw new Error("Approved Step 5 prompt does not match the final validated plan compilation");
 }
-const retentionOccurrences = compilation.prompt.split(ORIGINAL_RETENTION_WORDING).length - 1;
-if (retentionOccurrences !== 1) {
-  throw new Error(`Expected exactly one approved retention sentence; found ${retentionOccurrences}`);
-}
-const rendererPrompt = compilation.prompt.replace(
-  ORIGINAL_RETENTION_WORDING,
-  APPROVED_RETENTION_WORDING,
-);
-if (rendererPrompt === compilation.prompt) {
-  throw new Error("Required Step 6 retention wording adjustment was not applied");
-}
+// The approved bytes, not a rewritten or summarized prompt, go to GPT Image 2.
+const rendererPrompt = compiler.exactFinalRendererPrompt;
 const rendererPromptWordCount = rendererPrompt.trim().split(/\s+/).filter(Boolean).length;
-if (rendererPromptWordCount !== compiler.wordCount) {
-  throw new Error("Step 6 wording adjustment unexpectedly changed renderer prompt word count");
+if (rendererPromptWordCount !== compiler.wordCount || rendererPromptWordCount !== 298) {
+  throw new Error("This acceptance render requires the exact approved 298-word prompt");
 }
 if (compilation.references.length !== 3 ||
   compilation.references[0]?.kind !== "original-room" ||
@@ -127,27 +123,27 @@ if (compilation.references.length !== 3 ||
 const expectations: RequiredVisibleInterventionExpectation[] = [
   {
     expectedDescription:
-      "the selected ceramic lamp base and tapered burlap shade combined as one complete plug-in desk lamp",
+      "the exact selected black ceramic lamp base and burlap shade assembled as one complete lamp on the low walnut credenza",
   },
   {
     expectedDescription:
-      "the existing substantial dark-wood desk, white ergonomic task chair, monitor, and black monitor arm retained and recognizable",
+      "the existing substantial wood desk, monitor and monitor arm retained, with the white task chair replaced by mushroom or camel woven ergonomic seating",
   },
   {
     expectedDescription:
-      "warm bone walls, deeper grayed moss-teal paneling with preserved profiles, and a medium-walnut wood cap",
+      "the low closed walnut credenza against the lower right paneled wall, with a tall olive tree at its far right and generous paneling exposed",
   },
   {
     expectedDescription:
-      "the small tree print replaced by one larger vertical abstract artwork on the left wall",
+      "the small tree print replaced by a large vertical textural abstract on the white wall",
   },
   {
     expectedDescription:
-      "one medium sculptural floor plant in a dark vessel at the back-left, clear of the chair zone and paneling",
+      "the ring light removed and a compact articulated blackened-bronze task lamp at the rear-left of the desk",
   },
   {
     expectedDescription:
-      "visible clutter removed, printer and supplies organized beneath the desk, and workstation cables concealed",
+      "the workstation decluttered, cables concealed, printer and supplies discreet, with clear right-side circulation, no area rug and no ceiling fixture",
   },
 ];
 const selectedProductsById = new Map(candidates.flatMap((candidate) =>
@@ -174,6 +170,8 @@ const imagePath = `reports/design-director-v2-render-office-${runId}.png`;
 const reportPath = `reports/design-director-v2-render-office-${runId}.json`;
 const resolvedImagePath = resolveWorkspacePath(imagePath);
 const resolvedReportPath = resolveWorkspacePath(reportPath);
+const manifestPath = `reports/design-director-v2-render-office-${runId}.manifest.json`;
+const attemptPath = `reports/design-director-v2-render-once-${compilerArtifact.sha256}.json`;
 await fs.mkdir(path.dirname(resolvedImagePath), { recursive: true });
 await Promise.all([
   fs.access(resolvedImagePath).then(
@@ -185,6 +183,13 @@ await Promise.all([
     () => undefined,
   ),
 ]);
+// Acquire before submitting the provider request. Even an uncertain network
+// outcome cannot lead a rerun of this approved artifact to submit another image.
+await fs.writeFile(resolveWorkspacePath(attemptPath), `${JSON.stringify({
+  runId, runStartedAt, sourceCompilerSha256: compilerArtifact.sha256,
+  imagePath, reportPath, manifestPath, plannedImageGenerationCount: 1,
+  autoRegenerationEnabled: false,
+}, null, 2)}\n`, { flag: "wx" });
 
 log.info({
   pipelineVersion: "v2",
@@ -202,18 +207,34 @@ const generated = await editRoomWithReferences(
 );
 const generatedImageSha256 = createHash("sha256").update(generated.buffer).digest("hex");
 await fs.writeFile(resolvedImagePath, generated.buffer, { flag: "wx" });
-
-const postRenderQuality = await gradePostRenderQuality(
-  sourceImageUrl,
-  `data:${generated.contentType};base64,${generated.buffer.toString("base64")}`,
-  "Earthy Modern",
-  expectations,
-  log,
-  catalogReferences,
-);
-const intervention = (pattern: RegExp) =>
-  postRenderQuality?.requiredVisibleInterventions.find((item) =>
-    pattern.test(item.expectedDescription)) ?? null;
+await fs.writeFile(resolveWorkspacePath(imagePath.replace(/\.png$/, ".receipt.json")), `${JSON.stringify({
+  runId, imagePath, generatedImageSha256, reportPath, imageGenerationCount: 1,
+  rendererPromptSha256: createHash("sha256").update(rendererPrompt).digest("hex"),
+}, null, 2)}\n`, { flag: "wx" });
+log.info({ imagePath, generatedImageSha256, imageGenerationCount: 1 },
+  "Single image preserved; beginning report-only QC without regeneration");
+const generatedDataUrl = `data:${generated.contentType};base64,${generated.buffer.toString("base64")}`;
+const qcErrors: Array<{ stage: string; error: string }> = [];
+const captureQc = async <T>(stage: string, work: () => Promise<T>): Promise<T | null> => {
+  try { return await work(); }
+  catch (error) {
+    qcErrors.push({ stage, error: error instanceof Error ? error.message : String(error) });
+    return null;
+  }
+};
+const [technicalQuality, postRenderQuality, visualAcceptance] = await Promise.all([
+  captureQc("technical_pixel_checks", () => validateGeneratedImage(generated.buffer)),
+  captureQc("standard_post_render_qc", () => gradePostRenderQuality(
+    sourceImageUrl, generatedDataUrl, "Earthy Modern", expectations, log, catalogReferences,
+  )),
+  captureQc("separate_visual_acceptance", () => assessV2VisualAcceptance({
+    originalImageUrl: sourceImageUrl,
+    generatedImageDataUrl: generatedDataUrl,
+    lampBaseUrl: compilation.references[1]!.source,
+    lampShadeUrl: compilation.references[2]!.source,
+    approvedPrompt: rendererPrompt,
+  })),
+]);
 const correctionLatencyMs = validation.events?.find((event) =>
   event.message === "Completed the single Design Director V2 objective correction")
   ?.fields?.latencyMs;
@@ -249,6 +270,8 @@ const report = {
     sha256: initialPlanArtifact.sha256,
   },
   imagePath,
+  reportPath,
+  manifestPath,
   generatedImageSha256,
   generatedContentType: generated.contentType,
   imageGeneration: {
@@ -260,11 +283,11 @@ const report = {
   },
   rendererPrompt,
   rendererPromptWordCount,
-  wordingAdjustment: {
-    replaced: ORIGINAL_RETENTION_WORDING,
-    with: APPROVED_RETENTION_WORDING,
-    otherPromptChanges: false,
-  },
+  rendererPromptSha256: createHash("sha256").update(rendererPrompt).digest("hex"),
+  approvedPlanSha256,
+  promptModified: false,
+  planModified: false,
+  newPlanningCallsForThisRender: 0,
   referenceManifest: compilation.redactedReferenceManifest,
   planning: {
     totalV2PlanningCalls: totalPlanningCalls,
@@ -274,48 +297,36 @@ const report = {
     initialProvider: initialPlanArtifact.parsed.provider ?? null,
     correctionUsed: validation.correctionUsed,
   },
-  requestedAssessment: {
-    architectureFidelity: postRenderQuality?.architectureFidelity ?? null,
-    selectedCatalogProductFidelity: postRenderQuality?.catalogFidelity.map((finding) => ({
-      ...finding,
-      productName: selectedProductsById.get(finding.product_id)?.name ?? null,
-    })) ?? null,
-    lampBaseAndShadeCombinedIntoOneLamp:
-      intervention(/combined as one complete plug-in desk lamp/i),
-    exactRetainedFurnishingsRecognizable:
-      intervention(/retained and recognizable/i),
-    approvedFinishChangesRealized:
-      intervention(/warm bone walls/i),
-    artworkReplacementRealized:
-      intervention(/vertical abstract artwork/i),
-    floorPlantRealized:
-      intervention(/sculptural floor plant/i),
-    clutterAndCableCleanupRealized:
-      intervention(/visible clutter removed/i),
-    perceivedPrimaryStyle:
-      postRenderQuality?.holisticStyleAssessment.perceivedPrimaryStyle ?? null,
-    earthyModernConfidence:
-      postRenderQuality?.holisticStyleAssessment.requestedStyleConfidence ?? null,
-    overallCompositionStyleScore:
-      postRenderQuality?.compositionStyleAssessment.score ?? null,
-  },
+  requestedAssessment: visualAcceptance,
+  technicalQuality,
   postRenderQualityStatus: postRenderQuality ? "completed" : "unavailable",
   postRenderQualityReport: postRenderQuality,
+  qcErrors,
   events,
 };
 const serialized = `${JSON.stringify(report, null, 2)}\n`;
 await fs.writeFile(resolvedReportPath, serialized, { flag: "wx" });
 const reportSha256 = createHash("sha256").update(serialized).digest("hex");
+await fs.writeFile(resolveWorkspacePath(manifestPath), `${JSON.stringify({
+  runId,
+  image: { path: imagePath, sha256: generatedImageSha256 },
+  report: { path: reportPath, sha256: reportSha256 },
+  sourceCompilerReport: { path: compilerReportPath, sha256: compilerArtifact.sha256 },
+  imageGenerationCount: 1,
+}, null, 2)}\n`, { flag: "wx" });
+await Promise.all([resolvedImagePath, resolvedReportPath, resolveWorkspacePath(manifestPath)]
+  .map((filePath) => fs.chmod(filePath, 0o444)));
 console.log(JSON.stringify({
   event: "design_director_v2_single_render_acceptance_complete",
   imagePath,
   generatedImageSha256,
   reportPath,
   reportSha256,
+  manifestPath,
   rendererPromptWordCount,
   planning: report.planning,
   requestedAssessment: report.requestedAssessment,
   postRenderQualityStatus: report.postRenderQualityStatus,
   imageGeneration: report.imageGeneration,
 }));
-if (!postRenderQuality) process.exitCode = 1;
+if (!postRenderQuality || !visualAcceptance || !technicalQuality) process.exitCode = 1;

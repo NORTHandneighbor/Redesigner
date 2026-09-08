@@ -25,3 +25,15 @@ exactly one referenced product fails identity. Use the accepted candidate as
 the room source plus only that product reference, and preserve every other
 pixel-level design decision. Multiple-product or broad catalog failures fail
 closed rather than starting an edit chain.
+
+For report-only acceptance, retain disagreements between the standard grader
+and a separately requested detailed visual assessment. Do not select the more
+optimistic score or equate successful furnishing realization with exact fidelity.
+
+**Why:** A visually resolved room can still drift in panel geometry, camera crop,
+or the identity of shoppable lamp components; independent graders can judge those
+details very differently.
+
+**How to apply:** Preserve both raw assessments in the immutable report and
+surface partial fidelity as a limitation in the user-facing result. A requested
+single-candidate acceptance must stop after that image, regardless of QC findings.

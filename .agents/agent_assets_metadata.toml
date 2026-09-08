@@ -413,3 +413,31 @@ mtime_ms = 1788838925854
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/75292639-0ca8-4b88-99df-ad91018c388e/4966deff-9f45-4a92-b18d-964a3440e24f"
 storage_version_token = "1788838943509162"
 content_type = "text/html"
+
+[[outputs]]
+id = "KoTPxE2ihKWYUv1Gugi5L"
+uri = "file://reports/design-director-v2-render-office-2026-09-08T04-14-11-918Z-9eca11c8.png"
+type = "image"
+title = "V2 office — single GPT Image 2 candidate"
+description = "Original 2048×2048 PNG from the exact approved 298-word prompt. One image generated; no regeneration. Detailed QC flags partial architecture, crop, and catalog-component fidelity."
+logical_id = "e6e3df9d-1cfd-4b5c-9197-a46e831a27bb"
+content_hash = "sha256:826751884825b6e1765c5547b1df5ec9d0d7fdd10a8350d231ef36e0fc5d85b6"
+size = 8203765
+mtime_ms = 1788840998489
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/e6e3df9d-1cfd-4b5c-9197-a46e831a27bb/bdbc13fe-8cf1-4af5-8ad8-4d47f44c4c70"
+storage_version_token = "1788841107766024"
+content_type = "image/png"
+
+[[outputs]]
+id = "dT5APypC2Mo_f7RdlNzJV"
+uri = "file://reports/design-director-v2-render-office-2026-09-08T04-14-11-918Z-9eca11c8.html"
+type = "text"
+title = "V2 single-render QC and immutable report"
+description = "All 21 separate checks, holistic visual-completeness assessment, both raw QC evaluations, planning/render counts, and verified image/report SHA-256 hashes. Includes downloads of the original JSON report and checksum manifest."
+logical_id = "4fe0fd6b-4bb4-42be-8a67-b886b1c199f1"
+content_hash = "sha256:386f9491a20b08f3df2cf9ad4a7fe3f90733bd62616e4968ac92b368456a3614"
+size = 10984557
+mtime_ms = 1788841028297
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/4fe0fd6b-4bb4-42be-8a67-b886b1c199f1/f2a7e50a-a4fb-45b1-8a9b-38994a8ae21b"
+storage_version_token = "1788841108867586"
+content_type = "text/html"

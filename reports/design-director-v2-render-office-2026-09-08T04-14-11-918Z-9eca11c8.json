@@ -1,0 +1,418 @@
+{
+  "reportType": "design-director-v2-single-render-acceptance",
+  "pipelineVersion": "v2",
+  "acceptanceStage": "single_render_and_report_only_qc",
+  "runId": "2026-09-08T04-14-11-918Z-9eca11c8",
+  "runStartedAt": "2026-09-08T04:14:11.918Z",
+  "sourceJobId": "9eca11c8-d339-4de6-afc0-5aa260df06c0",
+  "sourceValidationReport": {
+    "path": "reports/design-director-v2-validation-office-2026-09-08T03-14-35-478Z-9eca11c8.json",
+    "sha256": "9e3c1754c58cb93ea54d23a0ea8a1282fe80f369c7f5785f312e555d10f2b931"
+  },
+  "sourceCompilerReport": {
+    "path": "reports/design-director-v2-renderer-compiler-office-2026-09-08T03-41-05-996Z-9eca11c8.json",
+    "sha256": "5f4f6822b893f2f26222ba4b80edb64bd5392d3bcb697e466d3d178ab919e309"
+  },
+  "sourceInitialPlanReport": {
+    "path": "reports/design-director-v2-office-2026-09-08T03-14-17-050Z-9eca11c8.json",
+    "sha256": "ab47ca72782d4ef5e0baa03f75dfc74d6829a57dc8eb822bd7534d177f10baca"
+  },
+  "imagePath": "reports/design-director-v2-render-office-2026-09-08T04-14-11-918Z-9eca11c8.png",
+  "reportPath": "reports/design-director-v2-render-office-2026-09-08T04-14-11-918Z-9eca11c8.json",
+  "manifestPath": "reports/design-director-v2-render-office-2026-09-08T04-14-11-918Z-9eca11c8.manifest.json",
+  "generatedImageSha256": "826751884825b6e1765c5547b1df5ec9d0d7fdd10a8350d231ef36e0fc5d85b6",
+  "generatedContentType": "image/png",
+  "imageGeneration": {
+    "model": "openai/gpt-image-2",
+    "invocationCount": 1,
+    "candidateCount": 1,
+    "autoRegenerationEnabled": false,
+    "stoppedAfterThisImage": true
+  },
+  "rendererPrompt": "ORIGINAL ROOM\nMatch Image 1's camera, crop, perspective, room geometry, openings, ceiling and permanent architecture exactly.\n\nDESIGN\nCreate a warm, collected Earthy Modern office. Keep teal paneled accent wall and natural wood cap, substantial wood desk, monitor and monitor arm and neutral wall-to-wall carpet. Place a low closed walnut credenza with flat fronts and dark bronze pulls along the lower right of the paneled wall. Replace the worn white task chair with an ergonomic task chair in mushroom or camel woven upholstery with a charcoal frame. Replace the underscaled tree print with a large vertical textural abstract artwork in clay, parchment, charcoal, and muted deep blue on the white wall. Place a tall olive tree in a matte dark clay planter at the far right end of the credenza. Place a compact blackened-bronze task lamp with an articulated arm at the rear-left of the desk. Style a ceramic vessel, shallow stone tray, and a few art books beside the ambient lamp on the credenza, leaving most of the surface open. Remove the ring light. Leave generous paneling exposed. Preserve clear right-side circulation. No area rug or ceiling fixture. Declutter the workstation. Keep cables concealed and the printer and office supplies discreetly stored.\n\nCATALOG PRODUCTS\nAssemble Image 2's Ceramic Lamp Base Black with Image 3's Burlap Tapered Lamp Shade Brown as one lamp. Match referenced proportions, materials, texture, finish and construction exactly. Place the assembled lamp on the credenza.\n\nMATERIAL + STYLING\nLayer teal-painted millwork, medium-to-dark walnut, mushroom woven upholstery, matte dark ceramic, flax-colored shade cloth, dark clay, honed stone, and restrained blackened bronze.\n\nLIGHTING + PHOTOGRAPHY\nUse left-side daylight, warm ambient catalog lamp light and focused task lamp light with dimmable bulbs. Photorealistic editorial interior photography with believable scale, natural texture, dimensional shadows, straight architecture and restrained contrast.",
+  "rendererPromptWordCount": 298,
+  "rendererPromptSha256": "5f30516c6b7092518ce8c5a8b94ab5cad5667f9e5bff1afedb63d5d47404c8ba",
+  "approvedPlanSha256": "72315394ae974f66f1d274b11ed3a55346dd9c3d62581c7fdeb756abf63a1027",
+  "promptModified": false,
+  "planModified": false,
+  "newPlanningCallsForThisRender": 0,
+  "referenceManifest": [
+    {
+      "imageNumber": 1,
+      "kind": "original-room",
+      "label": "Original room authority"
+    },
+    {
+      "imageNumber": 2,
+      "kind": "selected-catalog-product",
+      "label": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee"
+    },
+    {
+      "imageNumber": 3,
+      "kind": "selected-catalog-product",
+      "label": "Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee"
+    }
+  ],
+  "planning": {
+    "totalV2PlanningCalls": 1,
+    "initialPlanningLatencyMs": 62847,
+    "correctionPlanningLatencyMs": null,
+    "totalV2PlanningLatencyMs": 62847,
+    "initialProvider": "openai/gpt-5.6-sol",
+    "correctionUsed": false
+  },
+  "requestedAssessment": {
+    "checks": {
+      "architectureFidelity": {
+        "status": "partial",
+        "score": 76,
+        "rationale": "The white wall, teal paneled wall, wood cap, baseboard, carpet, and desk-wall relationship are retained, but the generated panel grid and proportions do not exactly match the original."
+      },
+      "cameraCropFidelity": {
+        "status": "partial",
+        "score": 78,
+        "rationale": "The viewpoint remains from the front-left toward the accent wall with the desk foregrounded, but Image 2 is more centered and tightly composed than the original crop."
+      },
+      "catalogLampBaseFidelity": {
+        "status": "partial",
+        "score": 75,
+        "rationale": "The credenza lamp has a dark matte ceramic, rounded urn-like base with a collar and foot, closely resembling the reference base, though its visible neck/collar coloration and exact silhouette differ."
+      },
+      "catalogLampShadeFidelity": {
+        "status": "partial",
+        "score": 73,
+        "rationale": "The lamp uses a coarse woven tapered shade with a broad lower edge, consistent with the reference construction, but it reads warmer tan and somewhat less sharply proportioned than the pale burlap reference."
+      },
+      "lampComponentsAssembled": {
+        "status": "pass",
+        "score": 96,
+        "rationale": "The dark ceramic base and tapered woven shade are visibly assembled as one functioning lamp on the credenza."
+      },
+      "existingDeskRetained": {
+        "status": "pass",
+        "score": 91,
+        "rationale": "A substantial dark wood desk remains in the foreground in the original location and with a matching slab-and-panel form."
+      },
+      "monitorAndMonitorArmRetained": {
+        "status": "pass",
+        "score": 95,
+        "rationale": "A white monitor and a black articulated monitor arm are both clearly visible on the desk."
+      },
+      "replacementTaskChairRealized": {
+        "status": "pass",
+        "score": 94,
+        "rationale": "The white chair has been replaced by an ergonomic task chair with mushroom-brown woven upholstery, charcoal frame, arms, and casters."
+      },
+      "lowWalnutCredenzaRealized": {
+        "status": "pass",
+        "score": 94,
+        "rationale": "A low, long dark-walnut credenza with closed flat fronts and restrained dark bronze pulls is clearly realized."
+      },
+      "credenzaPlacement": {
+        "status": "pass",
+        "score": 93,
+        "rationale": "The credenza is placed along the lower portion of the teal paneled wall on the right side of the room."
+      },
+      "largeVerticalAbstractArtworkRealized": {
+        "status": "pass",
+        "score": 95,
+        "rationale": "The former small tree print is replaced with a large vertical framed textural abstract on the white wall, in parchment, clay-brown, charcoal, and muted deep-blue tones."
+      },
+      "tallOliveTreeRealized": {
+        "status": "pass",
+        "score": 93,
+        "rationale": "A tall, olive-like tree in a large matte dark clay planter stands at the far-right end of the credenza."
+      },
+      "articulatedTaskLampRealized": {
+        "status": "pass",
+        "score": 95,
+        "rationale": "A compact blackened-bronze/black articulated task lamp is visibly placed at the rear-left corner of the desk."
+      },
+      "ringLightRemoved": {
+        "status": "pass",
+        "score": 99,
+        "rationale": "No ring light is visible in the generated room."
+      },
+      "workstationDecluttered": {
+        "status": "pass",
+        "score": 93,
+        "rationale": "The desk surface is largely clear, with only the monitor, monitor arm, and task lamp remaining visible."
+      },
+      "printerSuppliesDiscreet": {
+        "status": "pass",
+        "score": 91,
+        "rationale": "No printer, loose papers, baskets, or exposed office-supply clutter is visible; any stored items are not visibly intrusive."
+      },
+      "cablesConcealed": {
+        "status": "pass",
+        "score": 96,
+        "rationale": "No loose cables are visible on the desk, floor, or along the paneled wall."
+      },
+      "rightSideCirculationPreserved": {
+        "status": "pass",
+        "score": 82,
+        "rationale": "Despite the long credenza, a broad unobstructed carpeted foreground remains in front of it for approach and circulation."
+      },
+      "paneledWallSubstantiallyExposed": {
+        "status": "pass",
+        "score": 84,
+        "rationale": "Most upper and central teal paneling remains visible; the credenza occupies the lower wall and the tree overlays only the far-right section."
+      },
+      "noAreaRug": {
+        "status": "pass",
+        "score": 99,
+        "rationale": "Only the existing wall-to-wall carpet is visible; no separate area rug has been added."
+      },
+      "noCeilingFixture": {
+        "status": "pass",
+        "score": 99,
+        "rationale": "No ceiling-mounted light fixture is visible."
+      }
+    },
+    "holisticAssessment": {
+      "perceivedPrimaryStyle": "Earthy Modern office",
+      "earthyModernConfidence": 95,
+      "compositionStyleScore": 91,
+      "wholeRoomFeelsResolved": true,
+      "visualBlankSpaceAssessment": {
+        "status": "intentional",
+        "rationale": "The open carpeted foreground and exposed upper paneling provide deliberate breathing room while the artwork, desk, credenza, lamp, and tree establish clear visual anchors."
+      },
+      "supportingDesignRealization": {
+        "credenza": {
+          "status": "pass",
+          "score": 94,
+          "rationale": "The low dark-walnut, flat-front credenza with bronze pulls is convincingly realized along the accent wall."
+        },
+        "artwork": {
+          "status": "pass",
+          "score": 95,
+          "rationale": "The white wall has a properly scaled vertical, earthy textural abstract rather than the original undersized tree print."
+        },
+        "oliveTree": {
+          "status": "pass",
+          "score": 93,
+          "rationale": "The tall olive-like tree and dark clay planter are clearly present at the credenza's far-right end."
+        },
+        "taskChair": {
+          "status": "pass",
+          "score": 94,
+          "rationale": "The ergonomic woven mushroom-brown chair with charcoal structure is clearly visible."
+        },
+        "taskLamp": {
+          "status": "pass",
+          "score": 95,
+          "rationale": "The black articulated task lamp is clearly visible and appropriately located on the rear-left of the desk."
+        },
+        "credenzaStyling": {
+          "status": "pass",
+          "score": 90,
+          "rationale": "The credenza is sparingly styled with the assembled ambient lamp, ceramic vessel, shallow dark stone tray, and a small stack of art books, with substantial surface left open."
+        }
+      }
+    },
+    "rightSideBalanceAssessment": {
+      "visuallyBalanced": true,
+      "rationale": "The credenza provides a grounded horizontal counterweight to the desk, while the tall tree adds vertical weight at the right edge; exposed paneling and the clear foreground prevent the side from feeling overcrowded."
+    }
+  },
+  "technicalQuality": {
+    "width": 2048,
+    "height": 2048,
+    "pixels": 4194304,
+    "aspectRatio": 1,
+    "focusVariance": 938.7695142552927,
+    "contrastStdDev": 57.50182827918005,
+    "generationQualityScore": 100
+  },
+  "postRenderQualityStatus": "completed",
+  "postRenderQualityReport": {
+    "requiredVisibleInterventions": [
+      {
+        "expectedDescription": "the exact selected black ceramic lamp base and burlap shade assembled as one complete lamp on the low walnut credenza",
+        "realization": "realized",
+        "confidence": 0.98,
+        "evidence": "A black ceramic lamp base with a burlap tapered shade is assembled as one lamp and placed on the walnut credenza near the center-right."
+      },
+      {
+        "expectedDescription": "the existing substantial wood desk, monitor and monitor arm retained, with the white task chair replaced by mushroom or camel woven ergonomic seating",
+        "realization": "realized",
+        "confidence": 0.96,
+        "evidence": "The wood desk, monitor, and monitor arm remain; the white task chair has been replaced by a camel/mushroom woven ergonomic chair."
+      },
+      {
+        "expectedDescription": "the low closed walnut credenza against the lower right paneled wall, with a tall olive tree at its far right and generous paneling exposed",
+        "realization": "realized",
+        "confidence": 0.97,
+        "evidence": "A low closed walnut credenza sits against the paneled wall on the right, with a tall olive tree at the far right and most of the paneling visible."
+      },
+      {
+        "expectedDescription": "the small tree print replaced by a large vertical textural abstract on the white wall",
+        "realization": "realized",
+        "confidence": 0.95,
+        "evidence": "The small tree print is replaced by a large vertical abstract artwork with a textured, earthy surface on the white wall."
+      },
+      {
+        "expectedDescription": "the ring light removed and a compact articulated blackened-bronze task lamp at the rear-left of the desk",
+        "realization": "realized",
+        "confidence": 0.94,
+        "evidence": "No ring light is visible; a compact articulated black task lamp sits at the rear-left of the desk."
+      },
+      {
+        "expectedDescription": "the workstation decluttered, cables concealed, printer and supplies discreet, with clear right-side circulation, no area rug and no ceiling fixture",
+        "realization": "realized",
+        "confidence": 0.9,
+        "evidence": "The workstation is much cleaner, cables are mostly concealed, supplies are minimized, the right side is open for circulation, and there is no area rug or ceiling fixture visible."
+      }
+    ],
+    "compositionStyleAssessment": {
+      "score": 93,
+      "rationale": "Strong Earthy Modern realization with warm walnut, muted green paneling, natural textures, and restrained decor. The required interventions are all visible and the room reads cohesive and elevated. Minor deductions only for slight residual workstation clutter/cable visibility and the composition feeling more staged than fully seamless."
+    },
+    "holisticStyleAssessment": {
+      "requestedStyle": "Earthy Modern",
+      "perceivedPrimaryStyle": "Earthy Modern",
+      "requestedStyleConfidence": 0.97,
+      "conflictingStyleSignals": [
+        "Office/workstation utility remains prominent",
+        "A few visible cables and equipment edges keep the scene slightly technical"
+      ],
+      "strongestConflict": "Office/workstation utility remains prominent"
+    },
+    "catalogFidelity": [
+      {
+        "product_id": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+        "detected": true,
+        "identity_confidence": 0.98,
+        "shape_match": 0.98,
+        "material_match": 0.99,
+        "color_match": 0.99,
+        "placement_match": 0.97,
+        "score": 99,
+        "evidence": "The lamp base matches the black ceramic, rounded-shoulder silhouette and matte finish, and it is placed on the credenza as intended."
+      },
+      {
+        "product_id": "d9fb520c-81e2-4102-b502-5c80b140db22",
+        "detected": true,
+        "identity_confidence": 0.97,
+        "shape_match": 0.98,
+        "material_match": 0.98,
+        "color_match": 0.96,
+        "placement_match": 0.97,
+        "score": 98,
+        "evidence": "The shade matches the burlap tapered form, light brown tone, and proportions closely, assembled on the lamp base in the correct location."
+      }
+    ],
+    "architectureFidelity": {
+      "preserved": true,
+      "confidence": 0.99,
+      "evidence": "Camera angle, crop, wall openings, paneled feature wall, ceiling line, and room proportions remain faithful to the original room."
+    }
+  },
+  "qcErrors": [],
+  "events": [
+    {
+      "message": "Ranked room-compatible catalog products",
+      "fields": {
+        "roomType": "home-office",
+        "styleId": "earthy-modern",
+        "compatibleProductCount": 19,
+        "exactStyleMatchCount": 0,
+        "roomFallbackCount": 19,
+        "categoriesFound": [
+          "chair",
+          "table",
+          "decor",
+          "lamp",
+          "rug",
+          "storage"
+        ],
+        "rejectedProducts": [
+          {
+            "id": "58393654-9b58-4b0c-a371-326fda8ed6b6",
+            "name": "Deliah II Tall Natural Wood 3-Drawer Nightstand",
+            "category": "storage",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "6e30ab9a-e206-44b0-808c-4d6f638ec0b8",
+            "name": "Natural Wood Basketball Hoop",
+            "category": "decor",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "78195134-5e0b-415c-bd1e-162e22838420",
+            "name": "Macy's Radley Couch",
+            "category": "sofa",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "a0e877fd-d1d8-4a3f-86d0-545b614d9f02",
+            "name": "Play Your Way Play Set, Chenille",
+            "category": "sofa",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "a2c299eb-6306-4c27-a68a-bb2921ef01a2",
+            "name": "Deliah Tall Natural Wood 46\" 9 Drawer Chest",
+            "category": "storage",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "d7f2a431-3d07-497a-9a46-bf038ad3b76d",
+            "name": "Chris Loves Julia Ruffle Rattan Chandelier",
+            "category": "chandelier",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "e25ea452-99a9-4974-8ae9-bf60017a181f",
+            "name": "Carolina Craft Table",
+            "category": "table",
+            "reason": "not tagged for home-office"
+          }
+        ]
+      }
+    },
+    {
+      "message": "Starting the single Design Director V2 acceptance render",
+      "fields": {
+        "pipelineVersion": "v2",
+        "candidateCount": 1,
+        "autoRegenerationEnabled": false,
+        "rendererPromptWordCount": 298,
+        "referenceManifest": [
+          {
+            "imageNumber": 1,
+            "kind": "original-room",
+            "label": "Original room authority"
+          },
+          {
+            "imageNumber": 2,
+            "kind": "selected-catalog-product",
+            "label": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee"
+          },
+          {
+            "imageNumber": 3,
+            "kind": "selected-catalog-product",
+            "label": "Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee"
+          }
+        ]
+      }
+    },
+    {
+      "message": "Single image preserved; beginning report-only QC without regeneration",
+      "fields": {
+        "imagePath": "reports/design-director-v2-render-office-2026-09-08T04-14-11-918Z-9eca11c8.png",
+        "generatedImageSha256": "826751884825b6e1765c5547b1df5ec9d0d7fdd10a8350d231ef36e0fc5d85b6",
+        "imageGenerationCount": 1
+      }
+    },
+    {
+      "message": "Managed report-only post-render QC ran successfully",
+      "fields": {
+        "grader_provider": "managed_openai",
+        "grader_outcome": "ran"
+      }
+    }
+  ]
+}

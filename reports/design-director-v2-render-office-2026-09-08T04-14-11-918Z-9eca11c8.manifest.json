@@ -1,0 +1,16 @@
+{
+  "runId": "2026-09-08T04-14-11-918Z-9eca11c8",
+  "image": {
+    "path": "reports/design-director-v2-render-office-2026-09-08T04-14-11-918Z-9eca11c8.png",
+    "sha256": "826751884825b6e1765c5547b1df5ec9d0d7fdd10a8350d231ef36e0fc5d85b6"
+  },
+  "report": {
+    "path": "reports/design-director-v2-render-office-2026-09-08T04-14-11-918Z-9eca11c8.json",
+    "sha256": "58dc406b586ef5d07c9acfc997c9b9f2db2cac4f38f694b23566826560d231cf"
+  },
+  "sourceCompilerReport": {
+    "path": "reports/design-director-v2-renderer-compiler-office-2026-09-08T03-41-05-996Z-9eca11c8.json",
+    "sha256": "5f4f6822b893f2f26222ba4b80edb64bd5392d3bcb697e466d3d178ab919e309"
+  },
+  "imageGenerationCount": 1
+}

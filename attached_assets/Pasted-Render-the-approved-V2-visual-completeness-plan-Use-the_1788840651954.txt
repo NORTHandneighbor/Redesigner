@@ -1,0 +1,64 @@
+Render the approved V2 visual-completeness plan
+Use the existing approved V2 DesignDirectorPlan and the accepted 298-word renderer prompt exactly as compiled.
+Do not rerun the Design Director.
+Do not modify the plan.
+Do not modify the renderer prompt.
+Do not add additional catalog products or supporting-design items.
+Use:
+Image 1 = original room
+Image 2 = Ceramic Lamp Base Black
+Image 3 = Burlap Tapered Lamp Shade Brown
+Generate exactly one GPT Image 2 candidate.
+No automatic regeneration.
+After generation, run post-render QC and separately evaluate:
+Architecture fidelity
+Camera/crop fidelity
+Catalog lamp-base fidelity
+Catalog lamp-shade fidelity
+Lamp components correctly assembled as one lamp
+Existing desk retained
+Monitor and monitor arm retained
+Replacement mushroom/camel task chair realized
+Low walnut credenza realized
+Credenza positioned against lower right paneled wall
+Large vertical abstract artwork realized on white wall
+Tall olive tree realized at far right of credenza
+Articulated task lamp realized at rear-left of desk
+Ring light removed
+Workstation visibly decluttered
+Printer/supplies visually discreet
+Cables visually concealed
+Right-side circulation preserved
+Paneled wall remains substantially exposed
+No area rug
+No ceiling fixture
+Also perform a holistic visual assessment:
+{
+  perceivedPrimaryStyle: string;
+  earthyModernConfidence: number;
+  compositionStyleScore: number;
+  wholeRoomFeelsResolved: boolean;
+  visualBlankSpaceAssessment: {
+    status: "intentional" | "under_designed";
+    rationale: string;
+  };
+  supportingDesignRealization: {
+    credenza: ...;
+    artwork: ...;
+    oliveTree: ...;
+    taskChair: ...;
+    taskLamp: ...;
+    credenzaStyling: ...;
+  };
+}
+Pay particular attention to the issue that triggered this iteration:
+Does the right side now feel intentionally designed and visually balanced, or does the room still read as sparse despite the approved supporting design?
+Do not judge completeness by object count alone.
+Also report:
+final prompt word count
+total V2 planning calls associated with this approved plan
+whether a correction call was used
+image generation count
+immutable report/image hashes
+Preserve the image and report as an immutable linked pair.
+Stop after the single image.
