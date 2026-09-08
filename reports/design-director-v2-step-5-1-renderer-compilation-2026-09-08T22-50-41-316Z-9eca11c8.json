@@ -1,0 +1,169 @@
+{
+  "reportType": "v2-step-5-1-renderer-compilation",
+  "pipelineVersion": "v2",
+  "acceptanceStage": "renderer_compilation_only",
+  "runStartedAt": "2026-09-08T22:50:41.316Z",
+  "sourceValidationReport": {
+    "path": "reports/design-director-v2-step-4-1-revalidation-2026-09-08T22-27-28-091Z-9eca11c8-1de65c58050e.json",
+    "sha256": "73724c2248cf4f6519720e112cb26ef02bdd2a9fe25fbd47ec893e97258027aa",
+    "status": "valid"
+  },
+  "sourcePlanC": {
+    "path": "reports/design-director-v2-cross-room-office-2026-09-08T21-54-50-809Z-9eca11c8-032448eb5d87.raw.json",
+    "sha256": "1f706925e4016d83d47181d27e63752a4ed3d74100f1de2cdb9e503e5277798d"
+  },
+  "exactCorrectedPlanSha256": "c78f73240926007c393c0021407c242d5c36f36490afb3005b7809c59d5d0bc4",
+  "compilerResult": "compiled",
+  "compilerFailure": null,
+  "exactRendererPromptOutput": "ORIGINAL ROOM\nMatch Image 1's camera, crop, perspective, room geometry, openings, ceiling and permanent architecture exactly.\n\nDESIGN\nCreate a warm, collected Earthy Modern office with a compact residential guest-and-reading zone. Retain teal paneled wall, natural wood cap, substantial wood desk, monitor and monitor arm as the left workstation anchor; conceal cables, peripherals and supplies. Replace the existing task chair with dark ergonomic upholstered seating. On the open right side, group a low clay or tobacco guest chair with a compact round travertine or dark-walnut pedestal table, the catalog lamp; place a tall airy olive tree in a matte clay planter behind. Add a restrained lumbar cushion and light wool throw to the guest chair. Replace the small tree print with large abstract art on the white wall. Add a blackened-metal plug-in task lamp at the desk's rear-left. Keep the teal paneling substantially visible and open carpet between the workstation and guest zone. No ceiling fixture, area rug, long console, storage wall and deep recliner.\n\nCATALOG PRODUCTS\nAssemble Image 2's Ceramic Lamp Base Black with Image 3's Burlap Tapered Lamp Shade Brown as one complete table lamp. Match referenced proportions, materials, texture, finish and construction exactly. Place the assembled lamp on the pedestal table beside the guest chair.\n\nMATERIAL + STYLING\nUse warm dark wood, muted teal, parchment, mushroom, clay, espresso and charcoal; layer wool-linen, travertine or walnut, matte ceramic, natural fiber, aged brass and blackened metal in tactile, low-sheen finishes.\n\nLIGHTING + PHOTOGRAPHY\nUse layered plug-in lighting: a focused desk task lamp and warm ambient light from the catalog lamp, with warm-neutral high-CRI bulbs, realistic brightness and soft shadows. Photorealistic interior photography with natural texture, straight architecture and restrained contrast.",
+  "promptAcceptedByCompiler": true,
+  "rendererPromptWordCount": 280,
+  "rendererSections": [
+    "ORIGINAL ROOM",
+    "DESIGN",
+    "CATALOG PRODUCTS",
+    "MATERIAL + STYLING",
+    "LIGHTING + PHOTOGRAPHY"
+  ],
+  "imageReferenceManifest": [
+    {
+      "imageNumber": 1,
+      "kind": "original-room",
+      "label": "Original room authority"
+    },
+    {
+      "imageNumber": 2,
+      "kind": "selected-catalog-product",
+      "label": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee"
+    },
+    {
+      "imageNumber": 3,
+      "kind": "selected-catalog-product",
+      "label": "Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee"
+    }
+  ],
+  "selectedCatalogIdsRepresented": [
+    "b271278c-ba8c-430a-9011-6cbf8a639c39",
+    "d9fb520c-81e2-4102-b502-5c80b140db22"
+  ],
+  "rejectedProductsAbsent": true,
+  "rejectedProductNamesPresent": [],
+  "chandelier": {
+    "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+    "appearsInPrompt": false,
+    "appearsInReferences": false
+  },
+  "designQualityExemplars": {
+    "sentToRenderer": false,
+    "presentInReferenceManifest": false,
+    "termsPresentInPrompt": []
+  },
+  "supportingDesign": {
+    "nonShoppable": true,
+    "productReferences": [
+      "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee",
+      "Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee"
+    ]
+  },
+  "semanticCompressionDecisions": {
+    "includedMajorVisualTransformations": [
+      "Create a warm, collected Earthy Modern office with a compact residential guest-and-reading zone.",
+      "Retain teal paneled wall, natural wood cap, substantial wood desk, monitor and monitor arm as the left workstation anchor; conceal cables, peripherals and supplies.",
+      "Replace the existing task chair with dark ergonomic upholstered seating.",
+      "On the open right side, group a low clay or tobacco guest chair with a compact round travertine or dark-walnut pedestal table, the catalog lamp; place a tall airy olive tree in a matte clay planter behind.",
+      "Add a restrained lumbar cushion and light wool throw to the guest chair.",
+      "Replace the small tree print with large abstract art on the white wall.",
+      "Add a blackened-metal plug-in task lamp at the desk's rear-left.",
+      "Keep the teal paneling substantially visible and open carpet between the workstation and guest zone.",
+      "No ceiling fixture, area rug, long console, storage wall and deep recliner."
+    ],
+    "omittedOperationalDetails": [
+      "Under-desk cable tray",
+      "power strip",
+      "cord sleeves",
+      "cord channel"
+    ],
+    "compressionSteps": [
+      {
+        "tier": "organization",
+        "instruction": "rich-plan-semantic-groups",
+        "before": "Preserve the muted teal paneled focal wall, natural wood cap, and substantial existing desk while transforming the open right half into a compact residential guest-and-reading zone. Use tailored dark accents, clay upholstery, warm plug-in lighting, ceramic, greenery, and restrained art to make the room feel collected, welcoming, and complete without obstructing circulation or requiring new infrastructure. Maintain the existing workstation, computer monitor, and monitor arm Provide an ergonomic task chair Retain dedicated plug-in task lighting at the desk Preserve the clear path along the desk's right side and across the center-right floor Add concealed cable, peripheral, and waste management Provide compact occasional seating for reading or a guest Add layered plug-in ambient lighting without altering the ceiling or electrical system Preserve the paneled teal wall, natural wood cap, white walls, white baseboards, wall-to-wall carpet, high ceiling volume, and existing circulation geometry. Remove the plastic waste bin, floor basket of electronics, bag, loose papers, visible adapters, and uncontrolled cords from the visible composition. Replace the existing white task chair with the tailored dark ergonomic chair. Replace the small tree print with the larger abstract artwork while retaining the same white-wall art zone. Consolidate peripherals and paper into the compact closed cabinet. Edit the desktop to the monitor, essential active equipment, task lamp, one ceramic vessel, and one small catchall tray. Retain the desk on the left as the primary working anchor, clear its perimeter, and consolidate technology into one controlled setup with dedicated plug-in task light. Create a compact guest-chair, pedestal-table, and ceramic-lamp vignette in the open right half while preserving the established circulation paths. Treat the teal paneled wall as architecture rather than a display surface; keep its center open and concentrate movable layers low and toward the far-right edge. Balance the left-heavy desk with the clay chair, dark ceramic lamp, and airy olive tree while maintaining visible open carpet between the two zones. Scale the replacement artwork to the high white wall and use restrained asymmetry rather than a gallery arrangement. Conceal floor cords and utility objects so the carpet reads as deliberate breathing room instead of leftover space. Low-profile guest chair in textured clay or tobacco wool-linen with a dark wood base and a maximum depth near 32 inches Compact round pedestal table in honed travertine or dark walnut Tailored ergonomic task chair in espresso leather or charcoal performance upholstery with blackened metal details Adjustable plug-in desk task lamp in blackened metal with a restrained aged-brass detail Large framed abstract work on linen or handmade paper in parchment, charcoal, muted rust, and a trace of deep blue Tall airy olive tree in a broad matte clay planter Textured lumbar cushion and lightweight wool throw in oatmeal, mushroom, and muted rust Under-desk cable tray, concealed power strip, cord sleeves, and adhesive baseboard cord channel Compact flat-front peripheral cabinet in espresso-stained oak Lidded woven wastebasket in a dark natural fiber",
+        "after": "Create a warm, collected Earthy Modern office with a compact residential guest-and-reading zone. Retain teal paneled wall, natural wood cap, substantial wood desk, monitor and monitor arm as the left workstation anchor; conceal cables, peripherals and supplies. Replace the existing task chair with dark ergonomic upholstered seating. On the open right side, group a low clay or tobacco guest chair with a compact round travertine or dark-walnut pedestal table, the catalog lamp; place a tall airy olive tree in a matte clay planter behind. Add a restrained lumbar cushion and light wool throw to the guest chair. Replace the small tree print with large abstract art on the white wall. Add a blackened-metal plug-in task lamp at the desk's rear-left. Keep the teal paneling substantially visible and open carpet between the workstation and guest zone. No ceiling fixture, area rug, long console, storage wall and deep recliner."
+      }
+    ],
+    "intentionallyOmittedReasoning": [
+      "catalog rejection rationales and rejected-product metadata",
+      "validation diagnostics and quantitative-geometry uncertainty",
+      "catalog IDs and schema/internal evidence terminology",
+      "Design Director exemplar images and qualitative comparison reasoning",
+      "cable trays, power strips, cord sleeves, and other invisible hardware"
+    ],
+    "intentionallyMerged": [
+      "The selected ceramic base and burlap shade are compiled as one assembled lamp while retaining two exact product references."
+    ],
+    "observedFailure": []
+  },
+  "visualPriorityChecks": {
+    "originalRoomAuthority": true,
+    "existingDeskMonitorArm": true,
+    "tailoredDarkTaskChair": true,
+    "compactGuestReadingVignette": true,
+    "clayGuestChair": true,
+    "compactPedestalTable": true,
+    "assembledSelectedLamp": false,
+    "oliveTree": true,
+    "largeAbstractArtwork": true,
+    "pluginDeskTaskLamp": true,
+    "tealWallVisible": true,
+    "openCirculation": true,
+    "restrainedTextiles": true,
+    "earthyModernRelationships": true,
+    "layeredPluginLighting": true,
+    "residentialCharacter": true
+  },
+  "controls": {
+    "designDirectorCallCount": 0,
+    "correctionCallCount": 0,
+    "rendererCompilerInvocationCountThisReport": 1,
+    "historicalStep5FailedCompilerInvocationCount": 2,
+    "imageGenerationCallCount": 0,
+    "rendererReferencesSentToImageModel": false
+  },
+  "acceptance": {
+    "sourceValidationStatusValid": true,
+    "exactPlanUnchanged": true,
+    "allFiveSectionsPresent": true,
+    "promptWordCountInTargetRange": true,
+    "promptWithinHardMaximum": true,
+    "onlySelectedCatalogReferences": true,
+    "rejectedProductsAbsent": true,
+    "designExemplarsAbsentFromReferences": true,
+    "designExemplarsAbsentFromPrompt": true,
+    "supportingDesignNonShoppable": true,
+    "metadataAbsent": true,
+    "originalRoomAuthority": true,
+    "existingDeskMonitorArm": true,
+    "tailoredDarkTaskChair": true,
+    "compactGuestReadingVignette": true,
+    "clayGuestChair": true,
+    "compactPedestalTable": true,
+    "assembledSelectedLamp": false,
+    "oliveTree": true,
+    "largeAbstractArtwork": true,
+    "pluginDeskTaskLamp": true,
+    "tealWallVisible": true,
+    "openCirculation": true,
+    "restrainedTextiles": true,
+    "earthyModernRelationships": true,
+    "layeredPluginLighting": true,
+    "residentialCharacter": true,
+    "designDirectorCallCount": true,
+    "correctionCallCount": true,
+    "imageGenerationCallCount": true,
+    "stoppedBeforeImageGeneration": true
+  },
+  "failedChecks": [
+    "assembledSelectedLamp"
+  ],
+  "stoppedBeforeImageGeneration": true
+}

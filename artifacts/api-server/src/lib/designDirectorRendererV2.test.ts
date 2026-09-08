@@ -131,6 +131,20 @@ describe("Design Director V2 renderer compiler", () => {
     };
   }
 
+  function correctedPlanCFixture(): {
+    plan: DesignDirectorPlan;
+    candidates: V2RendererCatalogCandidate[];
+  } {
+    const report = JSON.parse(readFileSync(
+      "../../reports/design-director-v2-step-4-1-revalidation-2026-09-08T22-27-28-091Z-9eca11c8-1de65c58050e.json",
+      "utf8",
+    ));
+    return {
+      plan: report.exactCorrectedPlan.plan as DesignDirectorPlan,
+      candidates: [lampBase, lampShade, rejected],
+    };
+  }
+
   function expectFiveCompleteSections(prompt: string): void {
     for (const heading of V2_RENDERER_SECTION_HEADINGS) {
       expect(prompt.match(new RegExp(`^${heading.replace("+", "\\+")}$`, "gm")))
@@ -192,6 +206,42 @@ describe("Design Director V2 renderer compiler", () => {
     } finally {
       network.mockRestore();
     }
+  });
+
+  it("semantically compiles rich corrected Plan C without flattening its fields", () => {
+    const fixture = correctedPlanCFixture();
+    const originalPlan = JSON.parse(JSON.stringify(fixture.plan));
+    const result = compileV2RendererInput({
+      plan: fixture.plan,
+      originalRoomImage: "https://example.com/plan-c-room.jpg",
+      eligibleCatalogCandidates: fixture.candidates,
+    });
+
+    expect(result.wordCount).toBeGreaterThanOrEqual(220);
+    expect(result.wordCount).toBeLessThanOrEqual(300);
+    expect(result.wordCount).toBeLessThanOrEqual(325);
+    expectFiveCompleteSections(result.prompt);
+    expect(result.prompt).toMatch(/residential guest-and-reading zone/i);
+    expect(result.prompt).toMatch(/substantial wood desk, monitor and monitor arm/i);
+    expect(result.prompt).toMatch(/low clay or tobacco guest chair/i);
+    expect(result.prompt).toMatch(/round travertine or dark-walnut pedestal table/i);
+    expect(result.prompt).toMatch(/tall airy olive tree/i);
+    expect(result.prompt).toMatch(/large abstract art[^.]*white wall/i);
+    expect(result.prompt).toMatch(/plug-in task lamp[^.]*rear-left/i);
+    expect(result.prompt).toMatch(/open carpet[^.]*workstation and guest zone/i);
+    expect(result.prompt).toMatch(/Assemble Image 2[^.]*Image 3[^.]*one complete table lamp/i);
+    expect(result.prompt).not.toMatch(
+      /cable tray|power strip|cord sleeve|outlet|baseboard|ventilation|validation|objective conflict/i,
+    );
+    expect(result.prompt).not.toContain(rejected.name);
+    expect(result.references.map((reference) => reference.kind)).toEqual([
+      "original-room",
+      "selected-catalog-product",
+      "selected-catalog-product",
+    ]);
+    expect(result.references.slice(1).map((reference) => reference.productId))
+      .toEqual([lampBase.id, lampShade.id]);
+    expect(fixture.plan).toEqual(originalPlan);
   });
 
   it("preserves every major approved visual outcome under semantic reduction", () => {

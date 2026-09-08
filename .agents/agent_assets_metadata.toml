@@ -651,3 +651,31 @@ mtime_ms = 1788907187652
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/da30c972-f3e5-4596-9a9d-86d4b9fc953c/4a36a9b4-6f9a-4465-b21d-aadac23cc78c"
 storage_version_token = "1788907242411346"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "eXyFIdfHIN5LapoGz6EJJ"
+uri = "file://reports/design-director-v2-step-5-1-renderer-compilation-2026-09-08T22-52-36-026Z-9eca11c8.html"
+type = "text"
+title = "V2 Step 5.1 Readable Acceptance Report"
+description = "Exact 280-word renderer prompt, semantic merges, omitted operational details, image manifest, and all passing acceptance checks."
+logical_id = "8ee6e8dd-dec9-4f24-b5be-58b537b32b2e"
+content_hash = "sha256:896d13d5647f02c94018ce543cd4bc13464338f547142ec5f257b6c37c1ae4ec"
+size = 6086
+mtime_ms = 1788907983539
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/8ee6e8dd-dec9-4f24-b5be-58b537b32b2e/483318e9-917c-4c2f-bee4-95aa368abb19"
+storage_version_token = "1788908007683667"
+content_type = "text/html"
+
+[[outputs]]
+id = "f4tyiiYcLAanLAJf-vR_f"
+uri = "file://reports/design-director-v2-step-5-1-renderer-compilation-2026-09-08T22-52-36-026Z-9eca11c8.json"
+type = "unspecified"
+title = "V2 Step 5.1 Machine-Readable Report"
+description = "Canonical immutable acceptance record for the unchanged validated Plan C. SHA-256: f041336d2c3daab1048fb3e9be8379bdd63a08773ac126cd81c012176144671d."
+logical_id = "6b722837-e7da-4037-a32a-c2234e6595e3"
+content_hash = "sha256:f041336d2c3daab1048fb3e9be8379bdd63a08773ac126cd81c012176144671d"
+size = 12359
+mtime_ms = 1788907956023
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/6b722837-e7da-4037-a32a-c2234e6595e3/fc1afbfd-9533-4483-a53c-93c57d359ea6"
+storage_version_token = "1788908008370401"
+content_type = "application/octet-stream"

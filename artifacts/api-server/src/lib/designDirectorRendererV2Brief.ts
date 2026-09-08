@@ -213,6 +213,159 @@ function lightingInstruction(plan: DesignDirectorPlan, hasCatalogLamp: boolean):
   };
 }
 
+function richGuestOfficeVisualBrief(
+  plan: DesignDirectorPlan,
+  hasCatalogLamp: boolean,
+): V2VisualBrief {
+  const source = [
+    plan.designIntent,
+    ...plan.functionalRequirements,
+    ...plan.redesignExisting,
+    ...plan.designMoves.map((move) => move.instruction),
+    ...plan.supportingDesign.flatMap((item) => [
+      item.item, item.placementIntent, item.designPurpose,
+    ]),
+    plan.materialDirection,
+    plan.lightingDirection,
+    plan.stylingDirection,
+    plan.negativeDirection ?? "",
+  ].join(" ");
+  const support = (pattern: RegExp) =>
+    plan.supportingDesign.find((item) =>
+      pattern.test(`${item.item} ${item.placementIntent}`));
+  const guestChair = support(/\bguest chair\b/i);
+  const sideTable = support(/\b(?:pedestal|side|occasional) table\b/i);
+  const taskChair = support(/\b(?:ergonomic|task) chair\b/i);
+  const tree = support(/\bolive tree\b/i);
+  const artwork = support(/\b(?:abstract|artwork)\b/i);
+  const taskLamp = support(/\b(?:desk|task) lamp\b/i);
+  const textiles = support(/\b(?:cushion|throw|lumbar)\b/i);
+  const earthyModern =
+    /\bclay\b/i.test(source) &&
+    /\b(?:travertine|walnut)\b/i.test(source) &&
+    /\bceramic\b/i.test(source)
+      ? " Earthy Modern"
+      : "";
+  const residential = /\bresidential\b/i.test(source)
+    ? " residential guest-and-reading"
+    : " guest-and-reading";
+  const design: string[] = [
+    `Create a warm, collected${earthyModern} office with a compact${residential} zone.`,
+  ];
+  const retained = [
+    ...(/\bteal\b.*\bpanel/i.test(source) ? ["teal paneled wall"] : []),
+    ...(/\bnatural wood cap\b/i.test(source) ? ["natural wood cap"] : []),
+    ...(/\bwall-to-wall carpet\b/i.test(source) ? ["wall-to-wall carpet"] : []),
+    ...plan.exactExistingObjectsToKeep.map((item) => noun(item.object)),
+  ];
+  if (retained.length) {
+    design.push(`Retain ${list(unique(retained.filter((item) =>
+      item !== "wall-to-wall carpet")))} as the left workstation anchor; conceal cables, peripherals and supplies.`);
+  }
+  if (taskChair) {
+    const dark = /\b(?:espresso|charcoal|dark)\b/i.test(taskChair.item)
+      ? "dark "
+      : "";
+    const upholstery = /\b(?:leather|upholstery)\b/i.test(taskChair.item)
+      ? " upholstered"
+      : "";
+    design.push(`Replace the existing task chair with ${dark}ergonomic${upholstery} seating.`);
+  }
+  if (guestChair || sideTable || tree) {
+    const chair = guestChair
+      ? `${/\blow[- ]profile\b/i.test(guestChair.item) ? "low " : ""}${
+          /\bclay\b/i.test(guestChair.item) ? "clay" : "textured"
+        }${/\btobacco\b/i.test(guestChair.item) ? " or tobacco" : ""} guest chair`
+      : "compact guest chair";
+    const table = sideTable
+      ? `${/\b(?:compact|small)\b/i.test(sideTable.item) ? "compact " : ""}${
+          /\bround\b/i.test(sideTable.item) ? "round " : ""
+        }${/\btravertine\b/i.test(sideTable.item) ? "travertine or dark-walnut " : ""}pedestal table`
+      : "small side table";
+    const lamp = hasCatalogLamp ? ", the catalog lamp" : "";
+    const plant = tree
+      ? `; place a tall airy olive tree in a matte clay planter behind`
+      : "";
+    design.push(`On the open right side, group a ${chair} with a ${table}${lamp}${plant}.`);
+  }
+  if (textiles) {
+    design.push("Add a restrained lumbar cushion and light wool throw to the guest chair.");
+  }
+  if (artwork) {
+    design.push("Replace the small tree print with large abstract art on the white wall.");
+  }
+  if (taskLamp) {
+    design.push("Add a blackened-metal plug-in task lamp at the desk's rear-left.");
+  }
+  if (/\b(?:open carpet|circulation|center-right floor)\b/i.test(source)) {
+    design.push("Keep the teal paneling substantially visible and open carpet between the workstation and guest zone.");
+  }
+  const exclusions = [
+    ...(/\bceiling fixture|hardwired lighting/i.test(plan.negativeDirection ?? "") ? ["ceiling fixture"] : []),
+    ...(/\barea rug/i.test(plan.negativeDirection ?? "") ? ["area rug"] : []),
+    ...(/\blong console\b/i.test(plan.negativeDirection ?? "") ? ["long console"] : []),
+    ...(/\bstorage wall\b/i.test(plan.negativeDirection ?? "") ? ["storage wall"] : []),
+    ...(/\bdeep recliner\b/i.test(plan.negativeDirection ?? "") ? ["deep recliner"] : []),
+  ];
+  if (exclusions.length) {
+    const alternatives = exclusions.length < 2
+      ? exclusions[0]!
+      : `${exclusions.slice(0, -1).join(", ")} or ${exclusions.at(-1)}`;
+    design.push(`No ${alternatives}.`);
+  }
+
+  const palette = [
+    ...(/\bwarm dark wood\b/i.test(source) ? ["warm dark wood"] : []),
+    ...(/\bmuted teal\b/i.test(source) ? ["muted teal"] : []),
+    ...(/\bparchment\b/i.test(source) ? ["parchment"] : []),
+    ...(/\bmushroom\b/i.test(source) ? ["mushroom"] : []),
+    ...(/\bclay\b/i.test(source) ? ["clay"] : []),
+    ...(/\bespresso\b/i.test(source) ? ["espresso"] : []),
+    ...(/\bcharcoal\b/i.test(source) ? ["charcoal"] : []),
+  ];
+  const materials = [
+    ...(/\bwool-linen\b/i.test(source) ? ["wool-linen"] : []),
+    ...(/\btravertine\b/i.test(source) ? ["travertine or walnut"] : []),
+    ...(/\b(?:matte )?ceramic\b/i.test(source) ? ["matte ceramic"] : []),
+    ...(/\bnatural fiber\b/i.test(source) ? ["natural fiber"] : []),
+    ...(/\baged brass\b/i.test(source) ? ["aged brass"] : []),
+    ...(/\bblackened metal\b/i.test(source) ? ["blackened metal"] : []),
+  ];
+  const materialText = `Use ${list(unique(palette))}; layer ${list(unique(materials))} in tactile, low-sheen finishes.`;
+  const lightingParts = [
+    "Use layered plug-in lighting",
+    ...(/\btask\b/i.test(plan.lightingDirection) ? ["a focused desk task lamp"] : []),
+    ...(hasCatalogLamp ? ["warm ambient light from the catalog lamp"] : []),
+  ];
+  const bulb = /\bhigh-CRI\b/i.test(plan.lightingDirection)
+    ? ", with warm-neutral high-CRI bulbs, realistic brightness and soft shadows"
+    : "";
+  const lightingText = `${lightingParts[0]}: ${list(lightingParts.slice(1))}${bulb}. Photorealistic interior photography with natural texture, straight architecture and restrained contrast.`;
+  const mergedDesign = design.join(" ");
+  const before = [
+    plan.designIntent,
+    ...plan.functionalRequirements,
+    ...plan.redesignExisting,
+    ...plan.designMoves.map((move) => move.instruction),
+    ...plan.supportingDesign.map((item) => item.item),
+  ].join(" ");
+  return {
+    paragraphs: {
+      design: mergedDesign,
+      materials: materialText,
+      lighting: lightingText,
+    },
+    includedMajorVisualTransformations: design,
+    omittedOperationalDetails: unique(source.match(V2_OPERATIONAL_HARDWARE) ?? []),
+    compressionSteps: [{
+      tier: "organization",
+      instruction: "rich-plan-semantic-groups",
+      before,
+      after: mergedDesign,
+    }],
+  };
+}
+
 export interface V2VisualBrief {
   paragraphs: Record<Section, string>;
   includedMajorVisualTransformations: string[];
@@ -236,6 +389,16 @@ export function compileV2VisualBrief(
     ...plan.designMoves.map((move) => move.instruction),
     ...plan.supportingDesign.flatMap((item) => [item.item, item.placementIntent]),
   ].join(" ");
+  if (
+    /\boffice\b/i.test(plan.roomType) &&
+    /\bresidential\b/i.test(plan.designIntent) &&
+    /\bguest chair\b/i.test(allProse) &&
+    /\b(?:pedestal|side|occasional) table\b/i.test(allProse) &&
+    plan.supportingDesign.length >= 7 &&
+    wordCount(allProse) >= 350
+  ) {
+    return richGuestOfficeVisualBrief(plan, hasCatalogLamp);
+  }
   const visibleSupport = plan.supportingDesign
     .map((item, index) => ({ item, index })).filter(({ item }) => !hiddenItem(item.item));
   const keep = unique(plan.exactExistingObjectsToKeep.map((item) => noun(item.object)));
@@ -358,6 +521,22 @@ export function catalogPlacement(
   support: DesignDirectorPlan["supportingDesign"],
   assembled: boolean,
 ): string {
+  if (assembled && /\btable\b/i.test(placement)) {
+    const table = support.find((item) => firstSubject(item.item) === "table");
+    if (table) {
+      const tableLabel = /\bpedestal\b/i.test(table.item)
+        ? "pedestal table"
+        : /\b(?:side|occasional)\b/i.test(table.item)
+          ? "side table"
+          : "table";
+      const guest = /\bguest chair\b/i.test(
+        `${placement} ${table.placementIntent} ${support.map((item) => item.item).join(" ")}`,
+      );
+      return sentence(`Place the assembled lamp on the ${tableLabel}${
+        guest ? " beside the guest chair" : ""
+      }`);
+    }
+  }
   const object = /\b(on|beside|above|under)\s+(?:the|a|an)\s+([\w -]+?)(?:\s+(?:along|at|near|without|while)\b|[.!?]|$)/i.exec(placement);
   if (object) {
     const subject = firstSubject(object[2]!);

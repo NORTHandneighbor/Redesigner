@@ -236,7 +236,8 @@ const visualPriorityChecks = {
   compactGuestReadingVignette: /guest chair|guest vignette|reading/i.test(prompt),
   clayGuestChair: /clay|tobacco/i.test(prompt) && /guest chair|chair/i.test(prompt),
   compactPedestalTable: /round|pedestal|travertine|walnut/i.test(prompt) && /table/i.test(prompt),
-  assembledSelectedLamp: /assemble Image 2.*Image 3.*one lamp/i.test(prompt),
+  assembledSelectedLamp:
+    /assemble Image 2.*Image 3.*one (?:complete )?(?:table )?lamp/i.test(prompt),
   oliveTree: /olive tree/i.test(prompt),
   largeAbstractArtwork: /large.*abstract|abstract.*large/i.test(prompt),
   pluginDeskTaskLamp: /plug-in|task lamp/i.test(prompt),
@@ -283,9 +284,9 @@ const failedChecks = Object.entries(acceptance)
   .map(([name]) => name);
 const runStartedAt = new Date().toISOString();
 const runId = `${runStartedAt.replace(/[:.]/g, "-")}-${OFFICE_JOB_ID.slice(0, 8)}`;
-const reportPath = `reports/design-director-v2-step-5-renderer-compilation-${runId}.json`;
+const reportPath = `reports/design-director-v2-step-5-1-renderer-compilation-${runId}.json`;
 const report = {
-  reportType: "v2-step-5-renderer-compilation",
+  reportType: "v2-step-5-1-renderer-compilation",
   pipelineVersion: "v2",
   acceptanceStage: "renderer_compilation_only",
   runStartedAt,
@@ -358,8 +359,7 @@ const report = {
     designDirectorCallCount: 0,
     correctionCallCount: 0,
     rendererCompilerInvocationCountThisReport: 1,
-    priorFailedHarnessCompilerInvocationCount: 1,
-    totalRendererCompilerInvocationsThisTask: 2,
+    historicalStep5FailedCompilerInvocationCount: 2,
     imageGenerationCallCount: 0,
     rendererReferencesSentToImageModel: false,
   },
@@ -373,8 +373,8 @@ await fs.writeFile(resolveWorkspacePath(reportPath), serialized, { flag: "wx" })
 await fs.chmod(resolveWorkspacePath(reportPath), 0o444);
 console.log(JSON.stringify({
   event: failedChecks.length === 0
-    ? "design_director_v2_step_5_renderer_compilation_complete"
-    : "design_director_v2_step_5_renderer_compilation_failed",
+    ? "design_director_v2_step_5_1_renderer_compilation_complete"
+    : "design_director_v2_step_5_1_renderer_compilation_failed",
   reportPath,
   reportSha256: sha256(serialized),
   rendererPromptWordCount: promptWordCount,

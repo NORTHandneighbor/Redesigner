@@ -88,12 +88,23 @@ function rendererProductName(candidate: V2RendererCatalogCandidate): string {
 function catalogParagraph(plan: DesignDirectorPlan, selected: V2RendererCatalogCandidate[]): string {
   if (!selected.length) return "No catalog products are selected; introduce no shoppable substitutions.";
   const fidelity = "Match referenced proportions, materials, texture, finish and construction exactly.";
-  const base = plan.catalogSelections.findIndex((selection) => /\blamp base\b/i.test(selection.role));
-  const shade = plan.catalogSelections.findIndex((selection) => /\blamp shade\b/i.test(selection.role));
+  const componentText = (index: number) =>
+    `${plan.catalogSelections[index]?.role ?? ""} ${selected[index]?.name ?? ""}`;
+  const base = plan.catalogSelections.findIndex((_, index) =>
+    /\b(?:lamp\s+)?base\b/i.test(componentText(index)) &&
+    !/\bshade\b/i.test(componentText(index)));
+  const shade = plan.catalogSelections.findIndex((_, index) =>
+    /\bshade\b/i.test(componentText(index)));
+  const componentsAreCompatible = base >= 0 && shade >= 0 && base !== shade &&
+    [base, shade].every((index) =>
+      /\blamp|light/i.test(`${selected[index]?.category ?? ""} ${componentText(index)}`)) &&
+    /\b(?:pair|fit|complete|base|lamp)\b/i.test(
+      `${plan.catalogSelections[base]!.placementIntent} ${plan.catalogSelections[shade]!.placementIntent}`,
+    );
   if (selected.length === 2 && base >= 0 && shade >= 0 && base !== shade &&
-    /\b(?:pair|fit|complete lamp|base)\b/i.test(plan.catalogSelections[shade]!.placementIntent)) {
+    componentsAreCompatible) {
     return [
-      `Assemble Image ${base + 2}'s ${rendererProductName(selected[base]!)} with Image ${shade + 2}'s ${rendererProductName(selected[shade]!)} as one lamp.`,
+      `Assemble Image ${base + 2}'s ${rendererProductName(selected[base]!)} with Image ${shade + 2}'s ${rendererProductName(selected[shade]!)} as one complete table lamp.`,
       fidelity,
       catalogPlacement(plan.catalogSelections[base]!.placementIntent, plan.supportingDesign, true),
     ].join(" ");
