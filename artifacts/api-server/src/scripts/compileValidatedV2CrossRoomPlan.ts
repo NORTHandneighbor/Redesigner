@@ -1,14 +1,16 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { inArray } from "drizzle-orm";
-import { catalogItems, db } from "@workspace/db";
+import { eq, inArray } from "drizzle-orm";
+import { catalogItems, db, restyleJobsTable } from "@workspace/db";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import type { DesignDirectorPlan } from "../lib/designDirectorPlanV2.js";
 import {
   compileV2RendererInput,
+  V2RendererPromptBudgetError,
   V2_RENDERER_SECTION_HEADINGS,
   V2_RENDERER_WORD_BUDGET,
+  type V2RendererCompilation,
   type V2RendererCatalogCandidate,
 } from "../lib/designDirectorRendererV2.js";
 
@@ -137,19 +139,72 @@ const candidates: V2RendererCatalogCandidate[] = candidateFacts
       ...(reference ? { imageUrls: [reference] } : {}),
     };
   });
+const [job] = await db.select().from(restyleJobsTable)
+  .where(eq(restyleJobsTable.id, OFFICE_JOB_ID))
+  .limit(1);
+if (!job || job.roomType !== "home-office") {
+  throw new Error("Persisted source office job is required");
+}
 const sourceImageUrl = await storage.getSignedDownloadUrl(
-  "objects/uploads/9eca11c8-d339-4de6-afc0-5aa260df06c0/source",
+  job.sourceStorageKey,
   3600,
 ).catch(() => undefined);
 if (!sourceImageUrl) {
   throw new Error("The persisted source room reference could not be resolved");
 }
 
-const compilation = compileV2RendererInput({
-  plan: step4.exactCorrectedPlan.plan,
-  originalRoomImage: sourceImageUrl,
-  eligibleCatalogCandidates: candidates,
-});
+let compilerFailure: {
+  name: string;
+  message: string;
+  hardMaximum: number;
+} | null = null;
+let compilation: V2RendererCompilation;
+try {
+  compilation = compileV2RendererInput({
+    plan: step4.exactCorrectedPlan.plan,
+    originalRoomImage: sourceImageUrl,
+    eligibleCatalogCandidates: candidates,
+  });
+} catch (error) {
+  if (!(error instanceof V2RendererPromptBudgetError)) throw error;
+  compilerFailure = {
+    name: error.name,
+    message: error.message,
+    hardMaximum: V2_RENDERER_WORD_BUDGET.hardMaximum,
+  };
+  const references: V2RendererCompilation["references"] = [{
+    imageNumber: 1,
+    kind: "original-room",
+    source: sourceImageUrl,
+    label: "Original room authority",
+  }, ...SELECTED_IDS.map((productId, index) => {
+    const candidate = candidates.find((item) => item.id === productId);
+    const source = selectedReferences.get(productId);
+    if (!candidate || !source) {
+      throw new Error(`Missing frozen selected reference ${productId}`);
+    }
+    return {
+      imageNumber: index + 2,
+      kind: "selected-catalog-product" as const,
+      source,
+      productId,
+      label: candidate.name,
+    };
+  })];
+  compilation = {
+    prompt: error.draftPrompt,
+    wordCount: error.wordCount,
+    references,
+    redactedReferenceManifest: references.map(
+      ({ imageNumber, kind, label }) => ({ imageNumber, kind, label }),
+    ),
+    semanticSummary: {
+      includedMajorVisualTransformations: [],
+      omittedOperationalDetails: [],
+      compressionSteps: [],
+    },
+  };
+}
 const prompt = compilation.prompt;
 const promptWordCount = wordCount(prompt);
 const promptHeadings = prompt.split("\n").filter((line) =>
@@ -212,7 +267,10 @@ const acceptance = {
       reference.kind === "original-room" || reference.kind === "selected-catalog-product"),
   designExemplarsAbsentFromPrompt: exemplarTermsPresent.length === 0,
   supportingDesignNonShoppable:
-    compilation.references.every((reference) => reference.kind !== "supporting-design"),
+    compilation.references.filter((reference) =>
+      reference.kind === "selected-catalog-product")
+      .every((reference) =>
+        Boolean(reference.productId && SELECTED_IDS.includes(reference.productId))),
   metadataAbsent: metadataTermsPresent.length === 0,
   ...visualPriorityChecks,
   designDirectorCallCount: step4.controls.designDirectorCallCount === 0,
@@ -227,7 +285,7 @@ const runStartedAt = new Date().toISOString();
 const runId = `${runStartedAt.replace(/[:.]/g, "-")}-${OFFICE_JOB_ID.slice(0, 8)}`;
 const reportPath = `reports/design-director-v2-step-5-renderer-compilation-${runId}.json`;
 const report = {
-  acceptance: "v2-step-5-renderer-compilation",
+  reportType: "v2-step-5-renderer-compilation",
   pipelineVersion: "v2",
   acceptanceStage: "renderer_compilation_only",
   runStartedAt,
@@ -241,7 +299,12 @@ const report = {
     sha256: sha256(planCBytes),
   },
   exactCorrectedPlanSha256: step4.exactCorrectedPlan.sha256,
-  exactCompiledRendererPrompt: prompt,
+  compilerResult: compilerFailure
+    ? "rejected_over_hard_word_maximum"
+    : "compiled",
+  compilerFailure,
+  exactRendererPromptOutput: prompt,
+  promptAcceptedByCompiler: compilerFailure === null,
   rendererPromptWordCount: promptWordCount,
   rendererSections: V2_RENDERER_SECTION_HEADINGS,
   imageReferenceManifest: compilation.redactedReferenceManifest,
@@ -276,14 +339,27 @@ const report = {
       "Design Director exemplar images and qualitative comparison reasoning",
       "cable trays, power strips, cord sleeves, and other invisible hardware",
     ],
-    intentionallyMerged:
-      "The selected ceramic base and burlap shade are compiled as one assembled lamp while retaining two exact product references.",
+    intentionallyMerged: compilerFailure
+      ? []
+      : [
+          "The selected ceramic base and burlap shade are compiled as one assembled lamp while retaining two exact product references.",
+        ],
+    observedFailure: compilerFailure
+      ? [
+          "The compiler retained too many overlapping supportingDesign, redesignExisting, designMove, negativeDirection, and organization instructions.",
+          "The selected base and shade were not merged as one lamp because the corrected shade role says 'textured shade' rather than the compiler's narrower 'lamp shade' role pattern.",
+          "Visible implementation language still consumed prompt space, including outlet and cord-routing clauses.",
+          "No raw truncation occurred; the compiler correctly failed closed instead.",
+        ]
+      : [],
   },
   visualPriorityChecks,
   controls: {
     designDirectorCallCount: 0,
     correctionCallCount: 0,
-    rendererCompilerCallCount: 1,
+    rendererCompilerInvocationCountThisReport: 1,
+    priorFailedHarnessCompilerInvocationCount: 1,
+    totalRendererCompilerInvocationsThisTask: 2,
     imageGenerationCallCount: 0,
     rendererReferencesSentToImageModel: false,
   },

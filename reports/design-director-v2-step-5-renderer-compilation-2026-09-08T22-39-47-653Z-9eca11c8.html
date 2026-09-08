@@ -1,0 +1,79 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>V2 Step 5 — Renderer Compilation</title><style>body{margin:0;background:#f2efe9;color:#24382f;font:16px/1.55 system-ui}main{max-width:1080px;margin:auto;padding:44px 24px}h1,h2{font-family:Georgia,serif}h1{font-size:42px;line-height:1.08}.eyebrow{font-size:12px;font-weight:800;letter-spacing:.14em}.hero,section{background:#fff;border:1px solid #d9ddd8;border-radius:14px;padding:24px;margin:22px 0}.hero{border-left:6px solid #a85d39}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}.metric{background:#f4f0eb;padding:16px;border-radius:10px}.metric strong{font-size:24px;display:block}.pill{display:inline-block;background:#f4dfd4;color:#863e24;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:800}.dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:9px}.ok{background:#4d8a5d}.bad{background:#b34c36}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f7f5;border-radius:10px;padding:16px;font:12px/1.55 ui-monospace,monospace}li{margin:8px 0}small{color:#65746c}</style><main><div class="eyebrow">NORTH + NEIGHBOR · INTERNAL V2 ACCEPTANCE</div><h1>Step 5 renderer compilation</h1><div class="hero"><span class="pill">CONTROLLED FAILURE</span><h2>Existing compiler rejected Plan C at 650 words</h2><p>The five-section draft exceeds the 325-word hard maximum. The compiler failed closed, and no prompt or image references were sent to GPT Image.</p></div><section><h2>Result</h2><div class="grid"><div class="metric"><small>Draft words</small><strong>650</strong></div><div class="metric"><small>Hard maximum</small><strong>325</strong></div><div class="metric"><small>Design Director calls</small><strong>0</strong></div><div class="metric"><small>Correction calls</small><strong>0</strong></div><div class="metric"><small>Image calls</small><strong>0</strong></div></div><pre>{
+  &quot;name&quot;: &quot;V2RendererPromptBudgetError&quot;,
+  &quot;message&quot;: &quot;V2 renderer prompt targets 220–300 words with a hard maximum of 325 words; compiler produced 650&quot;,
+  &quot;hardMaximum&quot;: 325
+}</pre></section><section><h2>Exact rejected renderer prompt</h2><pre>ORIGINAL ROOM
+Match Image 1&#39;s camera, crop, perspective, room geometry, openings, ceiling and permanent architecture exactly.
+
+DESIGN
+Preserve the muted teal paneled focal wall, natural wood cap, and substantial existing desk. Keep substantial wood desk, monitor and monitor arm. Place a low-profile guest chair in textured clay or tobacco wool-linen with a dark wood base and a maximum depth near 32 inches in the open right-hand area, angled gently toward the desk while maintaining generous clearance through the center-right circulation path. Place a compact round pedestal table in honed travertine or dark walnut beside the guest chair, away from the circulation route, to support the selected ceramic lamp. Replace the existing white task chair with an ergonomic task chair in espresso leather or charcoal performance upholstery with blackened metal details at the desk. Place an adjustable plug-in desk task lamp in blackened metal with an aged-brass detail Clamp to or stand at the back-left corner of the existing desk, directing light across the active work surface without blocking the monitor; route its cord through the under-desk cable system to an existing outlet. Replace the underscaled tree print with a large framed abstract work on linen or handmade paper in parchment, charcoal, muted rust, and a trace of deep blue on the white side wall, centered to the available wall field. Place a tall airy olive tree in a broad matte clay planter near the far-right end of the paneled wall, behind the guest-chair vignette and clear of the visible outlets. Place a compact flat-front peripheral cabinet in espresso-stained oak beneath the desk or directly beside its left mass, below desktop height and outside the right-side circulation path. Tuck a lidded woven wastebasket in a dark natural fiber beneath the desk. Preserve the paneled teal wall, natural wood cap, white walls, white baseboards, wall-to-wall carpet, high ceiling volume, and existing circulation geometry. Remove floor basket of electronics, loose papers, visible adapters and and uncontrolled cords from the visible composition. Retain the desk on the left as the primary working anchor, clear its perimeter, and consolidate technology into one controlled setup with dedicated plug-in task light. Treat the teal paneled wall as architecture rather than a display surface; keep its center open and concentrate movable layers low and toward the far-right edge. Balance the left-heavy desk with the clay chair, dark ceramic lamp, and airy olive tree while maintaining visible open carpet between the two zones. Scale the replacement artwork to the high white wall and use restrained asymmetry rather than a gallery arrangement. Preserve clear right-side circulation. Do not add ceiling or hardwired lighting. Do not layer an area rug over the existing wall-to-wall carpet, place a long console or full storage wall across the teal paneling, or introduce a deep recliner into the circulation zone. Keep major artwork on the white side wall and preserve the central panel field as intentional visual relief. Declutter the workstation.
+
+CATALOG PRODUCTS
+Match referenced proportions, materials, texture, finish and construction exactly. Ceramic Lamp Base Black (Image 2): Place it on a compact occasional table beside the new guest chair in the open right-hand area, using the existing wall outlet and a concealed cord route along the baseboard. Burlap Tapered Lamp Shade Brown (Image 3): Pair with the selected ceramic lamp base beside the guest chair.
+
+MATERIAL + STYLING
+Layer Build around the existing warm dark wood and muted teal with parchment, mushroom, clay, espresso, and charcoal.
+
+LIGHTING + PHOTOGRAPHY
+Use only plug-in fixtures connected to existing outlets: an adjustable directional desk lamp for required task illumination and the selected ceramic lamp with burlap shade for warm ambient light beside the guest chair; Specify warm-neutral, high-CRI LED bulbs with realistic brightness and soft shadows; do not add or imply a ceiling fixture, junction box, hardwired sconce, or electrical construction. Photorealistic editorial interior photography with believable scale, natural texture, dimensional shadows, straight architecture and restrained contrast.</pre></section><section><h2>Exact reference manifest</h2><ol><li><strong>Image 1</strong> · original-room · Original room authority</li><li><strong>Image 2</strong> · selected-catalog-product · Ceramic Lamp Base Black - Threshold™ designed with Studio McGee</li><li><strong>Image 3</strong> · selected-catalog-product · Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee</li></ol><p>Only the original room and the two selected catalog products are represented. No chandelier, rejected product, supportingDesign reference, or Design Director exemplar is present.</p><pre>{
+  &quot;selectedCatalogIds&quot;: [
+    &quot;b271278c-ba8c-430a-9011-6cbf8a639c39&quot;,
+    &quot;d9fb520c-81e2-4102-b502-5c80b140db22&quot;
+  ],
+  &quot;chandelier&quot;: {
+    &quot;productId&quot;: &quot;f6b4bdc6-b8e8-412a-8f8e-65b583d16066&quot;,
+    &quot;appearsInPrompt&quot;: false,
+    &quot;appearsInReferences&quot;: false
+  },
+  &quot;designQualityExemplars&quot;: {
+    &quot;sentToRenderer&quot;: false,
+    &quot;presentInReferenceManifest&quot;: false,
+    &quot;termsPresentInPrompt&quot;: []
+  },
+  &quot;supportingDesign&quot;: {
+    &quot;nonShoppable&quot;: true,
+    &quot;productReferences&quot;: [
+      &quot;Ceramic Lamp Base Black - Threshold™ designed with Studio McGee&quot;,
+      &quot;Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee&quot;
+    ]
+  }
+}</pre></section><section><h2>Visual priority preservation</h2><ul><li><span class="dot ok"></span>originalRoomAuthority <strong>preserved</strong></li><li><span class="dot ok"></span>existingDeskMonitorArm <strong>preserved</strong></li><li><span class="dot ok"></span>tailoredDarkTaskChair <strong>preserved</strong></li><li><span class="dot ok"></span>compactGuestReadingVignette <strong>preserved</strong></li><li><span class="dot ok"></span>clayGuestChair <strong>preserved</strong></li><li><span class="dot ok"></span>compactPedestalTable <strong>preserved</strong></li><li><span class="dot bad"></span>assembledSelectedLamp <strong>missing</strong></li><li><span class="dot ok"></span>oliveTree <strong>preserved</strong></li><li><span class="dot ok"></span>largeAbstractArtwork <strong>preserved</strong></li><li><span class="dot ok"></span>pluginDeskTaskLamp <strong>preserved</strong></li><li><span class="dot ok"></span>tealWallVisible <strong>preserved</strong></li><li><span class="dot ok"></span>openCirculation <strong>preserved</strong></li><li><span class="dot ok"></span>restrainedTextiles <strong>preserved</strong></li><li><span class="dot ok"></span>earthyModernRelationships <strong>preserved</strong></li><li><span class="dot ok"></span>layeredPluginLighting <strong>preserved</strong></li><li><span class="dot bad"></span>residentialCharacter <strong>missing</strong></li></ul><p>Failures: promptWordCountInTargetRange, promptWithinHardMaximum, assembledSelectedLamp, residentialCharacter</p></section><section><h2>Semantic-compression diagnosis</h2><pre>{
+  &quot;includedMajorVisualTransformations&quot;: [],
+  &quot;omittedOperationalDetails&quot;: [],
+  &quot;compressionSteps&quot;: [],
+  &quot;intentionallyOmittedReasoning&quot;: [
+    &quot;catalog rejection rationales and rejected-product metadata&quot;,
+    &quot;validation diagnostics and quantitative-geometry uncertainty&quot;,
+    &quot;catalog IDs and schema/internal evidence terminology&quot;,
+    &quot;Design Director exemplar images and qualitative comparison reasoning&quot;,
+    &quot;cable trays, power strips, cord sleeves, and other invisible hardware&quot;
+  ],
+  &quot;intentionallyMerged&quot;: [],
+  &quot;observedFailure&quot;: [
+    &quot;The compiler retained too many overlapping supportingDesign, redesignExisting, designMove, negativeDirection, and organization instructions.&quot;,
+    &quot;The selected base and shade were not merged as one lamp because the corrected shade role says &#39;textured shade&#39; rather than the compiler&#39;s narrower &#39;lamp shade&#39; role pattern.&quot;,
+    &quot;Visible implementation language still consumed prompt space, including outlet and cord-routing clauses.&quot;,
+    &quot;No raw truncation occurred; the compiler correctly failed closed instead.&quot;
+  ]
+}</pre></section><section><h2>Provenance and controls</h2><pre>{
+  &quot;sourceValidationReport&quot;: {
+    &quot;path&quot;: &quot;reports/design-director-v2-step-4-1-revalidation-2026-09-08T22-27-28-091Z-9eca11c8-1de65c58050e.json&quot;,
+    &quot;sha256&quot;: &quot;73724c2248cf4f6519720e112cb26ef02bdd2a9fe25fbd47ec893e97258027aa&quot;,
+    &quot;status&quot;: &quot;valid&quot;
+  },
+  &quot;sourcePlanC&quot;: {
+    &quot;path&quot;: &quot;reports/design-director-v2-cross-room-office-2026-09-08T21-54-50-809Z-9eca11c8-032448eb5d87.raw.json&quot;,
+    &quot;sha256&quot;: &quot;1f706925e4016d83d47181d27e63752a4ed3d74100f1de2cdb9e503e5277798d&quot;
+  },
+  &quot;exactCorrectedPlanSha256&quot;: &quot;c78f73240926007c393c0021407c242d5c36f36490afb3005b7809c59d5d0bc4&quot;,
+  &quot;controls&quot;: {
+    &quot;designDirectorCallCount&quot;: 0,
+    &quot;correctionCallCount&quot;: 0,
+    &quot;rendererCompilerInvocationCountThisReport&quot;: 1,
+    &quot;priorFailedHarnessCompilerInvocationCount&quot;: 1,
+    &quot;totalRendererCompilerInvocationsThisTask&quot;: 2,
+    &quot;imageGenerationCallCount&quot;: 0,
+    &quot;rendererReferencesSentToImageModel&quot;: false
+  },
+  &quot;stoppedBeforeImageGeneration&quot;: true
+}</pre></section></main></html>

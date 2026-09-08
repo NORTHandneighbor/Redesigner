@@ -623,3 +623,31 @@ mtime_ms = 1788906448091
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/524e7603-23c7-43f0-a81f-8c14815c59c9/970026b6-a4bf-4e91-a994-8c135b92ce42"
 storage_version_token = "1788906527685589"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "QzVRcECRqY1nLq4tOdK7Q"
+uri = "file://reports/design-director-v2-step-5-renderer-compilation-2026-09-08T22-39-47-653Z-9eca11c8.html"
+type = "text"
+title = "V2 Step 5 — renderer compilation result"
+description = "Readable controlled-failure report with the exact 650-word compiler draft, reference manifest, preserved/missing priorities, and zero-call controls."
+logical_id = "8aa7674f-ac1d-410f-904e-2c73ade86694"
+content_hash = "sha256:d4504566a61ea6f5bb5f160fc778b8fd191da81f637126b3ee7f9b7b751add74"
+size = 12031
+mtime_ms = 1788907224523
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/8aa7674f-ac1d-410f-904e-2c73ade86694/06306abb-5575-4781-bbf6-eda5b7ff57cb"
+storage_version_token = "1788907241752384"
+content_type = "text/html"
+
+[[outputs]]
+id = "gCv69cbFW0PHmKp4AbWuj"
+uri = "file://reports/design-director-v2-step-5-renderer-compilation-2026-09-08T22-39-47-653Z-9eca11c8.json"
+type = "unspecified"
+title = "Step 5 immutable compiler record"
+description = "Machine-readable renderer-compilation acceptance record for the exact validated Plan C. No image was generated."
+logical_id = "da30c972-f3e5-4596-9a9d-86d4b9fc953c"
+content_hash = "sha256:b7f6711a915b336974d762a121a1b5c58a99ea78539b50a07af8559fcb9be2fa"
+size = 10084
+mtime_ms = 1788907187652
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/da30c972-f3e5-4596-9a9d-86d4b9fc953c/4a36a9b4-6f9a-4465-b21d-aadac23cc78c"
+storage_version_token = "1788907242411346"
+content_type = "application/octet-stream"
