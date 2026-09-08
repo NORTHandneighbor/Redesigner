@@ -1,0 +1,21 @@
+{
+  "runId": "2026-09-08T23-04-52-143Z-9eca11c8",
+  "image": {
+    "path": "reports/design-director-v2-step-6-render-2026-09-08T23-04-52-143Z-9eca11c8.png",
+    "sha256": "41dc6ae24c1cc3ce951a908d73d0ddc350ddb6a88758b522c834ed59b548ad20"
+  },
+  "report": {
+    "path": "reports/design-director-v2-step-6-render-2026-09-08T23-04-52-143Z-9eca11c8.json",
+    "sha256": "7ec881ef89aca4ba2c1ffa5733d6a11f9c06fea0a6920bce52fb23bd5e3053d9"
+  },
+  "receipt": "reports/design-director-v2-step-6-render-2026-09-08T23-04-52-143Z-9eca11c8.receipt.json",
+  "controls": {
+    "designDirectorCalls": 0,
+    "correctionCalls": 0,
+    "rendererCompilerCalls": 0,
+    "imageGenerationCalls": 1,
+    "generatedCandidates": 1,
+    "automaticRegeneration": false,
+    "stoppedAfterGeneratedCandidate": true
+  }
+}

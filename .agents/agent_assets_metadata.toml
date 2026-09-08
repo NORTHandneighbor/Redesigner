@@ -679,3 +679,45 @@ mtime_ms = 1788907956023
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/6b722837-e7da-4037-a32a-c2234e6595e3/fc1afbfd-9533-4483-a53c-93c57d359ea6"
 storage_version_token = "1788908008370401"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "N1fZElo2_N-LD2-nsi_vB"
+uri = "file://reports/design-director-v2-step-6-render-2026-09-08T23-04-52-143Z-9eca11c8.png"
+type = "image"
+title = "V2 Step 6 — Validated Plan C Render"
+description = "The single preserved GPT Image 2 candidate. No regeneration or automatic repair was performed."
+logical_id = "8bb3b943-c888-4307-9d6e-7442a09007c5"
+content_hash = "sha256:41dc6ae24c1cc3ce951a908d73d0ddc350ddb6a88758b522c834ed59b548ad20"
+size = 7029509
+mtime_ms = 1788908831780
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/8bb3b943-c888-4307-9d6e-7442a09007c5/138ac253-bd10-4540-86c3-94d24248db28"
+storage_version_token = "1788908888425814"
+content_type = "image/png"
+
+[[outputs]]
+id = "bY1j-v6hXgfvAp00Dxx_e"
+uri = "file://reports/design-director-v2-step-6-render-2026-09-08T23-04-52-143Z-9eca11c8.json"
+type = "unspecified"
+title = "V2 Step 6 — Complete Acceptance Report"
+description = "Exact prompt and reference manifest, generation configuration, objective QC, individual qualitative scores, catalog fidelity, comparisons, provenance, and call counts."
+logical_id = "49371cb0-c589-43d3-ae46-3333cc106acc"
+content_hash = "sha256:7ec881ef89aca4ba2c1ffa5733d6a11f9c06fea0a6920bce52fb23bd5e3053d9"
+size = 22831
+mtime_ms = 1788908868672
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/49371cb0-c589-43d3-ae46-3333cc106acc/9c561020-9ce5-474a-85fd-57a9564c75a3"
+storage_version_token = "1788908889090375"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "PFZqdbEG6UfEon8m5159W"
+uri = "file://reports/design-director-v2-step-6-render-2026-09-08T23-04-52-143Z-9eca11c8.manifest.json"
+type = "unspecified"
+title = "V2 Step 6 — Integrity Manifest"
+description = "Immutable image/report hashes and one-generation control record."
+logical_id = "de7368d9-0b73-4f55-bb87-68f7b9167935"
+content_hash = "sha256:cd451295c417d563fb803587de306ae8f3158206238c4097029da0e8b554cd8d"
+size = 792
+mtime_ms = 1788908868672
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/de7368d9-0b73-4f55-bb87-68f7b9167935/353935f3-933c-4245-a340-2928f88325d0"
+storage_version_token = "1788908889765322"
+content_type = "application/octet-stream"

@@ -1,0 +1,9 @@
+{
+  "runId": "2026-09-08T23-04-52-143Z-9eca11c8",
+  "imagePath": "reports/design-director-v2-step-6-render-2026-09-08T23-04-52-143Z-9eca11c8.png",
+  "generatedImageSha256": "41dc6ae24c1cc3ce951a908d73d0ddc350ddb6a88758b522c834ed59b548ad20",
+  "rendererPromptSha256": "288c9090cf7363146125c30187520c329fa4e4397130915b578484e58d7e09da",
+  "imageGenerationCalls": 1,
+  "generatedCandidates": 1,
+  "automaticRegeneration": false
+}

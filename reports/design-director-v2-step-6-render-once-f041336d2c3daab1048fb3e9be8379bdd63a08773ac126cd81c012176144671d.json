@@ -1,0 +1,32 @@
+{
+  "runId": "2026-09-08T23-04-52-143Z-9eca11c8",
+  "runStartedAt": "2026-09-08T23:04:52.143Z",
+  "sourceStep51Report": {
+    "path": "reports/design-director-v2-step-5-1-renderer-compilation-2026-09-08T22-52-36-026Z-9eca11c8.json",
+    "sha256": "f041336d2c3daab1048fb3e9be8379bdd63a08773ac126cd81c012176144671d"
+  },
+  "rendererPromptSha256": "288c9090cf7363146125c30187520c329fa4e4397130915b578484e58d7e09da",
+  "plannedGenerationCalls": 1,
+  "plannedCandidates": 1,
+  "automaticRegeneration": false,
+  "outputSize": "2048x2048",
+  "references": [
+    {
+      "imageNumber": 1,
+      "kind": "original-room",
+      "label": "Original room authority"
+    },
+    {
+      "imageNumber": 2,
+      "kind": "selected-catalog-product",
+      "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+      "label": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee"
+    },
+    {
+      "imageNumber": 3,
+      "kind": "selected-catalog-product",
+      "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+      "label": "Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee"
+    }
+  ]
+}
