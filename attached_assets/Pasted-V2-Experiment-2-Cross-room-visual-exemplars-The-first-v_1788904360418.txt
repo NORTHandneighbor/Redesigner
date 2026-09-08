@@ -1,0 +1,125 @@
+V2 Experiment 2: Cross-room visual exemplars
+The first visual-exemplar experiment demonstrated meaningful convergence toward nn-quality-reference-01.png, which is too visually similar to the source office.
+Do not render Plan B.
+Do not modify production V2.
+Do not change the DesignDirectorPlan schema, deterministic validator, renderer compiler, catalog system, or Shop the Look.
+Run one additional controlled Design Director experiment.
+Remove the similar-room exemplar
+Do NOT provide:
+design-references/nn-quality-reference-01.png
+Provide only:
+design-references/nn-quality-reference-02.png
+design-references/nn-quality-reference-03.png
+design-references/nn-quality-reference-04.png
+These should remain classified as:
+kind: "design-quality-exemplar"
+authority: "zero-authority"
+Purpose
+The Design Director should learn transferable North + Neighbor design principles from rooms that do not provide an obvious solution to the source office.
+Explicitly instruct it:
+These exemplars intentionally depict different room conditions from the
+source room.
+
+Do not translate their individual furniture arrangements into the source
+room.
+
+Study what is transferable across the set:
+
+spatial layering,
+hierarchy,
+substantial versus delicate forms,
+softness,
+organic shapes,
+material richness,
+varied scale,
+collected styling,
+atmospheric lighting,
+visual depth,
+asymmetry,
+and intentional negative space.
+
+Apply those principles through an original solution appropriate to the
+actual source room.
+
+The objective is not similarity to any exemplar.
+The objective is comparable design quality.
+
+A visually open area is not automatically successful negative space.
+Negative space should feel intentional because the surrounding composition
+gives it purpose.
+
+Before finalizing, evaluate the entire photographed composition rather than
+only the workstation or functional zone.
+
+Ask whether the proposed room has enough visual depth, softness, scale
+variation, material contrast and spatial layering to feel like a complete
+professionally designed residential interior.
+
+If the room still reads primarily as an organized workstation surrounded by
+empty architecture, revise the design.
+Do not require any particular object or category.
+Do not require:
+credenza
+chair
+rug
+plant
+shelf
+lamp
+basket
+foreground object
+Those remain Design Director decisions.
+Controlled variables
+Use the exact same:
+original office
+room analysis
+catalog candidate snapshot
+architecture facts
+circulation facts
+North + Neighbor guidance
+Earthy Modern guidance
+Design Director model/settings
+DesignDirectorPlan schema
+Generate exactly one new plan:
+Plan C = cross-room-exemplar plan
+No second creative attempt.
+Stop before deterministic validation or rendering.
+Compare all three
+Compare:
+Plan A = approved non-exemplar plan that produced the credenza render
+Plan B = four-exemplar experiment including similar office Reference 01
+Plan C = three-exemplar experiment excluding Reference 01
+Pay particular attention to:
+whole-room transformation
+spatial layering
+foreground interest
+middle-ground interest
+background treatment
+softness
+scale variation
+substantial vs delicate forms
+material layering
+organic form
+lighting layers
+styling richness
+residential character
+intentional negative space
+functional/circulation realism
+originality
+Explicitly report whether Plan C:
+learned transferable design principles
+produced a more original solution
+improved on Plan A's whole-room design
+avoided Plan B's sparse/workstation-centric regression
+shows evidence of copying any one exemplar
+Do not create an aggregate numeric score.
+Return:
+exact multimodal reference manifest
+complete Plan C
+supportingDesign
+catalogSelections
+wholeRoomAssessment
+A-vs-B-vs-C comparison
+exemplar-over-copying assessment
+qualitative conclusion about whether cross-room exemplars improved design judgment
+call count and latency
+Stop before validation, prompt compilation, and image generation.

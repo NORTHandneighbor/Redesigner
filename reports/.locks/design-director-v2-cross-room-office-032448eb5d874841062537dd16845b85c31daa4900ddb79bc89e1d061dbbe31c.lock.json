@@ -1,0 +1,13 @@
+{
+  "experiment": "v2-cross-room-visual-exemplars",
+  "sourceJobId": "9eca11c8-d339-4de6-afc0-5aa260df06c0",
+  "baselineReport": "reports/design-director-v2-office-2026-09-08T03-14-17-050Z-9eca11c8.json",
+  "baselineSha256": "ab47ca72782d4ef5e0baa03f75dfc74d6829a57dc8eb822bd7534d177f10baca",
+  "exemplarSha256": [
+    "c1e5dc766367f7e4ff0b41f7e6ae891e867d484317e02c26b623f75fd965dd5c",
+    "d4e0b1cb649d951eec6378acee511dbc0a052cae5da31e7f06efcb3ee0d76a29",
+    "34f9f20ed5fd694bb96152589df5f2ddb92669201d30ddada9381bbdcf1a0c16"
+  ],
+  "planningCallReservedAt": "2026-09-08T21:54:50.809Z",
+  "maximumPlanningCalls": 1
+}

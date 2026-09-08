@@ -1,0 +1,1597 @@
+{
+  "experiment": "v2-cross-room-visual-exemplars",
+  "pipelineVersion": "v2",
+  "sourceJobId": "9eca11c8-d339-4de6-afc0-5aa260df06c0",
+  "baselineReport": "reports/design-director-v2-office-2026-09-08T03-14-17-050Z-9eca11c8.json",
+  "baselineSha256": "ab47ca72782d4ef5e0baa03f75dfc74d6829a57dc8eb822bd7534d177f10baca",
+  "experimentKey": "032448eb5d874841062537dd16845b85c31daa4900ddb79bc89e1d061dbbe31c",
+  "provider": "openai/gpt-5.6-sol",
+  "modelSettings": {
+    "maxCompletionTokens": 8000,
+    "timeoutMs": 180000
+  },
+  "designDirectorCallCount": 1,
+  "designDirectorLatencyMs": 100293,
+  "imageReferenceManifest": [
+    {
+      "imageNumber": 1,
+      "role": "authoritative-original-room",
+      "kind": "original-room",
+      "label": "IMAGE 1 — authoritative original customer room photograph",
+      "authority": "sole-source-room-authority",
+      "exactPath": "/objects/uploads/d5d4bb33-845d-4fc6-890c-4fc1d6ed3e2e",
+      "sha256": null,
+      "dimensions": null
+    },
+    {
+      "imageNumber": 2,
+      "role": "design-quality-exemplar",
+      "kind": "design-quality-exemplar",
+      "label": "IMAGE 2 — North + Neighbor design-quality exemplar; zero source-room or architectural authority",
+      "authority": "zero-authority",
+      "exactPath": "design-references/nn-quality-reference-02.png",
+      "sha256": "c1e5dc766367f7e4ff0b41f7e6ae891e867d484317e02c26b623f75fd965dd5c",
+      "dimensions": {
+        "width": 1448,
+        "height": 1086
+      }
+    },
+    {
+      "imageNumber": 3,
+      "role": "design-quality-exemplar",
+      "kind": "design-quality-exemplar",
+      "label": "IMAGE 3 — North + Neighbor design-quality exemplar; zero source-room or architectural authority",
+      "authority": "zero-authority",
+      "exactPath": "design-references/nn-quality-reference-03.png",
+      "sha256": "d4e0b1cb649d951eec6378acee511dbc0a052cae5da31e7f06efcb3ee0d76a29",
+      "dimensions": {
+        "width": 1254,
+        "height": 1254
+      }
+    },
+    {
+      "imageNumber": 4,
+      "role": "design-quality-exemplar",
+      "kind": "design-quality-exemplar",
+      "label": "IMAGE 4 — North + Neighbor design-quality exemplar; zero source-room or architectural authority",
+      "authority": "zero-authority",
+      "exactPath": "design-references/nn-quality-reference-04.png",
+      "sha256": "34f9f20ed5fd694bb96152589df5f2ddb92669201d30ddada9381bbdcf1a0c16",
+      "dimensions": {
+        "width": 1402,
+        "height": 1122
+      }
+    },
+    {
+      "imageNumber": 5,
+      "role": "catalog-candidate-reference",
+      "kind": "catalog-candidate",
+      "label": "IMAGE 5 — CATALOG CANDIDATE REFERENCE; product identity only; exact productId=e18d5e4c-f23b-4724-b5f1-36ede6697fc6; name=Carter's by DaVinci Arlo Recliner, Cozy Cream; category=chair; not a design-quality exemplar and no source-room authority",
+      "authority": "product-identity-only",
+      "exactPath": null,
+      "sha256": null,
+      "dimensions": null,
+      "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6"
+    },
+    {
+      "imageNumber": 6,
+      "role": "catalog-candidate-reference",
+      "kind": "catalog-candidate",
+      "label": "IMAGE 6 — CATALOG CANDIDATE REFERENCE; product identity only; exact productId=1274128b-7978-4a07-a747-1d7046dc07d6; name=Farmhouse Executive Desk – Vintage Wood Computer Workstation With Thickened Tabletop, Large Writing & Conference Table For Home Office Or Study; category=table; not a design-quality exemplar and no source-room authority",
+      "authority": "product-identity-only",
+      "exactPath": null,
+      "sha256": null,
+      "dimensions": null,
+      "productId": "1274128b-7978-4a07-a747-1d7046dc07d6"
+    },
+    {
+      "imageNumber": 7,
+      "role": "catalog-candidate-reference",
+      "kind": "catalog-candidate",
+      "label": "IMAGE 7 — CATALOG CANDIDATE REFERENCE; product identity only; exact productId=d7629033-3501-4209-8935-01aea122b8f0; name=Everett Long Wood Foyer Table; category=table; not a design-quality exemplar and no source-room authority",
+      "authority": "product-identity-only",
+      "exactPath": null,
+      "sha256": null,
+      "dimensions": null,
+      "productId": "d7629033-3501-4209-8935-01aea122b8f0"
+    },
+    {
+      "imageNumber": 8,
+      "role": "catalog-candidate-reference",
+      "kind": "catalog-candidate",
+      "label": "IMAGE 8 — CATALOG CANDIDATE REFERENCE; product identity only; exact productId=ea0aff5c-b4a9-423c-bd79-15f3714021ef; name=French Country Easel; category=decor; not a design-quality exemplar and no source-room authority",
+      "authority": "product-identity-only",
+      "exactPath": null,
+      "sha256": null,
+      "dimensions": null,
+      "productId": "ea0aff5c-b4a9-423c-bd79-15f3714021ef"
+    },
+    {
+      "imageNumber": 9,
+      "role": "catalog-candidate-reference",
+      "kind": "catalog-candidate",
+      "label": "IMAGE 9 — CATALOG CANDIDATE REFERENCE; product identity only; exact productId=6ca36994-798f-4c5c-9820-ce5d369df016; name=Rattan Chandelier for Dining Room, Large Boho Pendant Light; category=lamp; not a design-quality exemplar and no source-room authority",
+      "authority": "product-identity-only",
+      "exactPath": null,
+      "sha256": null,
+      "dimensions": null,
+      "productId": "6ca36994-798f-4c5c-9820-ce5d369df016"
+    },
+    {
+      "imageNumber": 10,
+      "role": "catalog-candidate-reference",
+      "kind": "catalog-candidate",
+      "label": "IMAGE 10 — CATALOG CANDIDATE REFERENCE; product identity only; exact productId=0d4aaae2-a27b-4e8d-a486-1f124a00edba; name=Washable Area Rug 8x10 Plaid Rugs for Living Room Non Slip Bedroom Rug Soft Non-Shedding Floor Cover Classic Foldable Accent Carpet Low Pile Thin Mat for Bedroom Office Nursery Beige; category=rug; not a design-quality exemplar and no source-room authority",
+      "authority": "product-identity-only",
+      "exactPath": null,
+      "sha256": null,
+      "dimensions": null,
+      "productId": "0d4aaae2-a27b-4e8d-a486-1f124a00edba"
+    },
+    {
+      "imageNumber": 11,
+      "role": "catalog-candidate-reference",
+      "kind": "catalog-candidate",
+      "label": "IMAGE 11 — CATALOG CANDIDATE REFERENCE; product identity only; exact productId=4e93a86c-17da-48a2-b5df-b4bf49dff849; name=Loloi Chris Loves Julia Polly Cream/Sand Area Rug; category=rug; not a design-quality exemplar and no source-room authority",
+      "authority": "product-identity-only",
+      "exactPath": null,
+      "sha256": null,
+      "dimensions": null,
+      "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849"
+    },
+    {
+      "imageNumber": 12,
+      "role": "catalog-candidate-reference",
+      "kind": "catalog-candidate",
+      "label": "IMAGE 12 — CATALOG CANDIDATE REFERENCE; product identity only; exact productId=640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8; name=DISTRESSED VINTAGE KENDRA ASH IN GREY-BROWN RUG; category=rug; not a design-quality exemplar and no source-room authority",
+      "authority": "product-identity-only",
+      "exactPath": null,
+      "sha256": null,
+      "dimensions": null,
+      "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8"
+    },
+    {
+      "imageNumber": 13,
+      "role": "catalog-candidate-reference",
+      "kind": "catalog-candidate",
+      "label": "IMAGE 13 — CATALOG CANDIDATE REFERENCE; product identity only; exact productId=b8e64e31-8bc5-4890-9564-029d330a98c3; name=Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet; category=rug; not a design-quality exemplar and no source-room authority",
+      "authority": "product-identity-only",
+      "exactPath": null,
+      "sha256": null,
+      "dimensions": null,
+      "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3"
+    },
+    {
+      "imageNumber": 14,
+      "role": "catalog-candidate-reference",
+      "kind": "catalog-candidate",
+      "label": "IMAGE 14 — CATALOG CANDIDATE REFERENCE; product identity only; exact productId=e2af53a8-d133-4f2b-9f88-78cbb85c35b7; name=Washable Bedroom Rug Non Slip Soft Large Carpet; category=rug; not a design-quality exemplar and no source-room authority",
+      "authority": "product-identity-only",
+      "exactPath": null,
+      "sha256": null,
+      "dimensions": null,
+      "productId": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7"
+    },
+    {
+      "imageNumber": 15,
+      "role": "catalog-candidate-reference",
+      "kind": "catalog-candidate",
+      "label": "IMAGE 15 — CATALOG CANDIDATE REFERENCE; product identity only; exact productId=2b426cae-e311-4c79-9a84-3e7734974521; name=Lucca Iron Chandelier; category=lamp; not a design-quality exemplar and no source-room authority",
+      "authority": "product-identity-only",
+      "exactPath": null,
+      "sha256": null,
+      "dimensions": null,
+      "productId": "2b426cae-e311-4c79-9a84-3e7734974521"
+    },
+    {
+      "imageNumber": 16,
+      "role": "catalog-candidate-reference",
+      "kind": "catalog-candidate",
+      "label": "IMAGE 16 — CATALOG CANDIDATE REFERENCE; product identity only; exact productId=c3ae85c7-860d-4fbb-b9aa-d54639de2591; name=Black Farmhouse Candle Chandelier; category=lamp; not a design-quality exemplar and no source-room authority",
+      "authority": "product-identity-only",
+      "exactPath": null,
+      "sha256": null,
+      "dimensions": null,
+      "productId": "c3ae85c7-860d-4fbb-b9aa-d54639de2591"
+    },
+    {
+      "imageNumber": 17,
+      "role": "catalog-candidate-reference",
+      "kind": "catalog-candidate",
+      "label": "IMAGE 17 — CATALOG CANDIDATE REFERENCE; product identity only; exact productId=f6b4bdc6-b8e8-412a-8f8e-65b583d16066; name=Dominique 3-light Chandelier; category=lamp; not a design-quality exemplar and no source-room authority",
+      "authority": "product-identity-only",
+      "exactPath": null,
+      "sha256": null,
+      "dimensions": null,
+      "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066"
+    },
+    {
+      "imageNumber": 18,
+      "role": "catalog-candidate-reference",
+      "kind": "catalog-candidate",
+      "label": "IMAGE 18 — CATALOG CANDIDATE REFERENCE; product identity only; exact productId=fbdbd2c7-30af-4952-8463-90538458efdd; name=Oversized Farmhouse Chandelier with Shades, 6-Light Foyer Chandelier; category=lamp; not a design-quality exemplar and no source-room authority",
+      "authority": "product-identity-only",
+      "exactPath": null,
+      "sha256": null,
+      "dimensions": null,
+      "productId": "fbdbd2c7-30af-4952-8463-90538458efdd"
+    },
+    {
+      "imageNumber": 19,
+      "role": "catalog-candidate-reference",
+      "kind": "catalog-candidate",
+      "label": "IMAGE 19 — CATALOG CANDIDATE REFERENCE; product identity only; exact productId=15bc0b58-98c1-4fc1-a56b-f9000cb88461; name=Classic Voile Sheer Curtain, Set of 2; category=decor; not a design-quality exemplar and no source-room authority",
+      "authority": "product-identity-only",
+      "exactPath": null,
+      "sha256": null,
+      "dimensions": null,
+      "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461"
+    },
+    {
+      "imageNumber": 20,
+      "role": "catalog-candidate-reference",
+      "kind": "catalog-candidate",
+      "label": "IMAGE 20 — CATALOG CANDIDATE REFERENCE; product identity only; exact productId=b271278c-ba8c-430a-9011-6cbf8a639c39; name=Ceramic Lamp Base Black - Threshold™ designed with Studio McGee; category=lamp; not a design-quality exemplar and no source-room authority",
+      "authority": "product-identity-only",
+      "exactPath": null,
+      "sha256": null,
+      "dimensions": null,
+      "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39"
+    },
+    {
+      "imageNumber": 21,
+      "role": "catalog-candidate-reference",
+      "kind": "catalog-candidate",
+      "label": "IMAGE 21 — CATALOG CANDIDATE REFERENCE; product identity only; exact productId=d9fb520c-81e2-4102-b502-5c80b140db22; name=Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee; category=lamp; not a design-quality exemplar and no source-room authority",
+      "authority": "product-identity-only",
+      "exactPath": null,
+      "sha256": null,
+      "dimensions": null,
+      "productId": "d9fb520c-81e2-4102-b502-5c80b140db22"
+    },
+    {
+      "imageNumber": 22,
+      "role": "catalog-candidate-reference",
+      "kind": "catalog-candidate",
+      "label": "IMAGE 22 — CATALOG CANDIDATE REFERENCE; product identity only; exact productId=26d80d21-eef6-46f0-b920-4357fb3cd55f; name=Performance Mini Stripe Rug; category=rug; not a design-quality exemplar and no source-room authority",
+      "authority": "product-identity-only",
+      "exactPath": null,
+      "sha256": null,
+      "dimensions": null,
+      "productId": "26d80d21-eef6-46f0-b920-4357fb3cd55f"
+    },
+    {
+      "imageNumber": 23,
+      "role": "catalog-candidate-reference",
+      "kind": "catalog-candidate",
+      "label": "IMAGE 23 — CATALOG CANDIDATE REFERENCE; product identity only; exact productId=d720bbd7-199a-4857-b765-9cf1e38b3767; name=Cameron 3 x 3 Cubby & Cabinet Wall Storage System; category=storage; not a design-quality exemplar and no source-room authority",
+      "authority": "product-identity-only",
+      "exactPath": null,
+      "sha256": null,
+      "dimensions": null,
+      "productId": "d720bbd7-199a-4857-b765-9cf1e38b3767"
+    }
+  ],
+  "eligibleCatalogCandidateCount": 19,
+  "eligibleCatalogCandidates": [
+    {
+      "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+      "name": "Carter's by DaVinci Arlo Recliner, Cozy Cream",
+      "category": "chair",
+      "productSubcategory": "chair",
+      "dimensionsIn": {
+        "width": 29,
+        "depth": 38,
+        "height": 41.5
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "off-white",
+        "colorValue": "light",
+        "undertone": "neutral",
+        "primaryMaterial": "fabric upholstery",
+        "metalFinish": "black",
+        "formality": "casual",
+        "visualWeight": "substantial",
+        "finish": "matte"
+      },
+      "notes": "Soft smooth texture, cozy cream, linen",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "1274128b-7978-4a07-a747-1d7046dc07d6",
+      "name": "Farmhouse Executive Desk – Vintage Wood Computer Workstation With Thickened Tabletop, Large Writing & Conference Table For Home Office Or Study",
+      "category": "table",
+      "productSubcategory": "table",
+      "dimensionsIn": {
+        "width": 63,
+        "depth": 31,
+        "height": 30
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "brown",
+        "colorValue": "dark",
+        "undertone": "warm",
+        "primaryMaterial": "wood",
+        "woodTone": "medium brown",
+        "formality": "tailored",
+        "visualWeight": "substantial",
+        "finish": "matte"
+      },
+      "notes": "desk, walnut, wood, office",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+      "name": "Everett Long Wood Foyer Table",
+      "category": "table",
+      "productSubcategory": "table",
+      "dimensionsIn": {
+        "width": 71,
+        "depth": 16,
+        "height": 32
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "light beige",
+        "colorValue": "light",
+        "undertone": "warm",
+        "primaryMaterial": "wood",
+        "woodTone": "natural light oak",
+        "formality": "tailored",
+        "visualWeight": "medium",
+        "finish": "matte"
+      },
+      "notes": "Acacia, white pine, wood",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+      "name": "French Country Easel",
+      "category": "decor",
+      "productSubcategory": "decor",
+      "dimensionsIn": {
+        "width": 20,
+        "depth": null,
+        "height": 60
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "light brown",
+        "colorValue": "mid",
+        "undertone": "warm",
+        "primaryMaterial": "wood",
+        "woodTone": "light oak",
+        "formality": "tailored",
+        "visualWeight": "medium",
+        "finish": "matte"
+      },
+      "notes": "mirror, wall art, wall mirror, standing mirror",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "6ca36994-798f-4c5c-9820-ce5d369df016",
+      "name": "Rattan Chandelier for Dining Room, Large Boho Pendant Light",
+      "category": "lamp",
+      "productSubcategory": "lamp",
+      "dimensionsIn": {
+        "width": 18,
+        "depth": null,
+        "height": 12
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "neutral",
+        "colorValue": "light",
+        "undertone": "neutral",
+        "primaryMaterial": "wood",
+        "woodTone": "natural wood",
+        "formality": "tailored",
+        "visualWeight": "medium",
+        "finish": "matte"
+      },
+      "notes": "Rattan, light wood",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+      "name": "Washable Area Rug 8x10 Plaid Rugs for Living Room Non Slip Bedroom Rug Soft Non-Shedding Floor Cover Classic Foldable Accent Carpet Low Pile Thin Mat for Bedroom Office Nursery Beige",
+      "category": "rug",
+      "productSubcategory": "rug",
+      "dimensionsIn": {
+        "width": 96,
+        "depth": 120,
+        "height": null
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "beige",
+        "colorValue": "light",
+        "undertone": "warm",
+        "primaryMaterial": "woven textile",
+        "woodTone": "medium oak",
+        "formality": "casual",
+        "visualWeight": "medium",
+        "finish": "matte"
+      },
+      "notes": "rug, vintage, washable",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+      "name": "Loloi Chris Loves Julia Polly Cream/Sand Area Rug",
+      "category": "rug",
+      "productSubcategory": "rug",
+      "dimensionsIn": {
+        "width": 95,
+        "depth": 117,
+        "height": null
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "beige",
+        "colorValue": "light",
+        "undertone": "warm",
+        "primaryMaterial": "textile",
+        "formality": "casual",
+        "visualWeight": "medium",
+        "finish": "matte"
+      },
+      "notes": "Hand tuffed",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+      "name": "DISTRESSED VINTAGE KENDRA ASH IN GREY-BROWN RUG",
+      "category": "rug",
+      "productSubcategory": "rug",
+      "dimensionsIn": {
+        "width": 96,
+        "depth": 120,
+        "height": null
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "gray",
+        "colorValue": "light",
+        "undertone": "cool",
+        "primaryMaterial": "textile rug",
+        "formality": "formal",
+        "visualWeight": "medium",
+        "finish": "matte"
+      },
+      "notes": "Rug, vintage, gray",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+      "name": "Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet",
+      "category": "rug",
+      "productSubcategory": "rug",
+      "dimensionsIn": {
+        "width": 108,
+        "depth": 144,
+        "height": null
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "beige",
+        "colorValue": "light",
+        "undertone": "warm",
+        "primaryMaterial": "textile",
+        "woodTone": "light oak",
+        "metalFinish": "black",
+        "formality": "tailored",
+        "visualWeight": "medium",
+        "finish": "matte"
+      },
+      "notes": "rug, vintage, washable",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+      "name": "Washable Bedroom Rug Non Slip Soft Large Carpet",
+      "category": "rug",
+      "productSubcategory": "rug",
+      "dimensionsIn": {
+        "width": 108,
+        "depth": 144,
+        "height": null
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "ivory",
+        "colorValue": "light",
+        "undertone": "warm",
+        "primaryMaterial": "textile rug",
+        "formality": "casual",
+        "visualWeight": "medium",
+        "finish": "matte"
+      },
+      "notes": "rug, vintage, washable",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "2b426cae-e311-4c79-9a84-3e7734974521",
+      "name": "Lucca Iron Chandelier",
+      "category": "lamp",
+      "productSubcategory": "lamp",
+      "dimensionsIn": {
+        "width": 50,
+        "depth": null,
+        "height": null
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "neutral",
+        "colorValue": "mid",
+        "undertone": "neutral",
+        "primaryMaterial": "unspecified material",
+        "metalFinish": "iron",
+        "formality": "tailored",
+        "visualWeight": "medium",
+        "finish": "matte"
+      },
+      "notes": null,
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+      "name": "Black Farmhouse Candle Chandelier",
+      "category": "lamp",
+      "productSubcategory": "lamp",
+      "dimensionsIn": {
+        "width": 26,
+        "depth": null,
+        "height": null
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "black",
+        "colorValue": "dark",
+        "undertone": "neutral",
+        "primaryMaterial": "metal",
+        "metalFinish": "metal",
+        "formality": "tailored",
+        "visualWeight": "medium",
+        "finish": "matte"
+      },
+      "notes": "Black metal, modern farmhouse",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+      "name": "Dominique 3-light Chandelier",
+      "category": "lamp",
+      "productSubcategory": "lamp",
+      "dimensionsIn": {
+        "width": 22,
+        "depth": null,
+        "height": null
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "oak",
+        "colorValue": "light",
+        "undertone": "warm",
+        "primaryMaterial": "oak",
+        "woodTone": "oak",
+        "formality": "tailored",
+        "visualWeight": "medium",
+        "finish": "matte"
+      },
+      "notes": "Rattan, white oak",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "fbdbd2c7-30af-4952-8463-90538458efdd",
+      "name": "Oversized Farmhouse Chandelier with Shades, 6-Light Foyer Chandelier",
+      "category": "lamp",
+      "productSubcategory": "lamp",
+      "dimensionsIn": {
+        "width": 47,
+        "depth": null,
+        "height": null
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "black",
+        "colorValue": "dark",
+        "undertone": "neutral",
+        "primaryMaterial": "metal",
+        "metalFinish": "metal",
+        "formality": "tailored",
+        "visualWeight": "substantial",
+        "finish": "matte"
+      },
+      "notes": "black metal, chandelier, modern",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+      "name": "Classic Voile Sheer Curtain, Set of 2",
+      "category": "decor",
+      "productSubcategory": "decor",
+      "dimensionsIn": {
+        "width": null,
+        "depth": null,
+        "height": null
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "white",
+        "colorValue": "light",
+        "undertone": "neutral",
+        "primaryMaterial": "sheer fabric",
+        "metalFinish": "black",
+        "formality": "casual",
+        "visualWeight": "light",
+        "finish": "matte"
+      },
+      "notes": "Set of two lightweight sheer curtain panels that soften natural light while keeping the room bright. Price varies by selected length.",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+      "name": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee",
+      "category": "lamp",
+      "productSubcategory": "lamp",
+      "dimensionsIn": {
+        "width": null,
+        "depth": null,
+        "height": null
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "dark brown",
+        "colorValue": "dark",
+        "undertone": "warm",
+        "primaryMaterial": "wood",
+        "woodTone": "dark walnut",
+        "metalFinish": "black",
+        "formality": "tailored",
+        "visualWeight": "substantial",
+        "finish": "satin"
+      },
+      "notes": "lamp, ceramic",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+      "name": "Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee",
+      "category": "lamp",
+      "productSubcategory": "lamp",
+      "dimensionsIn": {
+        "width": null,
+        "depth": null,
+        "height": null
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "off-white",
+        "colorValue": "light",
+        "undertone": "neutral",
+        "primaryMaterial": "fabric",
+        "metalFinish": "black",
+        "formality": "casual",
+        "visualWeight": "light",
+        "finish": "matte"
+      },
+      "notes": "Lamp shade",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+      "name": "Performance Mini Stripe Rug",
+      "category": "rug",
+      "productSubcategory": "rug",
+      "dimensionsIn": {
+        "width": null,
+        "depth": null,
+        "height": null
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "off-white with navy stripes",
+        "colorValue": "light",
+        "undertone": "cool",
+        "primaryMaterial": "textile",
+        "formality": "casual",
+        "visualWeight": "light",
+        "finish": "matte"
+      },
+      "notes": "Performance rug designed for high-traffic spaces with a subtle striped pattern. Neutral and versatile for bedrooms, playrooms and living spaces. Dimensions vary by selected rug size.",
+      "hasReferenceImage": true
+    },
+    {
+      "productId": "d720bbd7-199a-4857-b765-9cf1e38b3767",
+      "name": "Cameron 3 x 3 Cubby & Cabinet Wall Storage System",
+      "category": "storage",
+      "productSubcategory": "storage",
+      "dimensionsIn": {
+        "width": null,
+        "depth": null,
+        "height": null
+      },
+      "materialFinishAttributes": {
+        "version": 1,
+        "dominantColor": "white",
+        "colorValue": "light",
+        "undertone": "neutral",
+        "primaryMaterial": "painted wood",
+        "formality": "casual",
+        "visualWeight": "substantial",
+        "finish": "matte"
+      },
+      "notes": "Large modular wall storage system combining open cubbies with closed cabinet storage. GREENGUARD Gold Certified. Dimensions vary by configuration, so verify the selected system before using for true-scale rendering.",
+      "hasReferenceImage": true
+    }
+  ],
+  "designDirectorPlan": {
+    "roomType": "home office",
+    "designIntent": "Preserve the teal paneled focal wall, warm wood cap, and substantial existing desk while transforming the open right half into a compact residential guest-and-reading zone. Use tailored dark accents, clay upholstery, woven light, ceramic, and restrained art to make the room feel warm, collected, and complete rather than like an isolated workstation.",
+    "functionalRequirements": [
+      "Maintain the existing workstation, monitor, and monitor arm",
+      "Provide an ergonomic task chair",
+      "Preserve clear circulation along the desk's right side",
+      "Add concealed cable, printer, and waste management",
+      "Provide comfortable occasional seating for reading or a guest",
+      "Layer task, ambient, and practical lighting without obscuring the paneled wall"
+    ],
+    "transformationLevel": "substantial",
+    "catalogSelections": [
+      {
+        "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+        "role": "sculptural ambient ceiling light",
+        "placementIntent": "Install over the room's central open volume with a short drop appropriate to the high ceiling and clear of standing circulation.",
+        "designPurpose": "The restrained woven form warms the tall ceiling, adds an organic counterpoint to the paneled geometry, and gives the entire room an intentional lighting hierarchy."
+      },
+      {
+        "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+        "role": "dark ceramic accent lamp base",
+        "placementIntent": "Place on the small occasional table beside the new guest chair in the open right-hand area.",
+        "designPurpose": "Its substantial dark ceramic form provides the grounding note missing from the open side of the composition and creates a handcrafted focal moment against the teal wall."
+      },
+      {
+        "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+        "role": "textured shade for accent lamp",
+        "placementIntent": "Pair with the selected ceramic lamp base beside the guest chair.",
+        "designPurpose": "The burlap texture diffuses warm light and connects the lamp to the room's wood, carpet, and tactile upholstery."
+      }
+    ],
+    "catalogDecisions": [
+      {
+        "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+        "decision": "rejected",
+        "rationale": "The tall, deep recliner would consume the clear right-side circulation area, obscure too much paneling, and introduce a bulky cream volume where a lower clay-toned guest chair is more effective."
+      },
+      {
+        "productId": "1274128b-7978-4a07-a747-1d7046dc07d6",
+        "decision": "rejected",
+        "rationale": "It is materially too similar to the existing substantial wood desk; replacing a serviceable desk with another heavy brown workstation would not meaningfully improve the composition."
+      },
+      {
+        "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+        "decision": "rejected",
+        "rationale": "Its long footprint and turned farmhouse detailing would cover the lower paneled wall, compete with the existing desk and wood cap, and add unnecessary furniture mass."
+      },
+      {
+        "productId": "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+        "decision": "rejected",
+        "rationale": "A tall leaning mirror would hide the focal millwork and create distracting reflections of the workstation rather than supplying needed softness or function."
+      },
+      {
+        "productId": "6ca36994-798f-4c5c-9820-ce5d369df016",
+        "decision": "rejected",
+        "rationale": "The rope-wrapped boho expression is visually busier and less tailored than the selected woven chandelier, making it a weaker complement to the crisp panel geometry."
+      },
+      {
+        "productId": "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+        "decision": "rejected",
+        "rationale": "An 8-by-10 thin plaid rug over the existing wall-to-wall carpet would create unstable edges for the rolling chair and add a busy grid beside the paneled wall."
+      },
+      {
+        "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+        "decision": "rejected",
+        "rationale": "Although tactile, the large tufted plaid rug would impede chair movement and duplicate softness already provided by the carpet without adding enough tonal contrast."
+      },
+      {
+        "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+        "decision": "rejected",
+        "rationale": "Its cool gray distressed pattern would flatten the warmer wood-and-teal material story and make the office feel more commercially styled."
+      },
+      {
+        "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+        "decision": "rejected",
+        "rationale": "The 9-by-12 size is too expansive for the visible floor and would interfere with desk-chair operation and the required right-side circulation."
+      },
+      {
+        "productId": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+        "decision": "rejected",
+        "rationale": "The oversized pale vintage rug would visually wash out the floor and add an unnecessary second carpet layer across nearly the entire compact office."
+      },
+      {
+        "productId": "2b426cae-e311-4c79-9a84-3e7734974521",
+        "decision": "rejected",
+        "rationale": "At 50 inches wide, its sprawling iron arms would overwhelm the compact plan and introduce a formal candle-chandelier scale better suited to a dining room."
+      },
+      {
+        "productId": "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+        "decision": "rejected",
+        "rationale": "The exposed black candle form reads overtly farmhouse and would create a harsh graphic silhouette against the already strong paneled focal wall."
+      },
+      {
+        "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+        "decision": "selected",
+        "rationale": "Its compact woven tiers add warmth and overhead scale while remaining light enough to complement, rather than compete with, the teal paneling and wood cap."
+      },
+      {
+        "productId": "fbdbd2c7-30af-4952-8463-90538458efdd",
+        "decision": "rejected",
+        "rationale": "The 47-inch span and six shades are oversized for this office and would dominate the high ceiling rather than quietly anchor it."
+      },
+      {
+        "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+        "decision": "rejected",
+        "rationale": "The photographed room has no visible window or other appropriate opening, so the curtain panels have no buildable role."
+      },
+      {
+        "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+        "decision": "selected",
+        "rationale": "The dark ceramic body supplies needed visual weight and an earthy handcrafted note within the new right-side seating vignette."
+      },
+      {
+        "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+        "decision": "selected",
+        "rationale": "Paired with the selected ceramic base, the woven shade softens evening light and reinforces the restrained natural-material palette."
+      },
+      {
+        "productId": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+        "decision": "rejected",
+        "rationale": "The cool navy stripe would compete with the teal wall, and any secondary rug layer would complicate rolling-chair movement on the existing carpet."
+      },
+      {
+        "productId": "d720bbd7-199a-4857-b765-9cf1e38b3767",
+        "decision": "rejected",
+        "rationale": "The large white cubby system is too visually substantial, juvenile, and storage-forward for this composition; it would conceal the paneled focal wall and contradict the desired restrained dark storage language."
+      }
+    ],
+    "supportingDesign": [
+      {
+        "item": "Low-profile guest chair upholstered in textured clay or tobacco wool-linen with a dark wood base",
+        "placementIntent": "Set in the open right-hand area, angled gently toward the desk while maintaining the circulation route beside it.",
+        "designPurpose": "Creates a welcoming secondary function, introduces the restrained saturated earth accent, and supplies soft middle-ground weight without blocking the paneling."
+      },
+      {
+        "item": "Small round honed travertine or dark walnut pedestal table",
+        "placementIntent": "Place beside the guest chair and use it to support the selected ceramic lamp.",
+        "designPurpose": "Adds a compact sculptural form and natural material contrast while completing the seating vignette."
+      },
+      {
+        "item": "Tailored ergonomic task chair in espresso leather or charcoal performance upholstery with blackened metal details",
+        "placementIntent": "Replace the existing white task chair at the desk.",
+        "designPurpose": "Maintains proper office function while reducing the stark white visual mass and grounding the workstation."
+      },
+      {
+        "item": "Large framed abstract work on linen or handmade paper in parchment, charcoal, muted rust, and a trace of deep blue",
+        "placementIntent": "Replace the underscaled tree print on the white wall above and slightly beyond the desk, leaving generous space around the frame.",
+        "designPurpose": "Balances the tall architecture, introduces collected character, and visually connects the workstation to the clay seating accent without competing with the teal wall."
+      },
+      {
+        "item": "Tall airy olive tree in a broad matte clay planter",
+        "placementIntent": "Place near the far-right end of the paneled wall, behind the guest-chair grouping and clear of outlets.",
+        "designPurpose": "Adds organic vertical interest, softness, and depth while allowing the wall's panel geometry to remain legible through the open foliage."
+      },
+      {
+        "item": "Slim aged-brass and blackened-metal directional task lamp",
+        "placementIntent": "Place at the back corner of the desk without blocking the monitor.",
+        "designPurpose": "Provides focused work light and a refined warm-metal detail distinct from the ambient table lamp."
+      },
+      {
+        "item": "Under-desk cable tray, concealed power strip, cord sleeve, and lidded woven wastebasket",
+        "placementIntent": "Secure wiring beneath the desktop and route one discreet cord path to the nearest outlet; place the wastebasket under the return rather than in the open foreground.",
+        "designPurpose": "Removes the visible cable field and plastic waste bin while retaining practical office function."
+      },
+      {
+        "item": "Flat-front low printer cabinet in espresso-stained oak",
+        "placementIntent": "Use a compact unit beneath or immediately beside the desk, keeping its profile below the desktop and out of the right-side circulation path.",
+        "designPurpose": "Conceals the printer, paper, and small office supplies without placing a large storage piece across the focal wall."
+      }
+    ],
+    "exactExistingObjectsToKeep": [
+      {
+        "object": "Existing substantial wood desk",
+        "reason": "Its warm grain, grounded scale, and position already support the earthy material story; disciplined styling and cable management will improve it more than replacement."
+      },
+      {
+        "object": "Computer monitor",
+        "reason": "It remains function-critical and can read cleanly once surrounding cables and loose accessories are removed."
+      },
+      {
+        "object": "Monitor arm",
+        "reason": "It provides useful ergonomic adjustment and keeps the working surface more open."
+      },
+      {
+        "object": "Laptop",
+        "reason": "It remains useful equipment but should be docked vertically or stored closed when not in active use."
+      }
+    ],
+    "redesignExisting": [
+      "Preserve the paneled teal wall, wood cap, white walls, baseboards, carpet, ceiling volume, camera view, and circulation exactly.",
+      "Remove the plastic waste bin, floor basket of electronics, bag, loose papers, visible adapters, and uncontrolled cords from the photographed composition.",
+      "Replace the white task chair with the tailored dark ergonomic chair.",
+      "Replace the small tree print with the larger commissioned abstract work.",
+      "Relocate the printer or scanner into the compact closed printer cabinet.",
+      "Remove the freestanding ring light from daily view and store it when not required for recording.",
+      "Edit the desktop to the monitor, closed laptop or dock, task lamp, one ceramic vessel, and a small tray only."
+    ],
+    "designMoves": [
+      {
+        "instruction": "Retain the desk on the left as the substantial working anchor, but clear its perimeter and consolidate all technology into one controlled setup.",
+        "priority": "primary"
+      },
+      {
+        "instruction": "Build a low guest-chair, side-table, and lamp vignette in the open right half so the room reads as a residential interior rather than a workstation surrounded by unused floor.",
+        "priority": "primary"
+      },
+      {
+        "instruction": "Use the paneled wall as architecture, not a display surface; keep its center largely unobstructed and concentrate movable layers low and toward the edges.",
+        "priority": "primary"
+      },
+      {
+        "instruction": "Balance the left-heavy desk with the clay chair, dark ceramic lamp, and airy plant while preserving a visibly clear route between them.",
+        "priority": "supporting"
+      },
+      {
+        "instruction": "Scale the replacement artwork to the high wall and maintain restrained asymmetry rather than creating a busy gallery arrangement.",
+        "priority": "supporting"
+      },
+      {
+        "instruction": "Conceal every floor cord and utility object so the carpet reads as calm negative space around the two functional zones.",
+        "priority": "supporting"
+      }
+    ],
+    "materialDirection": "Build around the existing dark warm wood and muted teal with parchment, mushroom, clay, espresso, and charcoal. Use textured wool-linen, honed travertine or walnut, matte ceramic, woven fiber, aged brass, and blackened metal. Keep finishes tactile and non-glossy, with clay as the restrained saturated accent.",
+    "lightingDirection": "Combine balanced left-side daylight with the selected woven chandelier on a dimmer, the ceramic-and-burlap lamp for warm ambient glow, and a directional desk lamp for work. Use warm-neutral high-CRI bulbs, realistic brightness, and soft shadows; avoid a uniformly bright or overly amber scene.",
+    "stylingDirection": "Keep the desktop disciplined and functional, then add character through one large artwork, one ceramic vessel, a short stack of well-used books, and the olive tree. Favor varied scale and tactile materials over many small accessories, and keep the central paneled wall visually quiet.",
+    "negativeDirection": "Do not add an area rug over the existing wall-to-wall carpet: it would interrupt rolling-chair movement, create unstable layered edges, and overfill the compact floor plane. Do not place a long console, credenza, or full storage wall across the teal paneling; that intervention would hide the room's strongest architecture, duplicate the desk's heavy horizontal mass, and constrict circulation. Major artwork belongs on the white side wall rather than the paneling, while the included guest chair and ceiling fixture provide the necessary secondary seating and major lighting without overcrowding the room.",
+    "wholeRoomAssessment": {
+      "status": "resolved",
+      "rationale": "The finished room has a clear working zone, a compact residential guest zone, concealed utilities, layered lighting, stronger art scale, and a coherent warm material story while preserving the distinctive architecture.",
+      "compositionAssessment": "The room will feel intentionally composed rather than merely decluttered: the substantial desk anchors the left foreground, the low clay chair and dark lamp establish middle-ground weight on the right, the olive tree adds vertical depth, and the woven ceiling light activates the high volume. The remaining open carpet becomes purposeful circulation and breathing room framed by furnished zones, not an inactive empty area."
+    }
+  },
+  "catalogSelections": [
+    {
+      "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+      "role": "sculptural ambient ceiling light",
+      "placementIntent": "Install over the room's central open volume with a short drop appropriate to the high ceiling and clear of standing circulation.",
+      "designPurpose": "The restrained woven form warms the tall ceiling, adds an organic counterpoint to the paneled geometry, and gives the entire room an intentional lighting hierarchy."
+    },
+    {
+      "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+      "role": "dark ceramic accent lamp base",
+      "placementIntent": "Place on the small occasional table beside the new guest chair in the open right-hand area.",
+      "designPurpose": "Its substantial dark ceramic form provides the grounding note missing from the open side of the composition and creates a handcrafted focal moment against the teal wall."
+    },
+    {
+      "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+      "role": "textured shade for accent lamp",
+      "placementIntent": "Pair with the selected ceramic lamp base beside the guest chair.",
+      "designPurpose": "The burlap texture diffuses warm light and connects the lamp to the room's wood, carpet, and tactile upholstery."
+    }
+  ],
+  "supportingDesign": [
+    {
+      "item": "Low-profile guest chair upholstered in textured clay or tobacco wool-linen with a dark wood base",
+      "placementIntent": "Set in the open right-hand area, angled gently toward the desk while maintaining the circulation route beside it.",
+      "designPurpose": "Creates a welcoming secondary function, introduces the restrained saturated earth accent, and supplies soft middle-ground weight without blocking the paneling."
+    },
+    {
+      "item": "Small round honed travertine or dark walnut pedestal table",
+      "placementIntent": "Place beside the guest chair and use it to support the selected ceramic lamp.",
+      "designPurpose": "Adds a compact sculptural form and natural material contrast while completing the seating vignette."
+    },
+    {
+      "item": "Tailored ergonomic task chair in espresso leather or charcoal performance upholstery with blackened metal details",
+      "placementIntent": "Replace the existing white task chair at the desk.",
+      "designPurpose": "Maintains proper office function while reducing the stark white visual mass and grounding the workstation."
+    },
+    {
+      "item": "Large framed abstract work on linen or handmade paper in parchment, charcoal, muted rust, and a trace of deep blue",
+      "placementIntent": "Replace the underscaled tree print on the white wall above and slightly beyond the desk, leaving generous space around the frame.",
+      "designPurpose": "Balances the tall architecture, introduces collected character, and visually connects the workstation to the clay seating accent without competing with the teal wall."
+    },
+    {
+      "item": "Tall airy olive tree in a broad matte clay planter",
+      "placementIntent": "Place near the far-right end of the paneled wall, behind the guest-chair grouping and clear of outlets.",
+      "designPurpose": "Adds organic vertical interest, softness, and depth while allowing the wall's panel geometry to remain legible through the open foliage."
+    },
+    {
+      "item": "Slim aged-brass and blackened-metal directional task lamp",
+      "placementIntent": "Place at the back corner of the desk without blocking the monitor.",
+      "designPurpose": "Provides focused work light and a refined warm-metal detail distinct from the ambient table lamp."
+    },
+    {
+      "item": "Under-desk cable tray, concealed power strip, cord sleeve, and lidded woven wastebasket",
+      "placementIntent": "Secure wiring beneath the desktop and route one discreet cord path to the nearest outlet; place the wastebasket under the return rather than in the open foreground.",
+      "designPurpose": "Removes the visible cable field and plastic waste bin while retaining practical office function."
+    },
+    {
+      "item": "Flat-front low printer cabinet in espresso-stained oak",
+      "placementIntent": "Use a compact unit beneath or immediately beside the desk, keeping its profile below the desktop and out of the right-side circulation path.",
+      "designPurpose": "Conceals the printer, paper, and small office supplies without placing a large storage piece across the focal wall."
+    }
+  ],
+  "wholeRoomAssessment": {
+    "status": "resolved",
+    "rationale": "The finished room has a clear working zone, a compact residential guest zone, concealed utilities, layered lighting, stronger art scale, and a coherent warm material story while preserving the distinctive architecture.",
+    "compositionAssessment": "The room will feel intentionally composed rather than merely decluttered: the substantial desk anchors the left foreground, the low clay chair and dark lamp establish middle-ground weight on the right, the olive tree adds vertical depth, and the woven ceiling light activates the high volume. The remaining open carpet becomes purposeful circulation and breathing room framed by furnished zones, not an inactive empty area."
+  },
+  "planComparison": {
+    "planA": "approved non-exemplar plan that produced the credenza render",
+    "planB": "four-exemplar experiment including similar office Reference 01",
+    "planC": "three-exemplar cross-room experiment excluding Reference 01",
+    "dimensions": [
+      "whole-room transformation",
+      "spatial layering",
+      "foreground interest",
+      "middle-ground interest",
+      "background treatment",
+      "softness",
+      "scale variation",
+      "substantial vs delicate forms",
+      "material layering",
+      "organic form",
+      "lighting layers",
+      "styling richness",
+      "residential character",
+      "intentional negative space",
+      "functional/circulation realism",
+      "originality"
+    ]
+  },
+  "exemplarOverCopyingAssessment": "Assess whether Plan C learned transferable principles, produced an original solution, improved Plan A, avoided Plan B's sparse/workstation-centric regression, and copied any single exemplar.",
+  "qualitativeConclusion": "Cross-room exemplars are intended to improve design judgment through transferable principles rather than arrangement copying; the conclusion is reported from Plan C.",
+  "objectiveStages": {
+    "deterministicValidationInvoked": false,
+    "rendererCompilerInvoked": false,
+    "rendererInvoked": false,
+    "imageGenerationInvoked": false,
+    "correctionInvoked": false,
+    "correctionCallCount": 0
+  },
+  "stoppedBeforeDeterministicValidation": true,
+  "stoppedBeforeRendererCompilation": true,
+  "stoppedBeforeRendering": true,
+  "imageGenerationInvoked": false,
+  "events": [
+    {
+      "message": "Ranked room-compatible catalog products",
+      "fields": {
+        "roomType": "home-office",
+        "styleId": "earthy-modern",
+        "compatibleProductCount": 19,
+        "exactStyleMatchCount": 0,
+        "roomFallbackCount": 19,
+        "categoriesFound": [
+          "chair",
+          "table",
+          "decor",
+          "lamp",
+          "rug",
+          "storage"
+        ],
+        "rejectedProducts": [
+          {
+            "id": "58393654-9b58-4b0c-a371-326fda8ed6b6",
+            "name": "Deliah II Tall Natural Wood 3-Drawer Nightstand",
+            "category": "storage",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "6e30ab9a-e206-44b0-808c-4d6f638ec0b8",
+            "name": "Natural Wood Basketball Hoop",
+            "category": "decor",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "78195134-5e0b-415c-bd1e-162e22838420",
+            "name": "Macy's Radley Couch",
+            "category": "sofa",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "a0e877fd-d1d8-4a3f-86d0-545b614d9f02",
+            "name": "Play Your Way Play Set, Chenille",
+            "category": "sofa",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "a2c299eb-6306-4c27-a68a-bb2921ef01a2",
+            "name": "Deliah Tall Natural Wood 46\" 9 Drawer Chest",
+            "category": "storage",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "d7f2a431-3d07-497a-9a46-bf038ad3b76d",
+            "name": "Chris Loves Julia Ruffle Rattan Chandelier",
+            "category": "chandelier",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "e25ea452-99a9-4974-8ae9-bf60017a181f",
+            "name": "Carolina Craft Table",
+            "category": "table",
+            "reason": "not tagged for home-office"
+          }
+        ]
+      }
+    },
+    {
+      "message": "Completed the one-call Design Director V2 exemplar experiment",
+      "fields": {
+        "experiment": "v2-multi-image-visual-exemplars",
+        "provider": "openai/gpt-5.6-sol",
+        "latencyMs": 100293,
+        "callCount": 1,
+        "catalogFacts": [
+          {
+            "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+            "name": "Carter's by DaVinci Arlo Recliner, Cozy Cream",
+            "category": "chair",
+            "productSubcategory": "chair",
+            "dimensionsIn": {
+              "width": 29,
+              "depth": 38,
+              "height": 41.5
+            },
+            "materialFinishAttributes": {
+              "version": 1,
+              "dominantColor": "off-white",
+              "colorValue": "light",
+              "undertone": "neutral",
+              "primaryMaterial": "fabric upholstery",
+              "metalFinish": "black",
+              "formality": "casual",
+              "visualWeight": "substantial",
+              "finish": "matte"
+            },
+            "notes": "Soft smooth texture, cozy cream, linen",
+            "hasReferenceImage": true
+          },
+          {
+            "productId": "1274128b-7978-4a07-a747-1d7046dc07d6",
+            "name": "Farmhouse Executive Desk – Vintage Wood Computer Workstation With Thickened Tabletop, Large Writing & Conference Table For Home Office Or Study",
+            "category": "table",
+            "productSubcategory": "table",
+            "dimensionsIn": {
+              "width": 63,
+              "depth": 31,
+              "height": 30
+            },
+            "materialFinishAttributes": {
+              "version": 1,
+              "dominantColor": "brown",
+              "colorValue": "dark",
+              "undertone": "warm",
+              "primaryMaterial": "wood",
+              "woodTone": "medium brown",
+              "formality": "tailored",
+              "visualWeight": "substantial",
+              "finish": "matte"
+            },
+            "notes": "desk, walnut, wood, office",
+            "hasReferenceImage": true
+          },
+          {
+            "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+            "name": "Everett Long Wood Foyer Table",
+            "category": "table",
+            "productSubcategory": "table",
+            "dimensionsIn": {
+              "width": 71,
+              "depth": 16,
+              "height": 32
+            },
+            "materialFinishAttributes": {
+              "version": 1,
+              "dominantColor": "light beige",
+              "colorValue": "light",
+              "undertone": "warm",
+              "primaryMaterial": "wood",
+              "woodTone": "natural light oak",
+              "formality": "tailored",
+              "visualWeight": "medium",
+              "finish": "matte"
+            },
+            "notes": "Acacia, white pine, wood",
+            "hasReferenceImage": true
+          },
+          {
+            "productId": "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+            "name": "French Country Easel",
+            "category": "decor",
+            "productSubcategory": "decor",
+            "dimensionsIn": {
+              "width": 20,
+              "depth": null,
+              "height": 60
+            },
+            "materialFinishAttributes": {
+              "version": 1,
+              "dominantColor": "light brown",
+              "colorValue": "mid",
+              "undertone": "warm",
+              "primaryMaterial": "wood",
+              "woodTone": "light oak",
+              "formality": "tailored",
+              "visualWeight": "medium",
+              "finish": "matte"
+            },
+            "notes": "mirror, wall art, wall mirror, standing mirror",
+            "hasReferenceImage": true
+          },
+          {
+            "productId": "6ca36994-798f-4c5c-9820-ce5d369df016",
+            "name": "Rattan Chandelier for Dining Room, Large Boho Pendant Light",
+            "category": "lamp",
+            "productSubcategory": "lamp",
+            "dimensionsIn": {
+              "width": 18,
+              "depth": null,
+              "height": 12
+            },
+            "materialFinishAttributes": {
+              "version": 1,
+              "dominantColor": "neutral",
+              "colorValue": "light",
+              "undertone": "neutral",
+              "primaryMaterial": "wood",
+              "woodTone": "natural wood",
+              "formality": "tailored",
+              "visualWeight": "medium",
+              "finish": "matte"
+            },
+            "notes": "Rattan, light wood",
+            "hasReferenceImage": true
+          },
+          {
+            "productId": "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+            "name": "Washable Area Rug 8x10 Plaid Rugs for Living Room Non Slip Bedroom Rug Soft Non-Shedding Floor Cover Classic Foldable Accent Carpet Low Pile Thin Mat for Bedroom Office Nursery Beige",
+            "category": "rug",
+            "productSubcategory": "rug",
+            "dimensionsIn": {
+              "width": 96,
+              "depth": 120,
+              "height": null
+            },
+            "materialFinishAttributes": {
+              "version": 1,
+              "dominantColor": "beige",
+              "colorValue": "light",
+              "undertone": "warm",
+              "primaryMaterial": "woven textile",
+              "woodTone": "medium oak",
+              "formality": "casual",
+              "visualWeight": "medium",
+              "finish": "matte"
+            },
+            "notes": "rug, vintage, washable",
+            "hasReferenceImage": true
+          },
+          {
+            "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+            "name": "Loloi Chris Loves Julia Polly Cream/Sand Area Rug",
+            "category": "rug",
+            "productSubcategory": "rug",
+            "dimensionsIn": {
+              "width": 95,
+              "depth": 117,
+              "height": null
+            },
+            "materialFinishAttributes": {
+              "version": 1,
+              "dominantColor": "beige",
+              "colorValue": "light",
+              "undertone": "warm",
+              "primaryMaterial": "textile",
+              "formality": "casual",
+              "visualWeight": "medium",
+              "finish": "matte"
+            },
+            "notes": "Hand tuffed",
+            "hasReferenceImage": true
+          },
+          {
+            "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+            "name": "DISTRESSED VINTAGE KENDRA ASH IN GREY-BROWN RUG",
+            "category": "rug",
+            "productSubcategory": "rug",
+            "dimensionsIn": {
+              "width": 96,
+              "depth": 120,
+              "height": null
+            },
+            "materialFinishAttributes": {
+              "version": 1,
+              "dominantColor": "gray",
+              "colorValue": "light",
+              "undertone": "cool",
+              "primaryMaterial": "textile rug",
+              "formality": "formal",
+              "visualWeight": "medium",
+              "finish": "matte"
+            },
+            "notes": "Rug, vintage, gray",
+            "hasReferenceImage": true
+          },
+          {
+            "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+            "name": "Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet",
+            "category": "rug",
+            "productSubcategory": "rug",
+            "dimensionsIn": {
+              "width": 108,
+              "depth": 144,
+              "height": null
+            },
+            "materialFinishAttributes": {
+              "version": 1,
+              "dominantColor": "beige",
+              "colorValue": "light",
+              "undertone": "warm",
+              "primaryMaterial": "textile",
+              "woodTone": "light oak",
+              "metalFinish": "black",
+              "formality": "tailored",
+              "visualWeight": "medium",
+              "finish": "matte"
+            },
+            "notes": "rug, vintage, washable",
+            "hasReferenceImage": true
+          },
+          {
+            "productId": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+            "name": "Washable Bedroom Rug Non Slip Soft Large Carpet",
+            "category": "rug",
+            "productSubcategory": "rug",
+            "dimensionsIn": {
+              "width": 108,
+              "depth": 144,
+              "height": null
+            },
+            "materialFinishAttributes": {
+              "version": 1,
+              "dominantColor": "ivory",
+              "colorValue": "light",
+              "undertone": "warm",
+              "primaryMaterial": "textile rug",
+              "formality": "casual",
+              "visualWeight": "medium",
+              "finish": "matte"
+            },
+            "notes": "rug, vintage, washable",
+            "hasReferenceImage": true
+          },
+          {
+            "productId": "2b426cae-e311-4c79-9a84-3e7734974521",
+            "name": "Lucca Iron Chandelier",
+            "category": "lamp",
+            "productSubcategory": "lamp",
+            "dimensionsIn": {
+              "width": 50,
+              "depth": null,
+              "height": null
+            },
+            "materialFinishAttributes": {
+              "version": 1,
+              "dominantColor": "neutral",
+              "colorValue": "mid",
+              "undertone": "neutral",
+              "primaryMaterial": "unspecified material",
+              "metalFinish": "iron",
+              "formality": "tailored",
+              "visualWeight": "medium",
+              "finish": "matte"
+            },
+            "notes": null,
+            "hasReferenceImage": true
+          },
+          {
+            "productId": "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+            "name": "Black Farmhouse Candle Chandelier",
+            "category": "lamp",
+            "productSubcategory": "lamp",
+            "dimensionsIn": {
+              "width": 26,
+              "depth": null,
+              "height": null
+            },
+            "materialFinishAttributes": {
+              "version": 1,
+              "dominantColor": "black",
+              "colorValue": "dark",
+              "undertone": "neutral",
+              "primaryMaterial": "metal",
+              "metalFinish": "metal",
+              "formality": "tailored",
+              "visualWeight": "medium",
+              "finish": "matte"
+            },
+            "notes": "Black metal, modern farmhouse",
+            "hasReferenceImage": true
+          },
+          {
+            "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+            "name": "Dominique 3-light Chandelier",
+            "category": "lamp",
+            "productSubcategory": "lamp",
+            "dimensionsIn": {
+              "width": 22,
+              "depth": null,
+              "height": null
+            },
+            "materialFinishAttributes": {
+              "version": 1,
+              "dominantColor": "oak",
+              "colorValue": "light",
+              "undertone": "warm",
+              "primaryMaterial": "oak",
+              "woodTone": "oak",
+              "formality": "tailored",
+              "visualWeight": "medium",
+              "finish": "matte"
+            },
+            "notes": "Rattan, white oak",
+            "hasReferenceImage": true
+          },
+          {
+            "productId": "fbdbd2c7-30af-4952-8463-90538458efdd",
+            "name": "Oversized Farmhouse Chandelier with Shades, 6-Light Foyer Chandelier",
+            "category": "lamp",
+            "productSubcategory": "lamp",
+            "dimensionsIn": {
+              "width": 47,
+              "depth": null,
+              "height": null
+            },
+            "materialFinishAttributes": {
+              "version": 1,
+              "dominantColor": "black",
+              "colorValue": "dark",
+              "undertone": "neutral",
+              "primaryMaterial": "metal",
+              "metalFinish": "metal",
+              "formality": "tailored",
+              "visualWeight": "substantial",
+              "finish": "matte"
+            },
+            "notes": "black metal, chandelier, modern",
+            "hasReferenceImage": true
+          },
+          {
+            "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+            "name": "Classic Voile Sheer Curtain, Set of 2",
+            "category": "decor",
+            "productSubcategory": "decor",
+            "dimensionsIn": {
+              "width": null,
+              "depth": null,
+              "height": null
+            },
+            "materialFinishAttributes": {
+              "version": 1,
+              "dominantColor": "white",
+              "colorValue": "light",
+              "undertone": "neutral",
+              "primaryMaterial": "sheer fabric",
+              "metalFinish": "black",
+              "formality": "casual",
+              "visualWeight": "light",
+              "finish": "matte"
+            },
+            "notes": "Set of two lightweight sheer curtain panels that soften natural light while keeping the room bright. Price varies by selected length.",
+            "hasReferenceImage": true
+          },
+          {
+            "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+            "name": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee",
+            "category": "lamp",
+            "productSubcategory": "lamp",
+            "dimensionsIn": {
+              "width": null,
+              "depth": null,
+              "height": null
+            },
+            "materialFinishAttributes": {
+              "version": 1,
+              "dominantColor": "dark brown",
+              "colorValue": "dark",
+              "undertone": "warm",
+              "primaryMaterial": "wood",
+              "woodTone": "dark walnut",
+              "metalFinish": "black",
+              "formality": "tailored",
+              "visualWeight": "substantial",
+              "finish": "satin"
+            },
+            "notes": "lamp, ceramic",
+            "hasReferenceImage": true
+          },
+          {
+            "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+            "name": "Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee",
+            "category": "lamp",
+            "productSubcategory": "lamp",
+            "dimensionsIn": {
+              "width": null,
+              "depth": null,
+              "height": null
+            },
+            "materialFinishAttributes": {
+              "version": 1,
+              "dominantColor": "off-white",
+              "colorValue": "light",
+              "undertone": "neutral",
+              "primaryMaterial": "fabric",
+              "metalFinish": "black",
+              "formality": "casual",
+              "visualWeight": "light",
+              "finish": "matte"
+            },
+            "notes": "Lamp shade",
+            "hasReferenceImage": true
+          },
+          {
+            "productId": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+            "name": "Performance Mini Stripe Rug",
+            "category": "rug",
+            "productSubcategory": "rug",
+            "dimensionsIn": {
+              "width": null,
+              "depth": null,
+              "height": null
+            },
+            "materialFinishAttributes": {
+              "version": 1,
+              "dominantColor": "off-white with navy stripes",
+              "colorValue": "light",
+              "undertone": "cool",
+              "primaryMaterial": "textile",
+              "formality": "casual",
+              "visualWeight": "light",
+              "finish": "matte"
+            },
+            "notes": "Performance rug designed for high-traffic spaces with a subtle striped pattern. Neutral and versatile for bedrooms, playrooms and living spaces. Dimensions vary by selected rug size.",
+            "hasReferenceImage": true
+          },
+          {
+            "productId": "d720bbd7-199a-4857-b765-9cf1e38b3767",
+            "name": "Cameron 3 x 3 Cubby & Cabinet Wall Storage System",
+            "category": "storage",
+            "productSubcategory": "storage",
+            "dimensionsIn": {
+              "width": null,
+              "depth": null,
+              "height": null
+            },
+            "materialFinishAttributes": {
+              "version": 1,
+              "dominantColor": "white",
+              "colorValue": "light",
+              "undertone": "neutral",
+              "primaryMaterial": "painted wood",
+              "formality": "casual",
+              "visualWeight": "substantial",
+              "finish": "matte"
+            },
+            "notes": "Large modular wall storage system combining open cubbies with closed cabinet storage. GREENGUARD Gold Certified. Dimensions vary by configuration, so verify the selected system before using for true-scale rendering.",
+            "hasReferenceImage": true
+          }
+        ]
+      }
+    }
+  ]
+}
