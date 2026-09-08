@@ -177,8 +177,8 @@ function requestsCeilingInstallation(instruction: string): boolean {
     .test(instruction);
 }
 
-const ARCHITECTURE_MODIFICATION_ACTION =
-  /\b(move|remove|relocate|resize|raise|lower|add|install|create|change|alter|modify)\b/i;
+const ARCHITECTURE_MODIFICATION_ACTIONS =
+  /\b(move|remove|relocate|resize|raise|lower|add|install|create|change|alter|modify)\b/gi;
 const ARCHITECTURE_MODIFICATION_TARGET =
   /\b(wall|window|door|doorway|opening|ceiling|built-?in|sconce|junction box|electrical system|electrical infrastructure|fixture|millwork)\b/i;
 const NEGATED_ARCHITECTURE_ACTION =
@@ -189,10 +189,20 @@ function hasAffirmativeArchitectureModification(instruction: string): boolean {
   // affirmative request, e.g. "Preserve the ceiling but add a hardwired sconce."
   const clauses = instruction.split(/[.;]|\b(?:but|however|while)\b/gi);
   return clauses.some((clause) => {
-    const action = ARCHITECTURE_MODIFICATION_ACTION.exec(clause);
-    if (!action || !ARCHITECTURE_MODIFICATION_TARGET.test(clause)) return false;
-    const beforeAction = clause.slice(0, action.index);
-    return !NEGATED_ARCHITECTURE_ACTION.test(beforeAction);
+    for (const action of clause.matchAll(ARCHITECTURE_MODIFICATION_ACTIONS)) {
+      const verb = action[1]?.toLowerCase();
+      const afterAction = clause.slice(
+        (action.index ?? 0) + action[0].length,
+        (action.index ?? 0) + action[0].length + 60,
+      );
+      if (!ARCHITECTURE_MODIFICATION_TARGET.test(afterAction)) continue;
+      if (verb === "lower" && !/^\s+(?:the|an?|existing)\b/i.test(afterAction)) {
+        continue;
+      }
+      const beforeAction = clause.slice(0, action.index);
+      if (!NEGATED_ARCHITECTURE_ACTION.test(beforeAction)) return true;
+    }
+    return false;
   });
 }
 

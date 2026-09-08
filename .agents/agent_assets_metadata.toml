@@ -595,3 +595,31 @@ mtime_ms = 1788905429755
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/0855d1ea-b7ff-4747-893c-6b2a3ea5fa7a/332125a2-7b68-40ea-ad09-6ef1e6e7a98e"
 storage_version_token = "1788905498968363"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "q59LaQHVU-KjhuvsHaRtu"
+uri = "file://reports/design-director-v2-step-4-1-revalidation-2026-09-08T22-27-28-091Z-9eca11c8-1de65c58050e.html"
+type = "text"
+title = "V2 Step 4.1 — negation fix acceptance"
+description = "Readable report covering the validator change, regression tests, zero-call controls, full final validation, catalog outcome, and renderer-approval boundary."
+logical_id = "ff1d31ad-dbec-4a66-81fb-f2eb47d3a971"
+content_hash = "sha256:b17f5860af5bcdbdc197f2e48b2442a73de2cb3c412dacbad6622bbbd45b9015"
+size = 31733
+mtime_ms = 1788906511435
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/ff1d31ad-dbec-4a66-81fb-f2eb47d3a971/5ef40cef-7e3a-4fd2-a6ea-d3c42830b0b5"
+storage_version_token = "1788906527019518"
+content_type = "text/html"
+
+[[outputs]]
+id = "cnWuy29itZGrV6sHkTAVC"
+uri = "file://reports/design-director-v2-step-4-1-revalidation-2026-09-08T22-27-28-091Z-9eca11c8-1de65c58050e.json"
+type = "unspecified"
+title = "Step 4.1 immutable revalidation record"
+description = "Machine-readable acceptance record for the unchanged corrected Plan C after polarity-aware architecture validation."
+logical_id = "524e7603-23c7-43f0-a81f-8c14815c59c9"
+content_hash = "sha256:73724c2248cf4f6519720e112cb26ef02bdd2a9fe25fbd47ec893e97258027aa"
+size = 25227
+mtime_ms = 1788906448091
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/524e7603-23c7-43f0-a81f-8c14815c59c9/970026b6-a4bf-4e91-a994-8c135b92ce42"
+storage_version_token = "1788906527685589"
+content_type = "application/octet-stream"

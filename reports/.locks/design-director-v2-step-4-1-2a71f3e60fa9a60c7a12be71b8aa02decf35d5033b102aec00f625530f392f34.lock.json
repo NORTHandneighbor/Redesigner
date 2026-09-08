@@ -1,0 +1,12 @@
+{
+  "acceptance": "v2-step-4-1-negation-fix",
+  "experiment3Report": "reports/design-director-v2-cross-room-validation-2026-09-08T22-09-36-776Z-9eca11c8-ac97a9d597e9.json",
+  "experiment3Sha256": "c5acacfa04abae4f5af64d71f2d9af087067d7be6bf9c1b2267694402aa0758f",
+  "correctedPlanSha256": "c78f73240926007c393c0021407c242d5c36f36490afb3005b7809c59d5d0bc4",
+  "validatorSha256": "de29dc463f546fcbffdf42ea9b3b722e1c7df07991975fe9a2b3efff6ce3674a",
+  "reservedAt": "2026-09-08T22:26:39.205Z",
+  "designDirectorCallsAuthorized": 0,
+  "correctionCallsAuthorized": 0,
+  "rendererCompilationAuthorized": false,
+  "imageGenerationAuthorized": false
+}

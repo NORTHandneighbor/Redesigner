@@ -34,3 +34,4 @@
 - [RoomProgram catalog intent](roomprogram-catalog-intent.md) — existing function-critical furnishings are preservation facts, not catalog roles; cast only explicit opportunities.
 - [Design Director V2 boundary](design-director-v2-boundary.md) — V2 develops beside V1 behind an internal-only gate; never route customer traffic or import V1 creative planners.
 - [Visual-exemplar experiment](visual-exemplar-experiment.md) — near-identical exemplars can improve composition language while steering the Director toward copied room-specific arrangements.
+- [V2 correction candidate snapshot](v2-correction-candidate-snapshot.md) — revalidate corrections against post-conflict eligible products, not the original candidate set.

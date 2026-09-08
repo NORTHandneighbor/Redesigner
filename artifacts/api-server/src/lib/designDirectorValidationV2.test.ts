@@ -247,7 +247,7 @@ describe("V2 deterministic truth validation", () => {
     ]) {
       expect(validate(planFor(false, {
         lightingDirection: instruction,
-      })).toMatchObject({
+      }))).toMatchObject({
         status: "objective_conflict",
         conflicts: expect.arrayContaining([
           expect.objectContaining({ code: "V2_INVENTED_ARCHITECTURE" }),
@@ -267,14 +267,14 @@ describe("V2 deterministic truth validation", () => {
     ]) {
       expect(validate(planFor(false, {
         lightingDirection: instruction,
-      })).toMatchObject({ status: "valid" });
+      }))).toMatchObject({ status: "valid" });
     }
   });
 
   it("still rejects a mixed preservation and affirmative modification clause", () => {
     expect(validate(planFor(false, {
       lightingDirection: "Preserve the ceiling but add a hardwired sconce.",
-    })).toMatchObject({
+    }))).toMatchObject({
       status: "objective_conflict",
       conflicts: expect.arrayContaining([
         expect.objectContaining({ code: "V2_INVENTED_ARCHITECTURE" }),
