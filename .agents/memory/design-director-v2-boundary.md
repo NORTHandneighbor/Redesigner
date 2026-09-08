@@ -12,3 +12,5 @@ Design Director V2 is a separate durable orchestration path. V1 remains the defa
 The V2 creative output is a compact `DesignDirectorPlan`: broad intent, function, transformation level, eligible catalog selections, preserve/redesign lists, natural-language design moves, and material/lighting/styling direction. Product IDs must come from the supplied eligible set. The plan never carries coordinates, dimensions, evidence IDs, fake products, search terms, or V1 composition bookkeeping.
 
 V2 makes one provider-abstracted multimodal creative call with the source room, structured facts, house guidance, request context, and eligible catalog references together. It checkpoints the validated compact plan and stops before rendering.
+
+The director must account for every eligible catalog product exactly once, separate functional requirements from exact-object retention, and self-assess whole-room completeness. Major exclusions need room-specific reasons, not a generic negative list.

@@ -5,7 +5,10 @@ import { matchCatalogItems } from "../lib/catalogMatch.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import type { PipelineLogger } from "../lib/interiorRestyle.js";
 import type { RoomAnalysis } from "../lib/roomAnalysis.js";
-import { configuredDesignDirectorV2Provider } from "../lib/designDirectorProviderV2.js";
+import {
+  configuredDesignDirectorV2Provider,
+  designDirectorCatalogFacts,
+} from "../lib/designDirectorProviderV2.js";
 
 const jobId = process.argv.slice(2).find((argument) => argument !== "--");
 if (!jobId) throw new Error("Pass the persisted office job ID");
@@ -49,6 +52,7 @@ await fs.writeFile(reportPath, `${JSON.stringify({
   provider: result.provider,
   latencyMs: result.latencyMs,
   eligibleCatalogCandidateCount: candidates.length,
+  eligibleCatalogCandidates: candidates.map(designDirectorCatalogFacts),
   designDirectorPlan: result.plan,
 }, null, 2)}\n`);
 console.log(JSON.stringify({

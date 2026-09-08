@@ -7,7 +7,7 @@ import {
 const basePlan = {
   roomType: "home office",
   designIntent: "Make the workstation feel grounded, warm, and visually calm.",
-  functionalPriorities: [
+  functionalRequirements: [
     "Keep the workstation fully usable",
     "Protect clear circulation",
   ],
@@ -18,7 +18,15 @@ const basePlan = {
     placementIntent: "Center it against the paneled wall behind the workstation.",
     designPurpose: "Give the long wall a deliberate horizontal anchor.",
   }],
-  preserveExisting: ["desk", "task chair", "computer monitor"],
+  catalogDecisions: [{
+    productId: "everett",
+    decision: "selected",
+    rationale: "It gives the open wall useful structure.",
+  }],
+  exactExistingObjectsToKeep: [{
+    object: "desk",
+    reason: "Its scale, warm material, and position support the composition.",
+  }],
   redesignExisting: ["loose desktop styling"],
   designMoves: [
     {
@@ -34,6 +42,10 @@ const basePlan = {
   lightingDirection: "Use warm layered light without blocking the task lamp.",
   stylingDirection: "Keep surfaces edited and add one loose-branched tree.",
   negativeDirection: "Avoid generic gray staging and small scattered wall art.",
+  wholeRoomAssessment: {
+    status: "resolved",
+    rationale: "The proposal addresses every visible zone with a coherent hierarchy.",
+  },
 } as const;
 
 describe("DesignDirectorPlan V2", () => {
@@ -43,7 +55,7 @@ describe("DesignDirectorPlan V2", () => {
 
   it("allows the director to select no catalog products", () => {
     expect(validateDesignDirectorPlan(
-      { ...basePlan, catalogSelections: [] },
+      { ...basePlan, catalogSelections: [], catalogDecisions: [] },
       [],
     ).catalogSelections).toEqual([]);
   });
@@ -83,7 +95,7 @@ describe("DesignDirectorPlan V2", () => {
     expect(() => validateDesignDirectorPlan({
       ...basePlan,
       redesignExisting: ["Desk"],
-    }, ["everett"])).toThrow(/cannot both preserve and redesign "desk"/i);
+    }, ["everett"])).toThrow(/cannot both keep and redesign "desk"/i);
   });
 
   it("embeds only eligible product IDs in the provider response schema", () => {

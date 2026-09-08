@@ -35,7 +35,7 @@ export interface DesignDirectorV2Provider {
   ): Promise<DesignDirectorV2Result>;
 }
 
-function catalogFacts(candidate: CatalogPromptItem) {
+export function designDirectorCatalogFacts(candidate: CatalogPromptItem) {
   return {
     productId: candidate.id,
     name: candidate.name,
@@ -63,10 +63,14 @@ export function buildDesignDirectorV2Prompt(input: DesignDirectorV2Input): strin
     "DECISION RULES",
     "- Architecture is not furniture. Preserve all grounded architecture, openings, camera, crop, proportions, and circulation.",
     "- Existing function may remain without preserving the exact visible movable object, but replace it only when replacement is materially beneficial.",
+    "- Separate functional requirements from exact object preservation. Keep a movable object exactly only when its scale, material, condition, and position intentionally support the design.",
     "- Never use a generic room checklist. A home office does not automatically need a new desk, chair, lamp, and storage when those functions already exist.",
     "- Select zero or more catalog products only when they genuinely improve this exact composition. Selected products remain exact and shoppable.",
+    "- Put every eligible product in catalogDecisions exactly once as selected or rejected, with a room-specific rationale.",
     "- Plants, rugs, art, textiles, ceramics, and small decor may be described naturally as non-shoppable design moves.",
     "- Negative space is a valid design choice. Use fewer, better decisions.",
+    "- Before finalizing ask: Does this proposal redesign the whole visible room, or merely clean and style the existing furniture? If under-transformed, revise the plan before returning it; the final wholeRoomAssessment should explain why the room is resolved.",
+    "- If excluding a major intervention such as an area rug, secondary seating, console/storage furniture, major artwork, or major lighting, negativeDirection must explain why that specific intervention would weaken this exact room.",
     "NORTH + NEIGHBOR",
     rules.houseStyle,
     `Quality: ${rules.visualQuality}`,
@@ -85,7 +89,7 @@ export function buildDesignDirectorV2Prompt(input: DesignDirectorV2Input): strin
     "STRUCTURED ROOM ANALYSIS — objective source facts",
     JSON.stringify(input.roomAnalysis),
     "ELIGIBLE CATALOG CANDIDATES — these are the only shoppable product identities",
-    JSON.stringify(input.eligibleCatalogCandidates.map(catalogFacts)),
+    JSON.stringify(input.eligibleCatalogCandidates.map(designDirectorCatalogFacts)),
     "OUTPUT",
     "Return only the compact DesignDirectorPlan JSON. Do not emit coordinates, regions, dimensions, evidence IDs, search terms, filler IDs, internal role IDs, scene graphs, composition bookkeeping, or commentary.",
   ].join("\n");

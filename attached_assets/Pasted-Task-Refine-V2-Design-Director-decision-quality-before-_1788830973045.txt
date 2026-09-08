@@ -1,0 +1,64 @@
+Task: Refine V2 Design Director decision quality before deterministic validation
+Do not build Step 4 yet.
+The first V2 DesignDirectorPlan is structurally promising, but we need stronger evidence that the Design Director is evaluating transformation opportunities and catalog products holistically rather than defaulting to minimal styling.
+Make the following narrow changes only.
+1. Add catalog decision transparency
+Extend the output with:
+catalogDecisions: {
+  productId: string;
+  decision: "selected" | "rejected";
+  rationale: string;
+}[];
+Every eligible catalog candidate presented to the Design Director must appear exactly once.
+This is diagnostic reasoning, not a downstream catalog-role system.
+The Design Director should select a catalog product only if it materially improves the finished room.
+It should reject a product when it is unnecessary, redundant, stylistically weak, physically inappropriate, or inferior to preserving negative space.
+2. Separate function preservation from object preservation
+Replace broad preservation of existing movable furniture with:
+functionalRequirements: string[];
+
+exactExistingObjectsToKeep: {
+  object: string;
+  reason: string;
+}[];
+Existing movable objects should not automatically be exact-preserved.
+For example:
+Maintain an ergonomic workstation
+is a functional requirement.
+Keep the existing wood desk because its scale, material and position already
+support the design
+is an intentional design decision.
+The model must distinguish these.
+3. Add a whole-room completeness question
+Before finalizing, require the Design Director to ask:
+Does this proposal redesign the whole visible room, or does it merely clean
+and style the existing furniture?
+Add:
+wholeRoomAssessment: {
+  status: "resolved" | "under_transformed";
+  rationale: string;
+};
+If under_transformed, the Design Director should revise its own plan before returning the final result.
+Do not impose a minimum number of objects.
+4. Require justification for excluding major transformation opportunities
+If the Design Director explicitly prohibits a major intervention such as:
+area rug
+secondary seating
+console/storage furniture
+major artwork
+major lighting
+it should state why that intervention would weaken this exact room.
+Do not allow a broad negative list with no room-specific rationale.
+5. Preserve design freedom
+Do not hard-code Everett, a rug, a chair, or any particular object into this office.
+The Design Director may still conclude that the lamp-only catalog solution is best.
+But if it does, the output must demonstrate that it considered the stronger alternatives and intentionally rejected them.
+6. Run the same office once, Design Director only
+Do not render yet.
+Report:
+full eligible catalog candidate list supplied to the Design Director
+revised DesignDirectorPlan
+catalog selected/rejected decisions
+exact existing objects intentionally kept
+whole-room assessment
+Stop there.

@@ -8,6 +8,8 @@ export const DESIGN_DIRECTOR_MOVE_PRIORITIES = [
   "primary",
   "supporting",
 ] as const;
+export const DESIGN_DIRECTOR_CATALOG_DECISIONS = ["selected", "rejected"] as const;
+export const DESIGN_DIRECTOR_WHOLE_ROOM_STATUSES = ["resolved", "under_transformed"] as const;
 
 export type DesignDirectorTransformationLevel =
   (typeof DESIGN_DIRECTOR_TRANSFORMATION_LEVELS)[number];
@@ -17,7 +19,7 @@ export type DesignDirectorMovePriority =
 export interface DesignDirectorPlan {
   roomType: string;
   designIntent: string;
-  functionalPriorities: string[];
+  functionalRequirements: string[];
   transformationLevel: DesignDirectorTransformationLevel;
   catalogSelections: Array<{
     productId: string;
@@ -25,7 +27,15 @@ export interface DesignDirectorPlan {
     placementIntent: string;
     designPurpose: string;
   }>;
-  preserveExisting: string[];
+  catalogDecisions: Array<{
+    productId: string;
+    decision: (typeof DESIGN_DIRECTOR_CATALOG_DECISIONS)[number];
+    rationale: string;
+  }>;
+  exactExistingObjectsToKeep: Array<{
+    object: string;
+    reason: string;
+  }>;
   redesignExisting: string[];
   designMoves: Array<{
     instruction: string;
@@ -35,6 +45,10 @@ export interface DesignDirectorPlan {
   lightingDirection: string;
   stylingDirection: string;
   negativeDirection?: string;
+  wholeRoomAssessment: {
+    status: (typeof DESIGN_DIRECTOR_WHOLE_ROOM_STATUSES)[number];
+    rationale: string;
+  };
 }
 
 function record(value: unknown, field: string): Record<string, unknown> {
@@ -94,16 +108,18 @@ export function validateDesignDirectorPlan(
   exactKeys(input, "root", [
     "roomType",
     "designIntent",
-    "functionalPriorities",
+    "functionalRequirements",
     "transformationLevel",
     "catalogSelections",
-    "preserveExisting",
+    "catalogDecisions",
+    "exactExistingObjectsToKeep",
     "redesignExisting",
     "designMoves",
     "materialDirection",
     "lightingDirection",
     "stylingDirection",
     "negativeDirection",
+    "wholeRoomAssessment",
   ]);
   const transformationLevel = text(
     input.transformationLevel,
@@ -138,6 +154,34 @@ export function validateDesignDirectorPlan(
       ),
     };
   });
+  if (!Array.isArray(input.catalogDecisions) || input.catalogDecisions.length > 500) {
+    throw new Error("DesignDirectorPlan catalogDecisions must be an array");
+  }
+  const catalogDecisions = input.catalogDecisions.map((entry, index) => {
+    const item = record(entry, `catalogDecisions[${index}]`);
+    exactKeys(item, `catalogDecisions[${index}]`, ["productId", "decision", "rationale"]);
+    const decision = text(item.decision, `catalogDecisions[${index}].decision`, 20);
+    if (!DESIGN_DIRECTOR_CATALOG_DECISIONS.includes(
+      decision as (typeof DESIGN_DIRECTOR_CATALOG_DECISIONS)[number],
+    )) throw new Error(`DesignDirectorPlan catalogDecisions[${index}].decision is invalid`);
+    return {
+      productId: text(item.productId, `catalogDecisions[${index}].productId`, 200),
+      decision: decision as (typeof DESIGN_DIRECTOR_CATALOG_DECISIONS)[number],
+      rationale: text(item.rationale, `catalogDecisions[${index}].rationale`, 750),
+    };
+  });
+  if (!Array.isArray(input.exactExistingObjectsToKeep) ||
+    input.exactExistingObjectsToKeep.length > 12) {
+    throw new Error("DesignDirectorPlan exactExistingObjectsToKeep must be an array");
+  }
+  const exactExistingObjectsToKeep = input.exactExistingObjectsToKeep.map((entry, index) => {
+    const item = record(entry, `exactExistingObjectsToKeep[${index}]`);
+    exactKeys(item, `exactExistingObjectsToKeep[${index}]`, ["object", "reason"]);
+    return {
+      object: text(item.object, `exactExistingObjectsToKeep[${index}].object`, 300),
+      reason: text(item.reason, `exactExistingObjectsToKeep[${index}].reason`, 750),
+    };
+  });
   if (!Array.isArray(input.designMoves) ||
     input.designMoves.length < 1 ||
     input.designMoves.length > 12) {
@@ -157,13 +201,20 @@ export function validateDesignDirectorPlan(
       priority: priority as DesignDirectorMovePriority,
     };
   });
+  const assessment = record(input.wholeRoomAssessment, "wholeRoomAssessment");
+  exactKeys(assessment, "wholeRoomAssessment", ["status", "rationale"]);
+  const wholeRoomStatus = text(assessment.status, "wholeRoomAssessment.status", 30);
+  if (!DESIGN_DIRECTOR_WHOLE_ROOM_STATUSES.includes(
+    wholeRoomStatus as (typeof DESIGN_DIRECTOR_WHOLE_ROOM_STATUSES)[number],
+  )) throw new Error("DesignDirectorPlan wholeRoomAssessment.status is invalid");
   const parsed: DesignDirectorPlan = {
     roomType: text(input.roomType, "roomType", 100),
     designIntent: text(input.designIntent, "designIntent", 1_500),
-    functionalPriorities: textList(input.functionalPriorities, "functionalPriorities", 8),
+    functionalRequirements: textList(input.functionalRequirements, "functionalRequirements", 8),
     transformationLevel: transformationLevel as DesignDirectorTransformationLevel,
     catalogSelections,
-    preserveExisting: textList(input.preserveExisting, "preserveExisting", 12),
+    catalogDecisions,
+    exactExistingObjectsToKeep,
     redesignExisting: textList(input.redesignExisting, "redesignExisting", 12),
     designMoves,
     materialDirection: text(input.materialDirection, "materialDirection", 1_500),
@@ -172,6 +223,10 @@ export function validateDesignDirectorPlan(
     ...(input.negativeDirection === undefined || input.negativeDirection === null
       ? {}
       : { negativeDirection: text(input.negativeDirection, "negativeDirection", 1_500) }),
+    wholeRoomAssessment: {
+      status: wholeRoomStatus as (typeof DESIGN_DIRECTOR_WHOLE_ROOM_STATUSES)[number],
+      rationale: text(assessment.rationale, "wholeRoomAssessment.rationale", 1_000),
+    },
   };
   const eligible = new Set(eligibleCatalogIds);
   const selected = new Set<string>();
@@ -188,15 +243,35 @@ export function validateDesignDirectorPlan(
     }
     selected.add(selection.productId);
   }
-  uniqueStrings(parsed.functionalPriorities, "functionalPriorities");
-  uniqueStrings(parsed.preserveExisting, "preserveExisting");
+  const decisions = new Map<string, "selected" | "rejected">();
+  for (const item of parsed.catalogDecisions) {
+    if (!eligible.has(item.productId)) {
+      throw new Error(`DesignDirectorPlan decided on ineligible catalog productId "${item.productId}"`);
+    }
+    if (decisions.has(item.productId)) {
+      throw new Error(`DesignDirectorPlan catalogDecisions contains productId "${item.productId}" more than once`);
+    }
+    decisions.set(item.productId, item.decision);
+  }
+  for (const productId of eligible) {
+    if (!decisions.has(productId)) {
+      throw new Error(`DesignDirectorPlan catalogDecisions is missing eligible productId "${productId}"`);
+    }
+  }
+  for (const [productId, decision] of decisions) {
+    if ((decision === "selected") !== selected.has(productId)) {
+      throw new Error(`DesignDirectorPlan catalog decision for "${productId}" contradicts catalogSelections`);
+    }
+  }
+  uniqueStrings(parsed.functionalRequirements, "functionalRequirements");
+  uniqueStrings(parsed.exactExistingObjectsToKeep.map((item) => item.object), "exactExistingObjectsToKeep");
   uniqueStrings(parsed.redesignExisting, "redesignExisting");
   const redesigned = new Set(parsed.redesignExisting.map((item) => item.toLowerCase()));
-  const contradiction = parsed.preserveExisting.find((item) =>
-    redesigned.has(item.toLowerCase()));
+  const contradiction = parsed.exactExistingObjectsToKeep.find((item) =>
+    redesigned.has(item.object.toLowerCase()));
   if (contradiction) {
     throw new Error(
-      `DesignDirectorPlan cannot both preserve and redesign "${contradiction}"`,
+      `DesignDirectorPlan cannot both keep and redesign "${contradiction.object}"`,
     );
   }
   return parsed;
@@ -235,35 +310,65 @@ export function buildDesignDirectorPlanJsonSchema(
       },
     },
   };
+  const catalogDecisions: JsonSchema = {
+    type: "array",
+    minItems: eligible.length,
+    maxItems: eligible.length,
+    items: {
+      type: "object",
+      additionalProperties: false,
+      required: ["productId", "decision", "rationale"],
+      properties: {
+        productId: eligible.length > 0
+          ? { type: "string", enum: eligible }
+          : textSchema(200),
+        decision: { type: "string", enum: [...DESIGN_DIRECTOR_CATALOG_DECISIONS] },
+        rationale: textSchema(750),
+      },
+    },
+  };
   return {
     type: "object",
     additionalProperties: false,
     required: [
       "roomType",
       "designIntent",
-      "functionalPriorities",
+      "functionalRequirements",
       "transformationLevel",
       "catalogSelections",
-      "preserveExisting",
+      "catalogDecisions",
+      "exactExistingObjectsToKeep",
       "redesignExisting",
       "designMoves",
       "materialDirection",
       "lightingDirection",
       "stylingDirection",
       "negativeDirection",
+      "wholeRoomAssessment",
     ],
     properties: {
       roomType: textSchema(100),
       designIntent: textSchema(1_500),
-      functionalPriorities: {
+      functionalRequirements: {
         type: "array", maxItems: 8, items: textSchema(300),
       },
       transformationLevel: {
         type: "string", enum: [...DESIGN_DIRECTOR_TRANSFORMATION_LEVELS],
       },
       catalogSelections,
-      preserveExisting: {
-        type: "array", maxItems: 12, items: textSchema(300),
+      catalogDecisions,
+      exactExistingObjectsToKeep: {
+        type: "array",
+        maxItems: 12,
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["object", "reason"],
+          properties: {
+            object: textSchema(300),
+            reason: textSchema(750),
+          },
+        },
       },
       redesignExisting: {
         type: "array", maxItems: 12, items: textSchema(300),
@@ -292,6 +397,15 @@ export function buildDesignDirectorPlanJsonSchema(
           textSchema(1_500),
           { type: "null" },
         ],
+      },
+      wholeRoomAssessment: {
+        type: "object",
+        additionalProperties: false,
+        required: ["status", "rationale"],
+        properties: {
+          status: { type: "string", enum: [...DESIGN_DIRECTOR_WHOLE_ROOM_STATUSES] },
+          rationale: textSchema(1_000),
+        },
       },
     },
   };

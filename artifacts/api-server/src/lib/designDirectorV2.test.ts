@@ -41,15 +41,23 @@ import { startDesignDirectorV2Job } from "./designDirectorV2.js";
 const plan = {
   roomType: "home-office",
   designIntent: "A warm, resolved office.",
-  functionalPriorities: ["workstation"],
+  functionalRequirements: ["workstation"],
   transformationLevel: "moderate" as const,
   catalogSelections: [],
-  preserveExisting: ["desk"],
+  catalogDecisions: [],
+  exactExistingObjectsToKeep: [{
+    object: "desk",
+    reason: "Its scale and warm wood support the room.",
+  }],
   redesignExisting: [],
   designMoves: [{ instruction: "Edit the open wall.", priority: "primary" as const }],
   materialDirection: "Warm oak and linen.",
   lightingDirection: "Balanced daylight.",
   stylingDirection: "Restrained and collected.",
+  wholeRoomAssessment: {
+    status: "resolved" as const,
+    rationale: "The full visible room has a coherent hierarchy.",
+  },
 };
 
 describe("Design Director V2 orchestration", () => {

@@ -60,7 +60,7 @@ describe("V2 multimodal Design Director provider", () => {
     const plan = {
       roomType: "home-office",
       designIntent: "Preserve function and strengthen the open wall.",
-      functionalPriorities: ["workstation"],
+      functionalRequirements: ["workstation"],
       transformationLevel: "moderate",
       catalogSelections: [{
         productId: "catalog-console",
@@ -68,7 +68,15 @@ describe("V2 multimodal Design Director provider", () => {
         placementIntent: "Center on the open paneled wall.",
         designPurpose: "Add warmth and useful shallow storage.",
       }],
-      preserveExisting: ["desk", "task chair"],
+      catalogDecisions: [{
+        productId: "catalog-console",
+        decision: "selected",
+        rationale: "It materially improves the open wall.",
+      }],
+      exactExistingObjectsToKeep: [{
+        object: "desk",
+        reason: "Its scale and warm material already support the design.",
+      }],
       redesignExisting: [],
       designMoves: [{
         instruction: "Use restrained art and leave breathing room around the console.",
@@ -77,6 +85,10 @@ describe("V2 multimodal Design Director provider", () => {
       materialDirection: "Warm wood, linen, and honed ceramic.",
       lightingDirection: "Balanced natural light with warm task lighting.",
       stylingDirection: "Edited, collected, and functional.",
+      wholeRoomAssessment: {
+        status: "resolved",
+        rationale: "The full visible room has a coherent composition.",
+      },
     };
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
