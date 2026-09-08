@@ -24,6 +24,7 @@ async function buildAll() {
       "validate-room-program-catalog-casting": path.resolve(artifactDir, "src/scripts/validateRoomProgramCatalogCasting.ts"),
       "run-persisted-office-design-director-v2": path.resolve(artifactDir, "src/scripts/runPersistedOfficeDesignDirectorV2.ts"),
       "run-persisted-office-design-director-v2-validation": path.resolve(artifactDir, "src/scripts/runPersistedOfficeDesignDirectorV2Validation.ts"),
+      "run-persisted-office-design-director-v2-renderer-compiler": path.resolve(artifactDir, "src/scripts/runPersistedOfficeDesignDirectorV2RendererCompiler.ts"),
     },
     platform: "node",
     bundle: true,

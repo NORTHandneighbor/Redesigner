@@ -1,0 +1,131 @@
+Task: Implement the V2 renderer compiler from the final validated DesignDirectorPlan
+We now have a fully validated corrected V2 DesignDirectorPlan.
+Do not modify:
+the V2 Design Director prompt
+Step 4 deterministic validation
+catalog selection logic
+product validation
+room analysis
+V1
+Implement only the V2 renderer compiler.
+The renderer compiler should translate the final validated DesignDirectorPlan into a concise visual brief for GPT Image.
+1. Create a separate V2 compiler
+Add:
+buildV2RendererPrompt(...)
+Do not route V2 through the existing V1 buildRestylePrompt() if doing so reintroduces:
+planner metadata
+internal IDs
+validation language
+role bookkeeping
+normalized coordinates
+schema terminology
+2. Target 200–325 words
+For a normal room with one or two catalog references, target approximately:
+200–325 words
+The prompt should be short enough that nearly every sentence describes something visually actionable.
+Do not compress through crude truncation.
+3. Use five sections only
+Compile exactly:
+ORIGINAL ROOM
+DESIGN
+CATALOG PRODUCTS
+MATERIAL + STYLING
+LIGHTING + PHOTOGRAPHY
+4. ORIGINAL ROOM
+State architecture authority once.
+Example:
+Preserve Image 1's exact camera, perspective, crop, room geometry,
+openings, ceiling, fixed architecture and millwork profiles.
+Do not add, remove, move or resize architectural elements.
+Finish changes approved by Step 4 may be described later in the DESIGN section.
+Do not repeat architecture locking elsewhere.
+5. DESIGN
+Compile designIntent, functionalRequirements, exactExistingObjectsToKeep,
+redesignExisting, and designMoves into fluent designer prose.
+Do not simply serialize arrays.
+Express functional preservation naturally.
+For this office, the resulting prose should communicate approximately:
+preserve the substantial dark-wood workstation and ergonomic office function
+maintain the open right-side circulation
+refine the room substantially rather than merely tidy it
+repaint white walls to warm bone
+deepen the teal paneling to grayed moss-teal
+tone the wood cap to medium walnut without altering its profile
+replace the underscaled tree print with a confident vertical abstract on the left wall
+add one medium sculptural floor plant near the back-left transition
+declutter and visually organize the workstation
+conceal cables plausibly
+Do not mention why the chandelier was rejected unless needed visually.
+Simply state that the ceiling remains unchanged.
+6. CATALOG PRODUCTS
+Every selected catalog product gets a concise fidelity description derived from product metadata/reference images.
+For the current corrected plan:
+Ceramic Lamp Base Black
+Burlap Tapered Lamp Shade Brown
+Treat the two products as components of one complete plug-in desk lamp.
+Example structure:
+Images 2 and 3 are exact catalog references for the desk lamp.
+Reproduce the black ceramic base and tapered woven burlap shade faithfully,
+preserving their recognizable proportions, finish, texture and construction.
+Assemble them as one complete lamp and place it at the rear-left corner of
+the desk without interfering with the monitor arm or main work surface.
+Do not expose catalog UUIDs in renderer prose.
+Do not describe rejected catalog products.
+7. MATERIAL + STYLING
+Convert materialDirection and stylingDirection into one coherent paragraph.
+For this room, emphasize:
+warm bone plaster-like walls
+deeper grayed moss-teal paneling
+medium walnut
+dark ceramic / charcoal accents
+woven neutral texture
+linen / wool felt
+one restrained clay-ochre accent
+matte / low-sheen finishes
+Keep the desktop edited and intentional.
+Avoid a long inventory of styling objects.
+Use design language such as:
+Keep the desk visually quiet and useful, with only the monitor, input
+devices, catalog lamp, one closed notebook and one small handmade vessel.
+8. LIGHTING + PHOTOGRAPHY
+Compile the final validated lightingDirection.
+Make it explicit that:
+no ceiling fixture is added
+lighting comes from existing daylight plus the plug-in task lamp
+the lamp uses a warm-neutral bulb
+exposure is balanced and natural
+shadows remain soft and dimensional
+Finish with concise image-quality guidance:
+Photorealistic editorial residential interior photography with natural
+texture, believable scale, straight architecture, realistic contact shadows
+and restrained contrast.
+9. No separate negative section
+V2 should not have a long negative-constraint section.
+Incorporate only essential exclusions naturally in the relevant prose.
+For example:
+Keep the ceiling unchanged.
+Do not add secondary seating, a console, an area rug, or large storage.
+Keep the paneled wall visually open.
+Do not include generic generation negatives unless the image API truly requires them.
+10. Keep rejected products out completely
+The renderer should receive:
+original room image
+selected product reference images only
+final concise renderer prompt
+It must not receive reference images or prose for rejected catalog products.
+11. Preserve reference ordering
+Use:
+Image 1 = original room authority
+Image 2+ = selected catalog products only
+Log a redacted reference manifest before rendering.
+12. Acceptance test
+Run the same corrected office plan through the compiler only.
+Do not call GPT Image yet.
+Report:
+Exact final renderer prompt
+Word count
+Reference-image manifest
+Confirmation that rejected products are absent
+Confirmation that no V1 planning metadata appears
+Confirmation that no internal IDs, normalized coordinates, evidence IDs, or validation terminology appear
+Stop before rendering.

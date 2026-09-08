@@ -1,0 +1,45 @@
+{
+  "pipelineVersion": "v2",
+  "acceptanceStage": "renderer_compiler",
+  "sourceJobId": "9eca11c8-d339-4de6-afc0-5aa260df06c0",
+  "sourceValidationReportPath": "reports/design-director-v2-validation-office-2026-09-08T01-52-42-675Z-9eca11c8.json",
+  "exactFinalRendererPrompt": "ORIGINAL ROOM\nPreserve Image 1's exact camera, perspective, crop, room geometry, openings, ceiling, architecture, and millwork profiles. Never add, remove, move, or resize architecture.\n\nDESIGN\nTurn the functional but visually fragmented office into a grounded, tailored workspace. Keep exactly the Substantial dark-wood desk, White ergonomic task chair, and Computer monitor and black monitor arm, preserving workstation and monitor function. keep right-side circulation open; conceal cables plausibly while keeping outlets accessible; retain practical access to the printer and essential supplies. Make a substantial redesign: Repaint white walls warm bone-plaster. Refinish the teal paneling deeper grayed moss-teal low-sheen finish, preserving its full profile. Tone and seal the wood cap medium walnut. Replace the small tree print with one larger vertical abstract on the left wall. Organize the printer and essential supplies accessibly beneath the desk. Remove visible waste, papers, bags, baskets, and clutter. Conceal workstation cables beneath the desktop and along the desk leg, using existing outlets. Introduce one small rust or ochre linen pinboard or desk accessory as the sole saturated earth accent. Keep the ceiling unchanged; omit area rug, secondary seating, console, large storage; keep the paneled wall visually open.\n\nCATALOG PRODUCTS\nImages 2–3 are exact catalog references for one complete plug-in desk lamp. Faithfully reproduce Ceramic Lamp Base Black and Burlap Tapered Lamp Shade Brown, matching their colors, materials, recognizable proportions, texture, finish, and construction. Assemble them as one lamp at the desk's rear-left, clear of the monitor arm and work surface, with its cable concealed beneath the desk.\n\nMATERIAL + STYLING\nWarm bone plaster-like wall color, deep grayed moss-teal paneling, medium walnut, dark ceramic, charcoal accents, woven neutral fabric, linen, wool felt, and one restrained clay-ochre note. Keep only the monitor, input devices, catalog lamp, closed notebook, and one handmade vessel on the quiet, useful desktop.\n\nLIGHTING + PHOTOGRAPHY\nKeep the ceiling unchanged and add no hardwired lighting. Light with existing daylight and the plug-in task lamp using a warm-neutral bulb. Keep exposure natural with soft, dimensional shadows. Photorealistic editorial residential interior photography: natural texture, believable scale, straight architecture, realistic contact shadows, restrained contrast.",
+  "wordCount": 346,
+  "referenceImageManifest": [
+    {
+      "imageNumber": 1,
+      "kind": "original-room",
+      "label": "Original room authority"
+    },
+    {
+      "imageNumber": 2,
+      "kind": "selected-catalog-product",
+      "label": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee"
+    },
+    {
+      "imageNumber": 3,
+      "kind": "selected-catalog-product",
+      "label": "Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee"
+    }
+  ],
+  "acceptance": {
+    "promptWordCountInTargetRange": false,
+    "rejectedProductsAbsent": true,
+    "onlySelectedProductReferences": true,
+    "selectedReferenceOrderCorrect": true,
+    "v1PlanningMetadataAbsent": true,
+    "internalIdsAbsent": true,
+    "normalizedCoordinatesAbsent": true,
+    "evidenceIdsAbsent": true,
+    "validationTerminologyAbsent": true,
+    "allForbiddenInternalTermsAbsent": true,
+    "stoppedBeforeRendering": true,
+    "imageGenerationInvoked": false
+  },
+  "diagnostics": {
+    "rejectedProductNamesPresent": [],
+    "v1TermsPresent": [],
+    "internalTermsPresent": [],
+    "uuidMatches": []
+  }
+}

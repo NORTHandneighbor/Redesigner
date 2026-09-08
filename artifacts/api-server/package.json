@@ -11,6 +11,7 @@
     "smoke:room-composition": "pnpm run build && node --enable-source-maps ./dist/room-composition-smoke.mjs",
     "validate:live-office-composition": "pnpm run build && node --enable-source-maps ./dist/render-persisted-office-validation.mjs",
     "validate:design-director-v2": "pnpm run build && node --enable-source-maps ./dist/run-persisted-office-design-director-v2-validation.mjs",
+    "validate:design-director-v2-renderer": "pnpm run build && node --enable-source-maps ./dist/run-persisted-office-design-director-v2-renderer-compiler.mjs",
     "typecheck": "tsc -b ../../lib/db ../../lib/api-zod && tsc -p tsconfig.json --noEmit",
     "test": "vitest run"
   },

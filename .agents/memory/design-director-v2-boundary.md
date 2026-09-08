@@ -20,3 +20,9 @@ Before rendering, V2 code validates objective truth only: exact catalog identity
 **Why:** The Design Director owns design judgment, while deterministic code prevents invented products, architecture, infrastructure, or impossible installation from reaching an image model.
 
 **How to apply:** Keep the compact plan as the final artifact. If objective conflicts exist, allow one complete replacement-plan correction call with authoritative facts and remaining eligible products; never repair design choices in code or run a second correction loop.
+
+The V2 renderer compiler is also a standalone boundary: it produces five fixed natural-language sections, keeps Image 1 authoritative, and orders only selected product references after it. Renderer prose and redacted manifests must never expose UUIDs, source URLs, rejected products, V1 planner metadata, coordinates, evidence, or validation language. Prompt compilation fails closed outside its word budget or on any forbidden prose; it must not silently slice arbitrary plan text.
+
+**Why:** Acceptance initially passed one office fixture while unsafe schema-valid prose and overlong plans could still escape through the reusable compiler. Compiler-owned invariants prevent later runtime callers from bypassing acceptance-only checks.
+
+**How to apply:** Keep reference sources and product IDs internal, log only image number/kind/label, combine compatible lamp base and shade selections as one complete lamp, and keep compiler acceptance separate from image generation.

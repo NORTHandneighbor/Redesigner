@@ -1,0 +1,45 @@
+{
+  "pipelineVersion": "v2",
+  "acceptanceStage": "renderer_compiler",
+  "sourceJobId": "9eca11c8-d339-4de6-afc0-5aa260df06c0",
+  "sourceValidationReportPath": "reports/design-director-v2-validation-office-2026-09-08T01-52-42-675Z-9eca11c8.json",
+  "exactFinalRendererPrompt": "ORIGINAL ROOM\nPreserve Image 1's exact camera, perspective, crop, room geometry, openings, ceiling, architecture, and millwork profiles. Never add, remove, move, or resize architecture.\n\nDESIGN\nTurn the functional but visually fragmented office into a grounded, tailored workspace. Keep exactly the Substantial dark-wood desk, White ergonomic task chair, and Computer monitor and black monitor arm, preserving workstation and monitor function. keep right-side circulation open; conceal cables plausibly while keeping outlets accessible; retain practical access to the printer and essential supplies. Make a substantial redesign: Repaint the white walls in a warm bone-plaster tone. Refinish the muted teal-green paneling in a deeper grayed moss-teal low-sheen finish, preserving its full profile. Tone and seal the natural wood cap to a quieter medium walnut. Remove the underscaled tree print and replace it with one larger vertical abstract work on the left wall. Organize the printer and essential supplies accessibly beneath the desk. Remove visible waste, loose papers, baskets, bags, and incidental containers. Conceal workstation cables beneath the desktop and along the desk leg, using existing outlets. Store essential office supplies in closed, matching under-desk containers. Introduce one small rust or ochre linen pinboard or desk accessory as the sole saturated earth accent. Keep the ceiling unchanged; omit area rug, secondary seating, console, large storage; keep the paneled wall visually open.\n\nCATALOG PRODUCTS\nImages 2–3 are exact catalog references for one complete plug-in desk lamp. Faithfully reproduce Ceramic Lamp Base Black - Threshold™ designed with Studio McGee and Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee, matching their colors, materials, recognizable proportions, texture, finish, and construction. Assemble them as one lamp. Place at the rear-left corner of the existing desk, clear of the primary work surface and monitor hardware, with its cord routed immediately into an under-desk cable channel.\n\nMATERIAL + STYLING\nWarm bone plaster-like wall color, deep grayed moss-teal paneling, medium walnut, dark ceramic, charcoal accents, woven neutral fabric, linen, wool felt, and one restrained clay-ochre note; use low-sheen or matte finishes and avoid additional rustic wood species. Keep only the monitor, input devices, catalog lamp, closed notebook, and one handmade vessel on the quiet, useful desktop.\n\nLIGHTING + PHOTOGRAPHY\nKeep the ceiling unchanged and add no hardwired lighting. plus the plug-in task lamp with a warm-neutral bulb. Keep exposure natural with soft, dimensional shadows. Photorealistic editorial residential interior photography: natural texture, believable scale, straight architecture, realistic contact shadows, restrained contrast.",
+  "wordCount": 400,
+  "referenceImageManifest": [
+    {
+      "imageNumber": 1,
+      "kind": "original-room",
+      "label": "Original room authority"
+    },
+    {
+      "imageNumber": 2,
+      "kind": "selected-catalog-product",
+      "label": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee"
+    },
+    {
+      "imageNumber": 3,
+      "kind": "selected-catalog-product",
+      "label": "Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee"
+    }
+  ],
+  "acceptance": {
+    "promptWordCountInTargetRange": false,
+    "rejectedProductsAbsent": true,
+    "onlySelectedProductReferences": true,
+    "selectedReferenceOrderCorrect": true,
+    "v1PlanningMetadataAbsent": true,
+    "internalIdsAbsent": true,
+    "normalizedCoordinatesAbsent": true,
+    "evidenceIdsAbsent": true,
+    "validationTerminologyAbsent": true,
+    "allForbiddenInternalTermsAbsent": true,
+    "stoppedBeforeRendering": true,
+    "imageGenerationInvoked": false
+  },
+  "diagnostics": {
+    "rejectedProductNamesPresent": [],
+    "v1TermsPresent": [],
+    "internalTermsPresent": [],
+    "uuidMatches": []
+  }
+}
