@@ -1,0 +1,194 @@
+V2 Experiment: Multi-image visual exemplars for the Design Director
+We are testing whether visual few-shot examples improve the aesthetic judgment of the existing V2 Design Director.
+This is an experiment only.
+Do not change the existing V2 architecture, DesignDirectorPlan schema, deterministic validation, renderer compiler, catalog system, Shop the Look logic, or V1.
+Do not render an image during this experiment.
+REFERENCE IMAGES
+I have provided four curated North + Neighbor design-quality reference images:
+design-references/nn-quality-reference-01.png
+design-references/nn-quality-reference-02.png
+design-references/nn-quality-reference-03.png
+design-references/nn-quality-reference-04.png
+Confirm the actual paths before running the experiment.
+These images are visual design exemplars, not source-room authority and not catalog products.
+INPUT ORDER / AUTHORITY
+The Design Director multimodal request should conceptually contain:
+Image 1 = original customer room
+Images 2–5 = North + Neighbor visual design-quality exemplars
+Catalog candidate reference images may also be available to the Design Director as currently implemented, but their role must remain explicitly distinguishable from the visual exemplars.
+The original room remains the sole authority for:
+camera
+perspective
+crop
+architecture
+walls
+openings
+ceiling
+built-ins
+millwork geometry
+existing-room conditions
+The exemplar images have zero architectural authority.
+DESIGN DIRECTOR GUIDANCE
+Add the following visual-exemplar guidance to the V2 Design Director for this experiment only:
+The additional North + Neighbor reference images collectively demonstrate
+the target level of design quality.
+
+Study them as a set rather than copying any single image.
+
+Infer the recurring design principles that make these rooms feel complete,
+sophisticated, residential, collected and professionally designed.
+
+Pay particular attention to:
+
+- visual hierarchy
+- spatial layering
+- foreground, middle-ground and background relationships
+- furniture scale and proportion
+- balance of substantial and delicate forms
+- softness versus hard surfaces
+- material and texture relationships
+- asymmetry
+- art scale and placement
+- greenery and organic form
+- lighting atmosphere
+- styling restraint and richness
+- intentional negative space
+- visual weight across the complete photograph
+
+Do not copy furniture, architecture, layouts, colors or individual objects
+merely because they appear in an exemplar.
+
+Do not force every observed principle into every room.
+
+Determine which principles are appropriate for the actual source room.
+
+Design the strongest North + Neighbor room possible while preserving the
+source room's authoritative architecture and satisfying its real functional
+requirements.
+
+Catalog products are commercial opportunities, not the complete furnishing
+vocabulary of the design.
+
+Select catalog products when they genuinely improve the room.
+
+Use non-shoppable supporting furnishings, art, textiles, greenery, lighting,
+accessories and decor when they are needed to complete the composition.
+
+Do not leave a room sparse simply because the catalog lacks an appropriate
+supporting item.
+
+Do not maximize object count or fill every empty surface. Negative space is
+valuable when it is intentional and compositionally useful.
+
+Before finalizing the plan, mentally compare the proposed finished room
+against the quality represented by the exemplar set.
+
+Ask:
+
+"Does this feel like the same caliber of professionally designed interior,
+adapted intelligently to this specific room?"
+
+If not, improve the design before returning the final DesignDirectorPlan.
+IMPORTANT: DO NOT CREATE NEW DESIGN RULES
+Do not introduce:
+required plants
+required rugs
+required seating
+furnishing quotas
+accessory counts
+foreground item requirements
+middle-ground requirements
+background requirements
+richness scores
+softness scores
+composition matrices
+V1 evidence graphs
+The exemplar images should improve the model's design judgment, not create another deterministic design system.
+KEEP EXEMPLARS OUT OF THE RENDERER
+Visual exemplar images must have a separate internal classification such as:
+kind: "design-quality-exemplar"
+They must never become:
+catalogSelections
+supportingDesign products
+Shop the Look products
+GPT Image product references
+renderer input images
+When we eventually render:
+Renderer Image 1 = original room
+Renderer Image 2+ = selected catalog product references only
+The four exemplar images must not be passed to GPT Image.
+CONTROLLED OFFICE EXPERIMENT
+Re-run the Design Director on the exact same office used for the current V2 acceptance test.
+Keep constant:
+original room
+room analysis
+architecture facts
+circulation facts
+eligible catalog candidate snapshot
+North + Neighbor written guidance
+Earthy Modern guidance
+model
+model settings
+DesignDirectorPlan schema
+The experimental variable should be the addition of the four visual exemplars and the visual-exemplar guidance.
+Generate exactly one new DesignDirectorPlan.
+Do not render.
+Do not run a second creative attempt.
+COMPARE AGAINST THE PREVIOUS PLAN
+Produce a side-by-side qualitative comparison between:
+A = previous approved V2 DesignDirectorPlan
+B = new visual-exemplar DesignDirectorPlan
+Compare:
+transformation ambition
+spatial composition
+foreground interest
+middle-ground interest
+background treatment
+furniture scale
+visual softness
+material layering
+organic forms
+art
+greenery
+lighting
+textiles
+styling
+negative space
+supportingDesign
+catalog selections
+exact existing objects retained
+objects replaced
+overall residential character
+Do not create a numeric aggregate score.
+MOST IMPORTANT ANALYSIS
+Explain specifically:
+What design decisions did Plan B make that Plan A did not?
+
+Which of those differences appear attributable to seeing the exemplar set?
+
+Did the exemplars increase design ambition without causing copying,
+clutter, architectural invention or inappropriate furnishing?
+
+Does Plan B appear more likely to produce the level of design quality
+represented by the exemplar images?
+Also flag any evidence of over-copying from an exemplar, such as:
+repeating the same furniture arrangement
+copying distinctive furniture
+copying artwork
+copying architecture
+copying an exemplar's room-specific solution despite poor fit
+OUTPUT
+Return:
+confirmation all four exemplar files were loaded
+exact multimodal image/reference manifest sent to the Design Director
+complete new DesignDirectorPlan
+catalog selections
+supportingDesign
+wholeRoomAssessment
+comparison with the previous approved plan
+evidence of design-quality improvement
+any evidence of exemplar over-copying
+Design Director call count
+Design Director latency
+Stop before deterministic validation, renderer compilation, or image generation.
+Do not modify the production V2 default yet.
