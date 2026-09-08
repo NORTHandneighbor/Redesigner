@@ -469,3 +469,45 @@ mtime_ms = 1788903200623
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/2f6d19d0-996f-4621-a0fe-3aa0e2c78296/31ce8625-425c-4ca3-b864-3cc064105776"
 storage_version_token = "1788903252236982"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "XHVPrEo5pG6jfODFMyS3U"
+uri = "file://reports/v2-exemplar-plan-b-complete.json"
+type = "unspecified"
+title = "Plan B — complete DesignDirectorPlan"
+description = "The complete new DesignDirectorPlan from the one-call visual-exemplar experiment."
+logical_id = "c8c34fef-9a0e-42e9-9121-f4be7f806bf7"
+content_hash = "sha256:71972e54728cac555f299f13a2a4857b8328ce8b71330cf9a6b42ea59b4f2263"
+size = 14756
+mtime_ms = 1788903672267
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/c8c34fef-9a0e-42e9-9121-f4be7f806bf7/45a9345f-2de3-42d0-b666-7ebeb7871bed"
+storage_version_token = "1788903672937344"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "xDQvWI5JKVXysg_IL3LVq"
+uri = "file://reports/v2-exemplar-plan-a-vs-b-comparison.json"
+type = "unspecified"
+title = "Plan A vs Plan B comparison"
+description = "Complete qualitative comparison, exemplar-attribution analysis, improvement evidence, and over-copying assessment."
+logical_id = "90672381-f9e4-43a3-b099-3bf08c23fadd"
+content_hash = "sha256:ca70110b9e3bba4525fa5152a2869d894e3ed0460f191255dd1b57fa5a6dce51"
+size = 12418
+mtime_ms = 1788903673327
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/90672381-f9e4-43a3-b099-3bf08c23fadd/45ff5f69-5798-419c-86af-e5bfec95b373"
+storage_version_token = "1788903673731174"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "AvSHarlaAvkXvc3PB9v5x"
+uri = "file://reports/v2-exemplar-multimodal-reference-manifest.json"
+type = "unspecified"
+title = "Multimodal reference manifest"
+description = "Complete 24-image manifest with authority, role, paths, hashes, dimensions, and catalog identities."
+logical_id = "45aa4877-fc34-45eb-be48-fd365c6749b8"
+content_hash = "sha256:b703e004e4d25c36fe7f83154194447a651b8665c157b52f0d60fab2745540fd"
+size = 12619
+mtime_ms = 1788903674211
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/45aa4877-fc34-45eb-be48-fd365c6749b8/e7c12d93-ef19-42d5-bed6-7298e3bbcf33"
+storage_version_token = "1788903674641497"
+content_type = "application/octet-stream"

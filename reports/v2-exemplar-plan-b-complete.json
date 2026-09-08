@@ -1,0 +1,226 @@
+{
+  "roomType": "home office",
+  "designIntent": "Create a warm, collected Earthy Modern office that lets the teal millwork and substantial wood desk lead, while replacing visual clutter with tailored storage, tactile lighting, organic height, and stronger art.",
+  "functionalRequirements": [
+    "Preserve a full workstation with monitor and adjustable monitor arm.",
+    "Maintain comfortable ergonomic seating and clear right-side circulation.",
+    "Retain access to electrical outlets while eliminating visible floor and desktop cords.",
+    "Provide concealed storage for printer supplies, paperwork, waste, and small equipment.",
+    "Support focused work with glare-free task lighting and a warmer ambient layer."
+  ],
+  "transformationLevel": "moderate",
+  "catalogSelections": [
+    {
+      "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+      "role": "ambient desk lamp base",
+      "placementIntent": "Place at the rear-left corner of the existing desk after removing the articulated ring lamp and excess accessories.",
+      "designPurpose": "Introduces a grounded dark ceramic note and a sculptural counterweight to the monitor without competing with the teal millwork."
+    },
+    {
+      "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+      "role": "textile lamp shade",
+      "placementIntent": "Pair with the selected ceramic lamp base on the desk.",
+      "designPurpose": "Adds flax-toned texture and diffuses a warm practical glow, softening the workstation's hard technology."
+    }
+  ],
+  "catalogDecisions": [
+    {
+      "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+      "decision": "rejected",
+      "rationale": "The deep reclining footprint would consume the open right-side circulation and introduce an oversized cream volume unrelated to the compact working layout."
+    },
+    {
+      "productId": "1274128b-7978-4a07-a747-1d7046dc07d6",
+      "decision": "rejected",
+      "rationale": "The existing substantial warm-wood desk already performs this role and visually supports the room; replacing it with another similarly scaled desk offers no material improvement."
+    },
+    {
+      "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+      "decision": "rejected",
+      "rationale": "Its long turned-leg farmhouse profile would obscure the lower millwork, crowd the outlet wall, and add a second competing wood language."
+    },
+    {
+      "productId": "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+      "decision": "rejected",
+      "rationale": "A tall leaning mirror is unnecessary in an office and would reflect workstation clutter while interrupting the paneled focal wall."
+    },
+    {
+      "productId": "6ca36994-798f-4c5c-9820-ce5d369df016",
+      "decision": "rejected",
+      "rationale": "The layered rattan fixture is visually busy and boho-leaning, and no existing ceiling junction is visible to support a believable installation."
+    },
+    {
+      "productId": "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+      "decision": "rejected",
+      "rationale": "Its high-contrast plaid would compete with the paneled grid and create an unstable additional layer over the existing wall-to-wall carpet."
+    },
+    {
+      "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+      "decision": "rejected",
+      "rationale": "Although warm and tactile, the hand-tufted surface over existing carpet would impede the rolling task chair and repeat the millwork's grid too literally."
+    },
+    {
+      "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+      "decision": "rejected",
+      "rationale": "The cool gray distressed palette would flatten the warm wood and make the existing carpet feel muddier rather than more intentional."
+    },
+    {
+      "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+      "decision": "rejected",
+      "rationale": "The oversized format is too large for this compact office and would cover nearly all visible carpet while complicating chair movement and circulation."
+    },
+    {
+      "productId": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+      "decision": "rejected",
+      "rationale": "The pale vintage pattern is too washed out against the existing carpet and would not provide enough tonal definition to justify layering a rug."
+    },
+    {
+      "productId": "2b426cae-e311-4c79-9a84-3e7734974521",
+      "decision": "rejected",
+      "rationale": "The fifty-inch iron span is oversized for the compact workstation composition, and the source image shows no supported ceiling electrical location."
+    },
+    {
+      "productId": "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+      "decision": "rejected",
+      "rationale": "Its candle-style farmhouse character would pull the room away from restrained Earthy Modern and add unnecessary overhead contrast."
+    },
+    {
+      "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+      "decision": "rejected",
+      "rationale": "The woven fixture duplicates natural-fiber texture without providing the tailored dark grounding note the room needs, and installation is not supported by visible architecture."
+    },
+    {
+      "productId": "fbdbd2c7-30af-4952-8463-90538458efdd",
+      "decision": "rejected",
+      "rationale": "The oversized chandelier would dominate the high ceiling volume, crowd the photographed crop, and feel residential-dining rather than focused office."
+    },
+    {
+      "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+      "decision": "rejected",
+      "rationale": "There is no visible window or glazed opening in the authoritative room, so curtains would be architecturally unsupported."
+    },
+    {
+      "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+      "decision": "selected",
+      "rationale": "Its dark ceramic mass gives the desk a needed grounding accent and replaces the visually technical articulated lamp with a collected residential object."
+    },
+    {
+      "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+      "decision": "selected",
+      "rationale": "Paired with the ceramic base, the woven tapered shade introduces warm textile texture and softly diffused evening light."
+    },
+    {
+      "productId": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+      "decision": "rejected",
+      "rationale": "The crisp navy stripes introduce a cool graphic direction that conflicts with the teal paneling and would visually vibrate against the carpet and rolling chair."
+    },
+    {
+      "productId": "d720bbd7-199a-4857-b765-9cf1e38b3767",
+      "decision": "rejected",
+      "rationale": "The large white modular system is too visually substantial, would hide the focal millwork, and introduces the white lacquer-like storage explicitly avoided by the design direction."
+    }
+  ],
+  "supportingDesign": [
+    {
+      "item": "Tailored ergonomic task chair in mushroom performance weave with charcoal base",
+      "placementIntent": "Replace the existing bright white chair behind the desk while preserving the working position and clearances.",
+      "designPurpose": "Maintains ergonomic function while reducing stark contrast and adding tailored textile softness."
+    },
+    {
+      "item": "Large abstract work on linen or handmade paper in clay, charcoal, parchment, and muted ochre",
+      "placementIntent": "Replace the underscaled tree print on the left white wall with one vertically proportioned piece in a slim warm-oak frame.",
+      "designPurpose": "Balances the tall ceiling, adds the restrained saturated earth accent, and creates a handcrafted focal counterpoint to the paneled wall."
+    },
+    {
+      "item": "Tall airy olive tree in a matte charcoal ceramic planter",
+      "placementIntent": "Place near the far-right end of the teal wall without covering outlets or narrowing the circulation route.",
+      "designPurpose": "Activates the large empty floor area with organic height and asymmetry while leaving most of the architectural paneling visible."
+    },
+    {
+      "item": "Compact flat-front walnut mobile pedestal",
+      "placementIntent": "Tuck beneath the desk on the least visible side and use it for the printer or scanner, paper, and office supplies.",
+      "designPurpose": "Consolidates loose equipment into disciplined concealed storage without adding a large casegood against the focal wall."
+    },
+    {
+      "item": "Lidded dark woven waste basket",
+      "placementIntent": "Replace the exposed plastic waste bin and loose cable basket beneath the desk.",
+      "designPurpose": "Conceals utilitarian contents and contributes a restrained natural texture at floor level."
+    },
+    {
+      "item": "Integrated cable-management kit with under-desk tray, monitor cable sleeve, and baseboard cord cover",
+      "placementIntent": "Route monitor, lamp, charger, and outlet leads below the desktop and tightly along existing surfaces.",
+      "designPurpose": "Removes the most distracting visual clutter while retaining full workstation function and outlet access."
+    },
+    {
+      "item": "Small stone or dark wood desk tray with one clay ceramic cup",
+      "placementIntent": "Group the notebook and essential writing tools beside the monitor, leaving most of the desktop open.",
+      "designPurpose": "Creates a controlled collected moment with material variation instead of scattered paperwork and accessories."
+    }
+  ],
+  "exactExistingObjectsToKeep": [
+    {
+      "object": "Warm dark-wood desk",
+      "reason": "Its substantial clean planes, believable grain, and scale ground the room and connect naturally to the architectural wood cap."
+    },
+    {
+      "object": "Computer monitor",
+      "reason": "It is function-critical and appropriately scaled for the workstation."
+    },
+    {
+      "object": "Black monitor arm",
+      "reason": "It supports ergonomic function and supplies a useful restrained dark accent."
+    },
+    {
+      "object": "Teal paneled accent wall and natural wood cap",
+      "reason": "This grounded architecture is the room's defining focal element and should remain fully intact."
+    },
+    {
+      "object": "Wall-to-wall neutral carpet",
+      "reason": "It is an existing fixed finish in serviceable condition and provides adequate acoustic softness for an office."
+    }
+  ],
+  "redesignExisting": [
+    "Replace the bright white task chair rather than preserving its exact finish and form.",
+    "Remove the articulated ring/task lamp after confirming video-call lighting is handled by a compact monitor-mounted light.",
+    "Remove the small tree print and install the larger supporting artwork on the same white wall.",
+    "Relocate the printer or scanner and paper supplies into the new under-desk pedestal.",
+    "Remove the exposed plastic trash bin, loose floor basket, bag, excess papers, cups, and nonessential desktop accessories.",
+    "Consolidate the existing small drawer unit into the new concealed pedestal if it does not fit cleanly beneath the desk.",
+    "Keep the desk in the existing workstation zone but square and center its presentation relative to the chair and monitor without changing circulation."
+  ],
+  "designMoves": [
+    {
+      "instruction": "Preserve the teal millwork as the architectural focal field and keep its central panels free of furniture and art.",
+      "priority": "primary"
+    },
+    {
+      "instruction": "Edit the workstation aggressively: retain only functional technology, the paired catalog lamp, one tray, one notebook, and one ceramic cup on the desktop.",
+      "priority": "primary"
+    },
+    {
+      "instruction": "Use the larger left-wall artwork and right-side tree as an asymmetrical vertical balance around the desk rather than filling the focal wall symmetrically.",
+      "priority": "primary"
+    },
+    {
+      "instruction": "Replace visible white plastic and miscellaneous storage with walnut, charcoal ceramic, and dark woven elements.",
+      "priority": "supporting"
+    },
+    {
+      "instruction": "Maintain an uninterrupted walking route across the center-right floor and clear access to both visible outlets.",
+      "priority": "primary"
+    },
+    {
+      "instruction": "Allow open carpet between the desk and tree so the room reads composed and breathable rather than furnished wall-to-wall.",
+      "priority": "supporting"
+    }
+  ],
+  "materialDirection": "Build around the existing warm wood and teal with mushroom upholstery, flax linen texture, walnut, charcoal ceramic, matte black, woven fiber, and small clay and ochre accents. Keep finishes low-sheen and tactile; avoid glossy white storage, chrome, and additional rustic wood species.",
+  "lightingDirection": "Use balanced natural light from the left as the daytime base. Add the selected ceramic lamp and burlap shade with a warm, high-CRI bulb for localized evening glow, while retaining neutral task illumination at the monitor. Avoid unsupported ceiling fixtures and harsh exposed bulbs.",
+  "stylingDirection": "Keep the styling residential but disciplined: one substantial artwork, one airy tree, one sculptural lamp, and a tightly edited desk vignette. Mix books, stone, ceramic, linen, and dark accents sparingly, with no themed office decor or clusters of small objects.",
+  "negativeDirection": "Do not add an area rug over the existing carpet because it would impede the rolling chair, risk rippling, and compete with the paneled grid. Do not add secondary seating because even a single deep chair would consume the required right-side circulation and turn the compact office into an unresolved sitting room. Do not place a console or major storage wall against the teal paneling; it would conceal the strongest architecture and crowd the outlets, so storage remains compact and under-desk. Major artwork belongs only on the left white wall, not on the paneled focal wall. Do not add a chandelier or other major ceiling fixture because no ceiling junction is visible and the available catalog forms are too large or stylistically heavy for this exact composition.",
+  "wholeRoomAssessment": {
+    "status": "resolved",
+    "rationale": "The plan preserves the successful desk and architecture while materially improving the weak points: stark seating, underscaled art, exposed utility items, tangled cords, and the inactive right side.",
+    "compositionAssessment": "The finished room will read as intentionally composed rather than merely cleared out. The desk remains the grounded middle-weight anchor; large art establishes vertical interest on the left, the airy tree gives the open right side organic height without blocking circulation, and the dark ceramic lamp creates a collected foreground moment. Concealed storage and edited styling calm the workstation, while deliberate open carpet preserves breathing room and keeps the teal millwork visually dominant."
+  }
+}
