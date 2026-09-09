@@ -1,0 +1,191 @@
+V2 Step 8.1 — Generalize semantic compression for arbitrary rich plans
+Step 8 failed because the unchanged compiler produced a 705-word prompt from valid Plan E.
+Do not weaken Plan E.
+Do not rerun the Design Director.
+Do not modify validation.
+Do not manually author a Plan E prompt.
+Fix the renderer compiler generically so it can compile any rich validated DesignDirectorPlan into the existing renderer contract.
+The compiler must not contain room-specific rules such as:
+if office and guest chair...
+if Plan E...
+if olive branches...
+if credenza...
+It should instead perform semantic normalization before prose generation.
+Core architecture
+Refactor buildV2RendererPrompt() into two conceptual stages:
+DesignDirectorPlan
+-> CanonicalVisualBrief
+-> renderer prose
+CanonicalVisualBrief is internal compiler state only.
+Do not add it to the production DesignDirectorPlan schema.
+Do not expose it to the Design Director.
+Do not persist it as creative planning state unless useful for debugging.
+It should represent the unique visible outcomes of the plan rather than the source fields that expressed them.
+Canonical visual categories
+Normalize plan information into a compact structure conceptually like:
+{
+  roomAuthority: string[];
+  retainedMajorElements: VisualInstruction[];
+  majorTransformations: VisualInstruction[];
+  compositionGroups: VisualInstruction[];
+  selectedProductAssemblies: VisualInstruction[];
+  materialDirection: VisualInstruction[];
+  lightingDirection: VisualInstruction[];
+  essentialExclusions: VisualInstruction[];
+}
+Exact implementation is up to you.
+The important part is:
+one visible outcome should exist once regardless of how many source fields mention it.
+Semantic identity
+Create semantic keys for visual outcomes.
+For example, Plan E mentions the guest chair in:
+designIntent
+supportingDesign
+designMoves
+wholeRoomAssessment
+That should become one normalized instruction:
+petite armless clay guest chair at outer-right middle ground
+Likewise:
+pedestal table + catalog lamp
+sparse branches
+larger artwork
+dark task chair
+desk task lamp
+concealed office equipment
+open circulation
+each become one canonical visual concept.
+Do not concatenate their original descriptions.
+Prefer source specificity intelligently
+When duplicate concepts exist, prefer the most visually specific compatible description.
+Example:
+"guest chair"
+"low guest seating"
+"petite armless pull-up chair in muted clay wool-linen"
+should normalize to:
+petite armless clay wool-linen guest chair
+Do not preserve three sentences.
+Separate design function from renderer content
+designPurpose, rationale, whole-room reasoning, classifications, and comparison language should never become renderer prose.
+They may help determine importance but must not be emitted.
+Example:
+designPurpose:
+"Introduces softness and middle-ground depth..."
+should influence priority but should not appear as a separate instruction.
+Canonical grouping
+Related objects that form one visual composition should be grouped.
+For Plan E:
+petite guest chair
+pedestal table
+assembled catalog lamp
+sparse branch vessel
+should compile as one composition group rather than four disconnected plan-field sentences.
+Example outcome:
+At the outer right, create a light secondary vignette with a petite armless
+clay wool-linen chair, a small round limestone or dark-walnut pedestal table
+with the catalog lamp, and a narrow ceramic vessel with sparse branches.
+This is an example of the abstraction level, not hard-coded prose.
+Operational collapse
+Normalize:
+printer cabinet
+cable tray
+power strip
+cord sleeves
+wastebasket
+paper storage
+into the visible result:
+keep office equipment, cables, supplies and waste discreetly concealed
+unless a specific storage piece is itself visually important to the design.
+Importance tiers
+Assign internal priority:
+Tier 1
+architecture authority
+major retained furniture
+dominant composition
+selected catalog products
+critical room transformation
+
+Tier 2
+secondary furniture
+artwork
+greenery / organic gesture
+textiles
+visible lighting
+material relationships
+
+Tier 3
+minor styling
+organization
+accessory details
+secondary negatives
+If over budget, remove Tier 3 before Tier 2.
+Never remove Tier 1.
+Do not truncate prose mid-sentence.
+Word-budget generation
+Generate from the normalized visual brief, not from raw plan text.
+Continue using:
+ORIGINAL ROOM
+DESIGN
+CATALOG PRODUCTS
+MATERIAL + STYLING
+LIGHTING + PHOTOGRAPHY
+Preferred:
+240–295 words
+Hard maximum:
+325
+If normalized content still exceeds budget:
+remove minor accessories
+merge related materials
+shorten placement modifiers
+collapse negatives
+shorten photography language
+Do not drop a major furniture/composition relationship merely to hit the target.
+Product assembly must remain generic
+Preserve the previous compatible-component assembly behavior.
+Base + compatible shade should become one lamp independent of role-label wording.
+The solution must work for other component products as well where compatibility metadata supports assembly.
+Regression set
+The compiler must now successfully compile:
+previous simple office plan
+Plan C
+Plan E
+without plan-specific code.
+Add at least one synthetic rich plan with repeated concepts across:
+designIntent
+redesignExisting
+designMoves
+supportingDesign
+wholeRoomAssessment
+to prove deduplication is generic.
+Acceptance for every test plan:
+<=325 words
+five sections
+no raw truncation
+no internal metadata
+no rationale leakage
+no exemplar leakage
+only selected catalog references
+all Tier-1 visual concepts preserved
+important Tier-2 concepts preserved
+duplicate concepts emitted once
+Plan E acceptance rerun
+After the generic fix, recompile the exact immutable validated Plan E.
+Do not rerun planning or validation.
+Report:
+exact final renderer prompt
+word count
+normalized canonical visual brief
+semantic concepts merged
+operational concepts collapsed
+any concepts dropped for budget
+exact reference manifest
+product assembly result
+regression-test results for simple plan, Plan C, Plan E, and synthetic rich plan
+confirmation there is no Plan-E-specific compiler logic
+call counts
+Expected:
+Design Director calls = 0
+correction calls = 0
+validation calls = 0
+compiler calls = 1 for Plan E acceptance
+image calls = 0
+Stop before rendering.
