@@ -1,0 +1,110 @@
+V2 Experiment 4 — Exemplar principle extraction before design
+Do not modify production V2.
+Do not render an image.
+Do not change the DesignDirectorPlan schema, deterministic validator, renderer compiler, catalog system, Shop the Look, or exemplar set.
+Use the exact same:
+source office
+room analysis
+architecture facts
+circulation facts
+catalog candidate snapshot
+North + Neighbor written guidance
+Earthy Modern guidance
+References 02, 03 and 04
+model/settings
+used for Plan C.
+The only experimental variable is the Design Director reasoning instruction described below.
+Before creating the DesignDirectorPlan, study the three cross-room design-quality exemplars and identify the 3–5 most transferable compositional principles that would improve this specific photographed room.
+These principles are temporary reasoning context only.
+Do NOT add them to DesignDirectorPlan.
+Do NOT create a new production schema.
+Do NOT persist them into the renderer prompt.
+They should describe relationships, not objects or categories.
+Good examples of the level of abstraction:
+balance substantial architectural/furniture masses with smaller softer forms
+
+distribute visual weight across the photographed composition rather than
+concentrating all secondary design into one vignette
+
+use overlapping foreground, middle-ground and background scales to create depth
+
+preserve negative space only when surrounding elements make it feel intentional
+
+repeat materials or tones subtly between zones to make separate functional areas
+feel like one room
+
+use secondary styling layers to connect major masses without creating clutter
+Bad principle extraction:
+add a lounge chair
+add a plant
+use a rug
+add a lamp
+put art on the wall
+copy the exemplar layout
+After extracting the principles, design the strongest original North + Neighbor solution for the source room.
+Important calibration instruction
+Major supporting objects should be sized in relationship to both the available room and surrounding furniture.
+A secondary object should not become a dominant mass merely because its category is appropriate.
+“Substantial” does not mean oversized.
+“Layered” does not mean crowded.
+“Negative space” does not mean leftover empty floor.
+“Residential” does not mean concentrating a lounge-chair/lamp/plant vignette into every open area.
+Evaluate the whole image before finalizing:
+Where is the dominant visual mass?
+Where is the secondary mass?
+Is visual weight distributed intentionally?
+Are organic forms distributed or concentrated?
+Do the major objects have calibrated relative scale?
+Does the eye move through the entire photographed room?
+Do the functional zones feel connected through material, tone or styling?
+Is there enough secondary detail to feel complete without clutter?
+Does circulation remain believable?
+Do not require any specific furniture or decor category.
+The Director remains free to conclude that Plan C's guest-chair concept is correct, replace it with another concept, reduce it, relocate it, or solve the room differently.
+Catalog products remain opportunities rather than requirements.
+Supporting non-shoppable design remains allowed.
+Generate exactly one Plan D.
+No correction call.
+Stop before deterministic validation.
+REPORT
+Return:
+exact multimodal reference manifest
+the 3–5 extracted transferable principles
+complete Plan D
+catalog decisions
+supportingDesign
+wholeRoomAssessment
+Plan C vs Plan D comparison
+Compare specifically:
+overall composition
+dominant vs secondary mass
+object scale calibration
+foreground/middle/background
+distribution of visual weight
+distribution of organic forms
+connection between functional zones
+material repetition
+styling density
+softness
+negative space
+circulation
+residential completeness
+originality
+Explicitly answer:
+Did principle extraction improve the design rather than merely change it?
+
+Does Plan D solve the oversized-chair / dense-tree / isolated-vignette weaknesses
+visible in the Step 6 Plan C render?
+
+Is Plan D more likely than Plan C to reach the exemplar quality level?
+
+Did it copy any particular exemplar?
+No aggregate numeric score.
+Record Design Director call count and latency.
+Expected:
+Design Director calls = 1
+correction calls = 0
+validation calls = 0
+renderer calls = 0
+image calls = 0
+Stop after the comparison. Do not validate, compile, or render Plan D.
