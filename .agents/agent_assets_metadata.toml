@@ -735,3 +735,17 @@ mtime_ms = 1788916425903
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/3812012a-79e3-4c40-9f47-7959fd3d2aca/d50bf79a-09a3-4087-a845-18434e3bfd1b"
 storage_version_token = "1788916519514744"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "Mhq5e1IlAJLWvIAd-WgrB"
+uri = "file://reports/design-director-v2-step-8-2-compiler-2026-09-09T01-22-37-021Z.json"
+type = "unspecified"
+title = "Design Director V2 Step 8.2 Compiler Report"
+description = "Compiler-only Plan E acceptance report with the exact 324-word renderer prompt, corrected canonical visual brief, phrase-realization changes, dropped concepts, references, regression results, and zero image calls."
+logical_id = "3e1995bf-4407-44a7-b026-3b61bf895acb"
+content_hash = "sha256:a66376cbdf0e149e2eb4e6f75200eba9f19b8247c060de91c9ec68e901fcc563"
+size = 8136
+mtime_ms = 1788916957019
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/3e1995bf-4407-44a7-b026-3b61bf895acb/3c9a47a2-8c6e-4846-bda0-1f5f5ee60e84"
+storage_version_token = "1788916997269313"
+content_type = "application/octet-stream"

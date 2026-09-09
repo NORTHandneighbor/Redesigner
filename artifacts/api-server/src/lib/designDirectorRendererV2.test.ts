@@ -266,13 +266,28 @@ describe("Design Director V2 renderer compiler", () => {
     expect(result.wordCount).toBeLessThanOrEqual(325);
     expectFiveCompleteSections(result.prompt);
     expect(result.prompt).toMatch(/petite armless pull-up chair/i);
+    expect(result.prompt).toMatch(
+      /petite armless pull-up chair upholstered in muted clay wool-linen with (?:a )?(?:low curved back and )?dark walnut legs/i,
+    );
     expect(result.prompt).toMatch(/round pedestal table/i);
+    expect(result.prompt).toMatch(
+      /small round pedestal table in honed mushroom limestone or dark walnut/i,
+    );
     expect(result.prompt).toMatch(/sparse asymmetrical branch/i);
+    expect(result.prompt).toMatch(
+      /tall narrow floor vessel in matte mushroom ceramic with sparse asymmetrical branch/i,
+    );
     expect(result.prompt).toMatch(/vertical abstract/i);
     expect(result.prompt).toMatch(/ergonomic task chair/i);
     expect(result.prompt).toMatch(/plug-in task lamp/i);
     expect(result.prompt).toMatch(/center-right.*(?:route|circulation)|(?:route|circulation).*center-right/i);
     expect(result.prompt).not.toMatch(/exemplar|\bPlan [CD]\b|designPurpose|rationale/i);
+    expect(result.prompt).not.toMatch(
+      /espresso-stained\s+(?:Replace|Remove|Add|Place|Group)\b/i,
+    );
+    expect(result.prompt).toMatch(
+      /(?:Create|Keep styling)[^.]*\b(?:warm|collected|residential|earthy)\b/i,
+    );
     expect(result.references.slice(1).map((reference) => reference.productId))
       .toEqual([lampBase.id, lampShade.id]);
     expect(result.semanticSummary.canonicalVisualBrief).toBeDefined();

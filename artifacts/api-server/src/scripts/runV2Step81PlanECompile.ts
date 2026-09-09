@@ -85,6 +85,21 @@ const acceptance = {
   productAssemblyPreserved:
     /Assemble Image 2[^.]*Image 3[^.]*one complete table lamp/i
       .test(compilation.prompt),
+  chairRelationshipsPreserved:
+    /petite armless pull-up chair upholstered in muted clay wool-linen with (?:a )?(?:low curved back and )?dark walnut legs/i
+      .test(compilation.prompt),
+  materialAlternativePreserved:
+    /small round pedestal table in honed mushroom limestone or dark walnut/i
+      .test(compilation.prompt),
+  containerContentsPreserved:
+    /tall narrow floor vessel in matte mushroom ceramic with sparse asymmetrical branch/i
+      .test(compilation.prompt),
+  conceptBoundariesPreserved:
+    !/espresso-stained\s+(?:Replace|Remove|Add|Place|Group)\b/i
+      .test(compilation.prompt),
+  styleAnchorPreserved:
+    /(?:Create|Keep styling)[^.]*\b(?:warm|collected|residential|earthy)\b/i
+      .test(compilation.prompt),
 };
 const failed = Object.entries(acceptance).filter(([, passed]) => !passed)
   .map(([name]) => name);
@@ -92,17 +107,25 @@ if (failed.length) throw new Error(`Step 8.1 acceptance failed: ${failed.join(",
 
 const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
 const reportPath =
-  `reports/design-director-v2-step-8-1-compiler-${timestamp}.json`;
+  `reports/design-director-v2-step-8-2-compiler-${timestamp}.json`;
 const report = {
-  reportType: "v2-step-8-1-generic-semantic-compression",
+  reportType: "v2-step-8-2-canonical-visual-phrase-realization",
   source: { path: SOURCE, sha256: sha256(sourceBytes) },
   step7: { path: STEP_7, sha256: sha256(step7Bytes) },
   exactPlanSerializationSha256: canonicalPlanHash(plan),
   canonicalPlanESha256: EXPECTED_PLAN_SHA256,
   exactFinalRendererPrompt: compilation.prompt,
   wordCount: compilation.wordCount,
-  normalizedCanonicalVisualBrief:
+  correctedCanonicalVisualBrief:
     compilation.semanticSummary.canonicalVisualBrief,
+  phraseRealizationChanges: [
+    "Object scale and form remain attached to the object noun.",
+    "Chair upholstery and frame/base attributes realize as separate grammatical relationships.",
+    "Material alternatives preserve their explicit or relationship.",
+    "Container contents realize with a with relationship rather than as finish tokens.",
+    "Replacement and additive concepts retain sentence and clause boundaries.",
+    "A concise style anchor survives budget compression.",
+  ],
   semanticConceptsMerged:
     compilation.semanticSummary.mergedSemanticConcepts ?? [],
   operationalConceptsCollapsed:
@@ -123,6 +146,7 @@ const report = {
   genericCompilerConfirmation: {
     planESpecificExecutableLogic: false,
     roomSpecificRichPlanBranch: false,
+    canonicalExtractionArchitectureChanged: false,
   },
   acceptance,
   controls: {

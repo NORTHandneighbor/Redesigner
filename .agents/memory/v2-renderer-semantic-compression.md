@@ -27,3 +27,16 @@ language—not additional required visual decisions.
 **How to apply:** Improve the generic semantic compressor rather than manually
 rewriting an accepted prompt. Deduplicate each visible outcome across plan fields
 while preserving architecture authority and catalog-fidelity instructions.
+
+Canonical concept extraction and renderer phrase realization are separate
+compiler stages. Preserve grammatical relationships—object scale/form,
+upholstery, base/frame, material alternatives, and container contents—instead of
+flattening attributes into an unordered token list.
+
+**Why:** Token-based shortening preserved keywords but produced malformed phrases
+and could join the tail of one concept to the next instruction.
+
+**How to apply:** Realize normalized attributes with explicit connectors such as
+"upholstered in," "with," and "or"; keep replacement/addition clause boundaries
+intact, and preserve a concise style anchor even when Tier 3 organization prose is
+dropped for budget.

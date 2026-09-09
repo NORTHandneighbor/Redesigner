@@ -195,7 +195,7 @@ function materialInstructions(plan: DesignDirectorPlan): Instruction[] {
   const style = adjectives.length ? sentence(`Keep styling ${list(adjectives.map(lower))}`) : "";
   return [
     { key: "palette", section: "materials", text: sentence(`Layer ${palette}`), major: true },
-    ...(style ? [{ key: "style", section: "materials" as const, text: style, alternatives: { styling: null } }] : []),
+    ...(style ? [{ key: "style", section: "materials" as const, text: style }] : []),
   ];
 }
 
@@ -420,6 +420,7 @@ interface CanonicalVisualPhrase {
   base?: string;
   finish?: string;
   contents?: string;
+  attributes?: string;
 }
 
 function canonicalPhrase(item: DesignDirectorPlan["supportingDesign"][number]): CanonicalVisualPhrase {
@@ -442,13 +443,14 @@ function canonicalPhrase(item: DesignDirectorPlan["supportingDesign"][number]): 
     ? attributes?.match(/\b(?:dark walnut|dark wood|blackened metal) legs?\b/i)?.[0]
     : undefined;
   return {
-    object: `${form ? `${form} ` : ""}${object}`.replace(/\s+/g, " ").trim(),
+    object: `${before ? `${before} ` : ""}${object}`.replace(/\s+/g, " ").trim(),
     scale,
-    form: undefined,
+    form,
     material: object === "chair" ? undefined : material,
     upholstery,
     base,
     contents,
+    attributes: object === "chair" ? attributes : undefined,
     finish: undefined,
   };
 }
@@ -464,6 +466,7 @@ function realizeCanonicalPhrase(item: DesignDirectorPlan["supportingDesign"][num
     result += ` in ${material}`;
   }
   if (phrase.contents) result += ` with ${phrase.contents}`;
+  else if (phrase.attributes) result += ` with ${phrase.attributes}`;
   else if (phrase.base) result += ` with ${phrase.base}`;
   return result.replace(/\b(in|with)\s+\./g, ".");
 }
@@ -483,9 +486,36 @@ function compositionInstruction(
   items: DesignDirectorPlan["supportingDesign"],
   hasCatalogLamp: boolean,
 ): string {
-  if (items.length === 1) return supportInstruction(items[0]!, 0).text;
-  const objects = items.map(realizeCanonicalPhrase);
-  const placement = compositionPlacement(items);
+  if (items.length === 1) {
+    const item = items[0]!;
+    const placement = visiblePlacement(item.placementIntent);
+    if (/^replace\b/i.test(placement)) {
+      const before = placement.replace(/^replace\s+/i, "")
+        .split(/\s+with\s+|\s+and\s+(?:place|position|set|sit|clamp)\b/i)[0]!;
+      const location = /\b(?:at|on|in)\s+(?:the|a|an)\s+[^,.]+/i.exec(placement)?.[0];
+      const old = before.replace(/\s+(?:at|on|in)\s+.+$/i, "");
+      return sentence(`Replace ${old} with ${realizeCanonicalPhrase(item)}${location ? ` ${location}` : ""}`);
+    }
+    return sentence(`Place ${realizeCanonicalPhrase(item)} ${compositionPlacement(items)}`);
+  }
+  const replacements = items.filter((item) => /^replace\b/i.test(item.placementIntent));
+  const additions = items.filter((item) => !/^replace\b/i.test(item.placementIntent));
+  if (replacements.length) {
+    const clauses = replacements.map((item) => {
+      const placement = visiblePlacement(item.placementIntent);
+      const old = placement.replace(/^replace\s+/i, "")
+        .split(/\s+with\s+|\s+and\s+(?:place|position|set|sit|clamp)\b/i)[0]!
+        .replace(/\s+at\s+.+$/i, "");
+      const location = /\b(?:at|on|in)\s+(?:the|a|an)\s+[^,.]+/i.exec(placement)?.[0];
+      return `replace ${old} with ${realizeCanonicalPhrase(item)}${location ? ` ${location}` : ""}`;
+    });
+    if (additions.length) {
+      clauses.push(`add ${list(additions.map(realizeCanonicalPhrase))}`);
+    }
+    return sentence(`${clauses.map((clause, index) => index ? clause : clause.replace(/^./, (letter) => letter.toUpperCase())).join("; ")}`);
+  }
+  const objects = additions.map(realizeCanonicalPhrase);
+  const placement = compositionPlacement(additions);
   const catalog = hasCatalogLamp && items.some((item) => /\btable\b/i.test(item.item))
     ? " with the catalog lamp"
     : "";
@@ -568,7 +598,10 @@ export function compileV2VisualBrief(
       const objects = removal.replace(/^remove\s+/i, "").split(/,\s*|\s+and\s+/i)
         .filter((object) =>
           /\b(?:ring light|chair|desk|table|cabinet|sofa|bed|art|plant|tree|lamp|shelf)\b/i.test(object));
-      if (objects.length) add(`removal:${index}`, `Remove ${list(objects)}`);
+      const unrepresented = objects.filter((object) => !visibleSupport.some(({ item }) =>
+        /^replace\b/i.test(item.placementIntent) &&
+        norm(item.placementIntent).includes(norm(object))));
+      if (unrepresented.length) add(`removal:${index}`, `Remove ${list(unrepresented)}`);
     } else if (/^relocate\b/i.test(instruction)) {
       if (!/\b(?:printer|supplies|paper|documents|headphones)\b/i.test(instruction)) {
         add(`relocation:${index}`, instruction);
@@ -616,7 +649,13 @@ export function compileV2VisualBrief(
       fullNegatives = [];
     }
   }
-  if (shortNegatives.length) add("negatives", `No ${unique(shortNegatives).join(" or ")}`);
+  if (shortNegatives.length) {
+    const values = unique(shortNegatives);
+    const alternatives = values.length < 2
+      ? values[0]!
+      : `${values.slice(0, -1).join(", ")} or ${values.at(-1)}`;
+    add("negatives", `No ${alternatives}`);
+  }
   fullNegatives.forEach((value, index) => {
     if (exposed && /\bexposed\b/i.test(value) && firstSubject(exposed[1]!) === firstSubject(value)) return;
     add(`negative:${index}`, value);
@@ -624,7 +663,12 @@ export function compileV2VisualBrief(
 
   if (/\b(?:clear|declutter|edit|organize)\b/i.test(allProse)) {
     const surface = /\b(?:workstation|desktop)\b/i.test(allProse) ? "workstation" : "surfaces";
-    add("declutter", `Declutter the ${surface}`);
+    instructions.push({
+      key: "declutter",
+      section: "design",
+      text: sentence(`Declutter the ${surface}`),
+      alternatives: { organization: null },
+    });
   }
   const cables = /\b(?:cables?|cords?|wiring)\b/i.test(allProse);
   const supplies = /\b(?:office supplies|printer|paper organizer)\b/i.test(allProse);
@@ -637,7 +681,7 @@ export function compileV2VisualBrief(
   }
   instructions.push(...materialInstructions(plan), lightingInstruction(plan, hasCatalogLamp), {
     key: "photography", section: "lighting",
-    text: "Photorealistic photography with natural texture, architecture and restrained contrast.",
+    text: "Photorealistic photography: natural texture, architecture, restrained contrast.",
     major: true,
   });
   const current = new Map(instructions.map((item) => [item.key, item.text]));
