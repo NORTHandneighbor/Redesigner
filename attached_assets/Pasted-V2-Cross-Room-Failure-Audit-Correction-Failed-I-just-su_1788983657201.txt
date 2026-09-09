@@ -1,0 +1,146 @@
+V2 Cross-Room Failure Audit — Correction Failed
+I just submitted a real non-office redesign through the normal V2 application and received:
+V2 Correction Failed
+Do not change code yet.
+Do not rerun the Design Director.
+Do not trigger another correction call.
+Do not generate another image.
+Do not retry the failed job.
+Find the exact failed production job from the most recent real redesign request and produce a complete read-only failure report.
+1. Identify the job
+Report:
+job ID
+room type
+created timestamp
+pipelineVersion
+source image identifier
+current terminal status
+failure code
+failure message
+Confirm this is the real customer-like V2 request, not an experiment harness.
+2. Show the original DesignDirectorPlan
+Return the complete initial V2 DesignDirectorPlan.
+Also return:
+catalogDecisions
+supportingDesign
+wholeRoomAssessment
+exact-existing-object claims
+functional-preserve claims
+redesignExisting
+designMoves
+materialDirection
+lightingDirection
+negativeDirection
+Do not summarize away fields.
+3. Show the complete initial validation result
+Return every objective validation result in one report:
+architecture
+openings
+physical fit
+circulation
+installation/buildability
+fixed finishes
+required functions
+exact-existing-object validation
+redesignExisting validation
+catalog identity/reference validation
+Return the entire initial conflict set, not only the first error.
+For each conflict include:
+conflict code
+exact offending plan text/field
+source-room fact used by validator
+why validator considered it objectively invalid
+whether the conflict is provable or geometry-indeterminate
+4. Show the exact correction request
+Return:
+exact correction prompt sent to the model
+exact initial conflict list supplied
+exact immutable fields / preservation constraints supplied
+exact eligible catalog set supplied
+Redact signed URLs/secrets only.
+5. Show the complete corrected plan
+Return the exact corrected DesignDirectorPlan.
+Then provide a semantic diff from the original:
+field
+before
+after
+reason for change if inferable from correction
+I especially want to see whether correction:
+solved the supplied conflict
+created a new conflict
+deleted a useful design function unnecessarily
+changed room function
+changed exact-preserve claims
+changed catalog selections
+introduced unsupported architecture
+regressed toward sparse/default design
+6. Show the complete final validation result
+Return all final validator results and the entire remaining conflict set.
+For every remaining conflict classify it as one of:
+CLEAR TRUE CONFLICT
+LIKELY TRUE CONFLICT
+POSSIBLE VALIDATOR FALSE POSITIVE
+POSSIBLE CORRECTION FAILURE
+INSUFFICIENT EVIDENCE
+Do not change the validator based on this classification.
+7. Cross-room-specific diagnosis
+Determine whether the failure is caused by any production prompt or validator assumption that does not generalize beyond the office.
+Search the actual execution context for room-inappropriate executable language.
+Report only real runtime content.
+Check for accidental assumptions involving examples such as:
+desk
+workstation
+printer
+task chair
+guest chair
+cable management
+office storage
+office circulation
+Also check for room-type assumptions specific to the failed room.
+8. Correction architecture diagnosis
+Explicitly answer:
+Did the initial Design Director produce a reasonable design that was
+blocked by validation?
+
+Did validation identify a real objective conflict?
+
+Did the single correction materially address the supplied conflicts?
+
+Did correction create new conflicts?
+
+Was the final failure caused by:
+
+A. Design Director planning
+B. deterministic validator
+C. correction prompt/model behavior
+D. stale/incorrect source-room analysis
+E. catalog data
+F. geometry uncertainty being treated as conflict
+G. another production integration issue
+More than one may apply.
+9. No-retry integrity
+Confirm:
+initial Design Director calls
+correction calls
+renderer compiler calls
+image generation calls
+automatic retries
+Expected after a correction failure:
+Design Director calls = 1
+correction calls = 1
+renderer calls = 0
+image calls = 0
+10. Final recommendation
+Do not implement anything.
+End with exactly one of:
+FIX VALIDATOR
+FIX CORRECTION
+FIX DESIGN DIRECTOR
+FIX ROOM ANALYSIS
+FIX CATALOG DATA
+FIX PRODUCTION INTEGRATION
+NO CODE CHANGE — PLAN WAS CORRECTLY REJECTED
+If more than one issue exists, choose the first failing layer as the recommendation and list secondary issues below it.
+No code changes.
+No model calls.
+No image generation.
