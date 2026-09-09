@@ -1,0 +1,25 @@
+{
+  "runId": "2026-09-09T16-04-25-271Z-9eca11c8",
+  "state": "inconclusive-stage-2-response-not-recovered",
+  "stage1": {
+    "path": "reports/v2-experiment-9-two-stage-restoration-2026-09-09T16-04-25-271Z-9eca11c8-stage-1.png",
+    "sha256": "00a59c4ce6a4f5ae5955f581e7fc8bb941eb98d1360dfa202fa4996136d26f84"
+  },
+  "stage2": null,
+  "report": {
+    "path": "reports/v2-experiment-9-two-stage-restoration-2026-09-09T16-04-25-271Z-9eca11c8.json",
+    "sha256": "787f957dfc9f1edb6f6dbdbde38104f2ae48aed47254342b05c3de86408f4fd0"
+  },
+  "controls": {
+    "designDirectorCalls": 0,
+    "validationCalls": 0,
+    "correctionCalls": 0,
+    "compilerCalls": 0,
+    "stage1ImageCallsInvoked": 1,
+    "stage2ImageCallsInvoked": 1,
+    "totalImageCallsInvoked": 2,
+    "regeneration": false,
+    "automaticRepair": false,
+    "retryProhibited": true
+  }
+}

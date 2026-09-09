@@ -861,3 +861,17 @@ mtime_ms = 1788964665889
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/b8b96253-d858-4942-9f56-70411d78cb64/76ec216a-86d9-4a5a-96d0-649b3147aabe"
 storage_version_token = "1788964808386781"
 content_type = "image/png"
+
+[[outputs]]
+id = "qT-Va6o-4tfSNlVyTs84U"
+uri = "file://reports/v2-experiment-9-two-stage-restoration-2026-09-09T16-04-25-271Z-9eca11c8-stage-1.png"
+type = "image"
+title = "V2 Experiment 9 — Stage 1"
+description = "Preserved Stage-1 2048×2048 redesign. Experiment 9 is inconclusive because the exact-once Stage-2 response was lost to the caller timeout and was not retried."
+logical_id = "04268fa3-6b5a-48dc-97ac-6c1db6271d9e"
+content_hash = "sha256:00a59c4ce6a4f5ae5955f581e7fc8bb941eb98d1360dfa202fa4996136d26f84"
+size = 7561871
+mtime_ms = 1788970036993
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/04268fa3-6b5a-48dc-97ac-6c1db6271d9e/25c12ab0-fa29-4136-931c-2ef77ef73666"
+storage_version_token = "1788970330214976"
+content_type = "image/png"

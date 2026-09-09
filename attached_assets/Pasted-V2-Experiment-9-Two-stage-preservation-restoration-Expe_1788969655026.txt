@@ -1,0 +1,110 @@
+V2 Experiment 9 — Two-stage preservation restoration
+Experiment 8 improved photographic cleanliness and source fidelity, but exact-preserve objects are still being regenerated rather than truly retained.
+This experiment tests whether a second, narrow GPT Image 2 editing pass can restore source geometry more faithfully.
+Do not change:
+Design Director
+Plan F
+catalog selections
+validator
+production compiler
+tonal/material direction
+composition
+image model
+Generate no new creative plan.
+Stage 1
+Use the exact Experiment 8 accepted Plan F renderer prompt and exact references:
+Image 1 = original room
+Image 2 = selected catalog lamp base
+Image 3 = selected catalog lamp shade
+Generate exactly one Stage-1 redesign candidate using the same GPT Image 2 settings.
+No regeneration.
+Stage 2 — preservation restoration edit
+Call GPT Image 2 exactly once more using:
+Input Image 1 = original customer room
+Input Image 2 = Stage-1 redesign
+Do not include catalog images in Stage 2.
+Stage 2 is NOT a redesign pass.
+It is a constrained source-fidelity restoration pass.
+Use a concise prompt approximately:
+Preserve the redesign shown in Image 2, but restore the exact source-room
+geometry and exact-preserve objects from Image 1.
+
+Image 1 is authoritative for:
+
+- camera position
+- crop
+- perspective
+- wall and ceiling geometry
+- teal panel proportions and spacing
+- natural wood cap geometry
+- existing substantial wood desk
+- computer monitor
+- monitor arm
+
+Restore those source elements to match Image 1 as closely as possible in
+visible shape, dimensions, placement, orientation, construction and
+proportions.
+
+Keep the new furniture, artwork, lighting, styling and tonal direction from
+Image 2 unchanged wherever they do not conflict with the restored source
+geometry.
+
+Do not redesign the desk.
+Do not restyle the desk.
+Do not simplify its legs or supports.
+Do not change its tabletop proportions.
+Do not move or resize the monitor or monitor arm.
+
+Keep the image optically clean and digitally clear:
+no film grain, haze, diffusion, matte overlay, vintage treatment, texture
+overlay, faded blacks or heavy color grading.
+
+Preserve soft warm-neutral lighting, natural material texture, realistic
+shadows and the lighter contemporary North + Neighbor palette.
+Keep Stage 2 intentionally narrow.
+Do not restate the full Plan F design.
+Comparison
+Compare:
+A = Experiment 8 image
+B = Stage-2 restored image
+Evaluate source fidelity separately for:
+desk tabletop outline
+desk tabletop thickness
+panel-leg geometry
+leg/support spacing
+desk position
+monitor dimensions
+monitor position
+monitor-arm geometry
+camera
+crop
+perspective
+teal-panel grid
+wood-cap geometry
+ceiling geometry
+Also evaluate whether Stage 2 damages:
+Plan F furniture
+guest-zone composition
+catalog-lamp appearance
+material palette
+lighting softness
+visual cleanliness
+residential character
+Explicitly answer:
+Did the second editing pass materially improve exact-source fidelity?
+
+Did it restore the desk more closely than prompt-only exact locking?
+
+Did it preserve the redesign well enough to justify a two-stage pipeline?
+
+Did photographic cleanliness improve, worsen, or stay the same?
+Controls
+Design Director calls = 0
+validation calls = 0
+correction calls = 0
+compiler calls = 0
+Stage-1 image calls = 1
+Stage-2 image calls = 1
+regeneration = false
+Preserve both outputs and all hashes.
+Stop after reporting.

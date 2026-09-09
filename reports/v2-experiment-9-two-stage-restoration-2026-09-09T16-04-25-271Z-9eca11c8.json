@@ -1,0 +1,57 @@
+{
+  "reportType": "v2-experiment-9-two-stage-preservation-restoration-inconclusive",
+  "runId": "2026-09-09T16-04-25-271Z-9eca11c8",
+  "status": "inconclusive-stage-2-response-not-recovered",
+  "immutableInputs": {
+    "experiment8Report": {
+      "path": "reports/v2-experiment-8-clean-exact-plan-f-2026-09-09T14-35-15-623Z-9eca11c8.json",
+      "sha256": "bb42206ce8ea06802fcf66700ef903bb63bdc2cb8767089122b4c5f48591e4cc"
+    },
+    "experiment8Image": {
+      "path": "reports/v2-experiment-8-clean-exact-plan-f-2026-09-09T14-35-15-623Z-9eca11c8.png",
+      "sha256": "ba7059dbb7850f1a7f64a1d949296373e63304472f080d286f5b761bc881f160"
+    },
+    "exactStage1PromptSha256": "5e67b5d470f6c6a2902bde868b1f11c9f3801ff61a66553b30b8080480664eeb",
+    "stage2RestorationPromptSha256": "a526868037fc7ce422e657281adfa49093bd27bf36f066e190e7814c942e563b"
+  },
+  "outputs": {
+    "stage1": {
+      "path": "reports/v2-experiment-9-two-stage-restoration-2026-09-09T16-04-25-271Z-9eca11c8-stage-1.png",
+      "sha256": "00a59c4ce6a4f5ae5955f581e7fc8bb941eb98d1360dfa202fa4996136d26f84",
+      "preserved": true
+    },
+    "stage2": {
+      "path": null,
+      "sha256": null,
+      "preserved": false
+    }
+  },
+  "failure": {
+    "stage": "stage-2-response-wait",
+    "cause": "The local shell execution reached its 300-second deadline after Stage 1 was saved and after the Stage 2 image invocation began.",
+    "providerOutcome": "unknown-response-not-recoverable",
+    "retryDecision": "not retried because a second Stage 2 invocation would violate the exact-once and no-regeneration controls"
+  },
+  "comparison": {
+    "performed": false,
+    "reason": "No Stage 2 pixels were recovered, so Experiment 8 A versus Stage 2 B cannot be evaluated honestly."
+  },
+  "explicitAnswers": {
+    "secondPassMateriallyImprovedExactSourceFidelity": "Inconclusive — no Stage 2 output was recovered.",
+    "deskCloserThanPromptOnlyLocking": "Inconclusive — no Stage 2 output was recovered.",
+    "redesignPreservedEnoughForTwoStagePipeline": "Inconclusive — no Stage 2 output was recovered.",
+    "photographicCleanliness": "Inconclusive — no Stage 2 output was recovered."
+  },
+  "controls": {
+    "designDirectorCalls": 0,
+    "validationCalls": 0,
+    "correctionCalls": 0,
+    "compilerCalls": 0,
+    "stage1ImageCallsInvoked": 1,
+    "stage2ImageCallsInvoked": 1,
+    "totalImageCallsInvoked": 2,
+    "regeneration": false,
+    "automaticRepair": false,
+    "retryProhibited": true
+  }
+}

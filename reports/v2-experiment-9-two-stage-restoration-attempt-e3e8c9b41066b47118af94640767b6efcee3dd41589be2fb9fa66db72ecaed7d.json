@@ -1,0 +1,31 @@
+{
+  "runId": "2026-09-09T16-04-25-271Z-9eca11c8",
+  "experiment8Report": {
+    "path": "reports/v2-experiment-8-clean-exact-plan-f-2026-09-09T14-35-15-623Z-9eca11c8.json",
+    "sha256": "bb42206ce8ea06802fcf66700ef903bb63bdc2cb8767089122b4c5f48591e4cc"
+  },
+  "experiment8Image": {
+    "path": "reports/v2-experiment-8-clean-exact-plan-f-2026-09-09T14-35-15-623Z-9eca11c8.png",
+    "sha256": "ba7059dbb7850f1a7f64a1d949296373e63304472f080d286f5b761bc881f160"
+  },
+  "exactStage1PromptSha256": "5e67b5d470f6c6a2902bde868b1f11c9f3801ff61a66553b30b8080480664eeb",
+  "stage2RestorationPrompt": "Preserve the redesign shown in Image 2, but restore the exact source-room geometry and exact-preserve objects from Image 1.\nImage 1 is authoritative for camera position, crop, perspective, wall and ceiling geometry, teal panel proportions and spacing, natural wood cap geometry, the existing substantial wood desk, computer monitor and monitor arm.\nRestore those source elements to match Image 1 as closely as possible in visible shape, dimensions, placement, orientation, construction and proportions.\nKeep the new furniture, artwork, lighting, styling and tonal direction from Image 2 unchanged wherever they do not conflict with restored source geometry.\nDo not redesign or restyle the desk. Do not simplify its legs or supports. Do not change its tabletop proportions. Do not move or resize the monitor or monitor arm.\nKeep the image optically clean and digitally clear: no film grain, haze, diffusion, matte overlay, vintage treatment, texture overlay, faded blacks or heavy color grading.\nPreserve soft warm-neutral lighting, natural material texture, realistic shadows and the lighter contemporary North + Neighbor palette.\nThis is a narrow source-fidelity restoration edit, not a redesign pass.",
+  "stage2RestorationPromptSha256": "a526868037fc7ce422e657281adfa49093bd27bf36f066e190e7814c942e563b",
+  "plannedOutputs": {
+    "stage1Path": "reports/v2-experiment-9-two-stage-restoration-2026-09-09T16-04-25-271Z-9eca11c8-stage-1.png",
+    "stage2Path": "reports/v2-experiment-9-two-stage-restoration-2026-09-09T16-04-25-271Z-9eca11c8-stage-2.png"
+  },
+  "controls": {
+    "designDirectorCalls": 0,
+    "validationCalls": 0,
+    "correctionCalls": 0,
+    "compilerCalls": 0,
+    "stage1ImageCalls": 1,
+    "stage2ImageCalls": 1,
+    "totalImageCalls": 2,
+    "stage1Candidates": 1,
+    "stage2Candidates": 1,
+    "regeneration": false,
+    "automaticRepair": false
+  }
+}
