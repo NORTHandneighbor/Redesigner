@@ -32,7 +32,9 @@ export interface V2DesignDirectorCorrector {
   ): Promise<DesignDirectorPlan>;
 }
 
-function correctionPrompt(request: V2CorrectionRequest): string {
+export function buildDesignDirectorV2CorrectionPrompt(
+  request: V2CorrectionRequest,
+): string {
   return [
     "Your DesignDirectorPlan contains the following objective conflicts.",
     "Revise the design while preserving your overall design intent.",
@@ -42,6 +44,9 @@ function correctionPrompt(request: V2CorrectionRequest): string {
     V2_SUPPORTING_DESIGN_GUIDANCE,
     "A rejected catalog product does not prohibit its category. supportingDesign must remain separate from catalogSelections and must not contain catalog product identities.",
     "Reassess intentional negative space versus under-design in wholeRoomAssessment.compositionAssessment.",
+    "Preserve the approved design functions and compositional logic wherever objectively feasible.",
+    "If a particular physical expression conflicts with source-room truth, first consider whether its scale, placement, proportion, silhouette, density, or form can be recalibrated.",
+    "Do not regress automatically to a sparse workstation-only solution. Do not restore a prior plan. Solve only the supplied objective conflicts while retaining the strongest original whole-room composition.",
     "This is the only correction pass.",
     "ORIGINAL VALIDATED PLAN",
     JSON.stringify(request.originalPlan),
@@ -108,7 +113,7 @@ implements V2DesignDirectorCorrector {
     });
     userContent.push({
       type: "text",
-      text: correctionPrompt(request),
+      text: buildDesignDirectorV2CorrectionPrompt(request),
     });
     const startedAt = Date.now();
     const response = await fetch(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {

@@ -4,7 +4,14 @@ import {
   buildDesignDirectorV2UserContent,
   OpenAiDesignDirectorV2Provider,
   OPENAI_DESIGN_DIRECTOR_V2_MODEL,
+  V2_PRINCIPLE_FIRST_RECALIBRATION_GUIDANCE,
 } from "./designDirectorProviderV2.js";
+import {
+  buildDesignDirectorV2CorrectionPrompt,
+} from "./designDirectorCorrectionV2.js";
+import {
+  DEFAULT_V2_REDESIGN_PERMISSIONS,
+} from "./designDirectorValidationV2.js";
 
 const input = {
   sourceImageUrl: "https://example.com/room.jpg",
@@ -53,6 +60,11 @@ describe("V2 multimodal Design Director provider", () => {
     expect(prompt).toContain("examples, not requirements");
     expect(prompt).toContain("Do not maximize item count");
     expect(prompt).toContain("Do not preserve an existing finish merely");
+    expect(prompt).toContain(V2_PRINCIPLE_FIRST_RECALIBRATION_GUIDANCE);
+    expect(prompt).toContain("internally identify approximately 3–5 transferable compositional principles");
+    expect(prompt).toContain("not as object or category prescriptions");
+    expect(prompt).toContain("DESIGN FUNCTION can be preserved through recalibration");
+    expect(prompt).toContain("internal reasoning context only");
     expect(prompt).not.toContain("RoomProgram");
     expect(content).toEqual(expect.arrayContaining([
       expect.objectContaining({
@@ -62,6 +74,40 @@ describe("V2 multimodal Design Director provider", () => {
         image_url: expect.objectContaining({ url: "https://example.com/console.jpg" }),
       }),
     ]));
+  });
+
+  it("preserves approved design functions during the single objective correction", () => {
+    const prompt = buildDesignDirectorV2CorrectionPrompt({
+      originalPlan: {
+        roomType: "home-office",
+        designIntent: "Create a layered residential office.",
+        functionalRequirements: ["workstation"],
+        transformationLevel: "moderate",
+        catalogSelections: [],
+        catalogDecisions: [],
+        supportingDesign: [],
+        exactExistingObjectsToKeep: [],
+        redesignExisting: [],
+        designMoves: [],
+        materialDirection: "Warm natural materials.",
+        lightingDirection: "Warm plug-in light.",
+        stylingDirection: "Edited and residential.",
+        negativeDirection: "Avoid unsupported construction.",
+        wholeRoomAssessment: {
+          status: "resolved",
+          rationale: "The room is complete.",
+          compositionAssessment: "The composition is layered.",
+        },
+      },
+      conflicts: [],
+      providerInput: input,
+      remainingEligibleCatalogCandidates: input.eligibleCatalogCandidates,
+      permissions: DEFAULT_V2_REDESIGN_PERMISSIONS,
+    });
+    expect(prompt).toContain("Preserve the approved design functions and compositional logic");
+    expect(prompt).toContain("first consider whether its scale, placement, proportion");
+    expect(prompt).toContain("Do not regress automatically to a sparse workstation-only solution");
+    expect(prompt).toContain("This is the only correction pass");
   });
 
   it("validates the compact result and logs the required diagnostics", async () => {

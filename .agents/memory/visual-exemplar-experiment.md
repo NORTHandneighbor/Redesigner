@@ -65,3 +65,16 @@ to average. Evaluate dominant and secondary mass, depth layers, softness,
 circulation, vertical interest, material repetition, and framed negative space
 before finalizing. Keep plan-level superiority provisional until validation and
 rendering are separately authorized.
+
+Principle extraction and recalibration-before-deletion are approved production
+V2 Design Director reasoning behaviors. They remain qualitative prompt context:
+no plan fields, deterministic creative rules, quotas, or renderer instructions.
+
+**Why:** The approved recalibrated office plan passed the unchanged objective
+validator with no conflicts while preserving softness, middle-ground depth,
+circulation, architecture, installation feasibility, and workstation function.
+
+**How to apply:** Extract principles only when design-quality exemplars are
+available, never as object prescriptions. During the single objective correction
+pass, preserve approved design functions where feasible and recalibrate their
+physical expression before deleting them.

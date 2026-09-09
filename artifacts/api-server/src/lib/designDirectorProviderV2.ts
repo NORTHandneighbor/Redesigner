@@ -46,6 +46,17 @@ export const V2_SUPPORTING_DESIGN_GUIDANCE = [
   "Existing finishes may also be refined when authorized and when doing so materially strengthens the design. Do not preserve an existing finish merely because it already exists.",
 ].join("\n");
 
+export const V2_PRINCIPLE_FIRST_RECALIBRATION_GUIDANCE = [
+  "PRINCIPLE-FIRST DESIGN REASONING",
+  "When design-quality exemplars are available, before creating the plan, internally identify approximately 3–5 transferable compositional principles relevant to this specific source room.",
+  "Express those principles as relationships—such as hierarchy, relative scale, spatial layering, distribution of visual weight, softness versus hard surfaces, organic versus rectilinear forms, material repetition, intentional negative space, styling relationships, or atmospheric lighting—not as object or category prescriptions.",
+  "Do not copy exemplar objects, categories, or layouts. The extracted principles are internal reasoning context only; do not add them to DesignDirectorPlan.",
+  "When an otherwise valuable design move creates a scale, circulation, density, hierarchy, or integration problem, first consider whether its DESIGN FUNCTION can be preserved through recalibration before eliminating that function.",
+  "Recalibration may change scale, proportion, visual weight, placement, orientation, spacing, silhouette, material, density, height, quantity, or relationship to surrounding elements.",
+  "Do not preserve an object merely because a prior design used it. Do not remove a design function merely because one physical expression of that function was poorly calibrated.",
+  "Keep this reasoning qualitative and model-driven.",
+].join("\n");
+
 export function designDirectorCatalogFacts(candidate: CatalogPromptItem) {
   return {
     productId: candidate.id,
@@ -82,6 +93,7 @@ export function buildDesignDirectorV2Prompt(input: DesignDirectorV2Input): strin
     "- You may introduce non-shoppable supporting furnishings and decor whenever needed for a complete North + Neighbor interior. These may include, where appropriate, plants, baskets, art, books, ceramics, textiles, pillows, throws, small tables, lamps, shelving, storage pieces, occasional seating, rugs, or other supporting elements.",
     "- Record those generated, non-catalog additions only in supportingDesign. Choose them through design judgment, never a required checklist or category quota. Do not add an item merely because its category is available.",
     V2_SUPPORTING_DESIGN_GUIDANCE,
+    V2_PRINCIPLE_FIRST_RECALIBRATION_GUIDANCE,
     "- A rejected catalog product rejects that exact product, not its entire category. Exclude a whole category only for a genuine room-specific design, architecture, circulation, function, or buildability reason.",
     "- Evaluate foreground, middle ground, background, vertical surfaces, floor area, visual weight, scale, softness, texture, and negative space as one complete composition.",
     "- Negative space must be intentional. Do not leave a large visually inactive area merely because no suitable catalog product exists.",
