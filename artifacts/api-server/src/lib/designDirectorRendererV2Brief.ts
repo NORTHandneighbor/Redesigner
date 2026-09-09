@@ -411,33 +411,81 @@ const sceneZone = (text: string): string => {
   return firstSubject(text) ?? "room";
 };
 
+interface CanonicalVisualPhrase {
+  object: string;
+  scale?: string;
+  form?: string;
+  material?: string;
+  upholstery?: string;
+  base?: string;
+  finish?: string;
+  contents?: string;
+}
+
+function canonicalPhrase(item: DesignDirectorPlan["supportingDesign"][number]): CanonicalVisualPhrase {
+  const source = compactAdjectives(noun(omitHardwareClauses(item.item)));
+  const objectMatch = /\b(chair|table|lamp|artwork|work|vessel|cabinet|wastebasket|sofa|bed|shelf)\b/i.exec(source);
+  const object = objectMatch?.[1]?.toLowerCase() ?? source;
+  const before = objectMatch ? source.slice(0, objectMatch.index).trim() : "";
+  const after = objectMatch ? source.slice(objectMatch.index + object.length).trim() : "";
+  const scale = before.match(/\b(?:petite|small|compact|tall|large|low-profile|shallow|narrow)\b/i)?.[0];
+  const form = before.replace(/\b(?:petite|small|compact|tall|large|low-profile|shallow|narrow)\b/gi, "")
+    .replace(/\s+/g, " ").trim();
+  const inMatch = /^in\s+(.+?)(?:\s+with\s+(.+))?$/i.exec(after);
+  const onMatch = /^(?:on|in)\s+(.+?)(?:\s+with\s+(.+))?$/i.exec(after);
+  const material = inMatch?.[1] ?? onMatch?.[1];
+  const attributes = inMatch?.[2] ?? onMatch?.[2];
+  const contents = object === "vessel"
+    ? attributes?.replace(/^a\s+/i, "") : undefined;
+  const upholstery = object === "chair" ? material : undefined;
+  const base = object === "chair"
+    ? attributes?.match(/\b(?:dark walnut|dark wood|blackened metal) legs?\b/i)?.[0]
+    : undefined;
+  return {
+    object: `${form ? `${form} ` : ""}${object}`.replace(/\s+/g, " ").trim(),
+    scale,
+    form: undefined,
+    material: object === "chair" ? undefined : material,
+    upholstery,
+    base,
+    contents,
+    finish: undefined,
+  };
+}
+
+function realizeCanonicalPhrase(item: DesignDirectorPlan["supportingDesign"][number]): string {
+  const phrase = canonicalPhrase(item);
+  const object = phrase.object;
+  const articleObject = article(object);
+  let result = articleObject;
+  if (phrase.upholstery) result += ` upholstered in ${phrase.upholstery}`;
+  else if (phrase.material) {
+    const material = phrase.material.replace(/\s+with\s+.+$/i, "");
+    result += ` in ${material}`;
+  }
+  if (phrase.contents) result += ` with ${phrase.contents}`;
+  else if (phrase.base) result += ` with ${phrase.base}`;
+  return result.replace(/\b(in|with)\s+\./g, ".");
+}
+
+function compositionPlacement(items: DesignDirectorPlan["supportingDesign"]): string {
+  const source = items[0]!.placementIntent;
+  const replacement = /\b(?:at|on|in)\s+(?:the|a|an)\s+[^,.]+/i.exec(source);
+  if (/^replace\b/i.test(source) && replacement) return replacement[0]!;
+  return visiblePlacement(source)
+    .replace(/^(?:place|position|set|sit|clamp|tuck)\s+(?:it\s+)?/i, "")
+    .replace(/,\s*(?:angled|held|leaving|with)\b.*$/i, "")
+    .replace(/\s+(?:so|while)\s+.+$/i, "")
+    .replace(/,\s*(?:clear|outside|without)\b.*$/i, "");
+}
+
 function compositionInstruction(
   items: DesignDirectorPlan["supportingDesign"],
   hasCatalogLamp: boolean,
 ): string {
   if (items.length === 1) return supportInstruction(items[0]!, 0).text;
-  const objects = items.map((item) => {
-    const full = compactAdjectives(article(noun(omitHardwareClauses(item.item))));
-    const words = full
-      .replace(/\s+with a maximum\b.*$/i, "")
-      .split(/\s+/);
-    const core = words.slice(0, 7).join(" ").replace(/\s+(?:a|an|in|with|and|or|of)$/i, "");
-    const essential = [
-      ...full.match(/\b(?:sparse asymmetrical branch(?:es)?|muted clay wool-linen|honed mushroom limestone|dark walnut)\b/gi) ?? [],
-    ].filter((phrase) => !norm(core).includes(norm(phrase)));
-    const completed = essential.reduce((value, phrase) => {
-      const first = phrase.split(/\s+/)[0]!;
-      return new RegExp(`\\b${first}$`, "i").test(value)
-        ? `${value.replace(new RegExp(`\\s+${first}$`, "i"), "")} ${phrase}`
-        : `${value} ${phrase}`;
-    }, core);
-    return completed;
-  });
-  const placement = visiblePlacement(items[0]!.placementIntent)
-    .replace(/^(?:place|position|set|sit|clamp|tuck)\s+(?:it\s+)?/i, "")
-    .replace(/,\s*(?:angled|held|leaving|with)\b.*$/i, "")
-    .replace(/\s+(?:so|while)\s+.+$/i, "")
-    .replace(/,\s*(?:clear|outside|without)\b.*$/i, "");
+  const objects = items.map(realizeCanonicalPhrase);
+  const placement = compositionPlacement(items);
   const catalog = hasCatalogLamp && items.some((item) => /\btable\b/i.test(item.item))
     ? " with the catalog lamp"
     : "";

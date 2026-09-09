@@ -1,0 +1,95 @@
+V2 Step 8.2 — Fix canonical visual phrase realization
+The generic semantic compressor is accepted structurally.
+Do not change its architecture, canonical concept extraction, semantic merging, priority tiers, word budget, Plan E, Design Director, validator, catalog system, or product-reference logic.
+Do not render yet.
+Fix only the surface realization of canonical visual concepts into grammatical renderer prose.
+The current accepted 304-word Plan E draft contains malformed attribute concatenation such as:
+"muted clay wool-linen dark walnut"
+"honed mushroom limestone dark walnut"
+"matte sparse asymmetrical branch"
+"printer cabinet in espresso-stained Replace the existing white task chair"
+These are not semantic-planning errors. They are phrase-generation errors.
+Core requirement
+Canonical concept normalization and renderer prose realization must remain separate.
+A normalized concept should preserve structured relationships such as:
+object
+material
+upholstery
+base/frame
+finish
+size/scale
+placement
+supporting objects
+rather than flattening them into an unordered token string.
+Example:
+{
+  object: "guest chair",
+  scale: "petite",
+  form: "armless pull-up",
+  upholstery: "muted clay wool-linen",
+  base: "dark walnut",
+  placement: "outer-right middle ground"
+}
+should realize as:
+"a petite armless pull-up chair upholstered in muted clay wool-linen with a dark-walnut base"
+not:
+"a petite armless pull-up chair in muted clay wool-linen dark walnut"
+Preserve alternatives correctly
+When the plan gives alternatives:
+honed mushroom limestone OR dark walnut
+preserve the alternative relationship:
+"a small round pedestal table in honed mushroom limestone or dark walnut"
+Do not concatenate both materials as if simultaneously applied.
+Preserve container/content relationships
+This:
+tall narrow matte ceramic floor vessel
+sparse asymmetrical branches
+must realize as:
+"a tall narrow matte ceramic floor vessel with sparse asymmetrical branches"
+The branches are contents of the vessel, not a finish applied to it.
+Prevent source-boundary collisions
+No output sentence may concatenate the tail of one canonical instruction with the beginning of another.
+Add a regression for the current failure:
+"printer cabinet in espresso-stained Replace..."
+The renderer compiler must preserve sentence or concept boundaries before prose realization.
+Style preservation
+Do not allow the entire style concept to be dropped for budget.
+Preserve one concise style anchor such as:
+"Create a warm, collected Earthy Modern office."
+or equivalent North + Neighbor language.
+Detailed style reasoning may still be dropped.
+Organization details may remain collapsed.
+Keep the existing constraints
+Final renderer prompt must remain:
+220–300 words preferred
+<=325 words hard maximum
+five sections
+no raw truncation
+no rationale leakage
+no exemplar leakage
+selected catalog references only
+Regression tests
+Add tests proving:
+chair upholstery and base remain grammatically distinct
+material alternatives preserve "or"
+vessel and branches preserve container/content relationship
+concept boundaries cannot collide
+style anchor survives budget compression
+Plan C still compiles
+Plan E still compiles
+simple office still compiles
+synthetic rich plan still compiles
+Acceptance rerun
+Recompile the exact same immutable validated Plan E.
+Do not rerun planning or validation.
+Report:
+exact renderer prompt
+word count
+corrected canonical visual brief
+phrase-realization changes
+concepts dropped for budget
+reference manifest
+regression results
+confirmation of no Plan-E-specific logic
+call counts
+Stop before image generation.
