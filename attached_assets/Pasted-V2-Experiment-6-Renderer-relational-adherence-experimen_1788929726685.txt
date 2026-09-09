@@ -1,0 +1,163 @@
+V2 Experiment 6 — Renderer relational-adherence experiment
+The Plan E single render demonstrates that the Design Director's design
+functions are substantially correct, but GPT Image is not consistently
+respecting qualitative relationships such as scale, visual weight,
+density, and concealment.
+This is a renderer experiment only.
+Do NOT change:
+production Design Director
+principle-first reasoning
+DesignDirectorPlan schema
+Plan E
+validator
+catalog selections
+Shop the Look
+image model
+image settings
+reference images
+production renderer compiler
+Do not generate a new plan.
+Hypothesis
+GPT Image follows object-presence instructions more reliably than
+relational instructions.
+For example:
+petite chair
+sparse branches
+concealed office equipment
+may result in the correct object category being present while failing the
+intended relative scale, density, visual weight, or visibility.
+Test whether a renderer brief that expresses these relationships more
+explicitly improves execution without adding creative design decisions.
+Experimental renderer brief
+Derive an experimental renderer prompt from the exact immutable Plan E.
+Preserve the same design.
+Do not add or remove furniture, decor, catalog products, materials, or
+design functions.
+The only allowed change is expressing important visual relationships more
+clearly.
+Keep the same five-section renderer structure.
+Express RELATIONSHIPS rather than merely adjectives
+For the guest chair, communicate:
+The desk remains the dominant furniture mass.
+
+The guest chair is distinctly smaller and visually lighter than the desk
+and must read as a compact pull-up chair, not a lounge chair or dominant
+foreground seat.
+
+Keep its back low, silhouette open, and footprint compact.
+This is not a new chair requirement. It clarifies the existing Plan E
+relationship.
+For the branches:
+The branch arrangement is a restrained organic accent, not a second major
+focal point.
+
+Use only a few airy stems with substantial visible wall between them.
+This clarifies the existing sparse requirement.
+For the guest vignette:
+Keep the chair, table and lamp near the outer-right edge as a light
+secondary layer.
+
+They must not fill the center-right floor or compete visually with the
+workstation.
+For office infrastructure:
+The finished image should read visually clean.
+
+Printer equipment, loose papers, cords, power accessories and office
+supplies should not become foreground styling elements.
+
+Keep them concealed or visually recessive.
+Do not interpret this as permission to remove the functional workstation.
+For hierarchy:
+Preserve a clear hierarchy:
+
+1. substantial existing desk/workstation as primary anchor
+2. artwork and teal architecture as background structure
+3. small guest-chair/table/lamp grouping as secondary layer
+4. branches as restrained organic accent
+This hierarchy is renderer communication only. Do not add it to
+DesignDirectorPlan or deterministic validation.
+Architecture authority
+Strengthen the existing source-image statement only by clarifying:
+Image 1 is the sole authority for camera position, lens perspective,
+crop, wall proportions, panel geometry, wood-cap geometry, ceiling and
+permanent architecture.
+
+Redesign the contents within that exact photographic view rather than
+recomposing or reframing the room.
+Do not introduce coordinates or numeric geometry.
+References
+Exactly:
+Image 1 = original room
+Image 2 = selected Ceramic Lamp Base Black
+Image 3 = selected Burlap Tapered Lamp Shade Brown
+No exemplars.
+No Plan C image.
+No Plan E generated image.
+Prompt budget
+For this experiment, allow:
+preferred 300–375 words
+hard maximum 400 words
+This is intentionally an experiment.
+Do not modify the production compiler's 325-word maximum.
+The purpose is to determine whether the additional relational language
+materially improves renderer adherence.
+Generation
+Generate exactly one candidate using the same GPT Image 2 configuration
+as the Plan E render.
+No regeneration.
+No repair.
+Comparison
+Compare this experimental render directly with the current Step 8.3 Plan
+E render.
+Do not compare primarily on object presence.
+Specifically determine whether the new render improves:
+guest-chair relative scale
+guest-chair visual weight
+guest-chair foreground dominance
+guest-vignette placement
+center-right circulation
+branch sparseness
+branch visual dominance
+workstation cleanliness
+printer visibility
+loose-paper visibility
+cable visibility
+compositional hierarchy
+negative space
+middle-ground depth
+whole-room integration
+Also evaluate whether anything became worse:
+richness
+softness
+residential character
+atmosphere
+catalog fidelity
+architecture fidelity
+photorealism
+Explicitly answer:
+Did relational language cause GPT Image to execute Plan E more faithfully?
+
+Did it improve degree/scale/weight rather than merely object presence?
+
+Did the guest chair finally read as subordinate to the desk?
+
+Did the branches become an accent rather than a focal mass?
+
+Did the workstation become visually cleaner?
+
+Did circulation become visibly more convincing?
+
+Did the room retain enough richness and residential character?
+
+Is this image a stronger realization of the SAME Plan E?
+Controls
+Expected:
+Design Director calls = 0
+correction calls = 0
+validation calls = 0
+production compiler modifications = 0
+image-generation calls = 1
+candidates = 1
+regeneration = false
+Preserve the experimental prompt, image, hashes, QC, and comparison.
+Stop after reporting.
