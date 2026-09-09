@@ -32,3 +32,20 @@ verified junction.
 architecture, circulation, and buildability facts. Treat new categories that
 appear prominently across exemplars as possible motif transfer and require
 objective validation before adoption.
+
+Explicitly extracting relational principles before planning can reduce literal
+motif transfer and improve scale calibration, circulation, and visual-weight
+distribution. It may also steer the plan back toward a low functional support
+zone instead of a richer freestanding vignette, so the result is a different
+tradeoff rather than automatically a stronger finished image.
+
+**Why:** In a controlled one-call comparison, principle-first reasoning removed
+the oversized guest chair and dense tree, replacing them with shallow storage,
+an integrated lamp, and an airy branch arrangement. The Director judged this
+more coherent and original, but the conclusion remained plan-level because no
+validation or render was authorized.
+
+**How to apply:** Keep extracted principles temporary and relationship-based,
+outside the production plan schema and renderer prompt. Compare against the
+prior plan without aggregate scores, and treat any claimed improvement as
+provisional until objective validation and a separate render are authorized.
