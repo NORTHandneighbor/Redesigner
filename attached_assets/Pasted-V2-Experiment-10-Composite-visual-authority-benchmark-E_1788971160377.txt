@@ -1,0 +1,197 @@
+V2 Experiment 10 — Composite visual-authority benchmark
+Experiments 8–9 have identified different best-performing images for
+different visual dimensions.
+Do not generate another DesignDirectorPlan.
+Do not change Plan F.
+Do not change catalog selections.
+Do not continue Experiment 9 Stage 2.
+This experiment tests whether explicit visual authorities can make GPT
+Image converge on the best characteristics already discovered instead of
+rediscovering the room on every generation.
+Visual authorities
+Use:
+ORIGINAL CUSTOMER IMAGE
+authority for:
+- camera
+- crop
+- perspective
+- architecture
+- exact existing desk
+- exact monitor
+- exact monitor arm
+
+UNKNOWN-05
+authority for:
+- furniture layout
+- spatial composition
+- scale relationships
+- foreground / middle-ground / background organization
+- negative space
+- circulation
+
+UNKNOWN-02
+authority for:
+- lighting quality
+- softness
+- warmth
+- luminosity
+- shadow character
+- photographic atmosphere
+
+PLAN F
+authority for:
+- material direction
+- tonal balance
+- contemporary Earthy Modern character
+- supporting-design intent
+
+CATALOG REFERENCES
+authority only for:
+- exact selected product appearance
+One authority must not override another outside its assigned dimension.
+Important
+This is a controlled benchmark experiment, not production behavior.
+Prior generated images may be supplied as visual references for this
+experiment because we are explicitly testing whether GPT Image can combine
+independently successful visual dimensions.
+Do not permanently add generated-image references to the production V2
+pipeline yet.
+Renderer instruction
+Build one concise experimental prompt.
+Tell the renderer:
+Create the finished redesign of the original room.
+
+Preserve the original customer image's camera, perspective, crop,
+permanent architecture, desk, monitor and monitor arm.
+
+Use Unknown-05 only as the spatial-composition reference. Match its
+successful furniture scale, layout balance, open circulation, negative
+space and foreground/middle/background relationships. Do not copy its
+photographic treatment if that conflicts with the lighting reference.
+
+Use Unknown-02 only as the lighting and photographic-atmosphere reference.
+Match its soft warm illumination, luminous natural exposure, gentle
+dimensional shadows and gradual highlight-to-shadow transitions. Do not
+copy its furniture arrangement if that conflicts with the composition
+reference.
+
+Apply validated Plan F's lighter contemporary material direction.
+Treat the existing dark wood desk as the primary brown anchor and
+counterbalance it with flax, mushroom, putty, pale stone, parchment and
+restrained muted natural tones.
+
+Render a clean high-resolution digital photograph.
+Materials should have realistic physical texture, but the photograph
+itself should have no grain, haze, diffusion, matte overlay, vintage
+treatment or global texture filter.
+Keep the remainder concise.
+Reference manifest
+Supply references in an explicitly documented order:
+Image 1 = original customer room
+Image 2 = Unknown-05 composition reference
+Image 3 = Unknown-02 lighting reference
+Image 4 = Ceramic Lamp Base Black
+Image 5 = Burlap Tapered Lamp Shade Brown
+Confirm the actual file-to-image mapping before calling the provider.
+Do not include:
+Experiment 8
+Experiment 9 Stage 1
+Plan C
+other exemplars
+rejected catalog products
+Desk preservation
+Do not merely say:
+keep the wood desk
+State:
+The desk visible in Image 1 is existing source content, not a design
+reference and not a furniture category to regenerate.
+
+Preserve its visible tabletop outline, thickness, width/depth proportion,
+panel-leg geometry, support count and spacing, orientation, position and
+wood appearance as closely as the image-editing model permits.
+
+Do not borrow desk geometry from Images 2 or 3.
+Apply the same authority rule to the monitor and monitor arm.
+Photography
+Separate illumination from image processing:
+LIGHT:
+soft, warm-neutral, luminous, dimensional
+
+IMAGE:
+clean, crisp, optically clear, neutral digital capture
+Explicitly prohibit:
+film grain
+digital grain
+noise
+haze
+diffusion filter
+texture overlay
+matte film treatment
+faded blacks
+vintage processing
+heavy color grading
+Do not request hyper-sharpness or HDR.
+Generate
+Generate exactly one candidate with GPT Image 2.
+No second restoration pass.
+No regeneration.
+No repair.
+Evaluation
+This experiment has three independent success gates.
+Gate 1 — Layout
+Compare against Unknown-05:
+furniture scale
+guest-zone scale
+open circulation
+negative space
+foreground/middle/background depth
+visual-weight distribution
+clutter
+Gate 2 — Lighting / photographic quality
+Compare against Unknown-02:
+warmth
+softness
+luminosity
+shadow transitions
+exposure
+grain
+haze
+global filtering
+material clarity
+Gate 3 — Source fidelity
+Compare against the ORIGINAL customer image:
+camera
+crop
+architecture
+desk tabletop geometry
+desk support geometry
+desk placement
+monitor
+monitor arm
+Do not allow success in one gate to compensate for failure in another.
+Explicitly answer:
+Is layout at least as successful as Unknown-05?
+
+Is lighting at least as successful as Unknown-02?
+
+Is photographic cleanliness better than both?
+
+Is the desk materially closer to the original source than previous V2
+renders?
+
+Did the model incorrectly borrow geometry or styling from the wrong
+authority image?
+
+Did combining multiple visual authorities improve convergence or confuse
+the renderer?
+Controls
+Design Director calls = 0
+validation calls = 0
+correction calls = 0
+production compiler modifications = 0
+image calls = 1
+candidates = 1
+regeneration = false
+Save the exact reference manifest, exact experimental prompt, image,
+hashes and comparison.
+Stop after reporting.
