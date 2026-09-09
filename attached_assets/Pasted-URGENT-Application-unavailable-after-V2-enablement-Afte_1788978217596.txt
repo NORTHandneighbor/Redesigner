@@ -1,0 +1,129 @@
+URGENT — Application unavailable after V2 enablement
+After enabling:
+REDESIGN_PIPELINE_VERSION=v2
+the normal application is no longer opening for me in Replit Preview.
+The previous verification reported:
+environment flag = v2
+resolved runtime pipeline = v2
+GET /api/healthz = 200
+mocked ordinary-request routing = passed
+However, the actual user-facing application is currently unavailable.
+Do not generate any images.
+Do not modify V2 prompts, Design Director logic, renderer behavior, catalog logic, QC, or database schema.
+Do not switch back to V1 yet.
+Diagnose the actual application failure first.
+1. Reproduce the real failure
+Open the normal application through the same Replit Preview/runtime path a user would use.
+Do not rely only on /api/healthz.
+Determine whether the failure is:
+frontend dev/server not running
+frontend build/runtime exception
+API proxy/routing failure
+API startup failure after health check
+websocket/HMR issue
+environment/config issue
+database/migration issue
+authentication/bootstrap issue
+client API initialization issue
+V2 startup/exemplar-loading issue
+port binding/Replit preview configuration
+another runtime failure
+2. Inspect runtime evidence
+Inspect:
+Replit workflow/process status
+API stdout/stderr
+frontend stdout/stderr
+browser console errors
+failed browser network requests
+HTTP status for the application root
+HTTP status for frontend assets
+API requests made during initial application load
+active listening ports
+Replit preview target/port
+Report the first concrete failure, not downstream symptoms.
+3. Verify both application layers independently
+Confirm:
+API process running?
+API /api/healthz = ?
+
+frontend process running?
+frontend root request = ?
+frontend JS bundle/assets = ?
+
+browser application bootstrap succeeds = yes/no
+If the frontend process is not running, determine why.
+If it is running but the page crashes, identify the exact exception and
+source file.
+If Replit Preview points to the wrong process/port, identify the expected
+and actual port.
+4. Check whether V2 enablement is causal
+Without modifying code, determine whether the failure occurs because:
+REDESIGN_PIPELINE_VERSION=v2
+or is unrelated to pipeline selection.
+Inspect startup/runtime behavior and configuration rather than assuming
+causation.
+Do not perform image generation.
+If a temporary V1 process comparison is absolutely necessary for
+diagnosis, do not permanently change the environment setting and do not
+create redesign jobs.
+5. Repair scope
+If the cause is unambiguous, make only the minimum application-availability
+repair necessary to restore the normal UI.
+Allowed examples:
+startup/workflow correction
+port/proxy correction
+frontend runtime fix
+configuration-loading fix
+V2 initialization integration fix
+client/API compatibility fix
+Do NOT alter:
+V2 design behavior
+Design Director prompts
+renderer prompts
+exemplar content
+catalog-selection behavior
+image-generation behavior
+QC thresholds
+provenance rules
+database schema unless the actual failure proves the migration itself is
+the cause
+Do not use broad refactoring.
+6. End-to-end availability verification
+After the minimum repair, verify through the real application, not only
+unit tests:
+Replit Preview opens
+application UI renders
+browser console has no fatal startup error
+required initial API calls succeed
+/api/healthz = 200
+runtime pipeline remains v2
+no image-generation call occurred
+Do not submit a redesign.
+7. Report
+Tell me:
+ROOT CAUSE:
+
+WAS V2 ENABLEMENT THE CAUSE: yes / no / indirect
+
+FIRST FAILING COMPONENT:
+
+EXACT ERROR:
+
+FILES CHANGED:
+
+REPAIR:
+
+API HEALTH:
+
+FRONTEND HEALTH:
+
+REPLIT PREVIEW:
+
+RUNTIME PIPELINE:
+
+IMAGE CALLS:
+End with exactly:
+APPLICATION RESTORED — V2 STILL ENABLED
+or
+APPLICATION NOT RESTORED — DO NOT TEST V2
+Do not perform any other V2 development in this task.
