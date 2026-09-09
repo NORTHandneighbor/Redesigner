@@ -1,0 +1,215 @@
+V2 New Production Failure Audit — After Validator Repair
+I attempted another real redesign through the normal application after the V2 cross-room validator repair, and the request failed again.
+Do not assume this is the same failure as job:
+f60e4803-f5e4-44c3-8bae-980e8dcca891
+That historical job has already been diagnosed.
+Diagnose the newest failed real V2 production request.
+READ ONLY.
+Do not change code.
+Do not retry the job.
+Do not call Design Director.
+Do not call correction.
+Do not compile another renderer prompt.
+Do not generate an image.
+1. Identify the new failed job
+Report:
+job ID
+created timestamp
+room type
+pipelineVersion
+source image identifier
+terminal status
+user-visible error
+internal failure code
+internal failure message
+last successfully completed pipeline stage
+first failing pipeline stage
+Confirm that its timestamp is after the validator repair/API restart.
+2. Produce the exact pipeline chronology
+Trace:
+request creation
+source image materialization
+room analysis
+observedObjects creation
+room program
+catalog preparation
+Design Director
+initial validation
+correction if any
+corrected validation if any
+renderer compilation if any
+image call if any
+QC if any
+persistence/materialization
+For every stage return:
+reached = yes/no
+result
+failure code if applicable
+Do not infer later stages if they were never reached.
+3. If failure occurred in room analysis
+Return the complete persisted room-analysis result, especially:
+room type
+existing furnishings
+fixed elements
+openings
+circulation
+functional requirements
+observedObjects
+Validate the new observedObjects structure against its production schema.
+Check whether the newly required structured registry caused:
+schema rejection
+missing required field
+invalid canonical type
+invalid fixed/movable value
+invalid confidence
+provider structured-output failure
+persistence incompatibility
+downstream incompatibility
+4. If Design Director was reached
+Return:
+exact initial DesignDirectorPlan
+initial validator result
+complete initial conflict set
+For every conflict include the new structured context:
+conflict code
+canonical target
+inferred operation
+authoritative source fact
+allowed operations
+disallowed operations
+issue category
+evidence status
+Determine whether each conflict is:
+TRUE OBJECTIVE CONFLICT
+VALIDATOR FALSE POSITIVE
+SOURCE-EVIDENCE PROBLEM
+5. If correction was reached
+Return:
+exact corrected DesignDirectorPlan
+semantic diff from initial plan
+corrected validator result
+complete remaining conflict set
+Determine whether the correction:
+resolved the original conflicts
+created new conflicts
+misunderstood structured conflict context
+lost source evidence
+changed valid design unnecessarily
+Do not merely report V2_CORRECTION_FAILED.
+Identify exactly why corrected validation failed.
+6. If corrected validation PASSED
+This is critical.
+If the corrected plan validated successfully but the job still failed,
+stop treating this as a validator/correction issue.
+Inspect the next actual stage:
+CanonicalVisualBrief creation
+semantic compression
+325-word budget
+renderer reference resolution
+source image resolution
+catalog reference resolution
+GPT Image request
+provider response
+output persistence
+QC
+provenance
+Return the exact first error.
+7. Check production/runtime logs
+Correlate the job ID across:
+API logs
+durable job state
+database state
+provider-call records
+attempt/receipt records
+storage records
+Distinguish:
+user-facing generic error
+internal terminal failure
+root-cause exception
+Do not use the generic UI message as the diagnosis.
+8. Check the new validator repair specifically
+Verify that this actual job used the newly deployed behavior:
+canonical furnishing normalization active
+finish polarity active
+structured observedObjects active
+structured correction conflict context active
+room-agnostic correction language active
+Confirm from runtime artifacts/code path rather than assuming deployment
+succeeded because tests passed.
+9. Call-count integrity
+Report:
+room-analysis calls
+Design Director calls
+correction calls
+renderer compiler calls
+image-generation calls
+regeneration calls
+automatic retries
+If an image-generation call occurred, report whether a provider output was
+received and whether it was persisted.
+Do NOT make another image call.
+10. Compare against the previous living-room failure
+Explicitly answer:
+SAME ROOT CAUSE
+DIFFERENT ROOT CAUSE
+PARTIALLY RELATED
+Explain why.
+In particular, confirm whether either previously repaired false positive
+recurred:
+sectional/sofa synonym mismatch
+preservation "finish unchanged" interpreted as finish edit
+If neither recurred, state that clearly.
+11. Final diagnosis
+Choose the actual first failing layer:
+REQUEST/ROUTING
+ROOM ANALYSIS
+SOURCE-EVIDENCE REGISTRY
+ROOM PROGRAM
+CATALOG PREPARATION
+DESIGN DIRECTOR
+VALIDATOR
+CORRECTION
+RENDERER COMPILER
+REFERENCE RESOLUTION
+IMAGE PROVIDER
+PERSISTENCE
+QC
+PROVENANCE
+CLIENT/MATERIALIZATION
+OTHER
+Then classify the recommended next action as:
+FIX REQUIRED
+EXPECTED FAIL-CLOSED BEHAVIOR
+TRANSIENT PROVIDER/INFRASTRUCTURE FAILURE
+Do not implement the fix.
+Final report
+End with:
+NEW JOB:
+
+FIRST FAILING STAGE:
+
+ROOT CAUSE:
+
+SAME AS PREVIOUS FAILURE: yes/no/partial
+
+VALIDATOR REPAIR ACTIVE: yes/no
+
+CORRECTION USED: yes/no
+
+CORRECTED PLAN VALIDATED: yes/no/not reached
+
+RENDERER REACHED: yes/no
+
+IMAGE CALL OCCURRED: yes/no
+
+USER-VISIBLE ERROR:
+
+INTERNAL ERROR:
+
+RECOMMENDED NEXT LAYER:
+
+CODE CHANGES MADE DURING AUDIT: none
+No code changes.
+No retries.
+No model calls.
+No image generation.
