@@ -15,3 +15,15 @@ those fields as renderer prose produced an unusable 650-word prompt.
 art/plant layer, visible exclusions, material palette, lighting). Omit rationale
 and hidden mechanics. Detect compatible catalog components from selected product
 identity and placement relationships, not exact role wording.
+
+The approved recalibrated office plan still compiled to 705 words against a
+325-word hard maximum because repeated visual outcomes survived across intent,
+supporting placements, redesign instructions, and design moves.
+
+**Why:** The unchanged compiler correctly failed closed before rendering. The
+excess was repeated desk, guest-zone, artwork, branch, storage, and circulation
+language—not additional required visual decisions.
+
+**How to apply:** Improve the generic semantic compressor rather than manually
+rewriting an accepted prompt. Deduplicate each visible outcome across plan fields
+while preserving architecture authority and catalog-fidelity instructions.

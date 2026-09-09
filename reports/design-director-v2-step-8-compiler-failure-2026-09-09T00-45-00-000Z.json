@@ -1,0 +1,43 @@
+{
+  "reportType": "v2-step-8-plan-e-renderer-compilation-failure",
+  "sourceExperiment5": {
+    "path": "reports/design-director-v2-experiment-5-recalibration-2026-09-09T00-27-57-902Z-9eca11c8-5d583eddc132.json",
+    "sha256": "fb175d76f0dda701411581713bd27c3ce3bce7dcf718941697500feecc608f72"
+  },
+  "canonicalPlanESha256": "40162735acb0551b7a64eae5abff0fa0347b1d86fd0425f5c21ab597fc0f0623",
+  "sourceStep7": {
+    "path": "reports/design-director-v2-step-7-plan-e-validation-2026-09-09T00-38-00-000Z.json",
+    "sha256": "12b82d1254d8cf81cb8b41e15f773b637d50bc8d447f9ecb6c9535f70d5cff36"
+  },
+  "sourceValidation": {
+    "path": "reports/design-director-v2-validation-office-2026-09-09T00-36-33-969Z-9eca11c8.json",
+    "sha256": "52e19855698903c409d7d5fcb81a3628b5f2b2d0226f2e79e7bd696adbcbd1de"
+  },
+  "compiler": "unchanged compileV2RendererInput/buildV2RendererPrompt semantic-compression path",
+  "acceptance": {
+    "passed": false,
+    "wordCount": 705,
+    "targetMinimum": 220,
+    "targetMaximum": 300,
+    "hardMaximum": 325,
+    "failedCheck": "promptWithinHardMaximum"
+  },
+  "error": {
+    "name": "V2RendererPromptBudgetError",
+    "message": "V2 renderer prompt targets 220–300 words with a hard maximum of 325 words; compiler produced 705"
+  },
+  "acceptedRendererPrompt": null,
+  "exactReferenceManifest": null,
+  "generatedImage": null,
+  "controls": {
+    "designDirectorCalls": 0,
+    "correctionCalls": 0,
+    "deterministicValidationCalls": 0,
+    "rendererCompilerCalls": 1,
+    "imageGenerationCalls": 0,
+    "generatedCandidates": 0,
+    "automaticRegeneration": false,
+    "automaticRepair": false,
+    "stoppedAfterCompilerFailure": true
+  }
+}
