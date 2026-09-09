@@ -16,12 +16,6 @@ import {
   OPENAI_IMAGE_MODEL,
   editRoomWithReferences,
 } from "../lib/openaiImage.js";
-import {
-  compileV2RendererInput,
-  V2_RENDERER_SECTION_HEADINGS,
-  V2_RENDERER_WORD_BUDGET,
-} from "../lib/designDirectorRendererV2.js";
-import { V2_OPERATIONAL_HARDWARE } from "../lib/designDirectorRendererV2Brief.js";
 import { validateGeneratedImage } from "../lib/technicalImageQuality.js";
 import type { DesignDirectorPlan } from "../lib/designDirectorPlanV2.js";
 
@@ -34,11 +28,14 @@ const STEP_7_VALIDATION =
   "reports/design-director-v2-validation-office-2026-09-09T00-36-33-969Z-9eca11c8.json";
 const PLAN_C_IMAGE =
   "reports/design-director-v2-step-6-render-2026-09-08T23-04-52-143Z-9eca11c8.png";
+const STEP_8_2 =
+  "reports/design-director-v2-step-8-2-compiler-2026-09-09T01-22-37-021Z.json";
 const EXPECTED = {
   experiment5: "fb175d76f0dda701411581713bd27c3ce3bce7dcf718941697500feecc608f72",
   step7: "12b82d1254d8cf81cb8b41e15f773b637d50bc8d447f9ecb6c9535f70d5cff36",
   planCImage: "41dc6ae24c1cc3ce951a908d73d0ddc350ddb6a88758b522c834ed59b548ad20",
   canonicalPlanE: "40162735acb0551b7a64eae5abff0fa0347b1d86fd0425f5c21ab597fc0f0623",
+  step82: "a66376cbdf0e149e2eb4e6f75200eba9f19b8247c060de91c9ec68e901fcc563",
   selectedIds: [
     "b271278c-ba8c-430a-9011-6cbf8a639c39",
     "d9fb520c-81e2-4102-b502-5c80b140db22",
@@ -73,15 +70,35 @@ type Validation = {
   correctionUsed: boolean;
   finalValidation: { architectureValidation: string };
 };
+type Step82 = {
+  exactFinalRendererPrompt: string;
+  wordCount: number;
+  exactReferenceManifest: Array<{
+    imageNumber: number;
+    kind: string;
+    label: string;
+  }>;
+  acceptance: Record<string, boolean>;
+  controls: {
+    planECompilerCalls: number;
+    imageCalls: number;
+    stoppedBeforeRendering: boolean;
+  };
+};
 
-const [experiment5, step7, validation] = await Promise.all([
+const [experiment5, step7, validation, step82] = await Promise.all([
   readArtifact<Experiment5>(EXPERIMENT_5),
   readArtifact<Step7>(STEP_7),
   readArtifact<Validation>(STEP_7_VALIDATION),
+  readArtifact<Step82>(STEP_8_2),
 ]);
 assert.equal(experiment5.sha256, EXPECTED.experiment5);
 assert.equal(step7.sha256, EXPECTED.step7);
 assert.equal(sha256(await fs.readFile(resolvePath(PLAN_C_IMAGE))), EXPECTED.planCImage);
+assert.equal(step82.sha256, EXPECTED.step82);
+assert.ok(Object.values(step82.parsed.acceptance).every(Boolean));
+assert.equal(step82.parsed.controls.imageCalls, 0);
+assert.equal(step82.parsed.controls.stoppedBeforeRendering, true);
 assert.equal(experiment5.parsed.sourceJobId, JOB_ID);
 assert.equal(validation.parsed.sourceJobId, JOB_ID);
 assert.equal(step7.parsed.finalValidationResult.status, "valid");
@@ -123,16 +140,25 @@ const candidates = await matchCatalogItems(
 const storage = new ObjectStorageService();
 const sourceImageUrl = await storage.getSignedDownloadUrl(job.sourceStorageKey, 3600);
 
-// The only renderer-compiler invocation in this Step 8 run.
-const compilation = compileV2RendererInput({
-  plan: planE,
-  originalRoomImage: sourceImageUrl,
-  eligibleCatalogCandidates: candidates,
-});
-const prompt = compilation.prompt;
+// Step 8.3 deliberately reads the accepted immutable prompt rather than
+// invoking the renderer compiler.
+const prompt = step82.parsed.exactFinalRendererPrompt;
+assert.equal(sha256(prompt), "0e392c9da0db9d258ea7449387af4dac4beb8269596f49077ee8b3581dc22522");
 const promptLower = prompt.toLowerCase();
-const referenceIds = compilation.references.flatMap((item) =>
-  item.productId ? [item.productId] : []);
+const selectedProducts = EXPECTED.selectedIds.map((id) => {
+  const product = candidates.find((item) => item.id === id);
+  assert.ok(product, `Selected catalog product ${id} is unavailable`);
+  const source = product.primaryReferenceImage?.url ?? product.imageUrls?.[0];
+  assert.ok(source, `Selected catalog product ${id} has no reference image`);
+  return { ...product, source };
+});
+const exactReferenceManifest = step82.parsed.exactReferenceManifest;
+assert.deepStrictEqual(exactReferenceManifest.map((item) => item.imageNumber), [1, 2, 3]);
+assert.deepStrictEqual(exactReferenceManifest.map((item) => item.label), [
+  "Original room authority",
+  "Ceramic Lamp Base Black",
+  "Burlap Tapered Lamp Shade Brown",
+]);
 const rejectedNamesPresent = candidates
   .filter((item) => !item.id || !EXPECTED.selectedIds.includes(item.id as typeof EXPECTED.selectedIds[number]))
   .filter((item) => promptLower.includes(item.name.toLowerCase()))
@@ -140,12 +166,13 @@ const rejectedNamesPresent = candidates
 const compileAcceptance = {
   sourcePlanEUnchanged: JSON.stringify(planE) === JSON.stringify(experiment5.parsed.planE),
   sourceValidationValid: step7.parsed.finalValidationResult.status === "valid",
-  allFiveSectionsPresent: V2_RENDERER_SECTION_HEADINGS.every((heading) =>
+  acceptedStep82PromptUnchanged: prompt === step82.parsed.exactFinalRendererPrompt,
+  allFiveSectionsPresent: [
+    "ORIGINAL ROOM", "DESIGN", "CATALOG PRODUCTS",
+    "MATERIAL + STYLING", "LIGHTING + PHOTOGRAPHY",
+  ].every((heading) =>
     prompt.split("\n").filter((line) => line === heading).length === 1),
-  promptInTargetRange:
-    compilation.wordCount >= V2_RENDERER_WORD_BUDGET.targetMinimum &&
-    compilation.wordCount <= V2_RENDERER_WORD_BUDGET.targetMaximum,
-  promptWithinHardMaximum: compilation.wordCount <= V2_RENDERER_WORD_BUDGET.hardMaximum,
+  promptWithinHardMaximum: step82.parsed.wordCount <= 325,
   assembledCatalogLampPreserved:
     /assemble Image 2[^.]*Image 3[^.]*one complete table lamp/i.test(prompt),
   petiteArmlessLightGuestChairPreserved:
@@ -154,68 +181,43 @@ const compileAcceptance = {
   sparseBranchCharacterPreserved: /sparse[^.]*branch/i.test(prompt),
   openCenterRightCirculationPreserved:
     /center-right[^.]*circulation|circulation[^.]*center-right/i.test(prompt),
-  residentialCharacterPreserved: /residential/i.test(prompt),
+  styleAnchorPreserved: /keep styling collected/i.test(prompt),
   existingDeskMonitorArmPreserved:
     /desk/i.test(prompt) && /monitor arm/i.test(prompt),
   tealPanelAndWoodCapPreserved:
     /teal[^.]*panel/i.test(prompt) && /wood cap/i.test(prompt),
   onlySelectedCatalogReferences:
-    compilation.references.length === 3 &&
-    JSON.stringify(referenceIds) === JSON.stringify(EXPECTED.selectedIds),
+    exactReferenceManifest.length === 3,
   exactReferenceOrder:
-    compilation.references[0]?.kind === "original-room" &&
-    compilation.references[1]?.productId === EXPECTED.selectedIds[0] &&
-    compilation.references[2]?.productId === EXPECTED.selectedIds[1],
+    exactReferenceManifest[0]?.kind === "original-room" &&
+    exactReferenceManifest[1]?.label === "Ceramic Lamp Base Black" &&
+    exactReferenceManifest[2]?.label === "Burlap Tapered Lamp Shade Brown",
   exemplarsAbsent: !/exemplar|design-quality reference/i.test(prompt),
   priorPlansAbsent: !/\bPlan [CD]\b/i.test(prompt),
   principleReasoningAbsent: !/principle extraction|transferable compositional principles/i.test(prompt),
   rejectedProductsAbsent: rejectedNamesPresent.length === 0,
-  hiddenInfrastructureAbsent:
-    !new RegExp(V2_OPERATIONAL_HARDWARE.source, "i").test(prompt),
 };
 const failedCompileChecks = Object.entries(compileAcceptance)
   .filter(([, passed]) => !passed).map(([name]) => name);
 const runStartedAt = new Date().toISOString();
 const runId = `${runStartedAt.replace(/[:.]/g, "-")}-${JOB_ID.slice(0, 8)}`;
-const compilerReportPath =
-  `reports/design-director-v2-step-8-compiler-${runId}.json`;
-const compilerReport = {
-  reportType: "v2-step-8-plan-e-renderer-compilation",
-  runId,
-  sourceExperiment5: { path: EXPERIMENT_5, sha256: experiment5.sha256 },
-  sourceStep7: { path: STEP_7, sha256: step7.sha256 },
-  sourceValidation: { path: STEP_7_VALIDATION, sha256: validation.sha256 },
-  approvedPlanSha256: stablePlanHash,
-  canonicalPlanESha256: EXPECTED.canonicalPlanE,
-  exactFinalRendererPrompt: prompt,
-  rendererPromptSha256: sha256(prompt),
-  wordCount: compilation.wordCount,
-  exactReferenceManifest: compilation.redactedReferenceManifest,
-  semanticCompression: compilation.semanticSummary,
-  acceptance: compileAcceptance,
-  failedChecks: failedCompileChecks,
-  controls: { rendererCompilerCalls: 1, imageGenerationCalls: 0 },
-};
-const compilerSerialized = `${JSON.stringify(compilerReport, null, 2)}\n`;
-await fs.writeFile(resolvePath(compilerReportPath), compilerSerialized, { flag: "wx" });
-await fs.chmod(resolvePath(compilerReportPath), 0o444);
 if (failedCompileChecks.length) {
   console.log(JSON.stringify({
-    event: "v2_step_8_compiler_acceptance_failed",
-    compilerReportPath,
+    event: "v2_step_8_3_preflight_failed",
+    step82ReportPath: STEP_8_2,
     failedCompileChecks,
   }));
   process.exitCode = 1;
 } else {
-  const imagePath = `reports/design-director-v2-step-8-plan-e-${runId}.png`;
-  const reportPath = `reports/design-director-v2-step-8-plan-e-${runId}.json`;
-  const manifestPath = `reports/design-director-v2-step-8-plan-e-${runId}.manifest.json`;
-  const receiptPath = `reports/design-director-v2-step-8-plan-e-${runId}.receipt.json`;
-  const attemptPath = `reports/design-director-v2-step-8-render-once-${sha256(compilerSerialized)}.json`;
+  const imagePath = `reports/design-director-v2-step-8-3-plan-e-${runId}.png`;
+  const reportPath = `reports/design-director-v2-step-8-3-plan-e-${runId}.json`;
+  const manifestPath = `reports/design-director-v2-step-8-3-plan-e-${runId}.manifest.json`;
+  const receiptPath = `reports/design-director-v2-step-8-3-plan-e-${runId}.receipt.json`;
+  const attemptPath = `reports/design-director-v2-step-8-3-render-once-${step82.sha256}.json`;
   await fs.writeFile(resolvePath(attemptPath), `${JSON.stringify({
     runId,
-    compilerReportPath,
-    compilerReportSha256: sha256(compilerSerialized),
+    step82ReportPath: STEP_8_2,
+    step82ReportSha256: step82.sha256,
     plannedImageGenerationCalls: 1,
     plannedCandidates: 1,
     automaticRegeneration: false,
@@ -226,8 +228,8 @@ if (failedCompileChecks.length) {
 
   // Deliberately the only image-generation invocation in this Step 8 run.
   const generated = await editRoomWithReferences(
-    compilation.references[0]!.source,
-    compilation.references.slice(1).map((item) => item.source),
+    sourceImageUrl,
+    selectedProducts.map((item) => item.source),
     prompt,
     "2048x2048",
   );
@@ -251,7 +253,7 @@ if (failedCompileChecks.length) {
       productId: selection.productId,
       productName: selectedById.get(selection.productId)?.name ?? selection.role,
       requiredRole: selection.role,
-      url: compilation.references[index + 1]!.source,
+      url: selectedProducts[index]!.source,
       prominent: true,
     }));
   const expectations: RequiredVisibleInterventionExpectation[] = [
@@ -380,9 +382,9 @@ if (failedCompileChecks.length) {
             { type: "text", text: "Image 3 — preserved actual Plan C render for report-only comparison; it had no role in generation." },
             { type: "image_url", image_url: { url: await toDataUrl(PLAN_C_IMAGE), detail: "high" } },
             { type: "text", text: "Image 4 — exact selected ceramic lamp-base reference." },
-            { type: "image_url", image_url: { url: compilation.references[1]!.source, detail: "high" } },
+            { type: "image_url", image_url: { url: selectedProducts[0]!.source, detail: "high" } },
             { type: "text", text: "Image 5 — exact selected burlap lamp-shade reference." },
-            { type: "image_url", image_url: { url: compilation.references[2]!.source, detail: "high" } },
+            { type: "image_url", image_url: { url: selectedProducts[1]!.source, detail: "high" } },
             { type: "text", text: "Return the complete strict JSON evaluation." },
           ],
         }],
@@ -412,7 +414,7 @@ if (failedCompileChecks.length) {
     capture("qualitative_plan_c_vs_plan_e", assessQualitatively),
   ]);
   const report = {
-    reportType: "v2-step-8-plan-e-single-render",
+    reportType: "v2-step-8-3-plan-e-single-controlled-render",
     runId,
     runStartedAt,
     provenance: {
@@ -420,14 +422,14 @@ if (failedCompileChecks.length) {
       canonicalPlanESha256: EXPECTED.canonicalPlanE,
       step7: { path: STEP_7, sha256: step7.sha256 },
       validation: { path: STEP_7_VALIDATION, sha256: validation.sha256 },
-      compiler: { path: compilerReportPath, sha256: sha256(compilerSerialized) },
+      step82CompilerReport: { path: STEP_8_2, sha256: step82.sha256 },
       planCComparisonImage: { path: PLAN_C_IMAGE, sha256: EXPECTED.planCImage },
     },
     exactRendererPrompt: prompt,
-    rendererPromptWordCount: compilation.wordCount,
+    rendererPromptWordCount: step82.parsed.wordCount,
     rendererPromptSha256: sha256(prompt),
     compilerAcceptance: compileAcceptance,
-    exactReferenceManifest: compilation.redactedReferenceManifest,
+    exactReferenceManifest,
     generationConfiguration: {
       provider: "Replicate",
       model: OPENAI_IMAGE_MODEL,
@@ -459,7 +461,7 @@ if (failedCompileChecks.length) {
       designDirectorCalls: 0,
       correctionCalls: 0,
       deterministicValidationCalls: 0,
-      rendererCompilerCalls: 1,
+      rendererCompilerCalls: 0,
       imageGenerationCalls: 1,
       generatedCandidates: 1,
       automaticRegeneration: false,
@@ -474,17 +476,17 @@ if (failedCompileChecks.length) {
     runId,
     image: { path: imagePath, sha256: imageSha256 },
     report: { path: reportPath, sha256: reportSha256 },
-    compiler: { path: compilerReportPath, sha256: sha256(compilerSerialized) },
+    step82CompilerReport: { path: STEP_8_2, sha256: step82.sha256 },
     receipt: receiptPath,
     controls: report.controls,
   }, null, 2)}\n`, { flag: "wx" });
   await Promise.all([imagePath, reportPath, manifestPath, receiptPath]
     .map((filePath) => fs.chmod(resolvePath(filePath), 0o444)));
   console.log(JSON.stringify({
-    event: "v2_step_8_plan_e_single_render_complete",
-    compilerReportPath,
-    compilerReportSha256: sha256(compilerSerialized),
-    rendererPromptWordCount: compilation.wordCount,
+    event: "v2_step_8_3_plan_e_single_render_complete",
+    step82ReportPath: STEP_8_2,
+    step82ReportSha256: step82.sha256,
+    rendererPromptWordCount: step82.parsed.wordCount,
     rendererPromptSha256: sha256(prompt),
     imagePath,
     imageSha256,

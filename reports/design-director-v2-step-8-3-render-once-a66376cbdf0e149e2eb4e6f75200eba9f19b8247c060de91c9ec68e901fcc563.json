@@ -1,0 +1,10 @@
+{
+  "runId": "2026-09-09T01-26-42-435Z-9eca11c8",
+  "step82ReportPath": "reports/design-director-v2-step-8-2-compiler-2026-09-09T01-22-37-021Z.json",
+  "step82ReportSha256": "a66376cbdf0e149e2eb4e6f75200eba9f19b8247c060de91c9ec68e901fcc563",
+  "plannedImageGenerationCalls": 1,
+  "plannedCandidates": 1,
+  "automaticRegeneration": false,
+  "imagePath": "reports/design-director-v2-step-8-3-plan-e-2026-09-09T01-26-42-435Z-9eca11c8.png",
+  "reportPath": "reports/design-director-v2-step-8-3-plan-e-2026-09-09T01-26-42-435Z-9eca11c8.json"
+}

@@ -1,0 +1,27 @@
+{
+  "runId": "2026-09-09T01-26-42-435Z-9eca11c8",
+  "image": {
+    "path": "reports/design-director-v2-step-8-3-plan-e-2026-09-09T01-26-42-435Z-9eca11c8.png",
+    "sha256": "2f18f2075ba9451a816fffc3f2c9f5b00f620b793d43ee758f50b754e0692e7a"
+  },
+  "report": {
+    "path": "reports/design-director-v2-step-8-3-plan-e-2026-09-09T01-26-42-435Z-9eca11c8.json",
+    "sha256": "3f700f0e54a4f9facf1f22d1b4cbfc6f02c9f5b3f02a0274323266ae8cc50e93"
+  },
+  "step82CompilerReport": {
+    "path": "reports/design-director-v2-step-8-2-compiler-2026-09-09T01-22-37-021Z.json",
+    "sha256": "a66376cbdf0e149e2eb4e6f75200eba9f19b8247c060de91c9ec68e901fcc563"
+  },
+  "receipt": "reports/design-director-v2-step-8-3-plan-e-2026-09-09T01-26-42-435Z-9eca11c8.receipt.json",
+  "controls": {
+    "designDirectorCalls": 0,
+    "correctionCalls": 0,
+    "deterministicValidationCalls": 0,
+    "rendererCompilerCalls": 0,
+    "imageGenerationCalls": 1,
+    "generatedCandidates": 1,
+    "automaticRegeneration": false,
+    "automaticRepair": false,
+    "stoppedAfterReporting": true
+  }
+}

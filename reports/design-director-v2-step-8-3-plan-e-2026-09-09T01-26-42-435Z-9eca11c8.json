@@ -1,0 +1,551 @@
+{
+  "reportType": "v2-step-8-3-plan-e-single-controlled-render",
+  "runId": "2026-09-09T01-26-42-435Z-9eca11c8",
+  "runStartedAt": "2026-09-09T01:26:42.435Z",
+  "provenance": {
+    "experiment5": {
+      "path": "reports/design-director-v2-experiment-5-recalibration-2026-09-09T00-27-57-902Z-9eca11c8-5d583eddc132.json",
+      "sha256": "fb175d76f0dda701411581713bd27c3ce3bce7dcf718941697500feecc608f72"
+    },
+    "canonicalPlanESha256": "40162735acb0551b7a64eae5abff0fa0347b1d86fd0425f5c21ab597fc0f0623",
+    "step7": {
+      "path": "reports/design-director-v2-step-7-plan-e-validation-2026-09-09T00-38-00-000Z.json",
+      "sha256": "12b82d1254d8cf81cb8b41e15f773b637d50bc8d447f9ecb6c9535f70d5cff36"
+    },
+    "validation": {
+      "path": "reports/design-director-v2-validation-office-2026-09-09T00-36-33-969Z-9eca11c8.json",
+      "sha256": "52e19855698903c409d7d5fcb81a3628b5f2b2d0226f2e79e7bd696adbcbd1de"
+    },
+    "step82CompilerReport": {
+      "path": "reports/design-director-v2-step-8-2-compiler-2026-09-09T01-22-37-021Z.json",
+      "sha256": "a66376cbdf0e149e2eb4e6f75200eba9f19b8247c060de91c9ec68e901fcc563"
+    },
+    "planCComparisonImage": {
+      "path": "reports/design-director-v2-step-6-render-2026-09-08T23-04-52-143Z-9eca11c8.png",
+      "sha256": "41dc6ae24c1cc3ce951a908d73d0ddc350ddb6a88758b522c834ed59b548ad20"
+    }
+  },
+  "exactRendererPrompt": "ORIGINAL ROOM\nMatch Image 1's camera, crop, perspective, room geometry, openings, ceiling and permanent architecture exactly.\n\nDESIGN\nKeep substantial wood desk, monitor and monitor arm. Group a petite armless pull-up chair upholstered in muted clay wool-linen with a low curved back and dark walnut legs, a small round pedestal table in honed mushroom limestone or dark walnut and a tall narrow floor vessel in matte mushroom ceramic with sparse asymmetrical branch arrangement at the outer-right middle ground with the catalog lamp. Replace the existing white task chair with an ergonomic task chair upholstered in tobacco leather or charcoal performance wool with a dark base at the desk; replace the ring light with a compact adjustable plug-in task lamp in blackened metal at the back-left edge of the desk without obstructing the monitor; add a compact flat-front printer cabinet in espresso-stained oak. Replace the underscaled tree print with a large vertical abstract artwork in linen or handmade paper in parchment, charcoal, clay, and muted deep blue on the tall white wall above and behind the workstation. Use the enlarged white-wall artwork and sparse floor branches to distribute vertical interest between the left and right sides without hanging decor on the focal wall. Preserve clear center-right circulation. No ceiling or hardwired lighting, area rug, long console, storage wall or deep lounge seating.\n\nCATALOG PRODUCTS\nAssemble Image 2's Ceramic Lamp Base Black with Image 3's Burlap Tapered Lamp Shade Brown as one complete table lamp. Match referenced proportions, materials, texture, finish and construction exactly. Place the assembled lamp on the pedestal table beside the guest chair.\n\nMATERIAL + STYLING\nLayer the existing walnut-toned desk, muted teal paneling, and natural wood cap with parchment, mushroom, clay, tobacco, espresso, charcoal, and a trace of muted deep blue. Keep styling collected.\n\nLIGHTING + PHOTOGRAPHY\nUse focused plug-in task light and warm ambient light from the catalog lamp with realistic brightness and soft shadows. Photorealistic photography: natural texture, architecture, restrained contrast.",
+  "rendererPromptWordCount": 324,
+  "rendererPromptSha256": "0e392c9da0db9d258ea7449387af4dac4beb8269596f49077ee8b3581dc22522",
+  "compilerAcceptance": {
+    "sourcePlanEUnchanged": true,
+    "sourceValidationValid": true,
+    "acceptedStep82PromptUnchanged": true,
+    "allFiveSectionsPresent": true,
+    "promptWithinHardMaximum": true,
+    "assembledCatalogLampPreserved": true,
+    "petiteArmlessLightGuestChairPreserved": true,
+    "sparseBranchCharacterPreserved": true,
+    "openCenterRightCirculationPreserved": true,
+    "styleAnchorPreserved": true,
+    "existingDeskMonitorArmPreserved": true,
+    "tealPanelAndWoodCapPreserved": true,
+    "onlySelectedCatalogReferences": true,
+    "exactReferenceOrder": true,
+    "exemplarsAbsent": true,
+    "priorPlansAbsent": true,
+    "principleReasoningAbsent": true,
+    "rejectedProductsAbsent": true
+  },
+  "exactReferenceManifest": [
+    {
+      "imageNumber": 1,
+      "kind": "original-room",
+      "label": "Original room authority"
+    },
+    {
+      "imageNumber": 2,
+      "kind": "selected-catalog-product",
+      "label": "Ceramic Lamp Base Black"
+    },
+    {
+      "imageNumber": 3,
+      "kind": "selected-catalog-product",
+      "label": "Burlap Tapered Lamp Shade Brown"
+    }
+  ],
+  "generationConfiguration": {
+    "provider": "Replicate",
+    "model": "openai/gpt-image-2",
+    "resolution": "2048x2048",
+    "quality": "high",
+    "numberOfImages": 1,
+    "outputFormat": "png",
+    "background": "opaque"
+  },
+  "generatedImage": {
+    "path": "reports/design-director-v2-step-8-3-plan-e-2026-09-09T01-26-42-435Z-9eca11c8.png",
+    "sha256": "2f18f2075ba9451a816fffc3f2c9f5b00f620b793d43ee758f50b754e0692e7a"
+  },
+  "technicalQuality": {
+    "width": 2048,
+    "height": 2048,
+    "pixels": 4194304,
+    "aspectRatio": 1,
+    "focusVariance": 1392.4155239591787,
+    "contrastStdDev": 56.689602783935996,
+    "generationQualityScore": 100
+  },
+  "objectiveQuality": {
+    "requiredVisibleInterventions": [
+      {
+        "expectedDescription": "original camera, crop, perspective, room geometry, teal paneling, natural wood cap, substantial desk, monitor and monitor arm preserved",
+        "realization": "realized",
+        "confidence": 0.97,
+        "evidence": "The completed image keeps the same viewpoint, wall geometry, teal paneled feature wall with wood cap, and the same desk/monitor-arm workstation arrangement in the same room layout."
+      },
+      {
+        "expectedDescription": "tailored dark ergonomic task chair replacing the white task chair",
+        "realization": "realized",
+        "confidence": 0.95,
+        "evidence": "A dark brown/black ergonomic task chair with headrest is present behind the desk, replacing the earlier white chair."
+      },
+      {
+        "expectedDescription": "petite armless clay wool-linen guest chair as a light outer-right middle-ground element",
+        "realization": "realized",
+        "confidence": 0.98,
+        "evidence": "A small armless clay-toned upholstered guest chair sits in the outer-right middle ground, clearly separate from the desk."
+      },
+      {
+        "expectedDescription": "small round mushroom-limestone or dark-walnut pedestal table with the exact selected ceramic base and burlap shade assembled as one lamp",
+        "realization": "realized",
+        "confidence": 0.92,
+        "evidence": "A small round dark pedestal table at right supports a single assembled lamp with a ceramic base and burlap shade."
+      },
+      {
+        "expectedDescription": "narrow matte ceramic floor vessel with sparse asymmetrical branches",
+        "realization": "realized",
+        "confidence": 0.96,
+        "evidence": "A tall narrow matte ceramic vessel stands at the far right with sparse branching stems arranged asymmetrically."
+      },
+      {
+        "expectedDescription": "large vertical abstract artwork on the white wall and compact blackened-metal plug-in desk task lamp",
+        "realization": "realized",
+        "confidence": 0.94,
+        "evidence": "A large vertical abstract artwork hangs on the left white wall, and a compact black desk task lamp is visible on the desk."
+      },
+      {
+        "expectedDescription": "office equipment, printer, cables and supplies discreetly concealed with open center-right carpet and circulation",
+        "realization": "realized",
+        "confidence": 0.9,
+        "evidence": "The center-right floor area is open and uncluttered, with cables and equipment largely tucked away compared with the original scene."
+      }
+    ],
+    "compositionStyleAssessment": {
+      "score": 90,
+      "rationale": "The redesign strongly matches the requested Earthy Modern direction: warm wood, muted teal paneling, earthy upholstery, ceramic and burlap accents, and a cleaner, more curated composition. The main deductions are from the still-visible workstation clutter and some remaining office cues, which slightly weaken the fully concealed, polished finish."
+    },
+    "holisticStyleAssessment": {
+      "requestedStyle": "Earthy Modern",
+      "perceivedPrimaryStyle": "Earthy Modern",
+      "requestedStyleConfidence": 0.96,
+      "conflictingStyleSignals": [
+        "functional home-office equipment remains visually prominent",
+        "the composition still reads as a working office rather than a fully styled lounge-like interior"
+      ],
+      "strongestConflict": "visible monitor/workstation infrastructure keeps the room anchored in office utility"
+    },
+    "catalogFidelity": [
+      {
+        "product_id": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+        "detected": true,
+        "identity_confidence": 0.93,
+        "shape_match": 0.95,
+        "material_match": 0.9,
+        "color_match": 0.88,
+        "placement_match": 0.98,
+        "score": 92,
+        "evidence": "The lamp base appears as a dark ceramic rounded form with a similar silhouette and matte finish, placed on the right-side table."
+      },
+      {
+        "product_id": "d9fb520c-81e2-4102-b502-5c80b140db22",
+        "detected": true,
+        "identity_confidence": 0.96,
+        "shape_match": 0.98,
+        "material_match": 0.97,
+        "color_match": 0.95,
+        "placement_match": 0.98,
+        "score": 97,
+        "evidence": "The shade is a tapered burlap/linen cone in a warm neutral tone, closely matching the reference and mounted on the lamp base."
+      }
+    ],
+    "architectureFidelity": {
+      "preserved": true,
+      "confidence": 0.98,
+      "evidence": "Camera angle, crop, room proportions, teal paneled wall, wood cap, and fixed openings/architecture remain faithful to the original room."
+    }
+  },
+  "qualitativeQuality": {
+    "dimensions": {
+      "architecturePreservation": {
+        "status": "partial",
+        "score": 76,
+        "rationale": "Plan E preserves the recognizable white-wall/teal-paneled room, sloped wood cap, carpet, and workstation setting, but the rendered framing and foreground occupancy make it not an exact architectural match to the authoritative room."
+      },
+      "cameraPreservation": {
+        "status": "partial",
+        "score": 72,
+        "rationale": "The elevated wide-angle viewpoint and general direction are close, but Plan E is reframed toward a more staged, tighter composition with a large added cabinet at lower left and the chair occupying much more of the right foreground."
+      },
+      "roomGeometry": {
+        "status": "partial",
+        "score": 78,
+        "rationale": "The wall junction, paneled-wall expanse, and floor plane remain plausible, although visible proportions are somewhat altered by the changed crop and furniture placement."
+      },
+      "tealPaneling": {
+        "status": "pass",
+        "score": 88,
+        "rationale": "Plan E retains the muted teal paneling with a credible grid and comparable full-height visual role."
+      },
+      "woodCapGeometry": {
+        "status": "pass",
+        "score": 90,
+        "rationale": "The sloped natural-wood cap is strongly retained in location, angle, and material character."
+      },
+      "ceilingGeometry": {
+        "status": "partial",
+        "score": 75,
+        "rationale": "The upper white wall/ceiling area broadly follows the source, but the crop provides less convincing evidence of an exact ceiling match."
+      },
+      "deskGeometryPlacement": {
+        "status": "pass",
+        "score": 84,
+        "rationale": "The substantial walnut-toned desk remains in the left foreground with a closely comparable orientation and relationship to the paneled wall."
+      },
+      "desk": {
+        "status": "pass",
+        "score": 84,
+        "rationale": "The desk remains substantial, dark walnut-toned, and visually consistent with the original workstation."
+      },
+      "monitor": {
+        "status": "pass",
+        "score": 90,
+        "rationale": "The large white-backed monitor is preserved at the workstation."
+      },
+      "monitorArm": {
+        "status": "pass",
+        "score": 88,
+        "rationale": "A black monitor arm remains visibly present and functional-looking."
+      },
+      "wholeRoomTransformation": {
+        "status": "pass",
+        "score": 83,
+        "rationale": "Plan E clearly transforms the utilitarian office into a more intentional styled work/guest setting while retaining identifiable room elements."
+      },
+      "foregroundDepth": {
+        "status": "pass",
+        "score": 81,
+        "rationale": "Desk, printer cabinet, and guest chair establish foreground layering, though the cabinet and chair make the frame more congested."
+      },
+      "middleGroundDepth": {
+        "status": "partial",
+        "score": 66,
+        "rationale": "The small table and lamp create a middle-ground layer, but it is compressed between the desk and oversized-in-frame chair."
+      },
+      "backgroundDepth": {
+        "status": "pass",
+        "score": 78,
+        "rationale": "The paneling, oversized wall artwork, and branches provide readable background depth."
+      },
+      "guestChairRealization": {
+        "status": "partial",
+        "score": 72,
+        "rationale": "Plan E provides an armless clay-brown upholstered chair with dark wood legs, but its tall, substantial upholstered back and large foreground presence read less petite than requested."
+      },
+      "guestChairScale": {
+        "status": "partial",
+        "score": 61,
+        "rationale": "It is materially smaller than Plan C's lounge chair, but it still reads large against the pedestal table and occupies a disproportionate amount of the image."
+      },
+      "guestChairVisualWeight": {
+        "status": "partial",
+        "score": 63,
+        "rationale": "The warm upholstered chair adds welcome softness but is visually heavy at the lower right and competes with the desk and lamp."
+      },
+      "pedestalTableScale": {
+        "status": "partial",
+        "score": 70,
+        "rationale": "The table is small enough to function beside the chair, though its top appears a little undersized relative to the broad lamp and chair."
+      },
+      "catalogLampPlacement": {
+        "status": "pass",
+        "score": 88,
+        "rationale": "The assembled lamp is visibly placed on the pedestal table beside the guest chair."
+      },
+      "branchVesselRealization": {
+        "status": "pass",
+        "score": 84,
+        "rationale": "A tall narrow pale ceramic vessel with asymmetrical bare branches appears at outer right."
+      },
+      "branchDensity": {
+        "status": "partial",
+        "score": 73,
+        "rationale": "Plan E is appreciably less dense than Plan C's leafy tree, but the branch fan remains quite broad and conspicuous rather than truly sparse."
+      },
+      "verticalInterestScale": {
+        "status": "pass",
+        "score": 82,
+        "rationale": "The large art at left and tall branch arrangement at right distribute vertical interest across the room effectively."
+      },
+      "artworkScale": {
+        "status": "pass",
+        "score": 92,
+        "rationale": "The underscaled original print is replaced by a convincingly large vertical abstract artwork on the white wall."
+      },
+      "taskChairReplacement": {
+        "status": "pass",
+        "score": 83,
+        "rationale": "The white task chair has been replaced by a brown/tobacco-toned ergonomic desk chair with a dark wheeled base."
+      },
+      "deskTaskLampRealization": {
+        "status": "pass",
+        "score": 87,
+        "rationale": "The ring light is replaced by a compact black adjustable task lamp at the back-left desk edge without blocking the monitor."
+      },
+      "openCirculation": {
+        "status": "partial",
+        "score": 68,
+        "rationale": "Plan E improves on Plan C's deep lounge chair and broad table intrusion, but the guest chair's front legs and large seat still occupy much of the center-right floor path."
+      },
+      "intentionalNegativeSpace": {
+        "status": "partial",
+        "score": 70,
+        "rationale": "The teal wall has useful open breathing room, but the foreground cabinet, desk, chair, table, and vessel reduce the calm open-floor effect seen in the source."
+      },
+      "softness": {
+        "status": "pass",
+        "score": 82,
+        "rationale": "The fabric chair, warm lamp, woven shade, and organic branches add softness without adding a rug or excessive decor."
+      },
+      "materialLayering": {
+        "status": "pass",
+        "score": 85,
+        "rationale": "Walnut, espresso, clay upholstery, mushroom ceramic, parchment art, charcoal lamp base, and muted blue artwork form a coherent earthy palette."
+      },
+      "scaleVariation": {
+        "status": "pass",
+        "score": 84,
+        "rationale": "Large art, full-height vessel, substantial desk, and small table/lamp offer useful scale contrast."
+      },
+      "organicCounterpoint": {
+        "status": "pass",
+        "score": 82,
+        "rationale": "The branches, ceramic vessel, textile shade, and upholstered chair successfully soften the rectilinear desk and paneling."
+      },
+      "stylingRichness": {
+        "status": "partial",
+        "score": 75,
+        "rationale": "Plan E is styled and coherent, but the desk retains conspicuous printer/paper/cable clutter and the arrangement feels more staged in isolated zones than fully resolved."
+      },
+      "residentialCharacter": {
+        "status": "pass",
+        "score": 80,
+        "rationale": "The table lamp, pedestal table, art, textile chair, and vessel give the office an inviting residential overlay."
+      },
+      "earthyModernCharacter": {
+        "status": "pass",
+        "score": 87,
+        "rationale": "The clay, tobacco, mushroom, parchment, walnut, espresso, and charcoal palette reads clearly earthy-modern."
+      },
+      "northNeighborDesignQuality": {
+        "status": "partial",
+        "score": 72,
+        "rationale": "The left side has strong artwork and task-light layering, but the exposed monitor back, visible cables, printer, and foreground printer cabinet keep it more operational than polished."
+      },
+      "lightingAtmosphere": {
+        "status": "pass",
+        "score": 81,
+        "rationale": "The table lamp provides a credible warm pool of light and the overall contrast is restrained, though the space remains fairly evenly bright."
+      },
+      "photorealism": {
+        "status": "pass",
+        "score": 83,
+        "rationale": "Materials, lighting, and object edges are generally photographic and coherent; the scene still has minor generative staging/proportion cues."
+      },
+      "lampBaseFidelity": {
+        "status": "pass",
+        "score": 88,
+        "rationale": "The visible base closely follows the reference: a dark charcoal/black rounded ceramic urn with a pronounced shoulder, neck, and low foot."
+      },
+      "lampShadeFidelity": {
+        "status": "pass",
+        "score": 85,
+        "rationale": "The Plan E shade has a warm tan burlap-like woven texture and tapered silhouette comparable to the reference, though it appears somewhat broader and more strongly illuminated."
+      },
+      "correctLampAssembly": {
+        "status": "pass",
+        "score": 89,
+        "rationale": "Plan E visibly combines a dark ceramic urn base with a tan tapered woven shade as one complete table lamp."
+      }
+    },
+    "qualitativeArchitectureAssessment": {
+      "cameraPosition": "Close but not exact. Plan E retains the high, left-front viewing direction toward the teal wall, while appearing slightly more staged and laterally reframed.",
+      "crop": "Partial preservation. The source's open right-side carpet field is reduced by the guest chair and vessel, and Plan E introduces a prominent lower-left cabinet not present in the original framing.",
+      "perspective": "Broadly compatible wide-angle perspective, with no severe structural distortion visible; exact perspective equivalence is not established.",
+      "whiteWallProportions": "The left white wall remains a tall art wall, though it reads somewhat narrower because the artwork is much larger and the framing is tighter.",
+      "tealPanelGeometry": "The teal grid is convincingly retained and structurally plausible, with minor apparent differences attributable to framing rather than a clearly identical panel layout.",
+      "woodCapGeometry": "Strong preservation: the sloped cap, layered trim, and rustic natural wood character closely follow the original.",
+      "ceilingGeometry": "Generally consistent in the visible upper-left region, but the source and render do not expose exactly the same ceiling extent.",
+      "deskGeometryPlacement": "The large desk remains in the correct left-front workstation zone and orientation, with a credible match to the original room layout.",
+      "overall": "Qualitative inspection finds a recognizable and largely preserved room shell, but not the prompt's demanded exact camera/crop/architecture match. This qualitative finding is separate from the automated-style numerical architecture scores above."
+    },
+    "planCvsPlanE": {
+      "composition": "Plan C is the more composed image: its desk, lounge vignette, art, lamp, and tree establish a deliberate editorial scene. Plan E better echoes the source room's practical office layout but feels tighter and more object-congested, especially at both foreground corners.",
+      "hierarchy": "Plan C has a clearer hierarchy led by the lounge chair/table/lamp vignette and large art. Plan E has competing focal points among the monitor back, huge artwork, printer cabinet, chair, lamp, and branches.",
+      "chairScale": "Plan E is decisively better aligned with the requested smaller pull-up-chair direction. Plan C's deep rounded lounge chair is oversized and expressly contrary to the no-deep-lounge-seating constraint.",
+      "circulation": "Plan E visibly improves circulation relative to Plan C, whose lounge chair and large round table fill the right side. However, Plan E does not achieve fully clear center-right circulation because its chair still projects substantially into the floor area.",
+      "negativeSpace": "Plan E preserves more open teal-wall field than Plan C, whose tall leafy tree heavily fills the right background. Plan C nevertheless uses its occupied space more serenely as a complete vignette; Plan E's added left cabinet and foreground chair make its negative space less calm overall.",
+      "depth": "Plan C has richer, more legible foreground-to-background staging. Plan E retains good depth but compresses its middle ground between desk and chair.",
+      "softness": "Plan C is softer and more residential through its rounded lounge form, throw, pillow, leafy tree, and warm lamp. Plan E is appropriately restrained and softer than the original, but less enveloping.",
+      "organicForm": "Plan C has stronger organic presence but overdoes it with a dense tree. Plan E's sparse branches are more prompt-appropriate, though they remain fairly expansive.",
+      "visualWeightDistribution": "Plan C's visual weight is better balanced across the desk at left and seated vignette at right. In Plan E, the large monitor/printer cabinet mass at left and oversized-in-frame chair at right create a more crowded, less elegant balance.",
+      "materialRelationships": "Both have strong earthy relationships. Plan C feels more luxuriantly integrated through limestone, rounded upholstery, textile layers, walnut, and charcoal. Plan E is more faithful to the intended clay/tobacco/mushroom/espresso palette but less seamlessly resolved because of retained office clutter.",
+      "stylingRichness": "Plan C is visibly richer and more finished, albeit beyond the requested restraint. Plan E is cleaner in concept but less polished at the desk, where printer, papers, and cables remain conspicuous.",
+      "residentialCharacter": "Plan C is more residential, but its lounge setup crosses into prohibited deep lounge seating. Plan E provides an appropriate work-with-guest-chair hybrid, though it reads more like a styled office than a fully residential room.",
+      "atmosphere": "Plan C has the stronger warm, intimate atmosphere. Plan E has pleasant warm lamp light but a flatter, more utilitarian overall mood.",
+      "wholeRoomCompleteness": "Plan C reads as the more complete and authored whole-room image. Plan E makes meaningful functional corrections, yet the composition still feels like a good styling layer applied around a visibly cluttered existing workstation.",
+      "northNeighborQuality": "Plan C's left/workstation side is cleaner and more composed, with the monitor arm and task lamp integrated into a deliberate desk tableau. Plan E has the required task lamp and larger art but is weakened by exposed cable clutter, papers, and the dominating printer cabinet."
+    },
+    "explicitAnswers": {
+      "retainedPlanCQualityGains": "Partially. Plan E retains Plan C's oversized art, warm catalog-lamp moment, earthy palette, and added organic verticality. It loses much of Plan C's refined compositional calm, soft richness, and complete editorial finish.",
+      "chairMateriallySmallerAndLighter": "Yes. Plan E's armless four-leg chair is materially smaller and lighter than Plan C's deep rounded lounge chair, although it is still larger and visually heavier than an ideal petite pull-up chair.",
+      "branchesLessDenseAndDominant": "Yes, relative to Plan C. Plan E replaces the dense leafy tree with bare branches in a narrow vessel, though their spread still makes them a strong right-side graphic element.",
+      "circulationVisiblyImproved": "Yes, relative to Plan C. The right-side arrangement occupies less volume and leaves more teal-wall/floor visibility, but the center-right path is only partially clear because the chair remains far forward.",
+      "middleGroundStillMeaningful": "Yes. The pedestal table and catalog lamp form a readable middle-ground anchor, although their depth interval is compressed by the foreground chair.",
+      "wholeRoomMoreIntegrated": "No. Plan E is more functionally compliant in key respects, but Plan C remains visually more integrated and complete as a whole-room composition.",
+      "recalibrationImprovedRatherThanMerelySafer": "Partially. The move from Plan C's prohibited lounge seating and dense tree to a smaller guest chair and sparser branches is a real improvement, not merely a safer reduction. Yet Plan E overcorrects only incompletely: the chair remains too visually dominant and the desk-side clutter/cabinet reduce polish.",
+      "winner": "Plan C",
+      "winnerRationale": "Plan C is visually stronger overall: it has superior hierarchy, depth, balance, warmth, material integration, styling richness, and whole-room completeness. Plan E is more compliant with several stated functional corrections—especially the smaller chair, sparser branches, task lamp, and improved circulation—but it is compositionally more crowded and operational, with visible clutter and weaker integration. Plan C's win is qualitative and does not excuse its clear brief violations, notably deep lounge seating and overly dense planting."
+    }
+  },
+  "architectureFidelity": {
+    "automatedObjectiveAssessment": {
+      "preserved": true,
+      "confidence": 0.98,
+      "evidence": "Camera angle, crop, room proportions, teal paneled wall, wood cap, and fixed openings/architecture remain faithful to the original room."
+    },
+    "qualitativeAssessment": {
+      "cameraPosition": "Close but not exact. Plan E retains the high, left-front viewing direction toward the teal wall, while appearing slightly more staged and laterally reframed.",
+      "crop": "Partial preservation. The source's open right-side carpet field is reduced by the guest chair and vessel, and Plan E introduces a prominent lower-left cabinet not present in the original framing.",
+      "perspective": "Broadly compatible wide-angle perspective, with no severe structural distortion visible; exact perspective equivalence is not established.",
+      "whiteWallProportions": "The left white wall remains a tall art wall, though it reads somewhat narrower because the artwork is much larger and the framing is tighter.",
+      "tealPanelGeometry": "The teal grid is convincingly retained and structurally plausible, with minor apparent differences attributable to framing rather than a clearly identical panel layout.",
+      "woodCapGeometry": "Strong preservation: the sloped cap, layered trim, and rustic natural wood character closely follow the original.",
+      "ceilingGeometry": "Generally consistent in the visible upper-left region, but the source and render do not expose exactly the same ceiling extent.",
+      "deskGeometryPlacement": "The large desk remains in the correct left-front workstation zone and orientation, with a credible match to the original room layout.",
+      "overall": "Qualitative inspection finds a recognizable and largely preserved room shell, but not the prompt's demanded exact camera/crop/architecture match. This qualitative finding is separate from the automated-style numerical architecture scores above."
+    }
+  },
+  "directPlanCvsPlanEComparison": {
+    "composition": "Plan C is the more composed image: its desk, lounge vignette, art, lamp, and tree establish a deliberate editorial scene. Plan E better echoes the source room's practical office layout but feels tighter and more object-congested, especially at both foreground corners.",
+    "hierarchy": "Plan C has a clearer hierarchy led by the lounge chair/table/lamp vignette and large art. Plan E has competing focal points among the monitor back, huge artwork, printer cabinet, chair, lamp, and branches.",
+    "chairScale": "Plan E is decisively better aligned with the requested smaller pull-up-chair direction. Plan C's deep rounded lounge chair is oversized and expressly contrary to the no-deep-lounge-seating constraint.",
+    "circulation": "Plan E visibly improves circulation relative to Plan C, whose lounge chair and large round table fill the right side. However, Plan E does not achieve fully clear center-right circulation because its chair still projects substantially into the floor area.",
+    "negativeSpace": "Plan E preserves more open teal-wall field than Plan C, whose tall leafy tree heavily fills the right background. Plan C nevertheless uses its occupied space more serenely as a complete vignette; Plan E's added left cabinet and foreground chair make its negative space less calm overall.",
+    "depth": "Plan C has richer, more legible foreground-to-background staging. Plan E retains good depth but compresses its middle ground between desk and chair.",
+    "softness": "Plan C is softer and more residential through its rounded lounge form, throw, pillow, leafy tree, and warm lamp. Plan E is appropriately restrained and softer than the original, but less enveloping.",
+    "organicForm": "Plan C has stronger organic presence but overdoes it with a dense tree. Plan E's sparse branches are more prompt-appropriate, though they remain fairly expansive.",
+    "visualWeightDistribution": "Plan C's visual weight is better balanced across the desk at left and seated vignette at right. In Plan E, the large monitor/printer cabinet mass at left and oversized-in-frame chair at right create a more crowded, less elegant balance.",
+    "materialRelationships": "Both have strong earthy relationships. Plan C feels more luxuriantly integrated through limestone, rounded upholstery, textile layers, walnut, and charcoal. Plan E is more faithful to the intended clay/tobacco/mushroom/espresso palette but less seamlessly resolved because of retained office clutter.",
+    "stylingRichness": "Plan C is visibly richer and more finished, albeit beyond the requested restraint. Plan E is cleaner in concept but less polished at the desk, where printer, papers, and cables remain conspicuous.",
+    "residentialCharacter": "Plan C is more residential, but its lounge setup crosses into prohibited deep lounge seating. Plan E provides an appropriate work-with-guest-chair hybrid, though it reads more like a styled office than a fully residential room.",
+    "atmosphere": "Plan C has the stronger warm, intimate atmosphere. Plan E has pleasant warm lamp light but a flatter, more utilitarian overall mood.",
+    "wholeRoomCompleteness": "Plan C reads as the more complete and authored whole-room image. Plan E makes meaningful functional corrections, yet the composition still feels like a good styling layer applied around a visibly cluttered existing workstation.",
+    "northNeighborQuality": "Plan C's left/workstation side is cleaner and more composed, with the monitor arm and task lamp integrated into a deliberate desk tableau. Plan E has the required task lamp and larger art but is weakened by exposed cable clutter, papers, and the dominating printer cabinet."
+  },
+  "explicitAnswers": {
+    "retainedPlanCQualityGains": "Partially. Plan E retains Plan C's oversized art, warm catalog-lamp moment, earthy palette, and added organic verticality. It loses much of Plan C's refined compositional calm, soft richness, and complete editorial finish.",
+    "chairMateriallySmallerAndLighter": "Yes. Plan E's armless four-leg chair is materially smaller and lighter than Plan C's deep rounded lounge chair, although it is still larger and visually heavier than an ideal petite pull-up chair.",
+    "branchesLessDenseAndDominant": "Yes, relative to Plan C. Plan E replaces the dense leafy tree with bare branches in a narrow vessel, though their spread still makes them a strong right-side graphic element.",
+    "circulationVisiblyImproved": "Yes, relative to Plan C. The right-side arrangement occupies less volume and leaves more teal-wall/floor visibility, but the center-right path is only partially clear because the chair remains far forward.",
+    "middleGroundStillMeaningful": "Yes. The pedestal table and catalog lamp form a readable middle-ground anchor, although their depth interval is compressed by the foreground chair.",
+    "wholeRoomMoreIntegrated": "No. Plan E is more functionally compliant in key respects, but Plan C remains visually more integrated and complete as a whole-room composition.",
+    "recalibrationImprovedRatherThanMerelySafer": "Partially. The move from Plan C's prohibited lounge seating and dense tree to a smaller guest chair and sparser branches is a real improvement, not merely a safer reduction. Yet Plan E overcorrects only incompletely: the chair remains too visually dominant and the desk-side clutter/cabinet reduce polish.",
+    "winner": "Plan C",
+    "winnerRationale": "Plan C is visually stronger overall: it has superior hierarchy, depth, balance, warmth, material integration, styling richness, and whole-room completeness. Plan E is more compliant with several stated functional corrections—especially the smaller chair, sparser branches, task lamp, and improved circulation—but it is compositionally more crowded and operational, with visible clutter and weaker integration. Plan C's win is qualitative and does not excuse its clear brief violations, notably deep lounge seating and overly dense planting."
+  },
+  "qcErrors": [],
+  "events": [
+    {
+      "message": "Ranked room-compatible catalog products",
+      "fields": {
+        "roomType": "home-office",
+        "styleId": "earthy-modern",
+        "compatibleProductCount": 19,
+        "exactStyleMatchCount": 0,
+        "roomFallbackCount": 19,
+        "categoriesFound": [
+          "chair",
+          "table",
+          "decor",
+          "lamp",
+          "rug",
+          "storage"
+        ],
+        "rejectedProducts": [
+          {
+            "id": "58393654-9b58-4b0c-a371-326fda8ed6b6",
+            "name": "Deliah II Tall Natural Wood 3-Drawer Nightstand",
+            "category": "storage",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "6e30ab9a-e206-44b0-808c-4d6f638ec0b8",
+            "name": "Natural Wood Basketball Hoop",
+            "category": "decor",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "78195134-5e0b-415c-bd1e-162e22838420",
+            "name": "Macy's Radley Couch",
+            "category": "sofa",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "a0e877fd-d1d8-4a3f-86d0-545b614d9f02",
+            "name": "Play Your Way Play Set, Chenille",
+            "category": "sofa",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "a2c299eb-6306-4c27-a68a-bb2921ef01a2",
+            "name": "Deliah Tall Natural Wood 46\" 9 Drawer Chest",
+            "category": "storage",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "d7f2a431-3d07-497a-9a46-bf038ad3b76d",
+            "name": "Chris Loves Julia Ruffle Rattan Chandelier",
+            "category": "chandelier",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "e25ea452-99a9-4974-8ae9-bf60017a181f",
+            "name": "Carolina Craft Table",
+            "category": "table",
+            "reason": "not tagged for home-office"
+          }
+        ]
+      }
+    },
+    {
+      "message": "Managed report-only post-render QC ran successfully",
+      "fields": {
+        "grader_provider": "managed_openai",
+        "grader_outcome": "ran"
+      }
+    }
+  ],
+  "controls": {
+    "designDirectorCalls": 0,
+    "correctionCalls": 0,
+    "deterministicValidationCalls": 0,
+    "rendererCompilerCalls": 0,
+    "imageGenerationCalls": 1,
+    "generatedCandidates": 1,
+    "automaticRegeneration": false,
+    "automaticRepair": false,
+    "stoppedAfterReporting": true
+  }
+}

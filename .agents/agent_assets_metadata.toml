@@ -749,3 +749,31 @@ mtime_ms = 1788916957019
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/3e1995bf-4407-44a7-b026-3b61bf895acb/3c9a47a2-8c6e-4846-bda0-1f5f5ee60e84"
 storage_version_token = "1788916997269313"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "N3d3P8KmSdiQ_K1LML9kn"
+uri = "file://reports/design-director-v2-step-8-3-plan-e-2026-09-09T01-26-42-435Z-9eca11c8.png"
+type = "image"
+title = "Plan E — Single Controlled Render"
+description = "The only GPT Image 2 candidate generated for Step 8.3, using the exact accepted Step 8.2 prompt and exactly three references."
+logical_id = "77446997-7285-4921-a6b1-5f57f4b275f4"
+content_hash = "sha256:2f18f2075ba9451a816fffc3f2c9f5b00f620b793d43ee758f50b754e0692e7a"
+size = 7357823
+mtime_ms = 1788917345983
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/77446997-7285-4921-a6b1-5f57f4b275f4/bc0acc0d-e72b-404c-8193-673baa5cbd15"
+storage_version_token = "1788917425226345"
+content_type = "image/png"
+
+[[outputs]]
+id = "Mqww4ugQK503icf749I8h"
+uri = "file://reports/design-director-v2-step-8-3-plan-e-2026-09-09T01-26-42-435Z-9eca11c8.json"
+type = "unspecified"
+title = "Plan E Step 8.3 QC and Comparison Report"
+description = "Complete provenance, hashes, generation settings, separate automated and qualitative architecture assessments, Plan C comparison, explicit answers, and call counts."
+logical_id = "0297bac6-fd2a-4e41-87e6-821e9c157cef"
+content_hash = "sha256:3f700f0e54a4f9facf1f22d1b4cbfc6f02c9f5b3f02a0274323266ae8cc50e93"
+size = 38298
+mtime_ms = 1788917403075
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/0297bac6-fd2a-4e41-87e6-821e9c157cef/366449a3-6c5f-4d3e-858a-98e2addb5f6c"
+storage_version_token = "1788917426047792"
+content_type = "application/octet-stream"
