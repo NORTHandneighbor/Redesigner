@@ -1,5 +1,5 @@
 import type { CatalogPromptItem } from "./interiorRestyle.js";
-import type { RoomAnalysis } from "./roomAnalysis.js";
+import type { RoomAnalysis, ObservedRoomObject } from "./roomAnalysis.js";
 import type { DesignDirectorPlan } from "./designDirectorPlanV2.js";
 
 export const V2_OBJECTIVE_CONFLICT_CODES = [
@@ -24,6 +24,14 @@ export interface V2ObjectiveConflict {
   message: string;
   productId?: string;
   affectedInstruction?: string;
+  /** Structured context consumed by the single correction pass. */
+  canonicalTarget?: string;
+  operation?: string;
+  authoritativeSourceFact?: string;
+  allowedOperations?: string[];
+  disallowedOperations?: string[];
+  issueType?: "identity" | "operation" | "geometry" | "installation" | "evidence" | "finish authorization";
+  evidenceStatus?: "valid" | "absent" | "uncertain";
 }
 
 export type V2ValidationResult =
@@ -124,6 +132,80 @@ function observedText(analysis: RoomAnalysis): string {
   ].join(" ").toLowerCase();
 }
 
+const OBJECT_ALIASES: Array<[string, string, boolean?]> = [
+  ["sectional sofa", "seating"], ["sectional", "seating"], ["sofa", "seating"], ["couch", "seating"],
+  ["built-in media cabinet", "media-console", true], ["built-in media cabinetry", "media-console", true],
+  ["media cabinet", "media-console"], ["media cabinetry", "media-console"],
+  ["media console", "media-console"], ["tv console", "media-console"], ["entertainment console", "media-console"],
+  ["task chair", "chair"], ["dining chair", "chair"], ["armchair", "chair"], ["chair", "chair"],
+  ["workstation", "desk"], ["work desk", "desk"], ["desk", "desk"],
+  ["bedside table", "side-table"], ["nightstand", "side-table"], ["side table", "side-table"],
+  ["dining table", "dining-table"], ["coffee table", "coffee-table"], ["table", "table"],
+  ["cabinet", "cabinet", true], ["built-in", "built-in", true], ["millwork", "built-in", true],
+];
+
+export function canonicalizeObservedObject(value: string): { canonicalType: string; fixed: boolean } | null {
+  const normalized = value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const compoundHeads = new Set([
+    "sofa", "couch", "sectional", "chair", "table", "desk", "cabinet",
+    "console", "lamp", "bed", "bench", "cushion", "pillow", "cover",
+  ]);
+  const tokens = normalized.split(/\s+/);
+  const alias = [...OBJECT_ALIASES]
+    .sort(([a], [b]) => b.length - a.length)
+    .find(([name]) => {
+      const normalizedAlias = name.replace(/[^a-z0-9]+/g, " ").trim();
+      const phraseTokens = normalizedAlias.split(/\s+/);
+      for (let start = 0; start <= tokens.length - phraseTokens.length; start += 1) {
+        if (tokens.slice(start, start + phraseTokens.length).join(" ") !== normalizedAlias) continue;
+        const previous = tokens[start - 1];
+        const following = tokens[start + phraseTokens.length];
+        if ((previous && compoundHeads.has(previous)) ||
+          (following && compoundHeads.has(following))) continue;
+        return true;
+      }
+      return false;
+    });
+  if (!alias) return null;
+  return { canonicalType: alias[1], fixed: alias[2] === true };
+}
+
+function registryFor(analysis: RoomAnalysis): ObservedRoomObject[] | undefined {
+  return analysis.observedObjects;
+}
+
+function observedObjectMatch(value: string, analysis: RoomAnalysis): {
+  status: "valid" | "absent" | "uncertain";
+  fact: string;
+  canonicalTarget?: string;
+} {
+  const canonical = canonicalizeObservedObject(value);
+  const registry = registryFor(analysis);
+  if (registry) {
+    const matches = registry.filter((item) => {
+      const itemCanonicalType = item.canonicalType.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+      return (canonical && itemCanonicalType === canonical.canonicalType &&
+        item.fixed === canonical.fixed) ||
+        (!canonical &&
+          item.displayLabel.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() ===
+          value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim());
+    });
+    if (matches.some((item) => item.visuallyObserved &&
+      (item.confidence === "high" || item.confidence === "medium"))) {
+      const item: ObservedRoomObject = matches.find((entry) => entry.visuallyObserved &&
+        (entry.confidence === "high" || entry.confidence === "medium"))!;
+      return { status: "valid", fact: `${item.displayLabel} observed (${item.fixed ? "fixed" : "movable"})`, canonicalTarget: canonical?.canonicalType };
+    }
+    if (matches.length > 0) return { status: "uncertain", fact: "A possible matching object is recorded, but source evidence is uncertain.", canonicalTarget: canonical?.canonicalType };
+    return { status: "absent", fact: "No matching object exists in the structured source registry.", canonicalTarget: canonical?.canonicalType };
+  }
+  return {
+    status: refersToObservedObject(value, analysis) ? "valid" : "absent",
+    fact: refersToObservedObject(value, analysis) ? "Object is present in legacy source text." : "Object is absent from legacy source text.",
+    canonicalTarget: canonical?.canonicalType,
+  };
+}
+
 const OBJECT_NOUNS = [
   "desk", "chair", "monitor", "arm", "printer", "lamp", "table", "sofa",
   "recliner", "rug", "art", "print", "basket", "bin", "trash", "bag",
@@ -131,8 +213,24 @@ const OBJECT_NOUNS = [
 ];
 
 function refersToObservedObject(value: string, analysis: RoomAnalysis): boolean {
+  if (analysis.observedObjects) return observedObjectMatch(value, analysis).status === "valid";
   const source = observedText(analysis);
-  const nouns = OBJECT_NOUNS.filter((noun) => lower(value).includes(noun));
+  const requested = canonicalizeObservedObject(value);
+  if (requested) {
+    const sourceEntries: Array<{ value: string; fixed: boolean }> = [
+      ...analysis.existingFurnishings.map((entry) => ({ value: entry, fixed: false })),
+      ...analysis.fixedElements.builtIns.map((entry) => ({ value: entry, fixed: true })),
+      ...analysis.fixedElements.permanentFeatures.map((entry) => ({ value: entry, fixed: true })),
+    ];
+    if (sourceEntries.some((entry) => {
+      const canonical = canonicalizeObservedObject(entry.value);
+      return canonical?.canonicalType === requested.canonicalType &&
+        entry.fixed === requested.fixed;
+    })) return true;
+  }
+  const nouns = OBJECT_NOUNS.filter((noun) =>
+    new RegExp(`\\b${noun}\\b`, "i").test(value));
+  if (nouns.length > 1) return false;
   if (nouns.length > 0) return nouns.some((noun) => source.includes(noun));
   const tokens = lower(value).match(/[a-z]{4,}/g) ?? [];
   return tokens.filter((token) => source.includes(token)).length >= 2;
@@ -206,6 +304,27 @@ function hasAffirmativeArchitectureModification(instruction: string): boolean {
   });
 }
 
+const CABINETRY_GEOMETRY_ACTION =
+  /\b(replac(?:e|ing)|swap(?:ping)?|reconstruct(?:ing)?|rebuild(?:ing)?|remov(?:e|ing)|relocat(?:e|ing)|alter(?:ing)?|modif(?:y|ying)|chang(?:e|ing))\b/gi;
+const CABINETRY_GEOMETRY_TARGET = /\b(built-?in|cabinets?|cabinetry|millwork)\b/i;
+
+function hasAffirmativeCabinetryGeometryOperation(instruction: string): boolean {
+  const clauses = instruction.split(/[.;]|\b(?:but|however|while)\b/gi);
+  for (const clause of clauses) {
+    const actions = [...clause.matchAll(CABINETRY_GEOMETRY_ACTION)];
+    for (const [actionIndex, action] of actions.entries()) {
+      const index = action.index ?? 0;
+      const nextActionIndex = actions[actionIndex + 1]?.index ?? clause.length;
+      const afterAction = clause.slice(index, nextActionIndex);
+      if (!CABINETRY_GEOMETRY_TARGET.test(afterAction)) continue;
+      if (/\b(hardware|handle|pull|knob)\b/i.test(afterAction)) continue;
+      const scopedPrefix = clause.slice(0, index);
+      if (!/\b(do not|don't|no|avoid|without)\b/i.test(scopedPrefix)) return true;
+    }
+  }
+  return false;
+}
+
 function explicitMeasurementsInInches(value: string): number[] {
   const measurements: number[] = [];
   const pattern = /(\d+(?:\.\d+)?)\s*(feet|foot|ft|inches|inch|in)\b/gi;
@@ -223,7 +342,102 @@ function add(
   message: string,
   details: Pick<V2ObjectiveConflict, "productId" | "affectedInstruction"> = {},
 ) {
-  conflicts.push({ code, message, ...details });
+  const defaults: Record<V2ObjectiveConflictCode, Omit<V2ObjectiveConflict, "code" | "message">> = {
+    V2_INVALID_CATALOG_ID: {
+      canonicalTarget: "catalog product",
+      operation: "catalog selection/decision",
+      authoritativeSourceFact: "The exact eligible catalog snapshot is authoritative.",
+      allowedOperations: ["select only eligible products with matching decisions"],
+      disallowedOperations: ["invent or reuse stale catalog identities"],
+      issueType: "identity",
+    },
+    V2_MISSING_PRODUCT_REFERENCE: {
+      canonicalTarget: "catalog product reference",
+      operation: "exact product rendering",
+      authoritativeSourceFact: "A selected product must have an available reference image.",
+      allowedOperations: ["select products with usable references"],
+      disallowedOperations: ["render without a reference"],
+      issueType: "evidence",
+    },
+    V2_PHYSICAL_FIT_CONFLICT: {
+      canonicalTarget: "selected/supporting object dimensions",
+      operation: "placement",
+      authoritativeSourceFact: "Known room and product dimensions constrain physical fit.",
+      allowedOperations: ["recalibrate scale or placement within known dimensions"],
+      disallowedOperations: ["place an object exceeding known limits"],
+      issueType: "geometry",
+    },
+    V2_CIRCULATION_CONFLICT: {
+      canonicalTarget: "circulation path",
+      operation: "placement",
+      authoritativeSourceFact: "Observed circulation paths must remain clear.",
+      allowedOperations: ["place objects clear of circulation"],
+      disallowedOperations: ["block or obstruct required paths"],
+      issueType: "geometry",
+    },
+    V2_OPENING_CONFLICT: {
+      canonicalTarget: "door/window/opening",
+      operation: "placement",
+      authoritativeSourceFact: "Observed openings must remain accessible and unobstructed.",
+      allowedOperations: ["preserve clear opening access"],
+      disallowedOperations: ["block or cover openings"],
+      issueType: "geometry",
+    },
+    V2_UNSUPPORTED_INSTALLATION: {
+      canonicalTarget: "installation/infrastructure",
+      operation: "installation",
+      authoritativeSourceFact: "Only observed mounting points and authorized construction may be used.",
+      allowedOperations: ["use observed installation points or authorized construction"],
+      disallowedOperations: ["invent electrical, plumbing, or millwork infrastructure"],
+      issueType: "installation",
+    },
+    V2_UNAUTHORIZED_FINISH_CHANGE: {
+      canonicalTarget: "fixed finish",
+      operation: "finish edit",
+      authoritativeSourceFact: "Fixed finish edits are limited by redesign permissions.",
+      allowedOperations: ["use an explicitly authorized finish edit"],
+      disallowedOperations: ["unauthorized finish, hardware, counter, or geometry replacement"],
+      issueType: "finish authorization",
+    },
+    V2_INVENTED_ARCHITECTURE: {
+      canonicalTarget: "locked architecture",
+      operation: "geometry/construction",
+      authoritativeSourceFact: "Source architecture and geometry are locked.",
+      allowedOperations: ["preserve observed architecture"],
+      disallowedOperations: ["invent, move, remove, or reconstruct locked architecture"],
+      issueType: "geometry",
+    },
+    V2_REQUIRED_FUNCTION_LOST: {
+      canonicalTarget: "required room function",
+      operation: "function preservation",
+      authoritativeSourceFact: "Observed function-critical requirements must remain usable.",
+      allowedOperations: ["preserve required functions through recalibration"],
+      disallowedOperations: ["remove, block, or disable required function"],
+      issueType: "operation",
+    },
+    V2_INVALID_EXACT_PRESERVE: {
+      canonicalTarget: "observed object",
+      operation: "exact preserve",
+      authoritativeSourceFact: "Exact-preserve claims require verified source-object evidence.",
+      allowedOperations: ["preserve only verified observed objects"],
+      disallowedOperations: ["invent or assert uncertain exact-preserve objects"],
+      issueType: "evidence",
+    },
+    V2_CORRECTION_FAILED: {
+      canonicalTarget: "corrected design plan",
+      operation: "objective correction",
+      authoritativeSourceFact: "The single corrected plan must pass deterministic validation.",
+      allowedOperations: ["return a plan satisfying all supplied facts"],
+      disallowedOperations: ["return a plan with unresolved objective conflicts"],
+      issueType: "operation",
+    },
+  };
+  conflicts.push({
+    code,
+    message,
+    ...defaults[code],
+    ...details,
+  });
 }
 
 function statusFor(
@@ -407,7 +621,10 @@ export function evaluateV2DesignDirectorPlan(
         "The plan references a window that is not present in the source analysis.",
         { affectedInstruction: instruction });
     }
-    if (hasAffirmativeArchitectureModification(instruction)) {
+    const authorizedMillworkConstruction =
+      permissions.construction.millwork &&
+      hasAffirmativeCabinetryGeometryOperation(instruction);
+    if (hasAffirmativeArchitectureModification(instruction) && !authorizedMillworkConstruction) {
       add(conflicts, "V2_INVENTED_ARCHITECTURE",
         "The plan attempts to alter locked architecture geometry.",
         { affectedInstruction: instruction });
@@ -441,16 +658,78 @@ export function evaluateV2DesignDirectorPlan(
     [/\b(wall|walls)\b/i, permissions.editableFixedFinishes.wallPaint],
     [/\b(panel|paneling)\b/i, permissions.editableFixedFinishes.panelFinish],
     [/\b(trim|millwork)\b/i, permissions.editableFixedFinishes.trimFinish],
-    [/\b(wood|cap)\b/i, permissions.editableFixedFinishes.woodFinish],
+    [/\b(wood|cap|cabinet|cabinetry|built-?in)\b/i, permissions.editableFixedFinishes.woodFinish],
   ];
   for (const instruction of input.plan.redesignExisting) {
-    if (/\b(paint|repaint|stain|tone|seal|finish|color)\b/i.test(instruction)) {
-      const applicable = finishRules.filter(([pattern]) => pattern.test(instruction));
-      if (applicable.length === 0 || applicable.some(([, allowed]) => !allowed)) {
+    const clauses: string[] = [];
+    let clauseStart = 0;
+    for (const boundary of instruction.matchAll(/[,;]|\b(?:but|however|while)\b/gi)) {
+      clauses.push(instruction.slice(clauseStart, boundary.index));
+      clauseStart = (boundary.index ?? 0) + boundary[0].length;
+    }
+    clauses.push(instruction.slice(clauseStart));
+    const affirmativeFinishClauses = clauses.filter((clause) => {
+      if (!/\b(repaint|paint|refinish|stain|tone|seal|finish|color)\b/i.test(clause)) return false;
+      if (/\b(leave|retain|preserve|keep)\b.{0,45}\b(unchanged|as[-\s]?is|intact|untouched|current|existing)\b/i.test(clause) &&
+        !/\b(repaint|paint|refinish|stain|tone|seal|change|edit|apply)\b/i.test(clause.replace(/\b(leave|retain|preserve|keep)\b/gi, ""))) return false;
+      if (/\bno\s+finish\s+change\b/i.test(clause)) return false;
+      const boundary = instruction.indexOf(clause);
+      const before = instruction.slice(0, boundary);
+      const lastReset = Math.max(
+        before.toLowerCase().lastIndexOf("but"),
+        before.toLowerCase().lastIndexOf("however"),
+        before.toLowerCase().lastIndexOf("while"),
+      );
+      const actionIndex = clause.search(/\b(repaint|paint|refinish|stain|tone|seal|finish|color)\b/i);
+      const scopedPrefix = `${before.slice(lastReset + 1)} ${clause.slice(0, Math.max(0, actionIndex))}`;
+      return !/\b(do not|don't|no|avoid)\b/i.test(scopedPrefix);
+    });
+    for (const clause of affirmativeFinishClauses) {
+      const operation = /\b(replace|swap|introduce|add)\b.{0,25}\b(counter|countertop|hardware|handle|pull)\b/i.test(clause)
+        ? "replacement"
+        : "finish edit";
+      const target = /\b(counter|countertop)\b/i.test(clause) ? "counter surface"
+        : /\b(hardware|handle|pull|knob)\b/i.test(clause) ? "hardware"
+        : /\b(cabinet|cabinetry|millwork|built-in|wood|panel|trim)\b/i.test(clause) ? "cabinetry/built-in/millwork"
+        : /\b(wall)\b/i.test(clause) ? "wall"
+        : "fixed finish";
+      if (operation === "replacement") {
+        add(conflicts, "V2_UNAUTHORIZED_FINISH_CHANGE",
+          `The instruction requests ${target} replacement rather than a surface finish edit.`,
+          { affectedInstruction: instruction });
+        const conflict = conflicts[conflicts.length - 1]!;
+        conflict.canonicalTarget = target;
+        conflict.operation = operation;
+        conflict.issueType = target === "hardware" ? "operation" : "geometry";
+        conflict.allowedOperations = ["finish edit"];
+        conflict.disallowedOperations = ["replacement", "geometry/construction"];
+      } else {
+        const applicable = finishRules.filter(([pattern]) => pattern.test(clause));
+        if (applicable.length === 0 || applicable.some(([, allowed]) => !allowed)) {
         add(conflicts, "V2_UNAUTHORIZED_FINISH_CHANGE",
           "The requested fixed-finish edit is not authorized by the current redesign permissions.",
           { affectedInstruction: instruction });
+          const conflict = conflicts[conflicts.length - 1]!;
+          conflict.canonicalTarget = target;
+          conflict.operation = "finish edit";
+          conflict.issueType = "finish authorization";
+          conflict.allowedOperations = ["authorized finish edit"];
+          conflict.disallowedOperations = ["geometry/construction", "hardware replacement", "counter replacement"];
+        }
       }
+    }
+    if (/\b(replace|swap|introduce|add)\b.{0,25}\b(counter|countertop)\b/i.test(instruction) &&
+      !/\b(do not|don't|no|avoid)\b.{0,45}\b(replace|swap|introduce|add)\b/i.test(instruction) &&
+      !affirmativeFinishClauses.some((clause) => /\b(counter|countertop)\b/i.test(clause))) {
+      add(conflicts, "V2_UNAUTHORIZED_FINISH_CHANGE",
+        "Replacing a counter surface is a material/geometry operation, not a finish edit.",
+        { affectedInstruction: instruction });
+      const conflict = conflicts[conflicts.length - 1]!;
+      conflict.canonicalTarget = "counter surface";
+      conflict.operation = "counter replacement";
+      conflict.issueType = "geometry";
+      conflict.allowedOperations = ["finish edit"];
+      conflict.disallowedOperations = ["counter replacement", "geometry/construction"];
     }
     if (/\b(move|relocate|rewire)\b.{0,30}\b(outlet|junction|electrical|plumbing|pipe)\b/i
       .test(instruction)) {
@@ -461,20 +740,64 @@ export function evaluateV2DesignDirectorPlan(
   }
 
   for (const kept of input.plan.exactExistingObjectsToKeep) {
-    if (!refersToObservedObject(kept.object, input.roomAnalysis)) {
+    const evidence = observedObjectMatch(kept.object, input.roomAnalysis);
+    if (evidence.status !== "valid") {
       add(conflicts, "V2_INVALID_EXACT_PRESERVE",
-        `Exact-preserve object "${kept.object}" is not present in the source analysis.`,
+        evidence.status === "uncertain"
+          ? `Exact-preserve object "${kept.object}" has uncertain source evidence; it cannot be treated as verified.`
+          : `Exact-preserve object "${kept.object}" is not present in the source analysis.`,
         { affectedInstruction: kept.object });
+      const conflict = conflicts[conflicts.length - 1]!;
+      conflict.canonicalTarget = evidence.canonicalTarget;
+      conflict.operation = "exact preserve";
+      conflict.authoritativeSourceFact = evidence.fact;
+      conflict.issueType = "evidence";
+      conflict.evidenceStatus = evidence.status;
+      conflict.allowedOperations = ["preserve only verified observed objects"];
+      conflict.disallowedOperations = ["invent exact-preserve object"];
     }
   }
 
-  const allowedRefinement = /\b(wall|paint|panel|wood|cap|trim|finish|art|print|printer|supply|desk|cable|cord|power|trash|waste|bin|bag|basket|paper|container|clutter|outlet)\b/i;
+  const allowedRefinement = /\b(wall|paint|panel|wood|cap|trim|finish|cabinet|cabinetry|built-?in|art|print|printer|supply|desk|cable|cord|power|trash|waste|bin|bag|basket|paper|container|clutter|outlet|hardware|handle|pull|knob)\b/i;
   for (const instruction of input.plan.redesignExisting) {
-    if (!allowedRefinement.test(instruction) &&
-      !refersToObservedObject(instruction, input.roomAnalysis)) {
+    const cabinetryGeometry = hasAffirmativeCabinetryGeometryOperation(instruction);
+    if (cabinetryGeometry && !permissions.construction.millwork) {
       add(conflicts, "V2_INVENTED_ARCHITECTURE",
-        "The redesign instruction does not refer to an observed object, observed finish, or allowed utility refinement.",
+        "The instruction requests built-in cabinetry or millwork geometry/construction that is not authorized.",
         { affectedInstruction: instruction });
+      const conflict = conflicts[conflicts.length - 1]!;
+      conflict.canonicalTarget = "cabinetry/built-in/millwork";
+      conflict.operation = "geometry/construction";
+      conflict.authoritativeSourceFact = "Architecture geometry is locked and millwork construction is not authorized.";
+      conflict.allowedOperations = ["authorized surface finish edit"];
+      conflict.disallowedOperations = ["replace", "swap", "reconstruct", "remove", "geometry/construction"];
+      conflict.issueType = "geometry";
+    }
+    const preservationOnly = /\b(leave|retain|preserve|keep)\b.{0,45}\b(unchanged|as[-\s]?is|intact|untouched|current|existing)\b/i.test(instruction) &&
+      !/\b(repaint|paint|refinish|stain|tone|seal|replace|swap|introduce|add)\b/i.test(instruction);
+    const prohibitionOnly = /\b(do not|don't|no|avoid)\b.{0,45}\b(repaint|paint|refinish|finish|stain|color)\b/i.test(instruction) &&
+      !/\b(?:but|however|while)\b.{0,45}\b(repaint|paint|refinish|stain|tone|seal|replace|swap|introduce|add)\b/i.test(instruction);
+    const noFinishChange = /\bno\s+finish\s+change\b/i.test(instruction);
+    const geometryPreservationOnly =
+      /\b(preserve|retain|keep|leave|do not|don't|avoid|without)\b/i.test(instruction) &&
+      CABINETRY_GEOMETRY_TARGET.test(instruction) &&
+      !hasAffirmativeCabinetryGeometryOperation(instruction);
+    if (preservationOnly || prohibitionOnly || noFinishChange || geometryPreservationOnly) continue;
+    const evidence = observedObjectMatch(instruction, input.roomAnalysis);
+    if (!allowedRefinement.test(instruction) && evidence.status !== "valid") {
+      add(conflicts, "V2_INVENTED_ARCHITECTURE",
+        evidence.status === "uncertain"
+          ? "The redesign instruction refers only to uncertain source-object evidence."
+          : "The redesign instruction does not refer to an observed object, observed finish, or allowed utility refinement.",
+        { affectedInstruction: instruction });
+      const conflict = conflicts[conflicts.length - 1]!;
+      conflict.canonicalTarget = evidence.canonicalTarget ?? "unknown object";
+      conflict.operation = "redesign existing";
+      conflict.authoritativeSourceFact = evidence.fact;
+      conflict.issueType = "evidence";
+      conflict.evidenceStatus = evidence.status;
+      conflict.allowedOperations = ["redesign verified observed object"];
+      conflict.disallowedOperations = ["redesign absent or uncertain object"];
     }
   }
 
@@ -488,14 +811,14 @@ export function evaluateV2DesignDirectorPlan(
     ] as const) {
       if (!pattern.test(functions)) {
         add(conflicts, "V2_REQUIRED_FUNCTION_LOST",
-          `The office plan does not retain required ${label}.`);
+          `The plan does not retain required ${label}.`);
       }
     }
     const circulation = input.plan.functionalRequirements.join(" ");
     if (input.roomAnalysis.circulationPaths.length > 0 &&
       !/circulation|path|walkway|clear|open/i.test(circulation)) {
       add(conflicts, "V2_REQUIRED_FUNCTION_LOST",
-        "The office plan does not retain the observed circulation requirement.");
+        "The plan does not retain the observed circulation requirement.");
     }
   }
 

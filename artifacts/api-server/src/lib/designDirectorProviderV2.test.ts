@@ -106,7 +106,8 @@ describe("V2 multimodal Design Director provider", () => {
     });
     expect(prompt).toContain("Preserve the approved design functions and compositional logic");
     expect(prompt).toContain("first consider whether its scale, placement, proportion");
-    expect(prompt).toContain("Do not regress automatically to a sparse workstation-only solution");
+    expect(prompt).toContain("Do not regress automatically to an under-designed or functionally incomplete solution");
+    expect(prompt).not.toContain("sparse workstation-only");
     expect(prompt).toContain("This is the only correction pass");
   });
 

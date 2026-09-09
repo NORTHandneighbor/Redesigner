@@ -47,6 +47,7 @@ const analysis: RoomAnalysis = {
   },
   circulationPaths: ["keep a clear route from the right-wall door to the left window"],
   existingFurnishings: ["sofa", "coffee table"],
+  observedObjects: [],
   functionCriticalItems: [],
   constraints: ["radiator below the left window"],
   capacity: {
@@ -94,6 +95,7 @@ describe("roomAnalysis", () => {
       existingFurnishings: ["standing desk", "27-inch monitor", "side table", "task chair"],
     } as Record<string, unknown>;
     delete legacy.functionCriticalItems;
+    delete legacy.observedObjects;
     expect(validateRoomAnalysis(legacy).functionCriticalItems).toEqual([
       "standing desk", "27-inch monitor", "task chair",
     ]);
@@ -164,6 +166,8 @@ describe("roomAnalysis", () => {
     });
     expect(request.response_format.json_schema.schema.properties.fixedElements.required)
       .toEqual(expect.arrayContaining(["flooring", "wallFinish", "permanentFeatures"]));
+    expect(request.response_format.json_schema.schema.required)
+      .toContain("observedObjects");
   });
 
   it("fails soft and caches null when neither provider can analyze the room", async () => {

@@ -4,6 +4,7 @@ import type { RoomAnalysis } from "./roomAnalysis.js";
 import type { DesignDirectorPlan } from "./designDirectorPlanV2.js";
 import {
   DEFAULT_V2_REDESIGN_PERMISSIONS,
+  canonicalizeObservedObject,
   validateV2DesignDirectorPlan,
   type V2CatalogRecord,
 } from "./designDirectorValidationV2.js";
@@ -115,6 +116,7 @@ function validate(
   candidates: CatalogPromptItem[] = [candidate],
   records: V2CatalogRecord[] = [record],
   roomAnalysis: RoomAnalysis = analysis,
+  permissions = DEFAULT_V2_REDESIGN_PERMISSIONS,
 ) {
   return validateV2DesignDirectorPlan({
     plan,
@@ -122,6 +124,7 @@ function validate(
     eligibleCatalogCandidates: candidates,
     catalogRecords: records,
     roomDimensions: { widthFt: 10, lengthFt: 12, ceilingHeightFt: 10 },
+    permissions,
   });
 }
 
@@ -337,6 +340,280 @@ describe("V2 deterministic truth validation", () => {
         designPurpose: "Add organic height and soften the composition.",
       }],
     }))).toMatchObject({ status: "valid" });
+  });
+
+  it("canonicalizes generic furnishing aliases without collapsing distinct classes", () => {
+    expect(canonicalizeObservedObject("sectional sofa")).toEqual({ canonicalType: "seating", fixed: false });
+    expect(canonicalizeObservedObject("couch")).toEqual({ canonicalType: "seating", fixed: false });
+    expect(canonicalizeObservedObject("media console")).toEqual({ canonicalType: "media-console", fixed: false });
+    expect(canonicalizeObservedObject("media cabinet")).toEqual({ canonicalType: "media-console", fixed: false });
+    expect(canonicalizeObservedObject("built-in media cabinet")).toEqual({ canonicalType: "media-console", fixed: true });
+    expect(canonicalizeObservedObject("dining table")).toEqual({ canonicalType: "dining-table", fixed: false });
+    expect(canonicalizeObservedObject("coffee table")).toEqual({ canonicalType: "coffee-table", fixed: false });
+    expect(canonicalizeObservedObject("sofa table")).toBeNull();
+    expect(canonicalizeObservedObject("chair cushion")).toBeNull();
+    expect(canonicalizeObservedObject("table lamp")).toBeNull();
+    expect(canonicalizeObservedObject("desk lamp")).toBeNull();
+  });
+
+  it("validates exact-preserve evidence through the structured registry", () => {
+    const withRegistry = {
+      ...analysis,
+      observedRoomType: "living room",
+      existingFurnishings: [],
+      observedObjects: [{
+        canonicalType: "seating",
+        displayLabel: "sectional sofa",
+        fixed: false,
+        approximateLocation: "center",
+        visuallyObserved: true,
+        confidence: "high" as const,
+      }],
+    };
+    expect(validate(planFor(false, {
+      exactExistingObjectsToKeep: [{ object: "couch", reason: "Keep the seating." }],
+    }), [candidate], [record], withRegistry)).toMatchObject({ status: "valid" });
+    expect(validate(planFor(false, {
+      exactExistingObjectsToKeep: [{ object: "velvet sofa", reason: "Keep it." }],
+    }), [candidate], [record], { ...withRegistry, observedObjects: [] }))
+      .toMatchObject({ status: "objective_conflict" });
+  });
+
+  it("fails closed for uncertain or non-observed registry evidence", () => {
+    const base = {
+      ...analysis,
+      observedObjects: [{
+        canonicalType: "seating",
+        displayLabel: "sofa",
+        fixed: false,
+        visuallyObserved: false,
+        confidence: "high" as const,
+      }],
+    };
+    const result = validate(planFor(false, {
+      exactExistingObjectsToKeep: [{ object: "sofa", reason: "Keep it." }],
+    }), [candidate], [record], base);
+    expect(result).toMatchObject({
+      status: "objective_conflict",
+      conflicts: expect.arrayContaining([
+        expect.objectContaining({ code: "V2_INVALID_EXACT_PRESERVE", evidenceStatus: "uncertain" }),
+      ]),
+    });
+  });
+
+  it.each(["living room", "bedroom", "dining room", "home office"])(
+    "keeps room-agnostic observed-object validation for %s",
+    (roomType) => {
+      const room = {
+        ...analysis,
+        observedRoomType: roomType,
+        existingFurnishings: [],
+        observedObjects: [{
+          canonicalType: "table",
+          displayLabel: "observed table",
+          fixed: false,
+          visuallyObserved: true,
+          confidence: "medium" as const,
+        }],
+      };
+      expect(validate(planFor(false, {
+        exactExistingObjectsToKeep: [{ object: "observed table", reason: "Keep it." }],
+      }), [candidate], [record], room)).toMatchObject({ status: "valid" });
+    },
+  );
+
+  it("handles finish polarity and separates replacement operations", () => {
+    for (const instruction of [
+      "Leave the finish unchanged.",
+      "Do not repaint cabinetry.",
+      "Preserve the cabinet as-is.",
+      "Keep the current finish.",
+      "Do not refinish the wood.",
+      "No finish change.",
+      "Leave the finish unchanged but repaint cabinetry mushroom.",
+    ]) {
+      const result = validate(planFor(false, { redesignExisting: [instruction] }));
+      if (instruction.startsWith("Leave the finish unchanged but")) {
+        expect(result).toMatchObject({ status: "valid" });
+      } else {
+        expect(result, instruction).toMatchObject({ status: "valid" });
+      }
+    }
+    expect(validate(planFor(false, { redesignExisting: ["Repaint cabinetry mushroom."] }))
+      .status).toBe("valid");
+    for (const instruction of [
+      "Replace cabinet counter.",
+      "Introduce a new countertop.",
+      "Swap the counter surface.",
+    ]) {
+      const result = validate(planFor(false, { redesignExisting: [instruction] }));
+      expect(result).toMatchObject({
+        status: "objective_conflict",
+        conflicts: expect.arrayContaining([
+          expect.objectContaining({ operation: "counter replacement" }),
+        ]),
+      });
+    }
+    expect(validate(planFor(false, { redesignExisting: ["Replace the cabinet hardware."] }))
+      .status).toBe("valid");
+    expect(validateV2DesignDirectorPlan({
+      plan: planFor(false, {
+        redesignExisting: ["Leave the cabinet finish unchanged but repaint the cabinetry mushroom."],
+      }),
+      roomAnalysis: analysis,
+      eligibleCatalogCandidates: [candidate],
+      catalogRecords: [record],
+      permissions: {
+        ...DEFAULT_V2_REDESIGN_PERMISSIONS,
+        editableFixedFinishes: {
+          ...DEFAULT_V2_REDESIGN_PERMISSIONS.editableFixedFinishes,
+          woodFinish: false,
+        },
+      },
+    })).toMatchObject({
+      status: "objective_conflict",
+      conflicts: expect.arrayContaining([
+        expect.objectContaining({
+          code: "V2_UNAUTHORIZED_FINISH_CHANGE",
+          operation: "finish edit",
+        }),
+      ]),
+    });
+  });
+
+  it("scopes finish negation across punctuation and coordination", () => {
+    const disabled = {
+      ...DEFAULT_V2_REDESIGN_PERMISSIONS,
+      editableFixedFinishes: { ...DEFAULT_V2_REDESIGN_PERMISSIONS.editableFixedFinishes, woodFinish: false },
+    };
+    for (const instruction of [
+      "Do not paint and refinish cabinetry.",
+      "Do not paint; refinish cabinetry.",
+      "Do not paint, refinish cabinetry.",
+    ]) {
+      expect(validate(planFor(false, { redesignExisting: [instruction] }), [candidate], [record], analysis, disabled), instruction)
+        .toMatchObject({ status: "valid" });
+    }
+    for (const instruction of [
+      "Leave finish unchanged, repaint cabinetry mushroom.",
+      "Leave finish unchanged; repaint cabinetry mushroom.",
+      "Leave finish unchanged, however repaint cabinetry mushroom.",
+      "Leave finish unchanged but repaint cabinetry mushroom.",
+    ]) {
+      expect(validate(planFor(false, { redesignExisting: [instruction] }), [candidate], [record], analysis, disabled))
+        .toMatchObject({
+          status: "objective_conflict",
+          conflicts: expect.arrayContaining([
+            expect.objectContaining({ code: "V2_UNAUTHORIZED_FINISH_CHANGE" }),
+          ]),
+        });
+    }
+  });
+
+  it("supplies complete conservative context for every objective conflict", () => {
+    const result = validate(planFor(false, {
+      redesignExisting: ["Replace cabinet counter."],
+    }));
+    expect(result.status).toBe("objective_conflict");
+    if (result.status === "objective_conflict") {
+      for (const conflict of result.conflicts) {
+        expect(conflict).toEqual(expect.objectContaining({
+          canonicalTarget: expect.any(String),
+          operation: expect.any(String),
+          authoritativeSourceFact: expect.any(String),
+          allowedOperations: expect.any(Array),
+          disallowedOperations: expect.any(Array),
+          issueType: expect.any(String),
+        }));
+      }
+    }
+  });
+
+  it.each([
+    "Replace the built-in cabinetry.",
+    "Swap the cabinet doors.",
+    "Reconstruct the millwork.",
+    "Remove the built-in cabinet.",
+  ])("rejects unauthorized cabinetry geometry operation: %s", (instruction) => {
+    const result = validate(planFor(false, { redesignExisting: [instruction] }));
+    expect(result).toMatchObject({
+      status: "objective_conflict",
+      conflicts: expect.arrayContaining([
+        expect.objectContaining({
+          code: "V2_INVENTED_ARCHITECTURE",
+          operation: "geometry/construction",
+          issueType: "geometry",
+        }),
+      ]),
+    });
+  });
+
+  it("allows cabinetry construction only when millwork permission is explicit", () => {
+    expect(validate(planFor(false, { redesignExisting: ["Replace the built-in cabinetry."] }))
+      .status).toBe("objective_conflict");
+    expect(validate(planFor(false, { redesignExisting: ["Replace the built-in cabinetry."] }), [candidate], [record], analysis)
+      .status).toBe("objective_conflict");
+    expect(validateV2DesignDirectorPlan({
+      plan: planFor(false, { redesignExisting: ["Replace the built-in cabinetry."] }),
+      roomAnalysis: analysis,
+      eligibleCatalogCandidates: [candidate],
+      catalogRecords: [record],
+      permissions: {
+        ...DEFAULT_V2_REDESIGN_PERMISSIONS,
+        construction: { ...DEFAULT_V2_REDESIGN_PERMISSIONS.construction, millwork: true },
+      },
+    }).status).toBe("valid");
+  });
+
+  it("respects cabinetry geometry negation while rejecting a later affirmative operation", () => {
+    for (const instruction of [
+      "Do not replace the built-in cabinetry.",
+      "Preserve the cabinets without removing or reconstructing them.",
+      "Do not alter the cabinetry.",
+      "Avoid rebuilding or relocating the millwork.",
+      "Replace the cabinet hardware.",
+    ]) {
+      expect(validate(planFor(false, { redesignExisting: [instruction] })), instruction)
+        .toMatchObject({ status: "valid" });
+    }
+    expect(validate(planFor(false, {
+      redesignExisting: [
+        "Do not remove the built-in cabinetry, but replace the cabinet beside it.",
+      ],
+    }))).toMatchObject({
+      status: "objective_conflict",
+      conflicts: expect.arrayContaining([
+        expect.objectContaining({
+          code: "V2_INVENTED_ARCHITECTURE",
+          operation: "geometry/construction",
+        }),
+      ]),
+    });
+    for (const instruction of [
+      "Do not remove the cabinetry; rebuild the millwork.",
+      "Replace the cabinet hardware but rebuild the cabinetry.",
+    ]) {
+      expect(validate(planFor(false, { redesignExisting: [instruction] })), instruction)
+        .toMatchObject({
+          status: "objective_conflict",
+          conflicts: expect.arrayContaining([
+            expect.objectContaining({
+              code: "V2_INVENTED_ARCHITECTURE",
+              operation: "geometry/construction",
+            }),
+          ]),
+        });
+    }
+    expect(validate(planFor(false, {
+      redesignExisting: ["Replace the sofa but preserve the built-in cabinetry."],
+    }))).toMatchObject({ status: "valid" });
+    for (const instruction of [
+      "Keep the built-in cabinetry intact, and replace the sofa.",
+      "Preserve the cabinets; replace the sofa.",
+    ]) {
+      expect(validate(planFor(false, { redesignExisting: [instruction] })), instruction)
+        .toMatchObject({ status: "valid" });
+    }
   });
 
   it("rejects eligible catalog identities disguised as supporting design", () => {

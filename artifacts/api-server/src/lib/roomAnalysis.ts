@@ -48,6 +48,8 @@ export interface RoomAnalysis {
   focalWall: { wallId: string; rationale: string };
   circulationPaths: string[];
   existingFurnishings: string[];
+  /** Optional structured visual evidence; omitted by legacy persisted analyses. */
+  observedObjects?: ObservedRoomObject[];
   /** Existing movable items whose removal would destroy the observed room use. */
   functionCriticalItems?: string[];
   constraints: string[];
@@ -57,6 +59,16 @@ export interface RoomAnalysis {
   };
 }
 
+export interface ObservedRoomObject {
+  canonicalType: string;
+  displayLabel: string;
+  fixed: boolean;
+  approximateLocation?: string;
+  visuallyObserved: boolean;
+  confidence: "low" | "medium" | "high";
+  functionCritical?: boolean;
+}
+
 export const ROOM_ANALYSIS_JSON_SCHEMA = {
   type: "object",
   additionalProperties: false,
@@ -64,7 +76,7 @@ export const ROOM_ANALYSIS_JSON_SCHEMA = {
     "version", "observedRoomType", "shape", "proportions",
     "estimatedFloorAreaSqFt", "estimatedCeilingHeightFt", "confidence",
     "fixedElements", "naturalLight", "openings", "focalWall",
-    "circulationPaths", "existingFurnishings", "functionCriticalItems", "constraints", "capacity",
+    "circulationPaths", "existingFurnishings", "observedObjects", "functionCriticalItems", "constraints", "capacity",
   ],
   properties: {
     version: { type: "integer", enum: [1] },
@@ -160,6 +172,23 @@ export const ROOM_ANALYSIS_JSON_SCHEMA = {
     },
     circulationPaths: { type: "array", items: { type: "string" } },
     existingFurnishings: { type: "array", items: { type: "string" } },
+    observedObjects: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["canonicalType", "displayLabel", "fixed", "visuallyObserved", "confidence"],
+        properties: {
+          canonicalType: { type: "string" },
+          displayLabel: { type: "string" },
+          fixed: { type: "boolean" },
+          approximateLocation: { type: "string" },
+          visuallyObserved: { type: "boolean" },
+          confidence: { type: "string", enum: ["low", "medium", "high"] },
+          functionCritical: { type: "boolean" },
+        },
+      },
+    },
     functionCriticalItems: { type: "array", items: { type: "string" } },
     constraints: { type: "array", items: { type: "string" } },
     capacity: {
@@ -281,6 +310,33 @@ export function validateRoomAnalysis(value: unknown): RoomAnalysis {
   }
   const observedRoomType = text(root.observedRoomType, "observedRoomType");
   const existingFurnishings = strings(root.existingFurnishings, "existingFurnishings");
+  const observedObjects = root.observedObjects === undefined
+    ? undefined
+    : (() => {
+      if (!Array.isArray(root.observedObjects)) throw new Error("Room analysis observedObjects must be an array");
+      return root.observedObjects.map((item, index) => {
+        const object = record(item, `observedObjects[${index}]`);
+        return {
+          canonicalType: text(object.canonicalType, `observedObjects[${index}].canonicalType`),
+          displayLabel: text(object.displayLabel, `observedObjects[${index}].displayLabel`),
+          fixed: typeof object.fixed === "boolean"
+            ? object.fixed
+            : (() => { throw new Error(`Room analysis observedObjects[${index}].fixed must be boolean`); })(),
+          ...(object.approximateLocation === undefined ? {} : {
+            approximateLocation: text(object.approximateLocation, `observedObjects[${index}].approximateLocation`),
+          }),
+          visuallyObserved: typeof object.visuallyObserved === "boolean"
+            ? object.visuallyObserved
+            : (() => { throw new Error(`Room analysis observedObjects[${index}].visuallyObserved must be boolean`); })(),
+          confidence: oneOf(object.confidence, ["low", "medium", "high"], `observedObjects[${index}].confidence`),
+          ...(object.functionCritical === undefined ? {} : {
+            functionCritical: typeof object.functionCritical === "boolean"
+              ? object.functionCritical
+              : (() => { throw new Error(`Room analysis observedObjects[${index}].functionCritical must be boolean`); })(),
+          }),
+        };
+      });
+    })();
   return {
     version: 1,
     observedRoomType,
@@ -335,6 +391,7 @@ export function validateRoomAnalysis(value: unknown): RoomAnalysis {
     },
     circulationPaths: strings(root.circulationPaths, "circulationPaths"),
     existingFurnishings,
+    ...(observedObjects === undefined ? {} : { observedObjects }),
     functionCriticalItems: root.functionCriticalItems === undefined
       ? deriveFunctionCriticalItems(observedRoomType, existingFurnishings)
       : strings(root.functionCriticalItems, "functionCriticalItems"),
@@ -379,6 +436,9 @@ function analysisPrompt(selectedRoomType: string): string {
     "and opening-wall. Describe circulation and constraints conservatively. Recommend a restrained total movable-piece " +
     "capacity for the visible room rather than filling unseen space. functionCriticalItems are existing movable items whose removal " +
     "would destroy the stated room function (for example an office desk, monitor/computer, or task chair); list only observed items. " +
+    "Populate observedObjects with canonical object types, display labels, fixed versus movable status, approximate location, " +
+    "visuallyObserved, confidence, and functionCritical. Include visually plausible but uncertain objects with low confidence so downstream " +
+    "validation can report uncertainty explicitly; omit only objects unsupported by the image. " +
     "Use empty arrays when nothing is visible. Never add " +
     "commentary, markdown, or fields outside the schema. Return strict JSON matching this JSON Schema exactly: " +
     JSON.stringify(ROOM_ANALYSIS_JSON_SCHEMA) +

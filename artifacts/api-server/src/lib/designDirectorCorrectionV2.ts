@@ -46,11 +46,12 @@ export function buildDesignDirectorV2CorrectionPrompt(
     "Reassess intentional negative space versus under-design in wholeRoomAssessment.compositionAssessment.",
     "Preserve the approved design functions and compositional logic wherever objectively feasible.",
     "If a particular physical expression conflicts with source-room truth, first consider whether its scale, placement, proportion, silhouette, density, or form can be recalibrated.",
-    "Do not regress automatically to a sparse workstation-only solution. Do not restore a prior plan. Solve only the supplied objective conflicts while retaining the strongest original whole-room composition.",
+    "Do not regress automatically to an under-designed or functionally incomplete solution. Preserve approved design functions and whole-room composition wherever objectively feasible. Do not restore a prior plan. Solve only the supplied objective conflicts while retaining the strongest original whole-room composition.",
     "This is the only correction pass.",
     "ORIGINAL VALIDATED PLAN",
     JSON.stringify(request.originalPlan),
     "OBJECTIVE CONFLICTS",
+    "Each conflict includes machine-readable context: code, canonical target, inferred operation, authoritative source fact, allowed and disallowed operations, issue type, and evidence status where applicable. Treat these as semantic facts; do not parrot undocumented wording.",
     JSON.stringify(request.conflicts),
     "AUTHORITATIVE ARCHITECTURE FACTS",
     JSON.stringify({
@@ -59,6 +60,7 @@ export function buildDesignDirectorV2CorrectionPrompt(
       focalWall: request.providerInput.roomAnalysis.focalWall,
       estimatedCeilingHeightFt:
         request.providerInput.roomAnalysis.estimatedCeilingHeightFt,
+      observedObjects: request.providerInput.roomAnalysis.observedObjects ?? null,
     }),
     "AUTHORITATIVE CIRCULATION FACTS",
     JSON.stringify({

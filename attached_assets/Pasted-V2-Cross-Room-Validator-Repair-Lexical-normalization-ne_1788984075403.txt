@@ -1,0 +1,199 @@
+V2 Cross-Room Validator Repair — Lexical normalization, negation, and source-evidence alignment
+The read-only living-room failure audit is accepted.
+Do not change:
+Design Director creative reasoning
+DesignDirectorPlan schema
+catalog matching
+renderer compiler
+GPT Image behavior
+composition richness
+physical-fit logic
+circulation logic
+correction-count limit
+This task is limited to the deterministic validator interface and the correction contract.
+The goal is to eliminate false-positive objective conflicts caused by vocabulary mismatch, preservation-language polarity, and incomplete source-object normalization.
+1. Normalize observed furnishing synonyms generically
+Before observed-object / invented-architecture validation, normalize common furnishing synonyms into canonical object classes.
+Do not hard-code only the failed living room.
+Examples:
+sectional
+sectional sofa
+sofa
+couch
+should resolve to a common seating class where source evidence supports it.
+Likewise:
+media cabinet
+media console
+TV console
+entertainment console
+built-in media cabinet
+should normalize appropriately while preserving the distinction between movable and fixed/built-in objects.
+Build the normalization layer from generic object aliases, not substring hacks.
+Do not allow normalization to turn unrelated objects into matches.
+2. Fix negation/preservation handling in finish validation
+Finish-edit validation must determine semantic polarity before classifying a sentence as an edit.
+Explicit preservation language such as:
+leave unchanged
+retain existing
+preserve as-is
+keep the current finish
+do not repaint
+do not refinish
+no finish change
+leave the finish untouched
+must NOT trigger V2_UNAUTHORIZED_FINISH_CHANGE.
+The presence of the token finish, paint, wood, cabinet, etc. is insufficient by itself to infer an edit.
+Reuse or generalize the existing architecture negation/polarity approach where appropriate.
+Add tests for:
+affirmative edit
+explicit preservation
+prohibition
+mixed clause with one edit and one preservation statement
+3. Separate finish edits from geometry/construction edits
+The validator must distinguish:
+refinish / repaint observed surface
+replace hardware
+replace counter surface
+alter cabinet geometry
+rebuild millwork
+preserve unchanged
+Do not treat all cabinetry-related language as the same operation.
+If woodFinish or another finish category is authorized, recognized surface-finish language for an observed element should map to that permission.
+A finish change must not silently authorize geometry or construction changes.
+4. Improve finish target normalization
+Add generic mapping for surface-language variants where semantically appropriate:
+cabinetry finish
+cabinet finish
+millwork finish
+wood cabinetry
+wood counter finish
+wood surface
+trim
+paneling
+built-in finish
+Keep target identity separate from operation identity.
+For example:
+"repaint cabinetry"
+should be evaluated as:
+target = cabinetry/built-in/millwork
+operation = finish edit
+rather than rejected only because the literal noun is not wood or
+millwork.
+5. Align exact-preserve claims with source evidence
+The living-room failure showed that the Design Director can visually
+identify real source objects that the room-analysis text omitted.
+Fix this generically.
+Preferred architecture:
+source-room analysis produces a structured observed-object registry
+containing, where confidence permits:
+canonical object type
+display label
+fixed vs movable
+approximate location
+visually observed
+confidence
+function-critical status
+Exact-preserve validation should validate against this structured registry
+rather than only free-text existingFurnishings.
+If the current room-analysis result already contains equivalent structured
+evidence, use it instead of creating a parallel source of truth.
+Do not let the correction model independently invent source evidence.
+If an object is visible but source evidence is uncertain, return an
+explicit uncertainty result rather than automatically treating it as
+invented.
+6. Correction contract
+Keep exactly one correction call.
+Improve the machine-readable conflict context supplied to correction.
+For every conflict, include:
+conflict code
+canonical target/object if known
+operation the validator inferred
+authoritative source fact
+allowed operation(s)
+disallowed operation(s)
+whether the issue is identity, operation, geometry, installation,
+evidence, or finish authorization
+Do NOT expose undocumented magic wording that the model must parrot.
+The goal is semantic compatibility, not teaching the corrector keyword
+tricks.
+Remove the office-derived correction sentence:
+Do not regress automatically to a sparse workstation-only solution.
+Replace it with room-agnostic language:
+Do not regress automatically to an under-designed or functionally
+incomplete solution. Preserve approved design functions and whole-room
+composition wherever objectively feasible.
+7. Do not weaken fail-closed behavior
+After these fixes, V2 must still fail when a plan genuinely:
+invents an opening
+alters locked architecture
+changes unauthorized fixed finishes
+removes required function
+claims an unobserved exact-preserve object without evidence
+violates installation constraints
+creates provable circulation conflicts
+This repair must reduce false positives, not reduce objective safety.
+8. Regression tests
+Add tests covering at minimum:
+sectional ↔ sofa normalization
+couch ↔ sofa normalization
+media console ↔ media cabinet normalization
+fixed built-in vs movable console distinction
+
+"leave finish unchanged" => no finish edit
+"do not repaint cabinetry" => no finish edit
+"repaint cabinetry mushroom" => finish edit
+"replace cabinet counter" => geometry/material replacement, not mere finish
+
+visible exact-preserve object present in structured source registry => valid
+exact-preserve object absent from source registry => conflict
+uncertain source evidence => explicit uncertainty behavior
+
+mixed room types:
+living room
+bedroom
+dining room
+office
+Confirm no office-specific assumptions are required.
+9. Replay the failed living-room job read-only through validator logic
+Using the stored:
+room analysis
+initial DesignDirectorPlan
+corrected DesignDirectorPlan
+rerun only deterministic validation locally.
+Do not call the Design Director.
+Do not call correction.
+Do not call renderer.
+Do not generate an image.
+Report:
+original initial conflicts before fix
+initial conflicts after fix
+corrected conflicts before fix
+corrected conflicts after fix
+I expect the known lexical false positives to disappear.
+If a true objective conflict remains, report it rather than forcing a pass.
+10. Verification
+Run:
+targeted validator tests
+correction-contract tests
+cross-room tests
+V2 routing tests
+typecheck
+build
+startup probe
+No image generation.
+Final report
+Return:
+files changed
+synonym/canonicalization changes
+negation/polarity changes
+finish-target normalization
+source-evidence changes
+correction-contract changes
+office-language cleanup
+regression tests
+failed living-room replay result
+test/typecheck/build/startup results
+Then answer:
+Is the original living-room failure now prevented for the correct reason?
+Do not retry the real production job yet.
+Do not generate an image.
