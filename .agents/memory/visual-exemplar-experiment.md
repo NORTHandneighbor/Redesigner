@@ -49,3 +49,19 @@ validation or render was authorized.
 outside the production plan schema and renderer prompt. Compare against the
 prior plan without aggregate scores, and treat any claimed improvement as
 provisional until objective validation and a separate render are authorized.
+
+After principle extraction, require recalibration before deletion: preserve a
+useful design function by changing its scale, density, placement, silhouette, or
+relationship when the original object-level execution is the actual problem.
+
+**Why:** In a controlled office plan, this recovered softness, guest function,
+middle-ground depth, ambient light, and organic counterpoint without restoring
+the prior oversized chair, dense tree, or compressed circulation. The resulting
+solution used a petite edge-positioned chair, compact lamp table, sparse floor
+branches, and workstation-integrated storage, distinct from both prior plans.
+
+**How to apply:** Treat earlier plans as diagnostic evidence, not alternatives
+to average. Evaluate dominant and secondary mass, depth layers, softness,
+circulation, vertical interest, material repetition, and framed negative space
+before finalizing. Keep plan-level superiority provisional until validation and
+rendering are separately authorized.
