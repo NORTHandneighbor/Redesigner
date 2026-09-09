@@ -1,0 +1,263 @@
+V2 Step 8 — Compile and single-render validated Plan E
+Plan E is now:
+creative planning: frozen
+deterministic validation: valid
+objective conflicts: 0
+correction required: no
+This is the final controlled C-versus-E visual experiment.
+Do not modify:
+Plan E
+Design Director
+principle-first reasoning
+recalibration reasoning
+validator
+catalog candidates
+catalog selections
+renderer compiler
+renderer configuration
+Do not generate another creative plan.
+Part A — Compile Plan E
+Run the existing accepted buildV2RendererPrompt() against the exact validated Plan E.
+Use the current Step 5.1 semantic-compression behavior unchanged.
+Required five sections:
+ORIGINAL ROOM
+DESIGN
+CATALOG PRODUCTS
+MATERIAL + STYLING
+LIGHTING + PHOTOGRAPHY
+Target:
+220–300 words
+<=325 hard maximum
+Preserve visually:
+original room as sole architecture/camera authority
+existing substantial wood desk
+existing monitor and monitor arm
+teal paneled wall and natural wood cap
+
+tailored dark ergonomic task chair
+
+petite armless clay wool-linen guest chair
+positioned as a light secondary middle-ground element at the outer right
+
+small round mushroom-limestone or dark-walnut pedestal table
+
+selected ceramic lamp base + selected burlap shade
+assembled as one complete lamp on that table
+
+large vertical abstract artwork on the white wall
+
+narrow matte ceramic floor vessel
+sparse asymmetrical branches
+
+compact blackened-metal plug-in desk task lamp
+
+discreet printer/storage integration at the workstation
+
+open center-right carpet and circulation
+
+warm, collected Earthy Modern residential character
+Do not turn hidden infrastructure into renderer vocabulary.
+Compress:
+cable management
+waste management
+printer organization
+peripheral storage
+into visible outcomes such as:
+keep office equipment, cables and supplies discreetly concealed
+Do not send principle-extraction reasoning to the renderer.
+Do not send Plan C/D comparisons.
+Part B — Renderer reference manifest
+Supply exactly:
+Image 1 = original customer room
+
+Image 2 =
+b271278c-ba8c-430a-9011-6cbf8a639c39
+Ceramic Lamp Base Black
+
+Image 3 =
+d9fb520c-81e2-4102-b502-5c80b140db22
+Burlap Tapered Lamp Shade Brown
+No design-quality exemplars.
+No previous generated images.
+No Plan C render.
+No rejected catalog products.
+No chandelier.
+SupportingDesign remains non-shoppable and receives no reference images.
+Part C — Compile acceptance
+Before generation verify:
+source Plan E unchanged
+source validation = valid
+five sections present
+prompt <=325 words
+assembled catalog lamp preserved
+petite/armless/light guest-chair character preserved
+sparse-branch character preserved
+open center-right circulation preserved
+residential character preserved
+only selected catalog references present
+exemplars absent
+rejected products absent
+If compilation fails an objective compiler acceptance check, stop.
+Do not manually rewrite the prompt.
+If compilation passes, immediately proceed to the single render.
+Part D — Generate exactly one image
+Use the same production image configuration used for Plan C:
+provider = Replicate
+model = openai/gpt-image-2
+resolution = 2048x2048
+quality = high
+output = PNG
+background = opaque
+number of images = 1
+Generate exactly one candidate.
+No regeneration.
+No automatic repair.
+No second candidate.
+Preserve the output regardless of quality.
+Part E — Evaluate the actual image
+Run existing report-only QC.
+Do not allow QC to regenerate.
+Evaluate the same dimensions used for Plan C, including:
+architecture preservation
+camera preservation
+room geometry
+teal paneling
+desk
+monitor
+monitor arm
+
+whole-room transformation
+foreground depth
+genuine middle-ground depth
+background depth
+
+guest-chair realization
+guest-chair scale
+guest-chair visual weight
+pedestal-table scale
+catalog-lamp placement
+
+branch-vessel realization
+branch density
+vertical-interest scale
+
+artwork scale
+task-chair replacement
+desk-task-lamp realization
+
+open circulation
+intentional negative space
+
+softness
+material layering
+scale variation
+organic counterpoint
+styling richness
+residential character
+Earthy Modern character
+North + Neighbor design quality
+lighting atmosphere
+photorealism
+
+lamp-base fidelity
+lamp-shade fidelity
+correct lamp assembly
+Part F — Direct Plan C versus Plan E image comparison
+Compare the newly generated Plan E image against the actual preserved Step 6 Plan C image:
+reports/design-director-v2-step-6-render-2026-09-08T23-04-52-143Z-9eca11c8.png
+This comparison is report-only.
+Do NOT supply the Plan C image to GPT Image.
+Compare:
+composition
+hierarchy
+chair scale
+circulation
+negative space
+foreground/middle/background depth
+softness
+organic form
+distribution of visual weight
+material relationships
+styling richness
+residential character
+atmosphere
+whole-room completeness
+North + Neighbor quality
+Explicitly answer:
+Did Plan E retain the visual-quality gains of Plan C?
+
+Did the petite guest chair actually render materially smaller and lighter
+than Plan C's lounge chair?
+
+Did sparse branches actually render less dense and less dominant than
+Plan C's tree?
+
+Is circulation visibly improved?
+
+Is the middle ground still meaningful rather than becoming empty floor?
+
+Does Plan E feel more integrated across the whole room?
+
+Did recalibration improve the finished image, rather than merely making
+it safer?
+
+Which actual generated image—C or E—is the stronger North + Neighbor
+design?
+
+Why?
+Do not give E preferential treatment because it is newer.
+If C is visually stronger, say so.
+Part G — Architecture fidelity
+Keep architecture fidelity separate from the C/E design comparison.
+The Step 6 QC produced conflicting assessments: objective QC reported
+extremely high architecture fidelity while qualitative review observed
+normalized panel geometry and camera drift.
+For Plan E, report both:
+automated/objective architecture assessment
+qualitative architecture assessment
+Do not reconcile disagreement by simply averaging the scores.
+Specifically inspect:
+camera position
+crop
+perspective
+white-wall proportions
+teal-panel geometry
+wood-cap geometry
+ceiling geometry
+desk geometry and placement
+Integrity record
+Record:
+Experiment 5 immutable report SHA-256
+canonical Plan E SHA-256
+Step 7 validation report SHA-256
+exact compiled renderer prompt
+renderer prompt SHA-256
+exact reference manifest
+generation configuration
+generated image path
+generated image SHA-256
+Call controls
+Expected for this Step 8 run:
+Design Director calls = 0
+correction calls = 0
+deterministic validation calls = 0
+renderer compiler calls = 1
+image-generation calls = 1
+generated candidates = 1
+automatic regeneration = false
+Final output
+Return:
+exact compiled Plan E renderer prompt
+word count
+compiler acceptance result
+exact renderer reference manifest
+generated Plan E image
+objective QC
+qualitative QC
+catalog fidelity
+architecture-fidelity comparison
+direct Plan C versus Plan E visual comparison
+explicit C-versus-E winner and rationale
+integrity/provenance record
+all call counts
+Stop after reporting. Do not change production behavior based on the result.
