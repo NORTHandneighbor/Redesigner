@@ -5,6 +5,8 @@ const mockSet = vi.hoisted(() => vi.fn());
 const mockSelect = vi.hoisted(() => vi.fn());
 const mockEq = vi.hoisted(() => vi.fn((column: unknown, value: unknown) => ({ column, value })));
 const mockCreatePlan = vi.hoisted(() => vi.fn());
+const mockAnalyzeSourceRoom = vi.hoisted(() => vi.fn());
+const mockGetRoomAnalysisFailure = vi.hoisted(() => vi.fn());
 
 vi.mock("@workspace/db", () => ({
   restyleJobsTable: {
@@ -23,8 +25,10 @@ vi.mock("./objectStorage.js", () => ({
   },
 }));
 
-vi.mock("./roomAnalysis.js", () => ({
-  analyzeSourceRoom: vi.fn(),
+vi.mock("./roomAnalysis.js", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./roomAnalysis.js")>(),
+  analyzeSourceRoom: mockAnalyzeSourceRoom,
+  getRoomAnalysisFailure: mockGetRoomAnalysisFailure,
 }));
 
 vi.mock("./designDirectorProviderV2.js", async (importOriginal) => ({
@@ -138,6 +142,8 @@ describe("Design Director V2 orchestration", () => {
       provider: "openai/gpt-5.6-sol",
       latencyMs: 123,
     });
+    mockAnalyzeSourceRoom.mockResolvedValue(null);
+    mockGetRoomAnalysisFailure.mockReturnValue(undefined);
   });
 
   it("claims only V2, invokes the provider, and completes at the validation boundary", async () => {
@@ -222,5 +228,55 @@ describe("Design Director V2 orchestration", () => {
       status: "failed",
       errorMessage: expect.stringMatching(/duplicate render/i),
     }));
+  });
+
+  it("persists sanitized room-analysis provider diagnostics without changing the public error", async () => {
+    mockUpdate.mockReset();
+    let updateCall = 0;
+    mockUpdate.mockImplementation(() => ({
+      set: (values: unknown) => {
+        mockSet(values);
+        updateCall += 1;
+        return {
+          where: () => updateCall === 1
+            ? {
+                returning: () => Promise.resolve([{
+                  id: "room-analysis-failure",
+                  status: "running",
+                  pipelineVersion: "v2",
+                  sourceStorageKey: "/objects/source",
+                  roomType: "living-room",
+                  roomAnalysis: null,
+                  roomProgram: null,
+                  products: [],
+                }]),
+              }
+            : Promise.resolve([]),
+        };
+      },
+    }));
+    mockGetRoomAnalysisFailure.mockReturnValue({
+      stage: "room_analysis",
+      provider: "openai/gpt-5.4-mini",
+      httpStatus: 400,
+      providerErrorCode: "invalid_json_schema",
+      providerErrorType: "invalid_request_error",
+      providerMessage: "Invalid response schema.",
+    });
+
+    startDesignDirectorV2Job("room-analysis-failure", { info: vi.fn() });
+    await vi.waitFor(() => expect(mockSet).toHaveBeenCalledWith(expect.objectContaining({
+      status: "failed",
+      errorMessage: "Design Director V2 scaffold failed.",
+      designDirectorValidation: {
+        status: "failed",
+        internalFailure: expect.objectContaining({
+          stage: "room_analysis",
+          httpStatus: 400,
+          providerErrorCode: "invalid_json_schema",
+        }),
+      },
+    })));
+    expect(mockCreatePlan).not.toHaveBeenCalled();
   });
 });

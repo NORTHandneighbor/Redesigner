@@ -3,7 +3,9 @@ import {
   analyzeSourceRoom,
   clearRoomAnalysisCache,
   describeRoomAnalysis,
+  getRoomAnalysisFailure,
   parseRoomAnalysisResponse,
+  ROOM_ANALYSIS_JSON_SCHEMA,
   validateRoomAnalysis,
   type RoomAnalysis,
 } from "./roomAnalysis.js";
@@ -56,6 +58,33 @@ const analysis: RoomAnalysis = {
   },
 };
 
+function assertStrictSchemaContract(schema: unknown, path = "roomAnalysis"): void {
+  if (!schema || typeof schema !== "object" || Array.isArray(schema)) return;
+  const node = schema as Record<string, unknown>;
+  const type = node.type;
+  const types = Array.isArray(type) ? type : [type];
+  if (types.includes("object")) {
+    const properties = node.properties && typeof node.properties === "object"
+      ? Object.keys(node.properties as Record<string, unknown>).sort()
+      : [];
+    const required = Array.isArray(node.required)
+      ? node.required.map(String).sort()
+      : [];
+    expect(required, `${path}: required keys must exactly match property keys`)
+      .toEqual(properties);
+    expect(node.additionalProperties, `${path}: additionalProperties`).toBe(false);
+    for (const [key, child] of Object.entries(
+      node.properties as Record<string, unknown>,
+    )) {
+      assertStrictSchemaContract(child, `${path}.${key}`);
+    }
+  }
+  if (types.includes("array")) {
+    expect(node.items, `${path}: arrays must declare items`).toBeDefined();
+    assertStrictSchemaContract(node.items, `${path}.items`);
+  }
+}
+
 const log = () => ({ info: vi.fn() });
 
 describe("roomAnalysis", () => {
@@ -83,6 +112,54 @@ describe("roomAnalysis", () => {
       },
     })).toThrow(/piece count/i);
   });
+
+  it("accepts schema-valid normalized openings without imposing an unstated combined bound", () => {
+    expect(validateRoomAnalysis({
+      ...analysis,
+      openings: {
+        ...analysis.openings,
+        windows: [{
+          wallId: "right-wall",
+          normalizedX: 0.85,
+          normalizedWidth: 0.3,
+        }],
+      },
+    }).openings.windows[0]).toEqual({
+      wallId: "right-wall",
+      normalizedX: 0.85,
+      normalizedWidth: 0.3,
+    });
+  });
+
+  it("recursively satisfies the strict structured-output schema contract", () => {
+    assertStrictSchemaContract(ROOM_ANALYSIS_JSON_SCHEMA);
+  });
+
+  it.each([
+    ["near the left wall", true],
+    ["near the left wall", false],
+    [null, null],
+  ] as const)(
+    "preserves nullable observed-object fields: location=%s critical=%s",
+    (approximateLocation, functionCritical) => {
+      const value = {
+        ...analysis,
+        observedObjects: [{
+          canonicalType: "sofa",
+          displayLabel: "Sectional sofa",
+          fixed: false,
+          approximateLocation,
+          visuallyObserved: true,
+          confidence: "high",
+          functionCritical,
+        }],
+      };
+      expect(validateRoomAnalysis(value).observedObjects?.[0]).toMatchObject({
+        approximateLocation,
+        functionCritical,
+      });
+    },
+  );
 
   it("parses valid JSON, including a fenced provider response", () => {
     expect(parseRoomAnalysisResponse(`\`\`\`json\n${JSON.stringify(analysis)}\n\`\`\``)).toEqual(analysis);
@@ -210,6 +287,13 @@ describe("roomAnalysis", () => {
     await expect(pending).resolves.toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toContain("ai.example.test");
+    expect(getRoomAnalysisFailure("/objects/uploads/source-both-fail"))
+      .toEqual(expect.objectContaining({
+        stage: "room_analysis",
+        provider: "openai/gpt-5.4-mini",
+        httpStatus: 503,
+        providerMessage: "unavailable",
+      }));
   });
 
   it("describes fixed finishes, constraints, and restrained capacity for prompt assembly", () => {

@@ -1,0 +1,138 @@
+V2 Room Analysis Strict-Schema Repair
+The latest V2 production failure has been diagnosed.
+Root cause:
+observedObjects item schema declares:
+canonicalType
+displayLabel
+fixed
+approximateLocation
+visuallyObserved
+confidence
+functionCritical
+
+but required omits:
+approximateLocation
+functionCritical
+The configured strict structured-output provider requires every declared object property to appear in required.
+Do not change:
+Design Director
+DesignDirectorPlan
+validator behavior
+correction behavior
+renderer
+catalog logic
+routing
+image generation
+QC
+Fix only the room-analysis structured-output schema and its local validation/tests.
+1. Make the nested observedObjects schema strict-output compatible
+Every property declared on an observedObjects item must appear in its
+required array.
+If a value is semantically optional, represent that using a nullable type
+rather than omitting it from required.
+For example:
+approximateLocation:
+  type: ["string", "null"]
+
+functionCritical:
+  type: ["boolean", "null"]
+or the equivalent shape supported by the existing schema system.
+Both fields must still appear in:
+required
+Do not remove these fields from the schema just to satisfy the provider.
+Preserve their semantic meaning.
+2. Audit the entire room-analysis strict schema recursively
+Do not fix only these two fields and stop.
+Recursively inspect every object in the room-analysis response schema.
+For every strict object verify:
+every declared property appears in required
+optional values are represented via nullable types
+no unsupported schema keywords are emitted
+arrays/items are strict-output compatible
+nested objects are strict-output compatible
+additionalProperties behavior is valid
+enum/null combinations are valid
+This should prevent another request from failing on the next malformed
+nested object.
+3. Add a reusable strict-schema contract test
+Add a generic test/helper that recursively verifies:
+for every object schema:
+set(properties.keys) == set(required)
+where strict structured output requires that contract.
+The test should fail with the exact object path and missing required keys.
+Example failure:
+roomAnalysis.observedObjects.items:
+missing required keys:
+approximateLocation
+functionCritical
+Do not make this test specific to observedObjects.
+4. Preserve runtime semantics
+Confirm parsing/validation accepts:
+approximateLocation = string
+approximateLocation = null
+
+functionCritical = true
+functionCritical = false
+functionCritical = null
+if nullable is the intended contract.
+Do not silently convert missing fields into defaults.
+The provider should always return the fields.
+5. Improve room-analysis provider error persistence
+The audit showed that the actual provider response detail was lost and the
+persisted job only contained:
+Design Director V2 scaffold failed.
+Without changing user-facing safety, persist a useful internal diagnostic
+for room-analysis provider failures, including at minimum:
+stage = room_analysis
+provider
+HTTP status if available
+provider error code/type if available
+sanitized provider message
+Do not persist signed URLs, secrets, tokens, or raw image payloads.
+Keep the user-facing error concise.
+This is important so future structured-output failures do not require
+reconstruction from compiled bundles.
+6. Verification
+Run:
+room-analysis schema tests
+recursive strict-schema contract test
+room-analysis parsing tests
+V2 orchestration tests
+validator tests
+routing tests
+typecheck
+build
+startup probe
+No image generation.
+7. Replay only the failed room-analysis request contract
+Do not retry the actual production job.
+Using the stored source image/facts or a safe test harness, exercise the
+room-analysis structured request through the same schema-building path.
+Verify that the provider accepts the response schema and returns a valid
+room-analysis payload containing observedObjects.
+Do not continue into Design Director or rendering.
+Report:
+schema accepted = yes/no
+room analysis returned = yes/no
+observedObjects returned = yes/no
+structured schema contract = pass/fail
+model calls made during acceptance = count
+image-generation calls = 0
+If using the real provider for this acceptance requires one room-analysis
+model call, make exactly one and stop after room analysis.
+Final report
+Return:
+files changed
+exact schema change
+recursive schema-audit result
+tests added
+test results
+provider-error persistence change
+acceptance room-analysis result
+typecheck/build/startup result
+End with:
+ROOM ANALYSIS STRICT SCHEMA REPAIRED
+or
+ROOM ANALYSIS STILL BLOCKED
+Do not retry the customer redesign.
+Do not generate an image.

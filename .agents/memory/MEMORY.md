@@ -40,3 +40,4 @@
 - [One-shot image call lifecycle](one-shot-image-call-lifecycle.md) — isolate or background long image stages; a synchronous response lost to shell timeout cannot be safely retried.
 - [Composite visual authorities](composite-visual-authorities.md) — explicit source/layout/light/product authorities improved source fidelity but did not prevent cross-authority contamination.
 - [Expo workspace peer alignment](expo-workspace-peer-alignment.md) — linked workspace packages must resolve the Expo app’s React version or Expo Doctor reports duplicate native dependencies.
+- [Strict vision schemas](strict-vision-schemas.md) — strict provider schemas and local parsers must enforce the same contract; hidden parser-only constraints can discard valid provider output.

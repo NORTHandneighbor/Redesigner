@@ -8,7 +8,12 @@ import {
 import type { PipelineLogger } from "./interiorRestyle.js";
 import type { CatalogPromptItem } from "./interiorRestyle.js";
 import { ObjectStorageService } from "./objectStorage.js";
-import { analyzeSourceRoom, type RoomAnalysis } from "./roomAnalysis.js";
+import {
+  analyzeSourceRoom,
+  getRoomAnalysisFailure,
+  RoomAnalysisUnavailableError,
+  type RoomAnalysis,
+} from "./roomAnalysis.js";
 import { generateRoomProgram, type RoomProgram } from "./roomProgram.js";
 import { enrichCatalogCandidatesForProgram } from "./catalogCasting.js";
 import { buildFurnishingCandidateSnapshot } from "./interiorRestyle.js";
@@ -156,7 +161,18 @@ async function runDesignDirectorV2Job(
         job.roomType,
         log,
       );
-  if (!roomAnalysis) throw new Error("Design Director V2 requires structured room analysis");
+  if (!roomAnalysis) {
+    throw new RoomAnalysisUnavailableError(
+      getRoomAnalysisFailure(job.sourceStorageKey) ?? {
+        stage: "room_analysis",
+        provider: "unknown",
+        httpStatus: null,
+        providerErrorCode: null,
+        providerErrorType: "analysis_unavailable",
+        providerMessage: "Structured room analysis was unavailable.",
+      },
+    );
+  }
   if (!job.roomAnalysis) {
     await db.update(restyleJobsTable)
       .set({ roomAnalysis, updatedAt: new Date() })
@@ -390,6 +406,14 @@ export function startDesignDirectorV2Job(
         .set({
           status: "failed",
           progress: "Couldn’t start Design Director V2",
+          ...(err instanceof RoomAnalysisUnavailableError
+            ? {
+                designDirectorValidation: {
+                  status: "failed",
+                  internalFailure: err.diagnostic,
+                },
+              }
+            : {}),
           errorMessage: "Design Director V2 scaffold failed.",
           updatedAt: new Date(),
         })

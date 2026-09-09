@@ -63,10 +63,26 @@ export interface ObservedRoomObject {
   canonicalType: string;
   displayLabel: string;
   fixed: boolean;
-  approximateLocation?: string;
+  approximateLocation?: string | null;
   visuallyObserved: boolean;
   confidence: "low" | "medium" | "high";
-  functionCritical?: boolean;
+  functionCritical?: boolean | null;
+}
+
+export interface RoomAnalysisFailureDiagnostic {
+  stage: "room_analysis";
+  provider: string;
+  httpStatus: number | null;
+  providerErrorCode: string | null;
+  providerErrorType: string | null;
+  providerMessage: string;
+}
+
+export class RoomAnalysisUnavailableError extends Error {
+  constructor(readonly diagnostic: RoomAnalysisFailureDiagnostic) {
+    super("Design Director V2 requires structured room analysis");
+    this.name = "RoomAnalysisUnavailableError";
+  }
 }
 
 export const ROOM_ANALYSIS_JSON_SCHEMA = {
@@ -177,15 +193,18 @@ export const ROOM_ANALYSIS_JSON_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["canonicalType", "displayLabel", "fixed", "visuallyObserved", "confidence"],
+        required: [
+          "canonicalType", "displayLabel", "fixed", "approximateLocation",
+          "visuallyObserved", "confidence", "functionCritical",
+        ],
         properties: {
           canonicalType: { type: "string" },
           displayLabel: { type: "string" },
           fixed: { type: "boolean" },
-          approximateLocation: { type: "string" },
+          approximateLocation: { type: ["string", "null"] },
           visuallyObserved: { type: "boolean" },
           confidence: { type: "string", enum: ["low", "medium", "high"] },
-          functionCritical: { type: "boolean" },
+          functionCritical: { type: ["boolean", "null"] },
         },
       },
     },
@@ -212,6 +231,13 @@ export const ROOM_ANALYSIS_JSON_SCHEMA = {
 } as const;
 
 const analysisCache = new Map<string, Promise<RoomAnalysis | null>>();
+const analysisFailureCache = new Map<string, RoomAnalysisFailureDiagnostic>();
+
+export function getRoomAnalysisFailure(
+  sourceStorageKey: string,
+): RoomAnalysisFailureDiagnostic | undefined {
+  return analysisFailureCache.get(sourceStorageKey);
+}
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -264,7 +290,7 @@ function normalizedOpening(
   const item = record(value, field);
   const normalizedX = positiveNumberOrZero(item.normalizedX, `${field}.normalizedX`);
   const normalizedWidth = positiveNumber(item.normalizedWidth, `${field}.normalizedWidth`);
-  if (normalizedX > 1 || normalizedWidth > 1 || normalizedX + normalizedWidth > 1.001) {
+  if (normalizedX > 1 || normalizedWidth > 1) {
     throw new Error(`Room analysis ${field} is outside normalized bounds`);
   }
   return {
@@ -323,16 +349,20 @@ export function validateRoomAnalysis(value: unknown): RoomAnalysis {
             ? object.fixed
             : (() => { throw new Error(`Room analysis observedObjects[${index}].fixed must be boolean`); })(),
           ...(object.approximateLocation === undefined ? {} : {
-            approximateLocation: text(object.approximateLocation, `observedObjects[${index}].approximateLocation`),
+            approximateLocation: object.approximateLocation === null
+              ? null
+              : text(object.approximateLocation, `observedObjects[${index}].approximateLocation`),
           }),
           visuallyObserved: typeof object.visuallyObserved === "boolean"
             ? object.visuallyObserved
             : (() => { throw new Error(`Room analysis observedObjects[${index}].visuallyObserved must be boolean`); })(),
           confidence: oneOf(object.confidence, ["low", "medium", "high"], `observedObjects[${index}].confidence`),
           ...(object.functionCritical === undefined ? {} : {
-            functionCritical: typeof object.functionCritical === "boolean"
-              ? object.functionCritical
-              : (() => { throw new Error(`Room analysis observedObjects[${index}].functionCritical must be boolean`); })(),
+            functionCritical: object.functionCritical === null
+              ? null
+              : typeof object.functionCritical === "boolean"
+                ? object.functionCritical
+                : (() => { throw new Error(`Room analysis observedObjects[${index}].functionCritical must be boolean or null`); })(),
           }),
         };
       });
@@ -428,6 +458,47 @@ function joinedOutput(output: unknown): string {
   return typeof output === "string" ? output : "";
 }
 
+function sanitizedProviderText(value: unknown): string {
+  const text = typeof value === "string" ? value : String(value ?? "");
+  return text
+    .replace(/https?:\/\/\S+/gi, "[url omitted]")
+    .replace(/\bBearer\s+\S+/gi, "Bearer [omitted]")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 500) || "Room-analysis provider request failed";
+}
+
+function providerFailure(
+  error: unknown,
+  httpStatus: number | null = null,
+): RoomAnalysisFailureDiagnostic {
+  const root = error && typeof error === "object" && "error" in error
+    ? (error as { error?: unknown }).error
+    : error;
+  const record = root && typeof root === "object" ? root as Record<string, unknown> : {};
+  return {
+    stage: "room_analysis",
+    provider: "openai/gpt-5.4-mini",
+    httpStatus,
+    providerErrorCode: typeof record.code === "string" ? record.code.slice(0, 100) : null,
+    providerErrorType: typeof record.type === "string"
+      ? record.type.slice(0, 100)
+      : error instanceof Error ? error.name.slice(0, 100) : null,
+    providerMessage: sanitizedProviderText(
+      typeof record.message === "string" ? record.message
+        : error instanceof Error ? error.message
+          : error,
+    ),
+  };
+}
+
+class RoomAnalysisProviderError extends Error {
+  constructor(readonly diagnostic: RoomAnalysisFailureDiagnostic) {
+    super(diagnostic.providerMessage);
+    this.name = "RoomAnalysisProviderError";
+  }
+}
+
 function analysisPrompt(selectedRoomType: string): string {
   return (
     "You are a professional residential interior room analyst. Observe only what is supported by the source photograph. " +
@@ -475,42 +546,64 @@ async function analyzeOnce(
 
   if (managedToken && managedBaseUrl) {
     log.info({ replicateError: String(lastError) }, "Trying backup structured room-analysis vision provider");
-    const response = await fetch(`${managedBaseUrl.replace(/\/$/, "")}/chat/completions`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${managedToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "gpt-5.4-mini",
-        messages: [
-          { role: "system", content: prompt },
-          {
-            role: "user",
-            content: [
-              { type: "text", text: "Analyze this exact source room and return the strict JSON object only." },
-              { type: "image_url", image_url: { url: sourceUrl, detail: "high" } },
-            ],
-          },
-        ],
-        response_format: {
-          type: "json_schema",
-          json_schema: {
-            name: "room_analysis",
-            strict: true,
-            schema: ROOM_ANALYSIS_JSON_SCHEMA,
-          },
+    try {
+      const response = await fetch(`${managedBaseUrl.replace(/\/$/, "")}/chat/completions`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${managedToken}`,
+          "Content-Type": "application/json",
         },
-        max_completion_tokens: 3000,
-        temperature: 0,
-      }),
-      signal: AbortSignal.timeout(90_000),
-    });
-    if (!response.ok) throw new Error(`Backup room analysis unavailable (${response.status})`);
-    const payload = await response.json() as {
-      choices?: Array<{ message?: { content?: unknown } }>;
-    };
-    return parseRoomAnalysisResponse(joinedOutput(payload.choices?.[0]?.message?.content));
+        body: JSON.stringify({
+          model: "gpt-5.4-mini",
+          messages: [
+            { role: "system", content: prompt },
+            {
+              role: "user",
+              content: [
+                { type: "text", text: "Analyze this exact source room and return the strict JSON object only." },
+                { type: "image_url", image_url: { url: sourceUrl, detail: "high" } },
+              ],
+            },
+          ],
+          response_format: {
+            type: "json_schema",
+            json_schema: {
+              name: "room_analysis",
+              strict: true,
+              schema: ROOM_ANALYSIS_JSON_SCHEMA,
+            },
+          },
+          max_completion_tokens: 3000,
+          temperature: 0,
+        }),
+        signal: AbortSignal.timeout(90_000),
+      });
+      const responseText = await response.text();
+      const payload = (() => {
+        try {
+          return JSON.parse(responseText) as {
+            choices?: Array<{ message?: { content?: unknown } }>;
+            error?: unknown;
+          };
+        } catch {
+          return undefined;
+        }
+      })();
+      if (!response.ok) {
+        throw new RoomAnalysisProviderError(providerFailure(
+          payload ?? (responseText || `Backup room analysis unavailable (${response.status})`),
+          response.status,
+        ));
+      }
+      try {
+        return parseRoomAnalysisResponse(joinedOutput(payload?.choices?.[0]?.message?.content));
+      } catch (error) {
+        throw new RoomAnalysisProviderError(providerFailure(error, response.status));
+      }
+    } catch (error) {
+      if (error instanceof RoomAnalysisProviderError) throw error;
+      throw new RoomAnalysisProviderError(providerFailure(error));
+    }
   }
   throw lastError;
 }
@@ -542,8 +635,12 @@ async function uncachedAnalysis(
     }
     return analysis;
   } catch (error) {
+    const diagnostic = error instanceof RoomAnalysisProviderError
+      ? error.diagnostic
+      : providerFailure(error);
+    analysisFailureCache.set(sourceStorageKey, diagnostic);
     log.info(
-      { sourceStorageKey, selectedRoomType, err: String(error) },
+      { sourceStorageKey, selectedRoomType, roomAnalysisFailure: diagnostic },
       "Room analysis unavailable; continuing with the existing redesign fallback",
     );
     return null;
@@ -595,4 +692,5 @@ export function describeRoomAnalysis(analysis: RoomAnalysis): string {
 /** Test-only reset avoids cache leakage between provider scenarios. */
 export function clearRoomAnalysisCache(): void {
   analysisCache.clear();
+  analysisFailureCache.clear();
 }
