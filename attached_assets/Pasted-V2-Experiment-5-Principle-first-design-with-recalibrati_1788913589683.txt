@@ -1,0 +1,157 @@
+V2 Experiment 5 — Principle-first design with recalibration before deletion
+Experiment 4 successfully improved the Design Director's abstract compositional reasoning, but Plan D may have solved Plan C's weaknesses by removing several of the elements responsible for Plan C's visual-quality improvement.
+This is another controlled planning experiment only.
+Do not modify production V2.
+Do not validate.
+Do not compile.
+Do not render.
+Keep exactly the same:
+source room
+room analysis
+architecture facts
+circulation facts
+catalog snapshot
+References 02–04
+North + Neighbor guidance
+Earthy Modern guidance
+model/settings
+DesignDirectorPlan schema
+principle-extraction instruction from Experiment 4
+Generate exactly one Plan E.
+The only additional reasoning instruction is:
+When an otherwise valuable design move creates a scale, circulation,
+density, hierarchy, or integration problem, first consider whether the
+move can be RECALIBRATED before eliminating its design function.
+
+Recalibration may include changing:
+
+scale
+proportion
+visual weight
+placement
+orientation
+spacing
+silhouette
+material
+opacity
+density
+height
+quantity
+relationship to surrounding elements
+
+Do not preserve an object merely because a previous plan contained it.
+Do not remove an object merely because a previous execution was poorly
+calibrated.
+
+Preserve the DESIGN FUNCTION when it improves the room, not necessarily
+the specific object.
+Examples of design functions:
+softness
+secondary visual mass
+middle-ground depth
+organic counterpoint
+residential character
+ambient lighting
+material repetition
+vertical interest
+functional storage
+intentional negative space
+These are examples, not requirements or a checklist.
+Critical instruction
+Do not choose between Plan C and Plan D.
+Create the strongest original solution for the source room.
+Plan C and Plan D are diagnostic evidence only.
+Plan C demonstrated that the room benefits from greater softness,
+residential character, organic form and spatial layering, but its rendered
+guest chair became oversized, its tree became too dense, and its right-side
+grouping compressed circulation.
+Plan D demonstrated stronger scale restraint, circulation and material
+integration, but risks returning to a perimeter-based desk + storage
+composition with insufficient middle-ground depth and softness.
+Solve the underlying room.
+Do not mechanically average the two plans.
+Whole-room calibration
+Before finalizing Plan E, mentally evaluate the photographed composition:
+Is the desk still the appropriate dominant mass?
+
+Is there a meaningful secondary visual mass without another large
+competing block?
+
+Is there a genuine middle ground, or merely empty carpet?
+
+Does the room contain enough softness to feel residential?
+
+Are rectilinear and organic forms counterbalanced?
+
+Is vertical interest appropriately scaled?
+
+Are visual layers distributed through the room rather than concentrated
+into one cluster?
+
+Do repeated materials or tones connect the composition?
+
+Does negative space feel framed rather than leftover?
+
+Does circulation remain believable?
+
+Does the entire photographed room feel authored rather than merely
+organized?
+Do not require:
+guest chair
+credenza
+tree
+branches
+rug
+console
+pedestal table
+lamp
+shelving
+Any of those may be used or rejected according to design judgment.
+Catalog products remain opportunities rather than requirements.
+Supporting non-shoppable design remains allowed.
+Comparison
+After producing Plan E, compare Plan C, Plan D and Plan E.
+Specifically evaluate:
+dominant mass
+secondary mass
+genuine middle-ground depth
+foreground/middle/background relationship
+softness
+organic counterpoint
+scale calibration
+circulation
+material repetition
+visual-weight distribution
+vertical interest
+styling richness
+residential character
+whole-room authorship
+originality
+Also identify, for every major Plan E move:
+design function
+why this form/scale/placement serves that function
+whether it is a retained idea, recalibrated idea, new idea, or rejected idea
+This analysis is report-only. Do not add new fields to the production schema.
+Explicitly answer:
+Did Plan E recalibrate any useful design functions that Plan D simply removed?
+
+Did Plan E avoid Plan C's oversized-chair / dense-tree / circulation problems?
+
+Did Plan E avoid Plan D's risk of returning to a perimeter-based,
+under-layered office?
+
+Which of C, D, or E is most likely to produce the strongest finished
+North + Neighbor image, and why?
+
+Is Plan E genuinely original rather than an average of C and D?
+No aggregate numeric score.
+Controls
+Design Director calls = 1
+correction calls = 0
+validation calls = 0
+compiler calls = 0
+image-generation calls = 0
+Return the extracted principles, complete Plan E, catalog decisions,
+supportingDesign, wholeRoomAssessment, major-move design-function analysis,
+C/D/E comparison, originality assessment, call counts and latency.
+Stop before validation.

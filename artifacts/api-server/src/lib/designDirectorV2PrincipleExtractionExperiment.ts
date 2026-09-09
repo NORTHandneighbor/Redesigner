@@ -61,7 +61,7 @@ export interface PrincipleExtractionExperimentInput extends DesignDirectorV2Inpu
   planCBaseline: DesignDirectorPlan;
 }
 
-function buildExperimentGuidance(planC: DesignDirectorPlan): string {
+export function buildPrincipleExtractionGuidance(planC: DesignDirectorPlan): string {
   return `
 V2 EXPERIMENT 4 — EXEMPLAR PRINCIPLE EXTRACTION BEFORE DESIGN
 
@@ -275,7 +275,7 @@ export class OpenAiDesignDirectorV2PrincipleExtractionExperimentProvider {
 
     const systemPrompt = [
       buildDesignDirectorV2Prompt(input),
-      buildExperimentGuidance(input.planCBaseline),
+      buildPrincipleExtractionGuidance(input.planCBaseline),
       "The extracted principles are temporary reasoning context. Include them in the experiment envelope for reporting, but do not put them into planD fields.",
       `Compare Plan D to Plan C across exactly these dimensions: ${PLAN_COMPARISON_DIMENSIONS.join(", ")}.`,
       "Do not produce an aggregate numeric score.",

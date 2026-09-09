@@ -1,0 +1,23 @@
+{
+  "experiment": "v2-principle-first-recalibration-before-deletion",
+  "sourceJobId": "9eca11c8-d339-4de6-afc0-5aa260df06c0",
+  "baselineReport": "reports/design-director-v2-office-2026-09-08T03-14-17-050Z-9eca11c8.json",
+  "planCReport": "reports/design-director-v2-cross-room-office-2026-09-08T21-54-50-809Z-9eca11c8-032448eb5d87.raw.json",
+  "correctedPlanReport": "reports/design-director-v2-step-4-1-revalidation-2026-09-08T22-27-28-091Z-9eca11c8-1de65c58050e.json",
+  "planDReport": "reports/design-director-v2-experiment-4-principle-extraction-2026-09-09T00-18-22-747Z-9eca11c8-4cb11f33ca06.json",
+  "baselineSha256": "ab47ca72782d4ef5e0baa03f75dfc74d6829a57dc8eb822bd7534d177f10baca",
+  "planCSha256": "1f706925e4016d83d47181d27e63752a4ed3d74100f1de2cdb9e503e5277798d",
+  "correctedPlanSha256": "c78f73240926007c393c0021407c242d5c36f36490afb3005b7809c59d5d0bc4",
+  "planDSha256": "2f10add48f6641193720327d2c89a07055f47eee1c14dd17ffa0664b86c3e383",
+  "planDReportSha256": "e0569f84b019a21e30eafe01520b340f21b13a46454777d2c29709bacdaf835f",
+  "exemplarSha256": [
+    "c1e5dc766367f7e4ff0b41f7e6ae891e867d484317e02c26b623f75fd965dd5c",
+    "d4e0b1cb649d951eec6378acee511dbc0a052cae5da31e7f06efcb3ee0d76a29",
+    "34f9f20ed5fd694bb96152589df5f2ddb92669201d30ddada9381bbdcf1a0c16"
+  ],
+  "planningCallReservedAt": "2026-09-09T00:27:57.902Z",
+  "maximumPlanningCalls": 1,
+  "deterministicValidationAuthorized": false,
+  "rendererCompilationAuthorized": false,
+  "imageGenerationAuthorized": false
+}
