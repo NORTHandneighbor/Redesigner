@@ -132,20 +132,47 @@ function observedText(analysis: RoomAnalysis): string {
   ].join(" ").toLowerCase();
 }
 
-const OBJECT_ALIASES: Array<[string, string, boolean?]> = [
-  ["sectional sofa", "seating"], ["sectional", "seating"], ["sofa", "seating"], ["couch", "seating"],
-  ["built-in media cabinet", "media-console", true], ["built-in media cabinetry", "media-console", true],
+const OBJECT_ALIASES: Array<[string, string]> = [
+  ["sectional sofa", "sectional-sofa"], ["sectional", "sectional-sofa"],
+  ["sofa", "sectional-sofa"], ["couch", "sectional-sofa"],
+  ["built in media cabinet", "media-console"], ["built in media cabinetry", "media-console"],
   ["media cabinet", "media-console"], ["media cabinetry", "media-console"],
   ["media console", "media-console"], ["tv console", "media-console"], ["entertainment console", "media-console"],
+  ["display cabinet", "display-cabinet"], ["glass front cabinet", "display-cabinet"],
+  ["display case", "display-cabinet"], ["storage case", "display-cabinet"],
+  ["framed poster", "wall-art"], ["movie poster", "wall-art"], ["film poster", "wall-art"],
+  ["art print", "wall-art"], ["wall art", "wall-art"],
+  ["ceiling light", "ceiling-light"], ["track light", "ceiling-light"], ["track lighting", "ceiling-light"],
+  ["window blind", "window-covering"], ["woven blind", "window-covering"],
+  ["window shade", "window-covering"], ["woven shade", "window-covering"],
+  ["throw pillow", "throw-pillow"], ["accent pillow", "throw-pillow"],
+  ["throw blanket", "throw-blanket"],
+  ["area rug", "area-rug"], ["rug", "area-rug"],
+  ["flat screen tv", "television"], ["flat screen television", "television"],
+  ["television", "television"], ["tv", "television"],
   ["task chair", "chair"], ["dining chair", "chair"], ["armchair", "chair"], ["chair", "chair"],
   ["workstation", "desk"], ["work desk", "desk"], ["desk", "desk"],
   ["bedside table", "side-table"], ["nightstand", "side-table"], ["side table", "side-table"],
   ["dining table", "dining-table"], ["coffee table", "coffee-table"], ["table", "table"],
-  ["cabinet", "cabinet", true], ["built-in", "built-in", true], ["millwork", "built-in", true],
+  ["cabinet", "cabinet"], ["built in", "built-in"], ["millwork", "built-in"],
 ];
 
-export function canonicalizeObservedObject(value: string): { canonicalType: string; fixed: boolean } | null {
-  const normalized = value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+function normalizedObjectWords(value: string): string {
+  return value
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/\b(posters|prints|pillows|blankets|rugs|cabinets|cases|shades|blinds|televisions)\b/g,
+      (word) => word.endsWith("s") ? word.slice(0, -1) : word);
+}
+
+function requestedFixedHint(value: string): true | undefined {
+  return /\b(built[\s-]?in|permanent|millwork)\b/i.test(value) ? true : undefined;
+}
+
+export function canonicalizeObservedObject(value: string): { canonicalType: string } | null {
+  const normalized = normalizedObjectWords(value);
   const compoundHeads = new Set([
     "sofa", "couch", "sectional", "chair", "table", "desk", "cabinet",
     "console", "lamp", "bed", "bench", "cushion", "pillow", "cover",
@@ -154,7 +181,7 @@ export function canonicalizeObservedObject(value: string): { canonicalType: stri
   const alias = [...OBJECT_ALIASES]
     .sort(([a], [b]) => b.length - a.length)
     .find(([name]) => {
-      const normalizedAlias = name.replace(/[^a-z0-9]+/g, " ").trim();
+      const normalizedAlias = normalizedObjectWords(name);
       const phraseTokens = normalizedAlias.split(/\s+/);
       for (let start = 0; start <= tokens.length - phraseTokens.length; start += 1) {
         if (tokens.slice(start, start + phraseTokens.length).join(" ") !== normalizedAlias) continue;
@@ -167,7 +194,7 @@ export function canonicalizeObservedObject(value: string): { canonicalType: stri
       return false;
     });
   if (!alias) return null;
-  return { canonicalType: alias[1], fixed: alias[2] === true };
+  return { canonicalType: alias[1] };
 }
 
 function registryFor(analysis: RoomAnalysis): ObservedRoomObject[] | undefined {
@@ -180,21 +207,30 @@ function observedObjectMatch(value: string, analysis: RoomAnalysis): {
   canonicalTarget?: string;
 } {
   const canonical = canonicalizeObservedObject(value);
+  const fixedHint = requestedFixedHint(value);
   const registry = registryFor(analysis);
   if (registry) {
     const matches = registry.filter((item) => {
-      const itemCanonicalType = item.canonicalType.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-      return (canonical && itemCanonicalType === canonical.canonicalType &&
-        item.fixed === canonical.fixed) ||
-        (!canonical &&
-          item.displayLabel.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() ===
-          value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim());
+      const itemCanonical = canonicalizeObservedObject(item.canonicalType) ??
+        canonicalizeObservedObject(item.displayLabel);
+      if (fixedHint === true && !item.fixed) return false;
+      if (canonical && itemCanonical?.canonicalType === canonical.canonicalType) return true;
+      const itemTokens = new Set(normalizedObjectWords(item.displayLabel).split(" "));
+      const referenceTokens = normalizedObjectWords(value).split(" ")
+        .filter((token) => token.length >= 4 && !/^(existing|observed|long|large|small|gray|grey|light|dark|right|left|wall|floor|back|front)$/.test(token));
+      const overlap = referenceTokens.filter((token) => itemTokens.has(token));
+      return overlap.length >= 2 && overlap.length >= Math.min(2, referenceTokens.length);
     });
     if (matches.some((item) => item.visuallyObserved &&
       (item.confidence === "high" || item.confidence === "medium"))) {
       const item: ObservedRoomObject = matches.find((entry) => entry.visuallyObserved &&
         (entry.confidence === "high" || entry.confidence === "medium"))!;
-      return { status: "valid", fact: `${item.displayLabel} observed (${item.fixed ? "fixed" : "movable"})`, canonicalTarget: canonical?.canonicalType };
+      return {
+        status: "valid",
+        fact: `${item.displayLabel} observed (${item.fixed ? "fixed" : "movable"})`,
+        canonicalTarget: canonical?.canonicalType ??
+          canonicalizeObservedObject(item.canonicalType)?.canonicalType,
+      };
     }
     if (matches.length > 0) return { status: "uncertain", fact: "A possible matching object is recorded, but source evidence is uncertain.", canonicalTarget: canonical?.canonicalType };
     return { status: "absent", fact: "No matching object exists in the structured source registry.", canonicalTarget: canonical?.canonicalType };
@@ -224,8 +260,7 @@ function refersToObservedObject(value: string, analysis: RoomAnalysis): boolean 
     ];
     if (sourceEntries.some((entry) => {
       const canonical = canonicalizeObservedObject(entry.value);
-      return canonical?.canonicalType === requested.canonicalType &&
-        entry.fixed === requested.fixed;
+        return canonical?.canonicalType === requested.canonicalType;
     })) return true;
   }
   const nouns = OBJECT_NOUNS.filter((noun) =>
@@ -254,18 +289,61 @@ function isCeilingFixture(candidate: CatalogPromptItem, placement: string): bool
   );
 }
 
+function hasAffirmativeObstruction(
+  instruction: string,
+  actionPattern: RegExp,
+  targetPattern: RegExp,
+): boolean {
+  const clauses = instruction.split(/[,.;]|\b(?:but|however|while)\b/gi);
+  return clauses.some((clause) => {
+    for (const match of clause.matchAll(actionPattern)) {
+      const index = match.index ?? 0;
+      const nearby = clause.slice(Math.max(0, index - 45), index + match[0].length + 45);
+      if (!targetPattern.test(nearby)) continue;
+      const prefix = clause.slice(0, index);
+      const lastPolarity = [...prefix.matchAll(/\b(without|do\s+not|don't|does\s+not|never|avoid)\b/gi)].at(-1);
+      if (lastPolarity) continue;
+      return true;
+    }
+    return false;
+  });
+}
+
 function statesOpeningObstruction(instruction: string): boolean {
-  if (/\b(unobstructed|clear of|keep.{0,25}clear|preserv\w*.{0,30}(opening|door|window)|do not block|does not block|without blocking)\b/i
-    .test(instruction)) return false;
-  return /(block|cover|across|in front of).{0,30}(door|window|opening)|(door|window|opening).{0,30}(block|cover)/i
-    .test(instruction);
+  return hasAffirmativeObstruction(
+    instruction,
+    /\b(block(?:s|ed|ing)?|obstruct(?:s|ed|ing)?|cover(?:s|ed|ing)?|across|in\s+front\s+of)\b/gi,
+    /\b(door|window|opening)\b/i,
+  );
 }
 
 function statesCirculationObstruction(instruction: string): boolean {
-  if (/\b(unobstructed|clear route|clear path|keep.{0,30}clear|preserv\w*.{0,40}(circulation|walkway|path)|do not block|does not block|without blocking|without obstructing)\b/i
-    .test(instruction)) return false;
-  return /(block|obstruct|occupy).{0,40}(circulation|walkway|path)|(circulation|walkway|path).{0,40}(block|obstruct)/i
-    .test(instruction);
+  return hasAffirmativeObstruction(
+    instruction,
+    /\b(block(?:s|ed|ing)?|obstruct(?:s|ed|ing)?|occupy|occupies|occupied|occupying|narrow(?:s|ed|ing)?|reduc(?:e|es|ed|ing))\b/gi,
+    /\b(circulation|walkway|path|aisle|access)\b/i,
+  );
+}
+
+function observedInstructionMatch(value: string, analysis: RoomAnalysis): ReturnType<typeof observedObjectMatch> {
+  const references = [...new Set(OBJECT_ALIASES
+    .filter(([alias]) => {
+      const phrase = normalizedObjectWords(alias);
+      return new RegExp(`(?:^|\\s)${phrase.replace(/\s+/g, "\\s+")}(?:$|\\s)`, "i")
+        .test(normalizedObjectWords(value));
+    })
+    .map(([, canonicalType]) => canonicalType))];
+  if (references.length <= 1) return observedObjectMatch(value, analysis);
+  const results = references.map((canonicalType) =>
+    observedObjectMatch(canonicalType.replace(/-/g, " "), analysis));
+  const absent = results.find((result) => result.status === "absent");
+  if (absent) return absent;
+  const uncertain = results.find((result) => result.status === "uncertain");
+  if (uncertain) return uncertain;
+  return {
+    status: "valid",
+    fact: `All referenced observed objects are verified: ${results.map((result) => result.fact).join("; ")}`,
+  };
 }
 
 function requestsCeilingInstallation(instruction: string): boolean {
@@ -293,7 +371,10 @@ function hasAffirmativeArchitectureModification(instruction: string): boolean {
         (action.index ?? 0) + action[0].length,
         (action.index ?? 0) + action[0].length + 60,
       );
-      if (!ARCHITECTURE_MODIFICATION_TARGET.test(afterAction)) continue;
+      const scopedAfterAction = afterAction.split(
+        /\b(?:without|while|but|however|and\s+(?:do\s+not|don't|avoid|preserve|retain|keep))\b/i,
+      )[0] ?? afterAction;
+      if (!ARCHITECTURE_MODIFICATION_TARGET.test(scopedAfterAction)) continue;
       if (verb === "lower" && !/^\s+(?:the|an?|existing)\b/i.test(afterAction)) {
         continue;
       }
@@ -758,7 +839,7 @@ export function evaluateV2DesignDirectorPlan(
     }
   }
 
-  const allowedRefinement = /\b(wall|paint|panel|wood|cap|trim|finish|cabinet|cabinetry|built-?in|art|print|printer|supply|desk|cable|cord|power|trash|waste|bin|bag|basket|paper|container|clutter|outlet|hardware|handle|pull|knob)\b/i;
+  const allowedRefinement = /\b(wall|paint|panel|wood|cap|trim|finish|cabinets?|cabinetry|built-?in|art|prints?|posters?|printer|supply|desk|cable|cord|power|trash|waste|bin|bag|basket|paper|container|clutter|outlet|hardware|handle|pull|knob)\b/i;
   for (const instruction of input.plan.redesignExisting) {
     const cabinetryGeometry = hasAffirmativeCabinetryGeometryOperation(instruction);
     if (cabinetryGeometry && !permissions.construction.millwork) {
@@ -783,7 +864,7 @@ export function evaluateV2DesignDirectorPlan(
       CABINETRY_GEOMETRY_TARGET.test(instruction) &&
       !hasAffirmativeCabinetryGeometryOperation(instruction);
     if (preservationOnly || prohibitionOnly || noFinishChange || geometryPreservationOnly) continue;
-    const evidence = observedObjectMatch(instruction, input.roomAnalysis);
+    const evidence = observedInstructionMatch(instruction, input.roomAnalysis);
     if (!allowedRefinement.test(instruction) && evidence.status !== "valid") {
       add(conflicts, "V2_INVENTED_ARCHITECTURE",
         evidence.status === "uncertain"

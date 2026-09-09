@@ -192,6 +192,16 @@ describe("V2 deterministic truth validation", () => {
         priority: "primary",
       }],
     }))).toMatchObject({ status: "valid" });
+    for (const instruction of [
+      "Add vertical interest without narrowing circulation or obstructing an opening.",
+      "Frame the existing right-wall window without covering or replacing the woven blind.",
+      "Add an organic form without blocking the window or reducing the clear path.",
+      "Preserve access while adding vertical interest.",
+    ]) {
+      expect(validate(planFor(false, {
+        designMoves: [{ instruction, priority: "primary" }],
+      })), instruction).toMatchObject({ status: "valid" });
+    }
   });
 
   it("rejects curtains when no window exists", () => {
@@ -343,13 +353,21 @@ describe("V2 deterministic truth validation", () => {
   });
 
   it("canonicalizes generic furnishing aliases without collapsing distinct classes", () => {
-    expect(canonicalizeObservedObject("sectional sofa")).toEqual({ canonicalType: "seating", fixed: false });
-    expect(canonicalizeObservedObject("couch")).toEqual({ canonicalType: "seating", fixed: false });
-    expect(canonicalizeObservedObject("media console")).toEqual({ canonicalType: "media-console", fixed: false });
-    expect(canonicalizeObservedObject("media cabinet")).toEqual({ canonicalType: "media-console", fixed: false });
-    expect(canonicalizeObservedObject("built-in media cabinet")).toEqual({ canonicalType: "media-console", fixed: true });
-    expect(canonicalizeObservedObject("dining table")).toEqual({ canonicalType: "dining-table", fixed: false });
-    expect(canonicalizeObservedObject("coffee table")).toEqual({ canonicalType: "coffee-table", fixed: false });
+    expect(canonicalizeObservedObject("sectional sofa")).toEqual({ canonicalType: "sectional-sofa" });
+    expect(canonicalizeObservedObject("couch")).toEqual({ canonicalType: "sectional-sofa" });
+    expect(canonicalizeObservedObject("media console")).toEqual({ canonicalType: "media-console" });
+    expect(canonicalizeObservedObject("mediaCabinet")).toEqual({ canonicalType: "media-console" });
+    expect(canonicalizeObservedObject("built-in media cabinet")).toEqual({ canonicalType: "media-console" });
+    expect(canonicalizeObservedObject("displayCabinet")).toEqual({ canonicalType: "display-cabinet" });
+    expect(canonicalizeObservedObject("framed posters on the back wall")).toEqual({ canonicalType: "wall-art" });
+    expect(canonicalizeObservedObject("ceilingLight")).toEqual({ canonicalType: "ceiling-light" });
+    expect(canonicalizeObservedObject("window shade")).toEqual({ canonicalType: "window-covering" });
+    expect(canonicalizeObservedObject("throw pillows")).toEqual({ canonicalType: "throw-pillow" });
+    expect(canonicalizeObservedObject("throw blanket")).toEqual({ canonicalType: "throw-blanket" });
+    expect(canonicalizeObservedObject("area rug")).toEqual({ canonicalType: "area-rug" });
+    expect(canonicalizeObservedObject("flat-screen television")).toEqual({ canonicalType: "television" });
+    expect(canonicalizeObservedObject("dining table")).toEqual({ canonicalType: "dining-table" });
+    expect(canonicalizeObservedObject("coffee table")).toEqual({ canonicalType: "coffee-table" });
     expect(canonicalizeObservedObject("sofa table")).toBeNull();
     expect(canonicalizeObservedObject("chair cushion")).toBeNull();
     expect(canonicalizeObservedObject("table lamp")).toBeNull();
@@ -362,7 +380,7 @@ describe("V2 deterministic truth validation", () => {
       observedRoomType: "living room",
       existingFurnishings: [],
       observedObjects: [{
-        canonicalType: "seating",
+        canonicalType: "sectionalSofa",
         displayLabel: "sectional sofa",
         fixed: false,
         approximateLocation: "center",
@@ -379,11 +397,121 @@ describe("V2 deterministic truth validation", () => {
       .toMatchObject({ status: "objective_conflict" });
   });
 
+  it("takes fixed status from source evidence rather than a generic object alias", () => {
+    const movableCabinet = {
+      ...analysis,
+      observedObjects: [{
+        canonicalType: "displayCabinet",
+        displayLabel: "tall glass-front display cabinet",
+        fixed: false,
+        approximateLocation: "left wall",
+        visuallyObserved: true,
+        confidence: "high" as const,
+      }],
+    };
+    expect(validate(planFor(false, {
+      exactExistingObjectsToKeep: [{
+        object: "Tall glass-front display cabinet on the left wall",
+        reason: "Keep useful movable storage.",
+      }],
+    }), [candidate], [record], movableCabinet)).toMatchObject({ status: "valid" });
+    expect(validate(planFor(false, {
+      exactExistingObjectsToKeep: [{
+        object: "Built-in display cabinet",
+        reason: "Keep the alleged built-in.",
+      }],
+    }), [candidate], [record], movableCabinet)).toMatchObject({
+      status: "objective_conflict",
+      conflicts: expect.arrayContaining([
+        expect.objectContaining({ code: "V2_INVALID_EXACT_PRESERVE" }),
+      ]),
+    });
+  });
+
+  it("replays the failed living-room plans without the recorded validator false positives", () => {
+    const failedRoomAnalysis: RoomAnalysis = {
+      ...analysis,
+      observedRoomType: "living room",
+      openings: {
+        windows: [{ wallId: "right-wall", normalizedX: 0.92, normalizedWidth: 0.12 }],
+        doors: [],
+      },
+      circulationPaths: [
+        "Keep the center-left aisle between the media cabinetry and sectional clear.",
+        "Maintain access to the right-wall window.",
+      ],
+      existingFurnishings: [
+        "sectional sofa", "media cabinet", "television", "display cabinet",
+        "area rug", "framed posters", "throw pillows", "throw blanket",
+      ],
+      observedObjects: [
+        { canonicalType: "sectionalSofa", displayLabel: "gray sectional sofa", fixed: false, approximateLocation: "right side", visuallyObserved: true, confidence: "high", functionCritical: false },
+        { canonicalType: "mediaCabinet", displayLabel: "long gray media cabinet", fixed: false, approximateLocation: "left wall", visuallyObserved: true, confidence: "high", functionCritical: false },
+        { canonicalType: "television", displayLabel: "flat-screen TV", fixed: false, approximateLocation: "left wall", visuallyObserved: true, confidence: "high", functionCritical: false },
+        { canonicalType: "displayCabinet", displayLabel: "tall glass-front cabinet", fixed: false, approximateLocation: "left wall", visuallyObserved: true, confidence: "high", functionCritical: false },
+        { canonicalType: "areaRug", displayLabel: "large light patterned area rug", fixed: false, approximateLocation: "center floor", visuallyObserved: true, confidence: "high", functionCritical: false },
+        { canonicalType: "wallArt", displayLabel: "framed posters", fixed: true, approximateLocation: "back wall", visuallyObserved: true, confidence: "high", functionCritical: null },
+        { canonicalType: "windowBlind", displayLabel: "woven window blind", fixed: true, approximateLocation: "right-wall window", visuallyObserved: true, confidence: "high", functionCritical: null },
+        { canonicalType: "ceilingLight", displayLabel: "ceiling-mounted track lighting", fixed: true, approximateLocation: "ceiling", visuallyObserved: true, confidence: "high", functionCritical: null },
+        { canonicalType: "throwPillow", displayLabel: "assorted throw pillows", fixed: false, approximateLocation: "sectional", visuallyObserved: true, confidence: "high", functionCritical: false },
+        { canonicalType: "throwBlanket", displayLabel: "light throw blanket", fixed: false, approximateLocation: "sectional", visuallyObserved: true, confidence: "high", functionCritical: false },
+      ],
+    };
+    const recordedInitialConflicts = [
+      ["V2_OPENING_CONFLICT", "Frame the existing right-wall window without covering or replacing the woven blind."],
+      ["V2_INVALID_EXACT_PRESERVE", "Long media cabinetry and tall glass-front storage cases"],
+      ["V2_INVALID_EXACT_PRESERVE", "Flat-screen television"],
+      ["V2_INVALID_EXACT_PRESERVE", "Three movie-poster prints"],
+      ["V2_INVALID_EXACT_PRESERVE", "Ceiling-mounted track lighting"],
+      ["V2_INVENTED_ARCHITECTURE", "Reframe the three movie posters consistently in slim dark-bronze frames with warm off-white mats, then rehang them as one level, evenly spaced composition centered over the sectional."],
+      ["V2_INVENTED_ARCHITECTURE", "Remove the existing gray sectional, pale rug, mismatched pillows, and lightweight white throw."],
+      ["V2_INVENTED_ARCHITECTURE", "Edit the glass cabinets so functional storage is concealed below and only a few substantial objects remain visible above."],
+    ] as const;
+    const recordedCorrectedConflicts = [
+      ["V2_CIRCULATION_CONFLICT", "Add vertical interest and an organic counterpoint without narrowing circulation or obstructing an opening."],
+      ["V2_INVALID_EXACT_PRESERVE", "Long gray media cabinet on the left wall"],
+      ["V2_INVALID_EXACT_PRESERVE", "Tall glass-front display cabinet on the left wall"],
+      ["V2_INVALID_EXACT_PRESERVE", "Framed posters on the back wall"],
+      ["V2_INVENTED_ARCHITECTURE", "Remove the observed gray sectional, large light patterned rug, assorted throw pillows, and light throw blanket to make way for the warmer replacement furnishings and textiles."],
+    ] as const;
+    expect(recordedInitialConflicts).toHaveLength(8);
+    expect(recordedCorrectedConflicts).toHaveLength(5);
+
+    const original = planFor(false, {
+      exactExistingObjectsToKeep: [
+        { object: "Long media cabinetry and tall glass-front storage cases", reason: "Keep storage." },
+        { object: "Flat-screen television", reason: "Keep media function." },
+        { object: "Three movie-poster prints", reason: "Keep personal art." },
+        { object: "Ceiling-mounted track lighting", reason: "Keep existing lighting." },
+      ],
+      redesignExisting: [
+        recordedInitialConflicts[5][1],
+        recordedInitialConflicts[6][1],
+        recordedInitialConflicts[7][1],
+      ],
+      designMoves: [{ instruction: recordedInitialConflicts[0][1], priority: "primary" }],
+    });
+    const corrected = planFor(false, {
+      exactExistingObjectsToKeep: [
+        { object: "Long gray media cabinet on the left wall", reason: "Keep storage." },
+        { object: "Tall glass-front display cabinet on the left wall", reason: "Keep storage." },
+        { object: "Framed posters on the back wall", reason: "Keep personal art." },
+      ],
+      redesignExisting: [recordedCorrectedConflicts[4][1]],
+      designMoves: [{ instruction: recordedCorrectedConflicts[0][1], priority: "primary" }],
+    });
+
+    expect(validate(original, [candidate], [record], failedRoomAnalysis))
+      .toMatchObject({ status: "valid" });
+    expect(validate(corrected, [candidate], [record], failedRoomAnalysis))
+      .toMatchObject({ status: "valid" });
+  });
+
   it("fails closed for uncertain or non-observed registry evidence", () => {
     const base = {
       ...analysis,
       observedObjects: [{
-        canonicalType: "seating",
+        canonicalType: "sectionalSofa",
         displayLabel: "sofa",
         fixed: false,
         visuallyObserved: false,
