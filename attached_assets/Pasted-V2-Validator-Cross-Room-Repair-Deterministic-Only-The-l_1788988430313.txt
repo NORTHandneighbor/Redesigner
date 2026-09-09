@@ -1,0 +1,146 @@
+V2 Validator Cross-Room Repair — Deterministic Only
+The latest V2 living-room job successfully completed the Meta Llama room-program stage and subsequently reached Design Director, correction, and corrected deterministic validation.
+The current blocker is corrected validation.
+Do not change:
+Meta Llama configuration
+Meta Llama retry behavior
+Design Director model/provider
+Design Director creative prompt
+correction-count limit
+renderer
+catalog matching
+image generation
+QC
+client progress UI
+Do not add provider retries.
+Fix only the deterministic object/circulation validator issues identified from the latest failed job.
+1. Canonical object identity
+Create one generic canonicalization path used by both:
+observedObjects
+validator object references
+Normalize representation differences such as:
+mediaCabinet
+media cabinet
+media-cabinet
+long gray media cabinet
+into the same semantic object class where source evidence supports it.
+Do this generically, not with living-room-specific string exceptions.
+Required canonical classes should cover at minimum the object families exposed by the failed fixture:
+media cabinet / media console
+display cabinet
+sectional sofa / sectional / sofa / couch
+wall art / framed posters
+ceiling light
+window blind / shade
+throw pillows
+throw blanket
+area rug
+television
+Preserve distinctions where they matter.
+A built-in media cabinet must not automatically become equivalent to a movable media console merely because both contain the word cabinet.
+2. Fixed versus movable status
+Canonical object identity must NOT determine fixed status.
+The authoritative value is:
+observedObjects[].fixed
+A generic noun such as cabinet must never independently make an object fixed.
+Example:
+built-in media cabinet -> fixed if source registry says fixed
+freestanding display cabinet -> movable if source registry says movable
+3. Identity matching
+Exact-preserve and redesign references should resolve using:
+canonical object type
+normalized aliases
+display-label token overlap
+optional location evidence
+Location text may increase confidence but must not require exact display-label equality.
+These should resolve when source evidence supports them:
+"framed posters on the back wall"
+-> "framed posters"
+
+"long gray media cabinet on the left wall"
+-> "long low media cabinet"
+Do not allow loose substring matching that creates unrelated matches.
+4. Multi-object instructions
+The validator must evaluate coordinated object instructions atomically.
+Example:
+Remove the observed gray sectional, large light patterned rug,
+assorted throw pillows, and light throw blanket.
+Resolve and validate separately:
+sectional
+rug
+throw pillows
+throw blanket
+A failure to resolve one object must not make the entire sentence an
+invented-architecture conflict.
+Prefer a generic object-reference extractor over punctuation-specific hacks.
+5. Clause-level negation
+Apply semantic polarity before circulation/opening conflict detection.
+These are preservation constraints and must not be treated as violations:
+without narrowing circulation
+without obstructing an opening
+without blocking the window
+without reducing the clear path
+preserve access while adding vertical interest
+Likewise:
+Frame the existing right-wall window without covering or replacing the
+woven blind.
+must not interpret covering or replacing as affirmative operations.
+Preserve true-positive detection when the same verbs are affirmative.
+6. Real failed-job regression fixture
+Create a deterministic fixture from the newest failed production job containing:
+persisted RoomAnalysis
+observedObjects
+initial DesignDirectorPlan
+corrected DesignDirectorPlan
+all recorded validation conflicts
+Do not call any model.
+This fixture must prove:
+initial validation may still report genuine conflicts
+corrected validation = valid
+Specifically prove correct handling of:
+media cabinet
+display cabinet
+framed posters
+sectional
+rug
+throw pillows
+throw blanket
+right-wall window
+woven blind
+negated circulation/opening language
+7. Replay before any real request
+After implementing the validator changes:
+load stored room analysis
+load stored original plan
+load stored corrected plan
+run deterministic validation only
+Do NOT call:
+Meta Llama
+Design Director
+correction
+renderer
+GPT Image
+Report:
+original conflict count before fix
+original conflict count after fix
+corrected conflict count before fix
+corrected conflict count after fix
+exact remaining conflicts, if any
+Acceptance criterion:
+corrected plan validates successfully
+If corrected validation still fails, stop and report it.
+Do not proceed to a real redesign yet.
+8. Verification
+Run:
+validator tests
+failed-job replay fixture
+room-analysis tests
+V2 pipeline tests
+typecheck
+build
+No provider calls.
+No image generation.
+End with either:
+VALIDATOR REPLAY PASSED — READY FOR CONTROLLED V2 REQUEST
+or:
+VALIDATOR REPLAY STILL FAILS
