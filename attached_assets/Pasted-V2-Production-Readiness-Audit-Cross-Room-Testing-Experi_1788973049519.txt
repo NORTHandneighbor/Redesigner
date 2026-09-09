@@ -1,0 +1,211 @@
+V2 Production Readiness Audit — Cross-Room Testing
+Experiment 10 is complete.
+Do not make any code changes.
+Do not generate an image.
+Do not promote Experiment 10.
+Do not add Unknown-02 or Unknown-05 to production.
+Do not continue office-specific experimentation.
+I want to begin independent manual testing with completely different customer rooms and room types.
+Audit the CURRENT NORMAL APPLICATION PATH and determine exactly which V2 improvements a new customer upload receives today.
+Trace an ordinary redesign request from the actual UI/API entry point through:
+pipeline version selection
+room understanding
+catalog candidate retrieval
+design-quality exemplar loading
+Design Director
+DesignDirectorPlan
+objective validation
+optional correction
+renderer compiler
+renderer references
+GPT Image generation
+QC
+generated-image product provenance / Shop the Look
+Do not infer production status from experiment scripts.
+Inspect the actual runtime path.
+Classify each capability
+For every item below return exactly one:
+PRODUCTION ACTIVE
+PARTIALLY ACTIVE
+EXPERIMENT ONLY
+NOT ACTIVE
+Audit:
+V2 pipeline routing
+
+compact DesignDirectorPlan
+
+catalogDecisions
+
+supportingDesign
+
+wholeRoomAssessment
+
+cross-room North + Neighbor design-quality exemplars
+
+principle-first exemplar reasoning
+
+recalibration-before-deletion reasoning
+
+catalog-products-are-shoppable-not-the-entire-design-vocabulary policy
+
+tonal-balance/material-counterbalance reasoning
+
+existing-dominant-material counterbalance
+
+contemporary-rather-than-aged guidance
+
+whole-room aesthetic check
+
+soft-luminous-atmosphere Design Director reasoning
+
+functional requirement vs exact-existing-object distinction
+
+objective truth validator
+
+architecture semantic-negation/polarity fix
+
+one objective-conflict correction maximum
+
+generic CanonicalVisualBrief compiler
+
+canonical visual phrase realization
+
+generic semantic deduplication
+
+progressive semantic compression
+
+<=325 renderer hard maximum
+
+material-direction protection during compression
+
+lighting-direction protection during compression
+
+relational renderer language for scale / hierarchy / density
+
+exact-existing-object renderer locking
+
+clean-photographic/no-grain renderer language
+
+soft-light / crisp-image distinction
+
+two-stage restoration
+
+generated-image visual authorities
+
+Experiment 10 composite-authority behavior
+Critical production questions
+Answer directly:
+1. If I upload a bedroom through the normal application right now, will
+   that request execute V2 automatically?
+
+2. If I upload a living room, dining room, bedroom or other supported room,
+   does the Design Director receive the same general principle-first
+   North + Neighbor reasoning developed during the office work?
+
+3. Are the design-quality exemplars cross-room and available to ordinary
+   production requests?
+
+4. Does a normal request receive the newer tonal-balance reasoning that
+   prevents Earthy Modern from defaulting to repeated dark brown / walnut /
+   espresso / tobacco?
+
+5. Does it receive the contemporary-rather-than-aged guidance?
+
+6. Does it receive the newer soft-luminous whole-room lighting reasoning?
+
+7. Does the production renderer use the current generic semantic compiler
+   and progressive compression?
+
+8. Does it receive the relational rendering improvements learned from
+   Experiment 6?
+
+9. Does it receive the clean-photographic/no-grain improvements from
+   Experiment 8?
+
+10. Does it receive stronger exact-existing-object locking?
+
+11. Are any office-specific nouns, furniture assumptions, layout
+    assumptions, branches, conditionals, fixtures, benchmark hashes or
+    prompt fragments reachable during an ordinary non-office request?
+
+12. Are any V1 creative-reasoning systems still executed when V2 is
+    selected?
+
+13. Does production currently feed previous generated redesign images back
+    into GPT Image?
+
+14. Did Experiment 10 alter production behavior in any way?
+For #13 the desired answer is normally no.
+Experiment 10 demonstrated that generated images with separate visual
+authorities can cross-contaminate each other. Do not promote that behavior.
+Inspect actual prompt assembly
+Without calling any models, create representative dry-run prompt assembly
+traces for at least:
+bedroom
+living room
+dining room
+These may use synthetic/minimal fixture data strictly to exercise code
+paths.
+Do not invent a DesignDirectorPlan with creative content and present it as
+model output.
+The purpose is only to prove that prompt construction itself is generic.
+Search the resulting prompt/runtime structures for accidental office
+leakage such as:
+desk
+workstation
+monitor
+monitor arm
+printer
+task chair
+guest chair
+office
+Plan C
+Plan E
+Plan F
+Unknown-02
+Unknown-05
+Experiment 6
+Experiment 8
+Experiment 10
+Distinguish legitimate generic examples in tests/documentation from
+executable production prompt leakage.
+Renderer reference audit
+For an ordinary production request, identify exactly which image classes
+can be sent to GPT Image:
+original customer room
+selected catalog product references
+design-quality exemplars
+previous generated redesigns
+any other images
+State which are supplied to the Design Director versus which are supplied
+to the final image renderer.
+I specifically want to confirm that design-quality exemplars may inform
+Design Director reasoning without automatically becoming renderer
+references.
+Feature flag / runtime
+Report:
+current REDESIGN_PIPELINE_VERSION behavior
+default when unset
+current Replit environment value if inspectable
+whether UI users can select V1/V2
+whether API callers can select V1/V2
+what I need to do to guarantee my manual tests execute V2
+Do not change the flag.
+Tests
+Run existing relevant tests, typecheck and build.
+Add no tests and change no files.
+Output
+Provide:
+Capability | Status | Production file/code path | Explanation
+Then provide a short section:
+CROSS-ROOM RISKS
+containing only actual risks found in executable production code.
+Then answer:
+READY FOR CROSS-ROOM V2 TESTING
+or
+NOT READY FOR CROSS-ROOM V2 TESTING
+If not ready, identify the minimum production promotion required.
+Do not implement it.
+No code changes.
+No model calls.
+No image generation.
