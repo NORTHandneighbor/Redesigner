@@ -1,6 +1,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { eq } from "drizzle-orm";
-import { db, homeImagesTable, homeImageVariantsTable, renderReviewsTable } from "@workspace/db";
+import { createHash, randomUUID } from "node:crypto";
+import { db, homeImagesTable, homeImageVariantsTable, renderReviewsTable, restyleJobsTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { CreateHomeImageVariantBody, RenameHomeImageVariantBody, SetHomeImageVariantOrderBody } from "@workspace/api-zod";
@@ -32,6 +33,8 @@ import { analyzeRoomLayout, planCatalogSnapshotWithRecovery, RoomLayoutPlanningE
 import { analyzeSourceRoom, type RoomAnalysis } from "../lib/roomAnalysis.js";
 import { generateRoomProgram, type RoomProgram } from "../lib/roomProgram.js";
 import { enrichCatalogCandidatesForProgram } from "../lib/catalogCasting.js";
+import { configuredRedesignPipelineVersion } from "../lib/redesignPipelineVersion.js";
+import { startDesignDirectorV2Job } from "../lib/designDirectorV2.js";
 import { verifyProductPresence } from "../lib/productPresenceVerification.js";
 import {
   buildCompositionRequirements,
@@ -167,6 +170,29 @@ class EmptyCatalogError extends Error {
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
 
+function deterministicRequestUuid(value: string): string {
+  const hex = createHash("sha256").update(value).digest("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+function stableAuthenticatedRestyleRequestId(input: {
+  userId: string;
+  parentId: string;
+  imageKey: string;
+  styleId?: string;
+  styleLabel?: string;
+  moodId: string;
+  roomType: string;
+  dimensions?: RoomDimensions;
+  label?: string;
+}): string {
+  return deterministicRequestUuid(JSON.stringify([
+    input.userId, input.parentId, input.imageKey,
+    input.styleId ?? null, input.styleLabel ?? null,
+    input.moodId, input.roomType, input.dimensions ?? null, input.label ?? null,
+  ]));
+}
+
 /**
  * Shared helper: verify the parent home image exists and belongs to the caller.
  * Returns the image or null if not found/forbidden.
@@ -206,7 +232,7 @@ router.post(
     const userId = req.user!.sub;
     const parentId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 
-    const { imageKey, styleLabel, styleId, roomType, label, dimensions, moodId } = req.body as {
+    const { imageKey, styleLabel, styleId, roomType, label, dimensions, moodId, requestId } = req.body as {
       imageKey?: string;
       styleLabel?: string;
       styleId?: string;
@@ -214,6 +240,7 @@ router.post(
       label?: string;
       dimensions?: unknown;
       moodId?: unknown;
+      requestId?: string;
     };
 
     if (!imageKey) {
@@ -239,6 +266,69 @@ router.post(
 
       if (!parent.storageKey || parent.storageKey.startsWith("mock/")) {
         res.status(422).json({ error: "Parent image has not been uploaded yet" });
+        return;
+      }
+      if (configuredRedesignPipelineVersion() === "v2") {
+        let requestKey = requestId ?? stableAuthenticatedRestyleRequestId({
+          userId,
+          parentId,
+          imageKey,
+          styleId,
+          styleLabel,
+          moodId: parsedMood.moodId,
+          roomType: roomType ?? "room",
+          dimensions: parsedDims.dims,
+          label,
+        });
+        const accessToken = randomUUID();
+        let [existingJob] = await db.select().from(restyleJobsTable)
+          .where(eq(restyleJobsTable.requestKey, requestKey)).limit(1);
+        // Caller-provided IDs are authoritative. For derived intent IDs,
+        // terminal failures advance through a deterministic retry chain so
+        // every remount converges on the same current attempt.
+        while (!requestId && existingJob?.status === "failed") {
+          requestKey = deterministicRequestUuid(
+            `retry\0${existingJob.requestKey}\0${existingJob.id}`,
+          );
+          [existingJob] = await db.select().from(restyleJobsTable)
+            .where(eq(restyleJobsTable.requestKey, requestKey)).limit(1);
+        }
+        if (existingJob) {
+          if (existingJob.sourceStorageKey !== parent.storageKey) {
+            res.status(409).json({ error: "requestId is already bound to another source" });
+            return;
+          }
+          if (existingJob.status === "queued") startDesignDirectorV2Job(existingJob.id, req.log);
+          res.status(202).json({
+            jobId: existingJob.id, jobToken: existingJob.accessToken,
+            status: existingJob.status, progress: existingJob.progress,
+            pipelineVersion: "v2", parentId,
+          });
+          return;
+        }
+        const [job] = await db.insert(restyleJobsTable).values({
+          pipelineVersion: "v2",
+          requestKey,
+          accessToken,
+          status: "queued",
+          progress: "Preparing your redesign",
+          sourceStorageKey: parent.storageKey,
+          prompt: "V2_PENDING",
+          products: [],
+          roomType: roomType ?? "room",
+          styleId: styleId ?? EARTHY_MODERN_STYLE_ID,
+          moodId: parsedMood.moodId,
+          ...(parsedDims.dims ? { roomDimensions: parsedDims.dims } : {}),
+        }).returning();
+        startDesignDirectorV2Job(job.id, req.log);
+        res.status(202).json({
+          jobId: job.id,
+          jobToken: accessToken,
+          status: job.status,
+          progress: job.progress,
+          pipelineVersion: "v2",
+          parentId,
+        });
         return;
       }
 
@@ -451,6 +541,7 @@ router.post(
           parentId,
           storageKey,
           kind: "restyle",
+          pipelineVersion: configuredRedesignPipelineVersion(),
           label: label ?? null,
           reviewStatus: "approved",
         })
@@ -472,6 +563,47 @@ router.post(
     }
   }
 );
+
+router.post("/home-images/:id/restyle-materialize", requireAuth, async (req: Request, res: Response) => {
+  const parentId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const { jobId, jobToken } = req.body as { jobId?: string; jobToken?: string };
+  if (!jobId || !jobToken) {
+    res.status(400).json({ error: "jobId and jobToken are required" });
+    return;
+  }
+  const parent = await getOwnedParent(parentId, req.user!.sub, res);
+  if (!parent) return;
+  const [job] = await db.select().from(restyleJobsTable).where(eq(restyleJobsTable.id, jobId)).limit(1);
+  if (!job || job.pipelineVersion !== "v2" || job.accessToken !== jobToken ||
+      job.status !== "completed" || job.sourceStorageKey !== parent.storageKey || !job.outputStorageKey) {
+    res.status(404).json({ error: "Completed redesign job not found" });
+    return;
+  }
+  const [existing] = await db.select().from(homeImageVariantsTable)
+    .where(eq(homeImageVariantsTable.storageKey, job.outputStorageKey)).limit(1);
+  if (existing) {
+    res.status(200).json(withShopToken(existing));
+    return;
+  }
+  try {
+    await objectStorageService.trySetObjectEntityAclPolicy(job.outputStorageKey, {
+      owner: req.user!.sub, visibility: "private",
+    });
+    const [variant] = await db.insert(homeImageVariantsTable).values({
+      parentId,
+      storageKey: job.outputStorageKey,
+      kind: "restyle",
+      pipelineVersion: "v2",
+      reviewStatus: "approved",
+    }).returning();
+    res.status(201).json(withShopToken(variant));
+  } catch {
+    const [race] = await db.select().from(homeImageVariantsTable)
+      .where(eq(homeImageVariantsTable.storageKey, job.outputStorageKey)).limit(1);
+    if (race) res.status(200).json(withShopToken(race));
+    else res.status(500).json({ error: "Could not materialize redesign" });
+  }
+});
 
 /**
  * POST /home-images/:id/variants

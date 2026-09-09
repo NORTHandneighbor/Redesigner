@@ -103,8 +103,15 @@ vi.mock("../lib/shopToken.js", () => ({
 }));
 
 const mockStartRestyleJob = vi.hoisted(() => vi.fn());
+const mockStartDesignDirectorV2Job = vi.hoisted(() => vi.fn());
 vi.mock("../lib/restyleJobs.js", () => ({
   startRestyleJob: mockStartRestyleJob,
+}));
+vi.mock("../lib/designDirectorV2.js", () => ({
+  startDesignDirectorV2Job: mockStartDesignDirectorV2Job,
+}));
+vi.mock("../lib/redesignPipelineVersion.js", () => ({
+  configuredRedesignPipelineVersion: vi.fn(() => process.env.REDESIGN_PIPELINE_VERSION?.trim() || "v1"),
 }));
 
 // Optional auth — most restyle tests don't need a real user.
@@ -137,7 +144,10 @@ vi.mock("@workspace/db", () => ({
   },
   homeImageVariantsTable: { storageKey: "storageKey", reviewStatus: "reviewStatus" },
   renderReviewsTable: { storageKey: "storageKey", reviewStatus: "reviewStatus" },
-  restyleJobsTable: { id: "id", accessToken: "accessToken", status: "status" },
+  restyleJobsTable: {
+    id: "id", accessToken: "accessToken", status: "status",
+    pipelineVersion: "pipelineVersion",
+  },
   usersTable: { id: "id", email: "email" },
   REVIEW_STATUSES: ["pending", "approved", "rejected"],
 }));
@@ -224,18 +234,21 @@ describe("POST /image-gen/restyle", () => {
     mockEditWithGptImage.mockReset();
     mockCallInteriorDesign.mockReset();
     mockStartRestyleJob.mockReset();
+    mockStartDesignDirectorV2Job.mockReset();
+    delete process.env.REDESIGN_PIPELINE_VERSION;
     // Default: catalog has one item and durable job creation succeeds.
     mockMatchCatalogItems.mockResolvedValue([CATALOG_ITEM]);
     mockDbLookup.mockResolvedValue([]);
     mockDbInsert.mockReturnValue({
       values: vi.fn().mockReturnValue({
         onConflictDoNothing: vi.fn().mockReturnValue({
-          returning: vi.fn().mockResolvedValue([{
+          returning: vi.fn().mockImplementation(() => Promise.resolve([{
             id: JOB_ID,
             accessToken: "job-capability",
             status: "queued",
             progress: "Preparing your redesign",
-          }]),
+            pipelineVersion: process.env.REDESIGN_PIPELINE_VERSION || "v1",
+          }])),
         }),
       }),
     });
@@ -414,6 +427,56 @@ describe("POST /image-gen/restyle", () => {
     expect(mockStartRestyleJob).toHaveBeenCalledWith(JOB_ID, expect.anything());
   });
 
+  it.each(["v1", "v2"] as const)("persists configured %s routing and starts that worker", async (version) => {
+    process.env.REDESIGN_PIPELINE_VERSION = version;
+    const response = await request(app).post("/image-gen/restyle").send(BASE_BODY);
+    expect(response.status).toBe(202);
+    expect(mockDbInsert).toHaveBeenCalled();
+    // The nested values spy is easier to assert through its recorded call.
+    const insertChain = mockDbInsert.mock.results[0]?.value;
+    expect(insertChain.values).toHaveBeenCalledWith(expect.objectContaining({ pipelineVersion: version }));
+    if (version === "v2") {
+      expect(mockStartDesignDirectorV2Job).toHaveBeenCalledWith(JOB_ID, expect.anything());
+      expect(mockStartRestyleJob).not.toHaveBeenCalled();
+    } else {
+      expect(mockStartRestyleJob).toHaveBeenCalledWith(JOB_ID, expect.anything());
+      expect(mockStartDesignDirectorV2Job).not.toHaveBeenCalled();
+    }
+  });
+
+  it("dispatches an idempotent existing job by its persisted version", async () => {
+    process.env.REDESIGN_PIPELINE_VERSION = "v1";
+    mockDbLookup.mockResolvedValue([{
+      id: JOB_ID, accessToken: "old-capability", status: "queued",
+      progress: "Queued", pipelineVersion: "v2",
+    }]);
+    const response = await request(app).post("/image-gen/restyle").send(BASE_BODY);
+    expect(response.status).toBe(202);
+    expect(mockStartDesignDirectorV2Job).toHaveBeenCalledWith(JOB_ID, expect.anything());
+    expect(mockStartRestyleJob).not.toHaveBeenCalled();
+    expect(mockMatchCatalogItems).not.toHaveBeenCalled();
+  });
+
+  it("dispatches an on-conflict racing job by its persisted version", async () => {
+    process.env.REDESIGN_PIPELINE_VERSION = "v1";
+    mockDbLookup
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{
+        id: JOB_ID, accessToken: "racing-capability", status: "queued",
+        progress: "Queued", pipelineVersion: "v2",
+      }]);
+    const returning = vi.fn().mockResolvedValue([]);
+    mockDbInsert.mockReturnValue({
+      values: vi.fn().mockReturnValue({
+        onConflictDoNothing: vi.fn().mockReturnValue({ returning }),
+      }),
+    });
+    const response = await request(app).post("/image-gen/restyle").send(BASE_BODY);
+    expect(response.status).toBe(202);
+    expect(mockStartDesignDirectorV2Job).toHaveBeenCalledWith(JOB_ID, expect.anything());
+    expect(mockStartRestyleJob).not.toHaveBeenCalled();
+  });
+
   it("does not launch a generation when the job record cannot be written", async () => {
     mockDbInsert.mockReturnValue({ values: vi.fn().mockRejectedValue(new Error("db down")) });
     const res = await request(app).post("/image-gen/restyle").send(BASE_BODY);
@@ -449,6 +512,20 @@ describe("POST /image-gen/restyle-status", () => {
     app = buildApp();
     mockDbLookup.mockReset();
     mockStartRestyleJob.mockReset();
+    mockStartDesignDirectorV2Job.mockReset();
+  });
+
+  it("dispatches a queued persisted V2 job without consulting current configuration", async () => {
+    process.env.REDESIGN_PIPELINE_VERSION = "v1";
+    mockDbLookup.mockResolvedValue([{
+      id: JOB_ID, accessToken: "capability", status: "queued",
+      progress: "Queued", pipelineVersion: "v2",
+    }]);
+    const res = await request(app).post("/image-gen/restyle-status")
+      .send({ jobId: JOB_ID, jobToken: "capability" });
+    expect(res.status).toBe(200);
+    expect(mockStartDesignDirectorV2Job).toHaveBeenCalledWith(JOB_ID, expect.anything());
+    expect(mockStartRestyleJob).not.toHaveBeenCalled();
   });
 
   it("does not disclose a job without its persisted capability", async () => {

@@ -550,6 +550,46 @@ describe("Design Director V2 renderer compiler", () => {
     expect(prompt.trim().split(/\s+/).length).toBeLessThanOrEqual(325);
   });
 
+  it.each(["bedroom", "living room", "dining room", "home office"])(
+    "promotes exact-object locking and clean photography for every room type: %s",
+    (roomType) => {
+      const roomPlan: DesignDirectorPlan = {
+        ...plan,
+        roomType,
+        designIntent: `Create a softly luminous, contemporary residential ${roomType} with balanced visual weight.`,
+        functionalRequirements: ["Maintain clear circulation and preserve the room's useful existing furnishings."],
+        catalogSelections: [],
+        catalogDecisions: [],
+        supportingDesign: [{
+          item: "sculptural organic vessel in matte clay",
+          placementIntent: "Place near the primary visual mass without narrowing circulation.",
+          designPurpose: "Add organic counterpoint and soften rectilinear forms.",
+        }],
+        exactExistingObjectsToKeep: [{ object: "existing substantial wood table", reason: "Useful visible anchor." }],
+        redesignExisting: ["Replace the small print with one larger abstract artwork on the main wall."],
+        designMoves: [{ instruction: "Balance primary and secondary visual masses while preserving negative space.", priority: "primary" }],
+        materialDirection: "Counterbalance the existing wood with tactile light and mid-tone materials in low-sheen finishes.",
+        lightingDirection: "Use soft natural illumination with warm-neutral light, gentle dimensional shadows, gradual light-to-shadow transitions, and realistic exposure.",
+        stylingDirection: "Keep the composition collected, residential, and uncluttered.",
+        negativeDirection: "Do not add architectural lighting infrastructure.",
+      };
+      const result = compileV2RendererInput({
+        plan: roomPlan,
+        originalRoomImage: `https://example.com/${roomType.replace(/\s+/g, "-")}.jpg`,
+        eligibleCatalogCandidates: [],
+      });
+
+      expect(result.wordCount).toBeLessThanOrEqual(325);
+      expectFiveCompleteSections(result.prompt);
+      expect(result.prompt).toMatch(/EXACT EXISTING OBJECTS.*substantial wood table/i);
+      expect(result.prompt).toMatch(/exact visible geometry\/proportions\/silhouette\/material-appearance\/position\/orientation\/construction/i);
+      expect(result.prompt).toMatch(/Crisp high-resolution.*optically clean\/smooth image/i);
+      expect(result.prompt).not.toMatch(/\b(?:desk|workstation|printer|task chair|monitor)\b/i);
+      expect(result.references).toHaveLength(1);
+      expect(result.references[0]?.kind).toBe("original-room");
+    },
+  );
+
   it("preserves arbitrary major finishes and placements or fails closed explicitly", () => {
     const unusualPlan: DesignDirectorPlan = {
       ...plan,
@@ -863,12 +903,19 @@ describe("Design Director V2 renderer compiler", () => {
     expectFiveCompleteSections(first.prompt);
     expect(first.prompt).not.toMatch(/Layer Treat|cable-management|cable openings|cord routing|outlet|validation|objective conflict/i);
     expect(first.prompt).toMatch(/substantial dark wood desk/i);
+    expect(first.prompt).toMatch(/EXACT EXISTING OBJECTS.*substantial dark wood desk/i);
+    expect(first.prompt).toMatch(/teal[- ]green paneling|teal paneling/i);
+    expect(first.prompt).toMatch(/primary brown anchor|brown anchor/i);
+    expect(first.prompt).toMatch(/warm-neutral illumination/i);
     expect(first.prompt).toMatch(/flax[^.]*guest chair|guest chair[^.]*flax/i);
     expect(first.prompt).toMatch(/pale mushroom limestone/i);
     expect(first.prompt).toMatch(/mushroom[^.]*task chair|task chair[^.]*mushroom/i);
     expect(first.prompt).toMatch(/pale putty-stained oak/i);
     expect(first.prompt).toMatch(/sparse asymmetrical olive branches/i);
     expect(first.prompt).toMatch(/(?:primary brown anchor|brown anchor)/i);
+    expect(first.prompt).toMatch(/Counterbalance[^.]*with/i);
+    expect(first.prompt).toMatch(/Counterbalance[^.]*with[^.]*parchment/i);
+    expect(first.prompt).toMatch(/low-sheen/i);
     expect(first.prompt).toMatch(/warm-neutral illumination/i);
     expect(first.prompt).toMatch(/soft dimensional shadows/i);
     expect(first.prompt).toMatch(/gradual light-to-shadow transitions/i);

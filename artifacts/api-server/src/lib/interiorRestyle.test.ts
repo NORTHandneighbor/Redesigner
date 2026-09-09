@@ -2057,6 +2057,21 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
     ]);
   });
 
+  it("does exactly one source-authority image call for V2 zero-selection rendering", async () => {
+    await callInteriorDesign(TEST_IMAGE_DATA_URL, "ORIGINAL ROOM\nPreserve the room.", log, {
+      products: [],
+      candidateCount: 1,
+      allowRenderRetry: false,
+    });
+    expect(mockEditWithGptImage).toHaveBeenCalledTimes(1);
+    expect(mockEditWithGptImage).toHaveBeenCalledWith(
+      TEST_IMAGE_DATA_URL,
+      [],
+      expect.any(String),
+      expect.anything(),
+    );
+  });
+
   it("returns a dimension-specific error after a genuine repeated style failure", async () => {
     vi.stubEnv("REPLICATE_API_TOKEN", "grader-token");
     const failing = makeGrade({ regeneration_instruction: "Strengthen the requested style." });

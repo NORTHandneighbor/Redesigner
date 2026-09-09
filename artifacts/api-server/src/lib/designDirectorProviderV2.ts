@@ -9,6 +9,7 @@ import {
   validateDesignDirectorPlan,
   type DesignDirectorPlan,
 } from "./designDirectorPlanV2.js";
+import type { LoadedDesignQualityExemplars } from "./designDirectorV2ExemplarExperiment.js";
 
 export const OPENAI_DESIGN_DIRECTOR_V2_MODEL = "gpt-5.6-sol";
 
@@ -38,12 +39,19 @@ export interface DesignDirectorV2Provider {
 export const V2_SUPPORTING_DESIGN_GUIDANCE = [
   "Supporting design should make the room feel visually complete, layered, welcoming, and professionally styled—not merely functionally organized.",
   "Prioritize additions that materially improve the visible composition: visual weight, softness, organic form, texture, scale variation, vertical interest, foreground/middle-ground/background depth, and the relationship between furnished and open areas.",
-  "Functional support items such as cable management, printer storage, waste storage, and organizational hardware may be specified when useful, but they should not consume the design's supporting vocabulary at the expense of visible interior-design elements.",
+  "Functional support items may be specified when they genuinely solve an observed need, but they should not consume the design's supporting vocabulary at the expense of visible interior-design elements.",
   "Think like an interior designer preparing the room for an editorial photograph, while keeping it believable as a real home.",
   "Consider furnishings, greenery, textiles, art, lighting, baskets, books, ceramics, occasional furniture, and other supporting elements freely when they improve the composition. These are examples, not requirements.",
   "Do not maximize item count. A few substantial, well-scaled additions are preferable to many small accessories.",
   "Preserve negative space where it strengthens the design, but make sure the finished image has enough visual layering, softness, scale variation, and material richness to feel intentionally designed rather than sparsely furnished.",
   "Existing finishes may also be refined when authorized and when doing so materially strengthens the design. Do not preserve an existing finish merely because it already exists.",
+].join("\n");
+
+export const V2_CROSS_ROOM_TONAL_LIGHTING_GUIDANCE = [
+  "Evaluate the photographed room's existing tonal weight first. Earthy Modern does not mean maximizing brown, walnut, espresso, tobacco, beige, or charcoal; when a substantial dark or medium-dark material mass exists, consider tonal counterbalance and seek range rather than repetition. Dark materials remain valid when they intentionally provide grounding, hierarchy, or contrast.",
+  "The combined effect should feel current, relaxed, residential, sophisticated, tactile, warm, and collected rather than unintentionally rustic, farmhouse, traditionally executive, heavy transitional, generically brown, or artificially aged. Judge material, silhouette, proportion, finish, and visual weight together; aged materials remain allowed when compositionally appropriate.",
+  "Describe lighting as a whole-room atmosphere: soft natural illumination, warm-neutral light, luminous but realistic exposure, gentle dimensional shadows, gradual transitions, natural highlight rolloff, and tactile material response. Avoid cool gray cast, clinical brightness, harsh contrast, isolated orange pools, and flat uniform exposure. Never invent windows, hardwired fixtures, or architectural lighting infrastructure.",
+  "Before returning the plan, assess foreground, middle ground, background, vertical and floor planes, visual weight, scale, softness, texture, negative space, tonal range, organic versus rectilinear balance, circulation, and completeness. Resolve areas that feel unresolved, unnecessarily heavy, repetitive, sparse, or cluttered while preserving intentional breathing room.",
 ].join("\n");
 
 export const V2_PRINCIPLE_FIRST_RECALIBRATION_GUIDANCE = [
@@ -86,7 +94,7 @@ export function buildDesignDirectorV2Prompt(input: DesignDirectorV2Input): strin
     "- Architecture is not furniture. Preserve all grounded architecture, openings, camera, crop, proportions, and circulation.",
     "- Existing function may remain without preserving the exact visible movable object, but replace it only when replacement is materially beneficial.",
     "- Separate functional requirements from exact object preservation. Keep a movable object exactly only when its scale, material, condition, and position intentionally support the design.",
-    "- Never use a generic room checklist. A home office does not automatically need a new desk, chair, lamp, and storage when those functions already exist.",
+    "- Never use a generic room checklist or assume replacement versions of conventional furnishings associated with a room type. Evaluate the photographed room, its actual functional requirements, usable furnishings, circulation, and design opportunity first.",
     "- Select zero or more catalog products only when they genuinely improve this exact composition. Selected products remain exact and shoppable.",
     "- Put every eligible product in catalogDecisions exactly once as selected or rejected, with a room-specific rationale.",
     "- Design the entire visible room, not merely the catalog products. Eligible catalog products should be incorporated when they genuinely improve the design, but the catalog is not the complete furnishing vocabulary of the finished room.",
@@ -94,6 +102,7 @@ export function buildDesignDirectorV2Prompt(input: DesignDirectorV2Input): strin
     "- Record those generated, non-catalog additions only in supportingDesign. Choose them through design judgment, never a required checklist or category quota. Do not add an item merely because its category is available.",
     V2_SUPPORTING_DESIGN_GUIDANCE,
     V2_PRINCIPLE_FIRST_RECALIBRATION_GUIDANCE,
+    V2_CROSS_ROOM_TONAL_LIGHTING_GUIDANCE,
     "- A rejected catalog product rejects that exact product, not its entire category. Exclude a whole category only for a genuine room-specific design, architecture, circulation, function, or buildability reason.",
     "- Evaluate foreground, middle ground, background, vertical surfaces, floor area, visual weight, scale, softness, texture, and negative space as one complete composition.",
     "- Negative space must be intentional. Do not leave a large visually inactive area merely because no suitable catalog product exists.",
@@ -124,7 +133,10 @@ export function buildDesignDirectorV2Prompt(input: DesignDirectorV2Input): strin
   ].join("\n");
 }
 
-export function buildDesignDirectorV2UserContent(input: DesignDirectorV2Input): unknown[] {
+export function buildDesignDirectorV2UserContent(
+  input: DesignDirectorV2Input,
+  exemplars?: LoadedDesignQualityExemplars,
+): unknown[] {
   const content: unknown[] = [
     {
       type: "text",
@@ -135,6 +147,22 @@ export function buildDesignDirectorV2UserContent(input: DesignDirectorV2Input): 
       image_url: { url: input.sourceImageUrl, detail: "high" },
     },
   ];
+  if (exemplars) {
+    content.push({
+      type: "text",
+      text: "The following four images are reasoning-only North + Neighbor design-quality exemplars. They have zero source-room, architecture, layout, object, or catalog authority. Extract approximately 3–5 transferable relationships from the set; do not copy their objects or layouts, and keep the extracted principles internal rather than serializing them into the plan.",
+    });
+    for (const exemplar of exemplars.images) {
+      content.push({
+        type: "text",
+        text: `DESIGN-QUALITY EXEMPLAR IMAGE ${exemplar.imageNumber}: reasoning reference only; never send this image to a renderer.`,
+      });
+      content.push({
+        type: "image_url",
+        image_url: { url: exemplar.dataUrl, detail: "high" },
+      });
+    }
+  }
   for (const candidate of input.eligibleCatalogCandidates) {
     const imageUrl = candidate.primaryReferenceImage?.url ?? candidate.imageUrls?.[0];
     if (!candidate.id || !imageUrl) continue;
@@ -174,6 +202,10 @@ function responseText(payload: unknown): string {
 export class OpenAiDesignDirectorV2Provider implements DesignDirectorV2Provider {
   readonly id = `openai/${OPENAI_DESIGN_DIRECTOR_V2_MODEL}`;
 
+  constructor(
+    private readonly exemplars?: LoadedDesignQualityExemplars,
+  ) {}
+
   async createPlan(
     input: DesignDirectorV2Input,
     log: PipelineLogger,
@@ -196,7 +228,7 @@ export class OpenAiDesignDirectorV2Provider implements DesignDirectorV2Provider 
         model: OPENAI_DESIGN_DIRECTOR_V2_MODEL,
         messages: [
           { role: "system", content: buildDesignDirectorV2Prompt(input) },
-          { role: "user", content: buildDesignDirectorV2UserContent(input) },
+          { role: "user", content: buildDesignDirectorV2UserContent(input, this.exemplars) },
         ],
         response_format: {
           type: "json_schema",
@@ -236,6 +268,19 @@ export class OpenAiDesignDirectorV2Provider implements DesignDirectorV2Provider 
   }
 }
 
+let configuredExemplars: LoadedDesignQualityExemplars | undefined;
+
+export function configureDesignDirectorV2Exemplars(
+  exemplars: LoadedDesignQualityExemplars,
+): void {
+  configuredExemplars = exemplars;
+}
+
 export function configuredDesignDirectorV2Provider(): DesignDirectorV2Provider {
-  return new OpenAiDesignDirectorV2Provider();
+  if (!configuredExemplars) {
+    throw new Error(
+      "Design Director V2 startup configuration is incomplete: approved design-quality exemplars were not loaded",
+    );
+  }
+  return new OpenAiDesignDirectorV2Provider(configuredExemplars);
 }

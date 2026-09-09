@@ -233,5 +233,13 @@
       "tag": "0032_restyle_job_design_director_validation",
       "breakpoints": true
     }
+    ,
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1788833000000,
+      "tag": "0033_home_variant_pipeline",
+      "breakpoints": true
+    }
   ]
 }

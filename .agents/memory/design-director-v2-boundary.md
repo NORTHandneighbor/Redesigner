@@ -3,11 +3,11 @@ name: Design Director V2 boundary
 description: Product constraints for proving the simplified V2 redesign pipeline alongside the frozen V1 baseline.
 ---
 
-Design Director V2 is a separate durable orchestration path. V1 remains the default customer pipeline and baseline. Enabling V2 exposes only its internal acceptance path; it does not redirect customer requests. Durable claims and restart recovery must always filter by pipeline version.
+Design Director V2 is a separate durable end-to-end orchestration path. V1 remains the default customer pipeline and rollback baseline. Server configuration selects V1 or V2 for ordinary guest and authenticated requests; durable claims and recovery always filter by the persisted pipeline version.
 
 **Why:** V2 is intended to prove a simpler architecture without risking production behavior or accidentally inheriting V1's multi-stage creative-planning complexity.
 
-**How to apply:** Reuse deterministic transport, storage, catalog truth, fit, architecture, fidelity, and post-render QC utilities where appropriate. Do not port RoomProgram role generation, evidence graphs, composition richness/assignment bookkeeping, creative schema repair loops, or other V1 creative planners unless a later V2 specification explicitly requires them.
+**How to apply:** Reuse deterministic transport, storage, catalog preparation, fit, architecture, fidelity, and report-only post-render QC utilities where appropriate. Keep V2 creative planning in the Design Director rather than importing V1 composition richness/assignment bookkeeping or repair loops.
 
 The V2 creative output is a compact `DesignDirectorPlan`: broad intent, function, transformation level, eligible catalog selections, preserve/redesign lists, natural-language design moves, and material/lighting/styling direction. Product IDs must come from the supplied eligible set. The plan never carries coordinates, dimensions, evidence IDs, fake products, search terms, or V1 composition bookkeeping.
 
@@ -23,7 +23,7 @@ Supporting design must prioritize visible interior-design completeness over oper
 
 **How to apply:** Keep implementation mechanics in the validated plan, but express them as concealed cables and discreet organization in renderer prose. Compile visible supporting items into fluent composition, not an installation inventory; never hard-code the illustrative chair/table example into every room.
 
-V2 makes one provider-abstracted multimodal creative call with the source room, structured facts, house guidance, request context, and eligible catalog references together. It checkpoints the validated compact plan and stops before rendering.
+V2 makes one provider-abstracted multimodal creative call with the source room, structured facts, approved reasoning-only exemplars, house guidance, request context, and eligible catalog references. It validates and checkpoints the compact plan, compiles a generic renderer brief, performs one GPT Image render, runs non-compensating QC, and persists output plus selected-product provenance.
 
 The director must account for every eligible catalog product exactly once, separate functional requirements from exact-object retention, and self-assess whole-room completeness. Major exclusions need room-specific reasons, not a generic negative list.
 
@@ -37,7 +37,7 @@ The V2 renderer compiler is also a standalone boundary: it produces five fixed n
 
 **Why:** Acceptance initially passed one office fixture while unsafe schema-valid prose and overlong plans could still escape through the reusable compiler. Compiler-owned invariants prevent later runtime callers from bypassing acceptance-only checks.
 
-**How to apply:** Keep reference sources and product IDs internal, log only image number/kind/label, combine compatible lamp base and shade selections as one complete lamp, and keep compiler acceptance separate from image generation.
+**How to apply:** Keep reference sources and product IDs internal, log only image number/kind/label, combine compatible lamp base and shade selections as one complete lamp, and send the renderer only the original room plus selected catalog references. Exemplars and prior generated images never cross this boundary.
 
 The approved plan is the reasoning artifact, not a field-by-field renderer transcript. Deterministic compilation targets 220–300 words with a hard maximum of 325, without another model call. Preserve architecture, primary composition, major furniture/finish changes, primary placement, catalog fidelity/reference mapping, and critical circulation. Supporting purposes, rejection rationale, assessments, and hardware mechanics are not renderer instructions.
 

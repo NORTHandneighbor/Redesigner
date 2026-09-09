@@ -1,10 +1,15 @@
 import app from "./app";
+import path from "node:path";
 import { logger } from "./lib/logger";
 import { startGuestObjectCleanup } from "./lib/guestCleanup";
 import { probeGraderHealth } from "./lib/interiorRestyle";
 import { resumeRestyleJobs } from "./lib/restyleJobs";
 import { resumeDesignDirectorV2Jobs } from "./lib/designDirectorV2";
 import { configuredRedesignPipelineVersion } from "./lib/redesignPipelineVersion";
+import {
+  configureDesignDirectorV2Exemplars,
+} from "./lib/designDirectorProviderV2";
+import { loadDesignQualityExemplars } from "./lib/designDirectorV2ExemplarExperiment";
 
 const rawPort = process.env["PORT"];
 
@@ -16,6 +21,18 @@ if (!rawPort) {
 
 const port = Number(rawPort);
 const redesignPipelineVersion = configuredRedesignPipelineVersion();
+
+// V2 has four hash- and dimension-locked reasoning exemplars. Resolve them
+// before opening the listener so a missing or drifted authority fails startup,
+// never silently falling back to an unqualified prompt.
+if (redesignPipelineVersion === "v2") {
+  const cwd = process.cwd();
+  const workspaceRoot = cwd.endsWith(path.join("artifacts", "api-server"))
+    ? path.resolve(cwd, "../..")
+    : cwd;
+  const exemplars = await loadDesignQualityExemplars(workspaceRoot);
+  configureDesignDirectorV2Exemplars(exemplars);
+}
 
 if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);

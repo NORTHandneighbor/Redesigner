@@ -133,7 +133,15 @@ export async function loadDesignQualityExemplars(
   const images: Array<{ dataUrl: string; imageNumber: number }> = [];
   for (const expected of DESIGN_QUALITY_EXEMPLARS) {
     const exactPath = path.resolve(workspaceRoot, expected.path);
-    const buffer = await fs.readFile(exactPath);
+    let buffer: Buffer;
+    try {
+      buffer = await fs.readFile(exactPath);
+    } catch (error) {
+      throw new Error(
+        `Design-quality exemplar startup configuration missing: ${expected.path}`,
+        { cause: error },
+      );
+    }
     const sha256 = createHash("sha256").update(buffer).digest("hex");
     const dimensions = pngDimensions(buffer);
     if (sha256 !== expected.sha256) {

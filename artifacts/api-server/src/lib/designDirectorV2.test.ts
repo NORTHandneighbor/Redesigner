@@ -84,6 +84,7 @@ describe("Design Director V2 orchestration", () => {
                   sourceStorageKey: "/objects/source",
                   roomType: "home-office",
                   moodId: "warm-collected",
+                  roomProgram: {},
                   roomAnalysis: {
                     version: 1,
                     observedRoomType: "home-office",
@@ -125,6 +126,7 @@ describe("Design Director V2 orchestration", () => {
                     },
                   },
                   products: [],
+                  candidateSnapshot: {},
                 }]),
               }
             : Promise.resolve([]),
@@ -141,11 +143,11 @@ describe("Design Director V2 orchestration", () => {
   it("claims only V2, invokes the provider, and completes at the validation boundary", async () => {
     const info = vi.fn();
     startDesignDirectorV2Job("v2-job", { info });
-    await vi.waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(4));
 
     expect(mockEq).toHaveBeenCalledWith("pipelineVersion", "v2");
     expect(mockSet).toHaveBeenCalledWith(expect.objectContaining({
-      status: "completed",
+      status: "running",
       progress: "Design Director V2 objective validation complete",
       designDirectorOriginalPlan: plan,
       designDirectorPlan: plan,
@@ -170,10 +172,22 @@ describe("Design Director V2 orchestration", () => {
         return { where: () => Promise.resolve([]) };
       },
     }));
-    mockSelect.mockReturnValue({
+    let selectCall = 0;
+    mockSelect.mockImplementation(() => {
+      selectCall += 1;
+      const rows = selectCall === 1
+        ? [{
+            id: "pre-render-v2",
+            status: "running",
+            pipelineVersion: "v2",
+            progress: "Planning the design",
+          }]
+        : [];
+      return {
       from: () => ({
-        where: () => Promise.resolve([]),
+        where: () => Promise.resolve(rows),
       }),
+      };
     });
     const { resumeDesignDirectorV2Jobs } = await import("./designDirectorV2.js");
     const info = vi.fn();
@@ -188,5 +202,25 @@ describe("Design Director V2 orchestration", () => {
       expect.objectContaining({ pipelineVersion: "v2", resumableJobCount: 0 }),
       "Recovered durable Design Director V2 jobs",
     );
+  });
+
+  it("fails closed for a V2 job that had reached rendering before restart", async () => {
+    mockSelect.mockReturnValue({
+      from: () => ({
+        where: () => Promise.resolve([{
+          id: "ambiguous-v2",
+          status: "running",
+          pipelineVersion: "v2",
+          progress: "Rendering your validated V2 design",
+          outputStorageKey: null,
+        }]),
+      }),
+    });
+    const { resumeDesignDirectorV2Jobs } = await import("./designDirectorV2.js");
+    await resumeDesignDirectorV2Jobs({ info: vi.fn() });
+    expect(mockSet).toHaveBeenCalledWith(expect.objectContaining({
+      status: "failed",
+      errorMessage: expect.stringMatching(/duplicate render/i),
+    }));
   });
 });

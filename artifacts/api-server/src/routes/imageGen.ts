@@ -29,6 +29,8 @@ import { requireAdmin } from "../lib/adminAccess.js";
 import { getShopTheLookItems } from "../lib/generatedImageProducts.js";
 import { createRateLimiter, createRateLimitMiddleware, sendRateLimited } from "../lib/rateLimit.js";
 import { startRestyleJob } from "../lib/restyleJobs.js";
+import { startDesignDirectorV2Job } from "../lib/designDirectorV2.js";
+import { configuredRedesignPipelineVersion } from "../lib/redesignPipelineVersion.js";
 import { applyRedesignWatermark } from "../lib/redesignWatermark.js";
 import { ImageQualityError, validateGeneratedImage } from "../lib/imageQuality.js";
 import { analyzeSourceRoom } from "../lib/roomAnalysis.js";
@@ -177,6 +179,7 @@ router.post(
     const [existingJob] = await db
       .select({
         id: restyleJobsTable.id,
+        pipelineVersion: restyleJobsTable.pipelineVersion,
         accessToken: restyleJobsTable.accessToken,
         status: restyleJobsTable.status,
         progress: restyleJobsTable.progress,
@@ -186,7 +189,10 @@ router.post(
       .limit(1);
     if (existingJob) {
       sendExistingRestyleJob(res, existingJob);
-      if (existingJob.status === "queued") startRestyleJob(existingJob.id, req.log);
+      if (existingJob.status === "queued") {
+        if (existingJob.pipelineVersion === "v2") startDesignDirectorV2Job(existingJob.id, req.log);
+        else startRestyleJob(existingJob.id, req.log);
+      }
       return;
     }
 
@@ -275,6 +281,7 @@ router.post(
         .values({
           requestKey: requestId,
           accessToken,
+           pipelineVersion: configuredRedesignPipelineVersion(),
           ...(libraryToken ? { libraryToken } : {}),
           status: "queued",
           progress: "Preparing your redesign",
@@ -290,6 +297,7 @@ router.post(
         .returning({
           id: restyleJobsTable.id,
           accessToken: restyleJobsTable.accessToken,
+           pipelineVersion: restyleJobsTable.pipelineVersion,
           status: restyleJobsTable.status,
           progress: restyleJobsTable.progress,
         });
@@ -299,6 +307,7 @@ router.post(
           .select({
             id: restyleJobsTable.id,
             accessToken: restyleJobsTable.accessToken,
+            pipelineVersion: restyleJobsTable.pipelineVersion,
             status: restyleJobsTable.status,
             progress: restyleJobsTable.progress,
           })
@@ -307,12 +316,16 @@ router.post(
           .limit(1);
         if (!racingJob) throw new Error("Restyle job was not created");
         sendExistingRestyleJob(res, racingJob);
-        if (racingJob.status === "queued") startRestyleJob(racingJob.id, req.log);
+        if (racingJob.status === "queued") {
+          if (racingJob.pipelineVersion === "v2") startDesignDirectorV2Job(racingJob.id, req.log);
+          else startRestyleJob(racingJob.id, req.log);
+        }
         return;
       }
        req.log.info({ jobId: job.id, styleId: normalizedStyleId, storageKey }, "Queued durable room redesign");
       sendExistingRestyleJob(res, job);
-      startRestyleJob(job.id, req.log);
+       if (job.pipelineVersion === "v2") startDesignDirectorV2Job(job.id, req.log);
+       else startRestyleJob(job.id, req.log);
     } catch (err) {
       req.log.error({ err }, "Could not queue GPT Image 2 restyle");
       res.status(500).json({ error: "Couldn't start the redesign. Please try again." });
@@ -345,7 +358,10 @@ router.post(
         return;
       }
 
-      if (job.status === "queued") startRestyleJob(job.id, req.log);
+      if (job.status === "queued") {
+        if (job.pipelineVersion === "v2") startDesignDirectorV2Job(job.id, req.log);
+        else startRestyleJob(job.id, req.log);
+      }
 
       if (job.status === "completed" && job.outputStorageKey) {
         let outputUrl: string;
@@ -514,6 +530,7 @@ router.post("/image-gen/saved-designs/:id/regenerate", async (req: Request, res:
       .select({
         id: restyleJobsTable.id,
         accessToken: restyleJobsTable.accessToken,
+        pipelineVersion: restyleJobsTable.pipelineVersion,
         status: restyleJobsTable.status,
         progress: restyleJobsTable.progress,
       })
@@ -525,7 +542,10 @@ router.post("/image-gen/saved-designs/:id/regenerate", async (req: Request, res:
       .limit(1);
     if (existing) {
       sendExistingRestyleJob(res, existing);
-      if (existing.status === "queued") startRestyleJob(existing.id, req.log);
+      if (existing.status === "queued") {
+        if (existing.pipelineVersion === "v2") startDesignDirectorV2Job(existing.id, req.log);
+        else startRestyleJob(existing.id, req.log);
+      }
       return;
     }
 
@@ -563,6 +583,7 @@ router.post("/image-gen/saved-designs/:id/regenerate", async (req: Request, res:
     const [job] = await db
       .insert(restyleJobsTable)
       .values({
+        pipelineVersion: sourceJob.pipelineVersion === "v2" ? "v2" : "v1",
         requestKey: requestId,
         accessToken,
         libraryToken,
@@ -594,12 +615,14 @@ router.post("/image-gen/saved-designs/:id/regenerate", async (req: Request, res:
       })
       .returning({
         id: restyleJobsTable.id,
+        pipelineVersion: restyleJobsTable.pipelineVersion,
         accessToken: restyleJobsTable.accessToken,
         status: restyleJobsTable.status,
         progress: restyleJobsTable.progress,
       });
     sendExistingRestyleJob(res, job);
-    startRestyleJob(job.id, req.log);
+    if (job.pipelineVersion === "v2") startDesignDirectorV2Job(job.id, req.log);
+    else startRestyleJob(job.id, req.log);
   } catch (err) {
     req.log.error({ err, sourceJobId: designId }, "Could not regenerate saved redesign");
     res.status(500).json({ error: "Could not regenerate this design." });

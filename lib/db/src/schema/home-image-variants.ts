@@ -14,6 +14,7 @@ export const homeImageVariantsTable = pgTable("home_image_variants", {
     .references(() => homeImagesTable.id, { onDelete: "cascade" }),
   storageKey: text("storage_key").notNull(),
   kind: text("kind").notNull().default("restyle"),
+  pipelineVersion: text("pipeline_version").notNull().default("v1"),
   label: text("label"),
   /**
    * Human-review gate: "pending" | "approved" | "rejected".

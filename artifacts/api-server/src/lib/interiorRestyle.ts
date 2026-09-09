@@ -2533,7 +2533,8 @@ export async function callInteriorDesign(
   const pinnedOutputSize = await outputSizeForSource(sourceUrl);
   // Some legacy callers supply their own prompt rather than buildRestylePrompt.
   // Do not duplicate or expand the concise renderer brief's authority section.
-  const sourceInvariants = prompt.includes("ORIGINAL ROOM AUTHORITY —")
+  const sourceInvariants = prompt.includes("ORIGINAL ROOM AUTHORITY —") ||
+    prompt.includes("ORIGINAL ROOM\n")
     ? ""
     : `${describeOpeningInventory(options.roomAnalysis)} ${describeFunctionCriticalItems(options.roomAnalysis, loadRoomRulesGuidance())} ` +
       "Preserve the exact source camera position, crop, orientation, and lens perspective. HARD FAIL: invented opening.";
@@ -2564,7 +2565,8 @@ export async function callInteriorDesign(
   try {
     let firstEditedImage: GeneratedImage;
     if (plannedItems.length > 0) {
-      const rendererPrompt = prompt.includes("ORIGINAL ROOM AUTHORITY —")
+      const rendererPrompt = prompt.includes("ORIGINAL ROOM AUTHORITY —") ||
+        prompt.includes("ORIGINAL ROOM\n")
         ? prompt
         : buildRestylePrompt(
             options.styleId,
@@ -2720,6 +2722,13 @@ export async function callInteriorDesign(
       selected_candidate: candidateImages.indexOf(selectedCandidate.image) === 1 ? "B" : "A",
       candidate_totals: candidateGrades.map((grade) => grade?.total ?? null),
     }, "Selected strongest independently generated room candidate");
+    if (options.allowRenderRetry === false) {
+      return {
+        buffer: selectedCandidate.image.buffer,
+        graded: selectedCandidate.grade !== null,
+        structuralGrade: selectedCandidate.grade,
+      };
+    }
     const { image, graded, structuralGrade } = await runGeneratedImageWithGradeCheck(
       selectedCandidate.image,
       sourceUrl,

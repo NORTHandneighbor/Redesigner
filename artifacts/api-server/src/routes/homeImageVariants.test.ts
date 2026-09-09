@@ -92,16 +92,23 @@ vi.mock("@workspace/db", () => {
     },
     homeImagesTable,
     homeImageVariantsTable,
+    restyleJobsTable: { id: "jobId", requestKey: "requestKey" },
     renderReviewsTable: { storageKey: "storageKey", reviewStatus: "reviewStatus" },
     usersTable: {},
     catalogItems: {},
     REVIEW_STATUSES: ["pending", "approved", "rejected"],
+    REDESIGN_PIPELINE_VERSIONS: ["v1", "v2"],
   };
 });
 
 vi.mock("drizzle-orm", () => ({
   eq: vi.fn((_col: unknown, val: unknown) => val),
   desc: vi.fn(),
+}));
+
+const mockStartDesignDirectorV2Job = vi.hoisted(() => vi.fn());
+vi.mock("../lib/designDirectorV2.js", () => ({
+  startDesignDirectorV2Job: mockStartDesignDirectorV2Job,
 }));
 
 // Mock storage — no real GCS calls.
@@ -612,6 +619,99 @@ describe("POST /home-images/:id/restyle", () => {
       .set(AUTH_HEADER)
       .send({ imageKey: "concept1", styleId: "warm-minimal" });
     expect(reviewValuesSpy).toHaveBeenCalledWith(expect.objectContaining({ gradingStatus: "ungraded" }));
+  });
+});
+
+describe("authenticated V2 restyle intent idempotency", () => {
+  const body = {
+    imageKey: "concept-1",
+    roomType: "bedroom",
+    styleId: "earthy-modern",
+    moodId: "warm-collected",
+    dimensions: { widthFt: 12, lengthFt: 14 },
+    label: "Primary",
+  };
+
+  beforeEach(() => {
+    vi.stubEnv("REDESIGN_PIPELINE_VERSION", "v2");
+    vi.clearAllMocks();
+  });
+
+  it("returns the same queued job for duplicate same-intent posts", async () => {
+    const job = {
+      id: "job-1", requestKey: "stable", accessToken: "cap",
+      status: "queued", progress: "Preparing", sourceStorageKey: PARENT_IMAGE.storageKey,
+    };
+    const rows = [[{ authVersion: 0 }], [PARENT_IMAGE], [], [{ authVersion: 0 }], [PARENT_IMAGE], [job]];
+    let call = 0;
+    mockDbSelect.mockImplementation(() => ({
+      from: () => ({ where: () => ({ limit: () => Promise.resolve(rows[call++] ?? []) }) }),
+    }));
+    mockDbInsert.mockReturnValue({
+      values: () => ({ returning: () => Promise.resolve([job]) }),
+    });
+    const app = buildApp();
+    const first = await request(app).post("/home-images/img-1/restyle").set(AUTH_HEADER).send(body);
+    const second = await request(app).post("/home-images/img-1/restyle").set(AUTH_HEADER).send(body);
+    expect(first.status).toBe(202);
+    expect(second.status).toBe(202);
+    expect(second.body).toMatchObject({ jobId: "job-1", jobToken: "cap" });
+    expect(mockDbInsert).toHaveBeenCalledTimes(1);
+  });
+
+  it("changes the derived request key when dimensions change", async () => {
+    const inserted: unknown[] = [];
+    let selectCall = 0;
+    mockDbSelect.mockImplementation(() => ({
+      from: () => ({ where: () => ({
+        limit: () => {
+          const phase = selectCall++ % 3;
+          return Promise.resolve(phase === 0 ? [{ authVersion: 0 }] : phase === 1 ? [PARENT_IMAGE] : []);
+        },
+      }) }),
+    }));
+    mockDbInsert.mockImplementation(() => ({
+      values: (value: unknown) => {
+        inserted.push(value);
+        return { returning: () => Promise.resolve([{
+          id: `job-${inserted.length}`, accessToken: "cap", status: "queued", progress: "Preparing",
+        }]) };
+      },
+    }));
+    const app = buildApp();
+    await request(app).post("/home-images/img-1/restyle").set(AUTH_HEADER).send(body);
+    await request(app).post("/home-images/img-1/restyle").set(AUTH_HEADER)
+      .send({ ...body, dimensions: { widthFt: 13, lengthFt: 14 } });
+    expect((inserted[0] as { requestKey: string }).requestKey)
+      .not.toBe((inserted[1] as { requestKey: string }).requestKey);
+  });
+
+  it("creates one deterministic retry after failure and reuses it while running", async () => {
+    const failed = {
+      id: "failed-job", requestKey: "base-key", accessToken: "old",
+      status: "failed", progress: "Failed", sourceStorageKey: PARENT_IMAGE.storageKey,
+    };
+    const running = {
+      id: "retry-job", requestKey: "retry-key", accessToken: "retry-cap",
+      status: "running", progress: "Rendering", sourceStorageKey: PARENT_IMAGE.storageKey,
+    };
+    const rows = [
+      [{ authVersion: 0 }], [PARENT_IMAGE], [failed], [],
+      [{ authVersion: 0 }], [PARENT_IMAGE], [failed], [running],
+    ];
+    let call = 0;
+    mockDbSelect.mockImplementation(() => ({
+      from: () => ({ where: () => ({ limit: () => Promise.resolve(rows[call++] ?? []) }) }),
+    }));
+    mockDbInsert.mockReturnValue({
+      values: () => ({ returning: () => Promise.resolve([running]) }),
+    });
+    const app = buildApp();
+    const retry = await request(app).post("/home-images/img-1/restyle").set(AUTH_HEADER).send(body);
+    const repeat = await request(app).post("/home-images/img-1/restyle").set(AUTH_HEADER).send(body);
+    expect(retry.body.jobId).toBe("retry-job");
+    expect(repeat.body).toMatchObject({ jobId: "retry-job", jobToken: "retry-cap" });
+    expect(mockDbInsert).toHaveBeenCalledTimes(1);
   });
 });
 

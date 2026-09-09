@@ -208,7 +208,7 @@ function createScoutPredictionContext(
   };
 }
 
-async function ensureReviewRecord(
+export async function ensureReviewRecord(
   outputStorageKey: string,
   gradingStatus: string | null,
 ): Promise<void> {

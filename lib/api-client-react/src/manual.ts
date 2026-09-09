@@ -28,6 +28,7 @@ export interface RestyleHomeImageRequest {
   };
   /** Optional lighting mood ('light-timeless' | 'warm-collected' | 'moody-cozy'). Defaults to warm-collected. */
   moodId?: string;
+  requestId?: string;
   /** Exact catalog IDs to exclude before safe room planning. */
   excludedProductIds?: string[];
   /** Use the existing deterministic smaller furnishing plan. */
@@ -47,12 +48,36 @@ export async function restyleHomeImage(
   body: RestyleHomeImageRequest,
   options?: RequestInit,
 ): Promise<HomeImageVariant> {
-  return customFetch<HomeImageVariant>(`/api/home-images/${parentId}/restyle`, {
+  const response = await customFetch<HomeImageVariant | {
+    jobId: string; jobToken: string; status: string; pipelineVersion: "v2"; parentId: string;
+  }>(`/api/home-images/${parentId}/restyle`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
     ...options,
   });
+  if (!("jobId" in response)) return response;
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const status = await customFetch<{
+      status: string; result?: { outputStorageKey?: string };
+    }>("/api/image-gen/restyle-status", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jobId: response.jobId, jobToken: response.jobToken }),
+      ...options,
+    });
+    if (status.status === "failed") throw new Error("Redesign failed");
+    if (status.status === "completed") {
+      return customFetch<HomeImageVariant>(`/api/home-images/${parentId}/restyle-materialize`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jobId: response.jobId, jobToken: response.jobToken }),
+        ...options,
+      });
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+  }
+  throw new Error("Redesign timed out while waiting for completion");
 }
 
 export interface VariantOrderResponse {

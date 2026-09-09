@@ -1,0 +1,316 @@
+V2 Production Integration — Cross-Room Candidate
+The V2 production-readiness audit is accepted.
+We are now promoting the validated general-purpose V2 components into a complete end-to-end V2 path so I can manually test new room types through the normal application.
+This is NOT another office experiment.
+Do not use Plan C, Plan E, Plan F, Unknown-02, Unknown-05, Experiment 9 or Experiment 10 as runtime references.
+Do not introduce generated redesign images as visual authorities.
+Do not introduce two-stage restoration.
+1. Route normal requests according to configured pipeline version
+Ordinary guest and authenticated redesign job creation must respect:
+REDESIGN_PIPELINE_VERSION=v1 | v2
+Behavior:
+v1 -> existing V1 behavior unchanged
+v2 -> complete V2 pipeline
+Do not permanently remove V1.
+Preserve rollback capability.
+Do not add room-specific routing.
+2. Complete the V2 runtime
+A normal V2 job must execute:
+source room
+-> room understanding
+-> catalog candidates
+-> Design Director
+-> DesignDirectorPlan
+-> objective validation
+-> at most one objective correction
+-> generic CanonicalVisualBrief renderer compiler
+-> GPT Image
+-> QC
+-> output persistence
+-> selected-product provenance / Shop the Look
+Reuse the existing tested V2 modules.
+Do not recreate these systems inside the route.
+3. Remove office-specific executable guidance
+Remove unconditional cross-room Design Director examples involving:
+home office
+desk
+printer
+printer storage
+cable management
+Replace them with room-agnostic reasoning.
+The general principle is:
+Do not assume that a room needs replacement versions of every conventional
+furnishing associated with its room type.
+
+Evaluate the actual photographed room, its functional requirements,
+existing usable furnishings, circulation and design opportunity.
+Do not substitute bedroom-, living-room-, dining-room-, kitchen-, or other
+room-specific examples.
+Keep the prompt genuinely cross-room.
+4. Activate cross-room design-quality exemplars for the Design Director
+Connect the existing approved cross-room North + Neighbor design-quality
+exemplars to ordinary V2 Design Director calls.
+These exemplars are reasoning references only.
+They must NOT be supplied to GPT Image.
+The Design Director should internally extract approximately 3–5
+transferable compositional principles relevant to the source room:
+hierarchy
+scale relationships
+visual weight
+asymmetry
+depth
+softness
+negative space
+material relationships
+organic counterpoint
+lighting atmosphere
+Extract relationships, not object prescriptions.
+Do not copy exemplar layouts or objects.
+Do not serialize extracted principles into DesignDirectorPlan.
+If the approved exemplar files cannot be resolved unambiguously, fail
+startup/configuration clearly rather than guessing.
+5. Promote tonal-balance reasoning
+Add the general Plan F learning to the production Design Director.
+Earthy Modern does NOT mean maximizing:
+brown
+walnut
+espresso
+tobacco
+beige
+charcoal
+Evaluate the existing room's tonal weight first.
+Existing dominant materials are already part of the finished palette.
+If the source room already contains a substantial dark or medium-dark
+material mass, consider counterbalancing it rather than automatically
+repeating it across new furnishings.
+Seek tonal range rather than tonal repetition.
+Dark materials remain valid when they intentionally provide grounding,
+hierarchy or contrast.
+Do not implement material quotas, numeric ratios or prohibited-material
+lists.
+6. Promote contemporary-over-aged reasoning
+North + Neighbor / Earthy Modern should feel:
+current
+relaxed
+residential
+sophisticated
+tactile
+warm
+collected
+It should not drift unintentionally toward:
+rustic
+farmhouse
+traditional executive
+heavy transitional
+generically brown
+artificially aged
+Evaluate the combined effect of material, silhouette, proportion, finish
+and visual weight rather than approving each object independently.
+Aged brass or other aged materials remain allowed when compositionally
+appropriate. Do not create blanket prohibitions.
+7. Promote soft-luminous atmosphere reasoning
+Lighting direction must describe the whole-room atmosphere, not merely
+fixture selection.
+Target:
+soft natural illumination
+warm-neutral light
+luminous but realistic exposure
+gentle dimensional shadows
+gradual light-to-shadow transitions
+natural highlight rolloff
+tactile material response
+Avoid:
+cool gray ambient cast
+clinical brightness
+harsh contrast
+isolated orange light pools
+flat uniform office-like exposure
+Do not invent windows, hardwired fixtures or architectural lighting
+infrastructure.
+8. Preserve whole-room aesthetic reasoning
+Before returning the plan, evaluate the room as one composition:
+foreground / middle ground / background
+vertical and floor planes
+visual weight
+scale
+softness
+texture
+negative space
+tonal range
+organic vs rectilinear balance
+circulation
+completeness
+Ask whether any visible area feels unresolved, unnecessarily heavy,
+repetitive, sparse or cluttered.
+This remains qualitative/model-driven.
+No scoring matrix or creative deterministic rules.
+9. Preserve recalibration-before-deletion
+Keep the existing production V2 principle:
+When a useful design move creates a problem in scale, density, hierarchy,
+placement or circulation, first consider preserving its design function
+through recalibration.
+Recalibration may alter:
+scale
+proportion
+visual weight
+placement
+spacing
+silhouette
+material
+density
+height
+quantity
+relationship
+Do not preserve an object merely because a previous plan used it.
+10. Connect the existing generic V2 renderer compiler
+After objective validation, compile the validated V2 plan using the
+existing tested generic CanonicalVisualBrief compiler.
+Preserve:
+five renderer sections
+semantic deduplication
+canonical phrase realization
+progressive semantic compression
+<=325-word hard maximum
+material-direction protection
+lighting-direction protection
+catalog assembly fidelity
+Do not add an LLM summarization step.
+Do not raw-truncate.
+11. Promote relational renderer communication
+Renderer compilation should preserve important relationships where the
+plan supplies them:
+primary vs secondary visual mass
+scale relationships
+density
+hierarchy
+circulation
+negative space
+organic counterpoint
+tonal counterbalance
+Do not convert this into coordinates, scores or numeric geometry.
+12. Promote clean photographic rendering
+Make the clean photographic behavior the normal V2 renderer standard.
+Desired distinction:
+SOFT LIGHT
+CRISP IMAGE
+Materials may show realistic physical texture.
+The photograph itself should remain:
+clean
+optically clear
+high-resolution
+naturally luminous
+warm-neutral
+photorealistic
+Avoid:
+film grain
+digital grain
+noise
+haze
+diffusion overlay
+matte film treatment
+vintage processing
+faded blacks
+global texture overlay
+heavy color grading
+Do not request hyper-sharpness, HDR or sterile commercial photography.
+13. Promote stronger exact-existing-object communication
+When a validated plan contains an exact-existing-object preserve, renderer
+compilation should explicitly distinguish it from function-only
+preservation.
+Exact preserve means:
+preserve visible geometry
+proportions
+silhouette
+material appearance
+position
+orientation
+construction
+Do not redesign or restyle that object.
+Apply this generically to any exact-preserve object.
+Do not hard-code desks, monitors or office furniture.
+Continue to acknowledge that GPT Image may not achieve pixel-perfect
+preservation. Do not falsify QC when geometry visibly changes.
+14. Renderer reference policy
+Normal V2 GPT Image calls may receive:
+Image 1 = original customer room
+subsequent images = selected catalog product references only
+Do NOT send:
+Design Director exemplars
+previous completed redesigns
+Unknown images
+Experiment images
+rejected catalog products
+15. QC
+Run V2 QC after generation.
+Keep technical QC.
+Separate evaluation conceptually into three non-compensating dimensions:
+DESIGN QUALITY
+SOURCE FIDELITY
+PHOTOGRAPHIC QUALITY
+At minimum report these separately.
+A high design score must not conceal source-geometry failure.
+A high source-fidelity score must not conceal poor design.
+A technically clean image must not conceal weak lighting or aesthetic
+quality.
+Do not introduce automatic regeneration based on these scores in this
+task.
+16. Product provenance / Shop the Look
+Persist only actual selected catalog products as shoppable provenance.
+supportingDesign remains non-shoppable.
+Do not create catalog/product records for generated supporting decor.
+Preserve the existing product IDs and reference mappings through render
+completion.
+17. Cross-room regression tests
+Add tests covering at minimum:
+bedroom
+living room
+dining room
+office
+Prove:
+no office-specific prompt leakage into non-office rooms
+supportingDesign works across room types
+tonal reasoning is room-agnostic
+lighting reasoning is room-agnostic
+exact-preserve behavior is object-agnostic
+catalog references remain selected-products-only
+exemplars reach Design Director but not renderer
+previous generated images never reach normal renderer
+<=325-word compiler maximum remains enforced
+V1 behavior remains unchanged when configured v1
+V2 routes end-to-end when configured v2
+18. Feature flag safety
+Do NOT switch the environment to V2 as part of implementation.
+Do NOT make V2 the default.
+Preserve:
+default = v1
+After implementation I will explicitly enable V2 for manual testing.
+19. Verification
+Run:
+targeted V2 tests
+renderer tests
+route/job tests
+provenance tests
+typecheck
+build
+startup probe
+Do not generate benchmark images during verification.
+Final report
+Report:
+files changed
+production routing changes
+Design Director changes
+exemplar loading behavior
+validator/correction behavior
+renderer compiler wiring
+renderer reference policy
+QC wiring
+provenance wiring
+V1 rollback status
+cross-room tests
+test results
+typecheck/build/startup results
+Then answer:
+Is the codebase now ready for me to explicitly enable V2 and perform
+manual customer-like testing across different room types?
+Do not enable V2 yourself.
+Do not generate an image.

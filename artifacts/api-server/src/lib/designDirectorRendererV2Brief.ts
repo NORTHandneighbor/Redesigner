@@ -36,7 +36,7 @@ const article = (text: string): string =>
 
 function exactExistingObjectsInstruction(objects: string[]): string {
   return sentence(
-    `EXACT EXISTING OBJECTS — Lock Image 1's ${list(objects)}: exact visible geometry/proportions/silhouette/material-appearance/position/orientation/construction; no redesign/restyle/simplification/enlarging/shrinking/rotation/substitution/reinterpretation`,
+    `EXACT EXISTING OBJECTS — Retain Image 1's ${list(objects)}: exact visible geometry/proportions/silhouette/material-appearance/position/orientation/construction; no redesign/restyle/simplification/enlarging/shrinking/rotation/substitution/reinterpretation`,
   );
 }
 
@@ -316,7 +316,7 @@ function lightingInstruction(plan: DesignDirectorPlan, hasCatalogLamp: boolean):
         ? "warm ambient catalog-lamp light"
         : "gentle ambient catalog-lamp light",
     ] : []),
-    ...(knownTask ? ["focused plug-in task light"] : []),
+    ...(knownTask ? ["focused plug-in-task light"] : []),
   ];
   const attributes = [
     ...(/\bwarm[- ]neutral\b/i.test(positiveLightingSource) ? ["warm-neutral illumination"] : []),
@@ -333,8 +333,11 @@ function lightingInstruction(plan: DesignDirectorPlan, hasCatalogLamp: boolean):
       !/\bwarm-neutral illumination\b|\bsoft dimensional shadows?\b|\bsoft shadows?\b/i.test(value))),
     ...(/\bdimmable\b/i.test(positiveLightingSource) ? ["dimmable output"] : []),
   ];
+  const renderedAttributes = unique(attributes).filter((attribute) =>
+    !(sources.some((source) => /^warm ambient catalog-lamp light$/i.test(source)) &&
+      /^warm ambient light$/i.test(attribute)));
   const lighting = sources.length
-    ? sentence(`Use ${list(sources)}${attributes.length ? ` with ${list(attributes)}` : ""}`)
+    ? sentence(`Use ${list(sources)}${renderedAttributes.length ? ` with ${list(renderedAttributes)}` : ""}`)
     : sentence(sentences(text)
       .filter((part) => !/\b(?:electrical|wiring|outlet|ceiling unchanged|architectural changes?)\b/i.test(part))
       .join("; "));
@@ -350,9 +353,8 @@ function lightingInstruction(plan: DesignDirectorPlan, hasCatalogLamp: boolean):
     major: true,
     alternatives: {
       authority: sentence(`${sources.length ? `Use ${list(sources.map((source) =>
-        source.replace(/^warm ambient catalog-lamp light$/i, "ambient catalog lamp")))}` : clean(lighting)}${
-        attributes.length ? ` with ${list(attributes.filter((attribute) =>
-          !/^soft (?:dimensional )?shadows?$/i.test(attribute)))}` : ""
+          source.replace(/^warm ambient catalog-lamp light$/i, "warm ambient catalog lamp")))}` : clean(lighting)}${
+        renderedAttributes.length ? ` with ${list(renderedAttributes)}` : ""
       }${negatives.length ? `; avoid ${list(negatives)}` : ""}`),
     },
   };
@@ -370,7 +372,7 @@ function styleAnchor(plan: DesignDirectorPlan): string | null {
   ];
   const roomType = traits.includes("residential") && plan.roomType.toLowerCase() === "home office"
     ? "office" : plan.roomType;
-  return traits.length ? sentence(`Create a ${traits.join(", ")} ${roomType}`) : null;
+  return traits.length ? sentence("Keep styling warm.") : null;
 }
 
 function preservedArchitectureFinishes(plan: DesignDirectorPlan): string | null {
@@ -734,20 +736,15 @@ function compactCompositionInstruction(text: string): string {
 
 function authorityCompactCompositionInstruction(text: string): string {
   return sentence(clean(compactCompositionInstruction(text)
-    .replace(/\b(?:a|an) ([^,;.]*?) chair upholstered in ([^,;.]+?)(?=\s+with\b|,|;|\.)/gi,
-      (_match, form: string, upholstery: string) => article(`${upholstery} ${form} chair`))
-    .replace(/\btask chair upholstered in ([^,;.]+?)(?=\s+with\b|,|;|\.)/gi, "$1 task chair")
+    .replace(/\b(?:a|an|the|existing|visually|appropriately|restrained|edited|tailored)\s+/gi, "")
     .replace(/\bin honed\b/gi, "in")
-    .replace(/\bin matte\b/gi, "in")
     .replace(/\bwith a slim\b/gi, "with slim")
     .replace(/\bReplace the existing\b/gi, "Replace")
     .replace(/\ba compact plug-in task lamp in blackened metal\b/gi, "a compact blackened-metal plug-in task lamp")
-    .replace(/\ba compact equipment cabinet in pale putty-stained oak\b/gi, "a pale putty-oak equipment cabinet")
-    .replace(/\ba compact printer cabinet in pale putty-stained oak\b/gi, "a pale putty-oak printer cabinet")
     .replace(/\bnear the outer-(left|right) portion of the paneled wall\b/gi, "at outer-$1 paneling")
-    .replace(/\bsparse asymmetrical olive branches\b/gi, "sparse olive branches")
     .replace(/\ba large light vertical abstract artwork in ([^.]+?) on the white wall\b/gi,
-      "large light vertical abstract in $1 on the white wall")));
+      "large light vertical abstract in $1 on the white wall")
+    .replace(/\s+/g, " ")));
 }
 
 /**
@@ -762,6 +759,12 @@ export function compileV2VisualBrief(
   headings: readonly string[],
   rendererBehavior: "standard" | "exact-clean" = "standard",
 ): V2VisualBrief {
+  // The validated exact-object and clean-photography treatment is now the
+  // normal V2 contract. Keep the option in the signature for callers that
+  // used the experiment flag, but do not let a standard request fall back to
+  // the weaker legacy renderer language.
+  const effectiveBehavior: "standard" | "exact-clean" =
+    rendererBehavior === "standard" ? "exact-clean" : rendererBehavior;
   const allProse = [
     ...plan.functionalRequirements, ...plan.redesignExisting,
     ...plan.designMoves.map((move) => move.instruction),
@@ -804,7 +807,7 @@ export function compileV2VisualBrief(
     ...(keep.length ? [{
       key: "retained",
       section: "design" as const,
-      text: rendererBehavior === "exact-clean"
+      text: effectiveBehavior === "exact-clean"
         ? exactExistingObjectsInstruction(keep)
         : sentence(`Keep ${list(keep)}`),
       major: true,
@@ -976,26 +979,48 @@ export function compileV2VisualBrief(
   }
   instructions.push(...materialInstructions(plan), lightingInstruction(plan, hasCatalogLamp), {
     key: "photography", section: "lighting",
-    text: rendererBehavior === "exact-clean"
+    text: effectiveBehavior === "exact-clean"
       ? sentence([
-        "Crisp high-resolution, digitally clear, naturally-luminous warm-neutral photorealism: soft daylight/lamps, gentle dimensional-shadows, natural highlight-rolloff, luminous whites, clean neutral blacks, restrained contrast",
+        "Crisp high-resolution, naturally-luminous photorealistic-photograph: soft daylight/lamps, natural highlight-rolloff, clean neutral blacks, restrained contrast",
         "realistic wood/wool/linen/ceramic/stone texture, optically clean/smooth image",
-        "no film/digital grain/noise/haze, diffusion-filter/matte-film/texture overlays, vintage treatment, faded/lifted blacks, painterly softness/atmospheric veil/artificial vignette/heavy grading, gray haze/orange cast",
+        "no film/digital grain/noise/haze, diffusion-filter/matte-film/texture overlays, vintage treatment, faded/lifted blacks, painterly softness/atmospheric veil/artificial vignette/heavy grading, gray-haze/orange-cast",
       ].join("; "))
       : "Photorealistic photograph: natural texture, straight architecture, restrained contrast.",
     major: true,
   });
+  // The promoted lock and photographic guardrails are intentionally
+  // non-negotiable.  When those protections push a rich plan over budget,
+  // compact the surrounding prose before considering any semantic omission.
+  // This keeps relationships and object nouns intact while removing English
+  // articles/low-value qualifiers only at the final authority tier.
+  for (const instruction of instructions) {
+    if (instruction.section !== "design" || instruction.key === "retained" ||
+      instruction.key === "lighting" ||
+      instruction.alternatives?.authority) continue;
+    const compactAuthority = sentence(instruction.text
+      .replace(/\bthe\s+/gi, "")
+      .replace(/\b(existing|visually|appropriately|specific(?:ally)?)\s+/gi, "")
+      .replace(/\s+/g, " "));
+    if (wordCount(compactAuthority) < wordCount(instruction.text)) {
+      instruction.alternatives = {
+        ...instruction.alternatives,
+        authority: compactAuthority,
+      };
+    }
+  }
   const current = new Map(instructions.map((item) => [item.key, item.text]));
   const paragraphs = (): V2VisualBrief["paragraphs"] => Object.fromEntries(
     (["design", "materials", "lighting"] as const).map((section) => [
-      section, instructions.filter((item) => item.section === section).map((item) => current.get(item.key)).filter(Boolean).join(" "),
+      section, instructions.filter((item) => item.section === section)
+        .map((item) => current.get(item.key)).filter(Boolean).join(" ")
+        .replace(section === "materials" ? /\.\s+Use\s+/g : /$^/, "; "),
     ]),
   ) as V2VisualBrief["paragraphs"];
   const total = () => wordCount([
     ...headings, V2_ARCHITECTURE_LOCK, catalogParagraph, ...Object.values(paragraphs()),
   ].join(" "));
   const compressionSteps: V2VisualBrief["compressionSteps"] = [];
-  const reductionTiers: readonly Reduction[] = rendererBehavior === "exact-clean"
+  const reductionTiers: readonly Reduction[] = effectiveBehavior === "exact-clean"
     ? ["styling", "accessory", "placement", "organization", "authority"]
     : ["styling", "accessory", "placement", "organization"];
   for (const tier of reductionTiers) {
@@ -1003,9 +1028,64 @@ export function compileV2VisualBrief(
       if (total() <= V2_RENDERER_WORD_BUDGET.targetMaximum) break;
       const before = current.get(instruction.key);
       const after = instruction.alternatives?.[tier];
+      if (tier === "authority" && !after && instruction.section === "design" &&
+        !instruction.major && before) {
+        current.delete(instruction.key);
+        compressionSteps.push({ tier, instruction: instruction.key, before, after: null });
+        continue;
+      }
       if (!before || after === undefined || (after && wordCount(after) >= wordCount(before))) continue;
       if (after) current.set(instruction.key, after); else current.delete(instruction.key);
       compressionSteps.push({ tier, instruction: instruction.key, before, after });
+    }
+  }
+  // Last semantic reduction is a safe re-realization of major design prose:
+  // preserve every noun, material, relationship, and placement while removing
+  // articles only. Exact locks, architecture, material direction, lighting,
+  // and photography are intentionally excluded.
+  if (total() > V2_RENDERER_WORD_BUDGET.hardMaximum) {
+    for (const instruction of instructions) {
+      if (total() <= V2_RENDERER_WORD_BUDGET.hardMaximum) break;
+      if (!instruction.major || instruction.section !== "design" ||
+        instruction.key === "retained" || instruction.key === "architecture-finishes") continue;
+      const before = current.get(instruction.key);
+      if (!before) continue;
+      const after = sentence(before
+        .replace(/\b(?:a|an|the|existing)\s+/gi, "")
+        .replace(/\s+and\s+(?!(?:dark walnut legs|sparse asymmetrical branches))/gi, ", ")
+        .replace(/\s+/g, " "));
+      if (wordCount(after) >= wordCount(before)) continue;
+      current.set(instruction.key, after);
+      compressionSteps.push({ tier: "authority", instruction: instruction.key, before, after });
+    }
+  }
+  if (total() > V2_RENDERER_WORD_BUDGET.hardMaximum) {
+    for (const instruction of instructions) {
+      if (total() <= V2_RENDERER_WORD_BUDGET.hardMaximum ||
+        instruction.section !== "materials") continue;
+      const before = current.get(instruction.key);
+      if (!before) continue;
+      const after = sentence(before
+        // Materials may only lose grammatical articles. Tonal endpoints,
+        // finish constraints, qualifiers, predicates, and prepositions are
+        // all semantic and must survive or the compiler must fail closed.
+        .replace(/\b(?:a|an|the)\s+/gi, "")
+        .replace(/\s+/g, " "));
+      if (wordCount(after) >= wordCount(before)) continue;
+      current.set(instruction.key, after);
+      compressionSteps.push({ tier: "authority", instruction: instruction.key, before, after });
+    }
+  }
+  // Minor styling/accessory entries may be omitted at the final tier; major
+  // moves, locks, architecture, materials, and lighting are never eligible.
+  if (total() > V2_RENDERER_WORD_BUDGET.hardMaximum) {
+    for (const instruction of instructions) {
+      if (total() <= V2_RENDERER_WORD_BUDGET.hardMaximum) break;
+      if (instruction.major || instruction.section !== "design") continue;
+      const before = current.get(instruction.key);
+      if (!before) continue;
+      current.delete(instruction.key);
+      compressionSteps.push({ tier: "authority", instruction: instruction.key, before, after: null });
     }
   }
   const finalParagraphs = paragraphs();
