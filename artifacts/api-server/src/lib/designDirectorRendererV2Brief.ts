@@ -2,7 +2,7 @@ import type { DesignDirectorPlan } from "./designDirectorPlanV2.js";
 
 /** These are compiler instructions, not another creative plan or persisted schema. */
 type Section = "design" | "materials" | "lighting";
-type Reduction = "styling" | "accessory" | "placement" | "organization";
+type Reduction = "styling" | "accessory" | "placement" | "organization" | "authority";
 interface Instruction {
   key: string;
   section: Section;
@@ -33,6 +33,12 @@ const unique = (items: string[]): string[] =>
 const noun = (text: string): string => lower(clean(text).replace(/^(?:existing|computer)\s+/i, ""));
 const article = (text: string): string =>
   /^(?:a|an|the|one|two|some)\b/i.test(text) ? text : `${/^[aeiou]/i.test(text) ? "an" : "a"} ${text}`;
+
+function exactExistingObjectsInstruction(objects: string[]): string {
+  return sentence(
+    `EXACT EXISTING OBJECTS — Lock Image 1's ${list(objects)}: exact visible geometry/proportions/silhouette/material-appearance/position/orientation/construction; no redesign/restyle/simplification/enlarging/shrinking/rotation/substitution/reinterpretation`,
+  );
+}
 
 export const V2_OPERATIONAL_HARDWARE =
   /\b(?:(?:adhesive|integrated|removable|under-desk)\s+)*(?:cable|cord)[- ](?:management(?:\s+hardware|\s+system)?|openings?|trays?|raceways?|wraps?|ties?|clips?|channels?|sleeves?|grommets?)\b|\b(?:power\s+)?(?:cable|cord)\s+(?:routing|routed\b[^,.]*)|\b(?:mounted\s+)?power strips?\b|\b(?:surge[- ]protector|surge)\s+(?:box|cover)\b|\b(?:wall-colored\s+)?outlet leads?\b|\bprinter ventilation\b|\bventilation (?:gap|clearance)\b/gi;
@@ -232,7 +238,17 @@ function materialInstructions(plan: DesignDirectorPlan): Instruction[] {
     ...(darkObject ? [`the dark catalog ${darkObject} as a small grounding accent`] : []),
   ];
   return [
-    { key: "material-anchor", section: "materials", text: anchor, major: true },
+    {
+      key: "material-anchor",
+      section: "materials",
+      text: anchor,
+      major: true,
+      alternatives: {
+        authority: sentence(anchor
+          .replace(/^Keep existing\b/i, "Existing")
+          .replace(/\bas primary\b/i, "is primary")),
+      },
+    },
     ...(counter ? [{
       key: "material-counterbalance", section: "materials" as const,
       text: sentence(compactMaterialText(counter)
@@ -253,6 +269,11 @@ function materialInstructions(plan: DesignDirectorPlan): Instruction[] {
         accessory: sentence(compactMaterialText(materialUse)
           .replace(/^use\b/i, "Use")
           .replace(/\brestrained\s+/gi, "")),
+        authority: sentence(compactMaterialText(materialUse)
+          .replace(/^use\b/i, "Use")
+          .replace(/\brestrained\s+/gi, "")
+          .replace(/\bhoned stone,\s*matte ceramic,\s*pale oak\b/gi,
+            "honed-stone/matte-ceramic/pale-oak")),
       },
     }] : []),
     ...(finishStyleAccent.length ? [{
@@ -263,6 +284,11 @@ function materialInstructions(plan: DesignDirectorPlan): Instruction[] {
           ...(finishSource ? ["Tactile low-sheen finishes"] : []),
           ...(adjectives.length ? [`${list(adjectives.map(lower))} styling`] : []),
           ...(darkObject ? [`dark catalog ${darkObject} as grounding accent`] : []),
+        ].join("; ")),
+        authority: sentence([
+          ...(finishSource ? ["Tactile low-sheen finishes"] : []),
+          ...(adjectives.length ? [`${adjectives.map(lower).join(" ")} styling`] : []),
+          ...(darkObject ? [`dark catalog ${darkObject} grounds`] : []),
         ].join("; ")),
       },
     }] : []),
@@ -322,6 +348,13 @@ function lightingInstruction(plan: DesignDirectorPlan, hasCatalogLamp: boolean):
     key: "lighting", section: "lighting",
     text: `${lighting}${negatives.length ? ` Avoid ${list(negatives)}.` : ""}`,
     major: true,
+    alternatives: {
+      authority: sentence(`${sources.length ? `Use ${list(sources.map((source) =>
+        source.replace(/^warm ambient catalog-lamp light$/i, "ambient catalog lamp")))}` : clean(lighting)}${
+        attributes.length ? ` with ${list(attributes.filter((attribute) =>
+          !/^soft (?:dimensional )?shadows?$/i.test(attribute)))}` : ""
+      }${negatives.length ? `; avoid ${list(negatives)}` : ""}`),
+    },
   };
 }
 
@@ -699,6 +732,24 @@ function compactCompositionInstruction(text: string): string {
     .replace(/\bthe existing desk location\b/gi, "the workstation")));
 }
 
+function authorityCompactCompositionInstruction(text: string): string {
+  return sentence(clean(compactCompositionInstruction(text)
+    .replace(/\b(?:a|an) ([^,;.]*?) chair upholstered in ([^,;.]+?)(?=\s+with\b|,|;|\.)/gi,
+      (_match, form: string, upholstery: string) => article(`${upholstery} ${form} chair`))
+    .replace(/\btask chair upholstered in ([^,;.]+?)(?=\s+with\b|,|;|\.)/gi, "$1 task chair")
+    .replace(/\bin honed\b/gi, "in")
+    .replace(/\bin matte\b/gi, "in")
+    .replace(/\bwith a slim\b/gi, "with slim")
+    .replace(/\bReplace the existing\b/gi, "Replace")
+    .replace(/\ba compact plug-in task lamp in blackened metal\b/gi, "a compact blackened-metal plug-in task lamp")
+    .replace(/\ba compact equipment cabinet in pale putty-stained oak\b/gi, "a pale putty-oak equipment cabinet")
+    .replace(/\ba compact printer cabinet in pale putty-stained oak\b/gi, "a pale putty-oak printer cabinet")
+    .replace(/\bnear the outer-(left|right) portion of the paneled wall\b/gi, "at outer-$1 paneling")
+    .replace(/\bsparse asymmetrical olive branches\b/gi, "sparse olive branches")
+    .replace(/\ba large light vertical abstract artwork in ([^.]+?) on the white wall\b/gi,
+      "large light vertical abstract in $1 on the white wall")));
+}
+
 /**
  * Select visible decisions by subject/action, not by serialized field order.
  * Rich supporting entries are authoritative for their objects; duplicate
@@ -709,6 +760,7 @@ export function compileV2VisualBrief(
   catalogParagraph: string,
   hasCatalogLamp: boolean,
   headings: readonly string[],
+  rendererBehavior: "standard" | "exact-clean" = "standard",
 ): V2VisualBrief {
   const allProse = [
     ...plan.functionalRequirements, ...plan.redesignExisting,
@@ -749,20 +801,32 @@ export function compileV2VisualBrief(
       key: "intent", section: "design", text: primaryIntent(plan), major: true,
       alternatives: wordCount(allProse) > 350 ? { organization: null } : undefined,
     } as Instruction] : []),
-    ...(keep.length ? [{ key: "retained", section: "design" as const, text: sentence(`Keep ${list(keep)}`), major: true }] : []),
+    ...(keep.length ? [{
+      key: "retained",
+      section: "design" as const,
+      text: rendererBehavior === "exact-clean"
+        ? exactExistingObjectsInstruction(keep)
+        : sentence(`Keep ${list(keep)}`),
+      major: true,
+    }] : []),
     ...(finishLock ? [{
       key: "architecture-finishes", section: "design" as const, text: finishLock, major: true,
     }] : []),
     ...[...compositionGroups.entries()].map(([key, entries]) => {
       const text = compositionInstruction(entries.map(({ item }) => item), hasCatalogLamp, key);
       const compact = compactCompositionInstruction(text);
+      const authorityCompact = authorityCompactCompositionInstruction(text);
       return {
         key: `composition:${key}`,
         section: "design" as const,
         text,
         major: entries.some(({ item }) => !minorItem(item.item)),
         alternatives: wordCount(compact) < wordCount(text)
-          ? { placement: compact } : undefined,
+          ? {
+            placement: compact,
+            ...(wordCount(authorityCompact) < wordCount(compact)
+              ? { authority: authorityCompact } : {}),
+          } : undefined,
       };
     }),
   ];
@@ -912,7 +976,13 @@ export function compileV2VisualBrief(
   }
   instructions.push(...materialInstructions(plan), lightingInstruction(plan, hasCatalogLamp), {
     key: "photography", section: "lighting",
-    text: "Photorealistic photograph: natural texture, straight architecture, restrained contrast.",
+    text: rendererBehavior === "exact-clean"
+      ? sentence([
+        "Crisp high-resolution, digitally clear, naturally-luminous warm-neutral photorealism: soft daylight/lamps, gentle dimensional-shadows, natural highlight-rolloff, luminous whites, clean neutral blacks, restrained contrast",
+        "realistic wood/wool/linen/ceramic/stone texture, optically clean/smooth image",
+        "no film/digital grain/noise/haze, diffusion-filter/matte-film/texture overlays, vintage treatment, faded/lifted blacks, painterly softness/atmospheric veil/artificial vignette/heavy grading, gray haze/orange cast",
+      ].join("; "))
+      : "Photorealistic photograph: natural texture, straight architecture, restrained contrast.",
     major: true,
   });
   const current = new Map(instructions.map((item) => [item.key, item.text]));
@@ -925,7 +995,10 @@ export function compileV2VisualBrief(
     ...headings, V2_ARCHITECTURE_LOCK, catalogParagraph, ...Object.values(paragraphs()),
   ].join(" "));
   const compressionSteps: V2VisualBrief["compressionSteps"] = [];
-  for (const tier of ["styling", "accessory", "placement", "organization"] as const) {
+  const reductionTiers: readonly Reduction[] = rendererBehavior === "exact-clean"
+    ? ["styling", "accessory", "placement", "organization", "authority"]
+    : ["styling", "accessory", "placement", "organization"];
+  for (const tier of reductionTiers) {
     for (const instruction of instructions) {
       if (total() <= V2_RENDERER_WORD_BUDGET.targetMaximum) break;
       const before = current.get(instruction.key);

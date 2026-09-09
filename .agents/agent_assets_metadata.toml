@@ -847,3 +847,17 @@ mtime_ms = 1788932378702
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/35852692-1936-40b2-a0ea-6393bf91db06/fabcc0c9-b26b-4ddd-94a2-979c18f8f271"
 storage_version_token = "1788932503010617"
 content_type = "image/png"
+
+[[outputs]]
+id = "VfI3wp4mO-id7o6NPgVfD"
+uri = "file://reports/v2-experiment-8-clean-exact-plan-f-2026-09-09T14-35-15-623Z-9eca11c8.png"
+type = "image"
+title = "V2 Experiment 8 — Clean exact Plan F"
+description = "Single 2048×2048 GPT Image 2 candidate testing clean photographic output and exact preservation of the existing desk, monitor, and monitor arm."
+logical_id = "b8b96253-d858-4942-9f56-70411d78cb64"
+content_hash = "sha256:ba7059dbb7850f1a7f64a1d949296373e63304472f080d286f5b761bc881f160"
+size = 7709555
+mtime_ms = 1788964665889
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/b8b96253-d858-4942-9f56-70411d78cb64/76ec216a-86d9-4a5a-96d0-649b3147aabe"
+storage_version_token = "1788964808386781"
+content_type = "image/png"

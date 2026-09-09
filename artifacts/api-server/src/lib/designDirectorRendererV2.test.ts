@@ -159,6 +159,20 @@ describe("Design Director V2 renderer compiler", () => {
     };
   }
 
+  function correctedPlanFFixture(): {
+    plan: DesignDirectorPlan;
+    candidates: V2RendererCatalogCandidate[];
+  } {
+    const report = JSON.parse(readFileSync(
+      "../../reports/v2-step-9-1-plan-f-2026-09-09T05-37-14-881Z-9eca11c8.json",
+      "utf8",
+    ));
+    return {
+      plan: report.deterministicValidation.finalValidatedPlan as DesignDirectorPlan,
+      candidates: [lampBase, lampShade, rejected],
+    };
+  }
+
   function expectFiveCompleteSections(prompt: string): void {
     for (const heading of V2_RENDERER_SECTION_HEADINGS) {
       expect(prompt.match(new RegExp(`^${heading.replace("+", "\\+")}$`, "gm")))
@@ -292,6 +306,36 @@ describe("Design Director V2 renderer compiler", () => {
       .toEqual([lampBase.id, lampShade.id]);
     expect(result.semanticSummary.canonicalVisualBrief).toBeDefined();
     expect(result.semanticSummary.collapsedOperationalConcepts?.length).toBeGreaterThan(0);
+  });
+
+  it("locks only exact existing objects and keeps clean photography within Plan F's hard budget", () => {
+    const fixture = correctedPlanFFixture();
+    const result = compileV2RendererInput({
+      plan: fixture.plan,
+      originalRoomImage: "https://example.com/plan-f-room.jpg",
+      eligibleCatalogCandidates: fixture.candidates,
+      rendererBehavior: "exact-clean",
+    });
+
+    expect(result.wordCount).toBeLessThanOrEqual(325);
+    expectFiveCompleteSections(result.prompt);
+    expect(result.prompt).toMatch(/EXACT EXISTING OBJECTS/i);
+    expect(result.prompt).toMatch(/wood desk, monitor and monitor arm/i);
+    expect(result.prompt).toMatch(/exact visible geometry\/proportions\/silhouette\/material-appearance\/position\/orientation\/construction/i);
+    expect(result.prompt).toMatch(/no redesign\/restyle\/simplification\/enlarging\/shrinking\/rotation\/substitution\/reinterpretation/i);
+    expect(result.prompt).not.toMatch(/EXACT EXISTING OBJECTS[^.]*task chair/i);
+    expect(result.prompt).toMatch(/Replace (?:the existing )?white task chair/i);
+    for (const prohibited of [
+      "film/digital grain/noise/haze",
+      "diffusion-filter/matte-film/texture overlays", "vintage treatment",
+      "faded/lifted blacks", "painterly softness",
+      "painterly softness/atmospheric veil/artificial vignette/heavy grading",
+    ]) expect(result.prompt).toContain(prohibited);
+    expect(result.prompt).toMatch(/realistic wood\/wool\/linen\/ceramic\/stone texture/i);
+    expect(result.prompt).toMatch(/optically clean\/smooth image/i);
+    expect(result.prompt).toMatch(/soft daylight/i);
+    expect(result.prompt).toMatch(/natural highlight[- ]rolloff/i);
+    expect(result.prompt).toMatch(/clean neutral blacks/i);
   });
 
   it("deduplicates a synthetic rich concept repeated across every reasoning field", () => {

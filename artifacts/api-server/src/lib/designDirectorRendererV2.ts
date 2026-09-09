@@ -61,6 +61,7 @@ export interface V2RendererCompilerInput {
   plan: DesignDirectorPlan;
   originalRoomImage: string;
   eligibleCatalogCandidates: V2RendererCatalogCandidate[];
+  rendererBehavior?: "standard" | "exact-clean";
 }
 
 function selectedCandidates(
@@ -104,9 +105,9 @@ function catalogParagraph(plan: DesignDirectorPlan, selected: V2RendererCatalogC
   if (selected.length === 2 && base >= 0 && shade >= 0 && base !== shade &&
     componentsAreCompatible) {
     return [
-      `Assemble Image ${base + 2}'s ${rendererProductName(selected[base]!)} with Image ${shade + 2}'s ${rendererProductName(selected[shade]!)} as one complete table lamp.`,
-      fidelity,
-      catalogPlacement(plan.catalogSelections[base]!.placementIntent, plan.supportingDesign, true),
+      `Assemble Image ${base + 2}'s ${rendererProductName(selected[base]!)} with Image ${shade + 2}'s ${rendererProductName(selected[shade]!)} as one complete table lamp; match referenced proportions, materials, texture, finish and construction exactly.`,
+      catalogPlacement(plan.catalogSelections[base]!.placementIntent, plan.supportingDesign, true)
+        .replace(/^Place assembled lamp\b/i, "Place it"),
     ].join(" ");
   }
   return [
@@ -160,13 +161,14 @@ export class V2RendererPromptBudgetError extends Error {
 function compilePrompt(
   plan: DesignDirectorPlan,
   candidates: V2RendererCatalogCandidate[],
+  rendererBehavior: "standard" | "exact-clean" = "standard",
 ): { prompt: string; semanticSummary: V2RendererCompilation["semanticSummary"] } {
   assertSource(plan, candidates);
   const selected = selectedCandidates(plan, candidates);
   const catalog = catalogParagraph(plan, selected);
   const brief = compileV2VisualBrief(plan, catalog,
     plan.catalogSelections.some((selection) => /\blamp\b/i.test(selection.role)),
-    V2_RENDERER_SECTION_HEADINGS);
+    V2_RENDERER_SECTION_HEADINGS, rendererBehavior);
   const bodies = [V2_ARCHITECTURE_LOCK, brief.paragraphs.design, catalog,
     brief.paragraphs.materials, brief.paragraphs.lighting];
   const prompt = V2_RENDERER_SECTION_HEADINGS
@@ -198,7 +200,11 @@ export function compileV2RendererInput(input: V2RendererCompilerInput): V2Render
     source: candidate.primaryReferenceImage?.url ?? candidate.imageUrls![0]!,
     productId: candidate.id, label: candidate.name,
   }))];
-  const { prompt, semanticSummary } = compilePrompt(input.plan, input.eligibleCatalogCandidates);
+  const { prompt, semanticSummary } = compilePrompt(
+    input.plan,
+    input.eligibleCatalogCandidates,
+    input.rendererBehavior,
+  );
   return {
     prompt, wordCount: wordCount(prompt), references, semanticSummary,
     redactedReferenceManifest: references.map(({ imageNumber, kind, label }) => ({ imageNumber, kind, label })),

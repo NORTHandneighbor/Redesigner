@@ -1,0 +1,17 @@
+{
+  "runId": "2026-09-09T14-35-15-623Z-9eca11c8",
+  "sourceReport": {
+    "path": "reports/v2-step-9-1-plan-f-2026-09-09T05-37-14-881Z-9eca11c8.json",
+    "sha256": "d5b59ab52f16710efb778d9b04ef64dcb453afc1e92e806bab721e1a97ea547b"
+  },
+  "sourceImage": {
+    "path": "reports/v2-step-9-1-plan-f-2026-09-09T05-37-14-881Z-9eca11c8.png",
+    "sha256": "3de267513d1d0b0fa88ab4224a549a9c65ea0c96552571aaa4deb50123c4b990"
+  },
+  "rendererPromptSha256": "5e67b5d470f6c6a2902bde868b1f11c9f3801ff61a66553b30b8080480664eeb",
+  "rendererPromptWordCount": 325,
+  "plannedImageCalls": 1,
+  "candidates": 1,
+  "regeneration": false,
+  "automaticRepair": false
+}

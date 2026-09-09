@@ -77,3 +77,27 @@ the exact warm cast, shadow character, or brightness the accepted plan prohibite
 **How to apply:** Build positive and negative clause views before normalizing any
 lighting source or attribute. Test both coordinated negatives and contrast forms,
 including standard attributes that otherwise bypass supplemental parsing.
+
+Exact preservation is a renderer authority, not a synonym for functional
+preservation. Derive it only from the validated exact-object set and lock source
+geometry, proportions, silhouette, material appearance, position, orientation,
+and construction without extending the lock to replaceable movable objects.
+
+**Why:** A generic “keep” phrase allows an image model to redesign the desk while
+retaining only its category; locking every visible movable object would instead
+block approved replacements such as a task chair.
+
+**How to apply:** Keep exact, functional, and redesign/remove paths distinct. A
+renderer-only experiment profile may strengthen exact authority without changing
+the plan schema or silently changing standard compilation for unrelated plans.
+
+Photographic cleanliness and lighting softness are independent. Preserve
+believable texture on physical materials while explicitly prohibiting texture,
+grain, haze, overlays, and grading on the photograph itself.
+
+**Why:** Editorial film treatment can make a valid redesign look noisy and obscure
+object fidelity; removing it must not produce sterile lighting or plastic surfaces.
+
+**How to apply:** Specify soft light, natural highlight rolloff, gentle shadows,
+luminous whites, and neutral blacks alongside a crisp, optically clean image:
+soft light, crisp image.

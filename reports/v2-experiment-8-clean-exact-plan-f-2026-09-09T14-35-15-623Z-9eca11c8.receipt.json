@@ -1,0 +1,9 @@
+{
+  "imagePath": "reports/v2-experiment-8-clean-exact-plan-f-2026-09-09T14-35-15-623Z-9eca11c8.png",
+  "imageSha256": "ba7059dbb7850f1a7f64a1d949296373e63304472f080d286f5b761bc881f160",
+  "rendererPromptSha256": "5e67b5d470f6c6a2902bde868b1f11c9f3801ff61a66553b30b8080480664eeb",
+  "imageCalls": 1,
+  "candidates": 1,
+  "regeneration": false,
+  "automaticRepair": false
+}

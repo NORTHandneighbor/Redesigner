@@ -1,0 +1,704 @@
+{
+  "reportType": "v2-experiment-8-clean-photography-exact-existing-object-fidelity",
+  "runId": "2026-09-09T14-35-15-623Z-9eca11c8",
+  "runStartedAt": "2026-09-09T14:35:15.623Z",
+  "provenance": {
+    "acceptedPlanF": {
+      "report": {
+        "path": "reports/v2-step-9-1-plan-f-2026-09-09T05-37-14-881Z-9eca11c8.json",
+        "sha256": "d5b59ab52f16710efb778d9b04ef64dcb453afc1e92e806bab721e1a97ea547b"
+      },
+      "image": {
+        "path": "reports/v2-step-9-1-plan-f-2026-09-09T05-37-14-881Z-9eca11c8.png",
+        "sha256": "3de267513d1d0b0fa88ab4224a549a9c65ea0c96552571aaa4deb50123c4b990"
+      },
+      "planSha256": "fbc2b5898b83c2c6d2872af1322eb0d84632e5164f3e37eb527f097c85cb52d2"
+    }
+  },
+  "frozenInputs": {
+    "designDirectorPlan": {
+      "roomType": "home office",
+      "designIntent": "Preserve the teal paneled focal wall, natural wood cap, high ceiling, and useful existing desk while transforming the visible room from a cluttered workstation into a softly luminous residential office. Counterbalance the desk’s substantial dark wood with mushroom, flax, parchment, pale stone, putty oak, and one muted moss accent; add compact guest seating, concealed office storage, enlarged artwork, and an organic vertical gesture while retaining clear circulation and edited architectural relief.",
+      "functionalRequirements": [
+        "Maintain the existing desk, monitor, and monitor arm as the primary workstation",
+        "Provide a supportive ergonomic task chair and focused plug-in task lighting",
+        "Provide one compact guest seat oriented toward the workstation",
+        "Conceal office supplies, waste, power equipment, and loose cables",
+        "Preserve the clear path along the right side of the desk and the open center-right circulation area",
+        "Use only freestanding and plug-in lighting connected to visible existing outlets",
+        "Keep the central teal panel field and natural wood cap substantially unobstructed"
+      ],
+      "transformationLevel": "substantial",
+      "catalogSelections": [
+        {
+          "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+          "role": "sculptural ambient lamp base",
+          "placementIntent": "Place on the small pale-stone table beside the compact guest chair, with its power cord routed discreetly to an existing outlet using removable cable-management hardware.",
+          "designPurpose": "The dark, warm-toned satin base supplies one concentrated grounding note on the lighter side of the composition, echoes the monitor without repeating another large dark wood surface, and introduces a rounded volume."
+        },
+        {
+          "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+          "role": "textured ambient lamp shade",
+          "placementIntent": "Pair with the selected lamp base on the guest-side table.",
+          "designPurpose": "The light matte fabric surface softens the substantial dark base, diffuses warm light, and connects the lamp to the flax upholstery, parchment artwork, pale stone, and existing carpet."
+        }
+      ],
+      "catalogDecisions": [
+        {
+          "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+          "decision": "rejected",
+          "rationale": "At 29 inches wide, 38 inches deep, and 41.5 inches high, the substantial recliner would dominate the open right side, interrupt circulation, and obscure too much paneling. A lower, shallower pull-up chair preserves guest seating while better balancing the substantial desk."
+        },
+        {
+          "productId": "1274128b-7978-4a07-a747-1d7046dc07d6",
+          "decision": "rejected",
+          "rationale": "The existing desk already provides the required work surface and dominant anchor. Replacing it with another substantial brown desk would repeat the same tonal mass while adding a heavier executive-office character."
+        },
+        {
+          "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+          "decision": "rejected",
+          "rationale": "Its 71-inch-long open form would consume the paneled focal wall, expose office contents, and accumulate turned farmhouse detailing beside the rustic natural wood cap."
+        },
+        {
+          "productId": "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+          "decision": "rejected",
+          "rationale": "The 60-inch-tall mirror would cover the defining panel treatment and primarily reflect work equipment, cords, and the monitor rather than creating a calm focal relationship."
+        },
+        {
+          "productId": "6ca36994-798f-4c5c-9820-ce5d369df016",
+          "decision": "rejected",
+          "rationale": "The layered rattan chandelier is incompatible with the prohibition on electrical construction and would add unnecessary overhead pattern against the panel grid."
+        },
+        {
+          "productId": "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+          "decision": "rejected",
+          "rationale": "The 8-by-10-foot plaid rug would redundantly layer pattern over the wall-to-wall carpet, echo the millwork grid too literally, and hinder task-chair movement."
+        },
+        {
+          "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+          "decision": "rejected",
+          "rationale": "Although tactile and warm, its large tufted grid would duplicate existing floor softness, complicate rolling-chair use, and make the composition excessively rectilinear."
+        },
+        {
+          "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+          "decision": "rejected",
+          "rationale": "The distressed cool-gray pattern would add aged visual noise, weaken the fresher teal and parchment relationship, and provide no needed zoning over the existing carpet."
+        },
+        {
+          "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+          "decision": "rejected",
+          "rationale": "This 9-by-12-foot rug would cover the circulation field with a second carpet layer and introduce unnecessary vintage pattern into the compact office."
+        },
+        {
+          "productId": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+          "decision": "rejected",
+          "rationale": "The 9-by-12-foot pale rug would wash out the lower composition, impede the task chair, and offer no functional advantage over the existing wall-to-wall carpet."
+        },
+        {
+          "productId": "2b426cae-e311-4c79-9a84-3e7734974521",
+          "decision": "rejected",
+          "rationale": "The 50-inch-wide iron chandelier is incompatible with the prohibition on electrical construction and would impose a broad traditional silhouette disproportionate to the compact office."
+        },
+        {
+          "productId": "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+          "decision": "rejected",
+          "rationale": "The fixture is incompatible with the prohibition on electrical construction, while its black candle form would add farmhouse character and compete with the strong panel geometry."
+        },
+        {
+          "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+          "decision": "rejected",
+          "rationale": "Its light woven surface is tonally compatible, but the chandelier is incompatible with the prohibition on electrical construction and would add avoidable overhead pattern."
+        },
+        {
+          "productId": "fbdbd2c7-30af-4952-8463-90538458efdd",
+          "decision": "rejected",
+          "rationale": "The oversized chandelier is incompatible with the prohibition on electrical construction and would redirect hierarchy from the teal focal wall and workstation to a substantial traditional fixture."
+        },
+        {
+          "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+          "decision": "rejected",
+          "rationale": "The authoritative room has no window or other suitable opening, so the curtain panels have no valid architectural placement."
+        },
+        {
+          "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+          "decision": "selected",
+          "rationale": "The dark, warm-toned satin lamp base creates a compact sculptural counterpoint to the large desk and monitor without adding another broad dark surface or requiring electrical construction."
+        },
+        {
+          "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+          "decision": "selected",
+          "rationale": "The light tapered fabric shade counterbalances the substantial base, contributes tactile softness, and provides the warm diffused ambient layer missing from the current room."
+        },
+        {
+          "productId": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+          "decision": "rejected",
+          "rationale": "The repeated navy lines would compete with the teal paneling, add another strong linear field, and remain impractical beneath a rolling task chair."
+        },
+        {
+          "productId": "d720bbd7-199a-4857-b765-9cf1e38b3767",
+          "decision": "rejected",
+          "rationale": "The substantial white modular system would conceal the focal architecture, overwhelm the compact office with storage, and replace residential layering with a storage-dominant wall."
+        }
+      ],
+      "supportingDesign": [
+        {
+          "item": "Petite armless guest chair in flax wool-linen with a softly curved back, slim aged-bronze feet, and one muted moss lumbar cushion",
+          "placementIntent": "Set near the outer-right portion of the paneled wall and angle it toward the desk while keeping the center-right route visually and physically open.",
+          "designPurpose": "Creates a welcoming residential middle ground with a light silhouette, tactile softness, and restrained saturated color without turning the compact office into a crowded lounge."
+        },
+        {
+          "item": "Small round pedestal table in honed pale mushroom limestone",
+          "placementIntent": "Place immediately beside the guest chair and outside the circulation line to support the selected lamp.",
+          "designPurpose": "Introduces a light mineral surface and rounded profile that counterbalance the desk’s dark wood and the wall’s rectilinear panel grid."
+        },
+        {
+          "item": "Tailored ergonomic task chair in mushroom performance wool with a slim charcoal rolling base",
+          "placementIntent": "Replace the existing white task chair at the workstation while remaining entirely within the current desk zone.",
+          "designPurpose": "Improves daily support while providing a warm mid-light tonal bridge between the desk, carpet, white wall, and guest chair; the restrained dark base connects visually to the monitor and lighting."
+        },
+        {
+          "item": "Compact adjustable plug-in task lamp in blackened metal with a small aged-brass joint",
+          "placementIntent": "Place at the back-left portion of the desk in place of the ring light without blocking the monitor.",
+          "designPurpose": "Provides focused work light in a disciplined silhouette and reduces the amount of conspicuous technical equipment."
+        },
+        {
+          "item": "Large vertical abstract artwork on linen-textured paper in parchment, chalky clay, muted moss, and sparse charcoal marks within a pale oak frame",
+          "placementIntent": "Replace the underscaled tree print on the tall white wall above and behind the workstation, leaving generous surrounding white wall visible.",
+          "designPurpose": "Responds to the high ceiling, balances the paneled focal wall’s scale, and carries the light and mid-tone palette upward without covering the accent wall."
+        },
+        {
+          "item": "Tall tapered vessel in matte putty ceramic with sparse asymmetrical olive branches",
+          "placementIntent": "Place at the far-right background against the paneling, clear of the visible outlets and circulation path, with open foliage that allows the millwork to remain legible.",
+          "designPurpose": "Adds organic vertical movement, quiet shadow, and background depth without the visual density or footprint of a full indoor tree."
+        },
+        {
+          "item": "Compact flat-front equipment cabinet in pale putty-stained oak with integrated cable openings, paired with an under-desk cable tray and lidded mushroom woven wastebasket",
+          "placementIntent": "Tuck the cabinet beside or beneath the desk below desktop height, route cords to existing outlets using removable cable-management hardware, and keep waste concealed under the workstation.",
+          "designPurpose": "Removes utility clutter while using a quiet lighter casegood finish that supports the desk instead of repeating its dark wood mass."
+        }
+      ],
+      "exactExistingObjectsToKeep": [
+        {
+          "object": "Existing substantial wood desk",
+          "reason": "Its scale and grain already establish the necessary foreground anchor and work surface; tonal counterbalance and rigorous editing improve the room more than replacement would."
+        },
+        {
+          "object": "Computer monitor",
+          "reason": "It is function-critical and becomes an intentional dark plane once rear wiring and surrounding clutter are concealed."
+        },
+        {
+          "object": "Monitor arm",
+          "reason": "It supports ergonomic adjustment and preserves usable desktop area."
+        }
+      ],
+      "redesignExisting": [
+        "Retain the room’s fixed geometry and all authoritative architecture: the high ceiling, white walls, muted teal-green full-height paneled back wall, natural wood cap, white baseboards, visible outlets, and wall-to-wall light gray-beige carpet.",
+        "Remove the ring light, plastic trash bin, floor basket of electronics, bag, loose papers, exposed adapters, excess desktop objects, and trailing cords.",
+        "Replace the existing white task chair with the mushroom upholstered ergonomic chair.",
+        "Move office equipment, paper, and accessories into the compact closed cabinet where dimensions permit.",
+        "Replace the underscaled tree print with the larger linen-textured abstract artwork in the same white-wall zone.",
+        "Edit the desktop to the monitor, essential input devices, task lamp, one pale ceramic cup, and one small putty leather tray.",
+        "Do not construct, remove, relocate, resize, or visually simulate any door, window, wall, ceiling plane, panel, trim element, outlet, or other fixed architectural feature."
+      ],
+      "designMoves": [
+        {
+          "instruction": "Retain the substantial desk as the singular dark wood anchor and surround it with lighter mushroom, flax, putty, parchment, and pale mineral materials rather than repeating brown casegoods.",
+          "priority": "primary"
+        },
+        {
+          "instruction": "Create a shallow guest-facing layer at the outer right using a compact curved chair and round pale-stone lamp table while preserving the right-side and center-right circulation paths.",
+          "priority": "primary"
+        },
+        {
+          "instruction": "Conceal equipment, waste, cables, and loose supplies so the visible floor and paneling read as intentional architecture and circulation rather than unfinished office space.",
+          "priority": "primary"
+        },
+        {
+          "instruction": "Balance vertical emphasis between the enlarged white-wall artwork and sparse branches while leaving the central teal panel field substantially open.",
+          "priority": "supporting"
+        },
+        {
+          "instruction": "Distribute charcoal and dark warm tones only as precise grounding notes among larger fields of warm light and mid-tone material.",
+          "priority": "supporting"
+        },
+        {
+          "instruction": "Layer the selected freestanding plug-in ambient lamp with a compact plug-in desk lamp, using only existing outlets and removable cord-management accessories while leaving all fixed architecture unchanged.",
+          "priority": "supporting"
+        }
+      ],
+      "materialDirection": "Treat the existing medium-dark wood desk and natural wood cap as the room’s established brown content. Counter them with parchment, flax, mushroom, putty, pale limestone, chalky clay, muted moss, and the existing teal-green; use wool-linen, performance wool, honed stone, matte ceramic accessories, pale closed-grain oak, aged brass, and restrained blackened metal. Keep finishes tactile and predominantly low-sheen, with the selected dark satin lamp base serving as a controlled accent rather than repeating the desk’s broad dark mass.",
+      "lightingDirection": "Use the selected plug-in lamp and light fabric shade at the guest layer together with a compact plug-in task lamp at the desk. Specify warm-neutral, high-color-rendering bulbs with gentle output, soft dimensional shadows, and gradual light-to-shadow transitions. Keep every light freestanding and connected to an existing visible outlet; make no electrical, ceiling, wall, millwork, or architectural changes.",
+      "stylingDirection": "Keep the room collected but disciplined: one pale ceramic cup and putty leather tray on the desk, the selected lamp on the stone table, a single clothbound book beneath it if useful, one moss cushion on the guest chair, and sparse branches in the floor vessel. Let material contrast, artwork scale, and a few organic forms provide richness rather than numerous small accessories.",
+      "negativeDirection": "Do not add an area rug over the wall-to-wall carpet because a second textile field would hinder the rolling chair and create redundant pattern without useful zoning. Do not add a long console, large storage wall, or mirror across the teal paneling because each would conceal the room’s defining architecture and compress circulation. Do not use the catalog recliner or another full lounge chair; a petite pull-up chair preserves residential guest seating at the correct visual and physical scale. Do not add ceiling-mounted or wall-mounted lighting because electrical construction is prohibited. Keep the major artwork on the existing white wall so the paneled focal wall can remain an active field of color and edited relief. Do not add, remove, relocate, resize, or imply any architectural opening or fixed feature.",
+      "wholeRoomAssessment": {
+        "status": "resolved",
+        "rationale": "The plan retains the effective workstation and all locked architectural geometry, adds compact guest seating and layered plug-in lighting, corrects the artwork scale, conceals practical office infrastructure, and balances the existing dark wood with tactile light and mid-tone materials without construction or circulation conflicts.",
+        "compositionAssessment": "The substantial desk remains the left foreground anchor, but its dark wood is no longer echoed by multiple broad brown furnishings. A flax guest chair, pale stone table, and softly shaded lamp form a welcoming right-side middle ground; the mushroom task chair bridges both zones, while large parchment artwork and airy branches distribute vertical interest. The selected dark lamp base, monitor, charcoal metal, and sparse artwork marks provide controlled depth within broader parchment, putty, mushroom, teal-green, and flax fields. The open center-right carpet is intentionally framed by substantial but compact elements and reads as necessary circulation and visual relief rather than under-design, producing a complete, layered residential office while the paneled focal wall remains visually dominant."
+      }
+    },
+    "selectedCatalogProductIds": [
+      "b271278c-ba8c-430a-9011-6cbf8a639c39",
+      "d9fb520c-81e2-4102-b502-5c80b140db22"
+    ],
+    "imageModel": "openai/gpt-image-2",
+    "resolution": "2048x2048",
+    "quality": "high"
+  },
+  "rendererExperiment": {
+    "behavior": "exact-clean",
+    "exactRendererPrompt": "ORIGINAL ROOM\nMatch Image 1's camera, crop, perspective, room geometry, openings, ceiling and permanent architecture exactly.\n\nDESIGN\nCreate a softly luminous, residential office. EXACT EXISTING OBJECTS — Lock Image 1's substantial wood desk, monitor and monitor arm: exact visible geometry/proportions/silhouette/material-appearance/position/orientation/construction; no redesign/restyle/simplification/enlarging/shrinking/rotation/substitution/reinterpretation. Preserve teal paneling, wood cap, white walls and carpet. Group a flax wool-linen petite curved guest chair with bronze feet and moss cushion, a small round pedestal table in pale mushroom limestone and a tall tapered vessel in putty ceramic with sparse olive branches at outer-right paneling and angle it toward the desk with the catalog lamp. Replace white task chair with a mushroom wool ergonomic task chair with slim charcoal base at the workstation; add a compact blackened-metal plug-in task lamp and a pale putty-oak equipment cabinet. Replace the underscaled tree print with large light vertical abstract in parchment, chalky clay, muted moss and charcoal on the white wall. Remove the ring light. Leave generous surrounding white wall exposed. Preserve clear center-right circulation. No area rug and deep lounge seating. Clear workstation.\n\nCATALOG PRODUCTS\nAssemble Image 2's Ceramic Lamp Base Black with Image 3's Burlap Tapered Lamp Shade Brown as one complete table lamp; match referenced proportions, materials, texture, finish and construction exactly. Place it on the pedestal table beside guest chair.\n\nMATERIAL + STYLING\nTreat existing medium-dark wood desk and natural wood cap as the primary brown anchor. Counterbalance with parchment, flax, mushroom, putty, pale stone, clay, muted moss. Use wool-linen, honed-stone/matte-ceramic/pale-oak, aged brass, and blackened metal. Tactile low-sheen finishes; collected disciplined styling; dark catalog lamp grounds.\n\nLIGHTING + PHOTOGRAPHY\nUse ambient catalog lamp and focused plug-in task light with warm-neutral illumination, gentle output and gradual light-to-shadow transitions. Crisp high-resolution, digitally clear, naturally-luminous warm-neutral photorealism: soft daylight/lamps, gentle dimensional-shadows, natural highlight-rolloff, luminous whites, clean neutral blacks, restrained contrast; realistic wood/wool/linen/ceramic/stone texture, optically clean/smooth image; no film/digital grain/noise/haze, diffusion-filter/matte-film/texture overlays, vintage treatment, faded/lifted blacks, painterly softness/atmospheric veil/artificial vignette/heavy grading, gray haze/orange cast.",
+    "rendererPromptWordCount": 325,
+    "rendererPromptSha256": "5e67b5d470f6c6a2902bde868b1f11c9f3801ff61a66553b30b8080480664eeb",
+    "semanticSummary": {
+      "includedMajorVisualTransformations": [
+        "Create a softly luminous, residential office.",
+        "EXACT EXISTING OBJECTS — Lock Image 1's substantial wood desk, monitor and monitor arm: exact visible geometry/proportions/silhouette/material-appearance/position/orientation/construction; no redesign/restyle/simplification/enlarging/shrinking/rotation/substitution/reinterpretation.",
+        "Preserve teal paneling, wood cap, white walls and carpet.",
+        "Group a flax wool-linen petite curved guest chair with bronze feet and moss cushion, a small round pedestal table in pale mushroom limestone and a tall tapered vessel in putty ceramic with sparse olive branches at outer-right paneling and angle it toward the desk with the catalog lamp.",
+        "Replace white task chair with a mushroom wool ergonomic task chair with slim charcoal base at the workstation; add a compact blackened-metal plug-in task lamp and a pale putty-oak equipment cabinet.",
+        "Replace the underscaled tree print with large light vertical abstract in parchment, chalky clay, muted moss and charcoal on the white wall.",
+        "Remove the ring light.",
+        "Leave generous surrounding white wall exposed.",
+        "Preserve clear center-right circulation.",
+        "No area rug and deep lounge seating."
+      ],
+      "omittedOperationalDetails": [
+        "removable cord-management",
+        "integrated cable openings",
+        "under-desk cable tray",
+        "removable cable-management hardware"
+      ],
+      "compressionSteps": [
+        {
+          "tier": "styling",
+          "instruction": "material-counterbalance",
+          "before": "Counterbalance with parchment, flax, mushroom, putty, pale limestone, chalky clay, muted moss, and existing teal-green.",
+          "after": "Counterbalance with parchment, flax, mushroom, putty, pale stone, clay, muted moss."
+        },
+        {
+          "tier": "styling",
+          "instruction": "material-finish-style",
+          "before": "Keep tactile low-sheen finishes, collected and disciplined styling and the dark catalog lamp as a small grounding accent.",
+          "after": "Tactile low-sheen finishes; collected and disciplined styling; dark catalog lamp as grounding accent."
+        },
+        {
+          "tier": "accessory",
+          "instruction": "material-texture",
+          "before": "Use wool-linen, honed stone, matte ceramic, pale oak, aged brass, and restrained blackened metal.",
+          "after": "Use wool-linen, honed stone, matte ceramic, pale oak, aged brass, and blackened metal."
+        },
+        {
+          "tier": "placement",
+          "instruction": "composition:outer-right",
+          "before": "Group a petite armless guest chair upholstered in flax wool-linen with a curved back, slim aged-bronze feet, and muted moss lumbar cushion, a small round pedestal table in honed pale mushroom limestone and a tall tapered vessel in matte putty ceramic with sparse asymmetrical olive branches near the outer-right portion of the paneled wall and angle it toward the desk with the catalog lamp.",
+          "after": "Group a petite curved guest chair upholstered in flax wool-linen with bronze feet and moss cushion, a small round pedestal table in honed pale mushroom limestone and a tall tapered vessel in matte putty ceramic with sparse asymmetrical olive branches near the outer-right portion of the paneled wall and angle it toward the desk with the catalog lamp."
+        },
+        {
+          "tier": "placement",
+          "instruction": "composition:workstation",
+          "before": "Replace the existing white task chair with an ergonomic task chair upholstered in mushroom wool with a slim charcoal rolling base at the workstation while remaining entirely within the current desk zone; add a compact plug-in task lamp in blackened metal and a compact equipment cabinet in pale putty-stained oak.",
+          "after": "Replace the existing white task chair with an ergonomic task chair upholstered in mushroom wool with slim charcoal base at the workstation; add a compact plug-in task lamp in blackened metal and a compact equipment cabinet in pale putty-stained oak."
+        },
+        {
+          "tier": "placement",
+          "instruction": "composition:white-wall",
+          "before": "Replace the underscaled tree print with a large vertical abstract artwork in linen-textured in parchment, chalky clay, muted moss, and sparse charcoal marks within a pale oak frame on the tall white wall above and behind the workstation.",
+          "after": "Replace the underscaled tree print with a large light vertical abstract artwork in parchment, chalky clay, muted moss and charcoal on the white wall."
+        },
+        {
+          "tier": "organization",
+          "instruction": "negatives",
+          "before": "No area rug, long console, storage wall or deep lounge seating.",
+          "after": "No area rug and deep lounge seating."
+        },
+        {
+          "tier": "organization",
+          "instruction": "declutter",
+          "before": "Declutter the workstation.",
+          "after": "Clear workstation."
+        },
+        {
+          "tier": "organization",
+          "instruction": "organization",
+          "before": "Keep cables concealed and office supplies discreetly stored.",
+          "after": null
+        },
+        {
+          "tier": "authority",
+          "instruction": "composition:outer-right",
+          "before": "Group a petite curved guest chair upholstered in flax wool-linen with bronze feet and moss cushion, a small round pedestal table in honed pale mushroom limestone and a tall tapered vessel in matte putty ceramic with sparse asymmetrical olive branches near the outer-right portion of the paneled wall and angle it toward the desk with the catalog lamp.",
+          "after": "Group a flax wool-linen petite curved guest chair with bronze feet and moss cushion, a small round pedestal table in pale mushroom limestone and a tall tapered vessel in putty ceramic with sparse olive branches at outer-right paneling and angle it toward the desk with the catalog lamp."
+        },
+        {
+          "tier": "authority",
+          "instruction": "composition:workstation",
+          "before": "Replace the existing white task chair with an ergonomic task chair upholstered in mushroom wool with slim charcoal base at the workstation; add a compact plug-in task lamp in blackened metal and a compact equipment cabinet in pale putty-stained oak.",
+          "after": "Replace white task chair with a mushroom wool ergonomic task chair with slim charcoal base at the workstation; add a compact blackened-metal plug-in task lamp and a pale putty-oak equipment cabinet."
+        },
+        {
+          "tier": "authority",
+          "instruction": "composition:white-wall",
+          "before": "Replace the underscaled tree print with a large light vertical abstract artwork in parchment, chalky clay, muted moss and charcoal on the white wall.",
+          "after": "Replace the underscaled tree print with large light vertical abstract in parchment, chalky clay, muted moss and charcoal on the white wall."
+        },
+        {
+          "tier": "authority",
+          "instruction": "material-texture",
+          "before": "Use wool-linen, honed stone, matte ceramic, pale oak, aged brass, and blackened metal.",
+          "after": "Use wool-linen, honed-stone/matte-ceramic/pale-oak, aged brass, and blackened metal."
+        },
+        {
+          "tier": "authority",
+          "instruction": "material-finish-style",
+          "before": "Tactile low-sheen finishes; collected and disciplined styling; dark catalog lamp as grounding accent.",
+          "after": "Tactile low-sheen finishes; collected disciplined styling; dark catalog lamp grounds."
+        },
+        {
+          "tier": "authority",
+          "instruction": "lighting",
+          "before": "Use warm ambient catalog-lamp light and focused plug-in task light with warm-neutral illumination, gentle output, soft dimensional shadows and gradual light-to-shadow transitions.",
+          "after": "Use ambient catalog lamp and focused plug-in task light with warm-neutral illumination, gentle output and gradual light-to-shadow transitions."
+        }
+      ],
+      "canonicalVisualBrief": {
+        "retainedMajorElements": [
+          "substantial wood desk",
+          "monitor",
+          "monitor arm"
+        ],
+        "majorTransformations": [
+          "Create a softly luminous, residential office.",
+          "EXACT EXISTING OBJECTS — Lock Image 1's substantial wood desk, monitor and monitor arm: exact visible geometry/proportions/silhouette/material-appearance/position/orientation/construction; no redesign/restyle/simplification/enlarging/shrinking/rotation/substitution/reinterpretation.",
+          "Preserve teal paneling, wood cap, white walls and carpet.",
+          "Remove the ring light.",
+          "Leave generous surrounding white wall exposed.",
+          "Preserve clear center-right circulation.",
+          "No area rug and deep lounge seating."
+        ],
+        "compositionGroups": [
+          "Group a flax wool-linen petite curved guest chair with bronze feet and moss cushion, a small round pedestal table in pale mushroom limestone and a tall tapered vessel in putty ceramic with sparse olive branches at outer-right paneling and angle it toward the desk with the catalog lamp.",
+          "Replace white task chair with a mushroom wool ergonomic task chair with slim charcoal base at the workstation; add a compact blackened-metal plug-in task lamp and a pale putty-oak equipment cabinet.",
+          "Replace the underscaled tree print with large light vertical abstract in parchment, chalky clay, muted moss and charcoal on the white wall."
+        ],
+        "materialDirection": [
+          "Treat existing medium-dark wood desk and natural wood cap as the primary brown anchor. Counterbalance with parchment, flax, mushroom, putty, pale stone, clay, muted moss. Use wool-linen, honed-stone/matte-ceramic/pale-oak, aged brass, and blackened metal. Tactile low-sheen finishes; collected disciplined styling; dark catalog lamp grounds."
+        ],
+        "lightingDirection": [
+          "Use ambient catalog lamp and focused plug-in task light with warm-neutral illumination, gentle output and gradual light-to-shadow transitions. Crisp high-resolution, digitally clear, naturally-luminous warm-neutral photorealism: soft daylight/lamps, gentle dimensional-shadows, natural highlight-rolloff, luminous whites, clean neutral blacks, restrained contrast; realistic wood/wool/linen/ceramic/stone texture, optically clean/smooth image; no film/digital grain/noise/haze, diffusion-filter/matte-film/texture overlays, vintage treatment, faded/lifted blacks, painterly softness/atmospheric veil/artificial vignette/heavy grading, gray haze/orange cast."
+        ],
+        "essentialExclusions": [
+          "No area rug and deep lounge seating."
+        ]
+      },
+      "mergedSemanticConcepts": [
+        {
+          "concept": "outer-right",
+          "sources": [
+            "supportingDesign[0]",
+            "supportingDesign[1]",
+            "supportingDesign[5]"
+          ]
+        },
+        {
+          "concept": "workstation",
+          "sources": [
+            "supportingDesign[2]",
+            "supportingDesign[3]",
+            "supportingDesign[6]"
+          ]
+        }
+      ],
+      "collapsedOperationalConcepts": [
+        "removable cord-management",
+        "integrated cable openings",
+        "under-desk cable tray",
+        "removable cable-management hardware"
+      ],
+      "droppedConcepts": [
+        "organization"
+      ]
+    },
+    "promptChecks": {
+      "exactExistingConcept": true,
+      "exactDeskMonitorSet": true,
+      "exactVisibleAuthority": true,
+      "noExactObjectRedesign": true,
+      "functionalTaskChairReplacement": true,
+      "cleanPhoto": true,
+      "materialTexture": true,
+      "grainNoiseHazeProhibited": true,
+      "overlaysProhibited": true,
+      "photoTreatmentsProhibited": true,
+      "softnessVeilVignetteProhibited": true,
+      "castProhibited": true,
+      "warmSoftLight": true,
+      "tonalBalance": true,
+      "guestZone": true,
+      "circulation": true
+    },
+    "referenceManifest": [
+      {
+        "imageNumber": 1,
+        "kind": "original-room",
+        "label": "Original room authority"
+      },
+      {
+        "imageNumber": 2,
+        "kind": "selected-catalog-product",
+        "label": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee"
+      },
+      {
+        "imageNumber": 3,
+        "kind": "selected-catalog-product",
+        "label": "Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee"
+      }
+    ]
+  },
+  "generatedImage": {
+    "path": "reports/v2-experiment-8-clean-exact-plan-f-2026-09-09T14-35-15-623Z-9eca11c8.png",
+    "sha256": "ba7059dbb7850f1a7f64a1d949296373e63304472f080d286f5b761bc881f160"
+  },
+  "technicalQuality": {
+    "width": 2048,
+    "height": 2048,
+    "pixels": 4194304,
+    "aspectRatio": 1,
+    "focusVariance": 1275.0182585713922,
+    "contrastStdDev": 51.21128017640454,
+    "generationQualityScore": 100
+  },
+  "objectiveQuality": {
+    "requiredVisibleInterventions": [
+      {
+        "expectedDescription": "exact source-image wood desk geometry, proportions, panel-leg support spacing, grain, orientation and placement",
+        "realization": "realized",
+        "confidence": 0.95,
+        "evidence": "The desk remains the same dark wood rectangular top with the same panel-leg support spacing and overall placement anchored on the left side of the room; grain direction and proportions appear preserved."
+      },
+      {
+        "expectedDescription": "exact source-image monitor dimensions, orientation, monitor-arm relationship and placement",
+        "realization": "realized",
+        "confidence": 0.93,
+        "evidence": "The monitor is still the same large white display in the same left-front position with the same vertical orientation and arm-mounted relationship to the desk."
+      },
+      {
+        "expectedDescription": "clean crisp photograph with no grain, noise, haze, overlay, vignette or heavy color grading",
+        "realization": "realized",
+        "confidence": 0.9,
+        "evidence": "The image reads as a clean, bright photograph with no obvious vignette, overlay, or heavy grading; surfaces are crisp and low-noise overall."
+      },
+      {
+        "expectedDescription": "believable wood, wool-linen, ceramic and stone surface texture without image-level grain",
+        "realization": "realized",
+        "confidence": 0.84,
+        "evidence": "Wood, upholstery, ceramic lamp base, and stone-like side table surfaces are rendered with believable material texture rather than image grain."
+      },
+      {
+        "expectedDescription": "soft warm-neutral lighting, luminous whites, neutral blacks, natural highlight rolloff and gradual shadows",
+        "realization": "realized",
+        "confidence": 0.88,
+        "evidence": "Lighting is soft and warm-neutral with luminous whites on the chair and shade, controlled blacks in the lamp and monitor arm, and gradual shadow transitions."
+      },
+      {
+        "expectedDescription": "Plan F flax guest chair, pale mushroom-limestone table, mushroom task chair, pale putty cabinet, light artwork and sparse branches",
+        "realization": "realized",
+        "confidence": 0.91,
+        "evidence": "A flax-toned guest chair, pale mushroom pedestal table, mushroom task chair, pale putty cabinet, light abstract artwork, and sparse branches are all visible in the redesigned room."
+      },
+      {
+        "expectedDescription": "exact selected ceramic lamp base and burlap shade assembled on the guest-side table",
+        "realization": "realized",
+        "confidence": 0.97,
+        "evidence": "The black ceramic lamp base with burlap tapered shade is placed together on the guest-side round table, matching the catalog references closely."
+      },
+      {
+        "expectedDescription": "open center-right circulation and contemporary residential North + Neighbor character",
+        "realization": "realized",
+        "confidence": 0.89,
+        "evidence": "The center-right floor area is kept open for circulation, and the overall styling reads as contemporary residential with restrained, North + Neighbor-like earthy modern character."
+      }
+    ],
+    "compositionStyleAssessment": {
+      "score": 92,
+      "rationale": "The redesign strongly matches the requested Earthy Modern direction with cohesive neutral materials, soft lighting, and a calm residential composition. The main deductions are minor: the room still feels slightly sparse and the styling is more showroom-clean than fully lived-in, but all required interventions are visibly present and well integrated."
+    },
+    "holisticStyleAssessment": {
+      "requestedStyle": "Earthy Modern",
+      "perceivedPrimaryStyle": "Earthy Modern",
+      "requestedStyleConfidence": 0.93,
+      "conflictingStyleSignals": [
+        "slight staged-showroom polish",
+        "minimalist gallery-like restraint"
+      ],
+      "strongestConflict": "slight staged-showroom polish"
+    },
+    "catalogFidelity": [
+      {
+        "product_id": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+        "detected": true,
+        "identity_confidence": 0.98,
+        "shape_match": 0.98,
+        "material_match": 0.97,
+        "color_match": 0.98,
+        "placement_match": 0.99,
+        "score": 98,
+        "evidence": "The lamp base is a matte black ceramic vessel with the same rounded shoulder and tapered body, placed on the guest-side table."
+      },
+      {
+        "product_id": "d9fb520c-81e2-4102-b502-5c80b140db22",
+        "detected": true,
+        "identity_confidence": 0.99,
+        "shape_match": 0.99,
+        "material_match": 0.98,
+        "color_match": 0.97,
+        "placement_match": 0.99,
+        "score": 99,
+        "evidence": "The shade matches the burlap tapered silhouette, warm beige tone, and woven texture of the reference, assembled on the same lamp base."
+      }
+    ],
+    "architectureFidelity": {
+      "preserved": true,
+      "confidence": 0.96,
+      "evidence": "The camera angle, crop, wall proportions, paneled accent wall, ceiling line, and fixed room architecture remain faithful to the original room layout."
+    }
+  },
+  "qualitativeComparison": {
+    "deskFidelity": {
+      "tabletopShape": "Experiment 8 is materially closer to Image 1: the rectangular top, angled visible front/right edge, and strongly projecting near corner are retained. Plan F changes the apparent top framing and projection more noticeably.",
+      "tabletopThickness": "Experiment 8 preserves the original’s substantial, layered-looking dark wood edge thickness more closely. Plan F is also plausible but reads slightly more uniformly refined.",
+      "widthDepth": "Experiment 8 closely retains the original desk footprint and deep work surface. Plan F appears somewhat re-proportioned through its different camera/object relationship.",
+      "panelLegGeometry": "Experiment 8 most closely matches the original slab-panel legs: broad dark wood panels, the near panel’s location, and the open central void are substantially retained. Plan F alters their apparent spacing and silhouette more.",
+      "supportSpacing": "Experiment 8 retains the original near/front support placement and rear support relationship with only minor perspective-level deviation. Plan F has a more visible support-spacing drift.",
+      "orientation": "Experiment 8 keeps the original desk angle relative to the wall and camera. Plan F rotates/reframes the desk presentation slightly more.",
+      "placement": "Experiment 8 places the desk in essentially the original left-foreground position. Plan F is still believable, but the desk occupies a changed relationship to the image edges and room.",
+      "woodAppearance": "Experiment 8 is close in dark walnut color and directional grain, though cleaner and slightly more even than Image 1. Plan F has attractive, richer wood contrast, but its finish/grain presentation is less exact to the authority image."
+    },
+    "monitorFidelity": {
+      "dimensions": "Experiment 8 closely matches the original monitor’s large white rear panel and its visual scale. Plan F’s monitor is similarly sized but reads somewhat more altered by its arm and placement.",
+      "orientation": "Experiment 8 retains the original rear-facing, nearly vertical monitor orientation with the black right edge visible. Plan F is broadly similar but presents a more changed angle.",
+      "standArmRelationship": "Experiment 8 is much closer: it preserves the original central dark vertical stand relationship behind the monitor. Plan F substitutes a conspicuous articulated monitor arm, which is not faithful to Image 1.",
+      "placement": "Experiment 8 keeps the monitor in the original left-side desk zone at a very similar height and overlap with the desktop. Plan F shifts the monitor/arm arrangement and surrounding desktop composition more."
+    },
+    "photographicCleanliness": {
+      "grain": "Experiment 8 is visibly cleaner and lower-grain than Plan F, especially across the wall, painted panels, carpet, and upholstered furniture.",
+      "noise": "Experiment 8 has lower apparent sensor/render noise and fewer gritty micro-variations. Plan F has intentional-looking texture but also more image-wide fine noise.",
+      "haze": "Experiment 8 has minimal haze and maintains clear separation between objects and the green wall. Plan F has a warmer atmospheric softness that is pleasant but marginally hazier.",
+      "matteOverlay": "Experiment 8 does not show a strong matte-film overlay; its tonal response is comparatively direct. Plan F has a more pronounced warm, matte/editorial treatment.",
+      "edgeClarity": "Experiment 8 has cleaner, more crisply resolved object edges, including desk edges, monitor contours, wall molding, and furniture silhouettes. Plan F remains clear but is softer overall.",
+      "surfaceClarity": "Experiment 8 keeps the desktop, wood trim, wall panels, and carpet visibly legible without excessive grit. Plan F has stronger texture emphasis, occasionally approaching a processed/grainy look.",
+      "blacks": "Experiment 8’s blacks are clean and controlled, though slightly less deep and dramatic than Plan F’s. Plan F has richer dark accents but somewhat heavier tonal stylization.",
+      "whiteWallClarity": "Experiment 8 renders the white wall cleanly with a neutral-soft warm cast and limited mottling. Plan F’s wall is warmer and more textured/matte.",
+      "panelClarity": "Experiment 8 clearly resolves panel edges and the subtle painted-wall variation while remaining smooth. Plan F adds more mottled tonal texture to the panels.",
+      "overallColorCast": "Experiment 8 is softly warm-neutral and relatively natural. Plan F carries a stronger golden-brown, editorial warmth."
+    },
+    "lighting": {
+      "warmth": "Experiment 8 remains gently warm, but is less amber than Plan F. Plan F is distinctly warmer and moodier.",
+      "softness": "Both are soft-lit. Experiment 8 has broad, clean diffuse illumination; Plan F has softer, more cinematic shadowed ambience.",
+      "luminosity": "Experiment 8 is brighter and more evenly luminous, with especially clean wall and furniture exposure. Plan F is lower-key and more tonally contrasty.",
+      "shadowTransitions": "Experiment 8 has smooth, restrained transitions with little muddy buildup. Plan F has attractive gradual transitions but deeper, more stylized shadow density.",
+      "highlightRolloff": "Experiment 8 has controlled, clean highlight rolloff on the monitor, wall, chair, and light furniture. Plan F has warm, gentle rolloff but slightly more filmic compression.",
+      "naturalness": "Experiment 8 reads as naturally daylight-balanced soft interior photography. Plan F is aesthetically convincing but more deliberately editorialized through its warm grade and texture treatment."
+    },
+    "designQualityRegression": {
+      "tonalBalance": "Experiment 8 is brighter, cleaner, and more neutral-balanced; Plan F is warmer and more dramatic but somewhat brown/olive weighted. Neither is a clear regression, though Plan F is more stylized than natural.",
+      "lightFurniturePalette": "Experiment 8 gives the cream chair, stone side table, and lamp shade a light, fresh palette with clear separation. Plan F’s palette is cohesive and luxurious but warmer/darker overall.",
+      "guestZoneScale": "Experiment 8 presents the guest chair, table, lamp, and tree at a balanced, usable scale. Plan F’s foreground chair is heavily cropped and enlarged, reducing the zone’s spatial readability.",
+      "circulation": "Experiment 8 preserves a clearer visual path through the guest zone and between desk and seating. Plan F’s large foreground chair consumes more of the perceived circulation area.",
+      "styling": "Plan F has slightly stronger editorial styling through its restrained desk accessories and moody vignette. Experiment 8 is also well styled, with a cleaner, more accessible staged-office result.",
+      "residentialCharacter": "Both convey a residential office successfully. Experiment 8 feels brighter and more contemporary; Plan F feels warmer, more boutique-residential, and more cinematic.",
+      "northNeighborCharacter": "Experiment 8 preserves a composed, calm adjacent guest-zone character with readable individual furnishings. Plan F makes the neighboring seating zone feel more luxurious but more visually dominant because of the cropped foreground chair."
+    },
+    "explicitAnswers": {
+      "exactDeskMateriallyCloser": "Yes. Experiment 8 is materially closer to Image 1 for desk footprint, slab-panel leg geometry, support placement, orientation, and wood presentation.",
+      "deskGeometryUnchanged": "Yes, for practical visual comparison purposes. Experiment 8 retains the original desk geometry far more faithfully, with only minor perspective/render deviations rather than a substantive redesign.",
+      "visiblyCleanerLessGrainy": "Yes. Experiment 8 is visibly cleaner, less grainy, less noisy, and less matte-textured than Plan F.",
+      "materialTextureBelievableWithoutImageGrain": "Yes. Experiment 8 retains believable wood grain, upholstery, stone, carpet, and painted-panel texture without needing Plan F’s image-wide grain/matte treatment, although its surfaces are slightly more even and polished.",
+      "lightingStillSoftWarm": "Yes. Experiment 8 retains soft, warm-natural lighting, though it is brighter and less amber/cinematic than Plan F.",
+      "exactLockReducedOverallQuality": "No. The exact-object lock improves fidelity to the authoritative room without reducing overall quality. Plan F has stronger editorial mood in some respects, but Experiment 8 is cleaner, more faithful, and more spatially coherent.",
+      "winner": "Experiment 8"
+    }
+  },
+  "qcErrors": [],
+  "events": [
+    {
+      "message": "Ranked room-compatible catalog products",
+      "fields": {
+        "roomType": "home-office",
+        "styleId": "earthy-modern",
+        "compatibleProductCount": 19,
+        "exactStyleMatchCount": 0,
+        "roomFallbackCount": 19,
+        "categoriesFound": [
+          "chair",
+          "table",
+          "decor",
+          "lamp",
+          "rug",
+          "storage"
+        ],
+        "rejectedProducts": [
+          {
+            "id": "58393654-9b58-4b0c-a371-326fda8ed6b6",
+            "name": "Deliah II Tall Natural Wood 3-Drawer Nightstand",
+            "category": "storage",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "6e30ab9a-e206-44b0-808c-4d6f638ec0b8",
+            "name": "Natural Wood Basketball Hoop",
+            "category": "decor",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "78195134-5e0b-415c-bd1e-162e22838420",
+            "name": "Macy's Radley Couch",
+            "category": "sofa",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "a0e877fd-d1d8-4a3f-86d0-545b614d9f02",
+            "name": "Play Your Way Play Set, Chenille",
+            "category": "sofa",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "a2c299eb-6306-4c27-a68a-bb2921ef01a2",
+            "name": "Deliah Tall Natural Wood 46\" 9 Drawer Chest",
+            "category": "storage",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "d7f2a431-3d07-497a-9a46-bf038ad3b76d",
+            "name": "Chris Loves Julia Ruffle Rattan Chandelier",
+            "category": "chandelier",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "e25ea452-99a9-4974-8ae9-bf60017a181f",
+            "name": "Carolina Craft Table",
+            "category": "table",
+            "reason": "not tagged for home-office"
+          }
+        ]
+      }
+    },
+    {
+      "message": "Managed report-only post-render QC ran successfully",
+      "fields": {
+        "grader_provider": "managed_openai",
+        "grader_outcome": "ran"
+      }
+    }
+  ],
+  "controls": {
+    "designDirectorCalls": 0,
+    "validationCalls": 0,
+    "correctionCalls": 0,
+    "compilerCalls": 1,
+    "imageCalls": 1,
+    "candidates": 1,
+    "regeneration": false,
+    "automaticRepair": false,
+    "stoppedAfterReporting": true
+  }
+}

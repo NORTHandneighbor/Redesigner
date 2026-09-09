@@ -1,0 +1,22 @@
+{
+  "image": {
+    "path": "reports/v2-experiment-8-clean-exact-plan-f-2026-09-09T14-35-15-623Z-9eca11c8.png",
+    "sha256": "ba7059dbb7850f1a7f64a1d949296373e63304472f080d286f5b761bc881f160"
+  },
+  "report": {
+    "path": "reports/v2-experiment-8-clean-exact-plan-f-2026-09-09T14-35-15-623Z-9eca11c8.json",
+    "sha256": "bb42206ce8ea06802fcf66700ef903bb63bdc2cb8767089122b4c5f48591e4cc"
+  },
+  "receipt": "reports/v2-experiment-8-clean-exact-plan-f-2026-09-09T14-35-15-623Z-9eca11c8.receipt.json",
+  "controls": {
+    "designDirectorCalls": 0,
+    "validationCalls": 0,
+    "correctionCalls": 0,
+    "compilerCalls": 1,
+    "imageCalls": 1,
+    "candidates": 1,
+    "regeneration": false,
+    "automaticRepair": false,
+    "stoppedAfterReporting": true
+  }
+}

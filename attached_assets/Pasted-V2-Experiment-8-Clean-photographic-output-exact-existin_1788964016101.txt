@@ -1,0 +1,186 @@
+V2 Experiment 8 — Clean photographic output + exact existing-object fidelity
+Plan F's design direction is accepted.
+Do not modify:
+Design Director
+Plan F
+tonal-balance guidance
+supportingDesign
+catalog selections
+validator
+catalog system
+Shop the Look
+image model
+image resolution
+image quality
+This experiment tests only two renderer behaviors:
+1. clean photographic rendering without grain/filter/haze
+2. strict preservation of exact existing movable objects
+Generate exactly one candidate.
+No regeneration.
+A. Exact existing-object authority
+Image 1 remains the sole authority for architecture and camera.
+Add a distinct renderer concept:
+EXACT EXISTING OBJECTS
+This does not require a new DesignDirectorPlan schema.
+It may be derived from the already validated exact-existing-object set.
+For this office:
+exact preserve:
+- existing substantial wood desk
+- computer monitor
+- monitor arm
+Renderer meaning:
+Preserve these objects from Image 1 exactly in visible geometry,
+proportions, silhouette, material appearance, position, orientation
+and construction.
+
+Do not redesign, restyle, simplify, enlarge, shrink, rotate, substitute
+or reinterpret them.
+For the desk specifically:
+Preserve the exact desk from Image 1, including tabletop thickness,
+panel-leg arrangement, spacing between supports, width/depth relationship,
+visible grain direction and position in the room.
+
+Treat it as locked source-image content, not as a new furniture-design
+opportunity.
+This rule must apply generically to any existing object classified
+exact, not only desks.
+Do not hard-code this office.
+B. Keep functional-preserve separate
+Objects that are only functionally preserved may still be redesigned.
+Example:
+existing task chair = may be replaced according to Plan F
+Do not accidentally lock every movable object in Image 1.
+The renderer must distinguish:
+exact preserve
+functional preserve
+redesign/remove
+C. Clean photographic standard
+Modify only the renderer photography language.
+The desired image should be:
+clean
+crisp
+high-resolution
+digitally clear
+naturally luminous
+warm-neutral
+photorealistic
+Material surfaces may show believable physical texture, but the image
+itself must not have a texture treatment.
+Add an explicit distinction:
+Show realistic texture in wood, wool, linen, ceramic and stone while
+keeping the photograph itself optically clean and smooth.
+Explicitly prohibit:
+film grain
+digital grain
+noise
+haze
+diffusion filter
+matte film overlay
+vintage photo treatment
+faded blacks
+lifted-black film look
+texture overlay
+painterly softness
+atmospheric veil
+artificial vignette
+heavy color grading
+Do not use wording that makes the result sterile or hyper-sharp.
+We still want:
+soft daylight
+warm-neutral illumination
+gentle dimensional shadows
+natural highlight rolloff
+restrained contrast
+The distinction is:
+soft LIGHT
+crisp IMAGE
+D. Lighting target
+Preserve Plan F's improved lighting direction.
+Communicate:
+bright but not overexposed
+soft warm daylight
+warm-neutral practical lamps
+luminous whites
+realistic shadow depth
+gradual transitions
+clean neutral blacks
+no gray haze
+no orange cast
+Avoid making the room darker merely to create warmth.
+E. Prompt budget
+Keep the production hard maximum:
+<=325 words
+Do not solve this by dropping Plan F's tonal-balance or composition
+relationships.
+Compress lower-value operational details first.
+F. One controlled render
+Use the same references:
+Image 1 = original room
+Image 2 = Ceramic Lamp Base Black
+Image 3 = Burlap Tapered Lamp Shade Brown
+Generate exactly one GPT Image 2 result.
+No repair.
+No regeneration.
+G. Evaluation
+Compare this experimental image with the current Plan F Step 9.1 image.
+Evaluate separately:
+Desk fidelity
+tabletop shape
+tabletop thickness
+desk width/depth
+panel-leg geometry
+support spacing
+orientation
+placement
+wood appearance
+Monitor fidelity
+monitor dimensions
+orientation
+stand/arm relationship
+placement
+Photographic cleanliness
+grain
+noise
+haze
+matte overlay
+edge clarity
+surface clarity
+blacks
+white-wall clarity
+panel clarity
+overall color cast
+Lighting
+warmth
+softness
+luminosity
+shadow transitions
+highlight rolloff
+naturalness
+Also verify that no design-quality regression occurred in:
+tonal balance
+light furniture palette
+guest-zone scale
+circulation
+styling
+residential character
+North + Neighbor character
+Explicitly answer:
+Is the exact desk materially closer to Image 1?
+
+Did the desk geometry remain unchanged?
+
+Is the image visibly cleaner and less grainy?
+
+Did material texture remain believable without becoming image grain?
+
+Is the lighting still soft and warm?
+
+Did any exact-object locking reduce the quality of the overall redesign?
+Preserve both the new image and comparison report.
+Controls
+Design Director calls = 0
+validation calls = 0
+correction calls = 0
+image calls = 1
+regeneration = false
+Stop after reporting.
