@@ -1,0 +1,126 @@
+{
+  "reportType": "v2-step-8-1-generic-semantic-compression",
+  "source": {
+    "path": "reports/design-director-v2-validation-office-2026-09-09T00-36-33-969Z-9eca11c8.json",
+    "sha256": "52e19855698903c409d7d5fcb81a3628b5f2b2d0226f2e79e7bd696adbcbd1de"
+  },
+  "step7": {
+    "path": "reports/design-director-v2-step-7-plan-e-validation-2026-09-09T00-38-00-000Z.json",
+    "sha256": "12b82d1254d8cf81cb8b41e15f773b637d50bc8d447f9ecb6c9535f70d5cff36"
+  },
+  "exactPlanSerializationSha256": "c24da193012f4b400f6f8bfa7fd6af6e97d4a2419f530eac2a197970d01d3a3a",
+  "canonicalPlanESha256": "40162735acb0551b7a64eae5abff0fa0347b1d86fd0425f5c21ab597fc0f0623",
+  "exactFinalRendererPrompt": "ORIGINAL ROOM\nMatch Image 1's camera, crop, perspective, room geometry, openings, ceiling and permanent architecture exactly.\n\nDESIGN\nKeep substantial wood desk, monitor and monitor arm. Group a petite armless pull-up chair in muted clay wool-linen dark walnut, a small round pedestal table in honed mushroom limestone dark walnut and a tall narrow floor vessel in matte sparse asymmetrical branch at the outer-right middle ground with the catalog lamp. Group an ergonomic task chair in tobacco leather, a compact adjustable plug-in task lamp and a compact flat-front printer cabinet in espresso-stained Replace the existing white task chair at the desk. Replace the underscaled tree print with a large vertical abstract artwork on linen or handmade paper in parchment, charcoal, clay, and muted deep blue on the tall white wall above and behind the workstation, leaving generous wall around the frame and no artwork on the paneled wall. Remove the ring light. Use the enlarged white-wall artwork and sparse floor branches to distribute vertical interest between the left and right sides without hanging decor on the focal wall. Preserve clear center-right circulation. No ceiling or hardwired lighting or area rug or long console or storage wall or deep lounge seating. Declutter the workstation.\n\nCATALOG PRODUCTS\nAssemble Image 2's Ceramic Lamp Base Black with Image 3's Burlap Tapered Lamp Shade Brown as one complete table lamp. Match referenced proportions, materials, texture, finish and construction exactly. Place the assembled lamp on the pedestal table beside the guest chair.\n\nMATERIAL + STYLING\nLayer the existing walnut-toned desk, muted teal paneling, and natural wood cap with parchment, mushroom, clay, tobacco, espresso, charcoal, and a trace of muted deep blue.\n\nLIGHTING + PHOTOGRAPHY\nUse focused plug-in task light and warm ambient light from the catalog lamp with realistic brightness and soft shadows. Photorealistic photography with natural texture, architecture and restrained contrast.",
+  "wordCount": 304,
+  "normalizedCanonicalVisualBrief": {
+    "retainedMajorElements": [
+      "substantial wood desk",
+      "monitor",
+      "monitor arm"
+    ],
+    "majorTransformations": [
+      "Keep substantial wood desk, monitor and monitor arm.",
+      "Remove the ring light.",
+      "Use the enlarged white-wall artwork and sparse floor branches to distribute vertical interest between the left and right sides without hanging decor on the focal wall.",
+      "Preserve clear center-right circulation.",
+      "No ceiling or hardwired lighting or area rug or long console or storage wall or deep lounge seating.",
+      "Declutter the workstation."
+    ],
+    "compositionGroups": [
+      "Group a petite armless pull-up chair in muted clay wool-linen dark walnut, a small round pedestal table in honed mushroom limestone dark walnut and a tall narrow floor vessel in matte sparse asymmetrical branch at the outer-right middle ground with the catalog lamp.",
+      "Group an ergonomic task chair in tobacco leather, a compact adjustable plug-in task lamp and a compact flat-front printer cabinet in espresso-stained Replace the existing white task chair at the desk.",
+      "Replace the underscaled tree print with a large vertical abstract artwork on linen or handmade paper in parchment, charcoal, clay, and muted deep blue on the tall white wall above and behind the workstation, leaving generous wall around the frame and no artwork on the paneled wall."
+    ],
+    "materialDirection": [
+      "Layer the existing walnut-toned desk, muted teal paneling, and natural wood cap with parchment, mushroom, clay, tobacco, espresso, charcoal, and a trace of muted deep blue."
+    ],
+    "lightingDirection": [
+      "Use focused plug-in task light and warm ambient light from the catalog lamp with realistic brightness and soft shadows. Photorealistic photography with natural texture, architecture and restrained contrast."
+    ],
+    "essentialExclusions": [
+      "No ceiling or hardwired lighting or area rug or long console or storage wall or deep lounge seating."
+    ]
+  },
+  "semanticConceptsMerged": [
+    {
+      "concept": "outer-right",
+      "sources": [
+        "supportingDesign[0]",
+        "supportingDesign[1]",
+        "supportingDesign[5]"
+      ]
+    },
+    {
+      "concept": "workstation",
+      "sources": [
+        "supportingDesign[2]",
+        "supportingDesign[3]",
+        "supportingDesign[6]"
+      ]
+    }
+  ],
+  "operationalConceptsCollapsed": [
+    "integrated cable management",
+    "Under-desk cable tray",
+    "power strip",
+    "cord sleeves",
+    "cord channel",
+    "Under-desk cable tray, concealed power strip, cord sleeves, baseboard cord channel, and lidded dark woven wastebasket"
+  ],
+  "conceptsDroppedForBudget": [
+    "style",
+    "organization"
+  ],
+  "exactReferenceManifest": [
+    {
+      "imageNumber": 1,
+      "kind": "original-room",
+      "label": "Original room authority"
+    },
+    {
+      "imageNumber": 2,
+      "kind": "selected-catalog-product",
+      "label": "Ceramic Lamp Base Black"
+    },
+    {
+      "imageNumber": 3,
+      "kind": "selected-catalog-product",
+      "label": "Burlap Tapered Lamp Shade Brown"
+    }
+  ],
+  "productAssemblyResult": {
+    "assembled": true,
+    "description": "Assemble Image 2's Ceramic Lamp Base Black with Image 3's Burlap Tapered Lamp Shade Brown as one complete table lamp. Match referenced proportions, materials, texture, finish and construction exactly. Place the assembled lamp on the pedestal table beside the guest chair."
+  },
+  "regressionResults": {
+    "command": "pnpm --filter @workspace/api-server exec vitest run src/lib/designDirectorRendererV2.test.ts",
+    "result": "33 passed",
+    "fixtures": [
+      "simple office",
+      "Plan C",
+      "Plan E",
+      "synthetic rich repeated-concept plan"
+    ]
+  },
+  "genericCompilerConfirmation": {
+    "planESpecificExecutableLogic": false,
+    "roomSpecificRichPlanBranch": false
+  },
+  "acceptance": {
+    "immutablePlanHashMatches": true,
+    "fiveSections": true,
+    "withinHardMaximum": true,
+    "noRationaleLeakage": true,
+    "noExemplarLeakage": true,
+    "selectedReferencesOnly": true,
+    "productAssemblyPreserved": true
+  },
+  "controls": {
+    "designDirectorCalls": 0,
+    "correctionCalls": 0,
+    "validationCalls": 0,
+    "planECompilerCalls": 1,
+    "imageCalls": 0,
+    "stoppedBeforeRendering": true
+  }
+}

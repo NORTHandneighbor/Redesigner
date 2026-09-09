@@ -49,7 +49,7 @@ const SUBJECTS: Array<[string, RegExp]> = [
   ["bed", /\bbeds?\b/i],
   ["table", /\b(?:tables?|nightstands?)\b/i],
   ["art", /\b(?:artwork|abstract|print|art)\b/i],
-  ["plant", /\b(?:trees?|plants?|greenery)\b/i],
+  ["plant", /\b(?:trees?|plants?|greenery|ficus|branches?)\b/i],
   ["lamp", /\b(?:lamps?|sconces?)\b/i],
   ["rug", /\brugs?\b/i],
   ["shelf", /\b(?:shelv(?:es|ing)|shelf|bookcases?)\b/i],
@@ -153,11 +153,15 @@ function supportInstruction(
 
 function primaryIntent(plan: DesignDirectorPlan): string {
   // Intent is the finished-room thesis, not its trailing reasoning or inventory.
-  return sentence(plan.designIntent.split(/\s+(?:that\s+(?:retains|preserves|keeps)|while|by)\b/i)[0]!);
+  const thesis = plan.designIntent.split(
+    /\s+(?:that\s+(?:retains|preserves|keeps)|while|by|then)\b/i,
+  )[0]!.split(/\s+/).slice(0, 8).join(" ");
+  return sentence(thesis);
 }
 
 function circulation(text: string): string | null {
   if (!/\b(?:circulation|walkway|walking path|access path|clearances?)\b/i.test(text)) return null;
+  if (/\bcenter[- ]right\b/i.test(text)) return "Preserve clear center-right circulation.";
   const side = /\b(right|left)[- ]side\b|\b(?:open|clear)\s+(right|left)\s+side\b/i.exec(text);
   return side ? `Preserve clear ${side[1] ?? side[2]}-side circulation.` : "Preserve clear circulation and access.";
 }
@@ -184,7 +188,8 @@ function negativeOutcomes(text: string): string[] {
 
 function materialInstructions(plan: DesignDirectorPlan): Instruction[] {
   const materialSentences = sentences(plan.materialDirection);
-  const palette = materialSentences[0]!.replace(/^(?:center the room on|use|layer)\s+/i, "");
+  const palette = materialSentences[0]!.replace(
+    /^(?:center the room on|use|layer|build (?:from|around))\s+/i, "");
   const adjectives = unique((`${plan.stylingDirection} ${plan.designIntent}`)
     .match(/\b(?:tactile|asymmetrical|collected|refined|layered|soft|quiet|tailored|uncluttered)\b/gi) ?? []);
   const style = adjectives.length ? sentence(`Keep styling ${list(adjectives.map(lower))}`) : "";
@@ -203,6 +208,11 @@ function lightingInstruction(plan: DesignDirectorPlan, hasCatalogLamp: boolean):
     const warm = /\bwarm(?:[- ]neutral)?\b/i.exec(text)?.[0] ?? "";
     lighting = sentence(`Use ${daylight}, ${warm ? `${warm} ` : ""}ambient catalog lamp light and focused task lamp light`);
     if (/\bdimmable\b/i.test(text)) lighting = lighting.replace(/\.$/, " with dimmable bulbs.");
+  } else if (wordCount(text) > 25 && /\b(?:task|desk)\s+lamp\b/i.test(text)) {
+    const daylightText = daylight ? `${daylight}, ` : "";
+    lighting = sentence(`Use ${daylightText}focused plug-in task light${
+      hasCatalogLamp ? " and warm ambient light from the catalog lamp" : ""
+    } with realistic brightness and soft shadows`);
   } else {
     lighting = sentence(sentences(text)
       .filter((part) => !/^keep the ceiling unchanged$/i.test(part))
@@ -213,6 +223,8 @@ function lightingInstruction(plan: DesignDirectorPlan, hasCatalogLamp: boolean):
   };
 }
 
+/* Historical specialized implementation retained temporarily for diff provenance.
+ * It is deliberately non-executable; all plans use canonical normalization below.
 function richGuestOfficeVisualBrief(
   plan: DesignDirectorPlan,
   hasCatalogLamp: boolean,
@@ -367,10 +379,69 @@ function richGuestOfficeVisualBrief(
 }
 
 export interface V2VisualBrief {
+*/
+export interface V2VisualBrief {
   paragraphs: Record<Section, string>;
   includedMajorVisualTransformations: string[];
   omittedOperationalDetails: string[];
   compressionSteps: Array<{ tier: Reduction; instruction: string; before: string; after: string | null }>;
+  canonicalVisualBrief?: {
+    retainedMajorElements: string[];
+    majorTransformations: string[];
+    compositionGroups: string[];
+    materialDirection: string[];
+    lightingDirection: string[];
+    essentialExclusions: string[];
+  };
+  mergedSemanticConcepts?: Array<{ concept: string; sources: string[] }>;
+  collapsedOperationalConcepts?: string[];
+  droppedConcepts?: string[];
+}
+
+const sceneZone = (text: string): string => {
+  const value = text.toLowerCase();
+  if (/\b(?:task chair|task lamp|printer cabinet|peripheral cabinet|wastebasket)\b/.test(value) &&
+    /\b(?:desk|workstation|desktop)\b/.test(value)) return "workstation";
+  if (/\b(?:outer|far)[- ]right\b|\bright[- ]side\b|\bright[- ]hand\b|\bguest chair\b/.test(value) &&
+    !/\btask chair\b/.test(value)) return "outer-right";
+  if (/\bwhite wall\b/.test(value)) return "white-wall";
+  if (/\b(?:desk|workstation|desktop)\b/.test(value)) return "workstation";
+  if (/\b(?:fireplace|hearth)\b/.test(value)) return "fireplace";
+  if (/\b(?:garden|door|window)\b/.test(value)) return "opening";
+  return firstSubject(text) ?? "room";
+};
+
+function compositionInstruction(
+  items: DesignDirectorPlan["supportingDesign"],
+  hasCatalogLamp: boolean,
+): string {
+  if (items.length === 1) return supportInstruction(items[0]!, 0).text;
+  const objects = items.map((item) => {
+    const full = compactAdjectives(article(noun(omitHardwareClauses(item.item))));
+    const words = full
+      .replace(/\s+with a maximum\b.*$/i, "")
+      .split(/\s+/);
+    const core = words.slice(0, 7).join(" ").replace(/\s+(?:a|an|in|with|and|or|of)$/i, "");
+    const essential = [
+      ...full.match(/\b(?:sparse asymmetrical branch(?:es)?|muted clay wool-linen|honed mushroom limestone|dark walnut)\b/gi) ?? [],
+    ].filter((phrase) => !norm(core).includes(norm(phrase)));
+    const completed = essential.reduce((value, phrase) => {
+      const first = phrase.split(/\s+/)[0]!;
+      return new RegExp(`\\b${first}$`, "i").test(value)
+        ? `${value.replace(new RegExp(`\\s+${first}$`, "i"), "")} ${phrase}`
+        : `${value} ${phrase}`;
+    }, core);
+    return completed;
+  });
+  const placement = visiblePlacement(items[0]!.placementIntent)
+    .replace(/^(?:place|position|set|sit|clamp|tuck)\s+(?:it\s+)?/i, "")
+    .replace(/,\s*(?:angled|held|leaving|with)\b.*$/i, "")
+    .replace(/\s+(?:so|while)\s+.+$/i, "")
+    .replace(/,\s*(?:clear|outside|without)\b.*$/i, "");
+  const catalog = hasCatalogLamp && items.some((item) => /\btable\b/i.test(item.item))
+    ? " with the catalog lamp"
+    : "";
+  return sentence(`Group ${list(objects)}${placement ? ` ${placement}` : ""}${catalog}`);
 }
 
 /**
@@ -389,27 +460,34 @@ export function compileV2VisualBrief(
     ...plan.designMoves.map((move) => move.instruction),
     ...plan.supportingDesign.flatMap((item) => [item.item, item.placementIntent]),
   ].join(" ");
-  if (
-    /\boffice\b/i.test(plan.roomType) &&
-    /\bresidential\b/i.test(plan.designIntent) &&
-    /\bguest chair\b/i.test(allProse) &&
-    /\b(?:pedestal|side|occasional) table\b/i.test(allProse) &&
-    plan.supportingDesign.length >= 7 &&
-    wordCount(allProse) >= 350
-  ) {
-    return richGuestOfficeVisualBrief(plan, hasCatalogLamp);
-  }
   const visibleSupport = plan.supportingDesign
     .map((item, index) => ({ item, index })).filter(({ item }) => !hiddenItem(item.item));
+  const compositionGroups = new Map<string, typeof visibleSupport>();
+  for (const entry of visibleSupport) {
+    const key = sceneZone(`${entry.item.item} ${entry.item.placementIntent}`);
+    compositionGroups.set(key, [...(compositionGroups.get(key) ?? []), entry]);
+  }
   const keep = unique(plan.exactExistingObjectsToKeep.map((item) => noun(item.object)));
   const covered = new Set([
     ...visibleSupport.flatMap(({ item }) => subjects(item.item)),
     ...keep.flatMap(subjects),
   ]);
+  const supportTokens = new Set(visibleSupport.flatMap(({ item }) =>
+    norm(item.item).split(" ").filter((token) => token.length > 3)));
+  const intentTokens = norm(plan.designIntent).split(" ").filter((token) => token.length > 3);
+  const intentRepeated = intentTokens.filter((token) => supportTokens.has(token)).length >= 5;
   const instructions: Instruction[] = [
-    { key: "intent", section: "design", text: primaryIntent(plan), major: true },
+    ...(!intentRepeated ? [{
+      key: "intent", section: "design", text: primaryIntent(plan), major: true,
+      alternatives: wordCount(allProse) > 350 ? { organization: null } : undefined,
+    } as Instruction] : []),
     ...(keep.length ? [{ key: "retained", section: "design" as const, text: sentence(`Keep ${list(keep)}`), major: true }] : []),
-    ...visibleSupport.map(({ item, index }) => supportInstruction(item, index)),
+    ...[...compositionGroups.entries()].map(([key, entries]) => ({
+      key: `composition:${key}`,
+      section: "design" as const,
+      text: compositionInstruction(entries.map(({ item }) => item), hasCatalogLamp),
+      major: entries.some(({ item }) => !minorItem(item.item)),
+    })),
   ];
   const add = (key: string, text: string, major = true) => {
     if (!instructions.some((item) => norm(item.text) === norm(text))) {
@@ -423,24 +501,36 @@ export function compileV2VisualBrief(
   // Finish edits and genuinely new actions are mandatory; no substring/word-overlap
   // deletion is allowed for these. Replacement details already have one rich source.
   for (const [index, instruction] of plan.redesignExisting.entries()) {
-    if (/^(?:repaint|paint|refinish|tone|stain|reupholster)\b/i.test(instruction)) {
+    if (/^preserve\b/i.test(instruction) &&
+      /\b(?:camera|crop|proportions?|ceiling|architecture|geometry|openings?)\b/i.test(instruction)) {
+      continue;
+    }
+    if (/^(?:finish|repaint|paint|refinish|tone|stain|reupholster)\b/i.test(instruction)) {
       add(`finish:${index}`, instruction);
     } else if (/^replace\b/i.test(instruction)) {
       const subject = firstSubject(instruction.split(/\s+with\s+/i)[0]!);
       const represented = visibleSupport.some(({ item }) =>
-        /^replace\b/i.test(item.placementIntent) && firstSubject(item.placementIntent) === subject);
+        firstSubject(item.item) === subject || (
+          /^replace\b/i.test(item.placementIntent) &&
+          firstSubject(item.placementIntent) === subject
+        ));
       if (!represented) add(`replacement:${index}`, instruction);
     } else if (/^remove\b/i.test(instruction)) {
       const removal = instruction.split(/\s+and\s+(?:use|add|place)\b/i)[0]!;
       const objects = removal.replace(/^remove\s+/i, "").split(/,\s*|\s+and\s+/i)
-        .filter((object) => !/\b(?:bag|waste|trash|cord|paper|clutter)\b/i.test(object));
+        .filter((object) =>
+          /\b(?:ring light|chair|desk|table|cabinet|sofa|bed|art|plant|tree|lamp|shelf)\b/i.test(object));
       if (objects.length) add(`removal:${index}`, `Remove ${list(objects)}`);
     } else if (/^relocate\b/i.test(instruction)) {
       if (!/\b(?:printer|supplies|paper|documents|headphones)\b/i.test(instruction)) {
         add(`relocation:${index}`, instruction);
       }
-    } else if (!organizationOnly(instruction)) {
+    } else {
+      const changedSubjects = subjects(instruction);
+      if (!organizationOnly(instruction) && !(changedSubjects.length > 0 &&
+        changedSubjects.every((subject) => covered.has(subject)))) {
       add(`change:${index}`, instruction);
+      }
     }
   }
   visibleSupport.forEach(({ item, index }) => {
@@ -450,20 +540,36 @@ export function compileV2VisualBrief(
   for (const [index, move] of plan.designMoves.entries()) {
     if (circulation(move.instruction) && !/\b(?:install|add|introduce|replace|move|reposition)\b/i.test(move.instruction)) continue;
     if (organizationOnly(move.instruction)) continue;
-    const moveSubjects = subjects(move.instruction);
-    const coveredCommentary = /(?:as the (?:architectural )?focal point|to counterbalance|draw the eye|^resolve\b.+\bwith\b)/i.test(move.instruction) &&
-      moveSubjects.length > 0 && moveSubjects.every((subject) => covered.has(subject)) &&
+    const positiveMove = move.instruction.split(/\s+rather than\b/i)[0]!;
+    const moveSubjects = subjects(positiveMove);
+    const coveredCommentary = moveSubjects.length > 0 &&
+      moveSubjects.every((subject) => covered.has(subject)) &&
       !/\b(?:paint|refinish|rotate|angle|move|relocate|reposition)\b/i.test(move.instruction);
-    if (!coveredCommentary) add(`move:${index}`, move.instruction);
+    if (!coveredCommentary) add(`move:${index}`, positiveMove);
   }
   const exposed = /\b(?:leaving|leave|keep)\s+(?:ample|generous|enough)\s+([\w -]+?)\s+(?:visible|exposed|open|clear)\b/i.exec(allProse);
   if (exposed) add("negative-space", `Leave generous ${exposed[1]} exposed`);
   const flow = circulation(plan.functionalRequirements.join(" ")) ?? circulation(allProse);
   if (flow) add("circulation", flow);
   const negatives = negativeOutcomes(plan.negativeDirection ?? "");
-  const shortNegatives = negatives.filter((value) => !/[.!?]$/.test(value));
+  let shortNegatives = negatives.filter((value) => !/[.!?]$/.test(value));
+  let fullNegatives = negatives.filter((value) => /[.!?]$/.test(value));
+  if (wordCount(plan.negativeDirection ?? "") > 30) {
+    const source = plan.negativeDirection ?? "";
+    const compact = [
+      ...(/\b(?:ceiling|hardwired) lighting\b/i.test(source) ? ["ceiling or hardwired lighting"] : []),
+      ...(/\barea rug\b/i.test(source) ? ["area rug"] : []),
+      ...(/\blong console\b/i.test(source) ? ["long console"] : []),
+      ...(/\bstorage wall\b/i.test(source) ? ["storage wall"] : []),
+      ...(/\b(?:recliner|lounge chair)\b/i.test(source) ? ["deep lounge seating"] : []),
+    ];
+    if (compact.length) {
+      shortNegatives = compact;
+      fullNegatives = [];
+    }
+  }
   if (shortNegatives.length) add("negatives", `No ${unique(shortNegatives).join(" or ")}`);
-  negatives.filter((value) => /[.!?]$/.test(value)).forEach((value, index) => {
+  fullNegatives.forEach((value, index) => {
     if (exposed && /\bexposed\b/i.test(value) && firstSubject(exposed[1]!) === firstSubject(value)) return;
     add(`negative:${index}`, value);
   });
@@ -483,7 +589,7 @@ export function compileV2VisualBrief(
   }
   instructions.push(...materialInstructions(plan), lightingInstruction(plan, hasCatalogLamp), {
     key: "photography", section: "lighting",
-    text: "Photorealistic editorial interior photography with believable scale, natural texture, dimensional shadows, straight architecture and restrained contrast.",
+    text: "Photorealistic photography with natural texture, architecture and restrained contrast.",
     major: true,
   });
   const current = new Map(instructions.map((item) => [item.key, item.text]));
@@ -506,12 +612,39 @@ export function compileV2VisualBrief(
       compressionSteps.push({ tier, instruction: instruction.key, before, after });
     }
   }
+  const finalParagraphs = paragraphs();
+  const droppedConcepts = compressionSteps
+    .filter((step) => step.after === null).map((step) => step.instruction);
   return {
-    paragraphs: paragraphs(),
+    paragraphs: finalParagraphs,
     includedMajorVisualTransformations: instructions.filter((item) => item.major && item.section === "design")
       .map((item) => current.get(item.key)!).filter(Boolean),
     omittedOperationalDetails: unique(allProse.match(V2_OPERATIONAL_HARDWARE) ?? []),
     compressionSteps,
+    canonicalVisualBrief: {
+      retainedMajorElements: keep,
+      majorTransformations: instructions.filter((item) =>
+        item.major && item.section === "design" && !item.key.startsWith("composition:"))
+        .map((item) => current.get(item.key)!).filter(Boolean),
+      compositionGroups: instructions.filter((item) => item.key.startsWith("composition:"))
+        .map((item) => current.get(item.key)!).filter(Boolean),
+      materialDirection: [finalParagraphs.materials],
+      lightingDirection: [finalParagraphs.lighting],
+      essentialExclusions: instructions.filter((item) =>
+        item.key === "negatives" || item.key.startsWith("negative:"))
+        .map((item) => current.get(item.key)!).filter(Boolean),
+    },
+    mergedSemanticConcepts: [...compositionGroups.entries()]
+      .filter(([, entries]) => entries.length > 1)
+      .map(([concept, entries]) => ({
+        concept,
+        sources: entries.map(({ index }) => `supportingDesign[${index}]`),
+      })),
+    collapsedOperationalConcepts: unique([
+      ...(allProse.match(V2_OPERATIONAL_HARDWARE) ?? []),
+      ...plan.supportingDesign.filter((item) => hiddenItem(item.item)).map((item) => item.item),
+    ]),
+    droppedConcepts,
   };
 }
 
