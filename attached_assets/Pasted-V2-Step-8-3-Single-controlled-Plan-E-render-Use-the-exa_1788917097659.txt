@@ -1,0 +1,83 @@
+V2 Step 8.3 — Single controlled Plan E render
+Use the exact accepted Step 8.2 Plan E renderer prompt with no edits.
+Do not rerun:
+Design Director
+validation
+correction
+compiler
+Do not modify:
+Plan E
+prompt
+catalog selections
+renderer settings
+Supply exactly:
+Image 1 = original room
+Image 2 = Ceramic Lamp Base Black
+Image 3 = Burlap Tapered Lamp Shade Brown
+No exemplars.
+No previous generated images.
+No rejected products.
+Generate exactly one GPT Image 2 candidate using the same settings as Plan C:
+provider = Replicate
+model = openai/gpt-image-2
+resolution = 2048x2048
+quality = high
+output = PNG
+background = opaque
+number of images = 1
+No regeneration.
+After generation, run report-only QC.
+Then compare the actual Plan E image against the preserved Plan C image.
+Evaluate:
+architecture preservation
+camera preservation
+desk/monitor/monitor-arm preservation
+guest-chair scale
+guest-chair visual weight
+pedestal-table scale
+catalog lamp placement and fidelity
+sparse branch vessel realization
+branch density
+artwork scale
+task-chair replacement
+desk task lamp
+center-right circulation
+foreground/middle/background depth
+softness
+material layering
+organic counterpoint
+visual-weight distribution
+styling richness
+residential character
+Earthy Modern character
+North + Neighbor quality
+lighting atmosphere
+photorealism
+Explicitly answer:
+Did Plan E retain Plan C's visual-quality gains?
+Did the guest chair render materially smaller and lighter?
+Did the sparse branches render less dense and dominant?
+Is circulation visibly improved?
+Is the middle ground still meaningful?
+Does the room feel more integrated?
+Did recalibration improve the finished image rather than merely making it safer?
+Which actual image is stronger: Plan C or Plan E?
+Preserve both automated and qualitative architecture-fidelity assessments separately.
+Record:
+Plan E source hash
+Step 7 validation hash
+Step 8.2 compiler report hash
+exact renderer prompt hash
+exact reference manifest
+image hash
+generation configuration
+call counts
+Expected:
+Design Director calls = 0
+correction calls = 0
+validation calls = 0
+compiler calls = 0
+image calls = 1
+generated candidates = 1
+automatic regeneration = false
+Stop after the single render and report. Do not change production behavior.
