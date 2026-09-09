@@ -61,3 +61,8 @@ externalPort = 80
 [[ports]]
 localPort = 22062
 externalPort = 3000
+
+[userenv]
+
+[userenv.development]
+REDESIGN_PIPELINE_VERSION = "v2"
