@@ -33,6 +33,8 @@ async function buildAll() {
       "run-v2-step-9-plan-f": path.resolve(artifactDir, "src/scripts/runV2Step9PlanF.ts"),
       "run-v2-experiment-8-clean-exact": path.resolve(artifactDir, "src/scripts/runV2Experiment8CleanExact.ts"),
       "run-v2-experiment-9-two-stage-restoration": path.resolve(artifactDir, "src/scripts/runV2Experiment9TwoStageRestoration.ts"),
+      "run-v2-experiment-10-composite-authority": path.resolve(artifactDir, "src/scripts/runV2Experiment10CompositeAuthority.ts"),
+      "finalize-v2-experiment-10-composite-authority": path.resolve(artifactDir, "src/scripts/finalizeV2Experiment10CompositeAuthority.ts"),
       "run-v2-step-8-1-plan-e-compile": path.resolve(artifactDir, "src/scripts/runV2Step81PlanECompile.ts"),
       "validate-v2-cross-room-experiment": path.resolve(artifactDir, "src/scripts/validateV2CrossRoomExperiment.ts"),
       "revalidate-corrected-v2-cross-room-plan": path.resolve(artifactDir, "src/scripts/revalidateCorrectedV2CrossRoomPlan.ts"),

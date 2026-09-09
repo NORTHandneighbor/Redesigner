@@ -1,0 +1,54 @@
+{
+  "runId": "2026-09-09T16-32-24-110Z-9eca11c8",
+  "prompt": "Create the finished redesign of the original room using the assigned visual authorities below. One authority must not override another outside its assigned dimension.\n\nIMAGE 1 — SOURCE AUTHORITY. Preserve Image 1's camera, crop, perspective, permanent architecture, wall and ceiling geometry, teal-panel proportions and spacing, and natural wood-cap geometry.\n\nThe desk in Image 1 is existing source content, not a design reference or furniture category to regenerate. Preserve its visible tabletop outline, thickness, width/depth proportion, panel-leg geometry, support count and spacing, orientation, position and wood appearance as closely as image editing permits. Apply the same source authority to the monitor and monitor arm. Do not borrow desk, monitor or arm geometry from Images 2 or 3.\n\nIMAGE 2 — COMPOSITION AUTHORITY ONLY. Match its successful furniture scale, layout balance, open circulation, negative space, visual-weight distribution and foreground/middle/background relationships. Do not copy its camera, architecture, desk, monitor, lighting treatment, materials or product appearance.\n\nIMAGE 3 — LIGHTING AUTHORITY ONLY. Match its soft warm-neutral illumination, luminosity, gentle dimensional shadows, natural exposure and gradual highlight-to-shadow transitions. Do not copy its camera, architecture, desk, furniture arrangement, materials or products.\n\nPLAN F DESIGN. Treat the existing dark wood desk as the primary brown anchor. Counterbalance it with flax, mushroom, putty, pale stone, parchment and restrained muted natural tones. Use a petite flax wool-linen guest chair, pale mushroom limestone pedestal table, mushroom task chair, putty-oak equipment cabinet, light vertical abstract artwork, compact blackened-metal task light and sparse branches. Preserve open center-right circulation and a lighter contemporary Earthy Modern residential character.\n\nIMAGES 4–5 — CATALOG AUTHORITY ONLY. Assemble Image 4's Ceramic Lamp Base Black with Image 5's Burlap Tapered Lamp Shade Brown as one complete lamp on the guest-side table. Match their visible proportions, materials, texture, finish and construction exactly; do not borrow their scene context.\n\nPHOTOGRAPHY. Render a clean, crisp, optically clear high-resolution neutral digital photograph. Physical materials retain realistic texture. The photograph itself has no film grain, digital grain, noise, haze, diffusion filter, texture overlay, matte-film treatment, faded blacks, vintage processing or heavy color grading. Do not use hyper-sharpness or HDR.",
+  "promptSha256": "35aca4ea9584c2849667fb5c16b682f57784cf5121999f874ae3b1e127a5fa6d",
+  "referenceManifest": [
+    {
+      "imageNumber": 1,
+      "filename": "reports/benchmark-references/experiment-10-original-customer-room.jpg",
+      "sha256": "b5904dffe61048d4f0134a521324757472bb4afbdf2453d37c1a209a4fe5f3f6",
+      "authority": "camera, crop, perspective, permanent architecture, exact existing desk, monitor and monitor arm",
+      "contentType": "image/jpeg"
+    },
+    {
+      "imageNumber": 2,
+      "filename": "reports/benchmark-references/experiment-10-layout-reference.png",
+      "sha256": "3de267513d1d0b0fa88ab4224a549a9c65ea0c96552571aaa4deb50123c4b990",
+      "authority": "furniture layout, spatial composition, scale relationships, circulation, negative space and foreground/middle/background organization only",
+      "contentType": "image/png"
+    },
+    {
+      "imageNumber": 3,
+      "filename": "reports/benchmark-references/experiment-10-lighting-reference.png",
+      "sha256": "41dc6ae24c1cc3ce951a908d73d0ddc350ddb6a88758b522c834ed59b548ad20",
+      "authority": "lighting quality, warmth, softness, luminosity, shadow character and photographic atmosphere only",
+      "contentType": "image/png"
+    },
+    {
+      "imageNumber": 4,
+      "filename": "reports/benchmark-references/experiment-10-catalog-lamp-base.png",
+      "sha256": "49a678a896fb366d759c45e5631674b8a9cb3254c0c8b32316d608a6caf5f06d",
+      "authority": "exact selected product appearance only — Ceramic Lamp Base Black",
+      "contentType": "image/png"
+    },
+    {
+      "imageNumber": 5,
+      "filename": "reports/benchmark-references/experiment-10-catalog-lamp-shade.png",
+      "sha256": "0177ec36f2c417f56d2903951779eedf20cf10a3b5d623a3fcdef68e4730ef49",
+      "authority": "exact selected product appearance only — Burlap Tapered Lamp Shade Brown",
+      "contentType": "image/png"
+    }
+  ],
+  "plannedImagePath": "reports/v2-experiment-10-composite-authority-2026-09-09T16-32-24-110Z-9eca11c8.png",
+  "controls": {
+    "designDirectorCalls": 0,
+    "validationCalls": 0,
+    "correctionCalls": 0,
+    "productionCompilerModifications": 0,
+    "imageCalls": 1,
+    "candidates": 1,
+    "restorationPasses": 0,
+    "regeneration": false,
+    "automaticRepair": false
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "runId": "2026-09-09T16-32-24-110Z-9eca11c8",
+  "state": "complete",
+  "image": {
+    "path": "reports/v2-experiment-10-composite-authority-2026-09-09T16-32-24-110Z-9eca11c8.png",
+    "sha256": "260b3af5d545c2d9f4977802f688d81cb6f6b9df87bd5de33786ee619866e24e"
+  },
+  "report": {
+    "path": "reports/v2-experiment-10-composite-authority-2026-09-09T16-32-24-110Z-9eca11c8.json",
+    "sha256": "6174faa293990feb3229bf8e64e3a38adc3987f15aa18fe52803ab207a55a565"
+  },
+  "controls": {
+    "designDirectorCalls": 0,
+    "validationCalls": 0,
+    "correctionCalls": 0,
+    "productionCompilerModifications": 0,
+    "imageCalls": 1,
+    "candidates": 1,
+    "restorationPasses": 0,
+    "regeneration": false,
+    "automaticRepair": false,
+    "evaluationImageCopies": "1024px JPEG quality 78, evaluation only",
+    "evaluationCalls": 1,
+    "stoppedAfterReporting": true
+  }
+}

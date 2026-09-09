@@ -38,3 +38,4 @@
 - [V2 renderer semantic compression](v2-renderer-semantic-compression.md) — rich plans compile as visible scene groups; component compatibility uses product relationships, not brittle role phrases.
 - [V2 renderer relational adherence](v2-renderer-relational-adherence.md) — one controlled Plan E trial improved hierarchy, scale, branch restraint, cleanliness, and circulation through explicit relationships.
 - [One-shot image call lifecycle](one-shot-image-call-lifecycle.md) — isolate or background long image stages; a synchronous response lost to shell timeout cannot be safely retried.
+- [Composite visual authorities](composite-visual-authorities.md) — explicit source/layout/light/product authorities improved source fidelity but did not prevent cross-authority contamination.

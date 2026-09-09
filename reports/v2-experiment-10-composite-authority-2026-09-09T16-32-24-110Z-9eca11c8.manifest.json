@@ -1,0 +1,66 @@
+{
+  "references": [
+    {
+      "imageNumber": 1,
+      "filename": "reports/benchmark-references/experiment-10-original-customer-room.jpg",
+      "sha256": "b5904dffe61048d4f0134a521324757472bb4afbdf2453d37c1a209a4fe5f3f6",
+      "authority": "camera, crop, perspective, permanent architecture, exact existing desk, monitor and monitor arm",
+      "contentType": "image/jpeg"
+    },
+    {
+      "imageNumber": 2,
+      "filename": "reports/benchmark-references/experiment-10-layout-reference.png",
+      "sha256": "3de267513d1d0b0fa88ab4224a549a9c65ea0c96552571aaa4deb50123c4b990",
+      "authority": "furniture layout, spatial composition, scale relationships, circulation, negative space and foreground/middle/background organization only",
+      "contentType": "image/png"
+    },
+    {
+      "imageNumber": 3,
+      "filename": "reports/benchmark-references/experiment-10-lighting-reference.png",
+      "sha256": "41dc6ae24c1cc3ce951a908d73d0ddc350ddb6a88758b522c834ed59b548ad20",
+      "authority": "lighting quality, warmth, softness, luminosity, shadow character and photographic atmosphere only",
+      "contentType": "image/png"
+    },
+    {
+      "imageNumber": 4,
+      "filename": "reports/benchmark-references/experiment-10-catalog-lamp-base.png",
+      "sha256": "49a678a896fb366d759c45e5631674b8a9cb3254c0c8b32316d608a6caf5f06d",
+      "authority": "exact selected product appearance only — Ceramic Lamp Base Black",
+      "contentType": "image/png"
+    },
+    {
+      "imageNumber": 5,
+      "filename": "reports/benchmark-references/experiment-10-catalog-lamp-shade.png",
+      "sha256": "0177ec36f2c417f56d2903951779eedf20cf10a3b5d623a3fcdef68e4730ef49",
+      "authority": "exact selected product appearance only — Burlap Tapered Lamp Shade Brown",
+      "contentType": "image/png"
+    }
+  ],
+  "image": {
+    "path": "reports/v2-experiment-10-composite-authority-2026-09-09T16-32-24-110Z-9eca11c8.png",
+    "sha256": "260b3af5d545c2d9f4977802f688d81cb6f6b9df87bd5de33786ee619866e24e"
+  },
+  "report": {
+    "path": "reports/v2-experiment-10-composite-authority-2026-09-09T16-32-24-110Z-9eca11c8.json",
+    "sha256": "6174faa293990feb3229bf8e64e3a38adc3987f15aa18fe52803ab207a55a565"
+  },
+  "receipt": "reports/v2-experiment-10-composite-authority-2026-09-09T16-32-24-110Z-9eca11c8.receipt.json",
+  "attempt": {
+    "path": "reports/v2-experiment-10-composite-authority-attempt-e7f363ee19fc15284ca6fba256d13de45cf475d13fd1315853635dca5e26b3aa.json",
+    "sha256": "7176c5ec2b50e358493bc795d221b11f8a452bca36b766a43ad71c510b456afa"
+  },
+  "controls": {
+    "designDirectorCalls": 0,
+    "validationCalls": 0,
+    "correctionCalls": 0,
+    "productionCompilerModifications": 0,
+    "imageCalls": 1,
+    "candidates": 1,
+    "restorationPasses": 0,
+    "regeneration": false,
+    "automaticRepair": false,
+    "evaluationImageCopies": "1024px JPEG quality 78, evaluation only",
+    "evaluationCalls": 1,
+    "stoppedAfterReporting": true
+  }
+}

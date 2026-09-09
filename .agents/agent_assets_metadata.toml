@@ -875,3 +875,17 @@ mtime_ms = 1788970036993
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/04268fa3-6b5a-48dc-97ac-6c1db6271d9e/25c12ab0-fa29-4136-931c-2ef77ef73666"
 storage_version_token = "1788970330214976"
 content_type = "image/png"
+
+[[outputs]]
+id = "nVKRh9hOn60zg0vdhtrmO"
+uri = "file://reports/v2-experiment-10-composite-authority-2026-09-09T16-32-24-110Z-9eca11c8.png"
+type = "image"
+title = "V2 Experiment 10 — Composite authority benchmark"
+description = "Single 2048×2048 GPT Image 2 candidate combining separate source, layout, lighting, Plan F, and catalog-product authorities."
+logical_id = "d4fbd511-75fd-4500-8638-b7b3bd719a8b"
+content_hash = "sha256:260b3af5d545c2d9f4977802f688d81cb6f6b9df87bd5de33786ee619866e24e"
+size = 7162738
+mtime_ms = 1788971702693
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/d4fbd511-75fd-4500-8638-b7b3bd719a8b/b4e87efc-cb70-45c2-9c57-a439e1fb4ce2"
+storage_version_token = "1788971946963024"
+content_type = "image/png"

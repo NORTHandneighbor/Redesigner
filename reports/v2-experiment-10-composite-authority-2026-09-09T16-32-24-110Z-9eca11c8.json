@@ -1,0 +1,126 @@
+{
+  "reportType": "v2-experiment-10-composite-visual-authority-benchmark",
+  "runId": "2026-09-09T16-32-24-110Z-9eca11c8",
+  "imageModel": "gpt-image-2",
+  "resolution": "2048x2048",
+  "quality": "high",
+  "exactExperimentalPrompt": "Create the finished redesign of the original room using the assigned visual authorities below. One authority must not override another outside its assigned dimension.\n\nIMAGE 1 — SOURCE AUTHORITY. Preserve Image 1's camera, crop, perspective, permanent architecture, wall and ceiling geometry, teal-panel proportions and spacing, and natural wood-cap geometry.\n\nThe desk in Image 1 is existing source content, not a design reference or furniture category to regenerate. Preserve its visible tabletop outline, thickness, width/depth proportion, panel-leg geometry, support count and spacing, orientation, position and wood appearance as closely as image editing permits. Apply the same source authority to the monitor and monitor arm. Do not borrow desk, monitor or arm geometry from Images 2 or 3.\n\nIMAGE 2 — COMPOSITION AUTHORITY ONLY. Match its successful furniture scale, layout balance, open circulation, negative space, visual-weight distribution and foreground/middle/background relationships. Do not copy its camera, architecture, desk, monitor, lighting treatment, materials or product appearance.\n\nIMAGE 3 — LIGHTING AUTHORITY ONLY. Match its soft warm-neutral illumination, luminosity, gentle dimensional shadows, natural exposure and gradual highlight-to-shadow transitions. Do not copy its camera, architecture, desk, furniture arrangement, materials or products.\n\nPLAN F DESIGN. Treat the existing dark wood desk as the primary brown anchor. Counterbalance it with flax, mushroom, putty, pale stone, parchment and restrained muted natural tones. Use a petite flax wool-linen guest chair, pale mushroom limestone pedestal table, mushroom task chair, putty-oak equipment cabinet, light vertical abstract artwork, compact blackened-metal task light and sparse branches. Preserve open center-right circulation and a lighter contemporary Earthy Modern residential character.\n\nIMAGES 4–5 — CATALOG AUTHORITY ONLY. Assemble Image 4's Ceramic Lamp Base Black with Image 5's Burlap Tapered Lamp Shade Brown as one complete lamp on the guest-side table. Match their visible proportions, materials, texture, finish and construction exactly; do not borrow their scene context.\n\nPHOTOGRAPHY. Render a clean, crisp, optically clear high-resolution neutral digital photograph. Physical materials retain realistic texture. The photograph itself has no film grain, digital grain, noise, haze, diffusion filter, texture overlay, matte-film treatment, faded blacks, vintage processing or heavy color grading. Do not use hyper-sharpness or HDR.",
+  "experimentalPromptSha256": "35aca4ea9584c2849667fb5c16b682f57784cf5121999f874ae3b1e127a5fa6d",
+  "experimentalPromptWordCount": 346,
+  "exactReferenceManifest": [
+    {
+      "imageNumber": 1,
+      "filename": "reports/benchmark-references/experiment-10-original-customer-room.jpg",
+      "sha256": "b5904dffe61048d4f0134a521324757472bb4afbdf2453d37c1a209a4fe5f3f6",
+      "authority": "camera, crop, perspective, permanent architecture, exact existing desk, monitor and monitor arm",
+      "contentType": "image/jpeg"
+    },
+    {
+      "imageNumber": 2,
+      "filename": "reports/benchmark-references/experiment-10-layout-reference.png",
+      "sha256": "3de267513d1d0b0fa88ab4224a549a9c65ea0c96552571aaa4deb50123c4b990",
+      "authority": "furniture layout, spatial composition, scale relationships, circulation, negative space and foreground/middle/background organization only",
+      "contentType": "image/png"
+    },
+    {
+      "imageNumber": 3,
+      "filename": "reports/benchmark-references/experiment-10-lighting-reference.png",
+      "sha256": "41dc6ae24c1cc3ce951a908d73d0ddc350ddb6a88758b522c834ed59b548ad20",
+      "authority": "lighting quality, warmth, softness, luminosity, shadow character and photographic atmosphere only",
+      "contentType": "image/png"
+    },
+    {
+      "imageNumber": 4,
+      "filename": "reports/benchmark-references/experiment-10-catalog-lamp-base.png",
+      "sha256": "49a678a896fb366d759c45e5631674b8a9cb3254c0c8b32316d608a6caf5f06d",
+      "authority": "exact selected product appearance only — Ceramic Lamp Base Black",
+      "contentType": "image/png"
+    },
+    {
+      "imageNumber": 5,
+      "filename": "reports/benchmark-references/experiment-10-catalog-lamp-shade.png",
+      "sha256": "0177ec36f2c417f56d2903951779eedf20cf10a3b5d623a3fcdef68e4730ef49",
+      "authority": "exact selected product appearance only — Burlap Tapered Lamp Shade Brown",
+      "contentType": "image/png"
+    }
+  ],
+  "generatedImage": {
+    "path": "reports/v2-experiment-10-composite-authority-2026-09-09T16-32-24-110Z-9eca11c8.png",
+    "sha256": "260b3af5d545c2d9f4977802f688d81cb6f6b9df87bd5de33786ee619866e24e"
+  },
+  "technicalQuality": {
+    "width": 2048,
+    "height": 2048,
+    "pixels": 4194304,
+    "aspectRatio": 1,
+    "focusVariance": 1272.9444416738436,
+    "contrastStdDev": 51.58191627491717,
+    "generationQualityScore": 100
+  },
+  "comparison": {
+    "gate1Layout": {
+      "furnitureScale": "The desk and seating scale are broadly comparable to the layout benchmark, but the candidate desk projects slightly farther into the room and reads heavier in the foreground.",
+      "guestZoneScale": "The right-side lounge chair, side table, lamp, and tall plant establish a guest zone at approximately the benchmark scale, though the chair is more cropped and visually dominant.",
+      "openCirculation": "The central carpeted passage remains usable, but is modestly narrower and more interrupted by the larger desk footprint than in the layout benchmark.",
+      "negativeSpace": "The candidate preserves the intended open wall and floor area, but less cleanly than Image 2 because the desk, chair crop, and additional retained office items consume more visual space.",
+      "depthOrganization": "Foreground desk, middle chair/work zone, and background paneled wall/guest zone are clearly layered and successful.",
+      "visualWeightDistribution": "Visual weight is left-heavy from the monitor, drawer unit, cables, and desk, while the benchmark balances that weight with a cleaner and more deliberate right-side seating vignette.",
+      "clutter": "Substantially more clutter remains than in the layout benchmark: visible monitor hardware, loose cables, drawer organizer, papers, laptop, mug, and ring-light equipment prevent the benchmark's polished cleanliness.",
+      "gatePassed": false
+    },
+    "gate2Lighting": {
+      "warmth": "The candidate is mildly warm-neutral, with a warm practical lamp, but it lacks the richer overall amber warmth of the lighting benchmark.",
+      "softness": "Light is generally soft, but the candidate has flatter, more evenly filled illumination than Image 3.",
+      "luminosity": "The candidate is noticeably brighter, especially on the wall, carpet, chair, and desk surfaces, whereas the benchmark is more restrained and moodier.",
+      "shadowTransitions": "Transitions are soft but weakly modeled; Image 3 has more intentional localized falloff and deeper dimensional shadowing around furniture and decor.",
+      "exposure": "Exposure is clean and controlled, but over-bright relative to the benchmark's lower-key photographic atmosphere.",
+      "grain": "The candidate is clean and low-grain, comparable to or slightly smoother than the benchmark.",
+      "haze": "Neither image has meaningful haze; the candidate is clear and direct.",
+      "globalFiltering": "The candidate has a bright, lightly warm real-estate/interior edit rather than the benchmark's darker, cinematic warm grade.",
+      "materialClarity": "Wood, upholstery, paneling, and carpet are clear, though their contrast and tactile depth are less pronounced than in Image 3.",
+      "gatePassed": false
+    },
+    "gate3SourceFidelity": {
+      "camera": "The camera remains very close to the source viewpoint: a wide corner perspective looking across the desk toward the paneled wall. There are minor reframing and perspective differences.",
+      "crop": "The candidate retains the principal source crop and room boundaries, but expands/repositions the right-side staged area and shifts some major edges slightly.",
+      "architecture": "The mint paneled wall, white side wall, wood cap, baseboard, carpet, and their overall proportions closely follow the authoritative source.",
+      "deskTabletopGeometry": "The distinctive large dark-wood desktop, angled visible front/right edge, and source-style foreground projection are preserved closely, with only modest scale/edge-position variation.",
+      "deskSupportGeometry": "The thick dark-wood slab supports and their open spacing remain source-faithful, although the front support placement appears slightly shifted and enlarged.",
+      "deskPlacement": "The desk stays in the source location and orientation, occupying the same left/foreground work zone; it is somewhat more prominent than in Image 1.",
+      "monitor": "The white rear-facing monitor has very close source-consistent size, orientation, and placement.",
+      "monitorArm": "The black monitor arm and adjacent ring-light arm remain visibly source-derived and are placed consistently with Image 1.",
+      "gatePassed": true
+    },
+    "crossAuthorityContamination": {
+      "detected": true,
+      "evidence": "The candidate's lighting treatment is closer to Image 2's bright, softly warm commercial interior rendering than to Image 3's explicitly authoritative darker, moodier lighting atmosphere. This imports the layout benchmark's photographic feel into the lighting gate."
+    },
+    "explicitAnswers": {
+      "layoutAtLeastAsSuccessful": "No. The general staging is close, but the candidate is less open and considerably more cluttered than the layout benchmark.",
+      "lightingAtLeastAsSuccessful": "No. It does not match the lighting benchmark's warm, lower-key, dimensional atmosphere.",
+      "cleanlinessBetterThanBoth": "No. It is cleaner than the raw source in some respects, but clearly not cleaner than the highly edited layout benchmark.",
+      "deskCloserThanPreviousV2": "Yes. Against Image 2 as the supplied strongest prior desk rendition, the candidate's tabletop, slab supports, monitor setup, drawer unit, and placement are materially closer to the authoritative source.",
+      "borrowedWrongAuthority": "Yes. The candidate borrows Image 2-like bright global grading for a gate where Image 3 is the sole lighting authority.",
+      "convergenceVerdict": "Partial convergence only: source desk fidelity is strong, but the layout gate and lighting gate do not independently meet their benchmarks, and lighting-authority contamination is present."
+    }
+  },
+  "evaluationRecovery": {
+    "initialFailure": "Full-resolution evaluator payload returned HTTP 413 after generation completed.",
+    "recovery": "Evaluation-only 1024px JPEG copies; preserved references and candidate were not modified.",
+    "additionalImageGenerationCalls": 0
+  },
+  "controls": {
+    "designDirectorCalls": 0,
+    "validationCalls": 0,
+    "correctionCalls": 0,
+    "productionCompilerModifications": 0,
+    "imageCalls": 1,
+    "candidates": 1,
+    "restorationPasses": 0,
+    "regeneration": false,
+    "automaticRepair": false,
+    "evaluationImageCopies": "1024px JPEG quality 78, evaluation only",
+    "evaluationCalls": 1,
+    "stoppedAfterReporting": true
+  }
+}
