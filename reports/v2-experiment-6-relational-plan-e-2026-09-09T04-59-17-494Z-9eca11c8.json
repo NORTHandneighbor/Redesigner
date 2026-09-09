@@ -1,0 +1,283 @@
+{
+  "reportType": "v2-experiment-6-renderer-relational-adherence",
+  "runId": "2026-09-09T04-59-17-494Z-9eca11c8",
+  "runStartedAt": "2026-09-09T04:59:17.494Z",
+  "provenance": {
+    "sourcePlanESha256": "40162735acb0551b7a64eae5abff0fa0347b1d86fd0425f5c21ab597fc0f0623",
+    "step7": {
+      "path": "reports/design-director-v2-step-7-plan-e-validation-2026-09-09T00-38-00-000Z.json",
+      "sha256": "12b82d1254d8cf81cb8b41e15f773b637d50bc8d447f9ecb6c9535f70d5cff36"
+    },
+    "step7Validation": {
+      "path": "reports/design-director-v2-validation-office-2026-09-09T00-36-33-969Z-9eca11c8.json",
+      "sha256": "52e19855698903c409d7d5fcb81a3628b5f2b2d0226f2e79e7bd696adbcbd1de"
+    },
+    "step82CompilerReport": {
+      "path": "reports/design-director-v2-step-8-2-compiler-2026-09-09T01-22-37-021Z.json",
+      "sha256": "a66376cbdf0e149e2eb4e6f75200eba9f19b8247c060de91c9ec68e901fcc563"
+    },
+    "step83PlanERender": {
+      "path": "reports/design-director-v2-step-8-3-plan-e-2026-09-09T01-26-42-435Z-9eca11c8.json",
+      "sha256": "3f700f0e54a4f9facf1f22d1b4cbfc6f02c9f5b3f02a0274323266ae8cc50e93"
+    },
+    "step83Image": {
+      "path": "reports/design-director-v2-step-8-3-plan-e-2026-09-09T01-26-42-435Z-9eca11c8.png",
+      "sha256": "2f18f2075ba9451a816fffc3f2c9f5b00f620b793d43ee758f50b754e0692e7a"
+    }
+  },
+  "experimentalPrompt": "ORIGINAL ROOM\nImage 1 is the sole authority for camera position, lens perspective, crop, wall proportions, teal panel geometry, natural wood-cap geometry, ceiling and permanent architecture. Redesign contents within this exact view; do not recompose or reframe.\n\nDESIGN\nKeep the substantial existing wood desk, monitor and monitor arm as the primary furniture anchor. At the outer-right edge, group a petite armless pull-up chair in muted clay wool-linen with dark walnut legs, a small round pedestal table in honed mushroom limestone or dark walnut, the catalog lamp, and a tall narrow matte-mushroom ceramic vessel with sparse asymmetrical branches. Keep this grouping secondary, outside the center-right floor, and visually subordinate to the workstation. The guest chair must be distinctly smaller and lighter than the desk, with a low back, open silhouette and compact footprint—not a lounge chair or dominant foreground seat. Use only a few airy branch stems with substantial visible wall between them; the branches are a restrained organic accent, not a focal mass. At the desk, replace the white task chair with a dark ergonomic chair, replace the ring light with a compact blackened-metal task lamp, and add the espresso-stained oak printer cabinet. Keep printer equipment, loose papers, cords, power accessories and supplies concealed or visually recessive without removing the functional workstation. Replace the small tree print with large vertical abstract artwork on the tall white wall. Keep the teal focal wall free of art. Preserve center-right circulation and meaningful middle-ground depth. Maintain this hierarchy: desk/workstation first; artwork and teal architecture second; guest vignette third; branches fourth. No ceiling or hardwired lighting, area rug, long console, storage wall or deep lounge seating.\n\nCATALOG PRODUCTS\nAssemble Image 2's Ceramic Lamp Base Black with Image 3's Burlap Tapered Lamp Shade Brown as one complete table lamp. Match referenced proportions, materials, texture, finish and construction exactly. Place the assembled lamp on the pedestal table beside the guest chair.\n\nMATERIAL + STYLING\nLayer the walnut-toned desk, muted teal paneling and natural wood cap with parchment, mushroom, clay, tobacco, espresso, charcoal and muted deep blue. Keep styling collected and residential.\n\nLIGHTING + PHOTOGRAPHY\nUse focused plug-in task light and warm ambient light from the catalog lamp with realistic brightness and soft shadows. Photorealistic photography: natural texture, architecture, restrained contrast.",
+  "experimentalPromptWordCount": 374,
+  "experimentalPromptSha256": "b2f494f5a4bf08c8f779ff6251702e40b42c942849957b22cfbde025096c7d2b",
+  "exactReferenceManifest": [
+    {
+      "imageNumber": 1,
+      "kind": "original-room",
+      "label": "Original room authority"
+    },
+    {
+      "imageNumber": 2,
+      "kind": "selected-catalog-product",
+      "label": "Ceramic Lamp Base Black",
+      "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39"
+    },
+    {
+      "imageNumber": 3,
+      "kind": "selected-catalog-product",
+      "label": "Burlap Tapered Lamp Shade Brown",
+      "productId": "d9fb520c-81e2-4102-b502-5c80b140db22"
+    }
+  ],
+  "generationConfiguration": {
+    "provider": "Replicate",
+    "model": "openai/gpt-image-2",
+    "resolution": "2048x2048",
+    "quality": "high",
+    "outputFormat": "png",
+    "background": "opaque",
+    "numberOfImages": 1
+  },
+  "generatedImage": {
+    "path": "reports/v2-experiment-6-relational-plan-e-2026-09-09T04-59-17-494Z-9eca11c8.png",
+    "sha256": "0fd04a4c7ce62a33af51b58146a77b134616fba06441bd7ff531c7ceb714a362"
+  },
+  "technicalQuality": {
+    "width": 2048,
+    "height": 2048,
+    "pixels": 4194304,
+    "aspectRatio": 1,
+    "focusVariance": 949.9158832672244,
+    "contrastStdDev": 50.709114298819145,
+    "generationQualityScore": 100
+  },
+  "objectiveQuality": {
+    "requiredVisibleInterventions": [
+      {
+        "expectedDescription": "original camera, crop, perspective, room geometry, teal paneling, natural wood cap, substantial desk, monitor and monitor arm preserved",
+        "realization": "realized",
+        "confidence": 0.98,
+        "evidence": "Camera angle and crop closely match the original room; teal paneled wall, natural wood cap, large desk, monitor, and articulated monitor arm are all preserved in the same spatial arrangement."
+      },
+      {
+        "expectedDescription": "petite armless clay wool-linen guest chair as a smaller, visually lighter outer-right secondary layer",
+        "realization": "realized",
+        "confidence": 0.95,
+        "evidence": "A small armless upholstered guest chair appears at the outer-right side, visually lighter than the desk chair and positioned as a secondary layer near the wall."
+      },
+      {
+        "expectedDescription": "small round pedestal table with the exact selected ceramic base and burlap shade assembled as one lamp",
+        "realization": "realized",
+        "confidence": 0.97,
+        "evidence": "The round pedestal table supports a single assembled lamp with a dark ceramic base and burlap shade, matching the selected catalog components and reading as one unit."
+      },
+      {
+        "expectedDescription": "narrow matte ceramic floor vessel with only a few sparse airy branches",
+        "realization": "realized",
+        "confidence": 0.96,
+        "evidence": "A tall narrow matte vessel stands at the right edge with only a few delicate branches, keeping the arrangement sparse and airy."
+      },
+      {
+        "expectedDescription": "large vertical abstract artwork and compact blackened-metal plug-in desk task lamp",
+        "realization": "realized",
+        "confidence": 0.94,
+        "evidence": "A large vertical abstract artwork hangs on the left wall, and a compact black desk task lamp sits on the desk, both clearly visible."
+      },
+      {
+        "expectedDescription": "printer, loose papers, cables and supplies concealed or visually recessive with open center-right circulation",
+        "realization": "realized",
+        "confidence": 0.9,
+        "evidence": "Printer and desk clutter are pushed back and visually subdued; the center-right floor area remains open for circulation, with cables less dominant than in the original."
+      }
+    ],
+    "compositionStyleAssessment": {
+      "score": 93,
+      "rationale": "The redesign strongly realizes the requested Earthy Modern direction with preserved architecture, warm wood, muted green paneling, layered natural textures, and a balanced styled vignette. The main deductions are minor: the composition still reads somewhat office-like due to the monitor and task setup, and the guest chair/lamp/vessel styling, while appropriate, is not perfectly editorially refined. Overall intervention fidelity is high and the spatial organization is convincing."
+    },
+    "holisticStyleAssessment": {
+      "requestedStyle": "Earthy Modern",
+      "perceivedPrimaryStyle": "Earthy Modern office",
+      "requestedStyleConfidence": 0.96,
+      "conflictingStyleSignals": [
+        "functional workstation cues from monitor, printer, and task lamp",
+        "corporate office chair silhouette",
+        "desk-centric layout"
+      ],
+      "strongestConflict": "The room still reads primarily as a working office rather than a fully softened residential Earthy Modern interior."
+    },
+    "catalogFidelity": [
+      {
+        "product_id": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+        "detected": true,
+        "identity_confidence": 0.93,
+        "shape_match": 0.95,
+        "material_match": 0.9,
+        "color_match": 0.92,
+        "placement_match": 0.96,
+        "score": 94,
+        "evidence": "The lamp base appears as a compact dark ceramic form with the same rounded, tapered silhouette and matte-black character, placed on the side table as expected."
+      },
+      {
+        "product_id": "d9fb520c-81e2-4102-b502-5c80b140db22",
+        "detected": true,
+        "identity_confidence": 0.95,
+        "shape_match": 0.97,
+        "material_match": 0.96,
+        "color_match": 0.93,
+        "placement_match": 0.98,
+        "score": 96,
+        "evidence": "The shade is a tapered burlap cone with the expected warm brown-beige texture and proportions, assembled atop the ceramic base as a single lamp."
+      }
+    ],
+    "architectureFidelity": {
+      "preserved": true,
+      "confidence": 0.99,
+      "evidence": "The fixed room architecture, camera viewpoint, wall geometry, teal paneling, wood cap, and overall crop remain faithful to the original room."
+    }
+  },
+  "qualitativeQuality": {
+    "architectureFidelity": {
+      "automatedContext": "Experiment 6 and Step 8.3 both retain the core Plan E architectural cues: the pale left wall, sage-green paneled feature wall, exposed wood cap/trim, carpeted floor, and the desk-oriented office arrangement. Experiment 6 preserves the broad wall proportions and feature-wall reading more cleanly, while Step 8.3 introduces a more intrusive left-edge storage/printer mass.",
+      "qualitativeAssessment": "Experiment 6 is the more convincing architectural realization of the original room’s open right-side expanse and desk-to-feature-wall relationship. Its added furnishing is better contained within the room envelope. Step 8.3 remains recognizable but compresses the right-side openness through the oversized foreground chair and adds visual blockage at the left edge."
+    },
+    "relationshipComparison": {
+      "guestChairRelativeScale": "Improved in Experiment 6: the guest chair is materially smaller relative to the desk and wall, whereas the Step 8.3 chair is enlarged to a near-foreground feature scale.",
+      "guestChairVisualWeight": "Improved in Experiment 6: its lighter, compact chair has reduced contrast and mass. Step 8.3’s large warm-brown upholstered chair carries disproportionately high visual weight.",
+      "guestChairForegroundDominance": "Improved in Experiment 6: the chair sits back as part of the right vignette. In Step 8.3 it dominates the lower-right foreground and competes directly with the desk.",
+      "guestVignettePlacement": "Improved in Experiment 6: chair, small table, lamp, and vase form a coherent, edge-contained right-side vignette. Step 8.3 places the chair too far forward, separating it from the table/lamp grouping.",
+      "centerRightCirculation": "More convincing in Experiment 6: visible carpet and the chair’s recessed placement preserve a usable center-right passage. Step 8.3 narrows and visually obstructs that zone with the chair footprint.",
+      "branchSparseness": "Improved in Experiment 6: the branches read as a relatively airy vertical accent. Step 8.3 uses a denser, wider, more tangled branch spread.",
+      "branchVisualDominance": "Improved in Experiment 6: the branches remain secondary to the desk and wall. In Step 8.3 they become a conspicuous right-side graphic mass, amplified by the foreground chair.",
+      "workstationCleanliness": "Improved in Experiment 6: the desktop is restrained and orderly, with laptop, closed folio, monitor, lamp, and contained accessories. Step 8.3 retains noticeably more operational clutter.",
+      "printerVisibility": "Experiment 6 makes the printer visible but appropriately integrated on the rear cabinet. Step 8.3 makes a printer highly conspicuous at the cropped left foreground, where it distracts from the workstation hierarchy.",
+      "loosePaperVisibility": "Improved in Experiment 6: loose papers are eliminated from the visible desk surface. Step 8.3 visibly retains papers protruding from the desk tray.",
+      "cableVisibility": "Improved in Experiment 6: cables are largely concealed. Step 8.3 has visible monitor and dangling desk cables that reintroduce clutter.",
+      "compositionalHierarchy": "Experiment 6 has the stronger hierarchy: desk/workstation is primary, architecture is the broad backdrop, and the right vignette is supportive. Step 8.3 splits attention among the desk, oversized chair, printer mass, branches, and artwork.",
+      "negativeSpace": "Experiment 6 preserves more useful visual negative space across the center-right wall and floor. Step 8.3 sacrifices this space to the oversized foreground chair and more expansive branch spread.",
+      "middleGroundDepth": "Experiment 6 creates clearer depth through a rear cabinet/printer layer behind the desk and a recessed guest vignette. Step 8.3 is flatter and more crowded, with the chair and printer pushed toward the viewer.",
+      "wholeRoomIntegration": "Experiment 6 integrates the added residential elements into a composed office without displacing the room’s primary desk-and-panel-wall identity. Step 8.3 contains the same ingredients but feels more assembled from competing foreground objects."
+    },
+    "worsenedDimensions": {
+      "richness": "Not worsened in Experiment 6; it remains richly furnished through layered wood, artwork, lamp, cabinet, chair, side table, and vase, though it is less clutter-dependent than Step 8.3.",
+      "softness": "Slightly reduced in Experiment 6 because the guest chair is more compact and less enveloping than Step 8.3’s plush oversized chair; however, the lamp, upholstered seat, carpet, and warm wood still provide softness.",
+      "residentialCharacter": "Not worsened in Experiment 6; the lamp, upholstered guest chair, art, side table, and vessel maintain a residential-office character with better restraint.",
+      "atmosphere": "Not worsened overall in Experiment 6; its warmer practical lighting and calmer composition produce a more intentional atmosphere. Step 8.3 is somewhat more overtly cozy but also more crowded.",
+      "catalogFidelity": "Experiment 6 is not clearly worse; its furnishings look coherent and plausibly specified, while Step 8.3’s large chair and left printer intrusion feel less controlled as a catalog composition.",
+      "architectureFidelity": "Not worsened in Experiment 6; it better protects the open architectural read. Step 8.3’s foreground objects obscure more of the intended spatial structure.",
+      "photorealism": "Neither render shows a decisive photorealism loss relative to the other. Experiment 6 appears polished and materially coherent; Step 8.3 is also credible but has more visually awkward object crowding."
+    },
+    "explicitAnswers": {
+      "relationalLanguageImprovedFaithfulness": "Yes. Experiment 6 visibly improves the requested relational behavior, especially chair scale/recession, right-side containment, branch restraint, desk cleanliness, and circulation.",
+      "improvedDegreeScaleWeight": "Yes. Experiment 6 substantially reduces the guest chair’s scale, visual weight, and foreground dominance compared with Step 8.3.",
+      "chairSubordinateToDesk": "Yes in Experiment 6. The desk is unambiguously primary; Step 8.3’s chair competes with it.",
+      "branchesAccentNotFocalMass": "Yes in Experiment 6. The branch arrangement reads as a tall decorative accent rather than the large focal tangle seen in Step 8.3.",
+      "workstationCleaner": "Yes. Experiment 6 removes visible loose papers and nearly all exposed cabling while keeping the essential workstation legible.",
+      "circulationMoreConvincing": "Yes. Experiment 6 leaves a clearer center-right floor route and avoids the Step 8.3 chair’s intrusive footprint.",
+      "retainedRichnessAndResidentialCharacter": "Yes. Experiment 6 retains layered, warm, residential-office detailing without requiring Step 8.3’s excess foreground mass.",
+      "strongerRealizationOfSamePlanE": "Yes. Experiment 6 is the stronger realization of the same Plan E because it improves relational hierarchy and spatial legibility while retaining the plan’s material and residential character.",
+      "winner": "Experiment 6"
+    }
+  },
+  "qcErrors": [],
+  "events": [
+    {
+      "message": "Ranked room-compatible catalog products",
+      "fields": {
+        "roomType": "home-office",
+        "styleId": "earthy-modern",
+        "compatibleProductCount": 19,
+        "exactStyleMatchCount": 0,
+        "roomFallbackCount": 19,
+        "categoriesFound": [
+          "chair",
+          "table",
+          "decor",
+          "lamp",
+          "rug",
+          "storage"
+        ],
+        "rejectedProducts": [
+          {
+            "id": "58393654-9b58-4b0c-a371-326fda8ed6b6",
+            "name": "Deliah II Tall Natural Wood 3-Drawer Nightstand",
+            "category": "storage",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "6e30ab9a-e206-44b0-808c-4d6f638ec0b8",
+            "name": "Natural Wood Basketball Hoop",
+            "category": "decor",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "78195134-5e0b-415c-bd1e-162e22838420",
+            "name": "Macy's Radley Couch",
+            "category": "sofa",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "a0e877fd-d1d8-4a3f-86d0-545b614d9f02",
+            "name": "Play Your Way Play Set, Chenille",
+            "category": "sofa",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "a2c299eb-6306-4c27-a68a-bb2921ef01a2",
+            "name": "Deliah Tall Natural Wood 46\" 9 Drawer Chest",
+            "category": "storage",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "d7f2a431-3d07-497a-9a46-bf038ad3b76d",
+            "name": "Chris Loves Julia Ruffle Rattan Chandelier",
+            "category": "chandelier",
+            "reason": "not tagged for home-office"
+          },
+          {
+            "id": "e25ea452-99a9-4974-8ae9-bf60017a181f",
+            "name": "Carolina Craft Table",
+            "category": "table",
+            "reason": "not tagged for home-office"
+          }
+        ]
+      }
+    },
+    {
+      "message": "Managed report-only post-render QC ran successfully",
+      "fields": {
+        "grader_provider": "managed_openai",
+        "grader_outcome": "ran"
+      }
+    }
+  ],
+  "controls": {
+    "designDirectorCalls": 0,
+    "correctionCalls": 0,
+    "validationCalls": 0,
+    "productionCompilerModifications": 0,
+    "productionCompilerCalls": 0,
+    "imageGenerationCalls": 1,
+    "candidates": 1,
+    "regeneration": false,
+    "repair": false,
+    "stoppedAfterReporting": true
+  }
+}

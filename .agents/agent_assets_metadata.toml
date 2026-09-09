@@ -777,3 +777,31 @@ mtime_ms = 1788917403075
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/0297bac6-fd2a-4e41-87e6-821e9c157cef/366449a3-6c5f-4d3e-858a-98e2addb5f6c"
 storage_version_token = "1788917426047792"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "0A7qGsROm_mcHs6CF9eIB"
+uri = "file://reports/v2-experiment-6-relational-plan-e-2026-09-09T04-59-17-494Z-9eca11c8.png"
+type = "image"
+title = "Experiment 6 — Relational Plan E Render"
+description = "The single GPT Image 2 candidate generated with the 374-word relationship-first experimental brief and the unchanged three-reference manifest."
+logical_id = "1404d3d9-3744-4733-8140-f045c7563c15"
+content_hash = "sha256:0fd04a4c7ce62a33af51b58146a77b134616fba06441bd7ff531c7ceb714a362"
+size = 7172260
+mtime_ms = 1788930099418
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/1404d3d9-3744-4733-8140-f045c7563c15/6068a34f-4997-49bd-9fed-e7f225d423c5"
+storage_version_token = "1788930170816072"
+content_type = "image/png"
+
+[[outputs]]
+id = "s4B0zXdP-_LEO-i7DhHHJ"
+uri = "file://reports/v2-experiment-6-relational-plan-e-2026-09-09T04-59-17-494Z-9eca11c8.json"
+type = "unspecified"
+title = "Experiment 6 Relational-Adherence Report"
+description = "Complete experimental prompt, provenance, hashes, technical and objective QC, direct Step 8.3 comparison, architecture assessments, explicit answers, and call controls."
+logical_id = "9d786e5f-3a06-44bb-b979-511deaf7ae76"
+content_hash = "sha256:66e2bf567be7b63d3634bbe3d58732293b1a787bd7f76a9124d76f954656bce1"
+size = 19774
+mtime_ms = 1788930140922
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/9d786e5f-3a06-44bb-b979-511deaf7ae76/03f19d84-bd8c-4f3b-acd7-4cec88a09096"
+storage_version_token = "1788930171525742"
+content_type = "application/octet-stream"

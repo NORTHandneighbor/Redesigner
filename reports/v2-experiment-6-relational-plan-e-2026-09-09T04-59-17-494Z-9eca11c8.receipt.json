@@ -1,0 +1,9 @@
+{
+  "runId": "2026-09-09T04-59-17-494Z-9eca11c8",
+  "imagePath": "reports/v2-experiment-6-relational-plan-e-2026-09-09T04-59-17-494Z-9eca11c8.png",
+  "imageSha256": "0fd04a4c7ce62a33af51b58146a77b134616fba06441bd7ff531c7ceb714a362",
+  "experimentalPromptSha256": "b2f494f5a4bf08c8f779ff6251702e40b42c942849957b22cfbde025096c7d2b",
+  "imageGenerationCalls": 1,
+  "generatedCandidates": 1,
+  "regeneration": false
+}

@@ -1,0 +1,27 @@
+{
+  "image": {
+    "path": "reports/v2-experiment-6-relational-plan-e-2026-09-09T04-59-17-494Z-9eca11c8.png",
+    "sha256": "0fd04a4c7ce62a33af51b58146a77b134616fba06441bd7ff531c7ceb714a362"
+  },
+  "report": {
+    "path": "reports/v2-experiment-6-relational-plan-e-2026-09-09T04-59-17-494Z-9eca11c8.json",
+    "sha256": "66e2bf567be7b63d3634bbe3d58732293b1a787bd7f76a9124d76f954656bce1"
+  },
+  "step82CompilerReport": {
+    "path": "reports/design-director-v2-step-8-2-compiler-2026-09-09T01-22-37-021Z.json",
+    "sha256": "a66376cbdf0e149e2eb4e6f75200eba9f19b8247c060de91c9ec68e901fcc563"
+  },
+  "step83PlanERender": "reports/design-director-v2-step-8-3-plan-e-2026-09-09T01-26-42-435Z-9eca11c8.json",
+  "controls": {
+    "designDirectorCalls": 0,
+    "correctionCalls": 0,
+    "validationCalls": 0,
+    "productionCompilerModifications": 0,
+    "productionCompilerCalls": 0,
+    "imageGenerationCalls": 1,
+    "candidates": 1,
+    "regeneration": false,
+    "repair": false,
+    "stoppedAfterReporting": true
+  }
+}
