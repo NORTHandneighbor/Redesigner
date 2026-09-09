@@ -55,3 +55,25 @@ restatements survived normalization.
 controlled tests. On an over-budget corrected plan, record the exact draft and
 stop; do not manually rewrite, retry, or render unless a separate compiler change
 is explicitly authorized.
+
+Spatial grouping must inherit direction and depth from explicit plan placement;
+relationship labels such as “guest chair” may group objects, but must never imply
+left, right, foreground, or background on their own.
+
+**Why:** A content-based guest-zone fallback can silently move a valid left-side
+composition to the right even when every noun and material survives compression.
+
+**How to apply:** Resolve an anchor object’s supplied spatial zone first, then
+propagate that zone only to objects explicitly related to the anchor. Regression
+tests should include a spatially opposite case.
+
+Lighting compression must preserve clause polarity before extracting atmosphere.
+Never promote an attribute from an “avoid,” “no,” “rather than,” or equivalent
+contrast tail into a positive renderer instruction.
+
+**Why:** Keyword extraction without polarity can reverse visible intent, requesting
+the exact warm cast, shadow character, or brightness the accepted plan prohibited.
+
+**How to apply:** Build positive and negative clause views before normalizing any
+lighting source or attribute. Test both coordinated negatives and contrast forms,
+including standard attributes that otherwise bypass supplemental parsing.

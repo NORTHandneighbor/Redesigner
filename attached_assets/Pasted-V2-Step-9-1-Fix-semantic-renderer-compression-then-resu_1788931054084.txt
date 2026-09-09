@@ -1,0 +1,184 @@
+V2 Step 9.1 — Fix semantic renderer compression, then resume Plan F
+Step 9 stopped correctly before image generation because the V2 renderer compiler produced a 379-word prompt and threw V2RendererPromptBudgetError.
+Do not change Plan F.
+Do not rerun the Design Director.
+Do not increase the 325-word hard maximum.
+Do not manually author a special Plan F prompt.
+This task is to improve the generic deterministic V2 renderer compiler so it can express this plan within the existing budget without losing the visual relationships that matter.
+The current failure demonstrates that compression is spending too many words on literal object serialization and repeated architecture restrictions while under-expressing material and lighting direction.
+1. Preserve the compiler architecture
+Keep:
+buildV2RendererPrompt()
+deterministic compilation
+no summarizer LLM
+five-section renderer format
+target = 220–300 words
+hard maximum = 325 words
+Do not solve this by truncating the final string.
+Do not add Plan-F-specific conditionals.
+2. Fix semantic allocation
+Allocate prompt vocabulary according to renderer importance:
+architecture authority
+major spatial composition
+major furniture transformations
+selected catalog fidelity
+material / tonal relationships
+lighting atmosphere
+photography
+Compress or omit implementation details that do not materially affect visible pixels.
+Examples of low-value renderer language:
+removable cable-management hardware
+integrated cable openings
+under-desk cable tray
+outlet-routing explanations
+waste concealment mechanics
+repeated electrical-construction prohibitions
+repeated fixed-architecture inventories
+rationale for why objects were selected
+detailed validation language
+These belong in planning/validation, not the image prompt.
+3. Architecture compression
+The compiler already has:
+Match Image 1's camera, crop, perspective, room geometry, openings,
+ceiling and permanent architecture exactly.
+Treat that as the primary architecture lock.
+Do not then serialize a second long inventory of:
+high ceiling
+white walls
+teal wall
+wood cap
+baseboards
+outlets
+carpet
+every prohibited architectural operation
+Preserve visually important existing finishes concisely inside DESIGN where necessary.
+A concise statement such as:
+Preserve the teal paneled wall, natural wood cap, white walls and existing carpet.
+is sufficient after the primary architecture authority sentence.
+4. Compress supporting objects semantically
+Do not serialize every adjective from supportingDesign.item.
+Preserve the visually discriminative attributes.
+For example:
+Petite curved flax guest chair with slim bronze feet and muted moss cushion.
+
+Round pale mushroom limestone pedestal table.
+
+Mushroom upholstered ergonomic task chair with slim charcoal base.
+
+Compact blackened-metal task lamp with aged-brass detail.
+
+Large pale vertical abstract in parchment, clay and muted moss.
+
+Tall putty ceramic vessel with sparse asymmetrical olive branches.
+
+Compact pale-putty oak equipment cabinet.
+This is semantic compression, not raw truncation.
+5. Protect relational design intent
+The compiler must prioritize relationships over exhaustive object descriptions.
+Preserve concepts such as:
+desk is the singular dominant dark-brown mass
+new furnishings counterbalance it with lighter tones
+guest chair/table create a shallow right-side middle ground
+artwork and branches create vertical balance
+center-right remains open circulation / visual relief
+dark accents are small grounding notes
+These relationships are more important to the renderer than implementation details.
+6. Protect MATERIAL + STYLING
+The current failed output:
+Layer Treat the existing...
+is a compiler defect.
+Fix the composition logic so section prefixes cannot collide with source sentences.
+MATERIAL + STYLING must receive meaningful budget.
+It should capture Plan F's actual tonal strategy, approximately:
+Treat the existing dark wood desk as the primary brown anchor.
+Counterbalance it with flax, mushroom, putty, parchment, pale limestone,
+chalky clay and muted moss. Use tactile low-sheen wool-linen, honed stone,
+matte ceramic, pale oak, aged brass and restrained blackened metal.
+Keep styling collected and disciplined.
+Do not hard-code this exact wording. Compile the equivalent semantics generically from the plan.
+7. Protect LIGHTING + PHOTOGRAPHY
+Do not collapse rich lightingDirection into generic:
+warm ambient light with soft shadows
+Preserve the visually important atmospheric attributes:
+warm-neutral illumination
+gentle output
+realistic exposure
+soft dimensional shadows
+gradual light-to-shadow transitions
+no cool-gray cast
+no clinical brightness
+photorealistic editorial interior photography
+Electrical-installation details may be omitted once validation has passed.
+8. Progressive compression strategy
+If the first deterministic draft exceeds 325 words, compress in this order:
+1. remove implementation / hidden hardware language
+2. remove repeated architecture statements
+3. remove supporting-object adjectives that do not distinguish appearance
+4. remove minor styling accessories
+5. merge redundant placement sentences
+6. remove secondary negative directions
+7. shorten photographic adjectives
+Protect until last:
+architecture authority
+major composition
+catalog-product fidelity
+major tonal/material relationships
+major lighting atmosphere
+Never raw-truncate.
+If the prompt still exceeds 325 words after all semantic compression stages, throw V2RendererPromptBudgetError.
+9. Tests
+Add/update generic compiler tests proving:
+output <= 325 words
+five required sections exactly once
+no malformed "Layer Treat" style prefix collision
+selected catalog products preserved
+rejected catalog products absent
+architecture authority preserved
+supportingDesign remains non-shoppable
+materialDirection materially represented
+lightingDirection materially represented
+implementation hardware omitted where visually irrelevant
+no V1 metadata / IDs / evidence / validator language
+deterministic same-input same-output
+Include at least one synthetic dense plan that exceeds the initial budget and requires progressive semantic compression.
+Do not use Plan F as a hard-coded test exception.
+10. Resume Plan F
+After tests pass, compile the already corrected and objectively valid Plan F from the Step 9 report.
+Do not call the Design Director.
+Do not make another creative correction.
+Report the exact compiled prompt and word count before generating.
+Confirm that the prompt preserves:
+dark desk as singular brown anchor
+flax guest chair
+pale limestone table
+mushroom task chair
+pale-putty cabinet
+light artwork
+sparse branches
+catalog lamp
+restrained task lamp
+open center-right circulation
+lighter tactile counterbalance
+softly luminous lighting
+If the prompt is <=325 words and all tests pass, generate exactly one image using the previously specified production GPT Image 2 configuration.
+No regeneration.
+Then perform the same Experiment 6 vs Plan E vs Plan F visual comparison requested in Step 9.
+Report
+Return:
+files changed
+compiler changes
+tests added/updated
+test results
+Plan F prompt before fix word count
+Plan F prompt after fix word count
+exact final prompt
+semantic content removed
+semantic content protected
+Design Director call count
+validation/correction call count during this continuation
+image call count
+generated image path
+automated QC
+qualitative QC
+Experiment 6 vs Plan E vs Plan F comparison
+Stop after reporting.

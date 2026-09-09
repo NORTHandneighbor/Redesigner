@@ -1,0 +1,10 @@
+{
+  "runId": "2026-09-09T05-37-14-881Z-9eca11c8",
+  "sourcePlanF": "reports/v2-experiment-7-tonal-balance-plan-f-2026-09-09T05-08-48-507Z-9eca11c8-5c59ab12ef0c.json",
+  "sourcePlanFSha256": "cca0398c35b1110989ee046482ede63eac921e4480482b24d58bc0f5c8935c2f",
+  "rendererPromptSha256": "629282d5940f6f5c26f91029d486626a4cb1213dcdf389bfb9d0527cd2ae8ad1",
+  "plannedImageCalls": 1,
+  "candidates": 1,
+  "regeneration": false,
+  "automaticRepair": false
+}

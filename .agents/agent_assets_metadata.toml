@@ -833,3 +833,17 @@ mtime_ms = 1788930919522
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/e5927571-896b-4ac1-8d24-add8e07d33a4/419398f0-b11b-4bb5-aa0b-e9c84fb0a435"
 storage_version_token = "1788930955285983"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "b2-B1VfVWDQzdMXKS68oY"
+uri = "file://reports/v2-step-9-1-plan-f-2026-09-09T05-37-14-881Z-9eca11c8.png"
+type = "image"
+title = "Plan F — Step 9.1 final render"
+description = "Single GPT Image 2 render from the corrected Plan F after deterministic semantic compression to 313 words."
+logical_id = "35852692-1936-40b2-a0ea-6393bf91db06"
+content_hash = "sha256:3de267513d1d0b0fa88ab4224a549a9c65ea0c96552571aaa4deb50123c4b990"
+size = 7675374
+mtime_ms = 1788932378702
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/35852692-1936-40b2-a0ea-6393bf91db06/fabcc0c9-b26b-4ddd-94a2-979c18f8f271"
+storage_version_token = "1788932503010617"
+content_type = "image/png"

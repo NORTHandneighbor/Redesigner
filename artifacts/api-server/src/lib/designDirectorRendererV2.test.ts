@@ -267,7 +267,7 @@ describe("Design Director V2 renderer compiler", () => {
     expectFiveCompleteSections(result.prompt);
     expect(result.prompt).toMatch(/petite armless pull-up chair/i);
     expect(result.prompt).toMatch(
-      /petite armless pull-up chair upholstered in muted clay wool-linen with (?:a )?(?:low curved back and )?dark walnut legs/i,
+      /petite armless pull-up chair upholstered in muted clay wool-linen with (?:a )?(?:(?:low )?curved back and )?dark walnut legs/i,
     );
     expect(result.prompt).toMatch(/round pedestal table/i);
     expect(result.prompt).toMatch(
@@ -744,6 +744,181 @@ describe("Design Director V2 renderer compiler", () => {
     expect(prompt).toMatch(/right-side circulation/i);
     expect(prompt).toMatch(/Image 2[^.\n]*Ceramic Lamp Base Black/i);
     expect(prompt).toMatch(/Image 3[^.\n]*Burlap Tapered Lamp Shade Brown/i);
+  });
+
+  it("progressively compresses a dense plan while protecting visible relationships", () => {
+    const densePlan: DesignDirectorPlan = {
+      ...plan,
+      designIntent: "Create a softly luminous, contemporary residential office while counterbalancing the retained dark wood desk with tactile light and mid-tone furnishings.",
+      exactExistingObjectsToKeep: [
+        { object: "substantial dark wood desk", reason: "Primary workstation." },
+        { object: "monitor and monitor arm", reason: "Required equipment." },
+      ],
+      redesignExisting: [
+        "Retain the room's fixed geometry and authoritative architecture: high ceiling, white walls, teal-green paneled wall, natural wood cap, baseboards, visible outlets, and wall-to-wall carpet.",
+        "Remove the ring light, loose papers, adapters, excess desktop objects, and trailing cords.",
+        "Do not construct, remove, relocate, resize, or simulate any door, window, wall, ceiling plane, panel, trim, outlet, or fixed architectural feature.",
+      ],
+      supportingDesign: [
+        {
+          item: "petite armless guest chair in flax wool-linen upholstery with a softly curved back, slim aged-bronze feet, and one muted moss lumbar cushion",
+          placementIntent: "Place near the outer-right portion of the paneled wall as a shallow middle ground angled toward the desk.",
+          designPurpose: "Create a contemporary residential guest layer.",
+        },
+        {
+          item: "round pedestal table in honed pale mushroom limestone",
+          placementIntent: "Place beside the guest chair with removable cable-management hardware routed to an existing outlet.",
+          designPurpose: "Counterbalance the dark desk.",
+        },
+        {
+          item: "tall vessel in matte putty ceramic with sparse asymmetrical olive branches",
+          placementIntent: "Place behind the guest chair without narrowing circulation.",
+          designPurpose: "Create vertical balance.",
+        },
+        {
+          item: "ergonomic task chair in mushroom performance wool with a slim charcoal rolling base",
+          placementIntent: "Replace the white task chair at the workstation.",
+          designPurpose: "Keep work seating tailored and residential.",
+        },
+        {
+          item: "compact adjustable plug-in task lamp in blackened metal with aged-brass detail",
+          placementIntent: "Place at the workstation with cord routing concealed beneath the desk.",
+          designPurpose: "Provide focused light.",
+        },
+        {
+          item: "compact flat-front equipment cabinet in pale putty-stained oak with integrated cable openings",
+          placementIntent: "Place beside the workstation and conceal waste and office supplies.",
+          designPurpose: "Provide quiet storage.",
+        },
+        {
+          item: "large vertical abstract artwork in linen-textured paper in parchment, chalky clay, muted moss, and sparse charcoal marks within a pale oak frame",
+          placementIntent: "Replace the small print on the white wall.",
+          designPurpose: "Create a light vertical counterweight.",
+        },
+      ],
+      materialDirection: "Treat the existing dark wood desk as the room's established brown content. Counter it with parchment, flax, mushroom, putty, pale limestone, chalky clay, muted moss, and teal-green; use wool-linen, honed stone, matte ceramic accessories, pale closed-grain oak, and restrained blackened metal. Keep finishes tactile and predominantly low-sheen, with the dark catalog lamp serving as a controlled grounding accent.",
+      lightingDirection: "Use the selected plug-in catalog lamp with a light shade and a compact plug-in task lamp. Specify warm-neutral bulbs with gentle output, soft dimensional shadows, gradual light-to-shadow transitions, and realistic exposure. Avoid a cool-gray ambient cast and harsh clinical brightness; use no new electrical infrastructure.",
+      stylingDirection: "Keep the room collected but disciplined with sparse accessories.",
+      negativeDirection: "Do not add an area rug, long console, storage wall, deep lounge seating, ceiling fixture, or hardwired lighting.",
+      wholeRoomAssessment: {
+        status: "resolved",
+        rationale: "Light tactile materials and small dark grounding notes balance the retained desk.",
+        compositionAssessment: "Artwork and branches provide vertical balance while open center-right circulation remains visual relief.",
+      },
+    };
+    const first = compileV2RendererInput({
+      plan: densePlan,
+      originalRoomImage: "https://example.com/dense-room.jpg",
+      eligibleCatalogCandidates: [lampBase, lampShade, rejected],
+    });
+    const second = buildV2RendererPrompt(densePlan, [lampBase, lampShade, rejected]);
+
+    expect(first.wordCount).toBeLessThanOrEqual(325);
+    expect(first.prompt).toBe(second);
+    expect(first.semanticSummary.compressionSteps.length).toBeGreaterThan(0);
+    expectFiveCompleteSections(first.prompt);
+    expect(first.prompt).not.toMatch(/Layer Treat|cable-management|cable openings|cord routing|outlet|validation|objective conflict/i);
+    expect(first.prompt).toMatch(/substantial dark wood desk/i);
+    expect(first.prompt).toMatch(/flax[^.]*guest chair|guest chair[^.]*flax/i);
+    expect(first.prompt).toMatch(/pale mushroom limestone/i);
+    expect(first.prompt).toMatch(/mushroom[^.]*task chair|task chair[^.]*mushroom/i);
+    expect(first.prompt).toMatch(/pale putty-stained oak/i);
+    expect(first.prompt).toMatch(/sparse asymmetrical olive branches/i);
+    expect(first.prompt).toMatch(/(?:primary brown anchor|brown anchor)/i);
+    expect(first.prompt).toMatch(/warm-neutral illumination/i);
+    expect(first.prompt).toMatch(/soft dimensional shadows/i);
+    expect(first.prompt).toMatch(/gradual light-to-shadow transitions/i);
+    expect(first.prompt).toMatch(/cool-gray ambient cast/i);
+    expect(first.prompt).toMatch(/clinical brightness/i);
+    expect(first.references.slice(1).map((item) => item.productId))
+      .toEqual([lampBase.id, lampShade.id]);
+    expect(first.prompt).not.toContain(rejected.name);
+  });
+
+  it("preserves an explicit left-side guest grouping instead of inventing a right-side zone", () => {
+    const result = compileV2RendererInput({
+      plan: {
+        ...plan,
+        supportingDesign: [
+          {
+            item: "compact guest chair in flax wool-linen upholstery",
+            placementIntent: "Place in the living room's left corner.",
+            designPurpose: "Create a guest layer.",
+          },
+          {
+            item: "small side table in pale oak",
+            placementIntent: "Place beside the guest chair.",
+            designPurpose: "Support the guest seat.",
+          },
+        ],
+      },
+      originalRoomImage: "https://example.com/left-room.jpg",
+      eligibleCatalogCandidates: [lampBase, lampShade, rejected],
+    });
+
+    expect(result.prompt).toMatch(/left corner/i);
+    expect(result.prompt).not.toMatch(/right-side middle ground|outer-right middle ground/i);
+  });
+
+  it("retains alternate material contrast and atmospheric lighting phrasing", () => {
+    const result = compileV2RendererInput({
+      plan: {
+        ...plan,
+        materialDirection: "Keep dark walnut as the tonal anchor. Contrast dark walnut with pale linen and chalk plaster.",
+        lightingDirection: "Use natural daylight with warm golden evening illumination, dappled shadows, and dimmable lamps.",
+      },
+      originalRoomImage: "https://example.com/atmosphere-room.jpg",
+      eligibleCatalogCandidates: [lampBase, lampShade, rejected],
+    });
+
+    expect(result.prompt).not.toMatch(/Use Keep/i);
+    expect(result.prompt).toMatch(/Keep dark walnut as the tonal anchor/i);
+    expect(result.prompt).toMatch(/Contrast dark walnut with pale linen and chalk plaster/i);
+    expect(result.prompt).toMatch(/warm golden evening illumination/i);
+    expect(result.prompt).toMatch(/dappled shadows/i);
+    expect(result.prompt).toMatch(/dimmable output/i);
+  });
+
+  it("preserves lighting polarity and equivalent material relationship verbs", () => {
+    const result = compileV2RendererInput({
+      plan: {
+        ...plan,
+        materialDirection: "Preserve walnut as the dark anchor. Offset its visual weight with pale linen and chalk plaster.",
+        lightingDirection: "Use neutral daylight and explicitly prohibit warm amber light and dappled shadows.",
+      },
+      originalRoomImage: "https://example.com/polarity-room.jpg",
+      eligibleCatalogCandidates: [lampBase, lampShade, rejected],
+    });
+
+    expect(result.prompt).not.toMatch(/Use Preserve/i);
+    expect(result.prompt).toMatch(/Preserve walnut as the dark anchor/i);
+    expect(result.prompt).toMatch(/Offset its visual weight with pale linen and chalk plaster/i);
+    expect(result.prompt).toMatch(/neutral daylight/i);
+    expect(result.prompt).not.toMatch(/Use[^.]*warm amber light|Use[^.]*dappled shadows/i);
+  });
+
+  it("does not promote prohibited standard attributes or contrast tails", () => {
+    const prohibited = compileV2RendererInput({
+      plan: {
+        ...plan,
+        lightingDirection: "Use neutral daylight. Avoid warm-neutral illumination and soft shadows.",
+      },
+      originalRoomImage: "https://example.com/prohibited-lighting-room.jpg",
+      eligibleCatalogCandidates: [lampBase, lampShade, rejected],
+    });
+    const contrasted = compileV2RendererInput({
+      plan: {
+        ...plan,
+        lightingDirection: "Use neutral illumination rather than warm amber light.",
+      },
+      originalRoomImage: "https://example.com/contrast-lighting-room.jpg",
+      eligibleCatalogCandidates: [lampBase, lampShade, rejected],
+    });
+
+    expect(prohibited.prompt).toMatch(/neutral daylight/i);
+    expect(prohibited.prompt).not.toMatch(/with warm-neutral illumination|with soft shadows/i);
+    expect(contrasted.prompt).toMatch(/neutral illumination/i);
+    expect(contrasted.prompt).not.toMatch(/warm amber light/i);
   });
 
   it("fails closed when renderer prose names a rejected product", () => {

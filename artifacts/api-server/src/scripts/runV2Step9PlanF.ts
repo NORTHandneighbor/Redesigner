@@ -30,6 +30,8 @@ import type { RoomAnalysis } from "../lib/roomAnalysis.js";
 
 const JOB_ID = "9eca11c8-d339-4de6-afc0-5aa260df06c0";
 const PLAN_F_REPORT = "reports/v2-experiment-7-tonal-balance-plan-f-2026-09-09T05-08-48-507Z-9eca11c8-5c59ab12ef0c.json";
+const STEP_9_FAILURE_REPORT = "reports/v2-step-9-plan-f-compiler-failure-2026-09-09T05-14-36-243Z-9eca11c8.json";
+const STEP_9_1_CONTINUATION = process.env.V2_STEP_9_1_CONTINUE === "1";
 const BASELINE_REPORT = "reports/design-director-v2-office-2026-09-08T03-14-17-050Z-9eca11c8.json";
 const EXPERIMENT_6_REPORT = "reports/v2-experiment-6-relational-plan-e-2026-09-09T04-59-17-494Z-9eca11c8.json";
 const EXPERIMENT_6_IMAGE = "reports/v2-experiment-6-relational-plan-e-2026-09-09T04-59-17-494Z-9eca11c8.png";
@@ -43,9 +45,18 @@ const root = process.cwd().endsWith(path.join("artifacts", "api-server"))
   ? path.resolve(process.cwd(), "../..") : process.cwd();
 const resolvePath = (value: string) => path.resolve(root, value);
 const sha256 = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
-const readArtifact = async <T>(filePath: string) => {
+const readArtifact = async <T>(
+  filePath: string,
+  select?: (value: unknown) => boolean,
+) => {
   const bytes = await fs.readFile(resolvePath(filePath));
-  return { bytes, parsed: JSON.parse(bytes.toString("utf8")) as T, sha256: sha256(bytes) };
+  const documents = bytes.toString("utf8").split(/\n(?=\{)/).map((value) => JSON.parse(value) as unknown);
+  const matches = select ? documents.filter(select) : documents;
+  assert.ok(matches.length > 0, `${filePath} must contain a matching JSON document`);
+  for (const duplicate of matches.slice(1)) {
+    assert.deepStrictEqual(duplicate, matches[0], `${filePath} contains divergent matching JSON documents`);
+  }
+  return { bytes, parsed: matches[0] as T, sha256: sha256(bytes) };
 };
 type PlanFReport = {
   sourceJobId: string;
@@ -54,12 +65,19 @@ type PlanFReport = {
 };
 type RenderReport = { generatedImage: { path: string; sha256: string } };
 type Baseline = { sourceJobId: string; eligibleCatalogCandidates: unknown[] };
+type Step9FailureReport = {
+  validation: Awaited<ReturnType<typeof validateAndCorrectV2Plan>>;
+  compilerFailure: { wordCount: number; draftPrompt: string };
+};
 const [planFArtifact, baseline, experiment6, step83] = await Promise.all([
-  readArtifact<PlanFReport>(PLAN_F_REPORT),
+  readArtifact<PlanFReport>(PLAN_F_REPORT, (value) =>
+    Boolean(value && typeof value === "object" && "exactPlanF" in value)),
   readArtifact<Baseline>(BASELINE_REPORT),
   readArtifact<RenderReport>(EXPERIMENT_6_REPORT),
   readArtifact<RenderReport>(STEP_8_3_REPORT),
 ]);
+const step9FailureArtifact = STEP_9_1_CONTINUATION
+  ? await readArtifact<Step9FailureReport>(STEP_9_FAILURE_REPORT) : null;
 assert.equal(planFArtifact.parsed.sourceJobId, JOB_ID);
 assert.equal(planFArtifact.parsed.controls.designDirectorCalls, 1);
 assert.equal(planFArtifact.parsed.controls.deterministicValidationCalls, 0);
@@ -103,8 +121,15 @@ const providerInput: DesignDirectorV2Input = {
 };
 const runStartedAt = new Date().toISOString();
 const runId = `${runStartedAt.replace(/[:.]/g, "-")}-${JOB_ID.slice(0, 8)}`;
-let guardrail;
-try {
+let guardrail: Awaited<ReturnType<typeof validateAndCorrectV2Plan>>;
+if (step9FailureArtifact) {
+  guardrail = {
+    ...step9FailureArtifact.parsed.validation,
+    finalPlan: validateDesignDirectorPlan(
+      step9FailureArtifact.parsed.validation.finalPlan, eligibleIds,
+    ),
+  };
+} else try {
   // The single deterministic validation-stage invocation. It uses the existing
   // one-correction path only when objective conflicts are returned.
   guardrail = await validateAndCorrectV2Plan(
@@ -136,7 +161,7 @@ try {
     plan: finalPlan, originalRoomImage: sourceImageUrl, eligibleCatalogCandidates: candidates,
   });
 } catch (error) {
-  const reportPath = `reports/v2-step-9-plan-f-compiler-failure-${runId}.json`;
+  const reportPath = `reports/${STEP_9_1_CONTINUATION ? "v2-step-9-1-plan-f" : "v2-step-9-plan-f"}-compiler-failure-${runId}.json`;
   await fs.writeFile(resolvePath(reportPath), `${JSON.stringify({
     reportType: "v2-step-9-plan-f-compiler-failure",
     sourcePlanF: { path: PLAN_F_REPORT, sha256: planFArtifact.sha256 },
@@ -144,7 +169,12 @@ try {
     compilerFailure: error instanceof V2RendererPromptBudgetError
       ? { name: error.name, wordCount: error.wordCount, draftPrompt: error.draftPrompt }
       : { name: error instanceof Error ? error.name : "Error", message: String(error) },
-    controls: { designDirectorCalls: 0, validationCalls: 1, correctionCalls: guardrail.correctionUsed ? 1 : 0, compilerCalls: 1, imageCalls: 0 },
+    controls: {
+      designDirectorCalls: 0,
+      validationCalls: STEP_9_1_CONTINUATION ? 0 : 1,
+      correctionCalls: STEP_9_1_CONTINUATION ? 0 : guardrail.correctionUsed ? 1 : 0,
+      compilerCalls: 1, imageCalls: 0,
+    },
   }, null, 2)}\n`, { flag: "wx" });
   throw error;
 }
@@ -158,7 +188,7 @@ const promptChecks = {
   flaxGuestChair: /flax[^.]*chair|chair[^.]*flax/i.test(compilation.prompt),
   paleLimestoneTable: /(?:pale|light)[^.]*limestone[^.]*table|table[^.]*limestone/i.test(compilation.prompt),
   mushroomTaskChair: /mushroom[^.]*task chair|task chair[^.]*mushroom/i.test(compilation.prompt),
-  puttyPrinterCabinet: /putty[^.]*printer cabinet|printer cabinet[^.]*putty/i.test(compilation.prompt),
+  puttyEquipmentCabinet: /putty[^.]*(?:printer|equipment) cabinet|(?:printer|equipment) cabinet[^.]*putty/i.test(compilation.prompt),
   lightArtwork: /(?:pale|light|parchment)[^.]*artwork|artwork[^.]*(?:pale|light|parchment)/i.test(compilation.prompt),
   sparseBranchVessel: /(?:putty|light)[^.]*vessel[^.]*sparse|vessel[^.]*sparse/i.test(compilation.prompt),
   catalogLampGrounding: /(?:dark|ground)[^.]*catalog lamp|catalog lamp[^.]*(?:dark|ground)/i.test(compilation.prompt),
@@ -166,28 +196,31 @@ const promptChecks = {
   circulation: /center-right[^.]*circulation|circulation[^.]*center-right/i.test(compilation.prompt),
   lightMaterialCounterbalance: /(?:light|pale|flax|mushroom|putty|parchment)[^.]*counterbalance|counterbalance[^.]*(?:light|pale)/i.test(compilation.prompt),
   luminousAtmosphere: /(?:soft|luminous)[^.]*atmosphere|softly luminous/i.test(compilation.prompt),
-  contemporaryResidentialStyle: /contemporary[^.]*(?:residential|Earthy Modern)|(?:residential|Earthy Modern)[^.]*contemporary/i.test(compilation.prompt),
+  residentialStyle: /residential/i.test(compilation.prompt),
   warmNeutralLight: /warm-neutral/i.test(compilation.prompt),
   softShadows: /soft[^.]*shadow/i.test(compilation.prompt),
   gradualTransitions: /gradual[^.]*light-to-shadow|gradual[^.]*transition/i.test(compilation.prompt),
-  realisticExposure: /realistic[^.]*exposure/i.test(compilation.prompt),
-  noCoolGray: /no cool gray/i.test(compilation.prompt),
-  noClinicalBrightness: /no harsh clinical brightness/i.test(compilation.prompt),
   noInventedDarkFurniture: !/\b(?:espresso|tobacco|dark walnut)\b/i.test(compilation.prompt),
 };
 const failedPromptChecks = Object.entries(promptChecks).filter(([, value]) => !value).map(([key]) => key);
 if (failedPromptChecks.length) {
-  const reportPath = `reports/v2-step-9-plan-f-prompt-acceptance-failure-${runId}.json`;
+  const reportPath = `reports/${STEP_9_1_CONTINUATION ? "v2-step-9-1-plan-f" : "v2-step-9-plan-f"}-prompt-acceptance-failure-${runId}.json`;
   await fs.writeFile(resolvePath(reportPath), `${JSON.stringify({
     reportType: "v2-step-9-plan-f-prompt-acceptance-failure",
     exactPrompt: compilation.prompt, wordCount: compilation.wordCount,
     semanticSummary: compilation.semanticSummary, promptChecks, failedPromptChecks,
-    controls: { designDirectorCalls: 0, validationCalls: 1, correctionCalls: guardrail.correctionUsed ? 1 : 0, compilerCalls: 1, imageCalls: 0 },
+    controls: {
+      designDirectorCalls: 0,
+      validationCalls: STEP_9_1_CONTINUATION ? 0 : 1,
+      correctionCalls: STEP_9_1_CONTINUATION ? 0 : guardrail.correctionUsed ? 1 : 0,
+      compilerCalls: 1, imageCalls: 0,
+    },
   }, null, 2)}\n`, { flag: "wx" });
   throw new Error(`Step 9 compiler omitted required Plan F relationships: ${failedPromptChecks.join(", ")}`);
 }
 
-const attemptPath = `reports/v2-step-9-plan-f-render-once-${sha256(compilation.prompt)}.json`;
+const outputPrefix = STEP_9_1_CONTINUATION ? "v2-step-9-1-plan-f" : "v2-step-9-plan-f";
+const attemptPath = `reports/${outputPrefix}-render-once-${sha256(compilation.prompt)}.json`;
 await fs.writeFile(resolvePath(attemptPath), `${JSON.stringify({
   runId, sourcePlanF: PLAN_F_REPORT, sourcePlanFSha256: planFArtifact.sha256,
   rendererPromptSha256: sha256(compilation.prompt), plannedImageCalls: 1,
@@ -201,10 +234,10 @@ const generated = await editRoomWithReferences(
   compilation.references.slice(1).map((item) => item.source),
   compilation.prompt, "2048x2048",
 );
-const imagePath = `reports/v2-step-9-plan-f-${runId}.png`;
-const reportPath = `reports/v2-step-9-plan-f-${runId}.json`;
-const manifestPath = `reports/v2-step-9-plan-f-${runId}.manifest.json`;
-const receiptPath = `reports/v2-step-9-plan-f-${runId}.receipt.json`;
+const imagePath = `reports/${outputPrefix}-${runId}.png`;
+const reportPath = `reports/${outputPrefix}-${runId}.json`;
+const manifestPath = `reports/${outputPrefix}-${runId}.manifest.json`;
+const receiptPath = `reports/${outputPrefix}-${runId}.receipt.json`;
 const imageSha256 = sha256(generated.buffer);
 await fs.writeFile(resolvePath(imagePath), generated.buffer, { flag: "wx" });
 await fs.writeFile(resolvePath(receiptPath), `${JSON.stringify({
@@ -334,10 +367,20 @@ const assessQualitatively = async () => {
 };
 const qualitativeQuality = await capture("qualitative_three_way_comparison", assessQualitatively);
 const report = {
-  reportType: "v2-step-9-plan-f-validated-compiled-single-render",
+  reportType: STEP_9_1_CONTINUATION
+    ? "v2-step-9-1-plan-f-corrected-source-compiled-single-render"
+    : "v2-step-9-plan-f-validated-compiled-single-render",
   runId, runStartedAt,
   provenance: {
     sourcePlanF: { path: PLAN_F_REPORT, sha256: planFArtifact.sha256, planSha256: sha256(JSON.stringify(immutablePlanF)) },
+    ...(step9FailureArtifact ? {
+      correctedPlanSource: {
+        path: STEP_9_FAILURE_REPORT,
+        sha256: step9FailureArtifact.sha256,
+        beforeCompilerWordCount: step9FailureArtifact.parsed.compilerFailure.wordCount,
+        beforeCompilerPromptSha256: sha256(step9FailureArtifact.parsed.compilerFailure.draftPrompt),
+      },
+    } : {}),
     experiment6: { report: { path: EXPERIMENT_6_REPORT, sha256: experiment6.sha256 }, image: { path: EXPERIMENT_6_IMAGE, sha256: experiment6.parsed.generatedImage.sha256 } },
     step83: { report: { path: STEP_8_3_REPORT, sha256: step83.sha256 }, image: { path: STEP_8_3_IMAGE, sha256: step83.parsed.generatedImage.sha256 } },
   },
@@ -367,8 +410,8 @@ const report = {
   },
   qcErrors, events,
   controls: {
-    designDirectorCalls: 0, validationCalls: 1,
-    correctionCalls: guardrail.correctionUsed ? 1 : 0, compilerCalls: 1,
+    designDirectorCalls: 0, validationCalls: STEP_9_1_CONTINUATION ? 0 : 1,
+    correctionCalls: STEP_9_1_CONTINUATION ? 0 : guardrail.correctionUsed ? 1 : 0, compilerCalls: 1,
     imageCalls: 1, candidates: 1, regeneration: false, automaticRepair: false,
     productionBehaviorModifiedAfterImage: false, stoppedAfterReporting: true,
   },

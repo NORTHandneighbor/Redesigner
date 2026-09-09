@@ -1,0 +1,23 @@
+{
+  "image": {
+    "path": "reports/v2-step-9-1-plan-f-2026-09-09T05-37-14-881Z-9eca11c8.png",
+    "sha256": "3de267513d1d0b0fa88ab4224a549a9c65ea0c96552571aaa4deb50123c4b990"
+  },
+  "report": {
+    "path": "reports/v2-step-9-1-plan-f-2026-09-09T05-37-14-881Z-9eca11c8.json",
+    "sha256": "d5b59ab52f16710efb778d9b04ef64dcb453afc1e92e806bab721e1a97ea547b"
+  },
+  "receipt": "reports/v2-step-9-1-plan-f-2026-09-09T05-37-14-881Z-9eca11c8.receipt.json",
+  "controls": {
+    "designDirectorCalls": 0,
+    "validationCalls": 0,
+    "correctionCalls": 0,
+    "compilerCalls": 1,
+    "imageCalls": 1,
+    "candidates": 1,
+    "regeneration": false,
+    "automaticRepair": false,
+    "productionBehaviorModifiedAfterImage": false,
+    "stoppedAfterReporting": true
+  }
+}
