@@ -819,3 +819,17 @@ mtime_ms = 1788930631270
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/5794e824-84b4-4eb3-bb02-6ce8f8a2e2ed/05dace74-dd0b-473c-9994-2d5f4c53dd67"
 storage_version_token = "1788930645912154"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "xgQlrcx7ZlfcIlVWOgAjz"
+uri = "file://reports/v2-step-9-plan-f-compiler-failure-2026-09-09T05-14-36-243Z-9eca11c8.json"
+type = "unspecified"
+title = "Step 9 — Plan F Compiler Gate Report"
+description = "Immutable record of the single deterministic validation, authorized correction, corrected Plan F, exact 379-word compiler draft, hard-budget failure, hashes, and zero image calls."
+logical_id = "e5927571-896b-4ac1-8d24-add8e07d33a4"
+content_hash = "sha256:32c185d24d45359a28ae486fb57a2c9f2264df9c1ca196223693e6b9468bd5d3"
+size = 61552
+mtime_ms = 1788930919522
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/e5927571-896b-4ac1-8d24-add8e07d33a4/419398f0-b11b-4bb5-aa0b-e9c84fb0a435"
+storage_version_token = "1788930955285983"
+content_type = "application/octet-stream"

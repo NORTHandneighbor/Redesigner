@@ -40,3 +40,18 @@ and could join the tail of one concept to the next instruction.
 "upholstered in," "with," and "or"; keep replacement/addition clause boundaries
 intact, and preserve a concise style anchor even when Tier 3 organization prose is
 dropped for budget.
+
+Dense plans produced by the objective-correction path can still exceed the hard
+renderer budget even after canonical semantic compression. Treat the corrected
+plan as a fresh compression case rather than assuming a previously compilable
+creative direction remains compilable.
+
+**Why:** Objective correction can restate architecture locks, circulation,
+installation limits, and visual relationships across several plan fields. The
+current compiler correctly failed closed before image generation when those
+restatements survived normalization.
+
+**How to apply:** Preserve the one-validation and one-compilation boundaries in
+controlled tests. On an over-budget corrected plan, record the exact draft and
+stop; do not manually rewrite, retry, or render unless a separate compiler change
+is explicitly authorized.

@@ -1,0 +1,169 @@
+V2 Step 9 — Validate, compile, and single-render Plan F
+Plan F from Experiment 7 is now the approved creative proposal for the next controlled visual test.
+Do not rerun the Design Director.
+Do not create Plan G.
+Do not change:
+DesignDirectorPlan schema
+principle-first reasoning
+recalibration reasoning
+tonal-balance guidance
+catalog snapshot
+selected catalog products
+validator
+renderer compiler
+renderer settings
+Use the exact immutable Plan F from the Experiment 7 report.
+Part A — deterministic validation
+Run the existing V2 deterministic validator unchanged.
+Validate only objective facts:
+architecture
+openings
+circulation
+physical fit where supported
+installation/buildability
+fixed-finish authorization
+workstation function
+exact-existing-object claims
+catalog identity/reference correctness
+redesignExisting claims
+Do not validate tonal taste, contemporary character, material balance, lighting mood, softness, or aesthetic quality.
+Specifically inspect:
+petite flax guest chair
+pale limestone side table
+mushroom task chair
+pale putty printer cabinet
+sparse branch vessel
+large white-wall artwork
+plug-in desk task lamp
+assembled catalog lamp
+center-right circulation
+If quantitative geometry is insufficient to prove guest-chair/table fit, preserve the established:
+indeterminate_insufficient_quantitative_geometry
+behavior rather than inventing a conflict.
+If objective conflicts exist, use the existing single correction call only.
+Preserve Plan F's tonal-balance intent during correction wherever objectively feasible.
+Part B — compile with the current generic compiler
+If validation passes, compile the final validated Plan F using the current Step 8.2 semantic compiler.
+Do not manually rewrite the prompt.
+Required sections:
+ORIGINAL ROOM
+DESIGN
+CATALOG PRODUCTS
+MATERIAL + STYLING
+LIGHTING + PHOTOGRAPHY
+Hard maximum:
+325 words
+Preserve the important Plan F relationships:
+existing dark wood desk as the singular dominant brown mass
+flax guest chair
+pale mushroom limestone side table
+mushroom ergonomic task chair
+pale putty-stained printer cabinet
+pale/light artwork
+matte putty vessel with sparse olive branches
+dark ceramic catalog lamp used as a small grounding note
+blackened-metal task lamp as a restrained accent
+open center-right circulation
+tactile light/mid-tone material counterbalance
+soft luminous whole-room atmosphere
+contemporary residential Earthy Modern character
+Do not let the compiler reintroduce repeated dark walnut, espresso, tobacco, or brown furniture language that is not present in Plan F.
+Preserve one concise visual style anchor such as:
+Create a softly luminous, contemporary Earthy Modern residential office.
+The lighting section should preserve:
+warm-neutral light
+gentle output
+soft dimensional shadows
+gradual light-to-shadow transitions
+realistic exposure
+no cool gray ambient cast
+no harsh clinical brightness
+Supporting-design objects remain non-shoppable.
+Part C — renderer references
+Exactly:
+Image 1 = original customer room
+
+Image 2 =
+b271278c-ba8c-430a-9011-6cbf8a639c39
+Ceramic Lamp Base Black
+
+Image 3 =
+d9fb520c-81e2-4102-b502-5c80b140db22
+Burlap Tapered Lamp Shade Brown
+No exemplars.
+No prior renders.
+No rejected products.
+Part D — generate exactly one image
+If validation and compilation both pass, generate exactly one image using the same production renderer configuration:
+provider = Replicate
+model = openai/gpt-image-2
+resolution = 2048x2048
+quality = high
+output = PNG
+background = opaque
+candidates = 1
+No regeneration.
+No automatic repair.
+Part E — visual evaluation
+Compare the Plan F image directly against:
+Experiment 6 image
+Plan E Step 8.3 image
+The comparison should focus on actual visual results, not plan intent.
+Evaluate:
+overall tonal balance
+amount of dark-brown visual mass
+light-to-dark range
+furniture age/style character
+contemporary vs traditional feel
+guest-chair color and scale
+task-chair color and scale
+side-table material
+printer-cabinet prominence
+artwork lightness
+branch density
+material variety
+softness
+richness
+clutter
+circulation
+whole-room integration
+residential character
+North + Neighbor character
+lighting warmth
+lighting softness
+shadow quality
+ambient color cast
+photorealism
+catalog fidelity
+architecture fidelity
+Explicitly answer:
+Did Plan F materially reduce the old/dark-brown feeling?
+
+Does the room feel lighter without becoming beige or sparse?
+
+Does the desk remain grounded without causing the whole room to become brown?
+
+Does the guest zone feel contemporary rather than transitional?
+
+Does the task chair feel residential and tailored rather than corporate?
+
+Is the whole-room lighting softer and warmer than Experiment 6?
+
+Are shadows more gradual and less flat?
+
+Does the room now feel closer to the ChatGPT/North + Neighbor exemplar quality?
+
+What is still preventing it from matching that quality?
+Preserve automated QC and qualitative QC separately.
+Do not let a high generic “Earthy Modern” score substitute for exemplar-relative judgment.
+Controls
+Expected:
+Design Director calls = 0
+validation calls = 1
+correction calls = 0 unless objective conflict exists
+compiler calls = 1
+image calls = 1
+candidates = 1
+regeneration = false
+Record all hashes, prompt, reference manifest, QC, and image path.
+Stop after reporting. Do not modify production behavior after seeing the image.
