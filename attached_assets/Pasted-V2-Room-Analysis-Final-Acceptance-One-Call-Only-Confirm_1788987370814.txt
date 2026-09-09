@@ -1,0 +1,106 @@
+V2 Room Analysis Final Acceptance — One Call Only
+Confirm that the repaired V2 room-analysis path now completes successfully before another customer redesign reaches Design Director.
+This is an acceptance test only.
+Do not change any V2 design behavior.
+Do not submit or retry a redesign job.
+Do not call Design Director.
+Do not call correction.
+Do not call renderer.
+Do not generate an image.
+1. Use the repaired production code path
+Use the same stored living-room source image used in the previous room-analysis acceptance test.
+Exercise the actual production room-analysis implementation with:
+current strict structured-output schema
+current provider configuration
+current parser
+current observedObjects contract
+Make exactly one new room-analysis provider call.
+2. Stop immediately after room analysis
+If the provider returns successfully, parse the response through the exact production parser.
+Do not continue into:
+room program
+catalog preparation
+Design Director
+validation
+correction
+renderer
+image generation
+This test exists only to prove that:
+provider schema
+provider response
+production parser
+now agree.
+3. Validate the returned room analysis
+Confirm that the parsed result contains valid production values for:
+room type
+existing furnishings
+fixed elements
+openings
+circulation
+functional requirements
+observedObjects
+For observedObjects, report:
+total count
+canonicalType values
+displayLabel values
+fixed values
+approximateLocation values
+visuallyObserved values
+confidence values
+functionCritical values
+Do not expose signed URLs or secrets.
+4. Validate nullable behavior
+Confirm that any returned:
+approximateLocation = null
+functionCritical = null
+parses successfully.
+Confirm explicit false for functionCritical remains false and is not
+treated as missing.
+5. Validate openings
+Report the normalized opening values returned by the provider.
+Confirm each individual normalized coordinate remains within its schema
+bounds.
+Confirm the removed parser-only constraint:
+normalizedX + normalizedWidth <= 1
+is no longer applied.
+Do not introduce any new parser constraint that is absent from the provider
+schema.
+6. Schema/parser parity audit
+After parsing succeeds, perform a local audit of the complete room-analysis
+schema versus parser.
+Look specifically for any remaining rule where:
+parser accepts less than provider schema permits
+or:
+parser requires something the provider schema does not require
+Report every mismatch.
+Do not automatically modify unrelated semantics.
+If another definite schema/parser contract defect is discovered, report it
+rather than making another provider call.
+7. Call integrity
+Expected:
+room-analysis provider calls = exactly 1
+Design Director calls = 0
+correction calls = 0
+renderer calls = 0
+image-generation calls = 0
+redesign jobs created/retried = 0
+Confirm these counts.
+8. Result
+If the production provider response parses successfully and the parity
+audit finds no blocking mismatch, end with:
+ROOM ANALYSIS ACCEPTED — READY FOR ONE REAL V2 REDESIGN
+If the provider succeeds but parsing still fails, end with:
+ROOM ANALYSIS PARSER STILL BLOCKED
+and provide the exact:
+field
+provider value
+schema rule
+parser rule
+parser error
+If the provider itself fails, end with:
+ROOM ANALYSIS PROVIDER STILL BLOCKED
+and provide the sanitized provider diagnostic.
+Do not make a second provider call regardless of outcome.
+No image generation.
+No redesign retry.
+No unrelated code changes.
