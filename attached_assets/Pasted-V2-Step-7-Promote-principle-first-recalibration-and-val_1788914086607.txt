@@ -1,0 +1,134 @@
+V2 Step 7 — Promote principle-first recalibration and validate Plan E
+Experiments 4 and 5 are complete.
+Plan E is the approved creative-planning result.
+We are ending the Design Director planning experiments.
+Part A — Promote the proven reasoning behavior into production V2
+Update only the V2 Design Director reasoning instructions so production V2 incorporates the two behaviors proven by Experiments 4 and 5.
+Do NOT add fields to DesignDirectorPlan.
+Do NOT create another creative schema.
+Do NOT add deterministic design rules, object quotas, category requirements, richness scores, composition matrices, or V1-style creative machinery.
+Behavior 1 — principle extraction
+When design-quality exemplars are available, before creating the plan, internally identify approximately 3–5 transferable compositional principles relevant to the specific source room.
+Principles must describe relationships such as:
+hierarchy
+relative scale
+spatial layering
+distribution of visual weight
+softness versus hard surfaces
+organic versus rectilinear forms
+material repetition
+intentional negative space
+styling relationships
+atmospheric lighting
+They must not become object/category prescriptions.
+Bad:
+add a chair
+add a plant
+use a rug
+add shelving
+Good:
+balance the dominant rectilinear mass with a smaller softened secondary mass
+These extracted principles are internal reasoning context only.
+Do not add them to DesignDirectorPlan, deterministic validation, or the renderer prompt.
+Behavior 2 — recalibration before deletion
+Add this reasoning principle:
+When an otherwise valuable design move creates a scale, circulation,
+density, hierarchy, or integration problem, first consider whether its
+DESIGN FUNCTION can be preserved through recalibration before eliminating
+that function.
+
+Recalibration may change scale, proportion, visual weight, placement,
+orientation, spacing, silhouette, material, density, height, quantity,
+or relationship to surrounding elements.
+
+Do not preserve an object merely because a prior design used it.
+Do not remove a design function merely because one physical expression
+of that function was poorly calibrated.
+Keep this model-driven and qualitative.
+Do not implement deterministic code that forces recalibration.
+Part B — Freeze creative planning
+After making that production prompt change:
+do NOT rerun the Design Director
+do NOT generate Plan F
+do NOT modify Plan E
+Preserve the immutable Experiment 5 Plan E as the creative artifact for the current office test.
+Record its existing SHA-256:
+fb175d76f0dda701411581713bd27c3ce3bce7dcf718941697500feecc608f72
+Part C — Run Plan E through existing deterministic validation
+Use the current Step 4/4.1 V2 validator unchanged.
+Core principle remains:
+LLM decides design.
+Code validates facts.
+Validate:
+catalog identity and references
+hard physical fit where evidence supports a determination
+openings
+circulation
+installation/buildability
+architecture
+fixed-finish authorization
+required workstation function
+exact-existing-object claims
+redesignExisting claims
+Do not validate subjective design quality.
+Specifically inspect Plan E's:
+petite armless guest chair
+outer-right placement
+small pedestal table
+selected assembled catalog lamp
+sparse branch vessel
+under/beside-desk printer storage
+replacement task chair
+plug-in task lamp
+large artwork
+open center-right circulation
+The validator must not reject these merely because Plan C previously had
+circulation problems.
+Validate Plan E against the actual source facts.
+If quantitative geometry is insufficient to prove guest-chair/table fit,
+retain the established:
+indeterminate_insufficient_quantitative_geometry
+behavior rather than inventing a conflict.
+Part D — Correction behavior
+If objective conflicts exist, allow the existing one correction call.
+Send all objective conflicts together.
+Use the existing correction architecture, with this additional preservation instruction:
+Preserve the approved design functions and compositional logic wherever
+objectively feasible.
+
+If a particular physical expression conflicts with source-room truth,
+first consider whether its scale, placement, proportion, silhouette,
+density, or form can be recalibrated.
+
+Do not regress automatically to a sparse workstation-only solution.
+Do not restore Plan C or Plan D.
+Solve only the objective conflicts while retaining the strongest original
+whole-room composition.
+No second correction call.
+Revalidate once.
+Acceptance
+Return:
+exact production Design Director instruction change
+confirmation no schema changes were made
+confirmation no new deterministic creative rules were added
+Plan E immutable source SHA-256
+initial Plan E validation result
+complete objective conflict set, if any
+guest-chair/table fit result
+circulation result
+installation result
+architecture result
+function result
+whether correction was invoked
+complete corrected Plan E if correction occurred
+final validation result
+selected catalog IDs
+complete final supportingDesign
+final wholeRoomAssessment
+tests/typecheck/build results
+Design Director/correction/renderer/image call counts
+Expected selected catalog IDs:
+b271278c-ba8c-430a-9011-6cbf8a639c39
+d9fb520c-81e2-4102-b502-5c80b140db22
+Stop after deterministic validation.
+Do not compile a renderer prompt and do not generate an image.
