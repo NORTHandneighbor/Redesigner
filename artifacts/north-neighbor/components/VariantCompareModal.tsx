@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import ViewShot from 'react-native-view-shot';
+import ViewShot, { type ViewShotRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import * as Haptics from 'expo-haptics';
 import { useColors } from '@/hooks/useColors';
@@ -62,8 +62,8 @@ export function VariantCompareModal({
   const [beforeLoading, setBeforeLoading] = useState(true);
   const [isSharing, setIsSharing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const viewShotRef = useRef<ViewShot>(null);
-  const afterShotRef = useRef<ViewShot>(null);
+  const viewShotRef = useRef<ViewShotRef>(null);
+  const afterShotRef = useRef<ViewShotRef>(null);
 
   const panResponder = useRef(
     PanResponder.create({

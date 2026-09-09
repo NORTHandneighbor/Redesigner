@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, Platform, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { ColorValue, Image, Platform, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
@@ -9,11 +9,11 @@ import { Feather, Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Tabs } from 'expo-router';
-import { Icon, Label, NativeTabs } from 'expo-router/unstable-native-tabs';
+import { NativeTabs } from 'expo-router/unstable-native-tabs';
 import { SymbolView } from 'expo-symbols';
 
 /** Small circular avatar for the Profile tab icon. */
-function ProfileTabIcon({ color, size, focused }: { color: string; size: number; focused: boolean }) {
+function ProfileTabIcon({ color, size, focused }: { color: ColorValue; size: number; focused: boolean }) {
   const { user } = useAuth();
   const colors = useColors();
   const [imgLoaded, setImgLoaded] = useState(false);
@@ -120,13 +120,13 @@ function NativeTabLayout() {
   const profileIcon = photoUrl ? (
     // Profile photo: pass the URI directly so the native layer renders it
     // as a circular mask in the Liquid Glass tab bar (iOS 26+).
-    <Icon src={{ default: { uri: photoUrl }, selected: { uri: photoUrl } }} />
+    <NativeTabs.Trigger.Icon src={{ default: { uri: photoUrl }, selected: { uri: photoUrl } }} />
   ) : initialUri ? (
     // Initial letter captured as a bitmap — shown in native tab bar.
-    <Icon src={{ default: { uri: initialUri }, selected: { uri: initialUri } }} />
+    <NativeTabs.Trigger.Icon src={{ default: { uri: initialUri }, selected: { uri: initialUri } }} />
   ) : (
     // Fallback while the capture is pending (first frame only).
-    <Icon sf={{ default: 'person', selected: 'person.fill' }} />
+    <NativeTabs.Trigger.Icon sf={{ default: 'person', selected: 'person.fill' }} />
   );
 
   return (
@@ -165,20 +165,20 @@ function NativeTabLayout() {
 
       <NativeTabs>
         <NativeTabs.Trigger name="index">
-          <Icon sf={{ default: 'house', selected: 'house.fill' }} />
-          <Label>Home</Label>
+          <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} />
+          <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="projects">
-          <Icon sf={{ default: 'square.grid.2x2', selected: 'square.grid.2x2.fill' }} />
-          <Label>Projects</Label>
+          <NativeTabs.Trigger.Icon sf={{ default: 'square.grid.2x2', selected: 'square.grid.2x2.fill' }} />
+          <NativeTabs.Trigger.Label>Projects</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="favorites">
-          <Icon sf={{ default: 'heart', selected: 'heart.fill' }} />
-          <Label>Saved</Label>
+          <NativeTabs.Trigger.Icon sf={{ default: 'heart', selected: 'heart.fill' }} />
+          <NativeTabs.Trigger.Label>Saved</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="profile">
           {profileIcon}
-          <Label>Profile</Label>
+          <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
       </NativeTabs>
     </>

@@ -122,7 +122,7 @@ const ss = StyleSheet.create({
   hero: { flex: 1 },
 
   overlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(14,11,8,0.62)',
   },
 
