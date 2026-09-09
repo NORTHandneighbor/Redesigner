@@ -1,0 +1,169 @@
+V2 Experiment 7 — Tonal balance + atmospheric design reasoning
+Experiment 6 successfully demonstrated that relational renderer language
+improves scale, visual weight, circulation, branch restraint, workstation
+cleanliness and hierarchy.
+Preserve that finding.
+However, visual review identified a different upstream problem:
+the Design Director is interpreting Earthy Modern too literally through
+repeated dark brown, espresso, walnut, tobacco and charcoal materials.
+The resulting room feels darker, older, heavier and more traditional than
+the North + Neighbor / ChatGPT visual-quality references.
+This experiment tests aesthetic/material/atmospheric reasoning only.
+Do NOT modify production V2.
+Do NOT modify the schema.
+Do NOT add deterministic palette rules.
+Do NOT add material quotas.
+Do NOT modify catalog truth, validation, Shop the Look or architecture
+rules.
+Use the same source office, same catalog snapshot, same References 02–04,
+same model/settings and same principle-first reasoning.
+Generate exactly ONE new DesignDirectorPlan: Plan F.
+No correction call.
+Stop before deterministic validation, compiler or rendering.
+Add this experimental Design Director guidance
+TONAL BALANCE AND MATERIAL COUNTERBALANCE
+Earthy Modern does not mean maximizing brown, walnut, espresso, tobacco,
+beige or other earth-colored materials.
+Evaluate the source room's existing tonal weight before selecting new
+materials.
+Treat existing dominant materials as part of the finished palette.
+When the room already contains a substantial dark or medium-dark wood mass,
+do not automatically repeat similar dark wood across new casegoods,
+occasional tables, seating frames and accessories.
+Instead, consider whether the composition benefits from counterbalancing
+that visual weight with lighter or quieter materials and tones.
+Possible relationships include warm cream, flax, parchment, oatmeal,
+mushroom, putty, soft taupe, pale or medium natural wood, honed light
+stone, limewashed or plaster-like texture, woven natural fiber, muted
+upholstery, ceramic and restrained aged or dark metal.
+These are examples, not required materials or a palette checklist.
+Dark brown, espresso, walnut, charcoal and black remain valid when they
+genuinely improve hierarchy, grounding or contrast. They should not become
+the default expression of "earthy."
+Seek tonal range rather than tonal repetition.
+CONTEMPORARY RATHER THAN AGED
+The finished room should feel current, relaxed, residential and
+sophisticated—not rustic, traditional executive-office, heavy
+transitional, farmhouse, or generically brown.
+Favor clean but softened silhouettes, tactile materials, quiet
+irregularity, organic form and contemporary proportion.
+Avoid allowing several individually reasonable traditional cues to
+accumulate into an older-looking room.
+Evaluate the combined effect of:
+wood tone
+furniture silhouette
+leg style
+upholstery color
+casegood mass
+metal finish
+accessory finish
+rather than approving each object independently.
+SOFT LUMINOUS ATMOSPHERE
+Lighting direction is part of the design concept, not merely fixture
+selection.
+Study the design-quality exemplars for their overall luminous character:
+soft natural daylight, warm interior glow, gentle dimensional shadow,
+restrained highlights, warm-neutral whites, tactile materials and
+gradual transitions between light and shadow.
+Avoid a flat, uniformly exposed office appearance.
+Avoid harsh contrast, cool gray ambient light, clinical brightness and
+isolated pools of orange artificial light.
+The desired result should feel softly illuminated and naturally warm,
+while remaining realistic and photographic.
+Do not invent architectural windows or lighting infrastructure to achieve
+this.
+WHOLE-ROOM AESTHETIC CHECK
+Before finalizing, mentally view all proposed materials and furnishings
+together.
+Ask:
+Does the room have enough tonal range?
+
+Is an existing dominant material being unnecessarily repeated?
+
+Does the composition feel lighter and more current than the source?
+
+Have dark materials been used intentionally rather than by default?
+
+Does any combination of furniture silhouettes and finishes make the room
+feel older or more traditional than the exemplar quality bar?
+
+Does the proposed lighting describe a soft whole-room atmosphere rather
+than simply naming light fixtures?
+
+Does this feel like a North + Neighbor residential interior that happens
+to function as an office, rather than conventional office furniture
+decorated in earth tones?
+If not, revise the plan before returning it.
+Important: do not solve this with sparseness
+A lighter, more contemporary room does NOT mean:
+fewer furnishings by default
+all-white furniture
+beige minimalism
+removing residential layering
+removing useful guest seating
+removing organic forms
+removing contrast
+Preserve richness, softness, depth and collected residential character.
+Solve excessive darkness through relationships between materials,
+silhouettes and visual weight—not by emptying the room.
+Catalog behavior
+Keep the existing catalog rules unchanged.
+Catalog products are commercial opportunities, not the entire visual
+vocabulary.
+If selected catalog products are dark, evaluate their visual weight in
+combination with the source room before surrounding them with additional
+dark supporting furnishings.
+Supporting non-shoppable design may provide the tonal and material
+counterbalance needed to complete the room.
+Do not reject a valid catalog product merely because it is dark.
+Comparison
+Compare Plan F directly with Plan E.
+Focus specifically on:
+overall tonal balance
+percentage/perception of dark visual mass
+repetition of dark brown wood
+light-to-dark material relationships
+furniture silhouette
+contemporary vs traditional character
+softness
+visual freshness
+material variety
+warmth without brown dominance
+residential character
+spatial layering
+richness
+clutter risk
+lighting concept
+whole-room atmosphere
+catalog integration
+Identify every major dark material proposed in Plan F and explain its
+compositional purpose.
+Identify what counterbalances each major dark mass.
+Do not calculate a numeric dark-material quota.
+Explicitly answer:
+Does Plan F feel materially lighter and more current than Plan E?
+
+Does it avoid interpreting Earthy Modern as a collection of brown
+materials?
+
+Does it retain enough depth, warmth and richness?
+
+Does it still function convincingly as an office?
+
+Does the lighting direction describe a softer, warmer whole-room
+atmosphere?
+
+Is any major furnishing still pulling the room toward traditional,
+executive-office or dated styling?
+
+Is Plan F more likely to approach the ChatGPT/North + Neighbor exemplar
+quality?
+Report the exact Plan F, complete supportingDesign, catalog selections,
+materialDirection, lightingDirection, wholeRoomAssessment and comparison.
+Stop before validation, compilation and image generation.
+Expected controls:
+Design Director calls = 1
+correction calls = 0
+validation calls = 0
+compiler calls = 0
+image calls = 0
