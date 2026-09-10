@@ -2,11 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import type { CatalogPromptItem, PipelineLogger } from "./interiorRestyle.js";
 import type { RoomAnalysis } from "./roomAnalysis.js";
 import type { DesignDirectorPlan } from "./designDirectorPlanV2.js";
+import latestCorrectionFailure from "./fixtures/design-director-v2-latest-correction-failure.json";
 import {
   DEFAULT_V2_REDESIGN_PERMISSIONS,
   canonicalizeObservedObject,
   validateV2DesignDirectorPlan,
   type V2CatalogRecord,
+  type V2ValidationInput,
 } from "./designDirectorValidationV2.js";
 import {
   V2CorrectionFailedError,
@@ -129,6 +131,60 @@ function validate(
 }
 
 describe("V2 deterministic truth validation", () => {
+  it("uses structured fixed status for cabinet operations and honors negation", () => {
+    const observedCabinet = {
+      fixed: false,
+      confidence: "high" as const,
+      displayLabel: "tall display cabinet",
+      canonicalType: "displayCabinet",
+      functionCritical: false,
+      visuallyObserved: true,
+      approximateLocation: "left wall",
+    };
+    const structuredAnalysis = {
+      ...analysis,
+      observedObjects: [observedCabinet],
+    };
+    const movable = validate(
+      planFor(false, { redesignExisting: ["Remove the existing tall display cabinet."] }),
+      [candidate],
+      [record],
+      structuredAnalysis,
+    );
+    expect(movable.status === "valid"
+      ? []
+      : movable.conflicts.map((conflict) => conflict.code))
+      .not.toContain("V2_INVENTED_ARCHITECTURE");
+
+    const fixed = validate(
+      planFor(false, { redesignExisting: ["Remove the existing tall display cabinet."] }),
+      [candidate],
+      [record],
+      { ...structuredAnalysis, observedObjects: [{ ...observedCabinet, fixed: true }] },
+    );
+    expect(fixed).toMatchObject({
+      status: "objective_conflict",
+      conflicts: expect.arrayContaining([
+        expect.objectContaining({ code: "V2_INVENTED_ARCHITECTURE" }),
+      ]),
+    });
+
+    const emptyRegistry = { ...analysis, observedObjects: [] };
+    for (const instruction of [
+      "Do not remove the velvet sofa.",
+      "Never replace the velvet sofa.",
+      "Avoid moving the velvet sofa.",
+      "Keep the path open without removing the velvet sofa.",
+    ]) {
+      expect(validate(
+        planFor(false, { redesignExisting: [instruction] }),
+        [candidate],
+        [record],
+        emptyRegistry,
+      ), instruction).toMatchObject({ status: "valid" });
+    }
+  });
+
   it("requires selected products to exist in the exact eligible snapshot and current catalog", () => {
     expect(validate(planFor(true), [], [])).toMatchObject({
       status: "objective_conflict",
@@ -505,6 +561,98 @@ describe("V2 deterministic truth validation", () => {
       .toMatchObject({ status: "valid" });
     expect(validate(corrected, [candidate], [record], failedRoomAnalysis))
       .toMatchObject({ status: "valid" });
+  });
+
+  it("replays the newest correction-failed job from its immutable fixture", () => {
+    const fixture = latestCorrectionFailure as unknown as {
+      roomAnalysis: RoomAnalysis;
+      initialPlan: DesignDirectorPlan;
+      correctedPlan: DesignDirectorPlan;
+      initialConflicts: Array<{ code: string }>;
+      correctedConflicts: Array<{ code: string }>;
+      eligibleCatalogCandidates: CatalogPromptItem[];
+      roomDimensions?: V2ValidationInput["roomDimensions"];
+    };
+    expect(fixture.initialConflicts).toHaveLength(2);
+    expect(fixture.correctedConflicts).toHaveLength(1);
+    const records: V2CatalogRecord[] = fixture.eligibleCatalogCandidates.flatMap((item) =>
+      item.id ? [{
+        id: item.id,
+        name: item.name,
+        category: item.category,
+        widthIn: item.widthIn,
+        depthIn: item.depthIn,
+        heightIn: item.heightIn,
+        referenceImageAvailable:
+          Boolean(item.primaryReferenceImage?.url ?? item.imageUrls?.[0]),
+        available: true,
+      }] : []);
+    const replay = (plan: DesignDirectorPlan) => validateV2DesignDirectorPlan({
+      plan,
+      roomAnalysis: fixture.roomAnalysis,
+      eligibleCatalogCandidates: fixture.eligibleCatalogCandidates,
+      catalogRecords: records,
+      roomDimensions: fixture.roomDimensions,
+      permissions: DEFAULT_V2_REDESIGN_PERMISSIONS,
+    });
+    expect(replay(fixture.initialPlan)).toMatchObject({ status: "valid" });
+    expect(replay(fixture.correctedPlan)).toMatchObject({ status: "valid" });
+
+    const withoutDisplayCabinet = {
+      ...fixture.roomAnalysis,
+      observedObjects: fixture.roomAnalysis.observedObjects?.filter((item) =>
+        item.canonicalType !== "displayCabinet"),
+    };
+    expect(validateV2DesignDirectorPlan({
+      plan: fixture.initialPlan,
+      roomAnalysis: withoutDisplayCabinet,
+      eligibleCatalogCandidates: fixture.eligibleCatalogCandidates,
+      catalogRecords: records,
+      permissions: DEFAULT_V2_REDESIGN_PERMISSIONS,
+    })).toMatchObject({
+      status: "objective_conflict",
+      conflicts: expect.arrayContaining([
+        expect.objectContaining({ code: "V2_INVALID_EXACT_PRESERVE" }),
+      ]),
+    });
+
+    const wrongWindowWall = {
+      ...fixture.correctedPlan,
+      exactExistingObjectsToKeep: fixture.correctedPlan.exactExistingObjectsToKeep.map((kept) =>
+        kept.object === "Window on the right wall"
+          ? { ...kept, object: "Window on the left wall" }
+          : kept),
+    };
+    expect(replay(wrongWindowWall)).toMatchObject({
+      status: "objective_conflict",
+      conflicts: expect.arrayContaining([
+        expect.objectContaining({ code: "V2_INVALID_EXACT_PRESERVE" }),
+      ]),
+    });
+
+    const carpetEvidence = {
+      ...fixture.roomAnalysis,
+      fixedElements: {
+        ...fixture.roomAnalysis.fixedElements,
+        flooring: {
+          ...fixture.roomAnalysis.fixedElements.flooring,
+          material: "carpet",
+          description: "Warm low-pile carpet.",
+        },
+      },
+    };
+    expect(validateV2DesignDirectorPlan({
+      plan: fixture.initialPlan,
+      roomAnalysis: carpetEvidence,
+      eligibleCatalogCandidates: fixture.eligibleCatalogCandidates,
+      catalogRecords: records,
+      permissions: DEFAULT_V2_REDESIGN_PERMISSIONS,
+    })).toMatchObject({
+      status: "objective_conflict",
+      conflicts: expect.arrayContaining([
+        expect.objectContaining({ code: "V2_INVALID_EXACT_PRESERVE" }),
+      ]),
+    });
   });
 
   it("fails closed for uncertain or non-observed registry evidence", () => {

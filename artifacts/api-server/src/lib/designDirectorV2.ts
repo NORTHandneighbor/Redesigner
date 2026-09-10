@@ -42,23 +42,29 @@ import {
   V2CorrectionFailedError,
   validateAndCorrectV2Plan,
 } from "./designDirectorGuardrailV2.js";
+import {
+  runV2Stage,
+  sanitizeV2Failure,
+  persistV2StageReceipt,
+  type V2ReceiptStage,
+} from "./v2StageReceipts.js";
 
 const activeV2JobIds = new Set<string>();
+const activeV2Stages = new Map<string, V2ReceiptStage>();
 const objectStorageService = new ObjectStorageService();
 
-async function finalizeStoredV2Output(
+async function gradeStoredV2Output(
   job: RestyleJob,
-  outputKey: string,
   buffer: Buffer,
   log: PipelineLogger,
-): Promise<void> {
+): Promise<Awaited<ReturnType<typeof gradePostRenderQuality>>> {
   const plan = job.designDirectorPlan as import("./designDirectorPlanV2.js").DesignDirectorPlan;
   const products = Array.isArray(job.products) ? job.products as CatalogPromptItem[] : [];
   const selectedIds = new Set(plan.catalogSelections.map((selection) => selection.productId));
   const selectedProducts = products.filter((product) => product.id && selectedIds.has(product.id));
   const manifest = buildImageRoleManifest(selectedProducts, selectedProducts.length);
   const sourceUrl = await objectStorageService.getSignedDownloadUrl(job.sourceStorageKey, 3600);
-  const report = await gradePostRenderQuality(
+  return gradePostRenderQuality(
     sourceUrl,
     `data:image/png;base64,${buffer.toString("base64")}`,
     job.styleId ?? "earthy-modern",
@@ -69,6 +75,18 @@ async function finalizeStoredV2Output(
       requiredRole: entry.requiredRole, url: entry.referenceUrl, prominent: true,
     })),
   );
+}
+
+async function finalizeStoredV2Output(
+  job: RestyleJob,
+  outputKey: string,
+  report: Awaited<ReturnType<typeof gradePostRenderQuality>>,
+): Promise<void> {
+  const plan = job.designDirectorPlan as import("./designDirectorPlanV2.js").DesignDirectorPlan;
+  const products = Array.isArray(job.products) ? job.products as CatalogPromptItem[] : [];
+  const selectedIds = new Set(plan.catalogSelections.map((selection) => selection.productId));
+  const selectedProducts = products.filter((product) => product.id && selectedIds.has(product.id));
+  const manifest = buildImageRoleManifest(selectedProducts, selectedProducts.length);
   await recordGeneratedImageProducts(
     outputKey,
     selectShoppableCatalogItems(selectedProducts),
@@ -146,25 +164,39 @@ async function runDesignDirectorV2Job(
   jobId: string,
   log: PipelineLogger,
 ): Promise<void> {
+  let activeStage: V2ReceiptStage = "room_analysis";
+  activeV2Stages.set(jobId, activeStage);
   const job = await claimQueuedV2Job(jobId);
   if (!job) {
     log.info({ pipelineVersion: "v2", jobId }, "V2 durable job was not claimable");
     return;
   }
+  // Seed only missing skipped stages. Existing attempts survive restart.
+  const existingReceipts = job.stageReceipts && typeof job.stageReceipts === "object"
+    ? job.stageReceipts as Record<string, unknown>
+    : {};
+  await Promise.all(([
+    "room_analysis", "room_program", "catalog_snapshot", "design_director",
+    "initial_validation", "correction", "corrected_validation",
+    "renderer_compilation", "image_generation", "qc", "persistence",
+  ] as V2ReceiptStage[])
+    .filter((stage) => !Object.keys(existingReceipts)
+      .some((key) => key.startsWith(`${stage}:`)))
+    .map((stage) => persistV2StageReceipt(jobId, {
+    stage, provider: null, startedAt: new Date().toISOString(),
+    completedAt: new Date().toISOString(), status: "success", latencyMs: 0,
+    attempt: 0, skipped: true,
+    })));
   log.info({ pipelineVersion: "v2", jobId }, "Started durable Design Director V2 job");
   const sourceImageUrl = await objectStorageService.getSignedDownloadUrl(
     job.sourceStorageKey,
     3600,
   );
-  const roomAnalysis = job.roomAnalysis && typeof job.roomAnalysis === "object"
-    ? job.roomAnalysis as RoomAnalysis
-    : await analyzeSourceRoom(
-        sourceImageUrl,
-        job.sourceStorageKey,
-        job.roomType,
-        log,
-      );
-  if (!roomAnalysis) {
+  const roomAnalysis = await runV2Stage(jobId, "room_analysis", async () => {
+    const analysis = job.roomAnalysis && typeof job.roomAnalysis === "object"
+      ? job.roomAnalysis as RoomAnalysis
+      : await analyzeSourceRoom(sourceImageUrl, job.sourceStorageKey, job.roomType, log);
+    if (analysis) return analysis;
     throw new RoomAnalysisUnavailableError(
       getRoomAnalysisFailure(job.sourceStorageKey) ?? {
         stage: "room_analysis",
@@ -175,7 +207,7 @@ async function runDesignDirectorV2Job(
         providerMessage: "Structured room analysis was unavailable.",
       },
     );
-  }
+  }, { skipped: Boolean(job.roomAnalysis) });
   if (!job.roomAnalysis) {
     await db.update(restyleJobsTable)
       .set({ roomAnalysis, updatedAt: new Date() })
@@ -196,27 +228,34 @@ async function runDesignDirectorV2Job(
     ? job.roomProgram as RoomProgram
     : null;
   if (!roomProgram) {
-    roomProgram = await generateRoomProgram(
+    activeStage = "room_program";
+    activeV2Stages.set(jobId, activeStage);
+    roomProgram = await runV2Stage(jobId, "room_program", () => generateRoomProgram(
       roomAnalysis, job.roomType, job.styleId ?? "earthy-modern", job.moodId ?? "warm-collected",
       job.roomDimensions as never, log,
-    );
+    ));
     await db.update(restyleJobsTable).set({ roomProgram, updatedAt: new Date() })
       .where(and(eq(restyleJobsTable.id, jobId), eq(restyleJobsTable.pipelineVersion, "v2")));
   }
   if (!job.candidateSnapshot) {
-    if (candidates.length === 0) {
-      candidates = await matchCatalogItems(job.roomType, job.styleId ?? "earthy-modern", 24, log);
-    }
-    candidates = await enrichCatalogCandidatesForProgram(roomProgram, candidates, log);
-    const candidateSnapshot = {
-      ...buildFurnishingCandidateSnapshot(job.roomType, candidates, job.roomDimensions as never, roomProgram),
-      roomAnalysis,
-      roomProgram,
-    };
-    candidates = candidateSnapshot.initialProductIds.flatMap((id) =>
-      candidateSnapshot.requirements.flatMap((requirement) => requirement.alternatives)
-        .find((item) => item.id === id) ?? [],
-    );
+    activeStage = "catalog_snapshot";
+    activeV2Stages.set(jobId, activeStage);
+    const snapshot = await runV2Stage(jobId, "catalog_snapshot", async () => {
+      if (candidates.length === 0) {
+        candidates = await matchCatalogItems(job.roomType, job.styleId ?? "earthy-modern", 24, log);
+      }
+      candidates = await enrichCatalogCandidatesForProgram(roomProgram!, candidates, log);
+      const candidateSnapshot = {
+        ...buildFurnishingCandidateSnapshot(job.roomType, candidates, job.roomDimensions as never, roomProgram!),
+        roomAnalysis, roomProgram,
+      };
+      candidates = candidateSnapshot.initialProductIds.flatMap((id) =>
+        candidateSnapshot.requirements.flatMap((requirement) => requirement.alternatives)
+          .find((item) => item.id === id) ?? [],
+      );
+      return candidateSnapshot;
+    });
+    const candidateSnapshot = snapshot;
     await db.update(restyleJobsTable).set({
       products: candidates, candidateSnapshot, updatedAt: new Date(),
     }).where(and(eq(restyleJobsTable.id, jobId), eq(restyleJobsTable.pipelineVersion, "v2")));
@@ -228,13 +267,29 @@ async function runDesignDirectorV2Job(
     moodId: job.moodId,
     eligibleCatalogCandidates: candidates,
   };
-  const result = await configuredDesignDirectorV2Provider().createPlan(
-    providerInput,
-    log,
-  );
-  const catalogRecords = await loadCurrentCatalogRecords(candidates);
+  activeStage = "design_director";
+  activeV2Stages.set(jobId, activeStage);
+  const result = await runV2Stage(jobId, "design_director", () =>
+    configuredDesignDirectorV2Provider().createPlan(providerInput, log));
+  await persistV2StageReceipt(jobId, {
+    stage: "design_director",
+    provider: result.provider,
+    startedAt: new Date(Date.now() - result.latencyMs).toISOString(),
+    completedAt: new Date().toISOString(),
+    status: "success",
+    latencyMs: result.latencyMs,
+    attempt: 1,
+    skipped: false,
+  });
+  activeStage = "catalog_snapshot";
+  activeV2Stages.set(jobId, activeStage);
+  const catalogRecords = await runV2Stage(jobId, "catalog_snapshot", () =>
+    loadCurrentCatalogRecords(candidates));
   let guardrail;
+  const correctionProvider = configuredDesignDirectorV2Corrector();
   try {
+    activeStage = "initial_validation";
+    activeV2Stages.set(jobId, activeStage);
     guardrail = await validateAndCorrectV2Plan({
       plan: result.plan,
       roomAnalysis,
@@ -248,13 +303,70 @@ async function runDesignDirectorV2Job(
           }
         : undefined,
       permissions: DEFAULT_V2_REDESIGN_PERMISSIONS,
-    }, providerInput, configuredDesignDirectorV2Corrector(), log);
+    }, providerInput, correctionProvider, log);
+    await persistV2StageReceipt(jobId, {
+      stage: "initial_validation", provider: null, startedAt: new Date().toISOString(),
+      completedAt: new Date().toISOString(), status: "success", latencyMs: 0,
+      attempt: 1, skipped: false,
+    });
+    if (guardrail.correctionUsed) {
+      await persistV2StageReceipt(jobId, {
+        stage: "correction", provider: correctionProvider.id, startedAt: new Date().toISOString(),
+        completedAt: new Date().toISOString(), status: "success", latencyMs: 0,
+        attempt: 1, skipped: false,
+      });
+      await persistV2StageReceipt(jobId, {
+        stage: "corrected_validation", provider: null, startedAt: new Date().toISOString(),
+        completedAt: new Date().toISOString(), status: "success", latencyMs: 0,
+        attempt: 1, skipped: false,
+      });
+    } else {
+      await persistV2StageReceipt(jobId, {
+        stage: "correction", provider: correctionProvider.id, startedAt: new Date().toISOString(),
+        completedAt: new Date().toISOString(), status: "success", latencyMs: 0,
+        attempt: 0, skipped: true,
+      });
+      await persistV2StageReceipt(jobId, {
+        stage: "corrected_validation", provider: null, startedAt: new Date().toISOString(),
+        completedAt: new Date().toISOString(), status: "success", latencyMs: 0,
+        attempt: 0, skipped: true,
+      });
+    }
   } catch (error) {
     if (error instanceof V2CorrectionFailedError) {
+      await persistV2StageReceipt(jobId, {
+        stage: "initial_validation", provider: null, startedAt: new Date().toISOString(),
+        completedAt: new Date().toISOString(), status: "success", latencyMs: 0,
+        attempt: 1, skipped: false,
+      });
+      await persistV2StageReceipt(jobId, {
+        stage: "correction", provider: correctionProvider.id, startedAt: new Date().toISOString(),
+        completedAt: new Date().toISOString(),
+        status: error.correctedPlan ? "success" : "failure", latencyMs: 0,
+        attempt: 1, skipped: false,
+        ...(error.correctedPlan
+          ? {}
+          : { failure: sanitizeV2Failure(error, error.code) }),
+      });
+      await persistV2StageReceipt(jobId, {
+        stage: "corrected_validation", provider: null, startedAt: new Date().toISOString(),
+        completedAt: new Date().toISOString(),
+        status: error.correctedPlan ? "failure" : "success", latencyMs: 0,
+        attempt: error.correctedPlan ? 1 : 0, skipped: !error.correctedPlan,
+        ...(error.correctedPlan
+          ? { failure: sanitizeV2Failure(error, "V2_CORRECTED_VALIDATION_FAILED") }
+          : {}),
+      });
       await db.update(restyleJobsTable)
         .set({
           status: "failed",
           progress: "Design Director V2 objective validation failed",
+          terminalFailureStage: error.correctedPlan
+            ? "corrected_validation"
+            : "correction",
+          terminalFailureCode: error.correctedPlan
+            ? "V2_CORRECTED_VALIDATION_FAILED"
+            : "V2_CORRECTION_FAILED",
           designDirectorOriginalPlan: result.plan,
           designDirectorPlan: error.correctedPlan ?? result.plan,
           designDirectorConflicts: [
@@ -262,7 +374,9 @@ async function runDesignDirectorV2Job(
             ...error.correctedConflicts,
           ],
           designDirectorCorrectionUsed: true,
-          designDirectorValidation: {
+           designDirectorValidation: {
+             ...(job.designDirectorValidation && typeof job.designDirectorValidation === "object"
+               ? job.designDirectorValidation : {}),
             status: "objective_conflict",
             code: error.code,
             initialConflicts: error.initialConflicts,
@@ -331,11 +445,13 @@ async function runDesignDirectorV2Job(
     }
     return candidate;
   });
-  const compilation = compileV2RendererInput({
+  activeStage = "renderer_compilation";
+  activeV2Stages.set(jobId, activeStage);
+  const compilation = await runV2Stage(jobId, "renderer_compilation", async () => compileV2RendererInput({
     plan: guardrail.finalPlan,
     originalRoomImage: sourceImageUrl,
     eligibleCatalogCandidates: selectedProducts,
-  });
+  }));
   const imageRoleManifest = buildImageRoleManifest(selectedProducts, selectedProducts.length)
     .filter((entry) => compilation.references.some((reference) =>
       reference.kind === "selected-catalog-product" &&
@@ -348,7 +464,9 @@ async function runDesignDirectorV2Job(
     updatedAt: new Date(),
   }).where(and(eq(restyleJobsTable.id, jobId), eq(restyleJobsTable.pipelineVersion, "v2")));
 
-  const rendered = await callInteriorDesign(
+  activeStage = "image_generation";
+  activeV2Stages.set(jobId, activeStage);
+  const rendered = await runV2Stage(jobId, "image_generation", () => callInteriorDesign(
     sourceImageUrl,
     compilation.prompt,
     log,
@@ -365,32 +483,55 @@ async function runDesignDirectorV2Job(
           .where(and(eq(restyleJobsTable.id, jobId), eq(restyleJobsTable.pipelineVersion, "v2")));
       },
     },
-  );
-  await validateGeneratedImage(rendered.buffer);
+  ));
+  activeStage = "qc";
+  activeV2Stages.set(jobId, activeStage);
+  await runV2Stage(jobId, "qc", () => validateGeneratedImage(rendered.buffer), {
+    attempt: 1,
+  });
   // Deterministic per-job keys let restart recovery discover an upload that
   // completed immediately before the metadata checkpoint was published.
   const outputId = `v2-${jobId}`;
   const thumbnailId = `v2-${jobId}-thumbnail`;
   const outputKey = `/objects/uploads/${outputId}`;
   const thumbnailKey = `/objects/uploads/${thumbnailId}`;
-  await objectStorageService.uploadBuffer(rendered.buffer, "image/png", outputId);
-  const thumbnail = await sharp(rendered.buffer)
-    .resize({ width: 640, height: 640, fit: "inside", withoutEnlargement: true })
-    .webp({ quality: 82, effort: 4 }).toBuffer();
-  await objectStorageService.uploadBuffer(thumbnail, "image/webp", thumbnailId);
-  await db.update(restyleJobsTable).set({
-    outputStorageKey: outputKey,
-    outputThumbnailStorageKey: thumbnailKey,
-    gradingStatus: rendered.graded ? "graded" : "ungraded",
-    graderOutcome: rendered.graded ? "graded" : "ungraded",
-    structuralGrade: rendered.structuralGrade,
-    updatedAt: new Date(),
-  }).where(and(eq(restyleJobsTable.id, jobId), eq(restyleJobsTable.pipelineVersion, "v2")));
+  activeStage = "persistence";
+  activeV2Stages.set(jobId, activeStage);
+  await runV2Stage(jobId, "persistence", async () => {
+    await objectStorageService.uploadBuffer(rendered.buffer, "image/png", outputId);
+    const thumbnail = await sharp(rendered.buffer)
+      .resize({ width: 640, height: 640, fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 82, effort: 4 }).toBuffer();
+    await objectStorageService.uploadBuffer(thumbnail, "image/webp", thumbnailId);
+    await db.update(restyleJobsTable).set({
+      outputStorageKey: outputKey,
+      outputThumbnailStorageKey: thumbnailKey,
+      gradingStatus: rendered.graded ? "graded" : "ungraded",
+      graderOutcome: rendered.graded ? "graded" : "ungraded",
+      structuralGrade: rendered.structuralGrade,
+      updatedAt: new Date(),
+    }).where(and(eq(restyleJobsTable.id, jobId), eq(restyleJobsTable.pipelineVersion, "v2")));
+  }, { attempt: 1 });
 
   job.designDirectorPlan = guardrail.finalPlan;
   job.products = selectedProducts;
   job.gradingStatus = rendered.graded ? "graded" : "ungraded";
-  await finalizeStoredV2Output(job, outputKey, rendered.buffer, log);
+  activeStage = "qc";
+  activeV2Stages.set(jobId, activeStage);
+  const report = await runV2Stage(
+    jobId,
+    "qc",
+    () => gradeStoredV2Output(job, rendered.buffer, log),
+    { attempt: 2 },
+  );
+  activeStage = "persistence";
+  activeV2Stages.set(jobId, activeStage);
+  await runV2Stage(
+    jobId,
+    "persistence",
+    () => finalizeStoredV2Output(job, outputKey, report),
+    { attempt: 2 },
+  );
 }
 
 /** Starts only the isolated V2 orchestration path; it never imports or calls V1. */
@@ -405,6 +546,14 @@ export function startDesignDirectorV2Job(
     .catch(async (err) => {
       const rendererCompilationFailed = err instanceof V2RendererPromptBudgetError;
       const roomAnalysisFailed = err instanceof RoomAnalysisUnavailableError;
+      const failureStage = rendererCompilationFailed
+        ? "renderer_compilation"
+        : roomAnalysisFailed ? "room_analysis" : (activeV2Stages.get(jobId) ?? "design_director");
+      const terminalCode = roomAnalysisFailed
+        ? "ROOM_ANALYSIS_FAILED"
+        : rendererCompilationFailed
+          ? "RENDERER_COMPILATION_FAILED"
+          : `${failureStage.toUpperCase()}_FAILED`;
       log.info(
         { pipelineVersion: "v2", jobId, err },
         rendererCompilationFailed
@@ -415,6 +564,8 @@ export function startDesignDirectorV2Job(
         .update(restyleJobsTable)
         .set({
           status: "failed",
+          terminalFailureStage: failureStage,
+          terminalFailureCode: terminalCode,
           progress: rendererCompilationFailed
             ? "Couldn’t prepare the validated design for rendering"
             : roomAnalysisFailed
@@ -424,7 +575,11 @@ export function startDesignDirectorV2Job(
             ? {
                 designDirectorValidation: {
                   status: "failed",
-                  internalFailure: err.diagnostic,
+                  internalFailure: {
+                    ...err.diagnostic,
+                    terminalStage: "room_analysis",
+                    terminalCode,
+                  },
                 },
               }
             : {}),
@@ -440,7 +595,10 @@ export function startDesignDirectorV2Job(
           eq(restyleJobsTable.pipelineVersion, "v2"),
         ));
     })
-    .finally(() => activeV2JobIds.delete(jobId));
+    .finally(() => {
+      activeV2JobIds.delete(jobId);
+      activeV2Stages.delete(jobId);
+    });
 }
 
 /** Resume only V2 scaffold rows; V1 recovery has a separate version filter. */
@@ -494,17 +652,34 @@ export async function resumeDesignDirectorV2Jobs(log: PipelineLogger): Promise<v
           }
         }
         if (outputExists && thumbnailExists) {
+          let recoveryFailureStage: V2ReceiptStage = "qc";
           try {
             const outputFile = await objectStorageService.getObjectEntityFile(recoveredOutputKey);
             const [outputBuffer] = await outputFile.download();
             runningJob.outputStorageKey = recoveredOutputKey;
             runningJob.outputThumbnailStorageKey = recoveredThumbnailKey;
-            await finalizeStoredV2Output(runningJob, recoveredOutputKey, outputBuffer, log);
+            const report = await runV2Stage(
+              runningJob.id,
+              "qc",
+              () => gradeStoredV2Output(runningJob, outputBuffer, log),
+              { attempt: 2 },
+            );
+            recoveryFailureStage = "persistence";
+            await runV2Stage(
+              runningJob.id,
+              "persistence",
+              () => finalizeStoredV2Output(runningJob, recoveredOutputKey, report),
+              { attempt: 2 },
+            );
           } catch (error) {
             log.info({ error, jobId: runningJob.id }, "Stored V2 output could not be finalized");
             await db.update(restyleJobsTable).set({
               status: "failed",
               progress: "V2 output finalization failed",
+              terminalFailureStage: recoveryFailureStage,
+              terminalFailureCode: recoveryFailureStage === "qc"
+                ? "QC_FAILED"
+                : "PERSISTENCE_FAILED",
               errorMessage: "Stored output was found but could not be finalized safely.",
               updatedAt: new Date(),
             }).where(and(eq(restyleJobsTable.id, runningJob.id), eq(restyleJobsTable.pipelineVersion, "v2")));
@@ -514,6 +689,8 @@ export async function resumeDesignDirectorV2Jobs(log: PipelineLogger): Promise<v
         await db.update(restyleJobsTable).set({
           status: "failed",
           progress: "V2 render interrupted; retry required",
+          terminalFailureStage: "image_generation",
+          terminalFailureCode: "IMAGE_GENERATION_INTERRUPTED",
           errorMessage: "The V2 render may have completed before restart. No duplicate render was issued.",
           updatedAt: new Date(),
         }).where(and(

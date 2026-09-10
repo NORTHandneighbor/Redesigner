@@ -28,6 +28,10 @@ export const restyleJobsTable = pgTable("restyle_jobs", {
   candidateSnapshot: jsonb("candidate_snapshot"),
   /** Structured, durable catalog/placement recovery diagnostics. */
   attemptLog: jsonb("attempt_log").notNull().default([]),
+  /** Sanitized, diagnostic-only V2 stage receipts; never contains provider payloads or URLs. */
+  stageReceipts: jsonb("stage_receipts").notNull().default({}),
+  terminalFailureStage: text("terminal_failure_stage"),
+  terminalFailureCode: text("terminal_failure_code"),
   styleId: text("style_id"),
   moodId: text("mood_id"),
   roomType: text("room_type").notNull(),

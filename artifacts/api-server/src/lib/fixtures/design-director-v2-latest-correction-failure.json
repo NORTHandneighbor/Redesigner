@@ -1,0 +1,1987 @@
+{
+  "jobId": "339372b9-ec4b-45d3-a9ca-2a1c511a31a5",
+  "roomType": "living-room",
+  "createdAt": "2026-09-10T02:29:47.2295",
+  "roomAnalysis": {
+    "shape": "rectangular",
+    "version": 1,
+    "capacity": {
+      "rationale": "The room already contains a large sectional and substantial built-in storage, so only a few additional movable pieces would fit comfortably without crowding circulation.",
+      "recommendedPieceCount": {
+        "max": 7,
+        "min": 4
+      }
+    },
+    "openings": {
+      "doors": [],
+      "windows": [
+        {
+          "wallId": "right-wall",
+          "normalizedX": 0.92,
+          "normalizedWidth": 0.12
+        }
+      ]
+    },
+    "focalWall": {
+      "wallId": "back-wall",
+      "rationale": "The back wall holds the main seating arrangement and centered wall art, making it the primary visual focus from the camera position."
+    },
+    "confidence": "high",
+    "constraints": [
+      "Long built-in cabinet limits placement along the left wall.",
+      "Sectional occupies much of the right side and reduces large-furniture flexibility.",
+      "Window on the right wall constrains tall furniture placement.",
+      "Low-sloped ceiling and central track light limit overhead fixture changes."
+    ],
+    "proportions": "balanced",
+    "naturalLight": {
+      "quality": "warm",
+      "strength": "moderate",
+      "direction": "right"
+    },
+    "fixedElements": {
+      "builtIns": [
+        "long low built-in media/storage cabinet along left wall"
+      ],
+      "flooring": {
+        "tone": "warm",
+        "value": "mid",
+        "material": "hardwood",
+        "description": "Medium-tone wood plank flooring visible around the rug perimeter."
+      },
+      "wallFinish": {
+        "color": "off-white",
+        "value": "light",
+        "undertone": "warm"
+      },
+      "trimAndMillwork": "Simple painted baseboards; no visible crown molding or decorative millwork.",
+      "permanentFeatures": [
+        "sloped ceiling plane",
+        "single ceiling-mounted track light fixture",
+        "window opening on right wall"
+      ]
+    },
+    "observedObjects": [
+      {
+        "fixed": false,
+        "confidence": "high",
+        "displayLabel": "gray sectional sofa",
+        "canonicalType": "sofa",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "right side and back-right corner"
+      },
+      {
+        "fixed": false,
+        "confidence": "high",
+        "displayLabel": "flat-screen TV",
+        "canonicalType": "television",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "left wall, above media cabinet"
+      },
+      {
+        "fixed": false,
+        "confidence": "high",
+        "displayLabel": "long low media/storage cabinet",
+        "canonicalType": "mediaCabinet",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "left wall"
+      },
+      {
+        "fixed": false,
+        "confidence": "high",
+        "displayLabel": "tall glass-front cabinet",
+        "canonicalType": "displayCabinet",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "left wall, near TV"
+      },
+      {
+        "fixed": false,
+        "confidence": "high",
+        "displayLabel": "large light patterned area rug",
+        "canonicalType": "areaRug",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "center floor"
+      },
+      {
+        "fixed": true,
+        "confidence": "high",
+        "displayLabel": "window with blinds and valance",
+        "canonicalType": "window",
+        "functionCritical": null,
+        "visuallyObserved": true,
+        "approximateLocation": "right wall"
+      },
+      {
+        "fixed": true,
+        "confidence": "high",
+        "displayLabel": "track ceiling light fixture",
+        "canonicalType": "ceilingLight",
+        "functionCritical": null,
+        "visuallyObserved": true,
+        "approximateLocation": "ceiling center"
+      },
+      {
+        "fixed": false,
+        "confidence": "high",
+        "displayLabel": "framed poster art",
+        "canonicalType": "wallArt",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "back wall"
+      },
+      {
+        "fixed": false,
+        "confidence": "high",
+        "displayLabel": "assorted throw pillows",
+        "canonicalType": "throwPillow",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "on sectional"
+      },
+      {
+        "fixed": false,
+        "confidence": "high",
+        "displayLabel": "light throw blanket",
+        "canonicalType": "throwBlanket",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "front arm/seat of sectional"
+      },
+      {
+        "fixed": false,
+        "confidence": "low",
+        "displayLabel": "small potted plant",
+        "canonicalType": "plant",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "inside left display cabinet"
+      }
+    ],
+    "circulationPaths": [
+      "Clear path runs from foreground toward the back wall between the left built-in and the sectional.",
+      "Secondary circulation appears along the right edge near the window and sectional corner."
+    ],
+    "observedRoomType": "living room",
+    "existingFurnishings": [
+      "sectional sofa",
+      "media cabinet",
+      "TV",
+      "display cabinet",
+      "area rug",
+      "throw pillows",
+      "throw blanket"
+    ],
+    "functionCriticalItems": [],
+    "estimatedFloorAreaSqFt": 220,
+    "estimatedCeilingHeightFt": 9
+  },
+  "roomProgram": {
+    "roles": [
+      {
+        "id": "preserve-sectional",
+        "label": "Preserve existing sectional sofa",
+        "priority": 1,
+        "rationale": "Existing functional seating",
+        "matchTerms": [],
+        "roleIntent": "preserve_existing_function",
+        "materialBrief": "retain existing material",
+        "placementIntent": "right side and back-right corner"
+      },
+      {
+        "id": "add-side-table",
+        "label": "Add side table",
+        "priority": 2,
+        "rationale": "Add surface for lamps and decor",
+        "matchTerms": [
+          "side table",
+          "end table"
+        ],
+        "roleIntent": "catalog_opportunity",
+        "materialBrief": "wood or ceramic",
+        "placementIntent": "next to sectional",
+        "targetFootprintIn": {
+          "maxDepth": 18,
+          "maxWidth": 24
+        }
+      },
+      {
+        "id": "add-floor-lamp",
+        "label": "Add floor lamp",
+        "priority": 2,
+        "rationale": "Add ambient lighting",
+        "matchTerms": [
+          "floor lamp"
+        ],
+        "roleIntent": "catalog_opportunity",
+        "materialBrief": "metal or wood",
+        "placementIntent": "behind sectional",
+        "targetFootprintIn": {
+          "maxDepth": 12,
+          "maxWidth": 12
+        }
+      },
+      {
+        "id": "add-art",
+        "label": "Add wall art",
+        "priority": 3,
+        "rationale": "Add visual interest",
+        "matchTerms": [
+          "framed art",
+          "wall art"
+        ],
+        "roleIntent": "catalog_opportunity",
+        "materialBrief": "framed print or painting",
+        "placementIntent": "back wall",
+        "targetFootprintIn": {
+          "maxDepth": 48,
+          "maxWidth": 36
+        }
+      },
+      {
+        "id": "add-rug",
+        "label": "Add area rug",
+        "priority": 3,
+        "rationale": "Define seating area",
+        "matchTerms": [
+          "area rug"
+        ],
+        "roleIntent": "catalog_opportunity",
+        "materialBrief": "wool or linen",
+        "placementIntent": "center floor",
+        "targetFootprintIn": {
+          "maxDepth": 90,
+          "maxWidth": 120
+        }
+      },
+      {
+        "id": "add-throw-pillows",
+        "label": "Add throw pillows",
+        "priority": 3,
+        "rationale": "Add color and texture",
+        "matchTerms": [
+          "throw pillows"
+        ],
+        "roleIntent": "catalog_opportunity",
+        "materialBrief": "linen or wool",
+        "placementIntent": "on sectional"
+      }
+    ],
+    "moodId": "warm-collected",
+    "styleId": "earthy-modern",
+    "version": 1,
+    "excluded": [
+      {
+        "role": "chandelier",
+        "reason": "Low ceiling and track lighting"
+      }
+    ],
+    "maxPieces": 7,
+    "materialStory": [
+      "linen",
+      "wool",
+      "warm oak",
+      "honed stone",
+      "plaster-like finishes"
+    ],
+    "paletteAnchors": {
+      "floorTone": "mid warm hardwood: Medium-tone wood plank flooring visible around the rug perimeter.",
+      "accentColor": "rust",
+      "metalFinish": "aged brass",
+      "dominantWood": "warm oak",
+      "wallTreatment": "off-white light warm wall",
+      "groundingValue": "charcoal"
+    },
+    "compositionNotes": "Balance seating and circulation"
+  },
+  "initialPlan": {
+    "roomType": "living room",
+    "designMoves": [
+      {
+        "priority": "primary",
+        "instruction": "Warm and visually unify the dominant left-wall cabinetry so it remains the room's grounding dark note rather than a large cool-gray mass."
+      },
+      {
+        "priority": "primary",
+        "instruction": "Replace the bulky sectional with a cleaner mushroom-toned sectional that preserves the L-shaped viewing arrangement while opening the center visually."
+      },
+      {
+        "priority": "primary",
+        "instruction": "Build a complete central composition with a textured wool rug and substantial softened-edge oak coffee table."
+      },
+      {
+        "priority": "supporting",
+        "instruction": "Treat the three personal posters as a deliberate focal-wall triptych through consistent framing and alignment."
+      },
+      {
+        "priority": "supporting",
+        "instruction": "Layer the window and sectional with linen and wool, then introduce restrained rust and organic greenery for warmth and depth."
+      },
+      {
+        "priority": "supporting",
+        "instruction": "Edit cabinet displays into spaced groups and preserve open shelves around them so the long storage wall retains breathing room."
+      }
+    ],
+    "designIntent": "Turn the cool gray, perimeter-heavy media room into a warm, collected Earthy Modern living room by retaining its useful architecture and personal film art, warming the dominant cabinetry, tailoring the seating, and activating the open center with tactile materials and one sculptural focal piece.",
+    "catalogDecisions": [],
+    "redesignExisting": [
+      "Repaint the cool-gray cabinetry in a warm charcoal-taupe matte finish and replace the bright knobs with simple aged-brass hardware; keep all cabinet proportions and locations unchanged.",
+      "If feasible without altering the cabinetry footprint, add a thin warm-oak top across the low cabinet run to connect it visually to the floor and coffee table.",
+      "Reframe the three existing posters consistently in slim dark walnut frames with warm off-white mats, preserving their order and aligned arrangement.",
+      "Remove the existing bulky gray sectional, pale rug, mismatched pillows, and light synthetic-looking throw.",
+      "Aim the existing track heads toward the poster wall, coffee-table zone, and media cabinetry rather than producing direct glare toward the camera or television."
+    ],
+    "stylingDirection": "Keep the room relaxed and personal: four well-scaled pillows rather than numerous small cushions, one casually folded wool throw, a low tray with two books and a handmade bowl on the coffee table, and sparse cabinet groupings with varied heights. Repeat warm wood, charcoal, ceramic, and rust selectively while leaving visible surfaces intentionally open.",
+    "supportingDesign": [
+      {
+        "item": "Tailored L-shaped sectional in warm mushroom performance linen-blend upholstery",
+        "designPurpose": "Reduce bulky cool-gray visual weight, improve proportions, and establish a warmer, more architectural seating anchor.",
+        "placementIntent": "Replace the existing gray sectional in the same back-right orientation, using a slightly slimmer frame and lower, cleaner arms while preserving seating capacity and circulation."
+      },
+      {
+        "item": "Large handwoven wool rug in oatmeal and warm taupe with a restrained charcoal and clay linear motif",
+        "designPurpose": "Ground the room with visible wool texture and controlled earthy contrast without competing with the film posters.",
+        "placementIntent": "Replace the pale washed-out rug while retaining generous coverage beneath the sectional and central living area."
+      },
+      {
+        "item": "Low rectangular warm-oak coffee table with softened corners and a matte finish",
+        "designPurpose": "Activate the visually empty middle ground, repeat the warmth of the floor, and introduce a substantial handcrafted focal point without obstructing circulation.",
+        "placementIntent": "Center it on the rug within comfortable reach of the sectional, leaving a generous passage along the media cabinetry."
+      },
+      {
+        "item": "Full-length flax linen curtain panels on a slim dark bronze rod",
+        "designPurpose": "Soften the hard perimeter, add vertical rhythm, and filter the cool exterior light with natural texture.",
+        "placementIntent": "Frame the existing right-side window while retaining the woven blind for light control; stack the panels clear of the glass and sectional edge."
+      },
+      {
+        "item": "Edited sofa textile set in flax, bark, charcoal, and restrained rust",
+        "designPurpose": "Create tonal range, tactile layering, and a controlled saturated earth accent without cluttering the sectional.",
+        "placementIntent": "Use four substantial pillows in mixed linen and wool textures, plus one camel or deep-rust wool throw folded loosely over the foreground arm."
+      },
+      {
+        "item": "Sculptural ceramic vessel with loose olive or leafy branches, plus an edited collection of books and matte ceramics",
+        "designPurpose": "Introduce organic form and height against the rectilinear cabinetry while making the display storage feel collected rather than empty or miscellaneous.",
+        "placementIntent": "Place the branch arrangement on the media cabinet near the right side of the television without blocking the screen; style the glass cabinets sparsely with grouped books, pottery, and the existing small plant."
+      }
+    ],
+    "catalogSelections": [],
+    "lightingDirection": "Use the right-side daylight as soft natural illumination through the existing woven blind and new flax panels. Fit the retained track with warm-neutral, high-color-rendering dimmable lamps around 2700–3000K, direct them for broad reflected light and gentle emphasis on the poster wall and cabinetry, and avoid television glare, harsh hotspots, cool cast, or flat overexposure.",
+    "materialDirection": "Balance the cabinetry's warm charcoal-taupe grounding note with mushroom performance linen, oatmeal wool, flax drapery, warm oak, dark walnut, matte ceramic, and small aged-brass details. Use restrained rust as the saturated accent and avoid adding more cool gray, glossy finishes, distressed wood, or matching furniture sets.",
+    "negativeDirection": "Do not add secondary seating because the sectional already supplies ample capacity and another chair would narrow the primary circulation lane or crowd the window edge. Do not add a console or further storage because the full left wall already carries substantial cabinetry. Do not replace the personal posters with generic major artwork; their coordinated reframing provides the appropriate focal treatment. Do not introduce a pendant, chandelier, or additional hardwired lighting because the sloped ceiling and retained track make such an intervention visually congested and unnecessary.",
+    "transformationLevel": "substantial",
+    "wholeRoomAssessment": {
+      "status": "resolved",
+      "rationale": "The plan corrects the room's excessive cool-gray repetition, oversized seating presence, inactive center, limited softness, and under-styled storage while retaining the architecture, media function, useful cabinetry, and personal artwork.",
+      "compositionAssessment": "The finished room reads as intentionally composed rather than merely uncluttered: the dark storage wall grounds the left side, the warmer tailored sectional balances it on the right, the rug and coffee table establish a complete middle ground, linen at the window adds vertical softness, and branches and edited displays create organic height. Open circulation and selective negative space remain visible, but no major floor or wall area feels accidental or unresolved."
+    },
+    "functionalRequirements": [
+      "Maintain comfortable sectional seating oriented toward the television.",
+      "Preserve clear foreground-to-background circulation between the cabinetry and seating.",
+      "Retain substantial closed media storage and accessible display storage.",
+      "Maintain unobstructed access to the right-side window and secondary circulation edge.",
+      "Support relaxed viewing with a practical central surface and durable, family-friendly textiles."
+    ],
+    "exactExistingObjectsToKeep": [
+      {
+        "object": "Long media and display cabinetry along the left wall",
+        "reason": "Its scale, storage capacity, and wall-to-wall placement are integral to the room; refinishing it is more beneficial and buildable than replacing the composition."
+      },
+      {
+        "object": "Flat-screen television",
+        "reason": "It supports the established media function and is appropriately positioned opposite the sectional."
+      },
+      {
+        "object": "Three framed film posters",
+        "reason": "They provide personal character, restrained color, and an effective repeated rhythm across the focal wall."
+      },
+      {
+        "object": "Woven window blind",
+        "reason": "Its natural texture suits the warmer material direction and provides practical light control beneath new linen panels."
+      },
+      {
+        "object": "Hardwood flooring",
+        "reason": "The warm plank floor is in good visual condition and supplies the natural wood foundation required to counterbalance the room's painted storage."
+      },
+      {
+        "object": "Ceiling-mounted track light",
+        "reason": "The sloped ceiling and existing electrical position make retaining and recalibrating this fixture more credible than introducing a decorative pendant."
+      }
+    ]
+  },
+  "initialValidation": {
+    "status": "objective_conflict",
+    "conflicts": [
+      {
+        "code": "V2_INVALID_EXACT_PRESERVE",
+        "message": "Exact-preserve object \"Long media and display cabinetry along the left wall\" is not present in the source analysis.",
+        "issueType": "evidence",
+        "operation": "exact preserve",
+        "evidenceStatus": "absent",
+        "allowedOperations": [
+          "preserve only verified observed objects"
+        ],
+        "affectedInstruction": "Long media and display cabinetry along the left wall",
+        "disallowedOperations": [
+          "invent exact-preserve object"
+        ],
+        "authoritativeSourceFact": "No matching object exists in the structured source registry."
+      },
+      {
+        "code": "V2_INVALID_EXACT_PRESERVE",
+        "message": "Exact-preserve object \"Hardwood flooring\" is not present in the source analysis.",
+        "issueType": "evidence",
+        "operation": "exact preserve",
+        "evidenceStatus": "absent",
+        "allowedOperations": [
+          "preserve only verified observed objects"
+        ],
+        "affectedInstruction": "Hardwood flooring",
+        "disallowedOperations": [
+          "invent exact-preserve object"
+        ],
+        "authoritativeSourceFact": "No matching object exists in the structured source registry."
+      }
+    ]
+  },
+  "initialConflicts": [
+    {
+      "code": "V2_INVALID_EXACT_PRESERVE",
+      "message": "Exact-preserve object \"Long media and display cabinetry along the left wall\" is not present in the source analysis.",
+      "issueType": "evidence",
+      "operation": "exact preserve",
+      "evidenceStatus": "absent",
+      "allowedOperations": [
+        "preserve only verified observed objects"
+      ],
+      "affectedInstruction": "Long media and display cabinetry along the left wall",
+      "disallowedOperations": [
+        "invent exact-preserve object"
+      ],
+      "authoritativeSourceFact": "No matching object exists in the structured source registry."
+    },
+    {
+      "code": "V2_INVALID_EXACT_PRESERVE",
+      "message": "Exact-preserve object \"Hardwood flooring\" is not present in the source analysis.",
+      "issueType": "evidence",
+      "operation": "exact preserve",
+      "evidenceStatus": "absent",
+      "allowedOperations": [
+        "preserve only verified observed objects"
+      ],
+      "affectedInstruction": "Hardwood flooring",
+      "disallowedOperations": [
+        "invent exact-preserve object"
+      ],
+      "authoritativeSourceFact": "No matching object exists in the structured source registry."
+    }
+  ],
+  "correctedPlan": {
+    "roomType": "living room",
+    "designMoves": [
+      {
+        "priority": "primary",
+        "instruction": "Warm and visually unify the left-wall storage pieces so they read as a deliberate grounding composition rather than a large cool-gray mass."
+      },
+      {
+        "priority": "primary",
+        "instruction": "Replace the bulky gray sectional with a cleaner mushroom-toned sectional that preserves the L-shaped viewing arrangement while opening the center visually."
+      },
+      {
+        "priority": "primary",
+        "instruction": "Build a complete central composition with a textured wool rug and substantial softened-edge oak coffee table."
+      },
+      {
+        "priority": "supporting",
+        "instruction": "Treat the personal film posters as a deliberate focal-wall series through consistent framing, matting, and alignment."
+      },
+      {
+        "priority": "supporting",
+        "instruction": "Layer the window and sectional with flax linen and wool, then introduce restrained rust and organic greenery for warmth and depth."
+      },
+      {
+        "priority": "supporting",
+        "instruction": "Edit the glass-front cabinet into spaced groups with varied heights and visible breathing room rather than filling every shelf."
+      }
+    ],
+    "designIntent": "Turn the cool gray, perimeter-heavy media room into a warm, collected Earthy Modern living room by retaining its useful media function and personal film art, warming the dominant storage composition, tailoring the seating, and activating the open center with tactile materials and one substantial sculptural focal piece.",
+    "catalogDecisions": [],
+    "redesignExisting": [
+      "Refinish the long low media/storage cabinet and tall glass-front cabinet in a coordinated warm charcoal-taupe matte finish using the permitted panel and wood finish edits; keep their dimensions and locations unchanged.",
+      "Replace the cabinets' bright knobs with simple aged-brass hardware where this can be completed as a direct hardware swap without altering the cabinetry construction.",
+      "Reframe the visible film posters consistently in slim dark-walnut frames with warm off-white mats, preserving their current sequence and aligned arrangement.",
+      "Remove the existing gray sectional, light patterned rug, assorted pillows, light throw blanket, and window valance.",
+      "Retain the operable window blinds for light control beneath the new linen panels.",
+      "Aim the existing track heads toward the poster wall, coffee-table zone, and media storage rather than toward the television or primary viewing positions."
+    ],
+    "stylingDirection": "Keep the room relaxed and personal: four well-scaled pillows rather than numerous small cushions, one casually folded wool throw, a low tray with two books and a handmade bowl on the coffee table, and sparse cabinet groupings with varied heights. Repeat warm wood, charcoal, ceramic, linen, and rust selectively while leaving portions of the coffee table and display shelves intentionally open.",
+    "supportingDesign": [
+      {
+        "item": "Tailored L-shaped sectional in warm mushroom performance linen-blend upholstery",
+        "designPurpose": "Reduce bulky cool-gray visual weight, improve proportions, and establish a warmer architectural seating anchor.",
+        "placementIntent": "Replace the existing gray sectional in the same back-right orientation with a slightly slimmer frame and lower, cleaner arms while preserving seating capacity and circulation."
+      },
+      {
+        "item": "Large handwoven wool rug in oatmeal and warm taupe with a restrained charcoal and clay linear motif",
+        "designPurpose": "Ground the room with visible wool texture and controlled earthy contrast without competing with the film posters.",
+        "placementIntent": "Replace the existing light patterned rug while retaining generous coverage beneath the sectional and central living area."
+      },
+      {
+        "item": "Low rectangular warm-oak coffee table with softened corners and a matte finish",
+        "designPurpose": "Activate the visually open middle ground, relate to the warm wood floor, and introduce a substantial handcrafted focal point without obstructing circulation.",
+        "placementIntent": "Center it on the rug within comfortable reach of the sectional, leaving a generous passage along the media cabinet."
+      },
+      {
+        "item": "Full-length flax linen curtain panels on a slim dark-bronze rod",
+        "designPurpose": "Soften the hard perimeter, add vertical rhythm, and temper the cool daylight with natural texture.",
+        "placementIntent": "Frame the right-side window, stacking the panels clear of the glazing and sectional edge while retaining practical blind operation."
+      },
+      {
+        "item": "Edited sofa textile set in flax, bark, charcoal, and restrained rust",
+        "designPurpose": "Create tonal range, tactile layering, and a controlled saturated earth accent without cluttering the sectional.",
+        "placementIntent": "Use four substantial pillows in mixed linen and wool textures, plus one camel or deep-rust wool throw folded loosely over the foreground arm."
+      },
+      {
+        "item": "Sculptural matte ceramic vessel with loose olive or leafy branches",
+        "designPurpose": "Introduce organic form and vertical interest against the rectilinear storage while visually connecting the media wall to the natural material palette.",
+        "placementIntent": "Place it on the long low media/storage cabinet near the right side of the television without overlapping the screen."
+      },
+      {
+        "item": "Edited collection of books, matte ceramics, and one woven storage box",
+        "designPurpose": "Make the display cabinet feel collected and dimensional while controlling visual clutter.",
+        "placementIntent": "Arrange a few asymmetrical groups inside the tall glass-front cabinet, incorporating the existing small potted plant if healthy and leaving substantial open shelf space."
+      }
+    ],
+    "catalogSelections": [],
+    "lightingDirection": "Use daylight from the right-side window as soft natural illumination through the existing blinds and new flax panels. Fit the retained track with compatible warm-neutral, high-color-rendering dimmable lamps around 2700–3000K if the existing fixture supports them, then redirect its heads for broad reflected light and gentle emphasis on the poster wall, coffee table, and storage. Avoid television glare, harsh hotspots, cool color cast, and flat overexposure; make no electrical changes.",
+    "materialDirection": "Balance the warm charcoal-taupe storage with mushroom performance linen, oatmeal wool, flax drapery, warm oak, dark walnut, matte ceramic, and small aged-brass details. Coordinate these materials with the existing medium-tone warm wood plank floor. Use restrained rust as the saturated accent and avoid additional cool gray, glossy finishes, distressed wood, or matching furniture sets.",
+    "negativeDirection": "Do not add secondary seating because the sectional already supplies ample capacity and another chair would narrow the primary circulation lane or crowd the window edge. Do not add another console or storage unit because the left wall already carries substantial storage. Do not replace the personal film posters with generic artwork. Do not introduce a pendant, chandelier, new sconces, or other hardwired lighting, and do not alter the sloped ceiling, window opening, cabinetry dimensions, or room geometry.",
+    "transformationLevel": "substantial",
+    "wholeRoomAssessment": {
+      "status": "resolved",
+      "rationale": "The design corrects the room's cool-gray repetition, oversized seating presence, inactive center, limited softness, and under-styled display storage while retaining its verified media components, storage, personal artwork, circulation, and fixed architecture.",
+      "compositionAssessment": "The finished room is intentionally layered rather than merely uncluttered: coordinated dark storage grounds the left side, the warmer tailored sectional balances it on the right, and the wool rug with a substantial oak coffee table completes the middle ground. Linen curtains add vertical softness at the window, while branches, books, ceramics, and the plant provide organic form and scale variation. Clear circulation and edited negative space remain, but the open center, back wall, window edge, and storage displays all read as purposeful parts of one resolved composition."
+    },
+    "functionalRequirements": [
+      "Maintain comfortable sectional seating oriented toward the television.",
+      "Preserve the clear foreground-to-background circulation path between the left-side storage and the sectional.",
+      "Retain substantial closed media storage and accessible display storage.",
+      "Maintain unobstructed access to the right-side window and secondary circulation edge.",
+      "Support relaxed viewing with a practical central surface and durable, family-friendly textiles."
+    ],
+    "exactExistingObjectsToKeep": [
+      {
+        "object": "Long low media/storage cabinet",
+        "reason": "The verified cabinet provides essential closed media storage and grounds the left wall at an appropriate viewing height."
+      },
+      {
+        "object": "Tall glass-front cabinet",
+        "reason": "The verified display cabinet supplies useful vertical weight and accessible display storage beside the television."
+      },
+      {
+        "object": "Flat-screen TV",
+        "reason": "It supports the established media function and is appropriately positioned opposite the sectional."
+      },
+      {
+        "object": "Framed poster art",
+        "reason": "The visible film posters provide personal character, color, and repeated rhythm across the back wall."
+      },
+      {
+        "object": "Window on the right wall",
+        "reason": "The existing opening supplies the room's primary natural light and must remain unobstructed."
+      },
+      {
+        "object": "Track ceiling light fixture",
+        "reason": "The existing fixture is compatible with the sloped ceiling and can be redirected without prohibited electrical work."
+      }
+    ]
+  },
+  "correctedValidation": {
+    "code": "V2_CORRECTION_FAILED",
+    "status": "objective_conflict",
+    "conflicts": [
+      {
+        "code": "V2_INVALID_EXACT_PRESERVE",
+        "message": "Exact-preserve object \"Window on the right wall\" is not present in the source analysis.",
+        "issueType": "evidence",
+        "operation": "exact preserve",
+        "evidenceStatus": "absent",
+        "allowedOperations": [
+          "preserve only verified observed objects"
+        ],
+        "affectedInstruction": "Window on the right wall",
+        "disallowedOperations": [
+          "invent exact-preserve object"
+        ],
+        "authoritativeSourceFact": "No matching object exists in the structured source registry."
+      }
+    ]
+  },
+  "correctedConflicts": [
+    {
+      "code": "V2_INVALID_EXACT_PRESERVE",
+      "message": "Exact-preserve object \"Window on the right wall\" is not present in the source analysis.",
+      "issueType": "evidence",
+      "operation": "exact preserve",
+      "evidenceStatus": "absent",
+      "allowedOperations": [
+        "preserve only verified observed objects"
+      ],
+      "affectedInstruction": "Window on the right wall",
+      "disallowedOperations": [
+        "invent exact-preserve object"
+      ],
+      "authoritativeSourceFact": "No matching object exists in the structured source registry."
+    }
+  ],
+  "eligibleCatalogCandidates": [],
+  "candidateSnapshot": {
+    "version": 1,
+    "roomProgram": {
+      "roles": [
+        {
+          "id": "preserve-sectional",
+          "label": "Preserve existing sectional sofa",
+          "priority": 1,
+          "rationale": "Existing functional seating",
+          "matchTerms": [],
+          "roleIntent": "preserve_existing_function",
+          "materialBrief": "retain existing material",
+          "placementIntent": "right side and back-right corner"
+        },
+        {
+          "id": "add-side-table",
+          "label": "Add side table",
+          "priority": 2,
+          "rationale": "Add surface for lamps and decor",
+          "matchTerms": [
+            "side table",
+            "end table"
+          ],
+          "roleIntent": "catalog_opportunity",
+          "materialBrief": "wood or ceramic",
+          "placementIntent": "next to sectional",
+          "targetFootprintIn": {
+            "maxDepth": 18,
+            "maxWidth": 24
+          }
+        },
+        {
+          "id": "add-floor-lamp",
+          "label": "Add floor lamp",
+          "priority": 2,
+          "rationale": "Add ambient lighting",
+          "matchTerms": [
+            "floor lamp"
+          ],
+          "roleIntent": "catalog_opportunity",
+          "materialBrief": "metal or wood",
+          "placementIntent": "behind sectional",
+          "targetFootprintIn": {
+            "maxDepth": 12,
+            "maxWidth": 12
+          }
+        },
+        {
+          "id": "add-art",
+          "label": "Add wall art",
+          "priority": 3,
+          "rationale": "Add visual interest",
+          "matchTerms": [
+            "framed art",
+            "wall art"
+          ],
+          "roleIntent": "catalog_opportunity",
+          "materialBrief": "framed print or painting",
+          "placementIntent": "back wall",
+          "targetFootprintIn": {
+            "maxDepth": 48,
+            "maxWidth": 36
+          }
+        },
+        {
+          "id": "add-rug",
+          "label": "Add area rug",
+          "priority": 3,
+          "rationale": "Define seating area",
+          "matchTerms": [
+            "area rug"
+          ],
+          "roleIntent": "catalog_opportunity",
+          "materialBrief": "wool or linen",
+          "placementIntent": "center floor",
+          "targetFootprintIn": {
+            "maxDepth": 90,
+            "maxWidth": 120
+          }
+        },
+        {
+          "id": "add-throw-pillows",
+          "label": "Add throw pillows",
+          "priority": 3,
+          "rationale": "Add color and texture",
+          "matchTerms": [
+            "throw pillows"
+          ],
+          "roleIntent": "catalog_opportunity",
+          "materialBrief": "linen or wool",
+          "placementIntent": "on sectional"
+        }
+      ],
+      "moodId": "warm-collected",
+      "styleId": "earthy-modern",
+      "version": 1,
+      "excluded": [
+        {
+          "role": "chandelier",
+          "reason": "Low ceiling and track lighting"
+        }
+      ],
+      "maxPieces": 7,
+      "materialStory": [
+        "linen",
+        "wool",
+        "warm oak",
+        "honed stone",
+        "plaster-like finishes"
+      ],
+      "paletteAnchors": {
+        "floorTone": "mid warm hardwood: Medium-tone wood plank flooring visible around the rug perimeter.",
+        "accentColor": "rust",
+        "metalFinish": "aged brass",
+        "dominantWood": "warm oak",
+        "wallTreatment": "off-white light warm wall",
+        "groundingValue": "charcoal"
+      },
+      "compositionNotes": "Balance seating and circulation"
+    },
+    "requirements": [
+      {
+        "label": "Add side table",
+        "alternatives": [],
+        "requiredCategory": "add-side-table"
+      },
+      {
+        "label": "Add floor lamp",
+        "alternatives": [],
+        "requiredCategory": "add-floor-lamp"
+      },
+      {
+        "label": "Add wall art",
+        "alternatives": [],
+        "requiredCategory": "add-art"
+      },
+      {
+        "label": "Add area rug",
+        "alternatives": [],
+        "requiredCategory": "add-rug"
+      },
+      {
+        "label": "Add throw pillows",
+        "alternatives": [],
+        "requiredCategory": "add-throw-pillows"
+      }
+    ],
+    "roomAnalysis": {
+      "shape": "rectangular",
+      "version": 1,
+      "capacity": {
+        "rationale": "The room already contains a large sectional and substantial built-in storage, so only a few additional movable pieces would fit comfortably without crowding circulation.",
+        "recommendedPieceCount": {
+          "max": 7,
+          "min": 4
+        }
+      },
+      "openings": {
+        "doors": [],
+        "windows": [
+          {
+            "wallId": "right-wall",
+            "normalizedX": 0.92,
+            "normalizedWidth": 0.12
+          }
+        ]
+      },
+      "focalWall": {
+        "wallId": "back-wall",
+        "rationale": "The back wall holds the main seating arrangement and centered wall art, making it the primary visual focus from the camera position."
+      },
+      "confidence": "high",
+      "constraints": [
+        "Long built-in cabinet limits placement along the left wall.",
+        "Sectional occupies much of the right side and reduces large-furniture flexibility.",
+        "Window on the right wall constrains tall furniture placement.",
+        "Low-sloped ceiling and central track light limit overhead fixture changes."
+      ],
+      "proportions": "balanced",
+      "naturalLight": {
+        "quality": "warm",
+        "strength": "moderate",
+        "direction": "right"
+      },
+      "fixedElements": {
+        "builtIns": [
+          "long low built-in media/storage cabinet along left wall"
+        ],
+        "flooring": {
+          "tone": "warm",
+          "value": "mid",
+          "material": "hardwood",
+          "description": "Medium-tone wood plank flooring visible around the rug perimeter."
+        },
+        "wallFinish": {
+          "color": "off-white",
+          "value": "light",
+          "undertone": "warm"
+        },
+        "trimAndMillwork": "Simple painted baseboards; no visible crown molding or decorative millwork.",
+        "permanentFeatures": [
+          "sloped ceiling plane",
+          "single ceiling-mounted track light fixture",
+          "window opening on right wall"
+        ]
+      },
+      "observedObjects": [
+        {
+          "fixed": false,
+          "confidence": "high",
+          "displayLabel": "gray sectional sofa",
+          "canonicalType": "sofa",
+          "functionCritical": false,
+          "visuallyObserved": true,
+          "approximateLocation": "right side and back-right corner"
+        },
+        {
+          "fixed": false,
+          "confidence": "high",
+          "displayLabel": "flat-screen TV",
+          "canonicalType": "television",
+          "functionCritical": false,
+          "visuallyObserved": true,
+          "approximateLocation": "left wall, above media cabinet"
+        },
+        {
+          "fixed": false,
+          "confidence": "high",
+          "displayLabel": "long low media/storage cabinet",
+          "canonicalType": "mediaCabinet",
+          "functionCritical": false,
+          "visuallyObserved": true,
+          "approximateLocation": "left wall"
+        },
+        {
+          "fixed": false,
+          "confidence": "high",
+          "displayLabel": "tall glass-front cabinet",
+          "canonicalType": "displayCabinet",
+          "functionCritical": false,
+          "visuallyObserved": true,
+          "approximateLocation": "left wall, near TV"
+        },
+        {
+          "fixed": false,
+          "confidence": "high",
+          "displayLabel": "large light patterned area rug",
+          "canonicalType": "areaRug",
+          "functionCritical": false,
+          "visuallyObserved": true,
+          "approximateLocation": "center floor"
+        },
+        {
+          "fixed": true,
+          "confidence": "high",
+          "displayLabel": "window with blinds and valance",
+          "canonicalType": "window",
+          "functionCritical": null,
+          "visuallyObserved": true,
+          "approximateLocation": "right wall"
+        },
+        {
+          "fixed": true,
+          "confidence": "high",
+          "displayLabel": "track ceiling light fixture",
+          "canonicalType": "ceilingLight",
+          "functionCritical": null,
+          "visuallyObserved": true,
+          "approximateLocation": "ceiling center"
+        },
+        {
+          "fixed": false,
+          "confidence": "high",
+          "displayLabel": "framed poster art",
+          "canonicalType": "wallArt",
+          "functionCritical": false,
+          "visuallyObserved": true,
+          "approximateLocation": "back wall"
+        },
+        {
+          "fixed": false,
+          "confidence": "high",
+          "displayLabel": "assorted throw pillows",
+          "canonicalType": "throwPillow",
+          "functionCritical": false,
+          "visuallyObserved": true,
+          "approximateLocation": "on sectional"
+        },
+        {
+          "fixed": false,
+          "confidence": "high",
+          "displayLabel": "light throw blanket",
+          "canonicalType": "throwBlanket",
+          "functionCritical": false,
+          "visuallyObserved": true,
+          "approximateLocation": "front arm/seat of sectional"
+        },
+        {
+          "fixed": false,
+          "confidence": "low",
+          "displayLabel": "small potted plant",
+          "canonicalType": "plant",
+          "functionCritical": false,
+          "visuallyObserved": true,
+          "approximateLocation": "inside left display cabinet"
+        }
+      ],
+      "circulationPaths": [
+        "Clear path runs from foreground toward the back wall between the left built-in and the sectional.",
+        "Secondary circulation appears along the right edge near the window and sectional corner."
+      ],
+      "observedRoomType": "living room",
+      "existingFurnishings": [
+        "sectional sofa",
+        "media cabinet",
+        "TV",
+        "display cabinet",
+        "area rug",
+        "throw pillows",
+        "throw blanket"
+      ],
+      "functionCriticalItems": [],
+      "estimatedFloorAreaSqFt": 220,
+      "estimatedCeilingHeightFt": 9
+    },
+    "initialProductIds": [],
+    "initialSelections": [],
+    "castingDiagnostics": [
+      {
+        "roleId": "add-side-table",
+        "runnersUp": [],
+        "candidates": [
+          {
+            "accepted": false,
+            "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+            "totalScore": null,
+            "productName": "Carter's by DaVinci Arlo Recliner, Cozy Cream",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible",
+              "exceeds_target_footprint:29x38in>24x18in"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "78195134-5e0b-415c-bd1e-162e22838420",
+            "totalScore": null,
+            "productName": "Macy's Radley Couch",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible",
+              "exceeds_target_footprint:148x113in>24x18in"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+            "totalScore": null,
+            "productName": "Everett Long Wood Foyer Table",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "exceeds_target_footprint:71x16in>24x18in"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+            "totalScore": null,
+            "productName": "French Country Easel",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "6ca36994-798f-4c5c-9820-ce5d369df016",
+            "totalScore": null,
+            "productName": "Rattan Chandelier for Dining Room, Large Boho Pendant Light",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+            "totalScore": null,
+            "productName": "Washable Area Rug 8x10 Plaid Rugs for Living Room Non Slip Bedroom Rug Soft Non-Shedding Floor Cover Classic Foldable Accent Carpet Low Pile Thin Mat for Bedroom Office Nursery Beige",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:96x120in>24x18in"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+            "totalScore": null,
+            "productName": "Loloi Chris Loves Julia Polly Cream/Sand Area Rug",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:95x117in>24x18in"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+            "totalScore": null,
+            "productName": "DISTRESSED VINTAGE KENDRA ASH IN GREY-BROWN RUG",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible",
+              "exceeds_target_footprint:96x120in>24x18in"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+            "totalScore": null,
+            "productName": "Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:108x144in>24x18in"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+            "totalScore": null,
+            "productName": "Washable Bedroom Rug Non Slip Soft Large Carpet",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:108x144in>24x18in"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "2b426cae-e311-4c79-9a84-3e7734974521",
+            "totalScore": null,
+            "productName": "Lucca Iron Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+            "totalScore": null,
+            "productName": "Black Farmhouse Candle Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+            "totalScore": null,
+            "productName": "Dominique 3-light Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "fbdbd2c7-30af-4952-8463-90538458efdd",
+            "totalScore": null,
+            "productName": "Oversized Farmhouse Chandelier with Shades, 6-Light Foyer Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+            "totalScore": null,
+            "productName": "Classic Voile Sheer Curtain, Set of 2",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+            "totalScore": null,
+            "productName": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+            "totalScore": null,
+            "productName": "Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+            "totalScore": null,
+            "productName": "Performance Mini Stripe Rug",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible"
+            ]
+          }
+        ],
+        "totalScore": null,
+        "coherenceScore": null,
+        "selectedProductId": null,
+        "selectedProductName": null
+      },
+      {
+        "roleId": "add-floor-lamp",
+        "runnersUp": [],
+        "candidates": [
+          {
+            "accepted": false,
+            "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+            "totalScore": null,
+            "productName": "Carter's by DaVinci Arlo Recliner, Cozy Cream",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible",
+              "exceeds_target_footprint:29x38in>12x12in"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "78195134-5e0b-415c-bd1e-162e22838420",
+            "totalScore": null,
+            "productName": "Macy's Radley Couch",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible",
+              "exceeds_target_footprint:148x113in>12x12in"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+            "totalScore": null,
+            "productName": "Everett Long Wood Foyer Table",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:71x16in>12x12in"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+            "totalScore": null,
+            "productName": "French Country Easel",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "6ca36994-798f-4c5c-9820-ce5d369df016",
+            "totalScore": null,
+            "productName": "Rattan Chandelier for Dining Room, Large Boho Pendant Light",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+            "totalScore": null,
+            "productName": "Washable Area Rug 8x10 Plaid Rugs for Living Room Non Slip Bedroom Rug Soft Non-Shedding Floor Cover Classic Foldable Accent Carpet Low Pile Thin Mat for Bedroom Office Nursery Beige",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:96x120in>12x12in"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+            "totalScore": null,
+            "productName": "Loloi Chris Loves Julia Polly Cream/Sand Area Rug",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:95x117in>12x12in"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+            "totalScore": null,
+            "productName": "DISTRESSED VINTAGE KENDRA ASH IN GREY-BROWN RUG",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible",
+              "exceeds_target_footprint:96x120in>12x12in"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+            "totalScore": null,
+            "productName": "Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:108x144in>12x12in"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+            "totalScore": null,
+            "productName": "Washable Bedroom Rug Non Slip Soft Large Carpet",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:108x144in>12x12in"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "2b426cae-e311-4c79-9a84-3e7734974521",
+            "totalScore": null,
+            "productName": "Lucca Iron Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+            "totalScore": null,
+            "productName": "Black Farmhouse Candle Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+            "totalScore": null,
+            "productName": "Dominique 3-light Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "fbdbd2c7-30af-4952-8463-90538458efdd",
+            "totalScore": null,
+            "productName": "Oversized Farmhouse Chandelier with Shades, 6-Light Foyer Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+            "totalScore": null,
+            "productName": "Classic Voile Sheer Curtain, Set of 2",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+            "totalScore": null,
+            "productName": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+            "totalScore": null,
+            "productName": "Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+            "totalScore": null,
+            "productName": "Performance Mini Stripe Rug",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible"
+            ]
+          }
+        ],
+        "totalScore": null,
+        "coherenceScore": null,
+        "selectedProductId": null,
+        "selectedProductName": null
+      },
+      {
+        "roleId": "add-art",
+        "runnersUp": [],
+        "candidates": [
+          {
+            "accepted": false,
+            "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+            "totalScore": null,
+            "productName": "Carter's by DaVinci Arlo Recliner, Cozy Cream",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "78195134-5e0b-415c-bd1e-162e22838420",
+            "totalScore": null,
+            "productName": "Macy's Radley Couch",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible",
+              "exceeds_target_footprint:148x113in>36x48in"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+            "totalScore": null,
+            "productName": "Everett Long Wood Foyer Table",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:71x16in>36x48in"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+            "totalScore": null,
+            "productName": "French Country Easel",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "6ca36994-798f-4c5c-9820-ce5d369df016",
+            "totalScore": null,
+            "productName": "Rattan Chandelier for Dining Room, Large Boho Pendant Light",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+            "totalScore": null,
+            "productName": "Washable Area Rug 8x10 Plaid Rugs for Living Room Non Slip Bedroom Rug Soft Non-Shedding Floor Cover Classic Foldable Accent Carpet Low Pile Thin Mat for Bedroom Office Nursery Beige",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:96x120in>36x48in"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+            "totalScore": null,
+            "productName": "Loloi Chris Loves Julia Polly Cream/Sand Area Rug",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:95x117in>36x48in"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+            "totalScore": null,
+            "productName": "DISTRESSED VINTAGE KENDRA ASH IN GREY-BROWN RUG",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible",
+              "exceeds_target_footprint:96x120in>36x48in"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+            "totalScore": null,
+            "productName": "Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:108x144in>36x48in"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+            "totalScore": null,
+            "productName": "Washable Bedroom Rug Non Slip Soft Large Carpet",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:108x144in>36x48in"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "2b426cae-e311-4c79-9a84-3e7734974521",
+            "totalScore": null,
+            "productName": "Lucca Iron Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+            "totalScore": null,
+            "productName": "Black Farmhouse Candle Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+            "totalScore": null,
+            "productName": "Dominique 3-light Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "fbdbd2c7-30af-4952-8463-90538458efdd",
+            "totalScore": null,
+            "productName": "Oversized Farmhouse Chandelier with Shades, 6-Light Foyer Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+            "totalScore": null,
+            "productName": "Classic Voile Sheer Curtain, Set of 2",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+            "totalScore": null,
+            "productName": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+            "totalScore": null,
+            "productName": "Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+            "totalScore": null,
+            "productName": "Performance Mini Stripe Rug",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible"
+            ]
+          }
+        ],
+        "totalScore": null,
+        "coherenceScore": null,
+        "selectedProductId": null,
+        "selectedProductName": null
+      },
+      {
+        "roleId": "add-rug",
+        "runnersUp": [],
+        "candidates": [
+          {
+            "accepted": false,
+            "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+            "totalScore": null,
+            "productName": "Carter's by DaVinci Arlo Recliner, Cozy Cream",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "78195134-5e0b-415c-bd1e-162e22838420",
+            "totalScore": null,
+            "productName": "Macy's Radley Couch",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible",
+              "exceeds_target_footprint:148x113in>120x90in"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+            "totalScore": null,
+            "productName": "Everett Long Wood Foyer Table",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+            "totalScore": null,
+            "productName": "French Country Easel",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "6ca36994-798f-4c5c-9820-ce5d369df016",
+            "totalScore": null,
+            "productName": "Rattan Chandelier for Dining Room, Large Boho Pendant Light",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+            "totalScore": null,
+            "productName": "Washable Area Rug 8x10 Plaid Rugs for Living Room Non Slip Bedroom Rug Soft Non-Shedding Floor Cover Classic Foldable Accent Carpet Low Pile Thin Mat for Bedroom Office Nursery Beige",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "exceeds_target_footprint:96x120in>120x90in"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+            "totalScore": null,
+            "productName": "Loloi Chris Loves Julia Polly Cream/Sand Area Rug",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "exceeds_target_footprint:95x117in>120x90in"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+            "totalScore": null,
+            "productName": "DISTRESSED VINTAGE KENDRA ASH IN GREY-BROWN RUG",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "earthy_modern_style_ineligible",
+              "exceeds_target_footprint:96x120in>120x90in"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+            "totalScore": null,
+            "productName": "Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "exceeds_target_footprint:108x144in>120x90in"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+            "totalScore": null,
+            "productName": "Washable Bedroom Rug Non Slip Soft Large Carpet",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "exceeds_target_footprint:108x144in>120x90in"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "2b426cae-e311-4c79-9a84-3e7734974521",
+            "totalScore": null,
+            "productName": "Lucca Iron Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+            "totalScore": null,
+            "productName": "Black Farmhouse Candle Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+            "totalScore": null,
+            "productName": "Dominique 3-light Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "fbdbd2c7-30af-4952-8463-90538458efdd",
+            "totalScore": null,
+            "productName": "Oversized Farmhouse Chandelier with Shades, 6-Light Foyer Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+            "totalScore": null,
+            "productName": "Classic Voile Sheer Curtain, Set of 2",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+            "totalScore": null,
+            "productName": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+            "totalScore": null,
+            "productName": "Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+            "totalScore": null,
+            "productName": "Performance Mini Stripe Rug",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "earthy_modern_style_ineligible"
+            ]
+          }
+        ],
+        "totalScore": null,
+        "coherenceScore": null,
+        "selectedProductId": null,
+        "selectedProductName": null
+      },
+      {
+        "roleId": "add-throw-pillows",
+        "runnersUp": [],
+        "candidates": [
+          {
+            "accepted": false,
+            "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+            "totalScore": null,
+            "productName": "Carter's by DaVinci Arlo Recliner, Cozy Cream",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "78195134-5e0b-415c-bd1e-162e22838420",
+            "totalScore": null,
+            "productName": "Macy's Radley Couch",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+            "totalScore": null,
+            "productName": "Everett Long Wood Foyer Table",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+            "totalScore": null,
+            "productName": "French Country Easel",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "6ca36994-798f-4c5c-9820-ce5d369df016",
+            "totalScore": null,
+            "productName": "Rattan Chandelier for Dining Room, Large Boho Pendant Light",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+            "totalScore": null,
+            "productName": "Washable Area Rug 8x10 Plaid Rugs for Living Room Non Slip Bedroom Rug Soft Non-Shedding Floor Cover Classic Foldable Accent Carpet Low Pile Thin Mat for Bedroom Office Nursery Beige",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+            "totalScore": null,
+            "productName": "Loloi Chris Loves Julia Polly Cream/Sand Area Rug",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+            "totalScore": null,
+            "productName": "DISTRESSED VINTAGE KENDRA ASH IN GREY-BROWN RUG",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+            "totalScore": null,
+            "productName": "Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+            "totalScore": null,
+            "productName": "Washable Bedroom Rug Non Slip Soft Large Carpet",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "2b426cae-e311-4c79-9a84-3e7734974521",
+            "totalScore": null,
+            "productName": "Lucca Iron Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+            "totalScore": null,
+            "productName": "Black Farmhouse Candle Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+            "totalScore": null,
+            "productName": "Dominique 3-light Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "fbdbd2c7-30af-4952-8463-90538458efdd",
+            "totalScore": null,
+            "productName": "Oversized Farmhouse Chandelier with Shades, 6-Light Foyer Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+            "totalScore": null,
+            "productName": "Classic Voile Sheer Curtain, Set of 2",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+            "totalScore": null,
+            "productName": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+            "totalScore": null,
+            "productName": "Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+            "totalScore": null,
+            "productName": "Performance Mini Stripe Rug",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible"
+            ]
+          }
+        ],
+        "totalScore": null,
+        "coherenceScore": null,
+        "selectedProductId": null,
+        "selectedProductName": null
+      }
+    ],
+    "roleSelectionDiagnostics": {
+      "rolesSentToCatalogMatching": [
+        "add-side-table",
+        "add-floor-lamp",
+        "add-art",
+        "add-rug",
+        "add-throw-pillows"
+      ],
+      "candidateCatalogOpportunities": [
+        "add-side-table",
+        "add-floor-lamp",
+        "add-art",
+        "add-rug",
+        "add-throw-pillows"
+      ],
+      "rolesSkippedBecauseFunctionExists": [
+        {
+          "label": "Preserve existing sectional sofa",
+          "reason": "Existing function-critical furnishing remains in the room; no catalog replacement requested.",
+          "roleId": "preserve-sectional"
+        }
+      ]
+    }
+  },
+  "roomDimensions": null
+}

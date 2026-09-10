@@ -7,6 +7,10 @@ const mockEq = vi.hoisted(() => vi.fn((column: unknown, value: unknown) => ({ co
 const mockCreatePlan = vi.hoisted(() => vi.fn());
 const mockAnalyzeSourceRoom = vi.hoisted(() => vi.fn());
 const mockGetRoomAnalysisFailure = vi.hoisted(() => vi.fn());
+const mockPersistV2StageReceipt = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+const mockRunV2Stage = vi.hoisted(() => vi.fn(
+  (_jobId: string, _stage: string, operation: () => Promise<unknown>) => operation(),
+));
 
 vi.mock("@workspace/db", () => ({
   restyleJobsTable: {
@@ -34,6 +38,12 @@ vi.mock("./roomAnalysis.js", async (importOriginal) => ({
 vi.mock("./designDirectorProviderV2.js", async (importOriginal) => ({
   ...await importOriginal<typeof import("./designDirectorProviderV2.js")>(),
   configuredDesignDirectorV2Provider: () => ({ createPlan: mockCreatePlan }),
+}));
+
+vi.mock("./v2StageReceipts.js", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./v2StageReceipts.js")>(),
+  persistV2StageReceipt: mockPersistV2StageReceipt,
+  runV2Stage: mockRunV2Stage,
 }));
 
 vi.mock("drizzle-orm", () => ({
@@ -162,6 +172,11 @@ describe("Design Director V2 orchestration", () => {
       designDirectorLatencyMs: 123,
     }));
     expect(mockCreatePlan).toHaveBeenCalledOnce();
+    expect(mockRunV2Stage).toHaveBeenCalledWith(
+      "v2-job",
+      "design_director",
+      expect.any(Function),
+    );
     expect(info).toHaveBeenCalledWith(
       expect.objectContaining({ pipelineVersion: "v2", jobId: "v2-job" }),
       expect.any(String),

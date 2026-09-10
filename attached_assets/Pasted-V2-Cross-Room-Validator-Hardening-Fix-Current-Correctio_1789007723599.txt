@@ -1,0 +1,258 @@
+V2 Cross-Room Validator Hardening — Fix Current Correction Failure
+A new real V2 redesign has failed with:
+V2_CORRECTION_FAILED
+The previous renderer compiler budget failure has already been repaired and
+is a separate issue.
+This task should address the current corrected-validation failure.
+Do not retry the customer job.
+Do not generate an image.
+Do not change providers.
+Do not increase correction attempts.
+Do not change renderer behavior.
+1. Capture the newest failed job as the authoritative regression fixture
+Identify the newest real V2 job that ended in:
+V2_CORRECTION_FAILED
+Persist a deterministic test fixture containing:
+RoomAnalysis
+observedObjects
+RoomProgram
+initial DesignDirectorPlan
+initial validation result
+complete initial conflicts
+corrected DesignDirectorPlan
+corrected validation result
+complete corrected conflicts
+This newest job—not an older living-room job—is the primary regression
+fixture for this repair.
+No model calls.
+2. Classify every corrected conflict before changing code
+For each conflict in the corrected plan classify:
+TRUE OBJECTIVE CONFLICT
+VALIDATOR FALSE POSITIVE
+SOURCE-EVIDENCE MISMATCH
+CORRECTION FAILURE
+Show:
+conflict code
+offending instruction
+canonical object(s)
+observedObjects evidence
+validator interpretation
+intended semantic interpretation
+classification
+Only validator false positives and source-identity normalization defects
+should be repaired in the validator.
+Do not make a genuine objective conflict disappear merely to make the
+fixture pass.
+3. Implement generic canonical object identity
+Establish one canonical object-identity layer shared by source evidence and
+deterministic validation.
+Normalize representational differences such as:
+camelCase
+kebab-case
+spaced names
+singular/plural
+common furnishing synonyms
+descriptive display labels
+Examples that should resolve semantically where source evidence supports
+them:
+sectionalSofa / sectional sofa / sectional / sofa / couch
+mediaCabinet / media cabinet / media-console / media console
+displayCabinet / display cabinet
+wallArt / wall art / framed posters / framed artwork
+windowBlind / window blind / woven blind / shade
+throwPillow / throw pillow / throw pillows
+throwBlanket / throw blanket
+areaRug / area rug / rug
+television / TV / wall-mounted television
+ceilingLight / ceiling light / track light
+These are regression examples, not permission to build room-specific
+branches.
+Avoid unrestricted substring matching.
+4. Keep identity separate from fixed/movable status
+observedObjects[].fixed is authoritative.
+Object aliases identify what an object is.
+They must NOT independently determine whether it is architecture, built-in,
+fixed, or movable.
+In particular:
+"cabinet"
+must not automatically mean fixed.
+A fixed media cabinet and a movable display cabinet must remain
+distinguishable using source evidence.
+5. Validate references by semantic object identity
+Exact-preserve, redesignExisting and design-move references should match
+source evidence using:
+canonical type
+alias normalization
+display-label token evidence
+optional location evidence
+fixed/movable evidence
+Location should strengthen identity but should not require literal phrase
+equality.
+Example:
+"framed posters on the back wall"
+may resolve to an observed:
+"framed posters"
+when canonical type and source evidence agree.
+6. Split coordinated multi-object operations
+Do not validate an entire multi-object instruction as though it refers to
+one object.
+Example:
+Remove the observed gray sectional, large patterned rug,
+throw pillows, and throw blanket.
+should produce four semantic operation targets:
+remove -> sectional
+remove -> rug
+remove -> throw pillows
+remove -> throw blanket
+Validate each independently.
+One unresolved object must not cause the other three valid references to be
+classified as invented architecture.
+7. Generalize clause-level semantic polarity
+Apply negation/preservation semantics before architecture, opening,
+circulation and object-operation validation.
+These must be interpreted as protections:
+without narrowing circulation
+without obstructing an opening
+without blocking the window
+without reducing the clear path
+without covering or replacing the blind
+retain without altering
+preserve access while adding...
+The presence of words such as:
+obstruct
+block
+cover
+replace
+narrow
+must not alone establish an affirmative operation.
+Preserve true positives for affirmative instructions.
+Reuse/generalize the semantic polarity approach already implemented for
+finish preservation instead of creating another unrelated negation system.
+8. Do not make correction learn validator magic words
+The goal is:
+semantic plan -> semantic validation
+not:
+model learns exact phrases validator happens to accept
+Keep the existing one-correction architecture.
+The corrected plan should be allowed to use natural interior-design
+language.
+9. Deterministic replay
+After implementation, replay the newest stored job with zero model
+calls.
+Run:
+stored initial plan -> updated validator
+stored corrected plan -> updated validator
+Report:
+initial conflicts before repair
+initial conflicts after repair
+
+corrected conflicts before repair
+corrected conflicts after repair
+For every conflict that disappears, state exactly which validator defect
+was repaired.
+For every conflict that remains, state why it is objectively legitimate.
+Do NOT force:
+corrected conflicts = 0
+unless the stored corrected plan is actually objectively valid.
+10. Acceptance gate
+If the corrected stored plan contains a genuine objective conflict, the
+correct result is:
+CORRECTION LOGIC STILL NEEDS WORK
+Do not weaken validation to pass it.
+If all corrected conflicts were false positives and the updated validator
+correctly resolves them:
+VALIDATOR REPLAY PASSED
+11. Add durable stage receipts now
+We have reached the point where this is required for V2 testing.
+Persist one durable receipt for each stage:
+room_analysis
+room_program
+catalog_snapshot
+design_director
+initial_validation
+correction
+corrected_validation
+renderer_compilation
+image_generation
+qc
+Each receipt should contain:
+stage
+provider when applicable
+startedAt
+completedAt
+success/failure
+latency
+attempt number
+skipped yes/no
+sanitized failure code/message
+Never persist secrets, signed URLs or raw image payloads.
+These receipts must be diagnostic only and must not alter pipeline
+behavior.
+12. Preserve specific terminal failure classification
+Do not collapse later-stage failures into:
+Design Director V2 scaffold failed
+Preserve distinct internal terminal stages for:
+room analysis
+room program
+catalog
+Design Director
+initial validation
+correction
+corrected validation
+renderer compilation
+image provider
+QC
+persistence
+User-facing wording may remain safe and concise.
+13. Verification
+Run:
+newest failed-job regression fixture
+older living-room regression fixture
+canonical object tests
+fixed/movable tests
+multi-object tests
+semantic-polarity tests
+finish-polarity tests
+room-analysis tests
+renderer regression tests
+V2 orchestration tests
+typecheck
+build
+startup
+No provider calls.
+No image generation.
+Final report
+Return:
+newest job ID
+newest room type
+
+corrected conflict count before
+corrected conflict count after
+
+TRUE CONFLICTS:
+
+FALSE POSITIVES:
+
+SOURCE-EVIDENCE ISSUES:
+
+canonicalization changes
+fixed/movable changes
+multi-object changes
+polarity changes
+
+deterministic replay result
+
+durable stage receipts implemented
+terminal failure classification implemented
+
+tests
+typecheck
+build
+startup
+
+model calls = 0
+image calls = 0
+End with exactly one:
+VALIDATOR REPLAY PASSED — READY FOR ONE CONTROLLED V2 REDESIGN
+CORRECTION LOGIC STILL NEEDS WORK — DO NOT REDESIGN YET
+VALIDATOR STILL HAS FALSE POSITIVES — DO NOT REDESIGN YET
