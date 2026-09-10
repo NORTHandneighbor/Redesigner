@@ -414,9 +414,12 @@ describe("V2 deterministic truth validation", () => {
     expect(canonicalizeObservedObject("media console")).toEqual({ canonicalType: "media-console" });
     expect(canonicalizeObservedObject("mediaCabinet")).toEqual({ canonicalType: "media-console" });
     expect(canonicalizeObservedObject("built-in media cabinet")).toEqual({ canonicalType: "media-console" });
+    expect(canonicalizeObservedObject("long low built-in media/storage cabinet")).toEqual({ canonicalType: "media-console" });
     expect(canonicalizeObservedObject("displayCabinet")).toEqual({ canonicalType: "display-cabinet" });
+    expect(canonicalizeObservedObject("existing display tower")).toEqual({ canonicalType: "display-cabinet" });
     expect(canonicalizeObservedObject("framed posters on the back wall")).toEqual({ canonicalType: "wall-art" });
     expect(canonicalizeObservedObject("ceilingLight")).toEqual({ canonicalType: "ceiling-light" });
+    expect(canonicalizeObservedObject("ceiling-mounted light fixture")).toEqual({ canonicalType: "ceiling-light" });
     expect(canonicalizeObservedObject("window shade")).toEqual({ canonicalType: "window-covering" });
     expect(canonicalizeObservedObject("throw pillows")).toEqual({ canonicalType: "throw-pillow" });
     expect(canonicalizeObservedObject("throw blanket")).toEqual({ canonicalType: "throw-blanket" });
@@ -451,6 +454,42 @@ describe("V2 deterministic truth validation", () => {
       exactExistingObjectsToKeep: [{ object: "velvet sofa", reason: "Keep it." }],
     }), [candidate], [record], { ...withRegistry, observedObjects: [] }))
       .toMatchObject({ status: "objective_conflict" });
+  });
+
+  it("accepts corrected fixture and display-tower wording when the registry has exact evidence", () => {
+    const withRegistry = {
+      ...analysis,
+      observedRoomType: "living room",
+      observedObjects: [
+        {
+          canonicalType: "ceilingLight",
+          displayLabel: "Ceiling-mounted light fixture",
+          fixed: true,
+          approximateLocation: "ceiling center",
+          visuallyObserved: true,
+          confidence: "high" as const,
+          functionCritical: false,
+        },
+        {
+          canonicalType: "displayCabinet",
+          displayLabel: "Tall cabinet/display tower",
+          fixed: false,
+          approximateLocation: "left wall",
+          visuallyObserved: true,
+          confidence: "high" as const,
+          functionCritical: false,
+        },
+      ],
+    };
+    expect(validate(planFor(false, {
+      exactExistingObjectsToKeep: [{
+        object: "Ceiling-mounted light fixture",
+        reason: "Keep the verified fixed light unchanged.",
+      }],
+      redesignExisting: [
+        "Edit the existing display tower by reducing scattered small objects.",
+      ],
+    }), [candidate], [record], withRegistry)).toMatchObject({ status: "valid" });
   });
 
   it("takes fixed status from source evidence rather than a generic object alias", () => {

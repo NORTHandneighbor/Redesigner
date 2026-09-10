@@ -3,11 +3,11 @@ name: V2 evidence and receipts
 description: Durable rules for deterministic source-object validation and non-interfering V2 stage diagnostics.
 ---
 
-Validate existing-object operations against action-scoped targets, not every noun in the sentence. Apply negation before evidence checks, use structured `fixed` status rather than object nouns, and honor explicit material and wall-location qualifiers.
+Validate existing-object operations against action-scoped targets, not every noun in the sentence. Apply negation before evidence checks, use structured `fixed` status rather than object nouns, and honor explicit material and wall-location qualifiers. Canonical aliases must cover both schema enum labels and natural-language labels emitted from the same observation; descriptive modifiers such as “built-in” must not become extra required identities when a specific object identity is present.
 
 **Why:** Whole-sentence matching confuses destination/context objects with operation targets, object names do not establish architectural authority, and loose qualifier matching can accept the wrong source feature.
 
-**How to apply:** Canonicalize each coordinated target independently. Fail closed when a structured source registry exists, but preserve explicit negation and distinguish movable objects from fixed architecture.
+**How to apply:** Canonicalize each coordinated target independently. Test schema camel-case values and likely plan-language variants as pairs. Fail closed when a structured source registry exists, but preserve explicit negation and distinguish movable objects from fixed architecture.
 
 Stage receipts are diagnostic-only, best-effort writes keyed by stage plus attempt; receipt storage failures must never change pipeline behavior. Persist terminal failure stage and code separately from validation state.
 

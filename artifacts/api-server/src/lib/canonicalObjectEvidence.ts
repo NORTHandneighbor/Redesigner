@@ -6,12 +6,15 @@ const OBJECT_ALIASES: Array<[string, string]> = [
   ["media storage cabinet", "media-console"],
   ["media cabinet", "media-console"], ["media cabinetry", "media-console"],
   ["media console", "media-console"], ["tv console", "media-console"], ["entertainment console", "media-console"],
-  ["display cabinet", "display-cabinet"], ["glass front cabinet", "display-cabinet"],
+  ["display cabinet", "display-cabinet"], ["display tower", "display-cabinet"],
+  ["glass front cabinet", "display-cabinet"],
   ["display cabinetry", "display-cabinet"],
   ["display case", "display-cabinet"], ["storage case", "display-cabinet"],
   ["framed poster", "wall-art"], ["movie poster", "wall-art"], ["film poster", "wall-art"],
   ["art print", "wall-art"], ["wall art", "wall-art"],
-  ["ceiling light", "ceiling-light"], ["track light", "ceiling-light"], ["track lighting", "ceiling-light"],
+  ["ceiling mounted light fixture", "ceiling-light"], ["ceiling mounted fixture", "ceiling-light"],
+  ["ceiling light fixture", "ceiling-light"], ["ceiling light", "ceiling-light"],
+  ["track light", "ceiling-light"], ["track lighting", "ceiling-light"],
   ["track head", "ceiling-light"],
   ["window blind", "window-covering"], ["woven blind", "window-covering"],
   ["window shade", "window-covering"], ["woven shade", "window-covering"],
@@ -58,11 +61,13 @@ export function referencedCanonicalTypes(value: string): string[] {
   const distinct = [...new Set(found)];
   // Generic heads are useful only when no more specific identity was found.
   // Keeping both would turn one descriptive label into two operation targets.
-  return distinct.filter((canonical) =>
-    canonical !== "cabinet" ||
-    !distinct.some((candidate) =>
-      candidate !== canonical &&
-      (candidate === "media-console" || candidate === "display-cabinet")));
+  return distinct.filter((canonical) => {
+    const hasSpecificCabinet = distinct.some((candidate) =>
+      candidate === "media-console" || candidate === "display-cabinet");
+    if (canonical === "cabinet" && hasSpecificCabinet) return false;
+    if (canonical === "built-in" && hasSpecificCabinet) return false;
+    return true;
+  });
 }
 
 export function canonicalizeObservedObject(value: string): { canonicalType: string } | null {
