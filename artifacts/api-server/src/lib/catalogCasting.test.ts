@@ -405,6 +405,57 @@ describe("catalog casting", () => {
     expect(snapshot.initialProductIds).toEqual(["everett"]);
   });
 
+  it("replaces unmatched living-room roles with viable catalog opportunities", () => {
+    const unmatchedLivingProgram: RoomProgram = {
+      ...program,
+      styleId: "modern",
+      maxPieces: 4,
+      roles: [
+        {
+          id: "preserve-sectional-sofa",
+          label: "Preserve Sectional Sofa",
+          priority: 1,
+          rationale: "Retain useful seating.",
+          matchTerms: [],
+          materialBrief: "retain",
+          placementIntent: "retain",
+          roleIntent: "preserve_existing_function",
+        },
+        {
+          id: "add-accent-chair",
+          label: "Accent chair",
+          priority: 2,
+          rationale: "Add seating.",
+          matchTerms: ["accent chair"],
+          materialBrief: "linen",
+          placementIntent: "opposite sectional",
+          roleIntent: "catalog_opportunity",
+          targetFootprintIn: { maxWidth: 30, maxDepth: 30 },
+        },
+      ],
+    };
+    const snapshot = buildFurnishingCandidateSnapshot("living-room", [
+      item("coffee", "Warm Oak Coffee Table", {
+        category: "coffee table", widthIn: 44, depthIn: 24,
+      }),
+      item("curtains", "Flax Linen Curtain Panels", {
+        category: "curtains", widthIn: null, depthIn: null, heightIn: null,
+      }),
+      item("lamp", "Ceramic Table Lamp", {
+        category: "lamp", widthIn: 14, depthIn: 14, heightIn: 24,
+      }),
+      item("sofa", "Replacement Sofa", {
+        category: "sofa", widthIn: 80, depthIn: 36,
+      }),
+    ], undefined, unmatchedLivingProgram);
+
+    expect(snapshot.roleSelectionDiagnostics?.rolesSentToCatalogMatching)
+      .toEqual(expect.arrayContaining(["coffee-table", "lighting", "window-treatment"]));
+    expect(snapshot.initialProductIds)
+      .toEqual(expect.arrayContaining(["curtains", "lamp"]));
+    expect(snapshot.initialProductIds).not.toContain("sofa");
+  });
+
   it("records every rejection reason when a catalog role has zero matches", () => {
     const noMatchProgram: RoomProgram = {
       ...program,
@@ -438,7 +489,7 @@ describe("catalog casting", () => {
       expect.objectContaining({
         productId: "oversized",
         rejectionReasons: expect.arrayContaining([
-          "exceeds_target_footprint:80x24in>60x18in",
+          "exceeds_target_footprint:80x24in>84x20in",
         ]),
       }),
       expect.objectContaining({

@@ -46,3 +46,9 @@ Rule: generated multi-word role phrases may fall back to canonical catalog roles
 **Why:** Real acceptance exposed both sides of the failure: exact-phrase matching rejected every valid office product, while loose substring matching let “light-filtering” curtains satisfy lighting and lampshades satisfy seating.
 
 **How to apply:** Keep exact phrase matches, then use category-gated aliases for seating, storage, tables, rugs, lighting, art, and window treatments. Preserve subtype exclusions such as chandeliers for task lamps and table lamps for floor lamps.
+
+When every generated catalog-opportunity role has zero compatible matches, replace those unusable roles with room-type fallback opportunities before applying the room’s `maxPieces` limit. Exclude fallback roles whose function is explicitly preserved.
+
+**Why:** Appending fallbacks after unmatched generated roles lets misses consume the piece limit, producing an empty catalog cast even when compatible room products exist.
+
+**How to apply:** Re-run deterministic role, style, footprint, and coherence checks on fallback roles; if the resulting real-product set is still empty, stop before Design Director or rendering rather than accepting a catalog-free image.

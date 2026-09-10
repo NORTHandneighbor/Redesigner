@@ -1059,6 +1059,7 @@ const FURNISHING_PLANS: Record<string, CatalogRequirementSpec[]> = {
     { id: "coffee-table", label: "coffee or center table", matchTerms: ["coffee table", "center table", "cocktail table", "table"], priority: 1 },
     { id: "area-rug", label: "area rug", matchTerms: ["rug", "carpet", "runner"], priority: 1 },
     { id: "lighting", label: "appropriate lighting", matchTerms: ["lamp", "light", "sconce", "pendant", "chandelier"] },
+    { id: "window-treatment", label: "window treatment", matchTerms: ["curtain", "drape", "window panel", "window treatment", "shade"] },
     { id: "storage", label: "useful storage", matchTerms: ["storage", "cabinet", "console", "shelf", "bookcase", "dresser", "chest"] },
     { id: "wall-decor", label: "wall decor", matchTerms: ["art", "print", "painting", "mirror", "wall decor", "decor"] },
   ],
@@ -1222,12 +1223,19 @@ export function planRoomFurnishings(
   let requirementPool = programRequirements ?? FURNISHING_PLANS[roomType] ?? DEFAULT_FURNISHING_PLAN;
   if (roomProgram && requirementPool.every((requirement) =>
     rankCatalogCandidatesForRole(requirement, candidates, [], roomProgram).length === 0)) {
-    const fallbacks = CATALOG_OPPORTUNITY_FALLBACKS[roomType] ?? [];
-    const existingIds = new Set(requirementPool.map((requirement) => requirement.id));
-    requirementPool = [
-      ...requirementPool,
-      ...fallbacks.filter((requirement) => !existingIds.has(requirement.id)),
-    ];
+    const preservedText = roomProgram.roles
+      .filter((role) => role.roleIntent === "preserve_existing_function")
+      .map((role) => `${role.id} ${role.label} ${role.matchTerms.join(" ")}`.toLowerCase())
+      .join(" ");
+    const roomFallbacks = CATALOG_OPPORTUNITY_FALLBACKS[roomType];
+    const genericFallbacks = FURNISHING_PLANS[roomType] ?? DEFAULT_FURNISHING_PLAN;
+    const fallbacks = (roomFallbacks?.length ? roomFallbacks : genericFallbacks)
+      .filter((requirement) => !requirement.matchTerms.some((term) =>
+        preservedText.includes(term.toLowerCase())));
+    // Replace the unusable generated roles rather than appending after them:
+    // maxPieces is a room-capacity limit, so keeping misses first can hide every
+    // viable fallback before matching begins.
+    requirementPool = fallbacks;
   }
   const requirements = requirementPool
     // A validated RoomProgram already used measured area or visual capacity to

@@ -249,6 +249,12 @@ async function runDesignDirectorV2Job(
         ...buildFurnishingCandidateSnapshot(job.roomType, candidates, job.roomDimensions as never, roomProgram!),
         roomAnalysis, roomProgram,
       };
+      if (candidateSnapshot.initialProductIds.length === 0) {
+        throw new Error(
+          `No role-compatible catalog products were selected for ${job.roomType}; ` +
+          "V2 will not render a catalog-free redesign.",
+        );
+      }
       candidates = candidateSnapshot.initialProductIds.flatMap((id) =>
         candidateSnapshot.requirements.flatMap((requirement) => requirement.alternatives)
           .find((item) => item.id === id) ?? [],
