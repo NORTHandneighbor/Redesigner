@@ -50,11 +50,11 @@ const SUBJECTS: Array<[string, RegExp]> = [
   ["desk", /\b(?:desks?|workstations?|desktop)\b/i],
   ["chair", /\b(?:chairs?|task seating)\b/i],
   ["credenza", /\bcredenzas?\b/i],
-  ["cabinet", /\bcabinets?\b/i],
+  ["cabinet", /\b(?:cabinets?|cabinetry)\b/i],
   ["sofa", /\b(?:sofas?|couches?)\b/i],
   ["bed", /\bbeds?\b/i],
   ["table", /\b(?:tables?|nightstands?)\b/i],
-  ["art", /\b(?:artwork|abstract|print|art)\b/i],
+  ["art", /\b(?:artwork|abstract|posters?|prints?|art)\b/i],
   ["plant", /\b(?:trees?|plants?|greenery|ficus|branches?)\b/i],
   ["lamp", /\b(?:lamps?|sconces?)\b/i],
   ["rug", /\brugs?\b/i],
@@ -311,6 +311,12 @@ function lightingInstruction(plan: DesignDirectorPlan, hasCatalogLamp: boolean):
   const knownTask = /\b(?:articulated|desk|task)\s+lamp\b/i.test(positiveLightingSource);
   const sources = [
     ...(daylight ? [daylight] : []),
+    ...(!daylight && /\b(?:softly\s+)?filtered natural light\b/i.test(positiveLightingSource)
+      ? ["softly filtered natural light"] : []),
+    ...(/\b(?:dimmed\s+)?warm[- ]neutral track (?:illumination|light(?:ing)?)\b/i.test(positiveLightingSource)
+      ? ["dimmed warm-neutral track light"] : []),
+    ...(/\bshaded plug[- ]in floor lamp\b/i.test(positiveLightingSource)
+      ? ["shaded plug-in floor lamp"] : []),
     ...(hasCatalogLamp ? [
       /\bwarm(?:[- ]neutral)?\b/i.test(positiveLightingSource)
         ? "warm ambient catalog-lamp light"

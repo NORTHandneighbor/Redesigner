@@ -20,7 +20,10 @@ import { buildFurnishingCandidateSnapshot } from "./interiorRestyle.js";
 import { matchCatalogItems } from "./catalogMatch.js";
 import { configuredDesignDirectorV2Provider } from "./designDirectorProviderV2.js";
 import { configuredDesignDirectorV2Corrector } from "./designDirectorCorrectionV2.js";
-import { compileV2RendererInput } from "./designDirectorRendererV2.js";
+import {
+  compileV2RendererInput,
+  V2RendererPromptBudgetError,
+} from "./designDirectorRendererV2.js";
 import {
   buildImageRoleManifest,
   callInteriorDesign,
@@ -400,12 +403,23 @@ export function startDesignDirectorV2Job(
   log.info({ pipelineVersion: "v2", jobId }, "Queued Design Director V2 orchestration");
   void runDesignDirectorV2Job(jobId, log)
     .catch(async (err) => {
-      log.info({ pipelineVersion: "v2", jobId, err }, "Design Director V2 scaffold failed");
+      const rendererCompilationFailed = err instanceof V2RendererPromptBudgetError;
+      const roomAnalysisFailed = err instanceof RoomAnalysisUnavailableError;
+      log.info(
+        { pipelineVersion: "v2", jobId, err },
+        rendererCompilationFailed
+          ? "Design Director V2 renderer compilation failed"
+          : "Design Director V2 orchestration failed",
+      );
       await db
         .update(restyleJobsTable)
         .set({
           status: "failed",
-          progress: "Couldn’t start Design Director V2",
+          progress: rendererCompilationFailed
+            ? "Couldn’t prepare the validated design for rendering"
+            : roomAnalysisFailed
+              ? "Couldn’t start Design Director V2"
+              : "Couldn’t complete Design Director V2",
           ...(err instanceof RoomAnalysisUnavailableError
             ? {
                 designDirectorValidation: {
@@ -414,7 +428,11 @@ export function startDesignDirectorV2Job(
                 },
               }
             : {}),
-          errorMessage: "Design Director V2 scaffold failed.",
+          errorMessage: rendererCompilationFailed
+            ? "The validated design could not be prepared for rendering."
+            : roomAnalysisFailed
+              ? "Design Director V2 scaffold failed."
+              : "Design Director V2 orchestration failed.",
           updatedAt: new Date(),
         })
         .where(and(
