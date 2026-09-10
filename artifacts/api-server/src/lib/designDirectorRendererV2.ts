@@ -87,7 +87,7 @@ function rendererProductName(candidate: V2RendererCatalogCandidate): string {
 }
 
 function catalogParagraph(plan: DesignDirectorPlan, selected: V2RendererCatalogCandidate[]): string {
-  if (!selected.length) return "No catalog products are selected; introduce no shoppable substitutions.";
+  if (!selected.length) return "No catalog products selected; add no shoppable substitutions.";
   const fidelity = "Match referenced proportions, materials, texture, finish and construction exactly.";
   const componentText = (index: number) =>
     `${plan.catalogSelections[index]?.role ?? ""} ${selected[index]?.name ?? ""}`;
@@ -152,7 +152,11 @@ function assertSource(plan: DesignDirectorPlan, candidates: V2RendererCatalogCan
 
 /** Diagnostic only: mandatory instructions can never be truncated to fit. */
 export class V2RendererPromptBudgetError extends Error {
-  constructor(readonly wordCount: number, readonly draftPrompt: string) {
+  constructor(
+    readonly wordCount: number,
+    readonly draftPrompt: string,
+    readonly sectionWordCounts: Record<string, number>,
+  ) {
     super(`V2 renderer prompt targets 220–300 words with a hard maximum of 325 words; compiler produced ${wordCount}`);
     this.name = "V2RendererPromptBudgetError";
   }
@@ -178,7 +182,14 @@ function compilePrompt(
     throw new Error("V2 renderer prompt contains operational implementation hardware");
   }
   if (wordCount(prompt) > V2_RENDERER_WORD_BUDGET.hardMaximum) {
-    throw new V2RendererPromptBudgetError(wordCount(prompt), prompt);
+    throw new V2RendererPromptBudgetError(
+      wordCount(prompt),
+      prompt,
+      Object.fromEntries(V2_RENDERER_SECTION_HEADINGS.map((heading, index) => [
+        heading,
+        wordCount(bodies[index] ?? ""),
+      ])),
+    );
   }
   const { paragraphs: _, ...semanticSummary } = brief;
   return { prompt, semanticSummary };

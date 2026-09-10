@@ -173,6 +173,20 @@ describe("Design Director V2 renderer compiler", () => {
     };
   }
 
+  function rendererBudgetFailureFixture(): {
+    plan: DesignDirectorPlan;
+    originalWordCount: number;
+  } {
+    const fixture = JSON.parse(readFileSync(
+      "./src/lib/fixtures/design-director-v2-renderer-budget-failure.json",
+      "utf8",
+    ));
+    return {
+      plan: fixture.plan as DesignDirectorPlan,
+      originalWordCount: fixture.originalWordCount as number,
+    };
+  }
+
   function expectFiveCompleteSections(prompt: string): void {
     for (const heading of V2_RENDERER_SECTION_HEADINGS) {
       expect(prompt.match(new RegExp(`^${heading.replace("+", "\\+")}$`, "gm")))
@@ -369,6 +383,39 @@ describe("Design Director V2 renderer compiler", () => {
     expectFiveCompleteSections(result.prompt);
     expect(result.prompt.match(/tall sculptural ficus/gi)).toHaveLength(1);
     expect(result.prompt).not.toMatch(/resolves the composition|balances the room|organic height and depth/i);
+  });
+
+  it("compiles the immutable paused living-room plan without losing major operations", () => {
+    const fixture = rendererBudgetFailureFixture();
+    const before = JSON.stringify(fixture.plan);
+    const input = {
+      plan: fixture.plan,
+      originalRoomImage: "https://example.com/immutable-paused-room.jpg",
+      eligibleCatalogCandidates: [],
+    };
+
+    const first = compileV2RendererInput(input);
+    const second = compileV2RendererInput(input);
+    const ledger = first.semanticSummary.includedMajorVisualTransformations.join(" ");
+
+    expect(fixture.originalWordCount).toBe(494);
+    expect(first.prompt).toBe(second.prompt);
+    expect(first.wordCount).toBeLessThanOrEqual(325);
+    expect(JSON.stringify(fixture.plan)).toBe(before);
+    expectFiveCompleteSections(first.prompt);
+    for (const requirement of [
+      /EXACT EXISTING OBJECTS[^.]*television[^.]*poster art[^.]*window with blinds[^.]*track light/i,
+      /replace sectional[^.]*mushroom linen[^.]*right-and-back-wall orientation/i,
+      /replace pale rug[^.]*textured wool area rug/i,
+      /oval coffee table[^.]*warm oak/i,
+      /linen curtain panels[^.]*right-wall window/i,
+      /plant[^.]*(?:display cabinet is removed|removing adjacent freestanding display cabinet)/i,
+      /refinish long low media cabinet[^.]*mushroom-taupe/i,
+      /clear right-side circulation/i,
+    ]) {
+      expect(first.prompt).toMatch(requirement);
+      expect(ledger).toMatch(requirement);
+    }
   });
 
   it("preserves every major approved visual outcome under semantic reduction", () => {

@@ -21,7 +21,11 @@ export const V2_ARCHITECTURE_LOCK =
   "Match Image 1's camera, crop, perspective, room geometry, openings, ceiling and permanent architecture exactly.";
 
 export const wordCount = (text: string): number => text.trim().split(/\s+/).filter(Boolean).length;
-const clean = (text: string): string => text.replace(/\s+/g, " ").replace(/[.!?;,\s]+$/, "").trim();
+const clean = (text: string): string => text
+  .replace(/\s+/g, " ")
+  .replace(/,\s*,+/g, ",")
+  .replace(/[.!?;,\s]+$/, "")
+  .trim();
 const lower = (text: string): string => text.replace(/^./, (letter) => letter.toLowerCase());
 const sentence = (text: string): string => `${clean(text)}.`;
 const sentences = (text: string): string[] => text.split(/(?<=[.!?])\s+/).map(clean).filter(Boolean);
@@ -51,7 +55,7 @@ const SUBJECTS: Array<[string, RegExp]> = [
   ["chair", /\b(?:chairs?|task seating)\b/i],
   ["credenza", /\bcredenzas?\b/i],
   ["cabinet", /\b(?:cabinets?|cabinetry)\b/i],
-  ["sofa", /\b(?:sofas?|couches?)\b/i],
+  ["sofa", /\b(?:sofas?|couches?|sectionals?)\b/i],
   ["bed", /\bbeds?\b/i],
   ["table", /\b(?:tables?|nightstands?)\b/i],
   ["art", /\b(?:artwork|abstract|posters?|prints?|art)\b/i],
@@ -60,18 +64,21 @@ const SUBJECTS: Array<[string, RegExp]> = [
   ["rug", /\brugs?\b/i],
   ["shelf", /\b(?:shelv(?:es|ing)|shelf|bookcases?)\b/i],
   ["panel", /\b(?:paneling|panelled|paneled|millwork)\b/i],
+  ["opening", /\b(?:windows?|blinds?|shades?|curtains?|drapery|draperies)\b/i],
   ["waste", /\b(?:waste|trash|bin)\b/i],
   ["accessories", /\b(?:books|ceramics|vessel|tray|basket|throw|cushions?|pillows?)\b/i],
 ];
 const subjects = (text: string): string[] => SUBJECTS.filter(([, regex]) => regex.test(text)).map(([key]) => key);
 const firstSubject = (text: string): string | undefined => SUBJECTS
   .flatMap(([key, regex]) => {
-    const match = regex.exec(text);
+    const match = regex.exec(text.replace(/\btable lamp\b/gi, "lamp"));
     return match ? [{ key, index: match.index }] : [];
   }).sort((a, b) => a.index - b.index)[0]?.key;
-const minorItem = (text: string): boolean =>
-  /\b(?:waste|trash|books|ceramics|vessel|tray|basket|throw|cushions?|pillows?)\b/i.test(text) &&
-  !/\b(?:chair|desk|credenza|cabinet|sofa|bed|table|tree|plant|artwork|lamp|shelf)\b/i.test(text);
+const minorItem = (text: string): boolean => {
+  if (/\bcoffee[- ]table composition\b/i.test(text)) return true;
+  return /\b(?:waste|trash|books|ceramics|vessel|tray|basket|throw|cushions?|pillows?)\b/i.test(text) &&
+    !/\b(?:chair|desk|credenza|cabinet|sofa|bed|table|tree|plant|artwork|lamp|shelf|branch(?:es)?)\b/i.test(text);
+};
 const hiddenItem = (text: string): boolean =>
   hardwareIn(text) && subjects(text.replace(V2_OPERATIONAL_HARDWARE, "")
     .replace(/\b(?:under|behind)-desk\b/gi, "")).length === 0;
@@ -86,7 +93,30 @@ function compactAdjectives(text: string): string {
     .replace(/\bcompact adjustable plug-in\b/gi, "compact plug-in")
     .replace(/\ba small (?:edited )?stack of\b/gi, "a few")
     .replace(/\bsmall cluster of\b/gi, "group of")
-    .replace(/\ba (?=[aeiou])/gi, "an "));
+    .replace(/\ba (?=[aeiou])/gi, "an ")
+    .replace(/,\s*,+/g, ","));
+}
+
+function compactExistingFinishInstruction(text: string): string {
+  const subject = clean((text.match(
+    /^(?:preserve|retain|keep)\s+(?:the\s+)?(.+?)(?:,|;|\s+and\s+apply\b)/i,
+  )?.[1] ?? firstSubject(text) ?? "existing finish")
+    .replace(/\bverified\s+/gi, ""));
+  const finish = clean(text.match(
+    /\b(?:apply|use)\s+(?:only\s+)?(?:an?\s+)?(?:authorized\s+)?(.+?\bfinish)\b/i,
+  )?.[1] ?? "");
+  const preserved = [
+    ...(/\bdimensions?\b/i.test(text) ? ["dimensions"] : []),
+    ...(/\bexisting top\b|\bcounter surface\b/i.test(text) ? ["top"] : []),
+    ...(/\bdoors?\b/i.test(text) ? ["doors"] : []),
+    ...(/\bhardware\b/i.test(text) ? ["hardware"] : []),
+    ...(/\bstorage function\b/i.test(text) ? ["storage"] : []),
+  ];
+  if (!finish) return sentence(compactAdjectives(text));
+  return sentence(
+    `Refinish ${subject} in ${finish}${preserved.length
+      ? `; preserve ${list(unique(preserved))}` : ""}`,
+  );
 }
 
 function omitHardwareClauses(text: string): string {
@@ -194,7 +224,7 @@ function negativeOutcomes(text: string): string[] {
       return [sentence(`Keep ${subject.replace(/^.*?\bon\s+/i, "")} exposed`)];
     }
     if (/^open\b.*\bstorage\b/i.test(subject)) return []; // Closed storage is stated with the object.
-    return [sentence(`Do not add ${subject}`)];
+    return [sentence(`No ${subject.replace(/^(?:a|an)\s+/i, "")}`)];
   });
 }
 
@@ -309,14 +339,20 @@ function lightingInstruction(plan: DesignDirectorPlan, hasCatalogLamp: boolean):
   ].join(" ");
   const daylight = /\b((?:left[- ]side|right[- ]side|natural side|existing|natural)\s+daylight)\b/i.exec(positiveLightingSource)?.[1];
   const knownTask = /\b(?:articulated|desk|task)\s+lamp\b/i.test(positiveLightingSource);
+  const trackAiming = /\b(?:redirect|aim)\s+(?:the\s+)?(?:adjustable\s+)?(?:track\s+)?heads?\s+toward\s+(.+?)(?:\s+rather\s+than\b|[.;]|$)/i
+    .exec(text)?.[1];
   const sources = [
     ...(daylight ? [daylight] : []),
     ...(!daylight && /\b(?:softly\s+)?filtered natural light\b/i.test(positiveLightingSource)
       ? ["softly filtered natural light"] : []),
     ...(/\b(?:dimmed\s+)?warm[- ]neutral track (?:illumination|light(?:ing)?)\b/i.test(positiveLightingSource)
       ? ["dimmed warm-neutral track light"] : []),
+    ...(/\b(?:adjustable\s+track\s+heads?|track\s+heads?|adjustable\s+heads?)\b/i
+      .test(positiveLightingSource) ? ["existing adjustable track light"] : []),
     ...(/\bshaded plug[- ]in floor lamp\b/i.test(positiveLightingSource)
       ? ["shaded plug-in floor lamp"] : []),
+    ...(/\bshaded\s+(?:ceramic\s+)?table lamp\b/i.test(positiveLightingSource)
+      ? ["shaded ceramic table lamp"] : []),
     ...(hasCatalogLamp ? [
       /\bwarm(?:[- ]neutral)?\b/i.test(positiveLightingSource)
         ? "warm ambient catalog-lamp light"
@@ -325,6 +361,7 @@ function lightingInstruction(plan: DesignDirectorPlan, hasCatalogLamp: boolean):
     ...(knownTask ? ["focused plug-in-task light"] : []),
   ];
   const attributes = [
+    ...(trackAiming ? [`aiming toward ${clean(trackAiming)}`] : []),
     ...(/\bwarm[- ]neutral\b/i.test(positiveLightingSource) ? ["warm-neutral illumination"] : []),
     ...(/\bgentle\b/i.test(positiveLightingSource) ? ["gentle output"] : []),
     ...(/\bsoft dimensional shadows?\b/i.test(positiveLightingSource) ? ["soft dimensional shadows"] :
@@ -605,7 +642,8 @@ interface CanonicalVisualPhrase {
 }
 
 function canonicalPhrase(item: DesignDirectorPlan["supportingDesign"][number]): CanonicalVisualPhrase {
-  const source = compactAdjectives(noun(omitHardwareClauses(item.item)));
+  const source = compactAdjectives(noun(omitHardwareClauses(item.item)))
+    .replace(/\btable lamp\b/i, "lamp");
   const objectMatch = /\b(chair|table|lamp|artwork|work|vessel|cabinet|wastebasket|sofa|bed|shelf)\b/i.exec(source);
   const object = objectMatch?.[1]?.toLowerCase() ?? source;
   const before = objectMatch ? source.slice(0, objectMatch.index).trim() : "";
@@ -659,7 +697,12 @@ function compositionPlacement(items: DesignDirectorPlan["supportingDesign"]): st
   const replacement = /\b(?:at|on|in)\s+(?:the|a|an)\s+[^,.]+/i.exec(source);
   if (/^replace\b/i.test(source) && replacement) return replacement[0]!;
   return visiblePlacement(source)
+    .replace(/\bafter the adjacent (.+?) is removed\b/i, "after removing adjacent $1")
+    .replace(/\bmaintaining clearance from\b/i, "clear of")
     .replace(/^(?:place|position|set|sit|clamp|tuck)\s+(?:it\s+)?/i, "")
+    .replace(/^center\s+/i, "")
+    .replace(/^frame\s+(?:the\s+)?/i, "at ")
+    .replace(/^(?:the\s+)?freestanding planter\s+/i, "")
     .replace(/,\s*(?:angled|held|leaving|with)\b.*$/i, "")
     .replace(/\s+(?:so|while)\s+.+$/i, "")
     .replace(/,\s*(?:clear|outside|without)\b.*$/i, "");
@@ -788,12 +831,19 @@ export function compileV2VisualBrief(
       : "guest-group";
   for (const entry of visibleSupport) {
     const source = `${entry.item.item} ${entry.item.placementIntent}`;
-    const key = /\bguest chair\b/i.test(source) ? guestZone : sceneZone(source);
+    // Minor styling groups must remain independently reducible. Grouping them
+    // with a major sofa/table instruction makes optional accessories inherit
+    // major status and prevents the final semantic budget tier from omitting
+    // them.
+    const key = minorItem(entry.item.item)
+      ? `minor:${entry.index}`
+      : /\bguest chair\b/i.test(source) ? guestZone : sceneZone(source);
     compositionGroups.set(key, [...(compositionGroups.get(key) ?? []), entry]);
   }
   const keep = unique(plan.exactExistingObjectsToKeep.map((item) => noun(item.object)));
   const covered = new Set([
-    ...visibleSupport.flatMap(({ item }) => subjects(item.item)),
+    ...visibleSupport.flatMap(({ item }) =>
+      subjects(`${item.item} ${item.placementIntent}`)),
     ...keep.flatMap(subjects),
   ]);
   const supportTokens = new Set(visibleSupport.flatMap(({ item }) =>
@@ -865,7 +915,13 @@ export function compileV2VisualBrief(
       /\b(?:door|window|wall|ceiling|panel|trim|outlet|opening|fixed architectural|architecture)\b/i.test(instruction)) {
       continue;
     }
-    if (/^(?:finish|repaint|paint|refinish|tone|stain|reupholster)\b/i.test(instruction)) {
+    if (/^(?:preserve|retain|keep)\b/i.test(instruction) &&
+      /\b(?:apply|use)\b.+\bfinish\b/i.test(instruction)) {
+      const compact = compactExistingFinishInstruction(instruction);
+      add(`finish:${index}`, instruction, true,
+        wordCount(compact) < wordCount(instruction)
+          ? { authority: compact } : undefined);
+    } else if (/^(?:finish|repaint|paint|refinish|tone|stain|reupholster)\b/i.test(instruction)) {
       add(`finish:${index}`, instruction);
     } else if (/^replace\b/i.test(instruction)) {
       const subject = firstSubject(instruction.split(/\s+with\s+/i)[0]!);
@@ -927,7 +983,17 @@ export function compileV2VisualBrief(
   if (flow) add("circulation", flow);
   const negatives = negativeOutcomes(plan.negativeDirection ?? "");
   let shortNegatives = negatives.filter((value) => !/[.!?]$/.test(value));
-  let fullNegatives = negatives.filter((value) => /[.!?]$/.test(value));
+  let fullNegatives = negatives
+    .filter((value) => /[.!?]$/.test(value))
+    .filter((value) => !(
+      /\b(?:do not|never)\s+(?:alter|change|modify)\b/i.test(value) &&
+      /\b(?:ceiling|wall geometry|window opening|baseboards?|locked architecture)\b/i.test(value)
+    ))
+    .map((value) =>
+      /\bmedia-cabinet top or hardware\b/i.test(value) &&
+      /\b(?:reconstruct|millwork)\b/i.test(value)
+        ? "Do not reconstruct the media cabinet or add millwork."
+        : value);
   if (wordCount(plan.negativeDirection ?? "") > 30) {
     const source = plan.negativeDirection ?? "";
     const compact = [

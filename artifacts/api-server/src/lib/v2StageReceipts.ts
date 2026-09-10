@@ -17,14 +17,28 @@ export interface V2StageReceipt {
   latencyMs: number;
   attempt: number;
   skipped: boolean;
-  failure?: { code: string; message: string };
+  failure?: {
+    code: string;
+    message: string;
+    sectionWordCounts?: Record<string, number>;
+  };
 }
 
 export function sanitizeV2Failure(error: unknown, fallbackCode: string) {
   const message = error instanceof Error ? error.message : String(error);
+  const sectionWordCounts = error && typeof error === "object" &&
+    "sectionWordCounts" in error &&
+    error.sectionWordCounts && typeof error.sectionWordCounts === "object"
+      ? Object.fromEntries(Object.entries(error.sectionWordCounts)
+        .filter(([key, value]) =>
+          typeof key === "string" && typeof value === "number" && Number.isFinite(value))
+        .map(([key, value]) => [key.slice(0, 80), value]))
+      : undefined;
   return {
     code: fallbackCode.replace(/[^a-zA-Z0-9_.-]/g, "_").slice(0, 80),
     message: message.replace(/https?:\/\/\S+/gi, "[url]").replace(/\s+/g, " ").slice(0, 240),
+    ...(sectionWordCounts && Object.keys(sectionWordCounts).length
+      ? { sectionWordCounts } : {}),
   };
 }
 

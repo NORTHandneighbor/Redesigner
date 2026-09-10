@@ -101,3 +101,15 @@ object fidelity; removing it must not produce sterile lighting or plastic surfac
 **How to apply:** Specify soft light, natural highlight rolloff, gentle shadows,
 luminous whites, and neutral blacks alongside a crisp, optically clean image:
 soft light, crisp image.
+
+Subject coverage must include placement relationships, not only item names.
+Optional styling must remain in independently reducible groups so it cannot make
+a major sofa, table, plant, or lighting instruction artificially non-reducible.
+
+**Why:** A corrected living-room plan repeated the same cabinet, window, rug,
+table, and circulation outcomes across supporting placements and design moves.
+It failed at 494 words even though the distinct renderer decisions fit in 313.
+
+**How to apply:** Merge commentary when every canonical subject is already
+realized, compact preserve-plus-finish instructions without losing protected
+parts, and record per-section word counts when the compiler still fails closed.
