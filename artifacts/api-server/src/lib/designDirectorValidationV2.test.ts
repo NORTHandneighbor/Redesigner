@@ -424,12 +424,17 @@ describe("V2 deterministic truth validation", () => {
     expect(canonicalizeObservedObject("throw pillows")).toEqual({ canonicalType: "throw-pillow" });
     expect(canonicalizeObservedObject("throw blanket")).toEqual({ canonicalType: "throw-blanket" });
     expect(canonicalizeObservedObject("area rug")).toEqual({ canonicalType: "area-rug" });
+    expect(canonicalizeObservedObject("floating wall shelf")).toEqual({ canonicalType: "wall-shelf" });
+    expect(canonicalizeObservedObject("bedside lamp")).toEqual({ canonicalType: "table-lamp" });
+    expect(canonicalizeObservedObject("left round side table")).toEqual({ canonicalType: "side-table" });
+    expect(canonicalizeObservedObject("patterned curtains")).toEqual({ canonicalType: "curtain" });
+    expect(canonicalizeObservedObject("metal bed frame")).toEqual({ canonicalType: "bed" });
     expect(canonicalizeObservedObject("flat-screen television")).toEqual({ canonicalType: "television" });
     expect(canonicalizeObservedObject("dining table")).toEqual({ canonicalType: "dining-table" });
     expect(canonicalizeObservedObject("coffee table")).toEqual({ canonicalType: "coffee-table" });
     expect(canonicalizeObservedObject("sofa table")).toBeNull();
     expect(canonicalizeObservedObject("chair cushion")).toBeNull();
-    expect(canonicalizeObservedObject("table lamp")).toBeNull();
+    expect(canonicalizeObservedObject("table lamp")).toEqual({ canonicalType: "table-lamp" });
     expect(canonicalizeObservedObject("desk lamp")).toBeNull();
   });
 
@@ -490,6 +495,50 @@ describe("V2 deterministic truth validation", () => {
         "Edit the existing display tower by reducing scattered small objects.",
       ],
     }), [candidate], [record], withRegistry)).toMatchObject({ status: "valid" });
+  });
+
+  it("replays bedroom correction language against structured object and finish evidence", () => {
+    const bedroomAnalysis: RoomAnalysis = {
+      ...analysis,
+      observedRoomType: "bedroom",
+      openings: {
+        windows: [{ wallId: "right-wall", normalizedX: 0.78, normalizedWidth: 0.18 }],
+        doors: [],
+      },
+      fixedElements: {
+        ...analysis.fixedElements,
+        wallFinish: { color: "off-white", value: "light", undertone: "warm" },
+        trimAndMillwork: "Simple white baseboards and standard painted trim.",
+      },
+      observedObjects: [
+        { canonicalType: "wallShelf", displayLabel: "floating wall shelf", fixed: true, approximateLocation: "back wall", visuallyObserved: true, confidence: "high", functionCritical: false },
+        { canonicalType: "decorativeFrame", displayLabel: "leaning window-frame decor", fixed: false, approximateLocation: "on wall shelf", visuallyObserved: true, confidence: "high", functionCritical: false },
+        { canonicalType: "plant", displayLabel: "small potted cactus", fixed: false, approximateLocation: "on wall shelf", visuallyObserved: true, confidence: "high", functionCritical: false },
+        { canonicalType: "bed", displayLabel: "metal bed frame with bedding", fixed: false, approximateLocation: "center", visuallyObserved: true, confidence: "high", functionCritical: true },
+        { canonicalType: "nightstand", displayLabel: "left round side table", fixed: false, approximateLocation: "left", visuallyObserved: true, confidence: "high", functionCritical: false },
+        { canonicalType: "tableLamp", displayLabel: "left bedside lamp", fixed: false, approximateLocation: "left", visuallyObserved: true, confidence: "high", functionCritical: false },
+        { canonicalType: "curtain", displayLabel: "patterned curtains", fixed: false, approximateLocation: "right-wall window", visuallyObserved: true, confidence: "high", functionCritical: false },
+      ],
+    };
+    const bedroomReplay = validate(planFor(false, {
+      exactExistingObjectsToKeep: [
+        { object: "Floating wall shelf", reason: "Keep the verified shelf." },
+        { object: "Warm off-white walls, simple white baseboards, and standard painted trim", reason: "Keep fixed finishes." },
+      ],
+      redesignExisting: [
+        "Remove the observed leaning window-frame decor and small potted cactus from the fixed wall shelf.",
+        "Retain the metal frame portion of the observed bed while replacing its bedding.",
+        "Remove the observed left round side table from the bedside zone.",
+        "Replace the observed left bedside lamp with a coordinated compact ceramic lamp.",
+        "Replace the observed patterned curtains with narrow solid linen panels.",
+      ],
+      designMoves: [{
+        priority: "primary",
+        instruction: "Keep both panels fully gathered beyond the glazed opening, with no fabric crossing or blocking the window.",
+      }],
+    }), [candidate], [record], bedroomAnalysis);
+    expect(bedroomReplay, JSON.stringify(bedroomReplay, null, 2))
+      .toMatchObject({ status: "valid" });
   });
 
   it("takes fixed status from source evidence rather than a generic object alias", () => {

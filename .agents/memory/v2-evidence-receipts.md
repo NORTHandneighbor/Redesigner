@@ -7,7 +7,7 @@ Validate existing-object operations against action-scoped targets, not every nou
 
 **Why:** Whole-sentence matching confuses destination/context objects with operation targets, object names do not establish architectural authority, and loose qualifier matching can accept the wrong source feature.
 
-**How to apply:** Canonicalize each coordinated target independently. Test schema camel-case values and likely plan-language variants as pairs. Fail closed when a structured source registry exists, but preserve explicit negation and distinguish movable objects from fixed architecture.
+**How to apply:** Canonicalize each coordinated target independently. Test schema camel-case values and likely plan-language variants as pairs. Treat destination/context phrases after “from” or “off” as outside the action target, and do not interpret decorative compounds such as “window-frame decor” as architecture. Fail closed when a structured source registry exists, but preserve explicit negation (including plain “no”) and distinguish movable objects from fixed architecture.
 
 Stage receipts are diagnostic-only, best-effort writes keyed by stage plus attempt; receipt storage failures must never change pipeline behavior. Persist terminal failure stage and code separately from validation state.
 

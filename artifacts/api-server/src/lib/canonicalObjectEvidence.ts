@@ -20,6 +20,13 @@ const OBJECT_ALIASES: Array<[string, string]> = [
   ["window shade", "window-covering"], ["woven shade", "window-covering"],
   ["throw pillow", "throw-pillow"], ["accent pillow", "throw-pillow"],
   ["throw blanket", "throw-blanket"], ["area rug", "area-rug"], ["rug", "area-rug"],
+  ["floating wall shelf", "wall-shelf"], ["wall shelf", "wall-shelf"], ["shelf", "wall-shelf"],
+  ["window frame decor", "decorative-frame"], ["decorative frame", "decorative-frame"],
+  ["table lamp", "table-lamp"], ["bedside lamp", "table-lamp"],
+  ["window curtain", "curtain"], ["curtain panel", "curtain"], ["curtain", "curtain"], ["drape", "curtain"],
+  ["laundry basket", "laundry-basket"], ["wire basket", "laundry-basket"],
+  ["potted cactus", "plant"], ["cactus", "plant"], ["plant", "plant"],
+  ["bed frame", "bed"], ["bedding", "bed"], ["bed", "bed"],
   ["flat screen tv", "television"], ["flat screen television", "television"],
   ["television", "television"], ["tv", "television"],
   ["window", "window"], ["door", "door"], ["doorway", "door"],
@@ -29,13 +36,15 @@ const OBJECT_ALIASES: Array<[string, string]> = [
   ["workstation", "desk"], ["work desk", "desk"], ["desk", "desk"],
   ["bedside table", "side-table"], ["nightstand", "side-table"], ["side table", "side-table"],
   ["dining table", "dining-table"], ["coffee table", "coffee-table"], ["table", "table"],
+  ["baseboard", "trim"], ["painted trim", "trim"], ["trim", "trim"],
+  ["wall finish", "wall-finish"], ["wall", "wall-finish"],
   ["cabinet", "cabinet"], ["built in", "built-in"], ["millwork", "built-in"],
 ];
 
 export function normalizedObjectWords(value: string): string {
   return value.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase()
     .replace(/[^a-z0-9]+/g, " ").trim()
-    .replace(/\b(posters|prints|pillows|blankets|rugs|cabinets|cases|shades|blinds|televisions)\b/g,
+    .replace(/\b(posters|prints|pillows|blankets|rugs|cabinets|cases|shades|blinds|televisions|curtains|drapes|baseboards|walls)\b/g,
       (word) => word.endsWith("s") ? word.slice(0, -1) : word);
 }
 
@@ -64,8 +73,20 @@ export function referencedCanonicalTypes(value: string): string[] {
   return distinct.filter((canonical) => {
     const hasSpecificCabinet = distinct.some((candidate) =>
       candidate === "media-console" || candidate === "display-cabinet");
+    const hasSpecificTable = distinct.some((candidate) =>
+      candidate === "side-table" || candidate === "dining-table" ||
+      candidate === "coffee-table");
+    const wallIsOnlyAQualifier = distinct.some((candidate) =>
+      candidate === "window" || candidate === "door" ||
+      candidate === "wall-shelf" || candidate === "wall-art");
+    const windowIsOnlyAQualifier = distinct.some((candidate) =>
+      candidate === "decorative-frame" || candidate === "window-covering" ||
+      candidate === "curtain");
     if (canonical === "cabinet" && hasSpecificCabinet) return false;
     if (canonical === "built-in" && hasSpecificCabinet) return false;
+    if (canonical === "table" && hasSpecificTable) return false;
+    if (canonical === "wall-finish" && wallIsOnlyAQualifier) return false;
+    if (canonical === "window" && windowIsOnlyAQualifier) return false;
     return true;
   });
 }

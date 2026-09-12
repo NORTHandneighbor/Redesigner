@@ -249,6 +249,20 @@ function observedObjectMatch(
         return { status: "valid", fact: `Window opening observed on ${opening.wallId}.`, canonicalTarget: "window" };
       }
     }
+    if (requestedTypes.includes("wall-finish")) {
+      return {
+        status: "valid",
+        fact: `Fixed wall finish observed: ${analysis.fixedElements.wallFinish.color}.`,
+        canonicalTarget: "wall-finish",
+      };
+    }
+    if (requestedTypes.includes("trim") && analysis.fixedElements.trimAndMillwork.trim()) {
+      return {
+        status: "valid",
+        fact: `Fixed trim observed: ${analysis.fixedElements.trimAndMillwork}`,
+        canonicalTarget: "trim",
+      };
+    }
     return { status: "absent", fact: "No matching object exists in the structured source registry.", canonicalTarget: canonical?.canonicalType };
   }
   return {
@@ -317,7 +331,7 @@ function hasAffirmativeObstruction(
       const nearby = clause.slice(Math.max(0, index - 45), index + match[0].length + 45);
       if (!targetPattern.test(nearby)) continue;
       const prefix = clause.slice(0, index);
-      const lastPolarity = [...prefix.matchAll(/\b(without|do\s+not|don't|does\s+not|never|avoid)\b/gi)].at(-1);
+      const lastPolarity = [...prefix.matchAll(/\b(no|without|do\s+not|don't|does\s+not|never|avoid)\b/gi)].at(-1);
       if (lastPolarity) continue;
       return true;
     }
@@ -369,7 +383,7 @@ function existingOperationTargetText(instruction: string): string | null {
   if (/\b(do\s+not|don't|never|avoid|without)\b/i.test(prefix)) return null;
   const afterAction = instruction.slice((action.index ?? 0) + action[0].length);
   return (afterAction.split(
-    /\b(?:with|toward|rather\s+than|while|without|so\s+that|to\s+make|into)\b/i,
+    /\b(?:from|off|with|toward|rather\s+than|while|without|so\s+that|to\s+make|into)\b/i,
   )[0] ?? afterAction).trim();
 }
 
@@ -413,9 +427,13 @@ function hasAffirmativeArchitectureModification(instruction: string): boolean {
         (action.index ?? 0) + action[0].length + 60,
       );
       const scopedAfterAction = afterAction.split(
-        /\b(?:without|while|but|however|and\s+(?:do\s+not|don't|avoid|preserve|retain|keep))\b/i,
+        /\b(?:from|off|without|while|but|however|and\s+(?:do\s+not|don't|avoid|preserve|retain|keep))\b/i,
       )[0] ?? afterAction;
-      if (!ARCHITECTURE_MODIFICATION_TARGET.test(scopedAfterAction)) continue;
+      const architectureTargetText = scopedAfterAction.replace(
+        /\bwindow[-\s]?frame\s+(?:decor|art|ornament)\b/gi,
+        "decorative frame",
+      );
+      if (!ARCHITECTURE_MODIFICATION_TARGET.test(architectureTargetText)) continue;
       if (verb === "lower" && !/^\s+(?:the|an?|existing)\b/i.test(afterAction)) {
         continue;
       }
