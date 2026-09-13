@@ -44,6 +44,7 @@ import {
 } from "./designDirectorGuardrailV2.js";
 import {
   runV2Stage,
+  runV2CorrectionStage,
   sanitizeV2Failure,
   persistV2StageReceipt,
   type V2ReceiptStage,
@@ -293,6 +294,17 @@ async function runDesignDirectorV2Job(
     loadCurrentCatalogRecords(candidates));
   let guardrail;
   const correctionProvider = configuredDesignDirectorV2Corrector();
+  const timedCorrectionProvider = {
+    id: correctionProvider.id,
+    correctPlan: (request: Parameters<typeof correctionProvider.correctPlan>[0], correctionLog: PipelineLogger) =>
+      runV2CorrectionStage(
+        jobId,
+        correctionProvider,
+        request,
+        correctionLog,
+        persistV2StageReceipt,
+      ),
+  };
   try {
     activeStage = "initial_validation";
     activeV2Stages.set(jobId, activeStage);
@@ -309,18 +321,13 @@ async function runDesignDirectorV2Job(
           }
         : undefined,
       permissions: DEFAULT_V2_REDESIGN_PERMISSIONS,
-    }, providerInput, correctionProvider, log);
+    }, providerInput, timedCorrectionProvider, log);
     await persistV2StageReceipt(jobId, {
       stage: "initial_validation", provider: null, startedAt: new Date().toISOString(),
       completedAt: new Date().toISOString(), status: "success", latencyMs: 0,
       attempt: 1, skipped: false,
     });
     if (guardrail.correctionUsed) {
-      await persistV2StageReceipt(jobId, {
-        stage: "correction", provider: correctionProvider.id, startedAt: new Date().toISOString(),
-        completedAt: new Date().toISOString(), status: "success", latencyMs: 0,
-        attempt: 1, skipped: false,
-      });
       await persistV2StageReceipt(jobId, {
         stage: "corrected_validation", provider: null, startedAt: new Date().toISOString(),
         completedAt: new Date().toISOString(), status: "success", latencyMs: 0,
@@ -344,15 +351,6 @@ async function runDesignDirectorV2Job(
         stage: "initial_validation", provider: null, startedAt: new Date().toISOString(),
         completedAt: new Date().toISOString(), status: "success", latencyMs: 0,
         attempt: 1, skipped: false,
-      });
-      await persistV2StageReceipt(jobId, {
-        stage: "correction", provider: correctionProvider.id, startedAt: new Date().toISOString(),
-        completedAt: new Date().toISOString(),
-        status: error.correctedPlan ? "success" : "failure", latencyMs: 0,
-        attempt: 1, skipped: false,
-        ...(error.correctedPlan
-          ? {}
-          : { failure: sanitizeV2Failure(error, error.code) }),
       });
       await persistV2StageReceipt(jobId, {
         stage: "corrected_validation", provider: null, startedAt: new Date().toISOString(),

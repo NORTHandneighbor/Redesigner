@@ -1,5 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db, restyleJobsTable } from "@workspace/db";
+import type { PipelineLogger } from "./interiorRestyle.js";
 
 export const V2_RECEIPT_STAGES = [
   "room_analysis", "room_program", "catalog_snapshot", "design_director",
@@ -97,6 +98,74 @@ export async function runV2Stage<T>(
       latencyMs: Math.max(0, completed.getTime() - started.getTime()),
       attempt: options.attempt ?? 1, skipped: false,
       failure: sanitizeV2Failure(error, `${stage}_failed`),
+    });
+    throw error;
+  }
+}
+
+/**
+ * The correction provider is deliberately kept behind one timed call. This
+ * must not be implemented as a second correction attempt: the wrapper only
+ * records diagnostics around the provider's existing correctPlan call.
+ */
+export async function runV2CorrectionStage<TRequest, TResult>(
+  jobId: string,
+  provider: {
+    readonly id: string;
+    correctPlan(request: TRequest, log: PipelineLogger): Promise<TResult>;
+  },
+  request: TRequest,
+  log: PipelineLogger,
+  receiptWriter: typeof persistV2StageReceipt = persistV2StageReceipt,
+): Promise<TResult> {
+  const started = new Date();
+  await receiptWriter(jobId, {
+    stage: "correction",
+    provider: provider.id,
+    startedAt: started.toISOString(),
+    completedAt: null,
+    status: "started",
+    latencyMs: 0,
+    attempt: 1,
+    skipped: false,
+  });
+  // The receipt must exist before the provider call begins, but receipt
+  // persistence time is not provider latency.
+  const startedClock = process.hrtime.bigint();
+  try {
+    const value = await provider.correctPlan(request, log);
+    const completed = new Date();
+    const latencyMs = Math.max(
+      1,
+      Math.ceil(Number(process.hrtime.bigint() - startedClock) / 1_000_000),
+    );
+    await receiptWriter(jobId, {
+      stage: "correction",
+      provider: provider.id,
+      startedAt: started.toISOString(),
+      completedAt: completed.toISOString(),
+      status: "success",
+      latencyMs,
+      attempt: 1,
+      skipped: false,
+    });
+    return value;
+  } catch (error) {
+    const completed = new Date();
+    const latencyMs = Math.max(
+      1,
+      Math.ceil(Number(process.hrtime.bigint() - startedClock) / 1_000_000),
+    );
+    await receiptWriter(jobId, {
+      stage: "correction",
+      provider: provider.id,
+      startedAt: started.toISOString(),
+      completedAt: completed.toISOString(),
+      status: "failure",
+      latencyMs,
+      attempt: 1,
+      skipped: false,
+      failure: sanitizeV2Failure(error, "V2_CORRECTION_FAILED"),
     });
     throw error;
   }

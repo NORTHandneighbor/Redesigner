@@ -16,6 +16,7 @@ import type {
   V2ObjectiveConflict,
   V2RedesignPermissions,
 } from "./designDirectorValidationV2.js";
+import { authoritativeSourceLabelsAndIds } from "./semanticOperationRegistry.js";
 
 export interface V2CorrectionRequest {
   originalPlan: DesignDirectorPlan;
@@ -34,22 +35,8 @@ export interface V2DesignDirectorCorrector {
 }
 
 export function authoritativeSourceLabels(analysis: RoomAnalysis): string[] {
-  const fixed = analysis.fixedElements;
-  const openings = analysis.openings;
-  const labels = [
-    ...(analysis.observedObjects ?? [])
-      .filter((item) => item.visuallyObserved &&
-        (item.confidence === "high" || item.confidence === "medium"))
-      .map((item) => item.displayLabel),
-    ...(fixed?.builtIns ?? []),
-    ...(fixed?.permanentFeatures ?? []),
-    fixed?.flooring?.description ?? "",
-    fixed?.wallFinish?.color ? `wall finish: ${fixed.wallFinish.color}` : "",
-    fixed?.trimAndMillwork ?? "",
-    ...(openings?.windows ?? []).map((opening) => `window on ${opening.wallId}`),
-    ...(openings?.doors ?? []).map((opening) => `door on ${opening.wallId}`),
-  ];
-  return [...new Set(labels.map((label) => label.trim()).filter(Boolean))];
+  return authoritativeSourceLabelsAndIds(analysis).map((source) =>
+    source.label);
 }
 
 export function preserveApprovedDesignDirection(
@@ -103,6 +90,8 @@ export function buildDesignDirectorV2CorrectionPrompt(
     }),
     "AUTHORITATIVE SOURCE LABELS FOR EXACT PRESERVATION",
     JSON.stringify(authoritativeSourceLabels(request.providerInput.roomAnalysis)),
+    "AUTHORITATIVE SOURCE IDENTITIES (LABEL, ID, TYPE) FOR SEMANTIC VALIDATION",
+    JSON.stringify(authoritativeSourceLabelsAndIds(request.providerInput.roomAnalysis)),
     "AUTHORITATIVE CIRCULATION FACTS",
     JSON.stringify({
       circulationPaths: request.providerInput.roomAnalysis.circulationPaths,

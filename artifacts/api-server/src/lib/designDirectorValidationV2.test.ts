@@ -3,6 +3,7 @@ import type { CatalogPromptItem, PipelineLogger } from "./interiorRestyle.js";
 import type { RoomAnalysis } from "./roomAnalysis.js";
 import type { DesignDirectorPlan } from "./designDirectorPlanV2.js";
 import latestCorrectionFailure from "./fixtures/design-director-v2-latest-correction-failure.json";
+import latestBedroomCorrectionFailure from "./fixtures/design-director-v2-latest-bedroom-correction-failure.json";
 import {
   DEFAULT_V2_REDESIGN_PERMISSIONS,
   canonicalizeObservedObject,
@@ -14,6 +15,10 @@ import {
   V2CorrectionFailedError,
   validateAndCorrectV2Plan,
 } from "./designDirectorGuardrailV2.js";
+import {
+  buildSemanticSourceRegistry,
+  normalizeSemanticOperation,
+} from "./semanticOperationRegistry.js";
 
 const analysis: RoomAnalysis = {
   version: 1,
@@ -131,6 +136,338 @@ function validate(
 }
 
 describe("V2 deterministic truth validation", () => {
+  it("normalizes target and placement anchor as separate source identities", () => {
+    const bedroom = {
+      ...analysis,
+      observedRoomType: "bedroom",
+      openings: {
+        windows: [{ wallId: "right-wall", normalizedX: 0.8, normalizedWidth: 0.2 }],
+        doors: [],
+      },
+      observedObjects: [
+        {
+          canonicalType: "bed",
+          displayLabel: "metal bed frame",
+          fixed: false,
+          visuallyObserved: true,
+          confidence: "high" as const,
+        },
+        {
+          canonicalType: "curtain",
+          displayLabel: "patterned curtains",
+          fixed: false,
+          approximateLocation: "right-wall window",
+          visuallyObserved: true,
+          confidence: "high" as const,
+        },
+      ],
+    };
+    const registry = buildSemanticSourceRegistry(bedroom);
+    const curtains = normalizeSemanticOperation(
+      "Install removable curtains at the existing right-wall window.",
+      registry,
+    );
+    expect(curtains).toMatchObject({
+      operation: "install_removable",
+      targetCanonicalType: "curtain",
+      parentOrAnchorCanonicalType: "window",
+      affectsArchitecture: false,
+    });
+    expect(curtains.targetObjectId).toMatch(/^observed:curtain-/);
+    expect(curtains.parentOrAnchorId).toBe("architecture:window-1");
+  });
+
+  it("normalizes parent-child bedding operations without promoting the bed to target", () => {
+    const bedroom = {
+      ...analysis,
+      observedRoomType: "bedroom",
+      observedObjects: [{
+        canonicalType: "bed",
+        displayLabel: "metal bed frame with bedding",
+        fixed: false,
+        visuallyObserved: true,
+        confidence: "high" as const,
+      }],
+    };
+    const operation = normalizeSemanticOperation(
+      "Redress the bedding on the metal bed frame.",
+      buildSemanticSourceRegistry(bedroom),
+    );
+    expect(operation).toMatchObject({
+      operation: "restyle",
+      targetCanonicalType: "bedding",
+      parentOrAnchorCanonicalType: "bed",
+      affectsArchitecture: false,
+    });
+    expect(operation.targetObjectId).toMatch(/^observed:bedding-/);
+    expect(operation.parentOrAnchorId).toMatch(/^observed:bed-/);
+
+    const exactParent = normalizeSemanticOperation(
+      "Preserve metal bed frame with bedding.",
+      buildSemanticSourceRegistry(bedroom),
+    );
+    expect(exactParent.targetObjectId).toMatch(/^observed:bed-/);
+    expect(exactParent.targetCanonicalType).toBe("bed");
+    expect(exactParent.anchorText).toBeUndefined();
+  });
+
+  it("does not synthesize child evidence from a generic parent label", () => {
+    const bedroom = {
+      ...analysis,
+      observedRoomType: "bedroom",
+      observedObjects: [{
+        canonicalType: "bed",
+        displayLabel: "metal bed frame",
+        fixed: false,
+        visuallyObserved: true,
+        confidence: "high" as const,
+      }],
+    };
+    const registry = buildSemanticSourceRegistry(bedroom);
+    expect(registry.resolveTarget("bedding")).toMatchObject({
+      status: "absent",
+      objects: [],
+    });
+    const operation = normalizeSemanticOperation("Replace the bedding.", registry);
+    expect(operation.targetObjectId).toBeUndefined();
+    expect(operation.targetStatus).toBe("absent");
+  });
+
+  it("keeps window-shade and lamp-shade child families fail-closed", () => {
+    const registry = buildSemanticSourceRegistry({
+      ...analysis,
+      observedObjects: [{
+        canonicalType: "tableLamp",
+        displayLabel: "table lamp with lamp shade",
+        fixed: false,
+        visuallyObserved: true,
+        confidence: "high" as const,
+      }],
+    });
+    const wovenWindowShade = normalizeSemanticOperation(
+      "Replace the woven window shade.",
+      registry,
+    );
+    expect(wovenWindowShade.targetCanonicalType).toBe("window-covering");
+    expect(wovenWindowShade.targetStatus).toBe("absent");
+  });
+
+  it("fails closed for destructive unknown-risk language in every plan source", () => {
+    const destructive = "Destroy the existing fixed window.";
+    const plans = [
+      planFor(false, { designMoves: [{ instruction: destructive, priority: "primary" }] }),
+      planFor(false, {
+        redesignExisting: [destructive],
+      }),
+      planFor(false, {
+        catalogSelections: [{
+          productId: "product-1", role: "decor",
+          placementIntent: destructive, designPurpose: "Objective placement.",
+        }],
+      }),
+      planFor(false, {
+        supportingDesign: [{
+          item: destructive,
+          placementIntent: "Place the result.",
+          designPurpose: "Objective change.",
+        }],
+      }),
+      planFor(false, { lightingDirection: destructive }),
+    ];
+    for (const plan of plans) {
+      const result = validate(plan);
+      const conflicts = result.status === "objective_conflict" ? result.conflicts : [];
+      expect(conflicts.some((conflict) =>
+        conflict.affectedInstruction?.includes(destructive) &&
+        conflict.code === "V2_INVENTED_ARCHITECTURE")).toBe(true);
+    }
+  });
+
+  it("keeps authoritative parent IDs when child anchors repeat the child label", () => {
+    const source = {
+      ...analysis,
+      observedObjects: [
+        {
+          canonicalType: "bed",
+          displayLabel: "metal bed frame with bedding",
+          fixed: false,
+          visuallyObserved: true,
+          confidence: "high" as const,
+        },
+        {
+          canonicalType: "sectionalSofa",
+          displayLabel: "sectional sofa with pillows",
+          fixed: false,
+          visuallyObserved: true,
+          confidence: "high" as const,
+        },
+        {
+          canonicalType: "tableLamp",
+          displayLabel: "table lamp with shade",
+          fixed: false,
+          visuallyObserved: true,
+          confidence: "high" as const,
+        },
+        {
+          canonicalType: "consoleTable",
+          displayLabel: "console table with tabletop styling",
+          fixed: false,
+          visuallyObserved: true,
+          confidence: "high" as const,
+        },
+      ],
+    };
+    const registry = buildSemanticSourceRegistry(source);
+    for (const [instruction, childType, parentType] of [
+      ["Redress the bedding on metal bed frame with bedding.", "bedding", "bed"],
+      ["Restyle the pillows on sectional sofa with pillows.", "throw-pillow", "sectional-sofa"],
+      ["Restyle the lamp shade on table lamp with shade.", "shade", "table-lamp"],
+      ["Restyle the tabletop styling on console table with tabletop styling.", "tabletop-styling", "console"],
+    ] as const) {
+      const operation = normalizeSemanticOperation(instruction, registry);
+      expect(operation.targetCanonicalType).toBe(childType);
+      expect(operation.parentOrAnchorCanonicalType).toBe(parentType);
+      expect(operation.targetObjectId).toBeDefined();
+      expect(operation.parentOrAnchorId).toBeDefined();
+      expect(operation.targetObjectId).not.toBe(operation.parentOrAnchorId);
+      const parent = registry.objects.find((object) =>
+        object.id === operation.parentOrAnchorId);
+      expect(parent?.canonicalType).toBe(parentType);
+    }
+  });
+
+  it("maps an authoritative fixed label before lexical parsing", () => {
+    const bedroom = {
+      ...analysis,
+      fixedElements: {
+        ...analysis.fixedElements,
+        trimAndMillwork: "Simple white baseboards and standard painted trim.",
+      },
+    };
+    const result = buildSemanticSourceRegistry(bedroom).resolve(
+      "Simple white baseboards and standard painted trim",
+      { fixedOnly: true },
+    );
+    expect(result).toMatchObject({
+      status: "valid",
+      objects: [{ id: "architecture:trim-1", canonicalType: "trim", fixed: true }],
+    });
+  });
+
+  it("keeps synthetic placement anchors distinct across room relationships", () => {
+    const source = {
+      ...analysis,
+      observedObjects: [
+        { canonicalType: "dining-table", displayLabel: "dining table", fixed: false, visuallyObserved: true, confidence: "high" as const },
+        { canonicalType: "fireplace", displayLabel: "fireplace", fixed: true, visuallyObserved: true, confidence: "high" as const },
+        { canonicalType: "vanity", displayLabel: "bathroom vanity", fixed: true, visuallyObserved: true, confidence: "high" as const },
+        { canonicalType: "console", displayLabel: "entry console", fixed: false, visuallyObserved: true, confidence: "high" as const },
+      ],
+    };
+    const registry = buildSemanticSourceRegistry(source);
+    for (const [instruction, target, anchor] of [
+      ["Place a lamp on the left nightstand.", "table-lamp", "nightstand"],
+      ["Place branches in a vessel.", "branches", "vessel"],
+      ["Place a pillow on the sofa.", "throw-pillow", "sofa"],
+      ["Install curtains at the window.", "curtain", "window"],
+      ["Add a pendant above the dining table.", "ceiling-light", "dining-table"],
+      ["Place a rug beneath the dining table.", "area-rug", "dining-table"],
+      ["Add artwork above the fireplace.", "wall-art", "fireplace"],
+      ["Hang a mirror above the vanity.", "mirror", "vanity"],
+      ["Place artwork above the entry console.", "wall-art", "console"],
+    ] as const) {
+      const operation = normalizeSemanticOperation(instruction, registry);
+      expect(operation.targetCanonicalType, instruction).toBe(target);
+      expect(operation.parentOrAnchorCanonicalType, instruction).toBe(anchor);
+      expect(operation.targetObjectId, instruction).not.toBe(operation.parentOrAnchorId);
+    }
+  });
+
+  it("resolves and rejects every supported source-backed placement anchor", () => {
+    const relationshipSource: RoomAnalysis = {
+      ...analysis,
+      observedObjects: [
+        { canonicalType: "nightstand", displayLabel: "nightstand", fixed: false, visuallyObserved: true, confidence: "high" },
+        { canonicalType: "vessel", displayLabel: "ceramic vessel", fixed: false, visuallyObserved: true, confidence: "high" },
+        { canonicalType: "sofa", displayLabel: "sofa", fixed: false, visuallyObserved: true, confidence: "high" },
+        { canonicalType: "dining-table", displayLabel: "dining table", fixed: false, visuallyObserved: true, confidence: "high" },
+        { canonicalType: "fireplace", displayLabel: "fireplace", fixed: true, visuallyObserved: true, confidence: "high" },
+        { canonicalType: "vanity", displayLabel: "vanity", fixed: true, visuallyObserved: true, confidence: "high" },
+        { canonicalType: "console", displayLabel: "console", fixed: false, visuallyObserved: true, confidence: "high" },
+      ],
+      openings: {
+        ...analysis.openings,
+        windows: [{ wallId: "right-wall", normalizedX: 0.5, normalizedWidth: 0.3 }],
+      },
+    };
+    const relationships = [
+      ["Place a lamp on the nightstand.", "table-lamp", "nightstand"],
+      ["Place branches in the vessel.", "branches", "vessel"],
+      ["Place a pillow on the sofa.", "throw-pillow", "sofa"],
+      ["Install curtains at the window.", "curtain", "window"],
+      ["Add a pendant above the dining table.", "ceiling-light", "dining-table"],
+      ["Place a rug beneath the dining table.", "area-rug", "dining-table"],
+      ["Add artwork above the fireplace.", "wall-art", "fireplace"],
+      ["Hang a mirror above the vanity.", "mirror", "vanity"],
+      ["Place artwork above the console.", "wall-art", "console"],
+    ] as const;
+    for (const [instruction, targetType, anchorType] of relationships) {
+      const operation = normalizeSemanticOperation(
+        instruction,
+        buildSemanticSourceRegistry(relationshipSource),
+      );
+      expect(operation.anchorStatus, instruction).toBe("valid");
+      expect(operation.parentOrAnchorCanonicalType, instruction).toBe(anchorType);
+      expect(operation.targetCanonicalType, instruction).toBe(targetType);
+      expect(operation.parentOrAnchorId, instruction).not.toMatch(/^anchor:/);
+      expect(operation.targetObjectId, instruction).not.toBe(operation.parentOrAnchorId);
+
+      const missingAnchorSource = {
+        ...relationshipSource,
+        observedObjects: relationshipSource.observedObjects?.filter((object) =>
+          object.canonicalType !== anchorType),
+        openings: anchorType === "window"
+          ? { ...relationshipSource.openings, windows: [] }
+          : relationshipSource.openings,
+      };
+      const missingOperation = normalizeSemanticOperation(
+        instruction,
+        buildSemanticSourceRegistry(missingAnchorSource),
+      );
+      expect(["absent", "uncertain"], instruction).toContain(missingOperation.anchorStatus);
+      const result = validate(
+        planFor(false, { designMoves: [{ instruction, priority: "primary" }] }),
+        [candidate],
+        [record],
+        missingAnchorSource,
+      );
+      expect(result.status, instruction).toBe("objective_conflict");
+      if (result.status === "objective_conflict") {
+        expect(result.conflicts.some((conflict) =>
+          conflict.parentOrAnchorType === anchorType)).toBe(true);
+      }
+    }
+  });
+
+  it("resolves media cabinet wording to an authoritative built-in anchor", () => {
+    const registry = buildSemanticSourceRegistry({
+      ...analysis,
+      fixedElements: {
+        ...analysis.fixedElements,
+        builtIns: ["long low built-in media/storage cabinet along left wall"],
+      },
+    });
+    const operation = normalizeSemanticOperation(
+      "Place the branch arrangement on the media cabinet near the right side of the television.",
+      registry,
+    );
+    expect(operation.targetCanonicalType).toBe("branches");
+    expect(operation.targetObjectId).toMatch(/^proposed:branches-/);
+    expect(operation.parentOrAnchorCanonicalType).toBe("media-console");
+    expect(operation.anchorStatus).toBe("valid");
+    expect(operation.parentOrAnchorId).toMatch(/^architecture:built-in-/);
+  });
+
   it("uses structured fixed status for cabinet operations and honors negation", () => {
     const observedCabinet = {
       fixed: false,
@@ -176,12 +513,13 @@ describe("V2 deterministic truth validation", () => {
       "Avoid moving the velvet sofa.",
       "Keep the path open without removing the velvet sofa.",
     ]) {
-      expect(validate(
+      const result = validate(
         planFor(false, { redesignExisting: [instruction] }),
         [candidate],
         [record],
         emptyRegistry,
-      ), instruction).toMatchObject({ status: "valid" });
+      );
+      expect(result, instruction).toMatchObject({ status: "valid" });
     }
   });
 
@@ -687,8 +1025,10 @@ describe("V2 deterministic truth validation", () => {
       roomDimensions: fixture.roomDimensions,
       permissions: DEFAULT_V2_REDESIGN_PERMISSIONS,
     });
-    expect(replay(fixture.initialPlan)).toMatchObject({ status: "valid" });
-    expect(replay(fixture.correctedPlan)).toMatchObject({ status: "valid" });
+    const initialReplay = replay(fixture.initialPlan);
+    expect(initialReplay).toMatchObject({ status: "valid" });
+    const correctedReplay = replay(fixture.correctedPlan);
+    expect(correctedReplay).toMatchObject({ status: "valid" });
 
     const withoutDisplayCabinet = {
       ...fixture.roomAnalysis,
@@ -745,6 +1085,55 @@ describe("V2 deterministic truth validation", () => {
         expect.objectContaining({ code: "V2_INVALID_EXACT_PRESERVE" }),
       ]),
     });
+  });
+
+  it("replays the actual newest bedroom fixture without model calls", () => {
+    const fixture = latestBedroomCorrectionFailure as unknown as {
+      roomAnalysis: RoomAnalysis;
+      initialPlan: DesignDirectorPlan;
+      correctedPlan: DesignDirectorPlan;
+      eligibleCatalogCandidates: CatalogPromptItem[];
+      initialConflicts: Array<{ code: string }>;
+      correctedConflicts: Array<{ code: string }>;
+    };
+    const records: V2CatalogRecord[] = fixture.eligibleCatalogCandidates.flatMap((item) =>
+      item.id ? [{
+        id: item.id,
+        name: item.name,
+        category: item.category,
+        widthIn: item.widthIn,
+        depthIn: item.depthIn,
+        heightIn: item.heightIn,
+        referenceImageAvailable: Boolean(item.primaryReferenceImage?.url ?? item.imageUrls?.[0]),
+        available: true,
+      }] : []);
+    const replay = (plan: DesignDirectorPlan) => validateV2DesignDirectorPlan({
+      plan,
+      roomAnalysis: fixture.roomAnalysis,
+      eligibleCatalogCandidates: fixture.eligibleCatalogCandidates,
+      catalogRecords: records,
+      permissions: DEFAULT_V2_REDESIGN_PERMISSIONS,
+    });
+    const initial = replay(fixture.initialPlan);
+    const corrected = replay(fixture.correctedPlan);
+    expect(initial.status).toBe("objective_conflict");
+    expect(fixture.initialConflicts.length).toBeGreaterThan(0);
+    expect(corrected.status).toBe("objective_conflict");
+    if (corrected.status === "objective_conflict") {
+      // Remaining conflicts are reported rather than hidden. Check each
+      // formerly false-positive family independently; a genuine pendant
+      // shade conflict may remain because no shade child is observed.
+      const affected = corrected.conflicts.map((conflict) =>
+        conflict.affectedInstruction?.toLowerCase() ?? "");
+      for (const pattern of [
+        /trim|baseboard/,
+        /bedding/,
+        /patterned curtains|window treatment/,
+        /install(?:ation)?[^\n]*(?:window|curtain)|(?:window|curtain)[^\n]*install/,
+      ]) {
+        expect(affected.some((instruction) => pattern.test(instruction))).toBe(false);
+      }
+    }
   });
 
   it("fails closed for uncertain or non-observed registry evidence", () => {

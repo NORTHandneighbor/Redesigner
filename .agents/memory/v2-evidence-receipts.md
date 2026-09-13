@@ -15,8 +15,20 @@ The single correction pass must choose exact-preserve objects from an enum of au
 
 **How to apply:** Build the correction-only label enum from verified observed objects and fixed/opening facts. Keep room type, design intent, functional requirements, transformation level, material/styling direction, negative direction, and whole-room assessment immutable; allow operational conflict fields to change.
 
+All V2 objective checks must consume one shared normalized operation and source registry identity rather than reparsing plan prose independently. Targets, parent/placement anchors, action polarity, fixed/finish effects, opening/circulation effects, and source status are normalized once.
+
+**Why:** Separate regex paths accepted correction labels while rejecting the same labels during corrected validation, confused removable furnishings with architectural anchors, and produced wording-dependent false conflicts.
+
+**How to apply:** Build deterministic identities only from structured room evidence; never infer an observed child from a generic parent. Proposed targets may be source-less, but language referring to an existing anchor must resolve authoritatively. Keep target and anchor identities distinct, fail closed for absent/uncertain evidence and destructive unknown actions, and preserve natural design wording.
+
 Stage receipts are diagnostic-only, best-effort writes keyed by stage plus attempt; receipt storage failures must never change pipeline behavior. Persist terminal failure stage and code separately from validation state.
 
 **Why:** Awaited diagnostic failures can corrupt successful work, repeated phases can overwrite earlier evidence, and replacing a valid validation record with a later internal failure destroys root-cause context.
 
 **How to apply:** Record started and terminal states per attempt, preserve prior attempts across restart, separate QC from persistence, and leave valid validation evidence intact when a later stage fails.
+
+Correction receipts must be persisted as started before the one provider call, then completed with latency measured around that provider call only.
+
+**Why:** Writing the receipt after correction returned produced a false zero-millisecond duration and obscured whether the correction request actually happened.
+
+**How to apply:** Keep receipt persistence best-effort, exclude the initial receipt write from provider latency, and never wrap or repeat the correction in a way that changes its single-call budget.

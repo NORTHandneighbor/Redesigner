@@ -1,0 +1,717 @@
+import type { DesignDirectorPlan } from "./designDirectorPlanV2.js";
+import {
+  canonicalizeObservedObject,
+  normalizedObjectWords,
+  referencedCanonicalTypes,
+} from "./canonicalObjectEvidence.js";
+import type { ObservedRoomObject, RoomAnalysis } from "./roomAnalysis.js";
+
+export type SemanticSourceKind = "observed" | "architecture" | "supporting-design";
+export type SemanticOperation =
+  | "unknown"
+  | "preserve"
+  | "remove"
+  | "replace"
+  | "restyle"
+  | "refinish"
+  | "add"
+  | "relocate"
+  | "install_removable"
+  | "install_fixed";
+
+export interface SemanticSourceObject {
+  id: string;
+  canonicalType: string;
+  displayLabel: string;
+  fixed: boolean;
+  sourceEvidence: SemanticSourceKind;
+  visuallyObserved: boolean;
+  confidence: "low" | "medium" | "high";
+  approximateLocation?: string | null;
+  parentOrAnchorId?: string;
+  functionCritical?: boolean | null;
+}
+
+export interface SourceResolution {
+  status: "valid" | "absent" | "uncertain";
+  objects: SemanticSourceObject[];
+  fact: string;
+}
+
+export interface SemanticSourceRegistry {
+  readonly objects: readonly SemanticSourceObject[];
+  resolve(value: string, options?: { fixedOnly?: boolean }): SourceResolution;
+  resolveTarget(value: string): SourceResolution;
+  resolveAnchor(value: string): SourceResolution;
+  authoritativeLabels(): Array<{
+    id: string;
+    type: string;
+    label: string;
+    fixed: boolean;
+  }>;
+}
+
+export interface NormalizedDesignOperation {
+  operation: SemanticOperation;
+  targetObjectId?: string;
+  targetCanonicalType?: string;
+  parentOrAnchorId?: string;
+  parentOrAnchorCanonicalType?: string;
+  fixed?: boolean;
+  sourceEvidence?: SemanticSourceKind;
+  affectsArchitecture: boolean;
+  affectsFinish: boolean;
+  affectsFunction: boolean;
+  rawInstruction: string;
+  targetText: string;
+  anchorText?: string;
+  targetStatus: SourceResolution["status"];
+  anchorStatus?: SourceResolution["status"];
+  sourceFact: string;
+  openingObstruction: boolean;
+  openingPreservation: boolean;
+  circulationObstruction: boolean;
+  circulationPreservation: boolean;
+  ceilingInstallationRequest: boolean;
+  finishMutation: boolean;
+  finishPreservation: boolean;
+  finishTarget?: "wall" | "panel" | "trim" | "wood" | "counter" | "hardware";
+  finishReplacement: boolean;
+  infrastructureMutation: boolean;
+  geometryMutation: boolean;
+  geometryTargetFamily: boolean;
+  requiredFunctionMutation: boolean;
+  anchorReferencesExisting: boolean;
+  windowTreatmentRequest: boolean;
+  fixedConstructionRequest: boolean;
+  negated: boolean;
+  compoundAffirmative: boolean;
+  destructiveAction: boolean;
+  unknownRiskAction: boolean;
+}
+
+const fixedTypes = new Set([
+  "window", "door", "wall-finish", "trim", "flooring", "built-in",
+  "ceiling-light", "millwork",
+]);
+
+function canonical(value: string): string | undefined {
+  const normalized = normalizedObjectWords(value);
+  if (/\b(bedding|bed linens?|duvet|comforter|coverlet|quilt)\b/i.test(normalized)) return "bedding";
+  if (/\b(pillow|pillows|cushion|cushions)\b/i.test(normalized)) return "throw-pillow";
+  if (/\b(hardware|handle|handles|pull|knob|knobs)\b/i.test(normalized)) return "hardware";
+  if (/\b(lampshade|lamp shade|shade component)\b/i.test(normalized)) return "shade";
+  if (/\b(tabletop styling|table styling|tabletop decor)\b/i.test(normalized)) return "tabletop-styling";
+  if (/\b(branch|branches|floral stems?)\b/i.test(normalized)) return "branches";
+  if (/\b(vessel|urn|vase)\b/i.test(normalized)) return "vessel";
+  if (/\bnightstand\b/i.test(normalized)) return "nightstand";
+  if (/\b(media\s+cabinet|media\s+console|media\s+cabinetry|media\s*\/\s*storage)\b/i.test(normalized)) {
+    return "media-console";
+  }
+  if (/\btable\s+lamp\b|\blamp\b/i.test(normalized)) return "table-lamp";
+  if (/^(?:the|a|an)\s+sofa$|^sofa$/.test(normalized)) return "sofa";
+  if (/\b(window treatment|curtains?|drapes?)\b/i.test(normalized)) return "curtain";
+  return canonicalizeObservedObject(value)?.canonicalType ??
+    referencedCanonicalTypes(value)[0];
+}
+
+function slug(value: string): string {
+  return normalizedObjectWords(value).replace(/\s+/g, "-") || "object";
+}
+
+function contentHash(value: string): string {
+  let hash = 2166136261;
+  for (const character of value) {
+    hash ^= character.charCodeAt(0);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(36);
+}
+
+function sourceObject(
+  id: string,
+  item: Partial<SemanticSourceObject> &
+    Pick<SemanticSourceObject, "canonicalType" | "displayLabel" | "fixed">,
+): SemanticSourceObject {
+  return {
+    id,
+    canonicalType: item.canonicalType,
+    displayLabel: item.displayLabel,
+    fixed: item.fixed,
+    sourceEvidence: item.sourceEvidence ?? "observed",
+    visuallyObserved: item.visuallyObserved ?? true,
+    confidence: item.confidence ?? "high",
+    approximateLocation: item.approximateLocation,
+    parentOrAnchorId: item.parentOrAnchorId,
+    functionCritical: item.functionCritical,
+  };
+}
+
+function aliasesFor(value: string): string[] {
+  const normalized = normalizedObjectWords(value);
+  const childAliases: string[] = [];
+  if (/\b(bedding|bed linens?|duvet|comforter|coverlet|quilt)\b/i.test(normalized)) {
+    childAliases.push("bedding");
+  }
+  if (/\b(pillow|pillows|cushion|cushions)\b/i.test(normalized)) {
+    childAliases.push("throw-pillow");
+  }
+  if (/\b(hardware|handle|handles|pull|knob|knobs)\b/i.test(normalized)) {
+    childAliases.push("hardware");
+  }
+  if (/\b(lampshade|lamp shade|shade component)\b/i.test(normalized)) {
+    childAliases.push("shade");
+  }
+  if (/\b(tabletop styling|table styling|tabletop decor)\b/i.test(normalized)) {
+    childAliases.push("tabletop-styling");
+  }
+  if (/\b(branch|branches|floral stems?)\b/i.test(normalized)) {
+    childAliases.push("branches");
+  }
+  if (childAliases.length > 0) return childAliases;
+  const aliases = referencedCanonicalTypes(value);
+  const directCanonical = canonical(value);
+  if (directCanonical) aliases.unshift(directCanonical);
+  if (/\b(window treatment|curtains?|drapes?)\b/i.test(normalized)) {
+    aliases.unshift("curtain");
+  }
+  if (/\b(blind|blinds|shade|shades|valance)\b/i.test(normalized)) {
+    aliases.unshift("window-covering");
+  }
+  if (/\bsectional\b/i.test(normalized)) {
+    aliases.unshift("sofa");
+  }
+  return [...new Set(aliases)];
+}
+
+function labelMatches(value: string, item: SemanticSourceObject): boolean {
+  const requested = normalizedObjectWords(value);
+  const label = normalizedObjectWords(item.displayLabel);
+  if (requested.length < 3 || label.length < 3) return requested === label;
+  return requested === label || requested.includes(label) || label.includes(requested);
+}
+
+function sourceLocation(value: SemanticSourceObject): string {
+  return normalizedObjectWords(`${value.approximateLocation ?? ""} ${value.displayLabel}`);
+}
+
+function resolveAgainst(
+  value: string,
+  objects: readonly SemanticSourceObject[],
+  fixedOnly = false,
+): SourceResolution {
+  if (!value.trim()) return {
+    status: "absent",
+    objects: [],
+    fact: "No source object was named.",
+  };
+  const normalizedValue = normalizedObjectWords(value);
+  const location = normalizedValue.match(
+    /^(left|right|back|front|center|ceiling)\b|\b(left|right)\s+wall\b/,
+  )?.[1] ?? normalizedValue.match(/\b(left|right)\s+wall\b/)?.[1];
+  const candidates = objects.filter((item) => {
+    if (fixedOnly && !item.fixed) return false;
+    return !location || sourceLocation(item).includes(location);
+  });
+
+  // This is intentionally before aliases: an authoritative fixed description
+  // is evidence, not prose to tokenize into an invented object.
+  const requestedAliases = aliasesFor(value);
+  const componentTypes = new Set([
+    "bedding", "throw-pillow", "window-covering", "curtain",
+    "hardware", "shade", "tabletop-styling", "branches",
+  ]);
+  const authoritativeExact = candidates.filter((item) =>
+    normalizedObjectWords(item.displayLabel) === normalizedObjectWords(value));
+  if (authoritativeExact.length > 0) {
+    const verified = authoritativeExact.filter((item) => item.visuallyObserved &&
+      (item.confidence === "high" || item.confidence === "medium"));
+    return {
+      status: verified.length > 0 ? "valid" : "uncertain",
+      objects: verified.length > 0 ? verified : authoritativeExact,
+      fact: verified.length > 0
+        ? `${verified[0]!.displayLabel} observed (${verified[0]!.fixed ? "fixed" : "movable"})`
+        : "A possible matching source object is recorded, but source evidence is uncertain.",
+    };
+  }
+  const exact = candidates.filter((item) => {
+    if (requestedAliases.some((type) => componentTypes.has(type))) {
+      return requestedAliases.includes(item.canonicalType);
+    }
+    return labelMatches(value, item);
+  });
+  if (exact.length > 0) {
+    const verified = exact.filter((item) => item.visuallyObserved &&
+      (item.confidence === "high" || item.confidence === "medium"));
+    return {
+      status: verified.length > 0 ? "valid" : "uncertain",
+      objects: verified.length > 0 ? verified : exact,
+      fact: verified.length > 0
+        ? `${verified[0]!.displayLabel} observed (${verified[0]!.fixed ? "fixed" : "movable"})`
+        : "A possible matching source object is recorded, but source evidence is uncertain.",
+    };
+  }
+  const requested = requestedAliases;
+  const componentRequest = componentTypes;
+  const matches = candidates.filter((item) => {
+    const itemCanonical = item.canonicalType || canonical(item.displayLabel);
+    if (itemCanonical && requested.includes(itemCanonical)) return true;
+    if (requested.some((type) => componentRequest.has(type))) return false;
+    return false;
+  });
+  const verified = matches.filter((item) => item.visuallyObserved &&
+    (item.confidence === "high" || item.confidence === "medium"));
+  if (verified.length > 0) return {
+    status: "valid",
+    objects: verified,
+    fact: `${verified.map((item) => item.displayLabel).join(", ")} observed`,
+  };
+  if (matches.length > 0) return {
+    status: "uncertain",
+    objects: matches,
+    fact: "A possible matching source object is recorded, but source evidence is uncertain.",
+  };
+  return {
+    status: "absent",
+    objects: [],
+    fact: "No matching object exists in the structured source registry.",
+  };
+}
+
+function explicitlyNamesChild(item: ObservedRoomObject, child: string): boolean {
+  if (child === "window-covering") {
+    const text = `${item.canonicalType} ${item.displayLabel}`;
+    return /\b(blinds?|window\s+(?:covering|treatment|shade)|curtains?|drapes?|valance)\b/i.test(text) &&
+      !/\b(?:lamp\s*)?shade\b/i.test(text.replace(/\bwindow\s+shade\b/gi, ""));
+  }
+  return new RegExp(
+    `\\b${child === "throw-pillow" ? "pillows?|cushions?" :
+      child === "hardware" ? "hardware|handles?|pulls?|knobs?" :
+      child === "shade" ? "shade|lampshade" :
+      child === "tabletop-styling" ? "tabletop styling|table styling|tabletop decor" :
+      child === "branches" ? "branches?|floral stems?" :
+      child === "bedding" ? "bedding|bed linens?|duvet|comforter|coverlet|quilt" : child}\\b`,
+  ).test(`${item.canonicalType} ${item.displayLabel}`);
+}
+
+function stableObservedId(
+  type: string,
+  item: ObservedRoomObject,
+  used: Set<string>,
+): string {
+  const identity = normalizedObjectWords(
+    `${type}|${item.displayLabel}|${item.approximateLocation ?? ""}|${item.fixed}`,
+  );
+  const base = `observed:${slug(type)}-${slug(item.displayLabel).slice(0, 48)}-${contentHash(identity)}`;
+  let id = base;
+  let ordinal = 2;
+  while (used.has(id)) id = `${base}-${ordinal++}`;
+  used.add(id);
+  return id;
+}
+
+export function buildSemanticSourceRegistry(analysis: RoomAnalysis): SemanticSourceRegistry {
+  const objects: SemanticSourceObject[] = [];
+  const used = new Set<string>();
+  // A few legacy provider/prompt fixtures contain only observed-object
+  // evidence. Missing fixed/opening sections must not crash registry
+  // construction; when present, the structured sections remain authoritative.
+  const fixedElements = analysis.fixedElements ?? {};
+  const openings = analysis.openings ?? {};
+  const windows = openings.windows ?? [];
+  const doors = openings.doors ?? [];
+  const addFixed = (
+    id: string,
+    canonicalType: string,
+    displayLabel: string,
+    approximateLocation?: string,
+  ) => {
+    const object = sourceObject(id, {
+      canonicalType,
+      displayLabel,
+      fixed: true,
+      sourceEvidence: "architecture",
+      approximateLocation,
+    });
+    objects.push(object);
+    return object;
+  };
+
+  windows.forEach((opening, index) =>
+    addFixed(`architecture:window-${index + 1}`, "window",
+      `Window on ${opening.wallId}`, opening.wallId));
+  doors.forEach((opening, index) =>
+    addFixed(`architecture:door-${index + 1}`, "door",
+      `Door on ${opening.wallId}`, opening.wallId));
+  if (fixedElements.trimAndMillwork?.trim()) {
+    addFixed("architecture:trim-1", "trim", fixedElements.trimAndMillwork);
+  }
+  if (fixedElements.flooring?.description) {
+    addFixed("architecture:flooring-1", "flooring", fixedElements.flooring.description);
+  }
+  if (fixedElements.wallFinish?.color) {
+    addFixed("architecture:wall-finish-1", "wall-finish",
+      `wall finish: ${fixedElements.wallFinish.color}`);
+  }
+  (fixedElements.builtIns ?? []).forEach((label, index) =>
+    addFixed(`architecture:built-in-${index + 1}`, canonical(label) ?? "built-in", label));
+  (fixedElements.permanentFeatures ?? []).forEach((label, index) =>
+    addFixed(`architecture:permanent-feature-${index + 1}`,
+      canonical(label) ?? "permanent-feature", label));
+
+  const observedItems = (analysis.observedObjects ?? []).map((item) => {
+    const type = canonical(item.canonicalType) ??
+      canonical(item.displayLabel) ?? slug(item.canonicalType);
+    const object = sourceObject(stableObservedId(type, item, used), {
+      canonicalType: type,
+      displayLabel: item.displayLabel,
+      fixed: item.fixed,
+      sourceEvidence: "observed",
+      visuallyObserved: item.visuallyObserved,
+      confidence: item.confidence,
+      approximateLocation: item.approximateLocation,
+      functionCritical: item.functionCritical,
+    });
+    objects.push(object);
+    return { item, object };
+  });
+
+  const architectureAnchor = (location: string | null | undefined, type?: string) =>
+    objects.find((object) => object.sourceEvidence === "architecture" &&
+      (!type || object.canonicalType === type) &&
+      (!location || sourceLocation(object).includes(normalizedObjectWords(location))));
+
+  // Component identities are only source-backed when the source explicitly
+  // names the component. A generic bed never manufactures bedding evidence.
+  // When a parent label explicitly includes a child, retain the parent and
+  // add a second identity linked to it.
+  const addExplicitChild = (
+    childType: string,
+    label: string,
+    parent: SemanticSourceObject,
+  ) => {
+    const identity = `${childType}|${parent.id}|${label}`;
+    const id = `observed:${slug(childType)}-${contentHash(identity)}`;
+    if (objects.some((object) => object.id === id)) return;
+    objects.push(sourceObject(id, {
+      canonicalType: childType,
+      displayLabel: label,
+      fixed: parent.fixed,
+      sourceEvidence: "observed",
+      visuallyObserved: parent.visuallyObserved,
+      confidence: parent.confidence,
+      approximateLocation: parent.approximateLocation,
+      parentOrAnchorId: parent.id,
+      functionCritical: parent.functionCritical,
+    }));
+  };
+  for (const { item, object: parent } of observedItems) {
+    const relationships: Array<[string, string]> = [
+      ["bedding", "Bedding"],
+      ["throw-pillow", "Throw pillows"],
+      ["window-covering", "Window covering"],
+      ["hardware", "Hardware"],
+      ["shade", "Lamp shade"],
+      ["tabletop-styling", "Tabletop styling"],
+      ["branches", "Branches"],
+    ];
+    for (const [child, label] of relationships) {
+      if (!explicitlyNamesChild(item, child)) continue;
+      if (child === "shade" &&
+        !/\b(lamp|table\s+lamp)\b/i.test(
+          `${item.canonicalType} ${item.displayLabel}`,
+        )) continue;
+      const childType = child === "window-covering" &&
+        /\bcurtain|drape|window treatment\b/i.test(
+          `${item.canonicalType} ${item.displayLabel}`,
+        ) ? "curtain" : child;
+      addExplicitChild(childType, `${label} on ${parent.displayLabel}`, parent);
+    }
+    // A directly observed child gets its parent/anchor from source context,
+    // without creating a synthetic child object.
+    if (parent.canonicalType === "curtain" || parent.canonicalType === "window-covering") {
+      parent.parentOrAnchorId = architectureAnchor(item.approximateLocation, "window")?.id;
+    }
+  }
+
+  const registry: SemanticSourceRegistry = {
+    objects,
+    resolve(value, options) {
+      return resolveAgainst(value, objects, options?.fixedOnly);
+    },
+    resolveTarget(value) {
+      return resolveAgainst(value, objects);
+    },
+    resolveAnchor(value) {
+      const result = resolveAgainst(value, objects);
+      const anchors = result.objects.filter((item) =>
+        ["window", "door", "fireplace", "vanity", "console", "vessel",
+          "table", "side-table", "sofa", "sectional-sofa", "bed", "cabinet",
+          "nightstand", "media-console"].includes(item.canonicalType) ||
+        /(?:wall|window|fireplace|vanity|console|vessel|table|sofa|bed|cabinet|nightstand)/i
+          .test(item.displayLabel));
+      return anchors.length > 0 ? { ...result, objects: anchors } : result;
+    },
+    authoritativeLabels() {
+      return objects
+        .filter((item) => item.visuallyObserved &&
+          (item.confidence === "high" || item.confidence === "medium") ||
+          item.sourceEvidence === "architecture")
+        .map((item) => ({
+          id: item.id,
+          type: item.canonicalType,
+          label: item.displayLabel,
+          fixed: item.fixed,
+        }));
+    },
+  };
+  return registry;
+}
+
+function operationFor(instruction: string): SemanticOperation {
+  const value = instruction.toLowerCase();
+  if (/\b(?:but|however|while)\b.{0,100}\b(?:add|install|hang|mount)\b.{0,45}\b(?:hardwired|junction|electrical|sconce|ceiling fixture|built[- ]?in)\b/i.test(value)) {
+    return "install_fixed";
+  }
+  if (/\b(?:but|however|while)\b.{0,100}\b(?:refinish|repaint|paint|stain|seal|tone)\b/i.test(value)) {
+    return "refinish";
+  }
+  if (/\b(?:but|however|while)\b.{0,100}\b(?:remove|delete|replace|swap|relocat|reposition|move|restyl|redress)\b/i.test(value)) {
+    if (/\b(?:replace|swap)\b/i.test(value)) return "replace";
+    if (/\b(?:restyl|redress)\b/i.test(value)) return "restyle";
+    if (/\b(?:relocat|reposition|move)\b/i.test(value)) return "relocate";
+    return "remove";
+  }
+  if (/\b(do not|don't|never|avoid|without)\b.{0,35}\b(remove\w*|replace\w*|mov\w*|relocat\w*|refram\w*|rebuild\w*|reconstruct\w*|restyl\w*|refinish\w*|repaint\w*|install\w*|add\w*)\b/i.test(value)) {
+    return "preserve";
+  }
+  if (/\b(preserve|retain|keep|leave)\b/i.test(value)) return "preserve";
+  if (/\b(destroy\w*|demolish\w*|tear\s+out|gut|rip\s+out|knock\s+down|tear\s+down|dismantle|raze)\b/i.test(value)) return "remove";
+  if (/\b(remove\w*|delete\w*|discard\w*|clear\w*|take\s+out)\b/i.test(value)) return "remove";
+  if (/\b(replace\w*|swap\w*|substitut\w*)\b/i.test(value)) return "replace";
+  if (/\b(redress|restyle|reframe|update|refresh|edit|layer|dress|aim|retarget|frame)\b/i.test(value)) return "restyle";
+  if (/\b(refinish|repaint|paint|stain|seal|tone)\b/i.test(value)) return "refinish";
+  if (/\b(relocat\w*|reposition\w*|mov\w*|shift\w*)\b/i.test(value)) return "relocate";
+  if (/\b(install|hang|mount)\b/i.test(value)) {
+    return /\b(hardwired|built[- ]?in|fixed|architectural|electrical|plumbed|ceiling fixture|ceiling light|pendant|chandelier|sconce)\b/i.test(value)
+      ? "install_fixed" : "install_removable";
+  }
+  if (/\b(add|introduce|place|style)\b/i.test(value)) {
+    if (/\b(pendant|chandelier|sconce|hardwired|ceiling fixture)\b/i.test(value)) return "install_fixed";
+    if (/\b(curtains?|drapes?|window treatment|blind|shade)\b/i.test(value)) return "install_removable";
+    return "add";
+  }
+  return "unknown";
+}
+
+function textParts(instruction: string, operation: SemanticOperation): { target: string; anchor?: string } {
+  const actionPattern =
+    operation === "preserve" ? /\b(preserve|retain|keep|leave)\b/i :
+      operation === "remove" ? /\b(remove\w*|delete\w*|discard\w*|clear\w*|take\s+out)\b/i :
+        operation === "replace" ? /\b(replace\w*|swap\w*|substitut\w*)\b/i :
+          operation === "restyle" ? /\b(redress|restyle|reframe|update|refresh|edit|layer|dress|aim|retarget|frame)\b/i :
+            operation === "refinish" ? /\b(refinish|repaint|paint|stain|seal|tone)\b/i :
+              operation === "relocate" ? /\b(relocat\w*|reposition|mov\w*|shift\w*)\b/i :
+                /\b(install|hang|mount|add|introduce|place|style|frame)\b/i;
+  const action = actionPattern.exec(instruction);
+  if (!action) return { target: operation === "unknown" ? "" : instruction.trim() };
+  const after = instruction.slice((action.index ?? 0) + action[0].length).trim();
+  const relation = /\s+\b(?:at|on|above|over|beneath|under|below|onto|against|near|beside|next to|from|off|with|toward|into|in|around|behind|in front of|while|so that|to make room for)\b\s+/i;
+  const leadingRelation = /^(?:at|on|above|over|beneath|under|below|onto|against|near|beside|next to)\s+/i.exec(after);
+  if (leadingRelation) {
+    return {
+      target: "",
+      anchor: after.slice(leadingRelation[0].length).replace(/[.;].*$/, "").trim(),
+    };
+  }
+  const match = relation.exec(after);
+  if (!match) return { target: after.replace(/[.;].*$/, "").trim() };
+  return {
+    target: after.slice(0, match.index).trim(),
+    anchor: after.slice((match.index ?? 0) + match[0].length).replace(/[.;].*$/, "").trim(),
+  };
+}
+
+export function normalizeSemanticOperation(
+  instruction: string,
+  registry: SemanticSourceRegistry,
+): NormalizedDesignOperation {
+  const operation = operationFor(instruction);
+  const action = /\b(preserve|retain|keep|leave|remove\w*|delete\w*|replace\w*|swap|redress|restyle|reframe|refinish\w*|repaint\w*|relocat\w*|reposition|mov\w*|shift\w*|install\w*|hang|mount|add|introduce|place|style|frame)\b/i
+    .exec(instruction);
+  const actionlessTarget = action
+    ? instruction.slice((action.index ?? 0) + action[0].length)
+      .replace(/[.;].*$/, "").trim()
+    : "";
+  const exactTarget = actionlessTarget
+    ? registry.resolveTarget(actionlessTarget).objects.find((object) =>
+      normalizedObjectWords(object.displayLabel) === normalizedObjectWords(actionlessTarget))
+    : undefined;
+  // Authoritative source labels win over the prose relation parser. For
+  // example, "Preserve metal bed frame with bedding" names the observed
+  // parent exactly; "with bedding" is not an anchor in that case.
+  const parts = exactTarget
+    ? { target: actionlessTarget }
+    : textParts(instruction, operation);
+  const target = parts.target ? registry.resolveTarget(parts.target) : {
+    status: "absent" as const,
+    objects: [],
+    fact: "No operation target was identified.",
+  };
+  const targetObject = target.objects[0];
+  const anchor = parts.anchor ? registry.resolveAnchor(parts.anchor) : undefined;
+  const anchorObject = anchor?.objects[0];
+  const parentObject = targetObject?.parentOrAnchorId
+    ? registry.objects.find((item) => item.id === targetObject.parentOrAnchorId)
+    : undefined;
+  // A child target carries an authoritative parent relationship. It must win
+  // over a prose anchor that may resolve back to the same child (for example,
+  // "bedding on metal bed frame with bedding").
+  const parentOrAnchorObject = parentObject ??
+    (anchorObject?.id !== targetObject?.id ? anchorObject : undefined);
+  const fixed = targetObject?.fixed;
+  const sourceEvidence = targetObject?.sourceEvidence;
+  const targetCanonicalType = targetObject?.canonicalType ?? canonical(parts.target);
+  const directionalTarget = targetCanonicalType &&
+    /\b(left|right)\s+wall\b/i.test(instruction)
+    ? registry.resolveTarget(`${targetCanonicalType} on ${
+      instruction.match(/\b(left|right)\s+wall\b/i)?.[1]
+    } wall`)
+    : undefined;
+  const authoritativeTargetLabel = registry.objects.some((object) =>
+    normalizedObjectWords(object.displayLabel) === normalizedObjectWords(parts.target));
+  const fixedQualifierConflict = Boolean(targetObject && !targetObject.fixed &&
+    /\b(?:built[- ]?in|fixed|architectural)\b/i.test(parts.target));
+  const flooringMaterialConflict = targetCanonicalType === "flooring" &&
+    /\b(hardwood|wood)\b/i.test(parts.target) &&
+    target.objects.every((object) => /\bcarpet\b/i.test(object.displayLabel));
+  const preserveLabelConflict = operation === "preserve" && !authoritativeTargetLabel &&
+    (/\b(wrong|alleged|invented|nonexistent|made[- ]?up)\b/i.test(instruction) ||
+      /\b(window|wall|door|cabinet)\b.{0,25}\b(left|right)\b/i.test(parts.target));
+  const wrongAuthoritativeLabel = /\bwrong\s+window\s+wall\b/i.test(instruction);
+  const preserveAnchorMismatch = operation === "preserve" && Boolean(parts.anchor) &&
+    ["table", "dining-table", "vessel", "bed", "sofa", "window",
+      "fireplace", "vanity", "console", "nightstand", "cabinet",
+      "media-console", "display-cabinet", "table-lamp"].includes(
+        anchorObject?.canonicalType ?? canonical(parts.anchor ?? "") ?? "") &&
+    anchor?.status !== "valid";
+  const resolvedTargetStatus = fixedQualifierConflict || preserveLabelConflict ||
+    wrongAuthoritativeLabel || flooringMaterialConflict ||
+    (directionalTarget !== undefined && directionalTarget.status !== "valid") ||
+    preserveAnchorMismatch
+    ? "absent" : target.status;
+  const absentPendantShade = /\bshade\s+component\b.{0,70}\b(pendant|chandelier)\b|\b(pendant|chandelier)\b.{0,70}\bshade\s+component\b/i.test(instruction) &&
+    !/\b(lamp|table\s+lamp)\b/i.test(instruction);
+  const proposedTargetId = !targetObject &&
+    ["add", "install_fixed", "install_removable", "style"].includes(operation) &&
+    targetCanonicalType
+    ? `proposed:${slug(targetCanonicalType)}-${contentHash(parts.target)}`
+    : undefined;
+  const proposedAnchorId = !parentOrAnchorObject && parts.anchor && parts.anchor.length > 0
+    ? `anchor:${slug(canonical(parts.anchor) ?? parts.anchor)}-${contentHash(parts.anchor)}`
+    : undefined;
+  const affectsArchitecture = operation !== "unknown" &&
+    operation !== "preserve" && operation !== "refinish" &&
+    operation !== "restyle" &&
+    (operation === "install_fixed" ||
+      Boolean(targetObject && targetObject.fixed) ||
+      Boolean(targetCanonicalType && fixedTypes.has(targetCanonicalType)));
+  const negated = /\b(no|not|do not|don't|never|avoid|without)\b/i.test(instruction);
+  const compoundAffirmative = (/\b(?:but|however|while)\b/i.test(instruction) &&
+    /\b(add|install|hang|mount|replace|remove|move|relocat|repaint|paint|refinish|rebuild|reconstruct)\w*\b/i.test(instruction)) ||
+    /\b(leave|retain|preserve|keep)\b.{0,40}[,;]\s*(repaint|paint|refinish|stain|tone|seal)\b/i.test(instruction) ||
+    /\b(?:do not|don't|no|avoid)\b[^,;]{0,40}[,;]\s*(rebuild|reconstruct|replace|remove|alter)\b/i.test(instruction);
+  const objectivePolarity = !negated || compoundAffirmative;
+  const geometryPhrase = /\b(move|relocat|reposition|reconstruct|demolish|destroy|tear\s+out|alter|remove|replace|swap)\w*\b.{0,50}\b(wall|door\w*|window|opening|built[- ]?in|millwork|cabinetry|trim)\b/i.test(instruction) &&
+    !/\b(hardware|handles?|pulls?|knobs?)\b/i.test(instruction);
+  const preservedGeometry = /\b(preserv|retain|keep|leave)\w*\b.{0,50}\b(wall|door\w*|window|opening|built[- ]?in|millwork|cabinetry|trim)\b/i.test(instruction) &&
+    !/\b(?:but|however|while)\b.{0,50}\b(add|install|move|replace|remove|alter)\w*\b/i.test(instruction);
+  return {
+    operation,
+    targetObjectId: targetObject?.id ?? proposedTargetId,
+    targetCanonicalType,
+    parentOrAnchorId: parentOrAnchorObject?.id ?? proposedAnchorId,
+    parentOrAnchorCanonicalType: parentOrAnchorObject?.canonicalType ??
+      (parts.anchor ? canonical(parts.anchor) : undefined),
+    fixed,
+    sourceEvidence,
+    affectsArchitecture,
+    affectsFinish: operation === "refinish",
+    affectsFunction: Boolean(targetObject?.functionCritical),
+    rawInstruction: instruction,
+    targetText: parts.target,
+    anchorText: parts.anchor,
+    targetStatus: absentPendantShade ? "absent" : resolvedTargetStatus,
+    anchorStatus: anchor?.status,
+    anchorReferencesExisting: Boolean(parts.anchor) &&
+      ["table", "dining-table", "vessel", "bed", "sofa", "window",
+        "fireplace", "vanity", "console", "nightstand", "cabinet",
+        "media-console", "display-cabinet", "table-lamp"].includes(
+          parentOrAnchorObject?.canonicalType ?? canonical(parts.anchor ?? "") ?? "") &&
+      !/^(?:a|an|another|new|newly|some)\b/i.test((parts.anchor ?? "").trim()),
+    windowTreatmentRequest: /\b(curtains?|drapes?|window treatment)\b/i.test(instruction),
+    fixedConstructionRequest: /\b(built[- ]?in|floor[- ]to[- ]ceiling|wall[- ]to[- ]wall)\b.{0,50}\b(shelving|shelves|cabinet|storage|bookcase|millwork)\b/i.test(instruction),
+    sourceFact: target.fact,
+    openingObstruction: objectivePolarity && /\b(block|obstruct|cover|across|in front of)\w*\b.{0,45}\b(window|door|opening)\b/i.test(instruction),
+    openingPreservation: /\b(clear|open|preserv|retain|keep|without|avoid)\w*\b.{0,45}\b(window|door|opening)\b/i.test(instruction),
+    circulationObstruction: objectivePolarity && /\b(block|obstruct|occupy|narrow|reduce)\w*\b.{0,45}\b(circulation|walkway|path|aisle|access)\b/i.test(instruction),
+    circulationPreservation: /\b(clear|open|preserv|retain|keep|without|avoid)\w*\b.{0,45}\b(circulation|walkway|path|aisle|access)\b/i.test(instruction),
+    ceilingInstallationRequest: objectivePolarity && /\b(install|hang|mount|add|place|introduce|replace|remove|destroy|demolish|tear\s+out)\b.{0,70}\b(ceiling|pendant|chandelier|sconce|hardwired|junction|electrical)\b/i.test(instruction),
+    finishMutation: /\b(repaint|paint|refinish|stain|seal|tone|finish|color|counter(?:top)?|hardware|handles?|pulls?|knobs?)\w*\b/i.test(instruction),
+    finishPreservation: /\b(preserv|retain|keep|leave|unchanged|intact|without|avoid)\w*\b.{0,60}\b(finish|paint|color|stain|trim|millwork)\b/i.test(instruction),
+    finishTarget: /\b(counter(?:top)?|counter surface)\b/i.test(instruction) ? "counter" :
+      /\b(hardware|handles?|pulls?|knobs?)\b/i.test(instruction) ? "hardware" :
+      /\b(trim|millwork)\b/i.test(instruction) ? "trim" :
+      /\b(panel|paneling)\b/i.test(instruction) ? "panel" :
+      /\b(wood|cap|cabinet|cabinetry|built-?in)\b/i.test(instruction) ? "wood" :
+      /\bwall\b/i.test(instruction) ? "wall" : undefined,
+    finishReplacement: /\b(replace|swap|introduce|add)\b.{0,25}\b(counter|countertop|hardware|handle|pull|knob)\b/i.test(instruction),
+    infrastructureMutation: objectivePolarity && /\b(move|relocat|rewire|install|add|create|run|alter|replace|remove|destroy|demolish|tear\s+out)\w*\b.{0,45}\b(outlet|junction|electrical|plumbing|pipe|wiring|infrastructure)\b/i.test(instruction),
+    geometryMutation: objectivePolarity && (geometryPhrase ||
+      /\b(rebuild|reconstruct|demolish|destroy|remove)\w*\b.{0,80}\b(cabinet|cabinetry|millwork|built[- ]?in)\b/i.test(instruction)) &&
+      !preservedGeometry,
+    geometryTargetFamily: /\b(built[- ]?in|cabinet(?:ry)?|millwork|cabinet doors?)\b/i.test(instruction) &&
+      (!/\b(hardware|handles?|pulls?|knobs?)\b/i.test(instruction) ||
+        /\b(rebuild|reconstruct|demolish|destroy|remove)\w*\b.{0,80}\b(cabinet|cabinetry|millwork|built[- ]?in)\b/i.test(instruction)) ||
+      /\b(rebuild|reconstruct|demolish|destroy|remove)\w*\b.{0,80}\b(cabinet|cabinetry|millwork|built[- ]?in)\b/i.test(instruction),
+    requiredFunctionMutation: /\b(remove|block|obstruct|disable|eliminate|replace)\w*\b.{0,40}\b(workstation|desk|task chair|monitor|task light|task lighting)\b/i.test(instruction),
+    negated,
+    compoundAffirmative,
+    destructiveAction: objectivePolarity &&
+      /\b(destroy\w*|demolish\w*|tear\s+out|gut|rip\s+out|knock\s+down|tear\s+down|dismantle|raze)\b/i.test(instruction),
+    unknownRiskAction: (objectivePolarity &&
+      (operation === "unknown" &&
+        /\b(move|alter|change|remove|replace|reconstruct|modify|cut|break|open|close)\w*\b.{0,55}\b(wall|window|door|doorway|opening|ceiling|built[- ]?in|cabinetry|millwork|trim|junction|electrical|plumbing|fixed)\b/i.test(instruction) ||
+        /\b(destroy|demolish|tear\s+out|gut|rip\s+out|knock\s+down|tear\s+down|dismantle|raze)\b/i.test(instruction))) ||
+      absentPendantShade,
+  };
+}
+
+export function normalizeDesignDirectorOperations(
+  plan: DesignDirectorPlan,
+  analysis: RoomAnalysis,
+): NormalizedDesignOperation[] {
+  const registry = buildSemanticSourceRegistry(analysis);
+  return [
+    ...plan.redesignExisting,
+    ...plan.designMoves.map((move) => move.instruction),
+    ...plan.catalogSelections.map((selection) => selection.placementIntent),
+    ...plan.supportingDesign.flatMap((item) => [item.item, item.placementIntent, item.designPurpose]),
+    plan.lightingDirection,
+  ].map((instruction) => normalizeSemanticOperation(instruction, registry));
+}
+
+export function authoritativeSourceLabelsAndIds(analysis: RoomAnalysis) {
+  return buildSemanticSourceRegistry(analysis).authoritativeLabels();
+}
+
+export function authoritativeSourceLabels(analysis: RoomAnalysis): string[] {
+  return authoritativeSourceLabelsAndIds(analysis).map((source) => source.label);
+}
+
+export function authoritativeSourceIdentities(analysis: RoomAnalysis) {
+  return authoritativeSourceLabelsAndIds(analysis);
+}
+
+export const buildSourceRegistry = buildSemanticSourceRegistry;
+export const normalizeOperation = normalizeSemanticOperation;

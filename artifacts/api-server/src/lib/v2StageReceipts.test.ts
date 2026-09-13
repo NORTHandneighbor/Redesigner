@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockSet = vi.hoisted(() => vi.fn());
+const mockSql = vi.hoisted(() => vi.fn((_strings: unknown, ...values: unknown[]) => ({
+  kind: "atomic-jsonb-merge",
+  values,
+})));
 const mockUpdate = vi.hoisted(() => vi.fn(() => ({
   set: (values: unknown) => {
     mockSet(values);
@@ -20,13 +24,15 @@ vi.mock("@workspace/db", () => ({
 vi.mock("drizzle-orm", () => ({
   and: vi.fn((...conditions: unknown[]) => conditions),
   eq: vi.fn((column: unknown, value: unknown) => ({ column, value })),
-  sql: vi.fn(() => ({ kind: "atomic-jsonb-merge" })),
+  sql: mockSql,
 }));
 
 import {
   runV2Stage,
+  runV2CorrectionStage,
   sanitizeV2Failure,
   V2_RECEIPT_STAGES,
+  type V2StageReceipt,
 } from "./v2StageReceipts.js";
 
 describe("V2 durable stage receipts", () => {
@@ -58,10 +64,10 @@ describe("V2 durable stage receipts", () => {
 
     expect(mockSet).toHaveBeenCalledTimes(2);
     expect(mockSet.mock.calls[0]?.[0]).toEqual(expect.objectContaining({
-      stageReceipts: { kind: "atomic-jsonb-merge" },
+      stageReceipts: expect.objectContaining({ kind: "atomic-jsonb-merge" }),
     }));
     expect(mockSet.mock.calls[1]?.[0]).toEqual(expect.objectContaining({
-      stageReceipts: { kind: "atomic-jsonb-merge" },
+      stageReceipts: expect.objectContaining({ kind: "atomic-jsonb-merge" }),
     }));
   });
 
@@ -83,5 +89,77 @@ describe("V2 durable stage receipts", () => {
     await expect(runV2Stage("job-id", "room_program", operation))
       .resolves.toBe("completed");
     expect(operation).toHaveBeenCalledOnce();
+  });
+
+  it("times the single correction call with a nonzero elapsed duration", async () => {
+    const correctedPlan = { designIntent: "corrected" };
+    const correctPlan = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 12));
+      return correctedPlan;
+    });
+
+    await expect(runV2CorrectionStage(
+      "job-id",
+      { id: "correction-provider", correctPlan },
+      {},
+      { info: vi.fn() },
+    )).resolves.toBe(correctedPlan);
+
+    expect(correctPlan).toHaveBeenCalledOnce();
+    const persistedReceipts = mockSet.mock.calls
+      .map(([values]) => (values as {
+        stageReceipts?: { values?: unknown[] };
+      }).stageReceipts?.values?.[1])
+      .filter((value): value is string => Boolean(value))
+      .map((value) => Object.values(JSON.parse(value))[0] as {
+        stage: string;
+        startedAt: string;
+        completedAt: string | null;
+        status: string;
+        latencyMs: number;
+        attempt: number;
+      });
+    const completed = persistedReceipts.find((receipt) =>
+      receipt.stage === "correction" && receipt.status === "success");
+    expect(completed).toEqual(expect.objectContaining({
+      stage: "correction",
+      status: "success",
+      attempt: 1,
+    }));
+    expect(completed?.latencyMs).toBeGreaterThan(0);
+    expect(Date.parse(completed?.completedAt ?? "")).toBeGreaterThanOrEqual(
+      Date.parse(completed?.startedAt ?? ""),
+    );
+  });
+
+  it("records a real failure duration without retrying correction", async () => {
+    const failure = new Error("correction provider unavailable");
+    const correctPlan = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 8));
+      throw failure;
+    });
+    const receipts: Array<{ status: string; latencyMs: number; completedAt: string | null }> = [];
+    const receiptWriter = vi.fn(async (
+      _jobId: string,
+      receipt: V2StageReceipt,
+    ) => {
+      receipts.push(receipt);
+    });
+
+    await expect(runV2CorrectionStage(
+      "job-id",
+      { id: "correction-provider", correctPlan },
+      {},
+      { info: vi.fn() },
+      receiptWriter,
+    )).rejects.toBe(failure);
+
+    expect(correctPlan).toHaveBeenCalledOnce();
+    expect(receipts).toHaveLength(2);
+    expect(receipts[1]).toEqual(expect.objectContaining({
+      status: "failure",
+      completedAt: expect.any(String),
+    }));
+    expect(receipts[1]?.latencyMs).toBeGreaterThan(0);
   });
 });

@@ -1,0 +1,619 @@
+{
+  "jobId": "4cd5f1c5-a34d-4e6a-91db-c3d5aecef7a4",
+  "roomType": "bedroom",
+  "createdAt": "2026-09-13T20:09:38.029572",
+  "initialPlan": {
+    "roomType": "bedroom",
+    "designMoves": [
+      {
+        "priority": "primary",
+        "instruction": "Make the bed the clear focal volume through lighter layered textiles, with the retained black frame outlining rather than dominating the composition."
+      },
+      {
+        "priority": "primary",
+        "instruction": "Consolidate the fragmented shelf display into one substantial artwork and one low organic gesture."
+      },
+      {
+        "priority": "primary",
+        "instruction": "Quiet the window wall with solid linen while preserving the woven blind and bright natural light."
+      },
+      {
+        "priority": "supporting",
+        "instruction": "Use matching compact oak nightstands and softly colored ceramic lamps to create calm bedside rhythm without a matching-set effect."
+      },
+      {
+        "priority": "supporting",
+        "instruction": "Keep the foreground and foot of the bed deliberately open so the room reads spacious rather than underfurnished."
+      }
+    ],
+    "designIntent": "Create a calm Earthy Modern bedroom by lightening the bed’s dominant tonal mass, simplifying the window and focal wall, and repeating warm wood, linen, ceramic, and restrained black accents without compromising circulation.",
+    "catalogDecisions": [
+      {
+        "decision": "rejected",
+        "productId": "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+        "rationale": "The tall freestanding easel would crowd the window-side circulation zone or the tighter left side, while its French Country character would reinforce the room’s existing rustic decor rather than sharpen the composition."
+      },
+      {
+        "decision": "rejected",
+        "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+        "rationale": "Its substantial black mass would be oversized for the compact bedside surfaces and unnecessarily repeat the dark metal bed; smaller warm ceramic lamps would provide better tonal balance and usable surface area."
+      }
+    ],
+    "redesignExisting": [
+      "Repaint the walls in a soft warm parchment mineral-matte finish while preserving all trim and architectural lines.",
+      "Replace the navy-dominant, visibly rumpled bedding and coral pillow grouping with a lighter tailored textile composition.",
+      "Remove both existing bedside tables, the wire laundry basket, and the current small lamps.",
+      "Remove the leaning window-frame decor, lantern, cactus, and miscellaneous shelf pieces.",
+      "Replace the patterned floral curtains with plain flax linen panels.",
+      "Remove the leaning object from beneath the window so curtains and circulation remain unobstructed.",
+      "Replace only the existing pendant shade, retaining the established ceiling connection."
+    ],
+    "stylingDirection": "Keep the bed tailored but relaxed, limit pillows and shelf objects, secure artwork rather than casually leaning heavy decor, and favor one expressive branch over numerous small accessories. Preserve breathing room around the bed and window.",
+    "supportingDesign": [
+      {
+        "item": "Pair of compact warm-oak nightstands with softly rounded fronts and discreet closed storage",
+        "designPurpose": "Introduce disciplined storage and warm natural grain without adding bulky furniture.",
+        "placementIntent": "Replace the mismatched bedside tables on either side of the bed while preserving clear access."
+      },
+      {
+        "item": "Pair of small mushroom ceramic bedside lamps with tapered oatmeal linen shades",
+        "designPurpose": "Create balanced, tactile bedside light while countering the black bed frame with softer tonal weight.",
+        "placementIntent": "Center one on each new nightstand."
+      },
+      {
+        "item": "Layered flax and parchment linen bedding with a mushroom wool coverlet, deep-blue lumbar, and restrained clay accent",
+        "designPurpose": "Lighten the bed’s oversized dark mass while retaining deep blue and clay as intentional earthy accents.",
+        "placementIntent": "Dress the existing bed with a tailored, relaxed arrangement and controlled pillow count."
+      },
+      {
+        "item": "Unpatterned flax linen curtain panels",
+        "designPurpose": "Calm the busy window wall, soften daylight, and repeat the bedding’s natural textile language.",
+        "placementIntent": "Replace the floral curtains at the existing window and retain the woven blind."
+      },
+      {
+        "item": "Wide framed abstract textile artwork in bone, bark, clay, and charcoal",
+        "designPurpose": "Give the bed wall a handcrafted focal point with enough scale to replace the fragmented farmhouse display.",
+        "placementIntent": "Secure it to the focal wall above the retained floating shelf rather than leaning loose objects over the bed."
+      },
+      {
+        "item": "Low matte ceramic vessel with one restrained branch arrangement",
+        "designPurpose": "Add organic movement and restrained asymmetry without recreating accessory clutter.",
+        "placementIntent": "Place off-center on the floating shelf beneath the artwork."
+      },
+      {
+        "item": "Shallow warm linen ceiling shade at the existing ceiling-light connection",
+        "designPurpose": "Reduce foreground heaviness and diffuse overhead light more softly across the room.",
+        "placementIntent": "Replace the oversized dark conical shade without changing the ceiling location or infrastructure."
+      }
+    ],
+    "catalogSelections": [],
+    "lightingDirection": "Use bright but softened natural illumination from the right, warm-neutral bedside light, and a diffused ceiling glow. Maintain realistic exposure, gentle dimensional shadows, gradual transitions, and natural textile texture without a cool cast or isolated orange pools.",
+    "materialDirection": "Warm parchment walls, flax linen, mushroom wool, warm oak, matte ceramic, and restrained clay and deep-blue accents, grounded by the existing black metal frame. Keep finishes tactile, non-glossy, and clean rather than distressed or rustic.",
+    "negativeDirection": "Do not add an area rug over the intact wall-to-wall carpet because the exposed floor border would become visually busy and impractical. Exclude a bench or secondary chair at the foot because the metal footboard and required circulation already occupy that zone. Exclude console or freestanding storage because no visible wall can accept its depth without narrowing access. Avoid a floor mirror or easel near the window, where it would interfere with curtains and duplicate vertical clutter.",
+    "transformationLevel": "moderate",
+    "wholeRoomAssessment": {
+      "status": "resolved",
+      "rationale": "The plan retains the room’s usable bed, architectural layout, and natural-light assets while correcting the overly dark bed, busy window, fragmented farmhouse styling, mismatched bedside pieces, and heavy overhead shade.",
+      "compositionAssessment": "The finished room will feel intentionally composed rather than merely cleared: the bed forms a lighter middle-ground anchor, the artwork and shelf resolve the background, linen curtains soften the bright window, compact oak pieces add balanced side weight, and the open foreground becomes purposeful circulation and visual breathing room."
+    },
+    "functionalRequirements": [
+      "Preserve a comfortable bed and clear access along both sides and the foot.",
+      "Provide compact bedside surfaces and soft reading light on both sides.",
+      "Maintain window privacy, daylight control, and unobstructed curtain operation.",
+      "Keep the limited floor area open and practical."
+    ],
+    "exactExistingObjectsToKeep": [
+      {
+        "object": "Black metal bed frame",
+        "reason": "Its slender structure fits the room, preserves visual openness, and provides the necessary dark grounding note once the bedding is lightened."
+      },
+      {
+        "object": "Floating wood wall shelf",
+        "reason": "The warm horizontal element reinforces the bed wall and can support a much more restrained composition."
+      },
+      {
+        "object": "Woven window blind",
+        "reason": "It supplies useful privacy and warm natural texture that complements the revised linen and oak palette."
+      }
+    ]
+  },
+  "roomAnalysis": {
+    "shape": "rectangular",
+    "version": 1,
+    "capacity": {
+      "rationale": "The room already contains the essential bedroom function with bed and two bedside surfaces. Only a few small movable additions could fit comfortably without reducing circulation.",
+      "recommendedPieceCount": {
+        "max": 3,
+        "min": 0
+      }
+    },
+    "openings": {
+      "doors": [],
+      "windows": [
+        {
+          "wallId": "right-wall",
+          "normalizedX": 0.78,
+          "normalizedWidth": 0.18
+        }
+      ]
+    },
+    "focalWall": {
+      "wallId": "back-wall",
+      "rationale": "The bed is centered against the back wall and visually anchors the room; the wall shelf above it reinforces this as the primary composition wall."
+    },
+    "confidence": "high",
+    "constraints": [
+      "Room is already functionally furnished as a bedroom; large additional pieces would crowd circulation.",
+      "Right wall window and curtains limit tall furniture placement near the window.",
+      "Left side of bed has tighter clearance than the foot of the bed.",
+      "Ceiling pendant occupies central overhead volume; avoid oversized tall headboard or canopy additions."
+    ],
+    "proportions": "balanced",
+    "naturalLight": {
+      "quality": "neutral",
+      "strength": "bright",
+      "direction": "right"
+    },
+    "fixedElements": {
+      "builtIns": [],
+      "flooring": {
+        "tone": "neutral",
+        "value": "mid",
+        "material": "carpet",
+        "description": "Low-pile neutral beige/gray carpet covering the visible floor area."
+      },
+      "wallFinish": {
+        "color": "off-white",
+        "value": "light",
+        "undertone": "warm"
+      },
+      "trimAndMillwork": "Simple white baseboards and standard painted trim; no decorative millwork observed.",
+      "permanentFeatures": [
+        "single window on right wall",
+        "ceiling-mounted light fixture",
+        "standard interior walls"
+      ]
+    },
+    "observedObjects": [
+      {
+        "fixed": false,
+        "confidence": "high",
+        "displayLabel": "metal bed frame with bedding",
+        "canonicalType": "bed",
+        "functionCritical": true,
+        "visuallyObserved": true,
+        "approximateLocation": "center-back of room"
+      },
+      {
+        "fixed": false,
+        "confidence": "high",
+        "displayLabel": "left round bedside table",
+        "canonicalType": "nightstand",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "left of bed"
+      },
+      {
+        "fixed": false,
+        "confidence": "high",
+        "displayLabel": "left bedside lamp",
+        "canonicalType": "tableLamp",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "on left bedside table"
+      },
+      {
+        "fixed": false,
+        "confidence": "medium",
+        "displayLabel": "right bedside table",
+        "canonicalType": "nightstand",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "right of bed"
+      },
+      {
+        "fixed": false,
+        "confidence": "medium",
+        "displayLabel": "right bedside lamp",
+        "canonicalType": "tableLamp",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "on right bedside table"
+      },
+      {
+        "fixed": true,
+        "confidence": "high",
+        "displayLabel": "floating wall shelf",
+        "canonicalType": "wallShelf",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "back wall above bed"
+      },
+      {
+        "fixed": false,
+        "confidence": "high",
+        "displayLabel": "leaning window-frame decor",
+        "canonicalType": "decorativeFrame",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "on wall shelf above bed"
+      },
+      {
+        "fixed": false,
+        "confidence": "high",
+        "displayLabel": "small potted cactus",
+        "canonicalType": "plant",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "on wall shelf above bed"
+      },
+      {
+        "fixed": false,
+        "confidence": "high",
+        "displayLabel": "patterned curtains",
+        "canonicalType": "windowTreatment",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "right wall window"
+      },
+      {
+        "fixed": true,
+        "confidence": "high",
+        "displayLabel": "single window",
+        "canonicalType": "window",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "right wall"
+      },
+      {
+        "fixed": true,
+        "confidence": "high",
+        "displayLabel": "large pendant ceiling light",
+        "canonicalType": "ceilingLight",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "ceiling center"
+      },
+      {
+        "fixed": false,
+        "confidence": "medium",
+        "displayLabel": "wire basket under side table",
+        "canonicalType": "laundryBasket",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "left of bed, under side table"
+      }
+    ],
+    "circulationPaths": [
+      "Clear path along the left side of the bed toward the back wall",
+      "Clear path at the foot of the bed toward the right-side window area"
+    ],
+    "observedRoomType": "bedroom",
+    "existingFurnishings": [
+      "bed",
+      "two bedside tables",
+      "two table lamps",
+      "wall shelf/decor",
+      "window curtains",
+      "ceiling pendant light"
+    ],
+    "functionCriticalItems": [
+      "bed"
+    ],
+    "estimatedFloorAreaSqFt": 140,
+    "estimatedCeilingHeightFt": 8.5
+  },
+  "correctedPlan": {
+    "roomType": "bedroom",
+    "designMoves": [
+      {
+        "priority": "primary",
+        "instruction": "Make the bed the clear focal volume through lighter layered textiles, with the retained black frame outlining rather than dominating the composition."
+      },
+      {
+        "priority": "primary",
+        "instruction": "Consolidate the fragmented shelf display into one substantial artwork and one low organic gesture."
+      },
+      {
+        "priority": "primary",
+        "instruction": "Quiet the window wall with solid linen while preserving the bright natural light and keeping the window-side path clear."
+      },
+      {
+        "priority": "supporting",
+        "instruction": "Use matching compact oak nightstands and softly colored ceramic lamps to create calm bedside rhythm without a matching-set effect."
+      },
+      {
+        "priority": "supporting",
+        "instruction": "Keep the foreground and foot of the bed deliberately open so the room reads spacious rather than underfurnished."
+      }
+    ],
+    "designIntent": "Create a calm Earthy Modern bedroom by lightening the bed’s dominant tonal mass, simplifying the window and focal wall, and repeating warm wood, linen, ceramic, and restrained black accents without compromising circulation.",
+    "catalogDecisions": [
+      {
+        "decision": "rejected",
+        "productId": "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+        "rationale": "The tall freestanding easel would crowd the window-side circulation zone or the tighter left side, while its French Country character would reinforce the room’s existing rustic decor rather than sharpen the composition."
+      },
+      {
+        "decision": "rejected",
+        "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+        "rationale": "Its substantial black mass would be oversized for the compact bedside surfaces and unnecessarily repeat the dark metal bed; smaller warm ceramic lamps would provide better tonal balance and usable surface area."
+      }
+    ],
+    "redesignExisting": [
+      "Repaint the observed off-white wall finish in a soft warm parchment mineral-matte color while preserving all wall geometry, baseboards, and standard painted trim.",
+      "Redress the bedding on the metal bed frame with bedding, replacing the navy-dominant, visibly rumpled textile arrangement and coral pillow grouping with the lighter tailored composition.",
+      "Remove the left round bedside table, left bedside lamp, right bedside table, right bedside lamp, and wire basket under side table before installing the new compact bedside composition.",
+      "Remove the leaning window-frame decor and small potted cactus from the floating wall shelf, then restyle the shelf with the approved artwork-and-vessel composition.",
+      "Replace the patterned curtains at the single window on right wall with plain flax linen panels while retaining the existing opening and trim unchanged.",
+      "Replace only the shade component of the large pendant ceiling light with the shallow linen shade, retaining the existing ceiling-mounted location and making no electrical changes."
+    ],
+    "stylingDirection": "Keep the bed tailored but relaxed, limit pillows and shelf objects, secure artwork rather than casually leaning heavy decor, and favor one expressive branch over numerous small accessories. Preserve breathing room around the bed and window.",
+    "supportingDesign": [
+      {
+        "item": "Pair of compact warm-oak nightstands with softly rounded fronts and discreet closed storage",
+        "designPurpose": "Introduce disciplined storage and warm natural grain without adding bulky furniture.",
+        "placementIntent": "Replace the mismatched bedside tables on either side of the bed while preserving the tighter left-side path and access toward the right-wall window."
+      },
+      {
+        "item": "Pair of small mushroom ceramic bedside lamps with tapered oatmeal linen shades",
+        "designPurpose": "Create balanced, tactile bedside light while countering the black bed frame with softer tonal weight.",
+        "placementIntent": "Center one on each new nightstand."
+      },
+      {
+        "item": "Layered flax and parchment linen bedding with a mushroom wool coverlet, deep-blue lumbar, and restrained clay accent",
+        "designPurpose": "Lighten the bed’s oversized dark mass while retaining deep blue and clay as intentional earthy accents.",
+        "placementIntent": "Redress the existing bed with a tailored, relaxed arrangement and controlled pillow count."
+      },
+      {
+        "item": "Unpatterned flax linen curtain panels",
+        "designPurpose": "Calm the busy window wall, soften daylight, and repeat the bedding’s natural textile language while maintaining privacy control.",
+        "placementIntent": "Install at the existing right-wall window in place of the observed patterned treatment, using a length and fullness that clear the floor and operate without obstructing circulation."
+      },
+      {
+        "item": "Wide framed abstract textile artwork in bone, bark, clay, and charcoal",
+        "designPurpose": "Give the bed wall a handcrafted focal point with enough scale to replace the fragmented farmhouse display.",
+        "placementIntent": "Secure it to the focal wall above the retained floating shelf."
+      },
+      {
+        "item": "Low matte ceramic vessel with one restrained branch arrangement",
+        "designPurpose": "Add organic movement, vertical variation, and restrained asymmetry without recreating accessory clutter.",
+        "placementIntent": "Place off-center on the floating shelf beneath the artwork."
+      },
+      {
+        "item": "Shallow warm linen ceiling shade compatible with the observed ceiling-mounted fixture",
+        "designPurpose": "Reduce foreground heaviness and diffuse overhead light more softly across the room.",
+        "placementIntent": "Use it as the replacement shade component of the existing central ceiling light without moving the fixture or altering electrical infrastructure."
+      }
+    ],
+    "catalogSelections": [],
+    "lightingDirection": "Use bright but softened natural illumination from the right, warm-neutral bedside light, and a diffused ceiling glow. Maintain realistic exposure, gentle dimensional shadows, gradual transitions, and natural textile texture without a cool cast or isolated orange pools.",
+    "materialDirection": "Warm parchment walls, flax linen, mushroom wool, warm oak, matte ceramic, and restrained clay and deep-blue accents, grounded by the existing black metal frame. Keep finishes tactile, non-glossy, and clean rather than distressed or rustic.",
+    "negativeDirection": "Do not add an area rug over the intact wall-to-wall carpet because the exposed floor border would become visually busy and impractical. Exclude a bench or secondary chair at the foot because the metal footboard and required circulation already occupy that zone. Exclude console or freestanding storage because no visible wall can accept its depth without narrowing access. Avoid a floor mirror or easel near the window, where it would interfere with curtains and duplicate vertical clutter.",
+    "transformationLevel": "moderate",
+    "wholeRoomAssessment": {
+      "status": "resolved",
+      "rationale": "The plan retains the room’s usable bed, architectural layout, and natural-light assets while correcting the overly dark bed, busy window, fragmented farmhouse styling, mismatched bedside pieces, and heavy overhead shade.",
+      "compositionAssessment": "The finished room will feel intentionally composed rather than merely cleared: the bed forms a lighter middle-ground anchor, the artwork and shelf resolve the background, linen curtains soften the bright window, compact oak pieces add balanced side weight, and the open foreground becomes purposeful circulation and visual breathing room."
+    },
+    "functionalRequirements": [
+      "Preserve a comfortable bed and clear access along both sides and the foot.",
+      "Provide compact bedside surfaces and soft reading light on both sides.",
+      "Maintain window privacy, daylight control, and unobstructed curtain operation.",
+      "Keep the limited floor area open and practical."
+    ],
+    "exactExistingObjectsToKeep": [
+      {
+        "object": "metal bed frame with bedding",
+        "reason": "Retain the functional bed and slender metal frame as the room’s grounding structure, while redressing its removable bedding in the approved lighter palette."
+      },
+      {
+        "object": "floating wall shelf",
+        "reason": "The warm horizontal element reinforces the bed wall and can support a more restrained composition."
+      },
+      {
+        "object": "single window on right wall",
+        "reason": "Preserve the existing source of daylight and its position while simplifying only the removable window treatment."
+      },
+      {
+        "object": "Low-pile neutral beige/gray carpet covering the visible floor area.",
+        "reason": "The intact neutral carpet supports softness and open circulation without requiring an additional rug."
+      },
+      {
+        "object": "Simple white baseboards and standard painted trim; no decorative millwork observed.",
+        "reason": "Retain the simple trim profile and avoid introducing unsupported architectural detailing."
+      }
+    ]
+  },
+  "roomDimensions": null,
+  "initialConflicts": [
+    {
+      "code": "V2_INVALID_EXACT_PRESERVE",
+      "message": "Exact-preserve object \"Woven window blind\" is not present in the source analysis.",
+      "issueType": "evidence",
+      "operation": "exact preserve",
+      "evidenceStatus": "absent",
+      "canonicalTarget": "window-covering",
+      "allowedOperations": [
+        "preserve only verified observed objects"
+      ],
+      "affectedInstruction": "Woven window blind",
+      "disallowedOperations": [
+        "invent exact-preserve object"
+      ],
+      "authoritativeSourceFact": "No matching object exists in the structured source registry."
+    },
+    {
+      "code": "V2_INVENTED_ARCHITECTURE",
+      "message": "The redesign instruction does not refer to an observed object, observed finish, or allowed utility refinement.",
+      "issueType": "evidence",
+      "operation": "redesign existing",
+      "evidenceStatus": "absent",
+      "canonicalTarget": "curtain",
+      "allowedOperations": [
+        "redesign verified observed object"
+      ],
+      "affectedInstruction": "Replace the patterned floral curtains with plain flax linen panels.",
+      "disallowedOperations": [
+        "redesign absent or uncertain object"
+      ],
+      "authoritativeSourceFact": "No matching object exists in the structured source registry."
+    },
+    {
+      "code": "V2_INVENTED_ARCHITECTURE",
+      "message": "The redesign instruction does not refer to an observed object, observed finish, or allowed utility refinement.",
+      "issueType": "evidence",
+      "operation": "redesign existing",
+      "evidenceStatus": "absent",
+      "canonicalTarget": "unknown object",
+      "allowedOperations": [
+        "redesign verified observed object"
+      ],
+      "affectedInstruction": "Remove the leaning object from beneath the window so curtains and circulation remain unobstructed.",
+      "disallowedOperations": [
+        "redesign absent or uncertain object"
+      ],
+      "authoritativeSourceFact": "No matching object exists in the structured source registry."
+    },
+    {
+      "code": "V2_INVENTED_ARCHITECTURE",
+      "message": "The redesign instruction does not refer to an observed object, observed finish, or allowed utility refinement.",
+      "issueType": "evidence",
+      "operation": "redesign existing",
+      "evidenceStatus": "absent",
+      "canonicalTarget": "unknown object",
+      "allowedOperations": [
+        "redesign verified observed object"
+      ],
+      "affectedInstruction": "Replace only the existing pendant shade, retaining the established ceiling connection.",
+      "disallowedOperations": [
+        "redesign absent or uncertain object"
+      ],
+      "authoritativeSourceFact": "No matching object exists in the structured source registry."
+    }
+  ],
+  "correctedConflicts": [
+    {
+      "code": "V2_INVENTED_ARCHITECTURE",
+      "message": "The plan attempts to alter locked architecture geometry.",
+      "issueType": "geometry",
+      "operation": "geometry/construction",
+      "canonicalTarget": "locked architecture",
+      "allowedOperations": [
+        "preserve observed architecture"
+      ],
+      "affectedInstruction": "Install at the existing right-wall window in place of the observed patterned treatment, using a length and fullness that clear the floor and operate without obstructing circulation.",
+      "disallowedOperations": [
+        "invent, move, remove, or reconstruct locked architecture"
+      ],
+      "authoritativeSourceFact": "Source architecture and geometry are locked."
+    },
+    {
+      "code": "V2_INVALID_EXACT_PRESERVE",
+      "message": "Exact-preserve object \"Simple white baseboards and standard painted trim; no decorative millwork observed.\" is not present in the source analysis.",
+      "issueType": "evidence",
+      "operation": "exact preserve",
+      "evidenceStatus": "absent",
+      "canonicalTarget": "built-in",
+      "allowedOperations": [
+        "preserve only verified observed objects"
+      ],
+      "affectedInstruction": "Simple white baseboards and standard painted trim; no decorative millwork observed.",
+      "disallowedOperations": [
+        "invent exact-preserve object"
+      ],
+      "authoritativeSourceFact": "No matching object exists in the structured source registry."
+    },
+    {
+      "code": "V2_INVENTED_ARCHITECTURE",
+      "message": "The redesign instruction does not refer to an observed object, observed finish, or allowed utility refinement.",
+      "issueType": "evidence",
+      "operation": "redesign existing",
+      "evidenceStatus": "absent",
+      "canonicalTarget": "unknown object",
+      "allowedOperations": [
+        "redesign verified observed object"
+      ],
+      "affectedInstruction": "Redress the bedding on the metal bed frame with bedding, replacing the navy-dominant, visibly rumpled textile arrangement and coral pillow grouping with the lighter tailored composition.",
+      "disallowedOperations": [
+        "redesign absent or uncertain object"
+      ],
+      "authoritativeSourceFact": "No matching object exists in the structured source registry."
+    },
+    {
+      "code": "V2_INVENTED_ARCHITECTURE",
+      "message": "The redesign instruction does not refer to an observed object, observed finish, or allowed utility refinement.",
+      "issueType": "evidence",
+      "operation": "redesign existing",
+      "evidenceStatus": "absent",
+      "canonicalTarget": "curtain",
+      "allowedOperations": [
+        "redesign verified observed object"
+      ],
+      "affectedInstruction": "Replace the patterned curtains at the single window on right wall with plain flax linen panels while retaining the existing opening and trim unchanged.",
+      "disallowedOperations": [
+        "redesign absent or uncertain object"
+      ],
+      "authoritativeSourceFact": "No matching object exists in the structured source registry."
+    }
+  ],
+  "eligibleCatalogCandidates": [
+    {
+      "id": "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+      "name": "French Country Easel",
+      "notes": "mirror, wall art, wall mirror, standing mirror",
+      "styles": [],
+      "depthIn": null,
+      "shopUrl": "https://www.target.com/p/french-country-easel-threshold-8482/-/A-54554054#lnk=sametab",
+      "widthIn": 20,
+      "category": "decor",
+      "heightIn": 60,
+      "imageUrls": [],
+      "shoppable": true,
+      "styleTags": [],
+      "requiredCategory": "add-earth-accent",
+      "visualAttributes": {
+        "finish": "matte",
+        "version": 1,
+        "woodTone": "light oak",
+        "formality": "tailored",
+        "undertone": "warm",
+        "colorValue": "mid",
+        "visualWeight": "medium",
+        "dominantColor": "light brown",
+        "primaryMaterial": "wood"
+      },
+      "productSubcategory": "decor",
+      "referenceImagePreference": "auto"
+    },
+    {
+      "id": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+      "name": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee",
+      "notes": "lamp, ceramic",
+      "styles": [],
+      "depthIn": null,
+      "shopUrl": "https://www.target.com/p/ceramic-lamp-base-black-threshold-8482-designed-with-studio-mcgee/-/A-89636892#lnk=sametab",
+      "widthIn": null,
+      "category": "lamp",
+      "heightIn": null,
+      "imageUrls": [],
+      "shoppable": true,
+      "styleTags": [],
+      "requiredCategory": "upgrade-lamp",
+      "visualAttributes": {
+        "finish": "satin",
+        "version": 1,
+        "woodTone": "dark walnut",
+        "formality": "tailored",
+        "undertone": "warm",
+        "colorValue": "dark",
+        "metalFinish": "black",
+        "visualWeight": "substantial",
+        "dominantColor": "dark brown",
+        "primaryMaterial": "wood"
+      },
+      "productSubcategory": "lamp",
+      "referenceImagePreference": "auto"
+    }
+  ]
+}

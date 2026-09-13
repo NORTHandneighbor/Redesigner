@@ -1,0 +1,243 @@
+V2 Semantic Validation Contract — Stop Reparsing Design Prose
+The latest bedroom failure confirms a systemic problem:
+the correction layer and deterministic validator do not consistently interpret
+the same source-backed design instruction in the same way.
+Do not fix this by adding four more string exceptions for:
+bedding
+curtains
+trim
+install at window
+Those must be covered by regression tests, but the implementation should
+address the architectural cause.
+Do not change:
+Design Director creative reasoning
+DesignDirectorPlan creative schema unless absolutely required
+renderer
+catalog matching
+GPT Image
+correction count
+QC
+1. Introduce a shared normalized semantic validation layer
+Deterministic validation must stop independently interpreting free-form
+plan prose wherever an operation can be normalized earlier.
+Create an internal representation conceptually equivalent to:
+NormalizedDesignOperation {
+  operation:
+    | "preserve"
+    | "remove"
+    | "replace"
+    | "restyle"
+    | "refinish"
+    | "add"
+    | "relocate"
+    | "install_removable"
+    | "install_fixed";
+
+  targetObjectId?: string;
+  targetCanonicalType?: string;
+  parentOrAnchorId?: string;
+  fixed?: boolean;
+  sourceEvidence?: "observed" | "architecture" | "supporting-design";
+  affectsArchitecture: boolean;
+  affectsFinish: boolean;
+  affectsFunction: boolean;
+  rawInstruction: string;
+}
+Exact field names are implementation-defined.
+This is internal validator state only.
+Do not expose it to users.
+2. Source registry is authoritative
+Every source-backed object used by normalization must resolve against the
+structured room-analysis registry.
+The registry should provide stable IDs for concepts such as:
+architecture:window-1
+architecture:trim-1
+
+observed:bed-frame-1
+observed:bedding-1
+observed:curtains-1
+observed:wall-art-1
+Use existing structured evidence where available rather than inventing a
+second registry.
+Canonical aliases may help resolve language to a registry object, but once
+resolved, downstream validation should use the stable object identity rather
+than reparsing the display label.
+3. Normalize actions before objective validation
+Interpret:
+preserve
+remove
+replace
+restyle
+refinish
+relocate
+add
+removable installation
+fixed/architectural installation
+once.
+Then validate the normalized operation.
+Do not repeatedly infer the action separately inside:
+architecture validator
+exact-preserve validator
+finish validator
+opening validator
+circulation validator
+Those validators should consume the same normalized operation.
+4. Distinguish object from placement anchor
+This is critical for curtains and similar furnishings.
+For:
+Install curtains at the existing right-wall window
+normalize:
+target = curtains/window treatment
+anchor = existing window
+affectsArchitecture = false
+The presence of the word window must not make the window the operation
+target.
+Apply this generically to relationships such as:
+artwork above fireplace
+lamp on console
+curtains at window
+mirror above vanity
+rug beneath dining table
+pillow on sofa
+branches in vessel
+pendant above table
+The anchor and target are distinct objects.
+5. Parent/child object relationships
+Support source relationships such as:
+bed frame -> bedding
+sofa -> cushions/pillows
+window -> blind/curtain
+cabinet -> hardware
+lamp -> shade
+table -> tabletop styling
+Example:
+Redress the bedding on the metal bed frame
+must resolve:
+target = bedding
+parent = bed frame
+operation = restyle
+not:
+target = unknown object
+6. Fixed architectural descriptions are evidence, not object requests
+Source labels such as:
+Simple white baseboards and standard painted trim;
+no decorative millwork observed.
+are descriptive source evidence.
+The validator must not tokenize this authoritative description and invent
+an unsupported object such as built-in.
+If correction references an exact authoritative fixed-element label, map it
+directly to that fixed element's registry identity before lexical analysis.
+7. Correction and validation must share this contract
+The correction prompt should receive canonical source IDs/types and structured
+conflict information.
+After correction returns a plan:
+corrected plan
+-> same normalization layer
+-> deterministic validation
+Correction and validation must not maintain separate alias dictionaries or
+separate interpretations of allowed source labels.
+There should be one canonical source/object normalization module used by:
+initial validation
+correction conflict construction
+corrected validation
+8. Keep natural-language freedom
+Do NOT force the Design Director to output validator-specific magic wording.
+These semantically equivalent instructions should normalize equivalently:
+replace the patterned curtains
+swap the existing curtains
+replace the observed window treatment
+
+redress the bedding
+restyle the bedding
+update the bedding presentation
+The model should remain able to write natural interior-design language.
+9. Regression fixtures
+Add the newest failed bedroom job as a full deterministic regression fixture.
+Cover the four failures:
+authoritative trim label
+bedding on observed bed frame
+observed patterned curtains
+removable curtains installed at existing window
+Also retain the living-room regression fixtures:
+sectional/sofa
+media cabinet
+display cabinet
+framed posters
+rug
+pillows
+throw
+window/blind
+Add cross-room synthetic cases:
+dining:
+pendant above dining table
+rug beneath table
+
+living:
+artwork above fireplace
+
+bedroom:
+lamps on nightstands
+
+bathroom:
+mirror above vanity
+
+entry:
+artwork above console
+Prove target object and placement anchor remain separate.
+10. Replay newest failed bedroom job
+Zero model calls.
+Run:
+stored initial plan -> normalized operations -> validator
+stored corrected plan -> normalized operations -> validator
+Report both:
+raw plan instruction
+normalized operation
+resolved source object ID
+operation target
+placement/parent anchor
+validation result
+Do not force the corrected plan to pass.
+If a genuine objective conflict remains, report it.
+Acceptance condition:
+corrected validation has no conflicts caused solely by alternate wording
+for an authoritative source object or by target/anchor confusion
+11. Stage receipts
+Preserve the stage-receipt work already added.
+Fix correction latency timing so the receipt starts BEFORE the correction
+call and completes after it returns.
+A successful correction call must not report 0ms.
+12. Verification
+Run:
+newest bedroom fixture
+living-room fixtures
+canonical object tests
+target-vs-anchor tests
+parent/child tests
+action-normalization tests
+negation tests
+fixed/movable tests
+correction-context tests
+V2 orchestration tests
+renderer tests
+typecheck
+build
+startup
+No provider calls.
+No image generation.
+Final report
+Return:
+semantic-normalization architecture
+shared modules/files
+normalized bedroom operations
+bedroom corrected-plan replay
+living-room replay
+genuine remaining conflicts if any
+tests
+typecheck
+build
+startup
+End with:
+SEMANTIC VALIDATION CONTRACT PASSED — READY FOR ONE V2 REQUEST
+or:
+SEMANTIC VALIDATION CONTRACT STILL FAILING
+Do not submit a real redesign.

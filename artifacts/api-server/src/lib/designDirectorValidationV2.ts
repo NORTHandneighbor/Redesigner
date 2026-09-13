@@ -3,8 +3,14 @@ import type { RoomAnalysis, ObservedRoomObject } from "./roomAnalysis.js";
 import type { DesignDirectorPlan } from "./designDirectorPlanV2.js";
 import {
   canonicalizeObservedObject,
+  normalizedObjectWords,
   referencedCanonicalTypes,
 } from "./canonicalObjectEvidence.js";
+import {
+  buildSemanticSourceRegistry,
+  normalizeSemanticOperation,
+  type SemanticSourceRegistry,
+} from "./semanticOperationRegistry.js";
 
 export const V2_OBJECTIVE_CONFLICT_CODES = [
   "V2_INVALID_CATALOG_ID",
@@ -31,7 +37,12 @@ export interface V2ObjectiveConflict {
   /** Structured context consumed by the single correction pass. */
   canonicalTarget?: string;
   operation?: string;
+  normalizedOperation?: string;
   authoritativeSourceFact?: string;
+  /** Internal source identities supplied to correction context. */
+  sourceObjectId?: string;
+  parentOrAnchorId?: string;
+  parentOrAnchorType?: string;
   allowedOperations?: string[];
   disallowedOperations?: string[];
   issueType?: "identity" | "operation" | "geometry" | "installation" | "evidence" | "finish authorization";
@@ -189,6 +200,43 @@ function observedObjectMatch(
   const fixedHint = requestedFixedHint(value);
   const registry = registryFor(analysis);
   if (registry) {
+    // Resolve through the shared source registry first. In particular, this
+    // maps authoritative fixed labels (trim, flooring, openings) and child
+    // objects (bedding/pillows) before the legacy lexical fallback can split a
+    // natural-language instruction into unrelated targets.
+    const semanticRegistry = buildSemanticSourceRegistry(analysis);
+    if (requestedTypes.includes("flooring")) {
+      const sourceFlooring =
+        `${analysis.fixedElements.flooring.material} ${analysis.fixedElements.flooring.description}`.toLowerCase();
+      const requestedMaterial = value.toLowerCase().match(
+        /\b(hardwood|wood|carpet|tile|stone|concrete|vinyl|laminate)\b/,
+      )?.[1];
+      if (requestedMaterial && !sourceFlooring.includes(requestedMaterial)) {
+        return {
+          status: "absent",
+          fact: `Observed flooring does not match requested ${requestedMaterial} flooring.`,
+          canonicalTarget: "flooring",
+        };
+      }
+    }
+    const semanticMatch = semanticRegistry.resolve(value, { fixedOnly: fixedHint === true });
+    if (semanticMatch.status !== "absent") {
+      const item = semanticMatch.objects[0];
+      return {
+        status: semanticMatch.status,
+        fact: semanticMatch.fact,
+        canonicalTarget: canonical?.canonicalType ?? item?.canonicalType,
+      };
+    }
+    // Child evidence is fail-closed: a generic bed/sofa/table/lamp cannot
+    // satisfy a request for bedding, pillows, styling, or a component.
+    if (/\b(bedding|bed linens?|duvet|comforter|coverlet|quilt|pillows?|cushions?|hardware|handles?|pulls?|knobs?|lampshade|lamp shade|shade component|tabletop styling)\b/i.test(value)) {
+      return {
+        status: "absent",
+        fact: "The structured source registry does not explicitly name the requested child/component.",
+        canonicalTarget: canonical?.canonicalType ?? requestedTypes[0],
+      };
+    }
     const matches = registry.filter((item) => {
       const itemCanonical = canonicalizeObservedObject(item.canonicalType) ??
         canonicalizeObservedObject(item.displayLabel);
@@ -411,9 +459,9 @@ function requestsCeilingInstallation(instruction: string): boolean {
 const ARCHITECTURE_MODIFICATION_ACTIONS =
   /\b(move|remove|relocate|resize|raise|lower|add|install|create|change|alter|modify)\b/gi;
 const ARCHITECTURE_MODIFICATION_TARGET =
-  /\b(wall|window|door|doorway|opening|ceiling|built-?in|sconce|junction box|electrical system|electrical infrastructure|fixture|millwork)\b/i;
+  /\b(wall|window|door|doorway|opening|ceiling|built-?in|cabinet(?:ry)?|sconce|junction box|electrical system|electrical infrastructure|fixture|millwork)\b/i;
 const NEGATED_ARCHITECTURE_ACTION =
-  /\b(do not|don't|avoid|without|preserve|retain|keep(?:\s+\w+){0,4}\s+(?:unchanged|intact|as[-\s]?is))\b/i;
+  /\b(do not|don't|avoid|preserve|retain|keep(?:\s+\w+){0,4}\s+(?:unchanged|intact|as[-\s]?is))\b/i;
 
 function hasAffirmativeArchitectureModification(instruction: string): boolean {
   // Evaluate each independent clause so a prohibition does not mask a separate
@@ -480,7 +528,9 @@ function add(
   conflicts: V2ObjectiveConflict[],
   code: V2ObjectiveConflictCode,
   message: string,
-  details: Pick<V2ObjectiveConflict, "productId" | "affectedInstruction"> = {},
+  details: Pick<V2ObjectiveConflict, "productId" | "affectedInstruction" |
+    "normalizedOperation" | "sourceObjectId" | "parentOrAnchorId" |
+    "parentOrAnchorType"> = {},
 ) {
   const defaults: Record<V2ObjectiveConflictCode, Omit<V2ObjectiveConflict, "code" | "message">> = {
     V2_INVALID_CATALOG_ID: {
@@ -580,6 +630,102 @@ function add(
   });
 }
 
+function semanticConflictDetails(
+  operation: ReturnType<typeof normalizeSemanticOperation>,
+): Pick<V2ObjectiveConflict, "normalizedOperation" | "sourceObjectId" |
+  "parentOrAnchorId" | "parentOrAnchorType"> {
+  return {
+    normalizedOperation: operation.operation,
+    sourceObjectId: operation.targetObjectId,
+    parentOrAnchorId: operation.parentOrAnchorId,
+    parentOrAnchorType: operation.parentOrAnchorCanonicalType,
+  };
+}
+
+function semanticInstructionMatch(
+  value: string,
+  registry: ReturnType<typeof buildSemanticSourceRegistry>,
+): {
+  status: "valid" | "absent" | "uncertain";
+  fact: string;
+  canonicalTarget?: string;
+} {
+  const referenced = referencedCanonicalTypes(value);
+  const direct = registry.resolve(value);
+  if (/\bhardwood|wood flooring\b/i.test(value) &&
+    direct.objects.every((object) => /\bcarpet\b/i.test(object.displayLabel))) {
+    return {
+      status: "absent",
+      fact: "The source flooring label verifies carpet rather than the requested hardwood material.",
+      canonicalTarget: "flooring",
+    };
+  }
+  if (/\bdisplay\b/i.test(value) &&
+    registry.resolve("display cabinet").status === "absent") {
+    return {
+      status: "absent",
+      fact: "The requested display cabinetry identity is not present in the structured source registry.",
+      canonicalTarget: "display-cabinet",
+    };
+  }
+  const normalizedValue = normalizedObjectWords(value);
+  const exactDirect = direct.objects.find((object) =>
+    normalizedObjectWords(object.displayLabel) === normalizedValue);
+  if (direct.status !== "absent" && exactDirect) {
+    return {
+      status: direct.status,
+      fact: direct.fact,
+      canonicalTarget: exactDirect.canonicalType,
+    };
+  }
+  if (direct.status !== "absent" && referenced.length <= 1) {
+    if (/\b(?:built[- ]?in|fixed|architectural)\b/i.test(value) &&
+      direct.objects.every((object) => !object.fixed)) {
+      return {
+        status: "absent",
+        fact: "The source object is observed as movable, not fixed or built-in.",
+        canonicalTarget: direct.objects[0]?.canonicalType,
+      };
+    }
+    return {
+      status: direct.status,
+      fact: direct.fact,
+      canonicalTarget: direct.objects[0]?.canonicalType,
+    };
+  }
+  if (direct.status !== "absent" && referenced.length > 1) {
+    // Continue below so every explicitly named identity is checked.
+  }
+  if (referenced.length === 0) {
+    return { status: "absent", fact: direct.fact };
+  }
+  // A single lexical identity with extra qualifiers is not an authoritative
+  // source label. Do not let a generic alias (for example "alleged built-in")
+  // manufacture exact-preserve evidence.
+  if (referenced.length === 1) {
+    return {
+      status: "absent",
+      fact: direct.fact,
+      canonicalTarget: referenced[0],
+    };
+  }
+  const matches = referenced.map((type) => registry.resolve(type));
+  const missing = matches.find((match) => match.status === "absent");
+  if (missing) {
+    return {
+      status: "absent",
+      fact: `${missing.fact} Referenced identities: ${referenced.join(", ")}.`,
+      canonicalTarget: referenced[matches.indexOf(missing)],
+    };
+  }
+  const uncertain = matches.find((match) => match.status === "uncertain");
+  return {
+    status: uncertain ? "uncertain" : "valid",
+    fact: matches.map((match) => match.fact).join("; "),
+    canonicalTarget: referenced[0],
+  };
+}
+
 function statusFor(
   conflicts: V2ObjectiveConflict[],
   codes: V2ObjectiveConflictCode[],
@@ -594,10 +740,39 @@ export function evaluateV2DesignDirectorPlan(
 ): V2ValidationEvaluation {
   const permissions = input.permissions ?? DEFAULT_V2_REDESIGN_PERMISSIONS;
   const conflicts: V2ObjectiveConflict[] = [];
+  // Every objective validator below consumes operations normalized from this
+  // one registry. The registry itself is rebuilt from authoritative analysis,
+  // never from plan prose or correction wording.
+  const semanticRegistry: SemanticSourceRegistry =
+    buildSemanticSourceRegistry(input.roomAnalysis);
   const candidates = new Map(
     input.eligibleCatalogCandidates.flatMap((candidate) =>
       candidate.id ? [[candidate.id, candidate] as const] : []),
   );
+  // Normalize every plan-bearing instruction once at the evaluation boundary.
+  // Validators below consume these records rather than reparsing raw prose.
+  const normalizedCache = new Map<string, ReturnType<typeof normalizeSemanticOperation>>();
+  const normalizeOnce = (instruction: string) => {
+    const existing = normalizedCache.get(instruction);
+    if (existing) return existing;
+    const normalized = normalizeSemanticOperation(instruction, semanticRegistry);
+    normalizedCache.set(instruction, normalized);
+    return normalized;
+  };
+  const normalizedPlan = {
+    redesignExisting: input.plan.redesignExisting.map(normalizeOnce),
+    designMoves: input.plan.designMoves.map((move) => normalizeOnce(move.instruction)),
+    catalogSelections: input.plan.catalogSelections.map((selection) =>
+      normalizeOnce(`${selection.placementIntent} ${candidates.get(selection.productId)?.name ?? ""}`)),
+    supportingDesign: input.plan.supportingDesign.map((support) => ({
+      item: normalizeOnce(support.item),
+      placementIntent: normalizeOnce(support.placementIntent),
+      designPurpose: normalizeOnce(support.designPurpose),
+    })),
+    exactExistingObjectsToKeep: input.plan.exactExistingObjectsToKeep.map((kept) =>
+      normalizeOnce(`Preserve ${kept.object}`)),
+    lightingDirection: normalizeOnce(input.plan.lightingDirection),
+  };
   const records = new Map(input.catalogRecords.map((record) => [record.id, record]));
   const selections = new Map(
     input.plan.catalogSelections.map((selection) => [selection.productId, selection]),
@@ -629,7 +804,10 @@ export function evaluateV2DesignDirectorPlan(
 
   let selectedCeilingFixture = false;
   const ceilingInstallationObserved = hasObservedCeilingInstallation(input.roomAnalysis);
-  for (const [id, selection] of selections) {
+  for (const [selectionIndex, [id, selection]] of [...selections.entries()].map(
+    (entry, index) => [index, entry] as const,
+  )) {
+    const normalizedSelection = normalizedPlan.catalogSelections[selectionIndex]!;
     const candidate = candidates.get(id);
     const record = records.get(id);
     if (!candidate || !record || record.available === false) {
@@ -671,24 +849,23 @@ export function evaluateV2DesignDirectorPlan(
         `Selected product ${id} cannot fit within the known room dimensions.`,
         { productId: id, affectedInstruction: selection.placementIntent });
     }
-    if (statesOpeningObstruction(selection.placementIntent)) {
+    if (normalizedSelection.openingObstruction && !normalizedSelection.openingPreservation) {
       add(conflicts, "V2_OPENING_CONFLICT",
         `Selected product ${id} is instructed to obstruct a known opening.`,
         { productId: id, affectedInstruction: selection.placementIntent });
     }
-    if (statesCirculationObstruction(selection.placementIntent)) {
+    if (normalizedSelection.circulationObstruction && !normalizedSelection.circulationPreservation) {
       add(conflicts, "V2_CIRCULATION_CONFLICT",
         `Selected product ${id} is instructed to block required circulation.`,
         { productId: id, affectedInstruction: selection.placementIntent });
     }
-    const productText = `${candidate.name} ${candidate.category} ${selection.role}`;
-    if (/curtain|drape/i.test(productText) &&
+    if (normalizedSelection.windowTreatmentRequest &&
       input.roomAnalysis.openings.windows.length === 0) {
       add(conflicts, "V2_UNSUPPORTED_INSTALLATION",
         `Selected curtains require a window, but no window is observed.`,
         { productId: id, affectedInstruction: selection.placementIntent });
     }
-    if (isCeilingFixture(candidate, selection.placementIntent)) {
+    if (normalizedSelection.ceilingInstallationRequest) {
       selectedCeilingFixture = true;
       if (!ceilingInstallationObserved && !permissions.construction.electrical) {
         add(conflicts, "V2_UNSUPPORTED_INSTALLATION",
@@ -712,7 +889,8 @@ export function evaluateV2DesignDirectorPlan(
   const largestKnownRoomLimit = knownRoomLimitsInches.length > 0
     ? Math.max(...knownRoomLimitsInches)
     : null;
-  for (const support of input.plan.supportingDesign) {
+  for (const [supportIndex, support] of input.plan.supportingDesign.entries()) {
+    const normalizedSupport = normalizedPlan.supportingDesign[supportIndex]!;
     const supportText = `${support.item} ${support.placementIntent} ${support.designPurpose}`;
     const catalogIdentity = eligibleCatalogIdentities.find((identity) =>
       supportText.toLowerCase().includes(identity.toLowerCase()));
@@ -728,14 +906,16 @@ export function evaluateV2DesignDirectorPlan(
         "A supporting design item explicitly exceeds the largest known room dimension.",
         { affectedInstruction: supportText });
     }
-    if (/\b(built-in|floor-to-ceiling|wall-to-wall)\b.{0,50}\b(shelving|shelves|cabinet|storage|bookcase|millwork)\b/i
-      .test(supportText) && !permissions.construction.millwork) {
+    if ((normalizedSupport.item.fixedConstructionRequest ||
+      normalizedSupport.placementIntent.fixedConstructionRequest ||
+      normalizedSupport.designPurpose.fixedConstructionRequest) &&
+      !permissions.construction.millwork) {
       add(conflicts, "V2_UNSUPPORTED_INSTALLATION",
         "A supporting design item requires new millwork construction that is not authorized.",
         { affectedInstruction: supportText });
     }
-    if (/\b(remove|block|obstruct|disable)\b.{0,40}\b(workstation|desk|task chair|monitor|task light|task lighting)\b/i
-      .test(supportText)) {
+    if ([normalizedSupport.item, normalizedSupport.placementIntent,
+      normalizedSupport.designPurpose].some((operation) => operation.requiredFunctionMutation)) {
       add(conflicts, "V2_REQUIRED_FUNCTION_LOST",
         "A supporting design item conflicts with a required room function.",
         { affectedInstruction: supportText });
@@ -743,172 +923,207 @@ export function evaluateV2DesignDirectorPlan(
   }
 
   const positiveInstructions = [
-    ...input.plan.redesignExisting,
-    ...input.plan.designMoves.map((move) => move.instruction),
-    ...input.plan.catalogSelections.map((selection) => selection.placementIntent),
-    ...input.plan.supportingDesign.flatMap((item) => [
-      item.item,
-      item.placementIntent,
-      item.designPurpose,
+    ...input.plan.redesignExisting.map((instruction, index) => ({
+      instruction, normalizedOperation: normalizedPlan.redesignExisting[index]!,
+    })),
+    ...input.plan.designMoves.map((move, index) => ({
+      instruction: move.instruction, normalizedOperation: normalizedPlan.designMoves[index]!,
+    })),
+    ...input.plan.catalogSelections.map((selection, index) => ({
+      instruction: selection.placementIntent,
+      normalizedOperation: normalizedPlan.catalogSelections[index]!,
+    })),
+    ...input.plan.supportingDesign.flatMap((item, index) => [
+      { instruction: item.item, normalizedOperation: normalizedPlan.supportingDesign[index]!.item },
+      { instruction: item.placementIntent, normalizedOperation: normalizedPlan.supportingDesign[index]!.placementIntent },
+      { instruction: item.designPurpose, normalizedOperation: normalizedPlan.supportingDesign[index]!.designPurpose },
     ]),
-    input.plan.lightingDirection,
+    { instruction: input.plan.lightingDirection, normalizedOperation: normalizedPlan.lightingDirection },
   ];
-  for (const instruction of positiveInstructions) {
-    if (/\b(window|curtain|drape)\b/i.test(instruction) &&
+  for (const { instruction, normalizedOperation } of positiveInstructions) {
+    if (normalizedOperation.anchorText &&
+      normalizedOperation.parentOrAnchorCanonicalType &&
+      ["add", "install_fixed", "install_removable", "style"].includes(normalizedOperation.operation) &&
+      normalizedOperation.anchorStatus !== "valid" &&
+      normalizedOperation.anchorReferencesExisting) {
+      add(conflicts, "V2_INVENTED_ARCHITECTURE",
+        "The placement anchor is not verified in the structured source evidence.",
+        { affectedInstruction: instruction, ...semanticConflictDetails(normalizedOperation) });
+    }
+    if (normalizedOperation.destructiveAction || normalizedOperation.unknownRiskAction) {
+      add(conflicts, "V2_INVENTED_ARCHITECTURE",
+        normalizedOperation.destructiveAction
+          ? "Destructive demolition language is not an authorized design operation."
+          : "Unknown objective-risk language affecting fixed architecture must fail closed.",
+        { affectedInstruction: instruction, ...semanticConflictDetails(normalizedOperation) });
+    }
+    if ((normalizedOperation.targetCanonicalType === "window" ||
+      normalizedOperation.targetCanonicalType === "curtain" ||
+      normalizedOperation.targetCanonicalType === "window-covering" ||
+      normalizedOperation.parentOrAnchorCanonicalType === "window") &&
       input.roomAnalysis.openings.windows.length === 0 &&
-      !/\b(no|not|avoid|without|do not)\b/i.test(instruction)) {
+      !normalizedOperation.negated) {
       add(conflicts, "V2_INVENTED_ARCHITECTURE",
         "The plan references a window that is not present in the source analysis.",
-        { affectedInstruction: instruction });
+        { affectedInstruction: instruction, ...semanticConflictDetails(normalizedOperation) });
     }
     const authorizedMillworkConstruction =
       permissions.construction.millwork &&
-      hasAffirmativeCabinetryGeometryOperation(instruction);
-    if (hasAffirmativeArchitectureModification(instruction) && !authorizedMillworkConstruction) {
+      normalizedOperation.geometryTargetFamily;
+    // A window in "install curtains at the existing window" is a placement
+    // anchor, not the operation target. Only the normalized target may make an
+    // operation architectural.
+    const placementOnlyInstallation =
+      normalizedOperation.operation === "install_removable" &&
+      (Boolean(normalizedOperation.anchorText) ||
+        ["curtain", "window-covering"].includes(normalizedOperation.targetCanonicalType ?? "")) &&
+      !normalizedOperation.affectsArchitecture;
+    const movableExistingTarget =
+      Boolean(normalizedOperation.targetObjectId) &&
+      normalizedOperation.fixed === false &&
+      !normalizedOperation.affectsArchitecture;
+    if ((normalizedOperation.geometryMutation ||
+      normalizedOperation.infrastructureMutation ||
+      (normalizedOperation.ceilingInstallationRequest &&
+        !ceilingInstallationObserved && !permissions.construction.electrical) ||
+      normalizedOperation.unknownRiskAction) &&
+      !placementOnlyInstallation &&
+      !movableExistingTarget &&
+      !authorizedMillworkConstruction) {
       add(conflicts, "V2_INVENTED_ARCHITECTURE",
         "The plan attempts to alter locked architecture geometry.",
-        { affectedInstruction: instruction });
+        { affectedInstruction: instruction, ...semanticConflictDetails(normalizedOperation) });
     }
-    if (requestsCeilingInstallation(instruction) &&
+    if (normalizedOperation.ceilingInstallationRequest &&
       !ceilingInstallationObserved &&
       !permissions.construction.electrical) {
       add(conflicts, "V2_UNSUPPORTED_INSTALLATION",
         "The instruction requires a ceiling fixture, but no supported ceiling electrical or mounting point is observed.",
-        { affectedInstruction: instruction });
+        { affectedInstruction: instruction, ...semanticConflictDetails(normalizedOperation) });
     }
-    if (statesOpeningObstruction(instruction)) {
+    if (normalizedOperation.openingObstruction && !normalizedOperation.openingPreservation) {
       add(conflicts, "V2_OPENING_CONFLICT",
         "A design instruction obstructs a known opening.",
-        { affectedInstruction: instruction });
+        { affectedInstruction: instruction, ...semanticConflictDetails(normalizedOperation) });
     }
-    if (statesCirculationObstruction(instruction)) {
+    if (normalizedOperation.circulationObstruction && !normalizedOperation.circulationPreservation) {
       add(conflicts, "V2_CIRCULATION_CONFLICT",
         "A design instruction blocks required circulation.",
-        { affectedInstruction: instruction });
+        { affectedInstruction: instruction, ...semanticConflictDetails(normalizedOperation) });
     }
-    if (/\b(move|relocate|rewire)\b.{0,30}\b(outlet|junction|electrical|plumbing|pipe)\b/i
-      .test(instruction)) {
+    if (normalizedOperation.infrastructureMutation) {
       add(conflicts, "V2_UNSUPPORTED_INSTALLATION",
         "A design instruction requires unapproved hidden infrastructure work.",
-        { affectedInstruction: instruction });
+        { affectedInstruction: instruction, ...semanticConflictDetails(normalizedOperation) });
     }
   }
 
-  const finishRules: Array<[RegExp, boolean]> = [
-    [/\b(wall|walls)\b/i, permissions.editableFixedFinishes.wallPaint],
-    [/\b(panel|paneling)\b/i, permissions.editableFixedFinishes.panelFinish],
-    [/\b(trim|millwork)\b/i, permissions.editableFixedFinishes.trimFinish],
-    [/\b(wood|cap|cabinet|cabinetry|built-?in)\b/i, permissions.editableFixedFinishes.woodFinish],
-  ];
-  for (const instruction of input.plan.redesignExisting) {
-    const clauses: string[] = [];
-    let clauseStart = 0;
-    for (const boundary of instruction.matchAll(/[,;]|\b(?:but|however|while)\b/gi)) {
-      clauses.push(instruction.slice(clauseStart, boundary.index));
-      clauseStart = (boundary.index ?? 0) + boundary[0].length;
-    }
-    clauses.push(instruction.slice(clauseStart));
-    const affirmativeFinishClauses = clauses.filter((clause) => {
-      if (!/\b(repaint|paint|refinish|stain|tone|seal|finish|color)\b/i.test(clause)) return false;
-      if (/\b(leave|retain|preserve|keep)\b.{0,45}\b(unchanged|as[-\s]?is|intact|untouched|current|existing)\b/i.test(clause) &&
-        !/\b(repaint|paint|refinish|stain|tone|seal|change|edit|apply)\b/i.test(clause.replace(/\b(leave|retain|preserve|keep)\b/gi, ""))) return false;
-      if (/\bno\s+finish\s+change\b/i.test(clause)) return false;
-      const boundary = instruction.indexOf(clause);
-      const before = instruction.slice(0, boundary);
-      const lastReset = Math.max(
-        before.toLowerCase().lastIndexOf("but"),
-        before.toLowerCase().lastIndexOf("however"),
-        before.toLowerCase().lastIndexOf("while"),
-      );
-      const actionIndex = clause.search(/\b(repaint|paint|refinish|stain|tone|seal|finish|color)\b/i);
-      const scopedPrefix = `${before.slice(lastReset + 1)} ${clause.slice(0, Math.max(0, actionIndex))}`;
-      return !/\b(do not|don't|no|avoid)\b/i.test(scopedPrefix);
-    });
-    for (const clause of affirmativeFinishClauses) {
-      const operation = /\b(replace|swap|introduce|add)\b.{0,25}\b(counter|countertop|hardware|handle|pull)\b/i.test(clause)
-        ? "replacement"
-        : "finish edit";
-      const target = /\b(counter|countertop)\b/i.test(clause) ? "counter surface"
-        : /\b(hardware|handle|pull|knob)\b/i.test(clause) ? "hardware"
-        : /\b(cabinet|cabinetry|millwork|built-in|wood|panel|trim)\b/i.test(clause) ? "cabinetry/built-in/millwork"
-        : /\b(wall)\b/i.test(clause) ? "wall"
-        : "fixed finish";
-      if (operation === "replacement") {
+  for (const [instructionIndex, instruction] of input.plan.redesignExisting.entries()) {
+    const normalizedOperation = normalizedPlan.redesignExisting[instructionIndex]!;
+    if (!normalizedOperation.finishMutation &&
+      !normalizedOperation.infrastructureMutation) continue;
+    if (normalizedOperation.targetCanonicalType === "hardware" &&
+      normalizedOperation.operation === "replace") continue;
+    if ((normalizedOperation.finishPreservation || normalizedOperation.negated) &&
+      !normalizedOperation.compoundAffirmative) continue;
+    const target = normalizedOperation.finishTarget ?? "wall";
+    const targetLabel = target === "counter" ? "counter surface" :
+      target === "hardware" ? "hardware" :
+      target === "wood" ? "cabinetry/built-in/millwork" : target;
+    if (normalizedOperation.finishReplacement) {
         add(conflicts, "V2_UNAUTHORIZED_FINISH_CHANGE",
-          `The instruction requests ${target} replacement rather than a surface finish edit.`,
+          `The instruction requests ${targetLabel} replacement rather than a surface finish edit.`,
           { affectedInstruction: instruction });
         const conflict = conflicts[conflicts.length - 1]!;
-        conflict.canonicalTarget = target;
-        conflict.operation = operation;
+        conflict.canonicalTarget = targetLabel;
+        conflict.operation = target === "counter" ? "counter replacement" : "replacement";
         conflict.issueType = target === "hardware" ? "operation" : "geometry";
         conflict.allowedOperations = ["finish edit"];
         conflict.disallowedOperations = ["replacement", "geometry/construction"];
-      } else {
-        const applicable = finishRules.filter(([pattern]) => pattern.test(clause));
-        if (applicable.length === 0 || applicable.some(([, allowed]) => !allowed)) {
+    } else {
+      const permission = target === "wall" ? permissions.editableFixedFinishes.wallPaint :
+        target === "panel" ? permissions.editableFixedFinishes.panelFinish :
+        target === "trim" ? permissions.editableFixedFinishes.trimFinish :
+        permissions.editableFixedFinishes.woodFinish;
+      if (!permission) {
         add(conflicts, "V2_UNAUTHORIZED_FINISH_CHANGE",
           "The requested fixed-finish edit is not authorized by the current redesign permissions.",
           { affectedInstruction: instruction });
-          const conflict = conflicts[conflicts.length - 1]!;
-          conflict.canonicalTarget = target;
-          conflict.operation = "finish edit";
-          conflict.issueType = "finish authorization";
-          conflict.allowedOperations = ["authorized finish edit"];
-          conflict.disallowedOperations = ["geometry/construction", "hardware replacement", "counter replacement"];
-        }
+        const conflict = conflicts[conflicts.length - 1]!;
+        conflict.canonicalTarget = targetLabel;
+        conflict.operation = "finish edit";
+        conflict.issueType = "finish authorization";
+        conflict.allowedOperations = ["authorized finish edit"];
+        conflict.disallowedOperations = ["geometry/construction", "hardware replacement", "counter replacement"];
       }
     }
-    if (/\b(replace|swap|introduce|add)\b.{0,25}\b(counter|countertop)\b/i.test(instruction) &&
-      !/\b(do not|don't|no|avoid)\b.{0,45}\b(replace|swap|introduce|add)\b/i.test(instruction) &&
-      !affirmativeFinishClauses.some((clause) => /\b(counter|countertop)\b/i.test(clause))) {
-      add(conflicts, "V2_UNAUTHORIZED_FINISH_CHANGE",
-        "Replacing a counter surface is a material/geometry operation, not a finish edit.",
-        { affectedInstruction: instruction });
-      const conflict = conflicts[conflicts.length - 1]!;
-      conflict.canonicalTarget = "counter surface";
-      conflict.operation = "counter replacement";
-      conflict.issueType = "geometry";
-      conflict.allowedOperations = ["finish edit"];
-      conflict.disallowedOperations = ["counter replacement", "geometry/construction"];
-    }
-    if (/\b(move|relocate|rewire)\b.{0,30}\b(outlet|junction|electrical|plumbing|pipe)\b/i
-      .test(instruction)) {
+    if (normalizedOperation.infrastructureMutation) {
       add(conflicts, "V2_UNSUPPORTED_INSTALLATION",
         "The instruction requires unapproved hidden infrastructure work.",
         { affectedInstruction: instruction });
     }
   }
 
-  for (const kept of input.plan.exactExistingObjectsToKeep) {
+  for (const [keptIndex, kept] of input.plan.exactExistingObjectsToKeep.entries()) {
     // Coordinated claims (for example, media and display cabinetry) are
     // validated as every named object, not as one broad phrase.
-    const evidence = observedInstructionMatch(kept.object, input.roomAnalysis);
-    if (evidence.status !== "valid") {
+    const normalizedPreserve = normalizedPlan.exactExistingObjectsToKeep[keptIndex]!;
+    const evidenceStatus = normalizedPreserve.targetStatus;
+    if (evidenceStatus !== "valid") {
       add(conflicts, "V2_INVALID_EXACT_PRESERVE",
-        evidence.status === "uncertain"
+        evidenceStatus === "uncertain"
           ? `Exact-preserve object "${kept.object}" has uncertain source evidence; it cannot be treated as verified.`
           : `Exact-preserve object "${kept.object}" is not present in the source analysis.`,
-        { affectedInstruction: kept.object });
+        {
+          affectedInstruction: kept.object,
+          ...semanticConflictDetails(normalizedPreserve),
+        });
       const conflict = conflicts[conflicts.length - 1]!;
-      conflict.canonicalTarget = evidence.canonicalTarget;
+      conflict.canonicalTarget = normalizedPreserve.targetCanonicalType;
       conflict.operation = "exact preserve";
-      conflict.authoritativeSourceFact = evidence.fact;
+      conflict.authoritativeSourceFact = normalizedPreserve.sourceFact;
       conflict.issueType = "evidence";
-      conflict.evidenceStatus = evidence.status;
+      conflict.evidenceStatus = evidenceStatus;
       conflict.allowedOperations = ["preserve only verified observed objects"];
       conflict.disallowedOperations = ["invent exact-preserve object"];
     }
   }
 
   const allowedRefinement = /\b(wall|paint|panel|wood|cap|trim|finish|cabinets?|cabinetry|built-?in|art|prints?|posters?|printer|supply|desk|cable|cord|power|trash|waste|bin|bag|basket|paper|container|clutter|outlet|hardware|handle|pull|knob)\b/i;
-  for (const instruction of input.plan.redesignExisting) {
-    const cabinetryGeometry = hasAffirmativeCabinetryGeometryOperation(instruction);
+  for (const [instructionIndex, instruction] of input.plan.redesignExisting.entries()) {
+    const normalizedOperation = normalizedPlan.redesignExisting[instructionIndex]!;
+    if (normalizedOperation.operation === "unknown" &&
+      !normalizedOperation.geometryMutation) {
+      const referencedSource = normalizedOperation.targetStatus !== "absent";
+      if (referencedSource) {
+        add(conflicts, "V2_INVENTED_ARCHITECTURE",
+          "The existing-object instruction has an unknown or ambiguous action and cannot be validated safely.",
+          {
+            affectedInstruction: instruction,
+            ...semanticConflictDetails(normalizedOperation),
+          });
+        const conflict = conflicts[conflicts.length - 1]!;
+        conflict.canonicalTarget = normalizedOperation.targetCanonicalType ?? "unknown object";
+        conflict.operation = "unknown";
+        conflict.authoritativeSourceFact = "Existing-object actions must use a recognized normalized operation.";
+        conflict.issueType = "operation";
+        conflict.allowedOperations = ["use a recognized operation on verified source evidence"];
+        conflict.disallowedOperations = ["infer an action from ambiguous prose"];
+      }
+      continue;
+    }
+    const cabinetryGeometry =
+      normalizedOperation.geometryTargetFamily &&
+      (!["restyle", "refinish"].includes(normalizedOperation.operation)) &&
+      (normalizedOperation.operation !== "preserve" || normalizedOperation.compoundAffirmative) &&
+      (!["hardware"].includes(normalizedOperation.targetCanonicalType ?? "") ||
+        normalizedOperation.compoundAffirmative);
     if (cabinetryGeometry &&
-      cabinetryTargetIsFixed(instruction, input.roomAnalysis) &&
+      normalizedOperation.fixed === true &&
       !permissions.construction.millwork) {
       add(conflicts, "V2_INVENTED_ARCHITECTURE",
         "The instruction requests built-in cabinetry or millwork geometry/construction that is not authorized.",
-        { affectedInstruction: instruction });
+        { affectedInstruction: instruction, ...semanticConflictDetails(normalizedOperation) });
       const conflict = conflicts[conflicts.length - 1]!;
       conflict.canonicalTarget = "cabinetry/built-in/millwork";
       conflict.operation = "geometry/construction";
@@ -917,63 +1132,66 @@ export function evaluateV2DesignDirectorPlan(
       conflict.disallowedOperations = ["replace", "swap", "reconstruct", "remove", "geometry/construction"];
       conflict.issueType = "geometry";
     }
-    const preservationOnly = /\b(leave|retain|preserve|keep)\b.{0,45}\b(unchanged|as[-\s]?is|intact|untouched|current|existing)\b/i.test(instruction) &&
-      !/\b(repaint|paint|refinish|stain|tone|seal|replace|swap|introduce|add)\b/i.test(instruction);
-    const prohibitionOnly = /\b(do not|don't|no|avoid)\b.{0,45}\b(repaint|paint|refinish|finish|stain|color)\b/i.test(instruction) &&
-      !/\b(?:but|however|while)\b.{0,45}\b(repaint|paint|refinish|stain|tone|seal|replace|swap|introduce|add)\b/i.test(instruction);
-    const noFinishChange = /\bno\s+finish\s+change\b/i.test(instruction);
-    const geometryPreservationOnly =
-      /\b(preserve|retain|keep|leave|do not|don't|avoid|without)\b/i.test(instruction) &&
-      CABINETRY_GEOMETRY_TARGET.test(instruction) &&
-      !hasAffirmativeCabinetryGeometryOperation(instruction);
-    if (preservationOnly || prohibitionOnly || noFinishChange || geometryPreservationOnly) continue;
-    const targetText = existingOperationTargetText(instruction);
-    if (!targetText &&
-      /\b(remov(?:e|ing)|replac(?:e|ing)|relocat(?:e|ing)|mov(?:e|ing)|refram(?:e|ing)|edit(?:ing)?|repaint(?:ing)?|refinish(?:ing)?|aim(?:ing)?|retarget(?:ing)?|restyl(?:e|ing))\b/i
-        .test(instruction)) continue;
-    const referencedObjects = targetText ? referencedCanonicalTypes(targetText) : [];
-    const evidence = targetText
-      ? observedInstructionMatch(targetText, input.roomAnalysis)
-      : observedInstructionMatch(instruction, input.roomAnalysis);
+    if (normalizedOperation.targetCanonicalType === "hardware" &&
+      normalizedOperation.operation === "replace") continue;
+    if (normalizedOperation.finishPreservation && !normalizedOperation.compoundAffirmative) continue;
+    if (normalizedOperation.negated && !normalizedOperation.compoundAffirmative &&
+      !normalizedOperation.geometryMutation) continue;
+    // A negated existing-object action is preservation, not an operation on
+    // an absent target. Mixed clauses are normalized to their affirmative
+    // action above and therefore continue through evidence validation.
+    if (normalizedOperation.operation === "preserve") continue;
+    const targetText = normalizedOperation.targetText;
+    const referencedObjects = normalizedOperation.targetCanonicalType
+      ? [normalizedOperation.targetCanonicalType] : [];
+    const evidenceStatus = normalizedOperation.targetStatus;
     const hasStructuredRegistry = Boolean(input.roomAnalysis.observedObjects);
-    if (evidence.status !== "valid" &&
+    const permittedSubjectiveRefinement =
+      normalizedOperation.operation === "restyle" ||
+      normalizedOperation.operation === "refinish";
+    if (evidenceStatus !== "valid" &&
+      !permittedSubjectiveRefinement &&
       ((hasStructuredRegistry && referencedObjects.length > 0) ||
         !allowedRefinement.test(instruction))) {
       add(conflicts, "V2_INVENTED_ARCHITECTURE",
-        evidence.status === "uncertain"
+        evidenceStatus === "uncertain"
           ? "The redesign instruction refers only to uncertain source-object evidence."
           : "The redesign instruction does not refer to an observed object, observed finish, or allowed utility refinement.",
-        { affectedInstruction: instruction });
+        { affectedInstruction: instruction, ...semanticConflictDetails(normalizedOperation) });
       const conflict = conflicts[conflicts.length - 1]!;
-      conflict.canonicalTarget = evidence.canonicalTarget ?? "unknown object";
+       conflict.canonicalTarget = normalizedOperation.targetCanonicalType ?? "unknown object";
       conflict.operation = "redesign existing";
-      conflict.authoritativeSourceFact = evidence.fact;
+       conflict.authoritativeSourceFact = normalizedOperation.sourceFact;
       conflict.issueType = "evidence";
-      conflict.evidenceStatus = evidence.status;
+       conflict.evidenceStatus = evidenceStatus;
       conflict.allowedOperations = ["redesign verified observed object"];
       conflict.disallowedOperations = ["redesign absent or uncertain object"];
     }
   }
 
-  for (const move of input.plan.designMoves) {
+  for (const [moveIndex, move] of input.plan.designMoves.entries()) {
     const instruction = move.instruction;
-    const targetText = existingOperationTargetText(instruction);
-    if (!targetText) continue;
-    const referencedObjects = referencedCanonicalTypes(targetText);
+    const normalizedOperation = normalizedPlan.designMoves[moveIndex]!;
+    const referencedObjects = normalizedOperation.targetCanonicalType
+      ? [normalizedOperation.targetCanonicalType] : [];
     if (referencedObjects.length === 0) continue;
-    const evidence = observedInstructionMatch(targetText, input.roomAnalysis);
-    if (evidence.status === "valid") continue;
+    if ((normalizedOperation.operation === "restyle" ||
+      normalizedOperation.operation === "preserve") &&
+      normalizedOperation.targetStatus === "absent") {
+      continue;
+    }
+    if (normalizedOperation.targetStatus === "valid") continue;
     add(conflicts, "V2_INVENTED_ARCHITECTURE",
-      evidence.status === "uncertain"
+      normalizedOperation.targetStatus === "uncertain"
         ? "The design move refers only to uncertain source-object evidence."
         : "The design move operates on an object absent from the source evidence.",
-      { affectedInstruction: instruction });
+      { affectedInstruction: instruction, ...semanticConflictDetails(normalizedOperation) });
     const conflict = conflicts[conflicts.length - 1]!;
-    conflict.canonicalTarget = evidence.canonicalTarget ?? referencedObjects.join(", ");
+    conflict.canonicalTarget = normalizedOperation.targetCanonicalType ?? referencedObjects.join(", ");
     conflict.operation = "design move on existing object";
-    conflict.authoritativeSourceFact = evidence.fact;
+    conflict.authoritativeSourceFact = normalizedOperation.sourceFact;
     conflict.issueType = "evidence";
-    conflict.evidenceStatus = evidence.status;
+    conflict.evidenceStatus = normalizedOperation.targetStatus;
     conflict.allowedOperations = ["operate on verified observed objects"];
     conflict.disallowedOperations = ["operate on absent or uncertain objects"];
   }
@@ -1037,6 +1255,20 @@ export function validateV2DesignDirectorPlan(
 ): V2ValidationResult {
   return evaluateV2DesignDirectorPlan(input).result;
 }
+
+// Re-export the internal contract from the validator entry point so correction
+// and deterministic-validation tests cannot accidentally maintain a second
+// normalization implementation.
+export {
+  buildSemanticSourceRegistry,
+  normalizeSemanticOperation,
+};
+export type {
+  NormalizedDesignOperation,
+  SemanticOperation,
+  SemanticSourceObject,
+  SemanticSourceRegistry,
+} from "./semanticOperationRegistry.js";
 
 /** Only products without product-specific objective conflicts remain eligible for correction. */
 export function remainingCandidatesAfterObjectiveConflicts(

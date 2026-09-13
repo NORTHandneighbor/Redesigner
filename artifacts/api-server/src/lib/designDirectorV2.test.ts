@@ -5,6 +5,7 @@ const mockSet = vi.hoisted(() => vi.fn());
 const mockSelect = vi.hoisted(() => vi.fn());
 const mockEq = vi.hoisted(() => vi.fn((column: unknown, value: unknown) => ({ column, value })));
 const mockCreatePlan = vi.hoisted(() => vi.fn());
+const mockCorrectPlan = vi.hoisted(() => vi.fn());
 const mockAnalyzeSourceRoom = vi.hoisted(() => vi.fn());
 const mockGetRoomAnalysisFailure = vi.hoisted(() => vi.fn());
 const mockPersistV2StageReceipt = vi.hoisted(() => vi.fn(() => Promise.resolve()));
@@ -40,6 +41,14 @@ vi.mock("./designDirectorProviderV2.js", async (importOriginal) => ({
   configuredDesignDirectorV2Provider: () => ({ createPlan: mockCreatePlan }),
 }));
 
+vi.mock("./designDirectorCorrectionV2.js", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./designDirectorCorrectionV2.js")>(),
+  configuredDesignDirectorV2Corrector: () => ({
+    id: "test-correction-provider",
+    correctPlan: mockCorrectPlan,
+  }),
+}));
+
 vi.mock("./v2StageReceipts.js", async (importOriginal) => ({
   ...await importOriginal<typeof import("./v2StageReceipts.js")>(),
   persistV2StageReceipt: mockPersistV2StageReceipt,
@@ -69,7 +78,7 @@ const plan = {
     reason: "Its scale and warm wood support the room.",
   }],
   redesignExisting: [],
-  designMoves: [{ instruction: "Edit the open wall.", priority: "primary" as const }],
+  designMoves: [{ instruction: "Style the desk with accessories.", priority: "primary" as const }],
   materialDirection: "Warm oak and linen.",
   lightingDirection: "Balanced daylight.",
   stylingDirection: "Restrained and collected.",
@@ -132,6 +141,13 @@ describe("Design Director V2 orchestration", () => {
                     focalWall: { wallId: "back-wall", rationale: "Main wall" },
                     circulationPaths: [],
                     existingFurnishings: ["wood desk"],
+                    observedObjects: [{
+                      canonicalType: "desk",
+                      displayLabel: "desk",
+                      fixed: false,
+                      visuallyObserved: true,
+                      confidence: "high",
+                    }],
                     functionCriticalItems: ["desk"],
                     constraints: [],
                     capacity: {
@@ -152,6 +168,7 @@ describe("Design Director V2 orchestration", () => {
       provider: "openai/gpt-5.6-sol",
       latencyMs: 123,
     });
+    mockCorrectPlan.mockRejectedValue(new Error("correction should not be called"));
     mockAnalyzeSourceRoom.mockResolvedValue(null);
     mockGetRoomAnalysisFailure.mockReturnValue(undefined);
   });
@@ -159,7 +176,9 @@ describe("Design Director V2 orchestration", () => {
   it("claims only V2, invokes the provider, and completes at the validation boundary", async () => {
     const info = vi.fn();
     startDesignDirectorV2Job("v2-job", { info });
-    await vi.waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(4));
+    await vi.waitFor(() => expect(mockSet).toHaveBeenCalledWith(expect.objectContaining({
+      progress: "Design Director V2 objective validation complete",
+    })));
 
     expect(mockEq).toHaveBeenCalledWith("pipelineVersion", "v2");
     expect(mockSet).toHaveBeenCalledWith(expect.objectContaining({
