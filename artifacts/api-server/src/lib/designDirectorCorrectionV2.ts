@@ -11,6 +11,7 @@ import {
   validateDesignDirectorPlan,
   type DesignDirectorPlan,
 } from "./designDirectorPlanV2.js";
+import type { RoomAnalysis } from "./roomAnalysis.js";
 import type {
   V2ObjectiveConflict,
   V2RedesignPermissions,
@@ -32,6 +33,42 @@ export interface V2DesignDirectorCorrector {
   ): Promise<DesignDirectorPlan>;
 }
 
+export function authoritativeSourceLabels(analysis: RoomAnalysis): string[] {
+  const fixed = analysis.fixedElements;
+  const openings = analysis.openings;
+  const labels = [
+    ...(analysis.observedObjects ?? [])
+      .filter((item) => item.visuallyObserved &&
+        (item.confidence === "high" || item.confidence === "medium"))
+      .map((item) => item.displayLabel),
+    ...(fixed?.builtIns ?? []),
+    ...(fixed?.permanentFeatures ?? []),
+    fixed?.flooring?.description ?? "",
+    fixed?.wallFinish?.color ? `wall finish: ${fixed.wallFinish.color}` : "",
+    fixed?.trimAndMillwork ?? "",
+    ...(openings?.windows ?? []).map((opening) => `window on ${opening.wallId}`),
+    ...(openings?.doors ?? []).map((opening) => `door on ${opening.wallId}`),
+  ];
+  return [...new Set(labels.map((label) => label.trim()).filter(Boolean))];
+}
+
+export function preserveApprovedDesignDirection(
+  original: DesignDirectorPlan,
+  corrected: DesignDirectorPlan,
+): DesignDirectorPlan {
+  return {
+    ...corrected,
+    roomType: original.roomType,
+    designIntent: original.designIntent,
+    functionalRequirements: original.functionalRequirements,
+    transformationLevel: original.transformationLevel,
+    materialDirection: original.materialDirection,
+    stylingDirection: original.stylingDirection,
+    negativeDirection: original.negativeDirection,
+    wholeRoomAssessment: original.wholeRoomAssessment,
+  };
+}
+
 export function buildDesignDirectorV2CorrectionPrompt(
   request: V2CorrectionRequest,
 ): string {
@@ -40,6 +77,8 @@ export function buildDesignDirectorV2CorrectionPrompt(
     "Revise the design while preserving your overall design intent.",
     "Do not argue with these facts. Do not invent architecture or infrastructure.",
     "Use only the remaining eligible catalog products. Return a complete replacement DesignDirectorPlan.",
+    "The roomType, designIntent, functionalRequirements, transformationLevel, materialDirection, stylingDirection, negativeDirection, and wholeRoomAssessment are approved design direction and must remain unchanged.",
+    "For exactExistingObjectsToKeep.object, copy one AUTHORITATIVE SOURCE LABEL verbatim. Never embellish, combine, or rename source objects.",
     "Continue to design the entire visible room. supportingDesign remains available for generated, non-catalog furnishings and decor needed for a complete composition.",
     V2_SUPPORTING_DESIGN_GUIDANCE,
     "A rejected catalog product does not prohibit its category. supportingDesign must remain separate from catalogSelections and must not contain catalog product identities.",
@@ -62,6 +101,8 @@ export function buildDesignDirectorV2CorrectionPrompt(
         request.providerInput.roomAnalysis.estimatedCeilingHeightFt,
       observedObjects: request.providerInput.roomAnalysis.observedObjects ?? null,
     }),
+    "AUTHORITATIVE SOURCE LABELS FOR EXACT PRESERVATION",
+    JSON.stringify(authoritativeSourceLabels(request.providerInput.roomAnalysis)),
     "AUTHORITATIVE CIRCULATION FACTS",
     JSON.stringify({
       circulationPaths: request.providerInput.roomAnalysis.circulationPaths,
@@ -109,6 +150,7 @@ implements V2DesignDirectorCorrector {
     const eligibleIds = request.remainingEligibleCatalogCandidates.flatMap(
       (candidate) => candidate.id ? [candidate.id] : [],
     );
+    const sourceLabels = authoritativeSourceLabels(request.providerInput.roomAnalysis);
     const userContent = buildDesignDirectorV2UserContent({
       ...request.providerInput,
       eligibleCatalogCandidates: request.remainingEligibleCatalogCandidates,
@@ -140,7 +182,9 @@ implements V2DesignDirectorCorrector {
           json_schema: {
             name: "corrected_design_director_plan_v2",
             strict: true,
-            schema: buildDesignDirectorPlanJsonSchema(eligibleIds),
+            schema: buildDesignDirectorPlanJsonSchema(eligibleIds, {
+              exactExistingObjectLabels: sourceLabels,
+            }),
           },
         },
         max_completion_tokens: 8_000,
@@ -157,7 +201,12 @@ implements V2DesignDirectorCorrector {
       .replace(/^```(?:json)?\s*/i, "")
       .replace(/\s*```$/i, "")
       .trim();
-    const plan = validateDesignDirectorPlan(JSON.parse(raw), eligibleIds);
+    const plan = preserveApprovedDesignDirection(
+      request.originalPlan,
+      validateDesignDirectorPlan(JSON.parse(raw), eligibleIds, {
+        exactExistingObjectLabels: sourceLabels,
+      }),
+    );
     log.info({
       pipelineVersion: "v2",
       provider: this.id,

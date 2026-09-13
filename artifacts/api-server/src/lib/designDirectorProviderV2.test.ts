@@ -7,11 +7,15 @@ import {
   V2_PRINCIPLE_FIRST_RECALIBRATION_GUIDANCE,
 } from "./designDirectorProviderV2.js";
 import {
+  authoritativeSourceLabels,
   buildDesignDirectorV2CorrectionPrompt,
+  preserveApprovedDesignDirection,
 } from "./designDirectorCorrectionV2.js";
 import {
   DEFAULT_V2_REDESIGN_PERMISSIONS,
 } from "./designDirectorValidationV2.js";
+import type { DesignDirectorPlan } from "./designDirectorPlanV2.js";
+import type { RoomAnalysis } from "./roomAnalysis.js";
 
 const input = {
   sourceImageUrl: "https://example.com/room.jpg",
@@ -109,6 +113,88 @@ describe("V2 multimodal Design Director provider", () => {
     expect(prompt).toContain("Do not regress automatically to an under-designed or functionally incomplete solution");
     expect(prompt).not.toContain("sparse workstation-only");
     expect(prompt).toContain("This is the only correction pass");
+    expect(prompt).toContain("copy one AUTHORITATIVE SOURCE LABEL verbatim");
+    expect(prompt).toContain("approved design direction and must remain unchanged");
+  });
+
+  it("keeps approved direction immutable while allowing conflict repairs", () => {
+    const original: DesignDirectorPlan = {
+      roomType: "bedroom",
+      designIntent: "A calm Earthy Modern bedroom.",
+      functionalRequirements: ["sleeping", "clear circulation"],
+      transformationLevel: "substantial",
+      catalogSelections: [],
+      catalogDecisions: [],
+      supportingDesign: [],
+      exactExistingObjectsToKeep: [],
+      redesignExisting: [],
+      designMoves: [{ instruction: "Balance the bed wall.", priority: "primary" as const }],
+      materialDirection: "Warm oak and linen.",
+      lightingDirection: "Soft warm-neutral light.",
+      stylingDirection: "Edited and tactile.",
+      negativeDirection: "Avoid farmhouse styling.",
+      wholeRoomAssessment: {
+        status: "resolved" as const,
+        rationale: "Balanced.",
+        compositionAssessment: "Complete.",
+      },
+    };
+    const corrected = {
+      ...original,
+      designIntent: "Changed direction.",
+      materialDirection: "Cool chrome.",
+      exactExistingObjectsToKeep: [{
+        object: "table lamp left",
+        reason: "Verified source object.",
+      }],
+    };
+    const merged = preserveApprovedDesignDirection(original, corrected);
+    expect(merged.designIntent).toBe(original.designIntent);
+    expect(merged.materialDirection).toBe(original.materialDirection);
+    expect(merged.exactExistingObjectsToKeep)
+      .toEqual(corrected.exactExistingObjectsToKeep);
+  });
+
+  it("builds correction source labels from verified room evidence", () => {
+    const labels = authoritativeSourceLabels({
+      version: 1,
+      observedRoomType: "bedroom",
+      shape: "rectangular",
+      proportions: "balanced",
+      estimatedFloorAreaSqFt: 120,
+      estimatedCeilingHeightFt: 8,
+      confidence: "high",
+      fixedElements: {
+        flooring: {
+          material: "carpet", tone: "neutral", value: "mid",
+          description: "light neutral carpet",
+        },
+        wallFinish: { color: "off-white", value: "light", undertone: "warm" },
+        trimAndMillwork: "simple white trim",
+        builtIns: [],
+        permanentFeatures: ["ceiling-mounted light fixture"],
+      },
+      openings: { windows: [], doors: [] },
+      naturalLight: { direction: "right", strength: "moderate", quality: "neutral" },
+      focalWall: { wallId: "back-wall", rationale: "Bed wall" },
+      circulationPaths: ["clear foot of bed"],
+      existingFurnishings: ["bed", "table lamps"],
+      functionCriticalItems: ["bed"],
+      constraints: [],
+      capacity: {
+        recommendedPieceCount: { min: 2, max: 6 },
+        rationale: "Compact bedroom.",
+      },
+      observedObjects: [{
+        canonicalType: "tableLamp",
+        displayLabel: "table lamp left",
+        fixed: false,
+        visuallyObserved: true,
+        confidence: "high",
+      }],
+    } satisfies RoomAnalysis);
+    expect(labels).toContain("table lamp left");
+    expect(labels).toContain("wall finish: off-white");
   });
 
   it("validates the compact result and logs the required diagnostics", async () => {

@@ -122,6 +122,26 @@ describe("DesignDirectorPlan V2", () => {
     expect(emptyProperties.catalogSelections.maxItems).toBe(0);
   });
 
+  it("constrains exact-preserve objects to authoritative source labels when supplied", () => {
+    const labels = ["table lamp left", "large ceiling pendant shade"];
+    const schema = buildDesignDirectorPlanJsonSchema(["everett"], {
+      exactExistingObjectLabels: labels,
+    });
+    const properties = schema.properties as Record<string, Record<string, unknown>>;
+    const exactItems = properties.exactExistingObjectsToKeep.items as {
+      properties: { object: { enum: string[] } };
+    };
+    expect(exactItems.properties.object.enum).toEqual(labels);
+    expect(() => validateDesignDirectorPlan({
+      ...basePlan,
+      exactExistingObjectsToKeep: [{
+        object: "invented brass bedside lamps",
+        reason: "Keep them.",
+      }],
+    }, ["everett"], { exactExistingObjectLabels: labels }))
+      .toThrow(/not an authoritative source label/);
+  });
+
   it("keeps supporting design compact and free of catalog identity fields", () => {
     expect(validateDesignDirectorPlan(basePlan, ["everett"]).supportingDesign)
       .toEqual(basePlan.supportingDesign);

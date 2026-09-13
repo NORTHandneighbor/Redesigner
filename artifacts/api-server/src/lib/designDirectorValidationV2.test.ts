@@ -426,6 +426,10 @@ describe("V2 deterministic truth validation", () => {
     expect(canonicalizeObservedObject("area rug")).toEqual({ canonicalType: "area-rug" });
     expect(canonicalizeObservedObject("floating wall shelf")).toEqual({ canonicalType: "wall-shelf" });
     expect(canonicalizeObservedObject("bedside lamp")).toEqual({ canonicalType: "table-lamp" });
+    expect(canonicalizeObservedObject("pair of brass-base bedside lamps with ivory shades"))
+      .toEqual({ canonicalType: "table-lamp" });
+    expect(canonicalizeObservedObject("large gray ceiling pendant shade and fixture"))
+      .toEqual({ canonicalType: "ceiling-light" });
     expect(canonicalizeObservedObject("left round side table")).toEqual({ canonicalType: "side-table" });
     expect(canonicalizeObservedObject("patterned curtains")).toEqual({ canonicalType: "curtain" });
     expect(canonicalizeObservedObject("metal bed frame")).toEqual({ canonicalType: "bed" });

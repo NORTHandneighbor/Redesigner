@@ -57,6 +57,14 @@ export interface DesignDirectorPlan {
   };
 }
 
+export interface DesignDirectorPlanIdentityConstraints {
+  /**
+   * When supplied, exact-preserve entries must use one of these authoritative
+   * source labels verbatim. An empty collection disables exact preservation.
+   */
+  exactExistingObjectLabels?: Iterable<string>;
+}
+
 function record(value: unknown, field: string): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error(`DesignDirectorPlan ${field} must be an object`);
@@ -109,6 +117,7 @@ function uniqueStrings(values: string[], field: string): void {
 export function validateDesignDirectorPlan(
   value: unknown,
   eligibleCatalogIds: Iterable<string>,
+  identityConstraints: DesignDirectorPlanIdentityConstraints = {},
 ): DesignDirectorPlan {
   const input = record(value, "root");
   exactKeys(input, "root", [
@@ -211,6 +220,18 @@ export function validateDesignDirectorPlan(
       reason: text(item.reason, `exactExistingObjectsToKeep[${index}].reason`, 750),
     };
   });
+  if (identityConstraints.exactExistingObjectLabels) {
+    const allowedLabels = new Set(
+      [...identityConstraints.exactExistingObjectLabels].map((label) => label.trim()),
+    );
+    const unsupported = exactExistingObjectsToKeep.find((item) =>
+      !allowedLabels.has(item.object));
+    if (unsupported) {
+      throw new Error(
+        `DesignDirectorPlan exact-preserve object "${unsupported.object}" is not an authoritative source label`,
+      );
+    }
+  }
   if (!Array.isArray(input.designMoves) ||
     input.designMoves.length < 1 ||
     input.designMoves.length > 12) {
@@ -329,8 +350,16 @@ const textSchema = (maxLength: number): JsonSchema => ({
  */
 export function buildDesignDirectorPlanJsonSchema(
   eligibleCatalogIds: Iterable<string>,
+  identityConstraints: DesignDirectorPlanIdentityConstraints = {},
 ): JsonSchema {
   const eligible = [...new Set(eligibleCatalogIds)];
+  const exactExistingObjectLabels = identityConstraints.exactExistingObjectLabels
+    ? [...new Set(
+      [...identityConstraints.exactExistingObjectLabels]
+        .map((label) => label.trim())
+        .filter(Boolean),
+    )]
+    : null;
   const catalogSelections: JsonSchema = {
     type: "array",
     maxItems: eligible.length === 0 ? 0 : 12,
@@ -412,13 +441,17 @@ export function buildDesignDirectorPlanJsonSchema(
       },
       exactExistingObjectsToKeep: {
         type: "array",
-        maxItems: 12,
+        maxItems: exactExistingObjectLabels === null
+          ? 12
+          : Math.min(12, exactExistingObjectLabels.length),
         items: {
           type: "object",
           additionalProperties: false,
           required: ["object", "reason"],
           properties: {
-            object: textSchema(300),
+            object: exactExistingObjectLabels && exactExistingObjectLabels.length > 0
+              ? { type: "string", enum: exactExistingObjectLabels }
+              : textSchema(300),
             reason: textSchema(750),
           },
         },

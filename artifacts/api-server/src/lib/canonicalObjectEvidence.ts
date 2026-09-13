@@ -14,6 +14,8 @@ const OBJECT_ALIASES: Array<[string, string]> = [
   ["art print", "wall-art"], ["wall art", "wall-art"],
   ["ceiling mounted light fixture", "ceiling-light"], ["ceiling mounted fixture", "ceiling-light"],
   ["ceiling light fixture", "ceiling-light"], ["ceiling light", "ceiling-light"],
+  ["ceiling pendant shade", "ceiling-light"], ["ceiling pendant", "ceiling-light"],
+  ["pendant light", "ceiling-light"], ["pendant fixture", "ceiling-light"],
   ["track light", "ceiling-light"], ["track lighting", "ceiling-light"],
   ["track head", "ceiling-light"],
   ["window blind", "window-covering"], ["woven blind", "window-covering"],
@@ -44,7 +46,7 @@ const OBJECT_ALIASES: Array<[string, string]> = [
 export function normalizedObjectWords(value: string): string {
   return value.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase()
     .replace(/[^a-z0-9]+/g, " ").trim()
-    .replace(/\b(posters|prints|pillows|blankets|rugs|cabinets|cases|shades|blinds|televisions|curtains|drapes|baseboards|walls)\b/g,
+    .replace(/\b(posters|prints|pillows|blankets|rugs|cabinets|cases|shades|blinds|televisions|curtains|drapes|baseboards|walls|lamps)\b/g,
       (word) => word.endsWith("s") ? word.slice(0, -1) : word);
 }
 

@@ -9,6 +9,12 @@ Validate existing-object operations against action-scoped targets, not every nou
 
 **How to apply:** Canonicalize each coordinated target independently. Test schema camel-case values and likely plan-language variants as pairs. Treat destination/context phrases after “from” or “off” as outside the action target, and do not interpret decorative compounds such as “window-frame decor” as architecture. Fail closed when a structured source registry exists, but preserve explicit negation (including plain “no”) and distinguish movable objects from fixed architecture.
 
+The single correction pass must choose exact-preserve objects from an enum of authoritative source labels, while code restores approved high-level direction fields after parsing the response.
+
+**Why:** A full-plan correction can invent embellished names for real objects or rewrite valid creative direction while repairing an unrelated objective conflict.
+
+**How to apply:** Build the correction-only label enum from verified observed objects and fixed/opening facts. Keep room type, design intent, functional requirements, transformation level, material/styling direction, negative direction, and whole-room assessment immutable; allow operational conflict fields to change.
+
 Stage receipts are diagnostic-only, best-effort writes keyed by stage plus attempt; receipt storage failures must never change pipeline behavior. Persist terminal failure stage and code separately from validation state.
 
 **Why:** Awaited diagnostic failures can corrupt successful work, repeated phases can overwrite earlier evidence, and replacing a valid validation record with a later internal failure destroys root-cause context.
