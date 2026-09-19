@@ -770,6 +770,14 @@ function compositionInstruction(
   if (items.length === 1) {
     const item = items[0]!;
     const placement = visiblePlacement(item.placementIntent);
+    if (/^pair of\b/i.test(item.item) &&
+      /^(?:place|center)\s+one\b/i.test(item.placementIntent)) {
+      const pair = compactAdjectives(clean(item.item));
+      const distributedPlacement = compositionPlacement([item])
+        .replace(/\btightly\s+/i, "")
+        .replace(/^one\s+(?:lamp\s+)?/i, "one ");
+      return sentence(`${pair.replace(/^./, (letter) => letter.toUpperCase())}; ${distributedPlacement}`);
+    }
     if (/^replace\b/i.test(placement)) {
       const before = placement.replace(/^replace\s+/i, "")
         .split(/\s+with\s+|\s+and\s+(?:place|position|set|sit|clamp)\b/i)[0]!;

@@ -814,6 +814,104 @@ describe("Design Director V2 renderer compiler", () => {
     expect(prompt).toMatch(/coordinated pair/i);
   });
 
+  it("compiles the dense bedroom plan that previously failed renderer preparation", () => {
+    const denseBedroomPlan: DesignDirectorPlan = {
+      ...plan,
+      roomType: "bedroom",
+      designIntent: "Create a warm Earthy Modern bedroom with lighter textiles, warm oak, flax linen, restrained deep blue, and collected but uncluttered styling.",
+      functionalRequirements: [
+        "Preserve clear bedside and window circulation.",
+        "Retain practical bedside storage and balanced lighting.",
+      ],
+      catalogSelections: [],
+      catalogDecisions: [],
+      exactExistingObjectsToKeep: [
+        "metal-framed bed",
+        "floating wall shelf",
+        "single window on right-wall with curtain rod",
+        "Window covering on patterned curtains",
+        "ceiling-mounted light fixture",
+        "Low-pile neutral beige/gray carpet covering the visible floor area.",
+        "wall finish: off-white",
+        "Simple white baseboards and standard painted trim; minimal millwork visible.",
+        "standard interior walls with no visible built-in storage",
+      ].map((object) => ({ object, reason: "Verified source evidence." })),
+      supportingDesign: [
+        {
+          item: "Pair of slim warm-oak nightstands with rounded corners and discreet drawers",
+          placementIntent: "Place one tightly on each side of the metal-framed bed, with the slimmer unit on the tighter left circulation side.",
+          designPurpose: "Add balanced closed storage.",
+        },
+        {
+          item: "Pair of compact mushroom-toned ceramic table lamps with flax linen shades",
+          placementIntent: "Center one lamp on each warm-oak nightstand.",
+          designPurpose: "Balance bedside illumination.",
+        },
+        {
+          item: "Layered bone, flax, deep-blue, and clay bed textiles",
+          placementIntent: "Dress the metal-framed bed with a tailored bone quilt as the dominant surface, a deep-blue linen coverlet folded across the lower portion, flax pillows, and one clay lumbar cushion.",
+          designPurpose: "Lighten the bed while retaining one grounded accent.",
+        },
+        {
+          item: "Solid flax linen curtain panels",
+          placementIntent: "Install restrained, floor-length panels on the existing right-wall curtain rod while maintaining access to the existing window covering.",
+          designPurpose: "Quiet the window plane.",
+        },
+        {
+          item: "Large horizontal abstract work on textured paper in a thin dark-wood frame",
+          placementIntent: "Rest or secure the artwork as the dominant focal element at the floating wall shelf, centered in relation to the bed without altering the shelf or wall geometry.",
+          designPurpose: "Create one calm focal work.",
+        },
+        {
+          item: "Small grouping of matte ceramic and aged-brass objects with one restrained leafy branch",
+          placementIntent: "Arrange asymmetrically on the floating wall shelf around the larger artwork, preserving generous open space.",
+          designPurpose: "Add sparse collected styling.",
+        },
+      ],
+      redesignExisting: [
+        "Remove the window-frame wall decor while leaving the floating wall shelf and wall geometry unchanged.",
+        "Remove the small potted cactus from the floating wall shelf.",
+        "Remove the lantern decor from the floating wall shelf.",
+        "Replace the left bedside table with the slimmer of the two coordinated closed-storage nightstands.",
+        "Replace the right bedside table with the corresponding coordinated closed-storage nightstand.",
+        "Replace the left bedside lamp with one compact mushroom-toned ceramic lamp.",
+        "Replace the right bedside lamp with the matching compact mushroom-toned ceramic lamp.",
+        "Remove the basket under left bedside table and transfer bedside overflow into the new drawer storage.",
+        "Replace the patterned curtains with solid flax linen panels while preserving the existing right-wall window, curtain rod, and privacy covering.",
+        "Refine the visible shade finish of the large pendant light with a quiet parchment-linen appearance while preserving its existing ceiling position and electrical connection.",
+      ],
+      designMoves: [
+        { instruction: "Conceal bedside overflow in drawer storage and replace small rustic accessories with fewer, larger, materially distinct accents.", priority: "primary" },
+        { instruction: "Preserve clear circulation and access.", priority: "primary" },
+      ],
+      materialDirection: "Warm oak, flax linen, washed cotton, wool, matte mushroom ceramic, textured paper, and restrained aged brass against the existing black metal frame.",
+      stylingDirection: "Keep the composition tailored but relaxed, with controlled textile depth and visible negative space.",
+      lightingDirection: "Use the existing window for soft natural illumination moderated by flax linen and the woven blind. Combine a compact parchment ceiling shade with paired warm-neutral bedside lamps for luminous, realistic exposure, gentle dimensional shadows, and no harsh glare or isolated orange pools.",
+      negativeDirection: "Do not add an area rug over the existing wall-to-wall carpet.",
+    };
+    const before = JSON.stringify(denseBedroomPlan);
+    const first = compileV2RendererInput({
+      plan: denseBedroomPlan,
+      originalRoomImage: "https://example.com/dense-bedroom.jpg",
+      eligibleCatalogCandidates: [],
+    });
+    const second = compileV2RendererInput({
+      plan: denseBedroomPlan,
+      originalRoomImage: "https://example.com/dense-bedroom.jpg",
+      eligibleCatalogCandidates: [],
+    });
+
+    expect(first.prompt).toBe(second.prompt);
+    expect(first.wordCount).toBeLessThanOrEqual(325);
+    expect(JSON.stringify(denseBedroomPlan)).toBe(before);
+    expectFiveCompleteSections(first.prompt);
+    expect(first.prompt).toMatch(/warm-oak nightstands[^.]*each side/i);
+    expect(first.prompt).toMatch(/ceramic table lamps[^.]*each[^.]*nightstand/i);
+    expect(first.prompt).toMatch(/flax linen curtain panels[^.]*right-wall curtain rod/i);
+    expect(first.prompt).toMatch(/horizontal abstract work[^.]*floating wall shelf/i);
+    expect(first.prompt).toMatch(/soft window daylight[^.]*paired warm-neutral bedside lamps/i);
+  });
+
   it.each([
     {
       label: "design intent",

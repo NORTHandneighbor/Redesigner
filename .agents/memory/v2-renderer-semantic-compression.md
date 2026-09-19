@@ -113,3 +113,16 @@ It failed at 494 words even though the distinct renderer decisions fit in 313.
 **How to apply:** Merge commentary when every canonical subject is already
 realized, compact preserve-plus-finish instructions without losing protected
 parts, and record per-section word counts when the compiler still fails closed.
+
+Metadata rejection must use token boundaries. Ordinary design prose such as
+"coordinated nightstands" is not coordinate metadata and must remain valid.
+
+**Why:** Substring matching treated "coordinated" as the forbidden term
+"coordinate," so a validated plan failed during renderer compilation before its
+real prompt-budget issue could be diagnosed.
+
+**How to apply:** Match actual metadata tokens such as "coordinate" and
+"coordinates" with boundaries, then test both an explicit metadata phrase and a
+normal inflected design word. For dense paired-object plans, compact the pair and
+its one-per-side relationship together; deduplicate lighting attributes already
+expressed by named sources before considering any semantic omission.
