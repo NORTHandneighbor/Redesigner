@@ -44,6 +44,45 @@ function exactExistingObjectsInstruction(objects: string[]): string {
   );
 }
 
+function compactExactObjectLabel(object: string): string {
+  return clean(object
+    .replace(/\bsingle window on ([\w-]+) with curtain rod\b/i, "$1 window and curtain rod")
+    .replace(/\bwindow covering on patterned curtains\b/i, "patterned curtains")
+    .replace(/\blow-pile neutral beige\/gray carpet covering the visible floor area\b/i, "low-pile beige-gray carpet")
+    .replace(/\bwall finish:\s*off-white\b/i, "off-white walls")
+    .replace(/\bsimple white baseboards and standard painted trim;\s*minimal millwork visible\b/i,
+      "white baseboards and painted trim")
+    .replace(/\bstandard interior walls with no visible built-in storage\b/i, "interior walls"));
+}
+
+function compactExactExistingObjectsInstruction(objects: string[]): string {
+  return sentence(
+    `EXACT EXISTING OBJECTS — Keep Image 1's ${list(objects.map(compactExactObjectLabel))} exact in geometry/proportions/silhouette/material-appearance/position/orientation/construction; no redesign/resize/rotation/substitution/reinterpretation`,
+  );
+}
+
+const COMPACT_CLEAN_PHOTOGRAPHY = sentence([
+  "Crisp high-resolution photorealistic photograph: soft daylight/lamps, natural highlight-rolloff, clean neutral blacks, restrained contrast",
+  "realistic wood/wool/linen/ceramic/stone texture, optically clean/smooth image",
+  "no film/digital grain/noise/haze, diffusion-filter/matte-film/texture overlays, vintage treatment, faded/lifted blacks or painterly softness/atmospheric veil/artificial vignette/heavy grading; no gray-haze/orange-cast",
+].join("; "));
+
+function compactRemovalInstruction(items: string[]): string {
+  const shelfItems: string[] = [];
+  const otherItems: string[] = [];
+  for (const raw of unique(items)) {
+    const item = clean(raw.replace(/\s+while\s+leaving\b.*$/i, ""));
+    const shelf = /^(.+?)\s+from\s+(?:the\s+)?floating wall shelf$/i.exec(item);
+    if (shelf) shelfItems.push(shelf[1]!);
+    else otherItems.push(item);
+  }
+  const clauses = [
+    ...(shelfItems.length ? [`${list(shelfItems)} from the floating wall shelf`] : []),
+    ...otherItems,
+  ];
+  return `Remove ${list(clauses)}`;
+}
+
 export const V2_OPERATIONAL_HARDWARE =
   /\b(?:(?:adhesive|integrated|removable|under-desk)\s+)*(?:cable|cord)[- ](?:management(?:\s+hardware|\s+system)?|openings?|trays?|raceways?|wraps?|ties?|clips?|channels?|sleeves?|grommets?)\b|\b(?:power\s+)?(?:cable|cord)\s+(?:routing|routed\b[^,.]*)|\b(?:mounted\s+)?power strips?\b|\b(?:surge[- ]protector|surge)\s+(?:box|cover)\b|\b(?:wall-colored\s+)?outlet leads?\b|\bprinter ventilation\b|\bventilation (?:gap|clearance)\b/gi;
 
@@ -71,7 +110,7 @@ const SUBJECTS: Array<[string, RegExp]> = [
 const subjects = (text: string): string[] => SUBJECTS.filter(([, regex]) => regex.test(text)).map(([key]) => key);
 const firstSubject = (text: string): string | undefined => SUBJECTS
   .flatMap(([key, regex]) => {
-    const match = regex.exec(text.replace(/\btable lamp\b/gi, "lamp"));
+    const match = regex.exec(text.replace(/\btable lamps?\b/gi, "lamp"));
     return match ? [{ key, index: match.index }] : [];
   }).sort((a, b) => a.index - b.index)[0]?.key;
 const minorItem = (text: string): boolean => {
@@ -343,6 +382,9 @@ function lightingInstruction(plan: DesignDirectorPlan, hasCatalogLamp: boolean):
     .exec(text)?.[1];
   const sources = [
     ...(daylight ? [daylight] : []),
+    ...(!daylight &&
+      /\b(?:existing\s+)?window\b[^.;]*\bsoft natural illumination\b/i.test(positiveLightingSource)
+      ? ["soft window daylight"] : []),
     ...(!daylight && /\b(?:softly\s+)?filtered natural light\b/i.test(positiveLightingSource)
       ? ["softly filtered natural light"] : []),
     ...(/\b(?:dimmed\s+)?warm[- ]neutral track (?:illumination|light(?:ing)?)\b/i.test(positiveLightingSource)
@@ -353,6 +395,10 @@ function lightingInstruction(plan: DesignDirectorPlan, hasCatalogLamp: boolean):
       ? ["shaded plug-in floor lamp"] : []),
     ...(/\bshaded\s+(?:ceramic\s+)?table lamp\b/i.test(positiveLightingSource)
       ? ["shaded ceramic table lamp"] : []),
+    ...(/\bcompact parchment ceiling shade\b/i.test(positiveLightingSource)
+      ? ["compact parchment ceiling shade"] : []),
+    ...(/\bpaired warm[- ]neutral bedside lamps?\b/i.test(positiveLightingSource)
+      ? ["paired warm-neutral bedside lamps"] : []),
     ...(hasCatalogLamp ? [
       /\bwarm(?:[- ]neutral)?\b/i.test(positiveLightingSource)
         ? "warm ambient catalog-lamp light"
@@ -378,7 +424,11 @@ function lightingInstruction(plan: DesignDirectorPlan, hasCatalogLamp: boolean):
   ];
   const renderedAttributes = unique(attributes).filter((attribute) =>
     !(sources.some((source) => /^warm ambient catalog-lamp light$/i.test(source)) &&
-      /^warm ambient light$/i.test(attribute)));
+      /^warm ambient light$/i.test(attribute)) &&
+    !(sources.some((source) => /^soft window daylight$/i.test(source)) &&
+      /^soft natural illumination$/i.test(attribute)) &&
+    !(sources.some((source) => /^paired warm-neutral bedside lamps$/i.test(source)) &&
+      /^warm-neutral illumination$/i.test(attribute)));
   const lighting = sources.length
     ? sentence(`Use ${list(sources)}${renderedAttributes.length ? ` with ${list(renderedAttributes)}` : ""}`)
     : sentence(sentences(text)
@@ -389,6 +439,10 @@ function lightingInstruction(plan: DesignDirectorPlan, hasCatalogLamp: boolean):
       ? ["cool-gray ambient cast"] : []),
     ...(/\bclinical brightness\b/i.test(atmosphereSource)
       ? ["clinical brightness"] : []),
+    ...(/\bharsh glare\b/i.test(atmosphereSource)
+      ? ["harsh glare"] : []),
+    ...(/\bisolated orange pools?\b/i.test(atmosphereSource)
+      ? ["isolated orange light pools"] : []),
   ];
   return {
     key: "lighting", section: "lighting",
@@ -643,7 +697,7 @@ interface CanonicalVisualPhrase {
 
 function canonicalPhrase(item: DesignDirectorPlan["supportingDesign"][number]): CanonicalVisualPhrase {
   const source = compactAdjectives(noun(omitHardwareClauses(item.item)))
-    .replace(/\btable lamp\b/i, "lamp");
+    .replace(/\btable lamps?\b/i, "lamp");
   const objectMatch = /\b(chair|table|lamp|artwork|work|vessel|cabinet|wastebasket|sofa|bed|shelf)\b/i.exec(source);
   const object = objectMatch?.[1]?.toLowerCase() ?? source;
   const before = objectMatch ? source.slice(0, objectMatch.index).trim() : "";
@@ -757,6 +811,10 @@ function compositionInstruction(
 
 function compactCompositionInstruction(text: string): string {
   return sentence(clean(text
+    .replace(/^Place (.+?)\s+Dress\s+[^.]*?\s+with\s+(.+)$/i, "Dress $1 with $2")
+    .replace(/^Place (.+?)\s+Install\s+[^.]*?\s+on\s+(.+)$/i, "Install $1 on $2")
+    .replace(/^Place (.+?)\s+Rest or secure (?:the\s+)?artwork as\s+(.+)$/i, "Place $1 as $2")
+    .replace(/^Place (.+?)\s+Arrange\s+(.+)$/i, "Arrange $1 $2")
     .replace(/\bnear the outer-right portion of the paneled wall as a shallow middle ground angled toward the desk\b/gi,
       "in a shallow outer-right middle ground")
     .replace(/\s+without (?:blocking|obstructing|interfering with)\s+[^.;]+/gi, "")
@@ -867,6 +925,9 @@ export function compileV2VisualBrief(
         ? exactExistingObjectsInstruction(keep)
         : sentence(`Keep ${list(keep)}`),
       major: true,
+      alternatives: effectiveBehavior === "exact-clean"
+        ? { authority: compactExactExistingObjectsInstruction(keep) }
+        : undefined,
     }] : []),
     ...(finishLock ? [{
       key: "architecture-finishes", section: "design" as const, text: finishLock, major: true,
@@ -905,6 +966,7 @@ export function compileV2VisualBrief(
     !/\b(?:install|add|introduce|mount|replace|repaint|paint|refinish|rotate|relocate|reposition|create|build|move|remove)\b/i.test(text);
   // Finish edits and genuinely new actions are mandatory; no substring/word-overlap
   // deletion is allowed for these. Replacement details already have one rich source.
+  const pendingRemovals: string[] = [];
   for (const [index, instruction] of plan.redesignExisting.entries()) {
     if (/^(?:preserve|retain|keep)\b/i.test(instruction) &&
       /\b(?:camera|crop|proportions?|ceiling|architecture|geometry|openings?)\b/i.test(instruction)) {
@@ -930,7 +992,12 @@ export function compileV2VisualBrief(
           /^replace\b/i.test(item.placementIntent) &&
           firstSubject(item.placementIntent) === subject
         ));
-      if (!represented) add(`replacement:${index}`, instruction);
+      const representedByPairedSupport = /\b(?:left|right)\b/i.test(instruction) &&
+        visibleSupport.some(({ item }) =>
+          firstSubject(item.item) === subject &&
+          /\b(?:pair|two)\b/i.test(item.item) &&
+          /\b(?:each|both|one\b[^.]*\beach|either side|both sides)\b/i.test(item.placementIntent));
+      if (!represented && !representedByPairedSupport) add(`replacement:${index}`, instruction);
     } else if (/^remove\b/i.test(instruction)) {
       const removal = instruction.split(/\s+and\s+(?:use|add|place)\b/i)[0]!;
       const objects = removal.replace(/^remove\s+/i, "").split(/,\s*|\s+and\s+/i)
@@ -939,7 +1006,7 @@ export function compileV2VisualBrief(
       const unrepresented = objects.filter((object) => !visibleSupport.some(({ item }) =>
         /^replace\b/i.test(item.placementIntent) &&
         norm(item.placementIntent).includes(norm(object))));
-      if (unrepresented.length) add(`removal:${index}`, `Remove ${list(unrepresented)}`);
+      pendingRemovals.push(...unrepresented);
     } else if (/^relocate\b/i.test(instruction)) {
       if (!/\b(?:printer|supplies|paper|documents|headphones)\b/i.test(instruction)) {
         add(`relocation:${index}`, instruction);
@@ -951,6 +1018,9 @@ export function compileV2VisualBrief(
       add(`change:${index}`, instruction);
       }
     }
+  }
+  if (pendingRemovals.length) {
+    add("removals", compactRemovalInstruction(pendingRemovals));
   }
   visibleSupport.forEach(({ item, index }) => {
     const removal = /\bafter removing\s+(.+?)[.!?]*$/i.exec(item.placementIntent)?.[1];
@@ -1059,6 +1129,9 @@ export function compileV2VisualBrief(
       ].join("; "))
       : "Photorealistic photograph: natural texture, straight architecture, restrained contrast.",
     major: true,
+    alternatives: effectiveBehavior === "exact-clean"
+      ? { authority: COMPACT_CLEAN_PHOTOGRAPHY }
+      : undefined,
   });
   // The promoted lock and photographic guardrails are intentionally
   // non-negotiable.  When those protections push a rich plan over budget,

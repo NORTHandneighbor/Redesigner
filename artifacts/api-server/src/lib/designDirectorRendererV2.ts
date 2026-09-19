@@ -121,17 +121,26 @@ const FORBIDDEN_RENDERER_PROSE_TERMS = [
   "RoomProgram", "room program", "layoutPlan", "layout plan", "compositionPlan",
   "composition plan", "roleId", "requiredCategory", "foregroundGrounding",
   "verticalBalance", "compositionRichness", "scaleDistribution", "styleCounterbalance",
-  "productId", "normalizedX", "normalizedWidth", "coordinate", "evidence",
+  "productId", "normalizedX", "normalizedWidth", "evidence",
   "objective conflict", "validation", "transformationLevel", "designPurpose",
   "wholeRoomAssessment", "catalogDecisions",
 ] as const;
 const UUID_PATTERN = /\b[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/i;
+const COORDINATE_METADATA_PATTERN = /\bcoordinates?\b/i;
+
+function containsForbiddenTerm(text: string, term: string): boolean {
+  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`\\b${escaped}\\b`, "i").test(text);
+}
 
 function assertCleanProse(text: string, label: string): void {
   if (UUID_PATTERN.test(text)) throw new Error(`V2 renderer ${label} contains an internal UUID`);
   if (/\bhttps?:\/\/|\bdata:image\//i.test(text)) throw new Error(`V2 renderer ${label} contains a source URL`);
-  const term = FORBIDDEN_RENDERER_PROSE_TERMS.find((word) => text.toLowerCase().includes(word.toLowerCase()));
+  const term = FORBIDDEN_RENDERER_PROSE_TERMS.find((word) => containsForbiddenTerm(text, word));
   if (term) throw new Error(`V2 renderer ${label} contains forbidden metadata term: ${term}`);
+  if (COORDINATE_METADATA_PATTERN.test(text)) {
+    throw new Error(`V2 renderer ${label} contains forbidden metadata term: coordinate`);
+  }
 }
 
 function assertSource(plan: DesignDirectorPlan, candidates: V2RendererCatalogCandidate[]): void {

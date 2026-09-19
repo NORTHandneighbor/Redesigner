@@ -803,6 +803,17 @@ describe("Design Director V2 renderer compiler", () => {
     }, [lampBase, lampShade])).toThrow(/forbidden metadata term/i);
   });
 
+  it("allows ordinary coordinated design language without treating it as coordinate metadata", () => {
+    const prompt = buildV2RendererPrompt({
+      ...plan,
+      redesignExisting: [
+        ...plan.redesignExisting,
+        "Replace the bedside tables with a coordinated pair of closed-storage nightstands.",
+      ],
+    }, [lampBase, lampShade]);
+    expect(prompt).toMatch(/coordinated pair/i);
+  });
+
   it.each([
     {
       label: "design intent",

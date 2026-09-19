@@ -9,6 +9,18 @@ describe("temporary persisted renderer reproduction", () => {
       .where(eq(restyleJobsTable.id, "07cad08f-6a6d-4de9-91fd-2f75a6fcbc06"))
       .limit(1);
     if (!job?.designDirectorPlan) throw new Error("failed job plan missing");
+    const coordinatePhrases: Array<{ path: string; value: string }> = [];
+    const inspect = (value: unknown, path: string): void => {
+      if (typeof value === "string" && /coordinate/i.test(value)) {
+        coordinatePhrases.push({ path, value });
+      } else if (Array.isArray(value)) {
+        value.forEach((entry, index) => inspect(entry, `${path}[${index}]`));
+      } else if (value && typeof value === "object") {
+        Object.entries(value).forEach(([key, entry]) => inspect(entry, `${path}.${key}`));
+      }
+    };
+    inspect(job.designDirectorPlan, "plan");
+    console.info("COORDINATE_PHRASES", JSON.stringify(coordinatePhrases));
     try {
       const result = compileV2RendererInput({
         plan: job.designDirectorPlan as never,
@@ -22,6 +34,7 @@ describe("temporary persisted renderer reproduction", () => {
         message: error instanceof Error ? error.message : String(error),
         wordCount: (error as { wordCount?: number }).wordCount,
         sections: (error as { sectionWordCounts?: unknown }).sectionWordCounts,
+        prompt: (error as { draftPrompt?: string }).draftPrompt,
       }));
     }
   });
