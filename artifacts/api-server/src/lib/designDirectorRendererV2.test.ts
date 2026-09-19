@@ -890,11 +890,21 @@ describe("Design Director V2 renderer compiler", () => {
       negativeDirection: "Do not add an area rug over the existing wall-to-wall carpet.",
     };
     const before = JSON.stringify(denseBedroomPlan);
-    const first = compileV2RendererInput({
-      plan: denseBedroomPlan,
-      originalRoomImage: "https://example.com/dense-bedroom.jpg",
-      eligibleCatalogCandidates: [],
-    });
+    let first;
+    try {
+      first = compileV2RendererInput({
+        plan: denseBedroomPlan,
+        originalRoomImage: "https://example.com/dense-bedroom.jpg",
+        eligibleCatalogCandidates: [],
+      });
+    } catch (error) {
+      console.log("DENSE_BEDROOM_FAILURE", JSON.stringify({
+        count: (error as { wordCount?: number }).wordCount,
+        sections: (error as { sectionWordCounts?: Record<string, number> }).sectionWordCounts,
+        prompt: (error as { draftPrompt?: string }).draftPrompt,
+      }));
+      throw error;
+    }
     const second = compileV2RendererInput({
       plan: denseBedroomPlan,
       originalRoomImage: "https://example.com/dense-bedroom.jpg",
