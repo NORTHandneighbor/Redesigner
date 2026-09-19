@@ -890,21 +890,11 @@ describe("Design Director V2 renderer compiler", () => {
       negativeDirection: "Do not add an area rug over the existing wall-to-wall carpet.",
     };
     const before = JSON.stringify(denseBedroomPlan);
-    let first;
-    try {
-      first = compileV2RendererInput({
-        plan: denseBedroomPlan,
-        originalRoomImage: "https://example.com/dense-bedroom.jpg",
-        eligibleCatalogCandidates: [],
-      });
-    } catch (error) {
-      console.log("DENSE_BEDROOM_FAILURE", JSON.stringify({
-        count: (error as { wordCount?: number }).wordCount,
-        sections: (error as { sectionWordCounts?: Record<string, number> }).sectionWordCounts,
-        prompt: (error as { draftPrompt?: string }).draftPrompt,
-      }));
-      throw error;
-    }
+    const first = compileV2RendererInput({
+      plan: denseBedroomPlan,
+      originalRoomImage: "https://example.com/dense-bedroom.jpg",
+      eligibleCatalogCandidates: [],
+    });
     const second = compileV2RendererInput({
       plan: denseBedroomPlan,
       originalRoomImage: "https://example.com/dense-bedroom.jpg",
@@ -920,6 +910,105 @@ describe("Design Director V2 renderer compiler", () => {
     expect(first.prompt).toMatch(/flax linen curtain panels[^.]*right-wall curtain rod/i);
     expect(first.prompt).toMatch(/horizontal abstract work[^.]*floating wall shelf/i);
     expect(first.prompt).toMatch(/soft window daylight[^.]*paired warm-neutral bedside lamps/i);
+  });
+
+  it("compiles the dense media-room plan that previously exceeded the renderer budget", () => {
+    const denseMediaRoomPlan: DesignDirectorPlan = {
+      ...plan,
+      roomType: "living room",
+      designIntent: "Transform the gray perimeter-heavy media room into a warm-collected Earthy Modern lounge with a central organic anchor, edited display styling, and softer vertical layers.",
+      functionalRequirements: [
+        "Maintain sectional seating and clear television sightlines.",
+        "Keep central and right-side circulation unobstructed.",
+        "Maintain access to the right-side window and blinds.",
+      ],
+      catalogSelections: [],
+      catalogDecisions: [],
+      exactExistingObjectsToKeep: [
+        "Sectional sofa",
+        "long low media cabinet wall unit along left wall",
+        "Tall glass-front cabinet",
+        "Flat-screen TV",
+        "Framed posters",
+        "single window on right wall with woven shade",
+        "ceiling-mounted track lighting centered overhead",
+        "Medium-tone wood plank flooring visible around the rug perimeter.",
+        "Simple painted baseboards and clean wall-to-ceiling transitions; no ornate trim visible.",
+        "wall finish: off-white",
+      ].map((object) => ({ object, reason: "Verified source evidence." })),
+      supportingDesign: [
+        {
+          item: "Large warm-beige vintage-patterned area rug",
+          placementIntent: "Replace the existing pale rug and center the new rug between the media cabinetry and sectional, grounding the sectional's front legs while retaining clear circulation along both edges.",
+          designPurpose: "Define the floor plane.",
+        },
+        {
+          item: "Low sculptural coffee table in honed light travertine with softly rounded corners",
+          placementIntent: "Center it on the rug within easy reach of the sectional while preserving generous clearance around all sides.",
+          designPurpose: "Create an organic middle-ground anchor.",
+        },
+        {
+          item: "Full-length flax linen curtain panels on a dark bronze rod",
+          placementIntent: "Frame the existing right-wall window while retaining the woven shade as the functional light-control layer.",
+          designPurpose: "Add vertical softness.",
+        },
+        {
+          item: "Tall airy olive tree in a matte charcoal ceramic planter",
+          placementIntent: "Place it near the back-left transition between the media storage and sectional, clear of the poster grouping and both circulation paths.",
+          designPurpose: "Add organic height.",
+        },
+        {
+          item: "Tailored pillow grouping in parchment boucle, deep moss wool, and one clay-colored woven lumbar",
+          placementIntent: "Distribute sparingly across the sectional, concentrating the clay accent near the corner and leaving visible upholstery between pillows.",
+          designPurpose: "Warm the sofa.",
+        },
+        {
+          item: "Textured mushroom wool throw",
+          placementIntent: "Fold loosely over the foreground section of the sofa rather than fully covering the arm and seat.",
+          designPurpose: "Add deliberate softness.",
+        },
+        {
+          item: "Large shallow aged-bronze tray with a ceramic vessel and two stacked books",
+          placementIntent: "Compose it asymmetrically on the coffee table, leaving most of the stone surface open.",
+          designPurpose: "Create one collected table grouping.",
+        },
+      ],
+      redesignExisting: [
+        "Replace the current pale rug with a large warm-beige vintage-patterned rug of comparable generous scale.",
+        "Refinish the visible media cabinetry in a warm charcoal-mushroom tone and update the existing hardware to restrained aged-brass pulls, preserving the current configuration and dimensions.",
+        "Edit the glass cabinets to a small number of grouped ceramics, books, woven boxes, and greenery, leaving portions of each shelf open.",
+        "Reframe the existing posters consistently in slim dark-walnut frames with warm off-white mats and align them as one disciplined composition.",
+        "Remove the striped pillow, excess gray cushions, and bulky bright throw; replace them with the edited tactile textile grouping.",
+        "Conceal loose media cables and keep the long cabinet top largely clear around the television.",
+      ],
+      designMoves: [
+        { priority: "primary", instruction: "Make the coffee table and warmer rug the central middle-ground anchor." },
+        { priority: "primary", instruction: "Warm and streamline the media wall with warmer charcoal, restrained metal accents, and edited cabinet contents." },
+        { priority: "supporting", instruction: "Use linen curtains and a tall airy plant to introduce vertical softness without obstructing the window or circulation." },
+        { priority: "supporting", instruction: "Treat the poster grouping as the personal focal artwork rather than replacing it with generic decor." },
+        { priority: "supporting", instruction: "Keep accessory density low and emphasize tactile scale, tonal range, and visible breathing room." },
+      ],
+      materialDirection: "Balance the existing gray upholstery with flax linen, mushroom wool, parchment boucle, warm walnut, honed light travertine, matte ceramic, aged brass, and restrained charcoal. Use deep moss and clay only as controlled accents; avoid adding more cool gray, glossy finishes, or rustic rattan.",
+      stylingDirection: "Favor substantial, quiet groupings over scattered objects while leaving open surfaces and visible upholstery.",
+      lightingDirection: "Retain the track fixture but fit it with warm-neutral, high-quality dimmable lamps and aim the heads toward the poster wall, coffee-table plane, and media cabinetry rather than directly at the camera or seating. Combine moderate warm daylight from the existing window with luminous but realistic exposure, gentle dimensional shadows, and natural highlight rolloff; avoid the current harsh ceiling glare and cool cast.",
+      negativeDirection: "Do not add secondary seating because it would constrict circulation. Do not add a console or more storage because the left wall already has a long cabinet run. Do not replace the poster grouping with oversized generic artwork. Do not install another major ceiling fixture.",
+    };
+    const before = JSON.stringify(denseMediaRoomPlan);
+    const result = compileV2RendererInput({
+      plan: denseMediaRoomPlan,
+      originalRoomImage: "https://example.com/dense-media-room.jpg",
+      eligibleCatalogCandidates: [],
+    });
+
+    expect(result.wordCount).toBeLessThanOrEqual(325);
+    expect(JSON.stringify(denseMediaRoomPlan)).toBe(before);
+    expectFiveCompleteSections(result.prompt);
+    expect(result.prompt).toMatch(/Replace pale rug[^.]*warm-beige vintage-patterned area rug/i);
+    expect(result.prompt).toMatch(/coffee table[^.]*honed light travertine/i);
+    expect(result.prompt).toMatch(/aged-bronze tray[^.]*ceramic vessel[^.]*stacked books/i);
+    expect(result.prompt).toMatch(/Refinish media cabinetry[^.]*aged-brass pulls/i);
+    expect(result.prompt).toMatch(/existing track lighting[^.]*moderate warm daylight/i);
+    expect(result.prompt).toMatch(/Keep poster grouping; no oversized generic artwork/i);
   });
 
   it.each([

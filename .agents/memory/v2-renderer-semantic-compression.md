@@ -126,3 +126,18 @@ real prompt-budget issue could be diagnosed.
 normal inflected design word. For dense paired-object plans, compact the pair and
 its one-per-side relationship together; deduplicate lighting attributes already
 expressed by named sources before considering any semantic omission.
+
+Dense media-room plans require relationship-aware replacement and accessory
+realization, not noun-only shortening. Preserve compound rug placement, tray
+contents, cabinet finish/hardware locks, and track-light aiming while collapsing
+repeated material and lighting phrases.
+
+**Why:** A validated plan reached 406 words because its rug replacement,
+media-cabinet edits, material palette, and track-light direction were repeated or
+rendered as long field-level prose. Naive canonicalization also risked dropping a
+tray's vessel/books or producing malformed "replace/center" wording.
+
+**How to apply:** Parse "replace X and position the new Y" as one replacement plus
+one relational placement; retain attributes after "with" for compound objects;
+avoid emitting a lighting attribute when its named source already expresses it;
+and never count one material sentence again as its own counterbalance.
