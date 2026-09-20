@@ -42,3 +42,4 @@
 - [Expo workspace peer alignment](expo-workspace-peer-alignment.md) — linked workspace packages must resolve the Expo app’s React version or Expo Doctor reports duplicate native dependencies.
 - [Strict vision schemas](strict-vision-schemas.md) — strict provider schemas and local parsers must enforce the same contract; hidden parser-only constraints can discard valid provider output.
 - [V2 evidence and receipts](v2-evidence-receipts.md) — source identity is action-scoped and qualifier-aware; diagnostic receipts are best-effort and keyed by stage attempt.
+- [Renderer-compilation retries](renderer-compilation-retries.md) — validated V2 plans resume compilation in a new immutable job; dimension changes still replan.

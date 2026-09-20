@@ -61,7 +61,7 @@ vi.mock("drizzle-orm", () => ({
   inArray: vi.fn((...conditions: unknown[]) => conditions),
 }));
 
-import { startDesignDirectorV2Job } from "./designDirectorV2.js";
+import { isValidatedRendererRetry, startDesignDirectorV2Job } from "./designDirectorV2.js";
 
 const plan = {
   roomType: "home-office",
@@ -171,6 +171,24 @@ describe("Design Director V2 orchestration", () => {
     mockCorrectPlan.mockRejectedValue(new Error("correction should not be called"));
     mockAnalyzeSourceRoom.mockResolvedValue(null);
     mockGetRoomAnalysisFailure.mockReturnValue(undefined);
+  });
+
+  it("recognizes only complete validated renderer retry checkpoints", () => {
+    const retry = {
+      terminalFailureStage: "renderer_compilation",
+      designDirectorPlan: plan,
+      candidateSnapshot: {},
+      designDirectorValidation: { status: "valid" },
+    };
+    expect(isValidatedRendererRetry(retry as never)).toBe(true);
+    expect(isValidatedRendererRetry({
+      ...retry,
+      designDirectorValidation: { status: "objective_conflict" },
+    } as never)).toBe(false);
+    expect(isValidatedRendererRetry({
+      ...retry,
+      candidateSnapshot: null,
+    } as never)).toBe(false);
   });
 
   it("claims only V2, invokes the provider, and completes at the validation boundary", async () => {

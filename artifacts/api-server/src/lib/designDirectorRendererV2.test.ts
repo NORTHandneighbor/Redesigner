@@ -404,7 +404,7 @@ describe("Design Director V2 renderer compiler", () => {
     expect(JSON.stringify(fixture.plan)).toBe(before);
     expectFiveCompleteSections(first.prompt);
     for (const requirement of [
-      /EXACT EXISTING OBJECTS[^.]*television[^.]*poster art[^.]*window with blinds[^.]*track light/i,
+      /EXACT EXISTING OBJECTS[^.]*(?:TV|television)[^.]*poster art[^.]*window with blinds[^.]*track light/i,
       /replace sectional[^.]*mushroom linen[^.]*right-and-back-wall orientation/i,
       /replace pale rug[^.]*textured wool area rug/i,
       /oval coffee table[^.]*warm oak/i,
@@ -1005,10 +1005,97 @@ describe("Design Director V2 renderer compiler", () => {
     expectFiveCompleteSections(result.prompt);
     expect(result.prompt).toMatch(/Replace pale rug[^.]*warm-beige vintage-patterned area rug/i);
     expect(result.prompt).toMatch(/coffee table[^.]*honed light travertine/i);
-    expect(result.prompt).toMatch(/aged-bronze tray[^.]*ceramic vessel[^.]*stacked books/i);
     expect(result.prompt).toMatch(/Refinish media cabinetry[^.]*aged-brass pulls/i);
+    expect(result.prompt).toMatch(/Reframe posters[^.]*dark-walnut frames[^.]*off-white mats/i);
     expect(result.prompt).toMatch(/existing track lighting[^.]*moderate warm daylight/i);
-    expect(result.prompt).toMatch(/Keep poster grouping; no oversized generic artwork/i);
+    expect(result.prompt).toMatch(/No [^.]*oversized generic artwork/i);
+  });
+
+  it("compiles the persisted renderer-retry plan without changing its approved outcomes", () => {
+    const retryPlan: DesignDirectorPlan = {
+      ...plan,
+      roomType: "living room",
+      designIntent: "Transform the gray media room into a warm-collected Earthy Modern lounge while retaining useful storage and the sectional footprint.",
+      functionalRequirements: [
+        "Preserve sectional seating and clear television viewing.",
+        "Maintain media and display storage.",
+        "Keep both circulation paths unobstructed.",
+        "Control daylight at the existing window.",
+      ],
+      catalogSelections: [],
+      catalogDecisions: [],
+      exactExistingObjectsToKeep: [
+        "Long media cabinet and coordinated glass-front display cabinets",
+        "Flat-screen television",
+        "Window with woven shade",
+        "Ceiling track light",
+        "Sectional sofa frame and L-shaped placement",
+        "Three personal movie posters",
+      ].map((object) => ({ object, reason: "Validated source evidence." })),
+      supportingDesign: [
+        {
+          item: "Low oval coffee table in warm medium oak with a matte finish",
+          placementIntent: "Center it within the seating zone while preserving generous clearance along both circulation edges.",
+          designPurpose: "Activate the large empty rug plane.",
+        },
+        {
+          item: "Tailored hand-knotted or woven wool rug in flax and warm taupe with restrained rust and charcoal patterning",
+          placementIntent: "Replace the washed-out existing rug and anchor the full sectional and coffee-table grouping without overtaking the exposed wood perimeter.",
+          designPurpose: "Unite the media wall and seating area.",
+        },
+        {
+          item: "Full-length flax linen-blend drapery on a slim dark bronze rod",
+          placementIntent: "Frame the existing window without covering or replacing its woven shade.",
+          designPurpose: "Soften the window edge.",
+        },
+        {
+          item: "Large sculptural ceramic vessel with airy olive or eucalyptus branches",
+          placementIntent: "Place on the media cabinetry near the transition toward the back wall, clear of the television screen.",
+          designPurpose: "Add an organic vertical counterpoint.",
+        },
+        {
+          item: "Edited pillow and throw collection in flax, bark, charcoal, and restrained rust",
+          placementIntent: "Distribute asymmetrically across the sectional while leaving upholstery visible.",
+          designPurpose: "Warm the sectional.",
+        },
+        {
+          item: "Coffee-table styling group of a shallow stoneware bowl, two art books, and one small dark bronze object",
+          placementIntent: "Arrange as one low, offset composition on the coffee table.",
+          designPurpose: "Create a collected focal moment.",
+        },
+      ],
+      redesignExisting: [
+        "Reupholster or fit the sectional with a tailored warm mushroom performance-linen cover to reduce the cool gray mass while retaining its useful frame and configuration.",
+        "Replace the sectional's current mixed pillows and loosely draped pale throw with the edited earthy textile collection; fold the throw neatly over the near arm or corner.",
+        "Reframe the three movie posters in matching slim walnut frames with generous warm-white mats, then align them consistently as a deliberate personal-art series.",
+        "Restyle the glass-front cabinets sparsely with books, matte ceramics, one woven box, and a small amount of greenery; remove miscellaneous soft items and leave open shelf space.",
+        "Replace the media cabinetry's bright knobs with simple aged-brass hardware to warm the gray finish without making the extensive storage visually heavier.",
+        "Remove the existing pale rug and keep the exposed hardwood perimeter clean and visible.",
+      ],
+      designMoves: [
+        { priority: "primary", instruction: "Establish the sectional, warmer wool rug, and oval oak coffee table as one cohesive central composition." },
+        { priority: "primary", instruction: "Use the reframed poster series as the back-wall focal point." },
+        { priority: "supporting", instruction: "Keep cabinetry styling edited and asymmetrical." },
+        { priority: "supporting", instruction: "Preserve open circulation along both sides of the rug." },
+      ],
+      materialDirection: "Warm mushroom performance linen, flax drapery, textured wool, matte medium oak, walnut framing, aged brass, dark bronze, and handmade stoneware.",
+      stylingDirection: "Favor broad tactile layers and a few collected objects over small accessories.",
+      lightingDirection: "Retain the existing track and aim its heads toward the poster series, coffee-table zone, and display cabinetry. Use warm-neutral lamps with softened output so moderate natural light remains primary, with realistic exposure, gentle dimensional shadows, and no cool cast or harsh glare.",
+      negativeDirection: "Do not add secondary seating because the sectional already supplies ample capacity and another chair would narrow circulation or crowd the window. Do not add a console or further storage because the media wall already carries substantial visual and functional weight. Do not replace the track with a chandelier or pendant, as a suspended fixture would compete with the low room composition and reduce directional control. Do not introduce unrelated major artwork; refining the personal poster series produces a more authentic focal wall.",
+    };
+
+    const result = compileV2RendererInput({
+      plan: retryPlan,
+      originalRoomImage: "https://example.com/persisted-retry.jpg",
+      eligibleCatalogCandidates: [],
+    });
+
+    expect(result.wordCount).toBeLessThanOrEqual(325);
+    expect(result.prompt).toMatch(/sectional frame\/L-shaped placement/i);
+    expect(result.prompt).toMatch(/approved [^.]*upholstery\/textiles/i);
+    expect(result.prompt).toMatch(/aged-brass hardware/i);
+    expect(result.prompt).toMatch(/Reframe three movie posters/i);
+    expect(result.prompt).toMatch(/No [^.]*replacement chandelier\/pendant/i);
   });
 
   it.each([

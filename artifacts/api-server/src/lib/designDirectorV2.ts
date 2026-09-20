@@ -49,6 +49,10 @@ import {
   persistV2StageReceipt,
   type V2ReceiptStage,
 } from "./v2StageReceipts.js";
+import {
+  validateDesignDirectorPlan,
+  type DesignDirectorPlan,
+} from "./designDirectorPlanV2.js";
 
 const activeV2JobIds = new Set<string>();
 const activeV2Stages = new Map<string, V2ReceiptStage>();
@@ -161,6 +165,118 @@ async function claimQueuedV2Job(jobId: string): Promise<RestyleJob | undefined> 
   return job;
 }
 
+export function isValidatedRendererRetry(job: RestyleJob): boolean {
+  const validation = job.designDirectorValidation;
+  return job.terminalFailureStage === "renderer_compilation" &&
+    Boolean(job.designDirectorPlan && typeof job.designDirectorPlan === "object") &&
+    Boolean(job.candidateSnapshot && typeof job.candidateSnapshot === "object") &&
+    Boolean(validation && typeof validation === "object" &&
+      (validation as { status?: unknown }).status === "valid");
+}
+
+async function compileRenderAndPersistV2Plan(
+  job: RestyleJob,
+  plan: DesignDirectorPlan,
+  candidates: CatalogPromptItem[],
+  sourceImageUrl: string,
+  log: PipelineLogger,
+): Promise<void> {
+  const candidateById = new Map(candidates.flatMap((candidate) =>
+    candidate.id ? [[candidate.id, candidate] as const] : []));
+  const selectedProducts = plan.catalogSelections.map((selection) => {
+    const candidate = candidateById.get(selection.productId);
+    if (!candidate) {
+      throw new Error(`Validated V2 plan selected unavailable product ${selection.productId}`);
+    }
+    return candidate;
+  });
+  activeV2Stages.set(job.id, "renderer_compilation");
+  const compilation = await runV2Stage(job.id, "renderer_compilation", async () =>
+    compileV2RendererInput({
+      plan,
+      originalRoomImage: sourceImageUrl,
+      eligibleCatalogCandidates: selectedProducts,
+    }));
+  const imageRoleManifest = buildImageRoleManifest(selectedProducts, selectedProducts.length)
+    .filter((entry) => compilation.references.some((reference) =>
+      reference.kind === "selected-catalog-product" &&
+      reference.productId === entry.productId &&
+      reference.source === entry.referenceUrl));
+  await db.update(restyleJobsTable).set({
+    prompt: compilation.prompt,
+    products: selectedProducts,
+    progress: "Rendering your validated V2 design",
+    terminalFailureStage: null,
+    terminalFailureCode: null,
+    errorMessage: null,
+    updatedAt: new Date(),
+  }).where(and(eq(restyleJobsTable.id, job.id), eq(restyleJobsTable.pipelineVersion, "v2")));
+
+  activeV2Stages.set(job.id, "image_generation");
+  const rendered = await runV2Stage(job.id, "image_generation", () => callInteriorDesign(
+    sourceImageUrl,
+    compilation.prompt,
+    log,
+    {
+      products: selectedProducts,
+      imageRoleManifest,
+      candidateCount: 1,
+      allowRenderRetry: false,
+      onProgress: async () => {
+        await db.update(restyleJobsTable).set({
+          progress: "Rendering your validated V2 design",
+          updatedAt: new Date(),
+        }).where(and(
+          eq(restyleJobsTable.id, job.id),
+          eq(restyleJobsTable.pipelineVersion, "v2"),
+        ));
+      },
+    },
+  ));
+  activeV2Stages.set(job.id, "qc");
+  await runV2Stage(job.id, "qc", () => validateGeneratedImage(rendered.buffer), {
+    attempt: 1,
+  });
+  const outputId = `v2-${job.id}`;
+  const thumbnailId = `v2-${job.id}-thumbnail`;
+  const outputKey = `/objects/uploads/${outputId}`;
+  const thumbnailKey = `/objects/uploads/${thumbnailId}`;
+  activeV2Stages.set(job.id, "persistence");
+  await runV2Stage(job.id, "persistence", async () => {
+    await objectStorageService.uploadBuffer(rendered.buffer, "image/png", outputId);
+    const thumbnail = await sharp(rendered.buffer)
+      .resize({ width: 640, height: 640, fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 82, effort: 4 }).toBuffer();
+    await objectStorageService.uploadBuffer(thumbnail, "image/webp", thumbnailId);
+    await db.update(restyleJobsTable).set({
+      outputStorageKey: outputKey,
+      outputThumbnailStorageKey: thumbnailKey,
+      gradingStatus: rendered.graded ? "graded" : "ungraded",
+      graderOutcome: rendered.graded ? "graded" : "ungraded",
+      structuralGrade: rendered.structuralGrade,
+      updatedAt: new Date(),
+    }).where(and(eq(restyleJobsTable.id, job.id), eq(restyleJobsTable.pipelineVersion, "v2")));
+  }, { attempt: 1 });
+
+  job.designDirectorPlan = plan;
+  job.products = selectedProducts;
+  job.gradingStatus = rendered.graded ? "graded" : "ungraded";
+  activeV2Stages.set(job.id, "qc");
+  const report = await runV2Stage(
+    job.id,
+    "qc",
+    () => gradeStoredV2Output(job, rendered.buffer, log),
+    { attempt: 2 },
+  );
+  activeV2Stages.set(job.id, "persistence");
+  await runV2Stage(
+    job.id,
+    "persistence",
+    () => finalizeStoredV2Output(job, outputKey, report),
+    { attempt: 2 },
+  );
+}
+
 async function runDesignDirectorV2Job(
   jobId: string,
   log: PipelineLogger,
@@ -223,6 +339,19 @@ async function runDesignDirectorV2Job(
         typeof (item as CatalogPromptItem).id === "string" &&
         typeof (item as CatalogPromptItem).name === "string")
     : [];
+  if (isValidatedRendererRetry(job)) {
+    const retryPlan = validateDesignDirectorPlan(
+      job.designDirectorPlan,
+      candidates.flatMap((candidate) => candidate.id ? [candidate.id] : []),
+    );
+    log.info({
+      pipelineVersion: "v2",
+      jobId,
+      retryBoundary: "renderer_compilation",
+    }, "Resuming Design Director V2 from persisted validated plan");
+    await compileRenderAndPersistV2Plan(job, retryPlan, candidates, sourceImageUrl, log);
+    return;
+  }
   // Public V2 jobs intentionally enqueue before paid planning. Perform the
   // same durable preparation stages as V1 at the worker boundary.
   let roomProgram = job.roomProgram && typeof job.roomProgram === "object"
@@ -438,103 +567,12 @@ async function runDesignDirectorV2Job(
     validationDiagnostics: guardrail.diagnostics,
   }, "Completed Design Director V2 job at the deterministic validation boundary");
 
-  // The validated plan is the sole source for renderer compilation. Exemplar
-  // and planner artifacts are intentionally not part of this reference set.
-  const candidateById = new Map(candidates.flatMap((candidate) =>
-    candidate.id ? [[candidate.id, candidate] as const] : []));
-  const selectedProducts = guardrail.finalPlan.catalogSelections.map((selection) => {
-    const candidate = candidateById.get(selection.productId);
-    if (!candidate) {
-      throw new Error(`Validated V2 plan selected unavailable product ${selection.productId}`);
-    }
-    return candidate;
-  });
-  activeStage = "renderer_compilation";
-  activeV2Stages.set(jobId, activeStage);
-  const compilation = await runV2Stage(jobId, "renderer_compilation", async () => compileV2RendererInput({
-    plan: guardrail.finalPlan,
-    originalRoomImage: sourceImageUrl,
-    eligibleCatalogCandidates: selectedProducts,
-  }));
-  const imageRoleManifest = buildImageRoleManifest(selectedProducts, selectedProducts.length)
-    .filter((entry) => compilation.references.some((reference) =>
-      reference.kind === "selected-catalog-product" &&
-      reference.productId === entry.productId &&
-      reference.source === entry.referenceUrl));
-  await db.update(restyleJobsTable).set({
-    prompt: compilation.prompt,
-    products: selectedProducts,
-    progress: "Rendering your validated V2 design",
-    updatedAt: new Date(),
-  }).where(and(eq(restyleJobsTable.id, jobId), eq(restyleJobsTable.pipelineVersion, "v2")));
-
-  activeStage = "image_generation";
-  activeV2Stages.set(jobId, activeStage);
-  const rendered = await runV2Stage(jobId, "image_generation", () => callInteriorDesign(
+  await compileRenderAndPersistV2Plan(
+    job,
+    guardrail.finalPlan,
+    candidates,
     sourceImageUrl,
-    compilation.prompt,
     log,
-    {
-      products: selectedProducts,
-      imageRoleManifest,
-      candidateCount: 1,
-      allowRenderRetry: false,
-      onProgress: async () => {
-        await db.update(restyleJobsTable).set({
-          progress: "Rendering your validated V2 design",
-          updatedAt: new Date(),
-        })
-          .where(and(eq(restyleJobsTable.id, jobId), eq(restyleJobsTable.pipelineVersion, "v2")));
-      },
-    },
-  ));
-  activeStage = "qc";
-  activeV2Stages.set(jobId, activeStage);
-  await runV2Stage(jobId, "qc", () => validateGeneratedImage(rendered.buffer), {
-    attempt: 1,
-  });
-  // Deterministic per-job keys let restart recovery discover an upload that
-  // completed immediately before the metadata checkpoint was published.
-  const outputId = `v2-${jobId}`;
-  const thumbnailId = `v2-${jobId}-thumbnail`;
-  const outputKey = `/objects/uploads/${outputId}`;
-  const thumbnailKey = `/objects/uploads/${thumbnailId}`;
-  activeStage = "persistence";
-  activeV2Stages.set(jobId, activeStage);
-  await runV2Stage(jobId, "persistence", async () => {
-    await objectStorageService.uploadBuffer(rendered.buffer, "image/png", outputId);
-    const thumbnail = await sharp(rendered.buffer)
-      .resize({ width: 640, height: 640, fit: "inside", withoutEnlargement: true })
-      .webp({ quality: 82, effort: 4 }).toBuffer();
-    await objectStorageService.uploadBuffer(thumbnail, "image/webp", thumbnailId);
-    await db.update(restyleJobsTable).set({
-      outputStorageKey: outputKey,
-      outputThumbnailStorageKey: thumbnailKey,
-      gradingStatus: rendered.graded ? "graded" : "ungraded",
-      graderOutcome: rendered.graded ? "graded" : "ungraded",
-      structuralGrade: rendered.structuralGrade,
-      updatedAt: new Date(),
-    }).where(and(eq(restyleJobsTable.id, jobId), eq(restyleJobsTable.pipelineVersion, "v2")));
-  }, { attempt: 1 });
-
-  job.designDirectorPlan = guardrail.finalPlan;
-  job.products = selectedProducts;
-  job.gradingStatus = rendered.graded ? "graded" : "ungraded";
-  activeStage = "qc";
-  activeV2Stages.set(jobId, activeStage);
-  const report = await runV2Stage(
-    jobId,
-    "qc",
-    () => gradeStoredV2Output(job, rendered.buffer, log),
-    { attempt: 2 },
-  );
-  activeStage = "persistence";
-  activeV2Stages.set(jobId, activeStage);
-  await runV2Stage(
-    jobId,
-    "persistence",
-    () => finalizeStoredV2Output(job, outputKey, report),
-    { attempt: 2 },
   );
 }
 

@@ -579,6 +579,16 @@ router.post("/image-gen/saved-designs/:id/regenerate", async (req: Request, res:
         typeof (item as { category?: unknown }).category === "string",
       )
       : [];
+    const validation = sourceJob.designDirectorValidation;
+    const retryFromValidatedRendererBoundary =
+      sourceJob.pipelineVersion === "v2" &&
+      sourceJob.status === "failed" &&
+      sourceJob.terminalFailureStage === "renderer_compilation" &&
+      !parsedDims.dims &&
+      Boolean(sourceJob.designDirectorPlan && typeof sourceJob.designDirectorPlan === "object") &&
+      Boolean(sourceJob.candidateSnapshot && typeof sourceJob.candidateSnapshot === "object") &&
+      Boolean(validation && typeof validation === "object" &&
+        (validation as { status?: unknown }).status === "valid");
     const accessToken = randomBytes(32).toString("base64url");
     const [job] = await db
       .insert(restyleJobsTable)
@@ -606,9 +616,21 @@ router.post("/image-gen/saved-designs/:id/regenerate", async (req: Request, res:
             : undefined,
         ),
         products: sourceJob.products,
-          candidateSnapshot: sourceJob.candidateSnapshot,
-          roomProgram: sourceJob.roomProgram,
-          attemptLog: [],
+        candidateSnapshot: sourceJob.candidateSnapshot,
+        roomAnalysis: sourceJob.roomAnalysis,
+        roomProgram: sourceJob.roomProgram,
+        attemptLog: [],
+        ...(retryFromValidatedRendererBoundary ? {
+          progress: "Preparing your validated design for rendering",
+          terminalFailureStage: "renderer_compilation",
+          designDirectorPlan: sourceJob.designDirectorPlan,
+          designDirectorOriginalPlan: sourceJob.designDirectorOriginalPlan,
+          designDirectorValidation: sourceJob.designDirectorValidation,
+          designDirectorConflicts: sourceJob.designDirectorConflicts,
+          designDirectorCorrectionUsed: sourceJob.designDirectorCorrectionUsed,
+          designDirectorProvider: sourceJob.designDirectorProvider,
+          designDirectorLatencyMs: sourceJob.designDirectorLatencyMs,
+        } : {}),
         styleId: EARTHY_MODERN_STYLE_ID,
         roomType: sourceJob.roomType,
         ...(roomDimensions ? { roomDimensions } : {}),
