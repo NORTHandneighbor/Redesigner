@@ -63,6 +63,8 @@ export interface DesignDirectorPlanIdentityConstraints {
    * source labels verbatim. An empty collection disables exact preservation.
    */
   exactExistingObjectLabels?: Iterable<string>;
+  /** Correction-only set normalization, after all entries and source labels validate. */
+  deduplicateExactExistingObjects?: boolean;
 }
 
 function record(value: unknown, field: string): Record<string, unknown> {
@@ -212,7 +214,7 @@ export function validateDesignDirectorPlan(
     input.exactExistingObjectsToKeep.length > 12) {
     throw new Error("DesignDirectorPlan exactExistingObjectsToKeep must be an array");
   }
-  const exactExistingObjectsToKeep = input.exactExistingObjectsToKeep.map((entry, index) => {
+  let exactExistingObjectsToKeep = input.exactExistingObjectsToKeep.map((entry, index) => {
     const item = record(entry, `exactExistingObjectsToKeep[${index}]`);
     exactKeys(item, `exactExistingObjectsToKeep[${index}]`, ["object", "reason"]);
     return {
@@ -231,6 +233,20 @@ export function validateDesignDirectorPlan(
         `DesignDirectorPlan exact-preserve object "${unsupported.object}" is not an authoritative source label`,
       );
     }
+  }
+  if (identityConstraints.deduplicateExactExistingObjects) {
+    if (!identityConstraints.exactExistingObjectLabels) {
+      throw new Error("DesignDirectorPlan preservation normalization requires authoritative source labels");
+    }
+    // Validate every entry above before treating preservation as a set. Keep the
+    // first valid reason; never normalize catalog identities or design actions.
+    const seen = new Set<string>();
+    exactExistingObjectsToKeep = exactExistingObjectsToKeep.filter((item) => {
+      const key = item.object.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
   }
   if (!Array.isArray(input.designMoves) ||
     input.designMoves.length < 1 ||

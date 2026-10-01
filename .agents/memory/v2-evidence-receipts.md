@@ -21,6 +21,12 @@ The single correction pass must choose exact-preserve objects from an enum of au
 
 **How to apply:** Build the correction-only label enum from verified observed objects and fixed/opening facts. Keep room type, design intent, functional requirements, transformation level, material/styling direction, negative direction, and whole-room assessment immutable; allow operational conflict fields to change.
 
+Correction parsing may normalize repeated authoritative preservation labels as a set, but only after every raw entry passes shape, reason, and exact source-label checks. Keep the first valid reason and log the normalization; do not normalize catalog identities or design actions.
+
+**Why:** Structured correction output can repeat an allowed source label even when the provider schema succeeds. Redundant preservation membership is not a new operation and should not discard an otherwise parseable correction. Malformed duplicates must not be hidden by deduplication.
+
+**How to apply:** Keep initial-plan parsing strict, scope normalization to corrections with authoritative labels, and still run objective validation afterward. Cover missing references, excluded product identities, locked architecture, and contradictory keep/redesign requests in offline regressions.
+
 All V2 objective checks must consume one shared normalized operation and source registry identity rather than reparsing plan prose independently. Targets, parent/placement anchors, action polarity, fixed/finish effects, opening/circulation effects, and source status are normalized once.
 
 **Why:** Separate regex paths accepted correction labels while rejecting the same labels during corrected validation, confused removable furnishings with architectural anchors, and produced wording-dependent false conflicts.

@@ -65,7 +65,7 @@ export function buildDesignDirectorV2CorrectionPrompt(
     "Do not argue with these facts. Do not invent architecture or infrastructure.",
     "Use only the remaining eligible catalog products. Return a complete replacement DesignDirectorPlan.",
     "The roomType, designIntent, functionalRequirements, transformationLevel, materialDirection, stylingDirection, negativeDirection, and wholeRoomAssessment are approved design direction and must remain unchanged.",
-    "For exactExistingObjectsToKeep.object, copy one AUTHORITATIVE SOURCE LABEL verbatim. Never embellish, combine, or rename source objects.",
+    "For exactExistingObjectsToKeep.object, copy one AUTHORITATIVE SOURCE LABEL verbatim. Never embellish, combine, or rename source objects. List each source object only once.",
     "Continue to design the entire visible room. supportingDesign remains available for generated, non-catalog furnishings and decor needed for a complete composition.",
     V2_SUPPORTING_DESIGN_GUIDANCE,
     "A rejected catalog product does not prohibit its category. supportingDesign must remain separate from catalogSelections and must not contain catalog product identities.",
@@ -104,6 +104,40 @@ export function buildDesignDirectorV2CorrectionPrompt(
       request.remainingEligibleCatalogCandidates.map(designDirectorCatalogFacts),
     ),
   ].join("\n");
+}
+
+/**
+ * Repeated preservation labels are redundant set members, not new actions.
+ * All entry/source checks still run before normalization, and objective
+ * validation remains the guardrail's responsibility after this returns.
+ */
+export function parseDesignDirectorV2CorrectionResponse(
+  raw: string,
+  request: V2CorrectionRequest,
+  log: PipelineLogger,
+): DesignDirectorPlan {
+  const value = JSON.parse(raw
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim());
+  const corrected = validateDesignDirectorPlan(value,
+    request.remainingEligibleCatalogCandidates.flatMap((candidate) =>
+      candidate.id ? [candidate.id] : []),
+    {
+      exactExistingObjectLabels: authoritativeSourceLabels(request.providerInput.roomAnalysis),
+      deduplicateExactExistingObjects: true,
+    });
+  const removedCount = value.exactExistingObjectsToKeep.length -
+    corrected.exactExistingObjectsToKeep.length;
+  if (removedCount > 0) {
+    log.info({
+      pipelineVersion: "v2",
+      field: "exactExistingObjectsToKeep",
+      removedCount,
+      normalization: "duplicate_authoritative_preservation_labels",
+    }, "Normalized redundant V2 correction preservation entries");
+  }
+  return preserveApprovedDesignDirection(request.originalPlan, corrected);
 }
 
 function responseText(payload: unknown): string {
@@ -186,15 +220,8 @@ implements V2DesignDirectorCorrector {
         `Design Director V2 correction unavailable (${response.status}): ${detail}`,
       );
     }
-    const raw = responseText(await response.json())
-      .replace(/^```(?:json)?\s*/i, "")
-      .replace(/\s*```$/i, "")
-      .trim();
-    const plan = preserveApprovedDesignDirection(
-      request.originalPlan,
-      validateDesignDirectorPlan(JSON.parse(raw), eligibleIds, {
-        exactExistingObjectLabels: sourceLabels,
-      }),
+    const plan = parseDesignDirectorV2CorrectionResponse(
+      responseText(await response.json()), request, log,
     );
     log.info({
       pipelineVersion: "v2",
