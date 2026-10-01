@@ -17,6 +17,7 @@ type SourceImage = { storageKey: string; previewUrl: string; token: string; gene
 type RoomDimensionsForm = { widthFt: string; lengthFt: string; ceilingHeightFt: string };
 type RoomDimensions = { widthFt: number; lengthFt: number; ceilingHeightFt: number };
 type FailedRestyle = {
+  sourceJobId?: string;
   input: ImageRestyleInput;
   sourceImage: SourceImage;
   message: string;
@@ -766,6 +767,7 @@ function MainStudio() {
   const [savedDesigns, setSavedDesigns] = useState<SavedDesign[]>([]);
   const [savedDesignsLoading, setSavedDesignsLoading] = useState(false);
   const [regeneratingId, setRegeneratingId] = useState<string | null>(null);
+  const regenerationInFlightRef = useRef(false);
   const [libraryToken] = useState(getSavedDesignsToken);
   const [activeRestyleJob, setActiveRestyleJob] = useState<ActiveRestyleJob | null>(() => loadActiveRestyleJob());
   const [pendingRestyleSubmission, setPendingRestyleSubmission] = useState<PendingRestyleSubmission | null>(
@@ -787,7 +789,9 @@ function MainStudio() {
   }, [libraryToken, showSavedDesigns]);
 
   const handleRegenerateDesign = React.useCallback(async (design: SavedDesign) => {
-    if (regeneratingId || activeRestyleJob) return;
+    if (regenerationInFlightRef.current || regeneratingId || activeRestyleJob ||
+      pendingRestyleSubmission || restyleMutation.isPending) return;
+    regenerationInFlightRef.current = true;
     setRegeneratingId(design.id);
     try {
       const regenerated = await regenerateSavedDesign(design.id, libraryToken);
@@ -823,13 +827,14 @@ function MainStudio() {
       });
       setShowSavedDesigns(false);
       setCurrentEntryId(null);
-      toast.success('Creating a new version. The previous design will remain saved.');
+      toast.success('Starting a separate catalog-only redesign. The previous job remains unchanged.');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not regenerate this design');
     } finally {
+      regenerationInFlightRef.current = false;
       setRegeneratingId(null);
     }
-  }, [activeRestyleJob, libraryToken, regeneratingId]);
+  }, [activeRestyleJob, libraryToken, regeneratingId, pendingRestyleSubmission, restyleMutation.isPending]);
 
   React.useEffect(() => {
     void refreshSavedDesigns();
@@ -875,7 +880,8 @@ function MainStudio() {
     if (!isHydrated || activeRestyleJob || pendingRestyleSubmission || !savedDesigns.length) return;
     const sourceKey = failedRestyle?.sourceImage.storageKey;
     let design = sourceKey
-      ? savedDesigns.find(item => item.sourceStorageKey === sourceKey)
+      ? savedDesigns.find(item => item.sourceStorageKey === sourceKey &&
+        (!failedRestyle?.sourceJobId || item.id === failedRestyle.sourceJobId))
       : undefined;
     if (!sourceKey) {
       if (libraryRestoredRef.current || sourceImage || currentEntryId) return;
@@ -889,9 +895,11 @@ function MainStudio() {
     } else if (design.status === 'failed') {
       const message = design.error ?? 'This redesign failed. No generated result is available.';
       setFailedRestyle(current =>
-        current?.message === message && current.sourceImage.previewUrl === design!.sourceUrl
+        current?.sourceJobId === design!.id && current.message === message &&
+          current.sourceImage.previewUrl === design!.sourceUrl
           ? current
           : {
+              sourceJobId: design!.id,
               input: current?.input ?? {
                 storageKey: design!.sourceStorageKey,
                 roomType: design!.roomType as RoomTypeId,
@@ -1193,6 +1201,7 @@ function MainStudio() {
             generateToken: activeRestyleJob.input.sourceToken,
           };
           setFailedRestyle({
+            sourceJobId: activeRestyleJob.jobId,
             input: activeRestyleJob.input,
             sourceImage: source,
             message: status.error ?? 'Restyle failed — please try again.',
@@ -1385,7 +1394,26 @@ function MainStudio() {
     );
   };
 
+  const failedSavedDesign = failedRestyle
+    ? savedDesigns.find(design => design.status === 'failed' &&
+      (failedRestyle.sourceJobId
+        ? design.id === failedRestyle.sourceJobId
+        : design.sourceStorageKey === failedRestyle.sourceImage.storageKey))
+    : undefined;
+
+  const handleStartFreshRedesign = () => {
+    if (!failedSavedDesign) return;
+    if (window.innerWidth < 1024) {
+      mainViewerRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+    void handleRegenerateDesign(failedSavedDesign);
+  };
+
   const handleGenerate = () => {
+    if (failedSavedDesign) {
+      handleStartFreshRedesign();
+      return;
+    }
     if (!sourceImage || !selectedRoomType || restyleMutation.isPending || activeRestyleJob) return;
     const parsedDimensions = parseRoomDimensionsForm(roomDimensions);
     if (parsedDimensions.error) {
@@ -1668,7 +1696,8 @@ function MainStudio() {
             className="w-full h-14 text-sm font-bold tracking-widest uppercase shadow-[0_8px_20px_-8px_rgba(var(--primary),0.6)] hover:shadow-[0_8px_24px_-4px_rgba(var(--primary),0.8)] transition-all"
             size="lg"
             onClick={handleGenerate}
-            disabled={!sourceImage || !selectedRoomType || isGenerating || retrySecondsRemaining > 0}
+            disabled={isGenerating || regeneratingId !== null || retrySecondsRemaining > 0 ||
+              (!failedSavedDesign && (!sourceImage || !selectedRoomType))}
           >
             {isGenerating ? (
               <span className="flex items-center gap-3">
@@ -1677,7 +1706,7 @@ function MainStudio() {
             ) : retrySecondsRemaining > 0 ? (
               `Retry in ${formatRetryWait(retrySecondsRemaining)}`
             ) : (
-              "Redesign My Room"
+              failedSavedDesign ? "Start New Catalog Redesign" : "Redesign My Room"
             )}
           </Button>
         </div>
@@ -1731,6 +1760,13 @@ function MainStudio() {
                 {failedRestyle.sourceImage.previewUrl && (
                   <img src={failedRestyle.sourceImage.previewUrl} alt="Uploaded photo" className="mt-5 h-auto w-full rounded-lg object-contain" />
                 )}
+                {failedSavedDesign && (
+                  <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
+                    Start a separate redesign using this uploaded photo for architecture and camera angle only.
+                    Existing movable furniture and decor will be cleared, and only catalog products with
+                    verified image references will be used. This failed job will remain unchanged.
+                  </p>
+                )}
                 {failedRestyle.isRateLimited && (
                   <p className="mt-3 text-[10px] font-bold uppercase tracking-widest text-amber-700">
                     {retrySecondsRemaining > 0
@@ -1740,13 +1776,15 @@ function MainStudio() {
                 )}
                 <Button
                   className="mt-6 h-11 min-w-48 uppercase tracking-widest text-[10px] font-bold"
-                  onClick={handleRetryRestyle}
-                  disabled={isGenerating || retrySecondsRemaining > 0}
+                  onClick={failedSavedDesign ? handleStartFreshRedesign : handleRetryRestyle}
+                  disabled={isGenerating || regeneratingId !== null || retrySecondsRemaining > 0 ||
+                    Boolean(failedRestyle.sourceJobId && !failedSavedDesign)}
                 >
                   {isGenerating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                   {retrySecondsRemaining > 0
                     ? `Retry in ${formatRetryWait(retrySecondsRemaining)}`
-                    : 'Retry Transformation'}
+                    : failedSavedDesign ? 'Start New Catalog Redesign'
+                    : failedRestyle.sourceJobId ? 'Loading saved photo…' : 'Retry Transformation'}
                 </Button>
               </div>
             ) : currentEntryId ? (() => {
