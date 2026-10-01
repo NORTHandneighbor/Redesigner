@@ -3,7 +3,13 @@ name: Design Director V2 boundary
 description: Product constraints for proving the simplified V2 redesign pipeline alongside the frozen V1 baseline.
 ---
 
-Design Director V2 is a separate durable end-to-end orchestration path. V1 remains the default customer pipeline and rollback baseline. Server configuration selects V1 or V2 for ordinary guest and authenticated requests; durable claims and recovery always filter by the persisted pipeline version.
+The experimental V2 policy below describes frozen legacy jobs, not fresh catalog redesigns. New customer redesigns use the fresh policy; V1 and legacy V2 retain their own accepted semantics for compatibility and historical recovery. Durable claims and recovery must follow the persisted job policy.
+
+**Why:** On 2026-10-01 the user explicitly changed new redesigns to architecture-only source authority and verified catalog-only furnishing. That supersedes the earlier default, movable preservation, generated supporting decor, editable finishes, and report-only QC rules for new fresh jobs.
+
+**How to apply:** Do not import legacy creative freedoms into fresh jobs or rewrite old jobs to fit the new policy. Fresh rendering clears source movables, locks architecture/camera/finishes, excludes unverifiable catalog products with warnings, and gates completion on catalog-only compliance. The remaining experimental-V2 guidance applies only to legacy policy.
+
+Legacy experimental V2 remains a separate end-to-end orchestration path beside the frozen V1 baseline; do not blend their creative planners.
 
 **Why:** V2 is intended to prove a simpler architecture without risking production behavior or accidentally inheriting V1's multi-stage creative-planning complexity.
 

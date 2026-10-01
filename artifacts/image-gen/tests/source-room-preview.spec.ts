@@ -54,3 +54,59 @@ test('primary source-room previews preserve the complete uploaded photo', async 
     expect(readyBox!.height).toBeGreaterThan(700);
   }
 });
+
+test('new room redesigns use the fresh pipeline and keep exclusion warnings visible while active', async ({ page }) => {
+  const tallRoomBytes = await readFile(tallRoomPhoto);
+  let redesignInput: Record<string, unknown> | null = null;
+  await page.route('https://cdn.example/source-room.png', async (route) => {
+    await route.fulfill({ contentType: 'image/png', body: tallRoomBytes });
+  });
+  await page.route('**/api/image-gen/upload', async (route) => {
+    await route.fulfill({
+      json: {
+        storageKey: '/objects/uploads/source-room',
+        previewUrl: 'https://cdn.example/source-room.png',
+        token: 'source-view-capability',
+        generateToken: 'source-generate-capability',
+      },
+    });
+  });
+  await page.route('**/api/image-gen/restyle', async (route) => {
+    redesignInput = JSON.parse(route.request().postData() ?? '{}') as Record<string, unknown>;
+    await route.fulfill({
+      status: 202,
+      json: {
+        jobId: '77777777-7777-4777-8777-777777777777',
+        jobToken: 'fresh-pipeline-job-capability',
+        status: 'queued',
+        progress: 'Preparing your fresh redesign',
+      },
+    });
+  });
+  await page.route('**/api/image-gen/restyle-status', async (route) => {
+    await route.fulfill({
+      json: {
+        jobId: '77777777-7777-4777-8777-777777777777',
+        status: 'running',
+        progress: 'Checking catalog references',
+        catalogWarnings: [{
+          productId: 'catalog-floor-lamp-7',
+          productName: 'Travertine Floor Lamp',
+          reason: 'Its reference image could not be verified as a usable catalog product photo.',
+          stage: 'planning',
+        }],
+      },
+    });
+  });
+
+  await page.goto('/');
+  await page.locator('input[type="file"]').setInputFiles(tallRoomPhoto);
+  await expect(page.getByText(/architecture and camera view/)).toBeVisible();
+  await expect(page.getByText(/catalog products that have usable references/)).toBeVisible();
+  await page.getByRole('button', { name: 'Living Room' }).click();
+  await page.getByRole('button', { name: 'Redesign My Room' }).click();
+
+  await expect(page.getByText('Travertine Floor Lamp')).toBeVisible();
+  await expect(page.getByText('Its reference image could not be verified as a usable catalog product photo.')).toBeVisible();
+  expect(redesignInput?.pipelineVersion).toBe('v2-fresh');
+});

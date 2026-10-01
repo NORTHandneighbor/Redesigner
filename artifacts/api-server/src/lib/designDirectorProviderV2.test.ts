@@ -80,6 +80,36 @@ describe("V2 multimodal Design Director provider", () => {
     ]));
   });
 
+  it("uses an empty-room catalog-only policy without movable-photo anchors", () => {
+    const freshInput = {
+      ...input,
+      freshCatalogFurnishing: true,
+      roomAnalysis: {
+        observedRoomType: "home-office",
+        fixedElements: { permanentFeatures: ["paneled back wall"] },
+        openings: { windows: [], doors: [] },
+        circulationPaths: ["Keep center open"],
+        existingFurnishings: [],
+        functionCriticalItems: [],
+      } as never,
+    };
+    const prompt = buildDesignDirectorV2Prompt(freshInput);
+    const content = buildDesignDirectorV2UserContent(freshInput);
+    expect(prompt).toContain("source photograph is authority for camera pose, framing");
+    expect(prompt).toContain("Remove every photographed movable furnishing and decor item");
+    expect(prompt).toContain("verified catalog products");
+    expect(prompt).toContain("Do not invent products, substitute alternatives");
+    expect(prompt).toContain("catalog is the complete furnishing vocabulary");
+    expect(prompt).not.toContain("Existing function may remain");
+    expect(prompt).not.toContain("non-shoppable supporting furnishings");
+    expect(content[0]).toMatchObject({
+      text: expect.stringContaining("Remove every movable furnishing"),
+    });
+    expect(content.at(-1)).toMatchObject({
+      text: expect.stringContaining("Add no non-catalog objects"),
+    });
+  });
+
   it("preserves approved design functions during the single objective correction", () => {
     const prompt = buildDesignDirectorV2CorrectionPrompt({
       originalPlan: {
@@ -115,6 +145,39 @@ describe("V2 multimodal Design Director provider", () => {
     expect(prompt).toContain("This is the only correction pass");
     expect(prompt).toContain("copy one AUTHORITATIVE SOURCE LABEL verbatim");
     expect(prompt).toContain("approved design direction and must remain unchanged");
+  });
+
+  it("keeps correction policy catalog-only and forbids photographed movable keeps", () => {
+    const prompt = buildDesignDirectorV2CorrectionPrompt({
+      originalPlan: {
+        roomType: "home-office",
+        designIntent: "Furnish the empty room.",
+        functionalRequirements: ["Provide a usable office."],
+        transformationLevel: "moderate",
+        catalogSelections: [],
+        catalogDecisions: [],
+        supportingDesign: [],
+        exactExistingObjectsToKeep: [],
+        redesignExisting: [],
+        designMoves: [],
+        materialDirection: "Warm natural materials.",
+        lightingDirection: "Soft natural light.",
+        stylingDirection: "Edited.",
+        wholeRoomAssessment: {
+          status: "resolved",
+          rationale: "Resolved.",
+          compositionAssessment: "Complete.",
+        },
+      },
+      conflicts: [],
+      providerInput: { ...input, freshCatalogFurnishing: true },
+      remainingEligibleCatalogCandidates: input.eligibleCatalogCandidates,
+      permissions: DEFAULT_V2_REDESIGN_PERMISSIONS,
+    });
+    expect(prompt).toContain("Remove every photographed movable furnishing and decor item");
+    expect(prompt).toContain("Every furnishing and decor item must be an exact remaining catalog product");
+    expect(prompt).toContain("supportingDesign must all be empty arrays");
+    expect(prompt).not.toContain("supportingDesign remains available");
   });
 
   it("keeps approved direction immutable while allowing conflict repairs", () => {

@@ -97,6 +97,7 @@ const fixedTypes = new Set([
 
 function canonical(value: string): string | undefined {
   const normalized = normalizedObjectWords(value);
+  if (/\bglass(?:[- ]front)?\s+cabinet\b/i.test(normalized)) return "display-cabinet";
   if (/\b(bedding|bed linens?|duvet|comforter|coverlet|quilt)\b/i.test(normalized)) return "bedding";
   if (/\b(pillow|pillows|cushion|cushions)\b/i.test(normalized)) return "throw-pillow";
   if (/\b(hardware|handle|handles|pull|knob|knobs)\b/i.test(normalized)) return "hardware";
@@ -105,6 +106,11 @@ function canonical(value: string): string | undefined {
   if (/\b(branch|branches|floral stems?)\b/i.test(normalized)) return "branches";
   if (/\b(vessel|urn|vase)\b/i.test(normalized)) return "vessel";
   if (/\bnightstand\b/i.test(normalized)) return "nightstand";
+  if (/\b(?:decorative metal scroll|decorative metal wall piece|metal wall piece|metal wall decor|wall decoration|wall decor|wall sculpture)\b/i.test(normalized)) {
+    return "wall-decor";
+  }
+  if (/\b(?:gallery frames?|artwork|framed wall art)\b/i.test(normalized)) return "wall-art";
+  if (/\bottoman\b/i.test(normalized)) return "coffee-table";
   if (/\b(media\s+cabinet|media\s+console|media\s+cabinetry|media\s*\/\s*storage)\b/i.test(normalized)) {
     return "media-console";
   }
@@ -206,17 +212,32 @@ function resolveAgainst(
     fact: "No source object was named.",
   };
   const normalizedValue = normalizedObjectWords(value);
+  const specificallyRequestsOttoman = /\bottoman\b/i.test(normalizedValue);
   const location = normalizedValue.match(
     /^(left|right|back|front|center|ceiling)\b|\b(left|right)\s+wall\b/,
   )?.[1] ?? normalizedValue.match(/\b(left|right)\s+wall\b/)?.[1];
   const candidates = objects.filter((item) => {
     if (fixedOnly && !item.fixed) return false;
+    if (specificallyRequestsOttoman &&
+      !/\bottoman\b/i.test(`${item.displayLabel} ${item.canonicalType}`)) return false;
+    if (unsupportedWallDecorLocation(value, item)) return false;
     return !location || sourceLocation(item).includes(location);
   });
 
   // This is intentionally before aliases: an authoritative fixed description
   // is evidence, not prose to tokenize into an invented object.
   const requestedAliases = aliasesFor(value);
+  const verifiedGalleryArtIds = new Set(candidates
+    .filter((item) => item.canonicalType === "wall-art" && item.visuallyObserved &&
+      (item.confidence === "high" || item.confidence === "medium"))
+    .map((item) => item.id));
+  if (/\bgallery frames\b/i.test(normalizedValue) && verifiedGalleryArtIds.size < 2) {
+    return {
+      status: "absent",
+      objects: [],
+      fact: "The source confirms no matching set of multiple gallery frames.",
+    };
+  }
   const componentTypes = new Set([
     "bedding", "throw-pillow", "window-covering", "curtain",
     "hardware", "shade", "tabletop-styling", "branches",
@@ -487,7 +508,7 @@ function operationFor(instruction: string): SemanticOperation {
   }
   if (/\b(preserve|retain|keep|leave)\b/i.test(value)) return "preserve";
   if (/\b(destroy\w*|demolish\w*|tear\s+out|gut|rip\s+out|knock\s+down|tear\s+down|dismantle|raze)\b/i.test(value)) return "remove";
-  if (/\b(remove\w*|delete\w*|discard\w*|clear\w*|take\s+out)\b/i.test(value)) return "remove";
+  if (/\b(remove\w*|delete\w*|discard\w*|clear(?!\s+of\b)\w*|take\s+out)\b/i.test(value)) return "remove";
   if (/\b(replace\w*|swap\w*|substitut\w*)\b/i.test(value)) return "replace";
   if (/\b(redress|restyle|reframe|update|refresh|edit|layer|dress|aim|retarget|frame)\b/i.test(value)) return "restyle";
   if (/\b(refinish|repaint|paint|stain|seal|tone)\b/i.test(value)) return "refinish";
@@ -507,16 +528,16 @@ function operationFor(instruction: string): SemanticOperation {
 function textParts(instruction: string, operation: SemanticOperation): { target: string; anchor?: string } {
   const actionPattern =
     operation === "preserve" ? /\b(preserve|retain|keep|leave)\b/i :
-      operation === "remove" ? /\b(remove\w*|delete\w*|discard\w*|clear\w*|take\s+out)\b/i :
+      operation === "remove" ? /\b(remove\w*|delete\w*|discard\w*|clear(?!\s+of\b)\w*|take\s+out)\b/i :
         operation === "replace" ? /\b(replace\w*|swap\w*|substitut\w*)\b/i :
           operation === "restyle" ? /\b(redress|restyle|reframe|update|refresh|edit|layer|dress|aim|retarget|frame)\b/i :
             operation === "refinish" ? /\b(refinish|repaint|paint|stain|seal|tone)\b/i :
               operation === "relocate" ? /\b(relocat\w*|reposition|mov\w*|shift\w*)\b/i :
-                /\b(install|hang|mount|add|introduce|place|style|frame)\b/i;
+                /\b(install|hang|mount|add|introduce|place|style|frame|enlarge|expand|resize|shrink|widen|narrow|create|build|alter|modify|change|reconstruct|demolish|destroy|move|relocate|remove|replace|swap|raise|lower|heighten|shorten|lengthen)\b/i;
   const action = actionPattern.exec(instruction);
   if (!action) return { target: operation === "unknown" ? "" : instruction.trim() };
   const after = instruction.slice((action.index ?? 0) + action[0].length).trim();
-  const relation = /\s+\b(?:at|on|above|over|beneath|under|below|onto|against|near|beside|next to|from|off|with|toward|into|in|around|behind|in front of|while|so that|to make room for)\b\s+/i;
+  const relation = /\s+\b(?:at|on|above|over|beneath|under|below|onto|against|near|beside|next to|from|off|with|toward|into|in|around|behind|across|in front of|while|so(?:\s+that)?|to make room for)\b\s+/i;
   const leadingRelation = /^(?:at|on|above|over|beneath|under|below|onto|against|near|beside|next to)\s+/i.exec(after);
   if (leadingRelation) {
     return {
@@ -530,6 +551,52 @@ function textParts(instruction: string, operation: SemanticOperation): { target:
     target: after.slice(0, match.index).trim(),
     anchor: after.slice((match.index ?? 0) + match[0].length).replace(/[.;].*$/, "").trim(),
   };
+}
+
+function unsupportedWallDecorLocation(
+  instruction: string,
+  target: SemanticSourceObject | undefined,
+  verifySourcePosition = true,
+): boolean {
+  if (!verifySourcePosition) return false;
+  if (!target || !["wall-art", "wall-decor"].includes(target.canonicalType)) return false;
+  const location = normalizedObjectWords(target.approximateLocation ?? "");
+  const normalized = normalizedObjectWords(instruction);
+  const relationPattern = /\b(above|over|beneath|under|below|beside|near|behind)\b(?:\s+(?:the|a|an))?\s+([^,.;]+)/g;
+  for (const match of normalized.matchAll(relationPattern)) {
+    const relation = match[1]!;
+    const landmark = (match[2] ?? "")
+      .split(/\b(?:and|but|while|with|from|to|then)\b/)[0]!
+      .trim();
+    if (!location.includes(relation)) return true;
+    if (!landmark) continue;
+    const canonicalLandmark = landmark
+      .replace(/\btelevision\b/g, "tv")
+      .replace(/\b(?:archway|arch)\b/g, "arched opening")
+      .replace(/\bfireplace\b/g, "fireplace")
+      .replace(/\bmedia console\b/g, "console");
+    const landmarkTokens = canonicalLandmark.split(/\s+/).filter((word) =>
+      !["the", "a", "an", "existing", "observed", "right", "left", "back", "front"].includes(word));
+    const substantive = landmarkTokens.filter((word) => word.length > 2);
+    if (substantive.length > 0 &&
+      !substantive.some((word) => location.includes(word))) return true;
+  }
+  return false;
+}
+
+function splitIndependentActions(instruction: string): string[] {
+  const boundary = /(?:\b(?:and|but|then|while)\s+|[,.;]\s*)(?=(?:also\s+)?(?:do\s+not\s+|don't\s+)?(?:remove\w*|delete\w*|discard\w*|take\s+out|replace\w*|swap\w*|substitut\w*|restyl\w*|redress|reframe|refinish\w*|repaint\w*|paint|stain|seal|tone|relocat\w*|reposition|mov\w*|shift\w*|install\w*|hang|mount|add|introduce|place|style|create|build|enlarge|expand|resize|shrink\w*|widen\w*|narrow\w*|raise\w*|lower\w*|heighten\w*|shorten\w*|lengthen\w*|alter|modify|change|reconstruct|demolish\w*|destroy\w*|tear\s+down)\b)/gi;
+  const parts: string[] = [];
+  let start = 0;
+  for (const match of instruction.matchAll(boundary)) {
+    const index = match.index ?? 0;
+    const part = instruction.slice(start, index).trim();
+    if (part) parts.push(part);
+    start = index + match[0].length;
+  }
+  const remainder = instruction.slice(start).trim();
+  if (remainder) parts.push(remainder);
+  return parts.length > 0 ? parts : [instruction];
 }
 
 /**
@@ -624,6 +691,9 @@ export function normalizeSemanticOperation(
     (/\b(wrong|alleged|invented|nonexistent|made[- ]?up)\b/i.test(instruction) ||
       /\b(window|wall|door|cabinet)\b.{0,25}\b(left|right)\b/i.test(parts.target));
   const wrongAuthoritativeLabel = /\bwrong\s+window\s+wall\b/i.test(instruction);
+  const unsupportedLocationQualifier = unsupportedWallDecorLocation(
+    instruction, targetObject, operation !== "restyle",
+  );
   const preserveAnchorMismatch = operation === "preserve" && Boolean(parts.anchor) &&
     ["table", "dining-table", "vessel", "bed", "sofa", "window",
       "fireplace", "vanity", "console", "nightstand", "cabinet",
@@ -632,6 +702,7 @@ export function normalizeSemanticOperation(
     anchor?.status !== "valid";
   const resolvedTargetStatus = fixedQualifierConflict || preserveLabelConflict ||
     wrongAuthoritativeLabel || flooringMaterialConflict ||
+    unsupportedLocationQualifier ||
     (directionalTarget !== undefined && directionalTarget.status !== "valid") ||
     preserveAnchorMismatch
     ? "absent" : target.status;
@@ -657,8 +728,41 @@ export function normalizeSemanticOperation(
     /\b(leave|retain|preserve|keep)\b.{0,40}[,;]\s*(repaint|paint|refinish|stain|tone|seal)\b/i.test(instruction) ||
     /\b(?:do not|don't|no|avoid)\b[^,;]{0,40}[,;]\s*(rebuild|reconstruct|replace|remove|alter)\b/i.test(instruction);
   const objectivePolarity = !negated || compoundAffirmative;
-  const geometryPhrase = /\b(move|relocat|reposition|reconstruct|demolish|destroy|tear\s+out|alter|remove|replace|swap)\w*\b.{0,50}\b(wall|door\w*|window|opening|built[- ]?in|millwork|cabinetry|trim)\b/i.test(instruction) &&
+  const geometryPhrase = /\b(move|relocat|reposition|reconstruct|demolish|destroy|tear\s+out|alter|remove|replace|swap)\w*\b.{0,50}\b(wall|door\w*|window|opening|ceiling|floor|built[- ]?in|millwork|cabinetry|trim)\b/i.test(instruction) &&
     !/\b(hardware|handles?|pulls?|knobs?)\b/i.test(instruction);
+  const hardwareOnlyTarget = targetCanonicalType === "hardware" ||
+    /\b(?:cabinet|cabinetry|built[- ]?in|millwork)\s+(?:hardware|handles?|pulls?|knobs?)\b/i
+      .test(parts.target);
+  const directGeometryTarget = !hardwareOnlyTarget &&
+    /^(?:(?:the|a|an|new|existing|larger|smaller|different|another)\s+)*(?:wall|walls|window|windows|door|doors|doorway|doorways|opening|openings|ceiling|floor|floors|built[- ]?in|millwork|cabinetry|cabinet)\b/i
+      .test(parts.target);
+  const geometryAction = /\b(?:move|relocat\w*|reposition\w*|reconstruct\w*|demolish\w*|destroy\w*|tear\s+out|alter\w*|remove\w*|replace\w*|swap\w*|add|create|build|enlarge|expand|resize|shrink\w*|widen\w*|narrow\w*|modify|change|raise\w*|lower\w*|heighten\w*|shorten\w*|lengthen\w*)\b/i
+    .test(instruction);
+  const windowTreatmentTarget = ["curtain", "window-covering"].includes(targetCanonicalType ?? "");
+  const treatmentDestination = (parts.anchor ?? "").split(
+    /\b(?:at|on|above|over|near|beside|behind|in front of)\b/i,
+  )[0]!.trim();
+  const recognizedTreatmentDestination =
+    /\b(?:curtains?|drapes?|drapery|window treatment|window covering|blinds?|shades?|valance)\b/i
+      .test(treatmentDestination) ||
+    /\b(?:linen|flax|cotton|wool|fabric|textile|sheer|woven)\b.{0,35}\bpanels?\b/i
+      .test(treatmentDestination);
+  const architecturalTreatmentDestination =
+    /\b(?:sliding\s+glass\s+door|(?:new|large|larger|different|replacement|glass|sliding)\s+(?:window|door|opening|wall)|(?:window|doorway?|opening|wall)\b(?!\s+(?:treatment|covering|curtains?|drapes?|panels?|shades?|blinds?)))\b/i
+      .test(treatmentDestination);
+  const treatmentReplacementDestination = windowTreatmentTarget &&
+    (!recognizedTreatmentDestination || architecturalTreatmentDestination);
+  const invalidTreatmentDestination = windowTreatmentTarget &&
+    operation === "replace" && treatmentReplacementDestination;
+  const mixedTreatmentGeometry = /(?:\b(?:and|but|however|while)\s+|[,;]\s*)(?:add|create|build|enlarge|expand|resize|move|relocate|reconstruct|demolish|destroy|tear\s+out|alter|modify|change|remove|replace)\w*\b.{0,55}\b(wall|window|door|opening|ceiling|built[- ]?in|millwork|cabinetry)\b/i.test(instruction);
+  const movableTargetGeometryContext = targetObject?.fixed === false &&
+    !directGeometryTarget &&
+    !treatmentReplacementDestination &&
+    !mixedTreatmentGeometry;
+  const windowTreatmentGeometryException = windowTreatmentTarget &&
+    targetObject?.fixed !== true &&
+    !treatmentReplacementDestination &&
+    !mixedTreatmentGeometry;
   const preservedGeometry = /\b(preserv|retain|keep|leave)\w*\b.{0,50}\b(wall|door\w*|window|opening|built[- ]?in|millwork|cabinetry|trim)\b/i.test(instruction) &&
     !/\b(?:but|however|while)\b.{0,50}\b(add|install|move|replace|remove|alter)\w*\b/i.test(instruction);
   return {
@@ -705,9 +809,12 @@ export function normalizeSemanticOperation(
     finishReplacement: /\b(replace|swap|introduce|add)\b.{0,25}\b(counter|countertop|hardware|handle|pull|knob)\b/i.test(instruction),
     infrastructureMutation: hasAffirmativeInstallation(instruction,
       /\b(move|relocat|rewire|install|add|create|run|alter|replace|remove|destroy|demolish|tear\s+out)\w*\b.{0,45}?\b(outlets?|junction|electrical|plumbing|pipes?|wiring|infrastructure)\b/i),
-    geometryMutation: objectivePolarity && (geometryPhrase ||
+    geometryMutation: objectivePolarity && (invalidTreatmentDestination || geometryPhrase ||
+      (geometryAction && directGeometryTarget) ||
+      Boolean(targetObject?.fixed && !["preserve", "refinish", "restyle"].includes(operation)) ||
       /\b(rebuild|reconstruct|demolish|destroy|remove)\w*\b.{0,80}\b(cabinet|cabinetry|millwork|built[- ]?in)\b/i.test(instruction)) &&
-      !preservedGeometry,
+      !preservedGeometry && !windowTreatmentGeometryException &&
+      !movableTargetGeometryContext,
     geometryTargetFamily: /\b(built[- ]?in|cabinet(?:ry)?|millwork|cabinet doors?)\b/i.test(instruction) &&
       (!/\b(hardware|handles?|pulls?|knobs?)\b/i.test(instruction) ||
         /\b(rebuild|reconstruct|demolish|destroy|remove)\w*\b.{0,80}\b(cabinet|cabinetry|millwork|built[- ]?in)\b/i.test(instruction)) ||
@@ -723,6 +830,14 @@ export function normalizeSemanticOperation(
         /\b(destroy|demolish|tear\s+out|gut|rip\s+out|knock\s+down|tear\s+down|dismantle|raze)\b/i.test(instruction))) ||
       absentPendantShade,
   };
+}
+
+export function normalizeSemanticOperations(
+  instruction: string,
+  registry: SemanticSourceRegistry,
+): NormalizedDesignOperation[] {
+  return splitIndependentActions(instruction).map((part) =>
+    normalizeSemanticOperation(part, registry));
 }
 
 export function normalizeDesignDirectorOperations(

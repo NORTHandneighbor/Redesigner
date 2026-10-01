@@ -22,6 +22,11 @@ export interface CatalogImageCandidate {
   sourceOrder: number;
 }
 
+export interface CatalogMatchOptions {
+  /** Include room-compatible rows without any image metadata for explicit fresh-job warnings. */
+  includeMissingReferenceMetadata?: boolean;
+}
+
 function resolutionHint(source: string): number {
   const dimensions = [...source.matchAll(/(?:^|[^\d])(\d{3,5})[x_-](\d{3,5})(?:[^\d]|$)/gi)]
     .map((match) => Number(match[1]) * Number(match[2]));
@@ -135,6 +140,7 @@ export async function matchCatalogItems(
   styleId?: string,
   limit = 24,
   log?: PipelineLogger,
+  options: CatalogMatchOptions = {},
 ): Promise<CatalogPromptItem[]> {
   let rows;
   try {
@@ -161,6 +167,11 @@ export async function matchCatalogItems(
     return parseStringArray(row.extraImageKeys).length > 0 ||
       parseStringArray(row.externalImageUrls).length > 0;
   };
+  const hasCurrentImageMetadata = (row: (typeof rows)[number]): boolean =>
+    Boolean(row.imageStorageKey?.trim()) ||
+    Boolean(row.externalImageUrl && /^https?:\/\//i.test(row.externalImageUrl.trim())) ||
+    parseStringArray(row.extraImageKeys).some((key) => key.trim().length > 0) ||
+    parseStringArray(row.externalImageUrls).some((url) => /^https?:\/\//i.test(url.trim()));
   const dimensionCount = (row: (typeof rows)[number]): number =>
     [row.widthIn, row.depthIn, row.heightIn]
       .filter((value) => typeof value === "number" && Number.isFinite(value) && value > 0)
@@ -208,8 +219,16 @@ export async function matchCatalogItems(
     rejectedProducts: rejected,
   }, "Ranked room-compatible catalog products");
 
+  const selectedRows = matched.slice(0, limit);
+  const selectedIds = new Set(selectedRows.map((row) => row.id));
+  const candidateRows = options.includeMissingReferenceMetadata
+    ? [
+        ...selectedRows,
+        ...matched.filter((row) => !selectedIds.has(row.id) && !hasCurrentImageMetadata(row)),
+      ]
+    : selectedRows;
   return Promise.all(
-    matched.slice(0, limit).map(async (r) => {
+    candidateRows.map(async (r) => {
       // Sign product photos (primary + extra angles) so the model can see the
       // real pieces. A failed signature just drops that photo from reference.
       const keys: Array<{ key: string; primary: boolean }> = [];
@@ -281,6 +300,9 @@ export async function matchCatalogItems(
         visualAttributes: parseProductVisualAttributes(r.visualAttributes),
         imageUrls: uniqueImages.map((candidate) => candidate.url),
         primaryReferenceImage,
+        ...(options.includeMissingReferenceMetadata
+          ? { referenceMetadataAvailable: hasCurrentImageMetadata(r) }
+          : {}),
       };
     }),
   );

@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CatalogReferenceWarnings } from './catalogReferenceWarnings';
 import type { ImageRestyleResultReviewStatus } from './imageRestyleResultReviewStatus';
 
 export interface ImageRestyleResult {
@@ -20,4 +21,5 @@ export interface ImageRestyleResult {
   reviewStatus?: ImageRestyleResultReviewStatus;
   /** Capability for polling /image-gen/render-status to refresh review status, output URL, and shopToken. */
   statusToken?: string;
+  catalogWarnings?: CatalogReferenceWarnings;
 }

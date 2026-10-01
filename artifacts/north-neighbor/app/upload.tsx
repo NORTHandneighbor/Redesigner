@@ -266,6 +266,12 @@ export default function UploadScreen() {
         <Text style={[ss.subtitle, { color: colors.mutedForeground }]}>
           Take a photo of your room to get started
         </Text>
+        <View style={[ss.redesignBrief, { backgroundColor: colors.secondary, borderColor: colors.border, borderRadius: colors.radius }]}>
+          <Ionicons name="sparkles-outline" size={18} color={colors.primary} />
+          <Text style={[ss.redesignBriefText, { color: colors.foreground }]}>
+            Your uploaded photo guides the redesign. We keep the room architecture and camera view, clear existing movable furniture and decor rather than preserving or matching them, and furnish only with catalog products that have usable references.
+          </Text>
+        </View>
 
         {/* Image area */}
         <Pressable
@@ -443,6 +449,19 @@ const ss = StyleSheet.create({
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
     lineHeight: 20,
+  },
+  redesignBrief: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    borderWidth: 1,
+    padding: 13,
+  },
+  redesignBriefText: {
+    flex: 1,
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    lineHeight: 18,
   },
   imageArea: {
     width: '100%',

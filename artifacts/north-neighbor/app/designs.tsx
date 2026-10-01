@@ -21,8 +21,8 @@ import { useColors } from '@/hooks/useColors';
 import { useAppContext, Design, ImageVariant, type RoomDimensions } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
 import { buildStorageUrl } from '@/hooks/useStorageUrl';
-import { requestUploadUrl, createHomeImage, getRestyleJobStatus, restyleHomeImage, restyleRoom } from '@workspace/api-client-react';
-import type { ImageRestyleInputRoomType } from '@workspace/api-client-react';
+import { requestUploadUrl, createHomeImage, getRestyleJobStatus, restyleHomeImage, restyleRoom, RestyleHomeImageError } from '@workspace/api-client-react';
+import type { CatalogReferenceWarning, ImageRestyleInputRoomType } from '@workspace/api-client-react';
 import { DesignCard } from '@/components/DesignCard';
 import { VariantStrip } from '@/components/VariantStrip';
 import { VariantCompareModal } from '@/components/VariantCompareModal';
@@ -54,13 +54,72 @@ const GENERATED_DESIGN: Design = {
 };
 
 const GUEST_RESTYLE_JOB_STORAGE_PREFIX = '@north_neighbor/guest-restyle-job:';
+const GUEST_RESTYLE_WARNINGS_STORAGE_PREFIX = '@north_neighbor/guest-restyle-warnings:';
 
 type PersistedGuestRestyleJob = {
   requestId: string;
   jobId?: string;
   jobToken?: string;
   outputUrl?: string;
+  catalogWarnings?: CatalogReferenceWarning[];
 };
+
+function safeCatalogWarnings(value: unknown): CatalogReferenceWarning[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((warning): warning is CatalogReferenceWarning =>
+    !!warning &&
+    typeof warning === 'object' &&
+    typeof (warning as CatalogReferenceWarning).productId === 'string' &&
+    typeof (warning as CatalogReferenceWarning).productName === 'string' &&
+    typeof (warning as CatalogReferenceWarning).reason === 'string' &&
+    ((warning as CatalogReferenceWarning).stage === 'planning' || (warning as CatalogReferenceWarning).stage === 'rendering')
+  );
+}
+
+function catalogWarningsFromError(error: unknown): CatalogReferenceWarning[] {
+  if (!error || typeof error !== 'object') return [];
+  if (error instanceof RestyleHomeImageError) {
+    return safeCatalogWarnings(error.catalogWarnings);
+  }
+  const directWarnings = (error as { catalogWarnings?: unknown }).catalogWarnings;
+  if (Array.isArray(directWarnings)) return safeCatalogWarnings(directWarnings);
+  const data = (error as { data?: unknown }).data;
+  if (!data || typeof data !== 'object') return [];
+  return safeCatalogWarnings((data as { catalogWarnings?: unknown }).catalogWarnings);
+}
+
+function CatalogWarningPanel({ warnings }: { warnings?: CatalogReferenceWarning[] }) {
+  const colors = useColors();
+  const list = safeCatalogWarnings(warnings);
+  if (!list.length) return null;
+  return (
+    <View
+      accessibilityRole="summary"
+      testID="catalog-reference-warnings"
+      style={{
+        backgroundColor: colors.secondary,
+        borderColor: colors.border,
+        borderWidth: 1,
+        borderRadius: colors.radius,
+        padding: 13,
+        marginTop: 9,
+        gap: 8,
+      }}
+    >
+      <Text style={{ color: colors.foreground, fontFamily: 'Inter_600SemiBold', fontSize: 13 }}>
+        Catalog items excluded from this design
+      </Text>
+      {list.map((warning, index) => (
+        <Text
+          key={`${warning.productId}-${warning.stage}-${index}`}
+          style={{ color: colors.foreground, fontFamily: 'Inter_400Regular', fontSize: 12, lineHeight: 18 }}
+        >
+          {warning.productName}: {warning.reason} ({warning.stage})
+        </Text>
+      ))}
+    </View>
+  );
+}
 
 function createRequestId(): string {
   const bytes = new Uint8Array(16);
@@ -106,7 +165,8 @@ export default function DesignsScreen() {
   const [variantError, setVariantError] = useState<string | null>(null);
   const [compareVariant, setCompareVariant] = useState<ImageVariant | null>(null);
   // Guest mode: AI results keyed by design id (signed URLs, no server persistence)
-  const [guestResults, setGuestResults] = useState<Record<string, { outputUrl: string; layoutProvenance: 'estimated' | 'measured' }>>({});
+  const [guestResults, setGuestResults] = useState<Record<string, { outputUrl: string; layoutProvenance: 'estimated' | 'measured'; catalogWarnings: CatalogReferenceWarning[] }>>({});
+  const [catalogWarningsByDesign, setCatalogWarningsByDesign] = useState<Record<string, CatalogReferenceWarning[]>>({});
   // Guest mode: surfaced generation error (e.g. rate limit) + retry support
   const [guestGenError, setGuestGenError] = useState<string | null>(null);
   const [isRetryingGuest, setIsRetryingGuest] = useState(false);
@@ -190,13 +250,15 @@ export default function DesignsScreen() {
         // Generate one rules-led AI design via GPT Image 2. The result is
         // stored as an auto-saved variant so it appears immediately.
         try {
-          const variant = await restyleHomeImage(roomImageId!, {
+          const restyleInput = {
             imageKey: design.imageKey,
             roomType,
             moodId,
             dimensions: roomDimensions,
             label: design.name,
-          });
+            pipelineVersion: 'v2-fresh' as const,
+          };
+          const variant = await restyleHomeImage(roomImageId!, restyleInput);
           if (!cancelled) {
             addGeneratedVariant(newId, design.id, {
               id: variant.id,
@@ -207,6 +269,7 @@ export default function DesignsScreen() {
               createdAt: variant.createdAt,
               shopToken: variant.shopToken ?? null,
               reviewStatus: variant.reviewStatus ?? null,
+              catalogWarnings: safeCatalogWarnings(variant.catalogWarnings),
               layoutProvenance: hasCompleteRoomMeasurements(roomDimensions) ? 'measured' : 'estimated',
             });
           }
@@ -218,6 +281,8 @@ export default function DesignsScreen() {
               ?? (err as { message?: string })?.message;
             const failure = (err as { data?: { planningError?: ClearanceFailure } }).data?.planningError;
             if (failure && !isMissingMeasurements(serverMsg ?? null)) setClearanceFailure(failure);
+            const warnings = catalogWarningsFromError(err);
+            if (warnings.length) setCatalogWarningsByDesign(current => ({ ...current, [design.id]: warnings }));
             setAuthRestyleError(serverMsg ?? 'AI styling failed. Tap Retry to try again.');
           }
         }
@@ -257,9 +322,17 @@ export default function DesignsScreen() {
     const storageKey = `${GUEST_RESTYLE_JOB_STORAGE_PREFIX}${encodeURIComponent(`${meta.roomStorageKey}:${design.id}`)}`;
     try {
       const existing = await AsyncStorage.getItem(storageKey);
+      const storedWarnings = await AsyncStorage.getItem(`${GUEST_RESTYLE_WARNINGS_STORAGE_PREFIX}${encodeURIComponent(`${meta.roomStorageKey}:${design.id}`)}`);
+      const previouslyStoredWarnings = storedWarnings ? safeCatalogWarnings(JSON.parse(storedWarnings)) : [];
+      if (previouslyStoredWarnings.length) {
+        setCatalogWarningsByDesign(current => ({ ...current, [design.id]: previouslyStoredWarnings }));
+      }
       let job: PersistedGuestRestyleJob = existing
         ? JSON.parse(existing) as PersistedGuestRestyleJob
         : { requestId: createRequestId() };
+      job.catalogWarnings = safeCatalogWarnings(job.catalogWarnings).length
+        ? safeCatalogWarnings(job.catalogWarnings)
+        : previouslyStoredWarnings;
 
       // Persist before the first POST. If mobile networking loses the 202, a
       // retry uses this same key and the API returns the already queued job.
@@ -272,6 +345,7 @@ export default function DesignsScreen() {
           sourceToken: meta.sourceToken,
           requestId: job.requestId,
           dimensions: dimensionsOverride ?? activeProject?.roomDimensions ?? currentProject.roomDimensions ?? undefined,
+          pipelineVersion: 'v2-fresh',
         });
         job = { ...job, jobId: queued.jobId, jobToken: queued.jobToken };
         // Store the capability before polling so a remounted screen resumes
@@ -292,16 +366,35 @@ export default function DesignsScreen() {
         // unmount. Leave the capability in storage so the next screen can
         // poll this exact job rather than submit another one.
         if (isCancelled()) return false;
+        const statusWarnings = safeCatalogWarnings(status.catalogWarnings);
+        if (statusWarnings.length) {
+          job = { ...job, catalogWarnings: statusWarnings };
+          const warningStorageKey = `${GUEST_RESTYLE_WARNINGS_STORAGE_PREFIX}${encodeURIComponent(`${meta.roomStorageKey}:${design.id}`)}`;
+          await AsyncStorage.setItem(warningStorageKey, JSON.stringify(statusWarnings));
+          await AsyncStorage.setItem(storageKey, JSON.stringify(job));
+          setCatalogWarningsByDesign(current => ({ ...current, [design.id]: statusWarnings }));
+        }
         if (status.status === 'completed' && status.result) {
           const outputUrl = status.result.outputUrl;
+          const resultWarnings = statusWarnings.length
+            ? statusWarnings
+            : safeCatalogWarnings(status.result.catalogWarnings).length
+              ? safeCatalogWarnings(status.result.catalogWarnings)
+              : safeCatalogWarnings(job.catalogWarnings);
           // Keep only the small polling capability in durable storage. The
           // output URL may be large and is intentionally refreshed by polling
           // again after a remount, so persisting it can exhaust browser storage.
           if (isCancelled()) return false;
+           if (resultWarnings.length) {
+             const warningStorageKey = `${GUEST_RESTYLE_WARNINGS_STORAGE_PREFIX}${encodeURIComponent(`${meta.roomStorageKey}:${design.id}`)}`;
+             await AsyncStorage.setItem(warningStorageKey, JSON.stringify(resultWarnings));
+             setCatalogWarningsByDesign(current => ({ ...current, [design.id]: resultWarnings }));
+           }
            setGuestResults(prev => ({
              ...prev,
               [design.id]: {
                 outputUrl,
+                 catalogWarnings: resultWarnings,
                 layoutProvenance: hasCompleteRoomMeasurements(
                   dimensionsOverride ?? activeProject?.roomDimensions ?? currentProject.roomDimensions,
                 ) ? 'measured' : 'estimated',
@@ -310,8 +403,16 @@ export default function DesignsScreen() {
           return true;
         }
         if (status.status === 'failed') {
+          setCatalogWarningsByDesign(current => ({
+            ...current,
+            [design.id]: statusWarnings.length ? statusWarnings : safeCatalogWarnings(job.catalogWarnings),
+          }));
           await AsyncStorage.removeItem(storageKey);
-          throw Object.assign(new Error(status.error ?? 'AI styling failed. Tap Retry to try again.'), { jobFailed: true, planningError: status.planningError });
+          throw Object.assign(new Error(status.error ?? 'AI styling failed. Tap Retry to try again.'), {
+            jobFailed: true,
+            planningError: status.planningError,
+            catalogWarnings: statusWarnings.length ? statusWarnings : safeCatalogWarnings(job.catalogWarnings),
+          });
         }
         await pause(2500);
       }
@@ -329,6 +430,12 @@ export default function DesignsScreen() {
       }
       const failure = (err as { planningError?: ClearanceFailure; data?: { planningError?: ClearanceFailure } }).planningError
         ?? (err as { data?: { planningError?: ClearanceFailure } }).data?.planningError;
+      const errorWarnings = catalogWarningsFromError(err);
+      if (errorWarnings.length) {
+        const warningStorageKey = `${GUEST_RESTYLE_WARNINGS_STORAGE_PREFIX}${encodeURIComponent(`${meta.roomStorageKey}:${design.id}`)}`;
+        await AsyncStorage.setItem(warningStorageKey, JSON.stringify(errorWarnings));
+        setCatalogWarningsByDesign(current => ({ ...current, [design.id]: errorWarnings }));
+      }
        if (failure && !isMissingMeasurements(serverMessage ?? null)) setClearanceFailure(failure);
       setGuestGenError(
         status === 429
@@ -372,13 +479,15 @@ export default function DesignsScreen() {
     setAuthRestyleError(null);
     let firstErrMsg: string | null = null;
     try {
-      const variant = await restyleHomeImage(roomImageId, {
+      const restyleInput = {
         imageKey: target.imageKey,
         roomType: activeProj?.roomType ?? undefined,
         moodId: activeProj?.moodId ?? undefined,
         dimensions: dimensionsOverride ?? activeProj?.roomDimensions ?? undefined,
         label: target.name,
-      });
+        pipelineVersion: 'v2-fresh' as const,
+      };
+      const variant = await restyleHomeImage(roomImageId, restyleInput);
       addGeneratedVariant(projectId, target.id, {
         id: variant.id,
         parentId: variant.parentId,
@@ -388,6 +497,7 @@ export default function DesignsScreen() {
         createdAt: variant.createdAt,
         shopToken: variant.shopToken ?? null,
         reviewStatus: variant.reviewStatus ?? null,
+        catalogWarnings: safeCatalogWarnings(variant.catalogWarnings),
          layoutProvenance: hasCompleteRoomMeasurements(dimensionsOverride ?? activeProj?.roomDimensions)
            ? 'measured'
            : 'estimated',
@@ -400,6 +510,8 @@ export default function DesignsScreen() {
       firstErrMsg = serverMsg ?? 'AI styling failed. Tap Retry to try again.';
       const failure = (err as { data?: { planningError?: ClearanceFailure } }).data?.planningError;
        if (failure && !isMissingMeasurements(serverMsg ?? null)) setClearanceFailure(failure);
+      const warnings = catalogWarningsFromError(err);
+      if (warnings.length) setCatalogWarningsByDesign(current => ({ ...current, [target.id]: warnings }));
     } finally {
       setIsRetryingAuth(false);
       if (firstErrMsg) {
@@ -448,22 +560,26 @@ export default function DesignsScreen() {
     if (!project.roomImageId) return;
     setIsRetryingAuth(true);
     try {
-      const variant = await restyleHomeImage(project.roomImageId, {
+      const restyleInput = {
         imageKey: refined.imageKey,
         roomType: project.roomType ?? undefined,
         moodId: project.moodId ?? undefined,
         dimensions: refinementDimensions,
         label: refined.name,
-      });
+        pipelineVersion: 'v2-fresh' as const,
+      };
+      const variant = await restyleHomeImage(project.roomImageId, restyleInput);
       addGeneratedVariant(project.id, refined.id, {
         id: variant.id, parentId: variant.parentId, storageKey: variant.storageKey, kind: variant.kind,
         label: variant.label ?? null, createdAt: variant.createdAt, shopToken: variant.shopToken ?? null,
-        reviewStatus: variant.reviewStatus ?? null, layoutProvenance: 'measured',
+        reviewStatus: variant.reviewStatus ?? null, catalogWarnings: safeCatalogWarnings(variant.catalogWarnings), layoutProvenance: 'measured',
       });
     } catch (err) {
       const message = (err as { data?: { error?: string }; message?: string })?.data?.error
         ?? (err as { message?: string })?.message;
       setAuthRestyleError(message ?? 'Could not refine this layout. Tap Retry to try again.');
+      const warnings = catalogWarningsFromError(err);
+      if (warnings.length) setCatalogWarningsByDesign(current => ({ ...current, [refined.id]: warnings }));
       failedAuthDesignId.current = refined.id;
     } finally {
       setIsRetryingAuth(false);
@@ -840,6 +956,15 @@ export default function DesignsScreen() {
                       ? () => handleVariantPress(variant)
                       : undefined}
                   />
+                    <CatalogWarningPanel
+                      warnings={
+                        safeCatalogWarnings(variant?.catalogWarnings).length
+                          ? safeCatalogWarnings(variant?.catalogWarnings)
+                          : guestResults[design.id]?.catalogWarnings?.length
+                            ? guestResults[design.id].catalogWarnings
+                            : catalogWarningsByDesign[design.id]
+                      }
+                    />
                    {provenance && (
                      <View style={[ss.layoutStatus, { backgroundColor: colors.secondary, borderColor: colors.border, borderRadius: colors.radius }]}>
                        <Ionicons name={provenance === 'measured' ? 'resize-outline' : 'sparkles-outline'} size={16} color={colors.primary} />

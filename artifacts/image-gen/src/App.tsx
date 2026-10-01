@@ -2,7 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster, toast } from 'sonner';
 import { Upload, Loader2, Download, Image as ImageIcon, Check, ShoppingBag, ArrowLeft, ExternalLink, X, Images } from 'lucide-react';
-import { getRestyleJobStatus, useRestyleRoom, useShopTheLook, type ImageRestyleInput } from '@workspace/api-client-react';
+import { getRestyleJobStatus, useRestyleRoom, useShopTheLook, type CatalogReferenceWarning, type ImageRestyleInput } from '@workspace/api-client-react';
 import { cn, Button } from './components/ui';
 import { CatalogPage } from './CatalogPage';
 import { getRestyleErrorState } from './restyleError';
@@ -21,9 +21,11 @@ type FailedRestyle = {
   sourceImage: SourceImage;
   message: string;
   isRateLimited: boolean;
+  catalogWarnings?: CatalogWarning[];
 };
 type GenerationCooldown = { availableAt: number; message: string };
 type ReviewStatus = 'pending' | 'approved' | 'rejected';
+type CatalogWarning = CatalogReferenceWarning;
 type RestyleResult = {
   outputUrl: string;
   outputStorageKey: string;
@@ -33,6 +35,7 @@ type RestyleResult = {
   reviewStatus?: ReviewStatus;
   /** Capability for polling review status; issued for new (pending) renders. */
   statusToken?: string;
+  catalogWarnings?: CatalogWarning[];
 };
 type HistoryEntry = { id: string; sourceStorageKey: string; sourceToken: string; sourcePreviewUrl: string; result: RestyleResult; styleLabel: string };
 // Minimal fields persisted to localStorage — URLs and tokens are short-lived,
@@ -47,6 +50,7 @@ type PersistedEntry = {
   shopToken?: string;
   reviewStatus?: ReviewStatus;
   statusToken?: string;
+  catalogWarnings?: CatalogWarning[];
 };
 
 const HISTORY_STORAGE_KEY = 'atelier-history-v1';
@@ -63,6 +67,7 @@ type ActiveRestyleJob = {
   sourcePreviewUrl?: string;
   styleLabel: string;
   regenerated?: boolean;
+  catalogWarnings?: CatalogWarning[];
 };
 type PersistedRestyleJob = Omit<ActiveRestyleJob, 'sourcePreviewUrl'>;
 type PendingRestyleSubmission = {
@@ -93,9 +98,48 @@ type SavedDesign = {
   thumbnailUrl: string | null;
   outputStorageKey: string | null;
   products: SavedDesignProduct[];
+  catalogWarnings?: CatalogWarning[];
 };
 
 const SAVED_DESIGNS_TOKEN_KEY = 'atelier-saved-designs-token-v1';
+
+function catalogWarningsFrom(value: unknown): CatalogWarning[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((warning): warning is CatalogWarning =>
+    !!warning &&
+    typeof warning === 'object' &&
+    typeof (warning as CatalogWarning).productId === 'string' &&
+    typeof (warning as CatalogWarning).productName === 'string' &&
+    typeof (warning as CatalogWarning).reason === 'string' &&
+    ((warning as CatalogWarning).stage === 'planning' || (warning as CatalogWarning).stage === 'rendering')
+  );
+}
+
+function catalogWarningsFromError(error: unknown): CatalogWarning[] {
+  if (!error || typeof error !== 'object') return [];
+  const data = (error as { data?: unknown }).data;
+  if (!data || typeof data !== 'object') return [];
+  return catalogWarningsFrom((data as { catalogWarnings?: unknown }).catalogWarnings);
+}
+
+function CatalogWarningList({ warnings, className = '' }: { warnings?: CatalogWarning[]; className?: string }) {
+  const visibleWarnings = catalogWarningsFrom(warnings);
+  if (!visibleWarnings.length) return null;
+  return (
+    <section aria-label="Excluded catalog products" className={cn('rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950', className)}>
+      <h3 className="text-sm font-semibold">Catalog items excluded from this design</h3>
+      <ul className="mt-2 space-y-2">
+        {visibleWarnings.map((warning, index) => (
+          <li key={`${warning.productId}-${warning.stage}-${index}`} className="text-sm">
+            <span className="font-semibold">{warning.productName}</span>
+            <span>: {warning.reason}</span>
+            <span className="ml-1 text-xs font-medium uppercase tracking-wide text-amber-800">({warning.stage})</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 function getSavedDesignsToken(): string {
   try {
@@ -128,7 +172,7 @@ async function regenerateSavedDesign(
   const response = await fetch(`/api/image-gen/saved-designs/${designId}/regenerate`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ libraryToken, requestId }),
+    body: JSON.stringify({ libraryToken, requestId, pipelineVersion: 'v2-fresh' }),
   });
   const body = await response.json().catch(() => null) as {
     jobId?: string;
@@ -268,7 +312,7 @@ function loadPersistedHistory(): PersistedEntry[] {
       typeof e.sourceStorageKey === 'string' && typeof e.sourceToken === 'string' &&
       typeof e.outputStorageKey === 'string' &&
       (typeof e.shopToken === 'string' || typeof e.statusToken === 'string')
-    );
+    ).map(e => ({ ...e, catalogWarnings: catalogWarningsFrom(e.catalogWarnings) }));
   } catch {
     return [];
   }
@@ -290,7 +334,7 @@ function loadActiveRestyleJob(): ActiveRestyleJob | null {
       typeof job.sourceToken !== 'string' ||
       typeof job.styleLabel !== 'string'
     ) return null;
-    return job;
+    return { ...job, catalogWarnings: catalogWarningsFrom(job.catalogWarnings) };
   } catch {
     return null;
   }
@@ -562,6 +606,9 @@ function SavedDesignsPage({
               </p>
               <h1 className="font-serif text-4xl">Saved Redesign</h1>
               <p className="mt-2 text-xs text-muted-foreground">{new Date(selected.createdAt).toLocaleString()}</p>
+              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+                A new version starts from the uploaded room photo: architecture and camera view stay, existing movable furniture and decor are cleared rather than preserved or matched, and new furnishings come only from catalog items with usable references.
+              </p>
             </div>
             <div className="flex items-center gap-3">
               {(selected.status === 'completed' || selected.status === 'failed') && (
@@ -597,6 +644,8 @@ function SavedDesignsPage({
               <p className="mt-3 text-sm">{selected.progress}</p>
             </div>
           )}
+
+          <CatalogWarningList warnings={selected.catalogWarnings} className="mt-6" />
 
           {selected.roomDimensions && (
             <div className="mt-8 rounded-xl border bg-card p-5">
@@ -671,6 +720,7 @@ function SavedDesignsPage({
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">{new Date(design.createdAt).toLocaleString()}</p>
                   {design.status === 'failed' && <p className="mt-2 line-clamp-2 text-xs text-red-700">{design.error ?? 'Generation failed'}</p>}
+                  <CatalogWarningList warnings={design.catalogWarnings} className="mt-3 p-3" />
                   {(design.status === 'completed' || design.status === 'failed') && (
                     <Button
                       variant="outline"
@@ -747,6 +797,7 @@ function MainStudio() {
         sourceToken: '',
         requestId: regenerated.requestId,
         libraryToken,
+        pipelineVersion: 'v2-fresh',
         ...(design.roomDimensions ? { dimensions: design.roomDimensions } : {}),
       };
       const active: ActiveRestyleJob = {
@@ -856,6 +907,7 @@ function MainStudio() {
               },
               message,
               isRateLimited: false,
+              catalogWarnings: catalogWarningsFrom(design.catalogWarnings),
             });
     }
     setSourceImage(current => current?.storageKey === design!.sourceStorageKey &&
@@ -955,7 +1007,14 @@ function MainStudio() {
         if (e.shopToken) {
           const out = results[e.outputStorageKey];
           if (out) {
-            result = { outputUrl: out.url, outputStorageKey: e.outputStorageKey, styleId: e.styleId, shopToken: out.token, reviewStatus: 'approved' };
+             result = {
+               outputUrl: out.url,
+               outputStorageKey: e.outputStorageKey,
+               styleId: e.styleId,
+               shopToken: out.token,
+               reviewStatus: 'approved',
+               catalogWarnings: catalogWarningsFrom(e.catalogWarnings),
+             };
           }
         } else if (e.statusToken) {
           // Pending render: refresh its URL, shopping capability, and review status.
@@ -968,6 +1027,7 @@ function MainStudio() {
               reviewStatus: status.reviewStatus,
               statusToken: e.statusToken,
               ...(status.shopToken ? { shopToken: status.shopToken } : {}),
+              catalogWarnings: catalogWarningsFrom(e.catalogWarnings),
             };
           }
         }
@@ -1043,6 +1103,7 @@ function MainStudio() {
         shopToken: e.result.shopToken,
         reviewStatus: e.result.reviewStatus,
         statusToken: e.result.statusToken,
+        catalogWarnings: catalogWarningsFrom(e.result.catalogWarnings),
       }));
       localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(persisted));
     } catch {
@@ -1072,6 +1133,15 @@ function MainStudio() {
           jobToken: activeRestyleJob.jobToken,
         });
         if (cancelled) return;
+        const statusWarnings = catalogWarningsFrom(status.catalogWarnings);
+        const responseWarnings = statusWarnings.length
+          ? statusWarnings
+          : catalogWarningsFrom(status.result?.catalogWarnings);
+        if (responseWarnings.length) {
+          setActiveRestyleJob(current => current?.jobId === activeRestyleJob.jobId
+            ? { ...current, catalogWarnings: responseWarnings }
+            : current);
+        }
 
         if (status.status === 'completed' && status.result) {
           let sourcePreviewUrl = activeRestyleJob.sourcePreviewUrl;
@@ -1097,7 +1167,12 @@ function MainStudio() {
             sourceStorageKey: activeRestyleJob.sourceStorageKey,
             sourceToken: activeRestyleJob.sourceToken,
             sourcePreviewUrl,
-            result: status.result as RestyleResult,
+            result: {
+              ...status.result,
+              catalogWarnings: catalogWarningsFrom(status.result.catalogWarnings).length
+                ? catalogWarningsFrom(status.result.catalogWarnings)
+                : statusWarnings,
+            } as RestyleResult,
             styleLabel: activeRestyleJob.styleLabel,
           };
           setHistory(prev => prev.some(item => item.id === entry.id) ? prev : [entry, ...prev]);
@@ -1122,6 +1197,7 @@ function MainStudio() {
             sourceImage: source,
             message: status.error ?? 'Restyle failed — please try again.',
             isRateLimited: false,
+            catalogWarnings: statusWarnings.length ? statusWarnings : catalogWarningsFrom(activeRestyleJob.catalogWarnings),
           });
           setActiveRestyleJob(null);
           void refreshSavedDesigns();
@@ -1131,10 +1207,21 @@ function MainStudio() {
 
         if (status.status === 'queued' || status.status === 'running') {
           setActiveRestyleJob(current => current?.jobId === activeRestyleJob.jobId
-            ? { ...current, status: status.status as 'queued' | 'running', progress: status.progress }
+            ? {
+                ...current,
+                status: status.status as 'queued' | 'running',
+                progress: status.progress,
+                catalogWarnings: statusWarnings.length ? statusWarnings : current.catalogWarnings,
+              }
             : current);
         }
-      } catch {
+      } catch (error) {
+        const warnings = catalogWarningsFromError(error);
+        if (warnings.length) {
+          setActiveRestyleJob(current => current?.jobId === activeRestyleJob.jobId
+            ? { ...current, catalogWarnings: warnings }
+            : current);
+        }
         // Temporary network loss is expected here. Leave the durable job
         // untouched and retry on the next interval (or after a page reload).
       }
@@ -1290,6 +1377,7 @@ function MainStudio() {
             input,
             sourceImage: source,
             ...errorState,
+            catalogWarnings: catalogWarningsFromError(error),
           });
           toast.error(errorState.message);
         }
@@ -1316,6 +1404,7 @@ function MainStudio() {
       sourceToken: sourceImage.generateToken,
       requestId: crypto.randomUUID(),
       libraryToken,
+      pipelineVersion: 'v2-fresh',
       ...(parsedDimensions.dimensions ? { dimensions: parsedDimensions.dimensions } : {}),
     };
     runRestyle(input, sourceImage);
@@ -1475,6 +1564,9 @@ function MainStudio() {
                 />
               </div>
             )}
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Start with a photo of your room. We preserve its architecture and camera view, clear existing movable furniture and decor rather than preserving or matching them, and furnish only with catalog products that have usable references.
+            </p>
           </section>
 
           <section className="rounded-xl border border-border bg-muted/20 p-4 sm:p-5">
@@ -1623,6 +1715,7 @@ function MainStudio() {
                     {activeRestyleJob?.progress ?? (pendingRestyleSubmission ? 'Reconnecting to your saved redesign request.' : 'Applying the North + Neighbor design rules.')}<br />
                    You can safely close this page — your redesign will resume here when you return.
                  </p>
+                  <CatalogWarningList warnings={activeRestyleJob?.catalogWarnings} className="text-left" />
                </div>
              </div>
             ) : failedRestyle ? (
@@ -1634,6 +1727,7 @@ function MainStudio() {
                 <p role="alert" className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-muted-foreground">
                   {failedRestyle.message}
                 </p>
+                <CatalogWarningList warnings={failedRestyle.catalogWarnings} className="mt-4 text-left" />
                 {failedRestyle.sourceImage.previewUrl && (
                   <img src={failedRestyle.sourceImage.previewUrl} alt="Uploaded photo" className="mt-5 h-auto w-full rounded-lg object-contain" />
                 )}
@@ -1710,6 +1804,12 @@ function MainStudio() {
                      <CompareSlider before={entry.sourcePreviewUrl} after={entry.result.outputUrl} />
                    </div>
                  </div>
+                  <CatalogWarningList
+                    warnings={entry.result.catalogWarnings?.length
+                      ? entry.result.catalogWarnings
+                      : savedDesign?.catalogWarnings}
+                    className="mx-auto mb-5 w-full max-w-[1400px]"
+                  />
                </div>
              );
            })() : sourceImage ? (

@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CatalogReferenceWarning } from './catalogReferenceWarning';
 import type { ImageRestyleResult } from './imageRestyleResult';
 import type { RestyleJobStatusResultStatus } from './restyleJobStatusResultStatus';
 import type { RoomLayoutPlanningFailure } from './roomLayoutPlanningFailure';
@@ -17,4 +18,6 @@ export interface RestyleJobStatusResult {
   /** User-safe failure message, present only for failed jobs */
   error?: string;
   planningError?: RoomLayoutPlanningFailure;
+  /** Catalog products excluded during planning or rendering, including on failed jobs. */
+  catalogWarnings?: CatalogReferenceWarning[];
 }

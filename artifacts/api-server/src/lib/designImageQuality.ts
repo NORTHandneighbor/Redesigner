@@ -54,6 +54,19 @@ export interface ArchitectureFidelityAssessment {
   evidence: string;
 }
 
+export interface FreshCatalogCompliance {
+  status: "pass" | "fail" | "uncertain";
+  confidence: number;
+  evidence: string;
+  cameraAndFixedArchitecturePreserved: boolean;
+  fixedFinishesPreserved: boolean;
+  sourceMovableFurnitureRemoved: boolean;
+  allVisibleMovablesMatchSelectedCatalog: boolean;
+  preservedSourceMovables: string[];
+  unselectedMovableItems: string[];
+  missingCatalogProductIds: string[];
+}
+
 export interface CompositionStyleAssessment {
   score: number;
   rationale: string;
@@ -65,6 +78,7 @@ export interface PostRenderQualityReport {
   holisticStyleAssessment: HolisticStyleAssessment;
   catalogFidelity: CatalogProductFidelityFinding[];
   architectureFidelity: ArchitectureFidelityAssessment;
+  freshCatalogCompliance?: FreshCatalogCompliance;
 }
 
 const CATALOG_FIDELITY_FINDING_JSON_SCHEMA = {
@@ -166,10 +180,55 @@ export const POST_RENDER_QUALITY_JSON_SCHEMA = {
   },
 } as const;
 
+const FRESH_CATALOG_COMPLIANCE_JSON_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: [
+    "status", "confidence", "evidence", "cameraAndFixedArchitecturePreserved",
+    "fixedFinishesPreserved", "sourceMovableFurnitureRemoved",
+    "allVisibleMovablesMatchSelectedCatalog", "preservedSourceMovables",
+    "unselectedMovableItems", "missingCatalogProductIds",
+  ],
+  properties: {
+    status: { type: "string", enum: ["pass", "fail", "uncertain"] },
+    confidence: { type: "number", minimum: 0, maximum: 1 },
+    evidence: { type: "string", minLength: 1, maxLength: 500 },
+    cameraAndFixedArchitecturePreserved: { type: "boolean" },
+    fixedFinishesPreserved: { type: "boolean" },
+    sourceMovableFurnitureRemoved: { type: "boolean" },
+    allVisibleMovablesMatchSelectedCatalog: { type: "boolean" },
+    preservedSourceMovables: {
+      type: "array",
+      items: { type: "string", minLength: 1, maxLength: 200 },
+    },
+    unselectedMovableItems: {
+      type: "array",
+      items: { type: "string", minLength: 1, maxLength: 200 },
+    },
+    missingCatalogProductIds: {
+      type: "array",
+      items: { type: "string", minLength: 1, maxLength: 200 },
+    },
+  },
+} as const;
+
+export function postRenderQualityJsonSchema(requireFreshCatalogCompliance = false) {
+  if (!requireFreshCatalogCompliance) return POST_RENDER_QUALITY_JSON_SCHEMA;
+  return {
+    ...POST_RENDER_QUALITY_JSON_SCHEMA,
+    required: [...POST_RENDER_QUALITY_JSON_SCHEMA.required, "freshCatalogCompliance"],
+    properties: {
+      ...POST_RENDER_QUALITY_JSON_SCHEMA.properties,
+      freshCatalogCompliance: FRESH_CATALOG_COMPLIANCE_JSON_SCHEMA,
+    },
+  } as const;
+}
+
 export function buildPostRenderQualitySystemPrompt(
   requestedStyle: string,
   expectedInterventions: readonly RequiredVisibleInterventionExpectation[],
   hasCatalogReferences: boolean,
+  requireFreshCatalogCompliance = false,
 ): string {
   const interventions = expectedInterventions.length
     ? expectedInterventions.map((item, index) => `${index + 1}. ${item.expectedDescription}`).join(" ")
@@ -186,6 +245,11 @@ export function buildPostRenderQualitySystemPrompt(
       ? "Judge catalog fidelity for each supplied catalog reference using exact visible identity (silhouette, proportions, material, color, construction, and placement), not category similarity."
       : "No catalog references were supplied; return an empty catalogFidelity array.",
     "Judge architecture fidelity against the original room: preserved is true only when camera, crop, openings, room proportions, and fixed architecture remain faithful.",
+    ...(requireFreshCatalogCompliance ? [
+      "This is a fresh-catalog furnishing job. The source image is authority only for camera pose/framing, fixed architecture, openings, layout, floor, and fixed finishes. The output must remove every photographed movable furnishing and decor item. Every visible movable furnishing/decor item in the output must correspond exactly to one of the selected catalog references supplied below; no generic fillers or unselected products are allowed.",
+      "Use the exact product IDs in the catalog-reference image labels when reporting missing selected products.",
+      "Return freshCatalogCompliance with status pass only when the camera and fixed architecture, all fixed finishes, removal of source movable furniture/decor, and exact selected-catalog-only movable inventory are all confidently verified. Use uncertain if any check cannot be made reliably; report preserved source movables, unselected movable items, and missing selected catalog product IDs in their respective arrays. Include concise evidence and confidence from 0 to 1. Any preservation, unselected addition, missing selected product, or uncertainty must fail the application quality gate.",
+    ] : []),
     "This is report-only QC. Do not request, recommend, instruct, or imply regeneration, editing, or another rendering pass.",
   ].join(" ");
 }
@@ -362,10 +426,14 @@ function unitScore(value: unknown): value is number {
 }
 
 /** Parse only complete, schema-conformant report-only post-render QC output. */
-export function normalisePostRenderQualityReport(raw: unknown): PostRenderQualityReport | null {
+export function normalisePostRenderQualityReport(
+  raw: unknown,
+  requireFreshCatalogCompliance = false,
+): PostRenderQualityReport | null {
   if (!isRecordWithOnlyKeys(raw, [
     "requiredVisibleInterventions", "compositionStyleAssessment",
     "holisticStyleAssessment", "catalogFidelity", "architectureFidelity",
+    ...(requireFreshCatalogCompliance ? ["freshCatalogCompliance"] : []),
   ])) return null;
 
   const interventionsRaw = raw.requiredVisibleInterventions;
@@ -426,6 +494,40 @@ export function normalisePostRenderQualityReport(raw: unknown): PostRenderQualit
     !stringWithin(architecture.evidence, 500)
   ) return null;
 
+  let freshCatalogCompliance: FreshCatalogCompliance | undefined;
+  if (requireFreshCatalogCompliance) {
+    const compliance = raw.freshCatalogCompliance;
+    if (!isRecordWithOnlyKeys(compliance, [
+      "status", "confidence", "evidence", "cameraAndFixedArchitecturePreserved",
+      "fixedFinishesPreserved", "sourceMovableFurnitureRemoved",
+      "allVisibleMovablesMatchSelectedCatalog", "preservedSourceMovables",
+      "unselectedMovableItems", "missingCatalogProductIds",
+    ]) ||
+      !["pass", "fail", "uncertain"].includes(String(compliance.status)) ||
+      !unitScore(compliance.confidence) ||
+      !nonEmptyString(compliance.evidence, 500) ||
+      typeof compliance.cameraAndFixedArchitecturePreserved !== "boolean" ||
+      typeof compliance.fixedFinishesPreserved !== "boolean" ||
+      typeof compliance.sourceMovableFurnitureRemoved !== "boolean" ||
+      typeof compliance.allVisibleMovablesMatchSelectedCatalog !== "boolean" ||
+      !isBoundedStringArray(compliance.preservedSourceMovables, 30, 200) ||
+      !isBoundedStringArray(compliance.unselectedMovableItems, 30, 200) ||
+      !isBoundedStringArray(compliance.missingCatalogProductIds, 30, 200)
+    ) return null;
+    freshCatalogCompliance = {
+      status: compliance.status as FreshCatalogCompliance["status"],
+      confidence: compliance.confidence,
+      evidence: compliance.evidence,
+      cameraAndFixedArchitecturePreserved: compliance.cameraAndFixedArchitecturePreserved,
+      fixedFinishesPreserved: compliance.fixedFinishesPreserved,
+      sourceMovableFurnitureRemoved: compliance.sourceMovableFurnitureRemoved,
+      allVisibleMovablesMatchSelectedCatalog: compliance.allVisibleMovablesMatchSelectedCatalog,
+      preservedSourceMovables: [...compliance.preservedSourceMovables],
+      unselectedMovableItems: [...compliance.unselectedMovableItems],
+      missingCatalogProductIds: [...compliance.missingCatalogProductIds],
+    };
+  }
+
   return {
     requiredVisibleInterventions,
     compositionStyleAssessment: {
@@ -445,7 +547,18 @@ export function normalisePostRenderQualityReport(raw: unknown): PostRenderQualit
       confidence: architecture.confidence,
       evidence: architecture.evidence,
     },
+    ...(freshCatalogCompliance ? { freshCatalogCompliance } : {}),
   };
+}
+
+function isBoundedStringArray(
+  value: unknown,
+  maxItems: number,
+  maxLength: number,
+): value is string[] {
+  return Array.isArray(value) &&
+    value.length <= maxItems &&
+    value.every((item) => nonEmptyString(item, maxLength));
 }
 
 /** Ensure a report accounted for every expected visible intervention once. */
@@ -456,6 +569,91 @@ export function hasCompleteRequiredVisibleInterventionResults(
   const expected = new Set(expectations.map((item) => item.expectedDescription));
   const actual = new Set(report.requiredVisibleInterventions.map((item) => item.expectedDescription));
   return expected.size === actual.size && [...expected].every((description) => actual.has(description));
+}
+
+export interface FreshCatalogComplianceDiagnostic {
+  outcome: "pass" | "failed" | "uncertain" | "unavailable";
+  reasonCodes: string[];
+  confidence: number | null;
+  evidence: string;
+  preservedSourceMovables: string[];
+  unselectedMovableItems: string[];
+  missingCatalogProductIds: string[];
+}
+
+/** Fail-closed acceptance check used only by new-job fresh-catalog renders. */
+export function evaluateFreshCatalogCompliance(
+  report: PostRenderQualityReport | null,
+  references: readonly CatalogGradeReference[],
+): FreshCatalogComplianceDiagnostic {
+  if (!report) {
+    return {
+      outcome: "unavailable",
+      reasonCodes: ["grader_unavailable"],
+      confidence: null,
+      evidence: "Fresh-catalog compliance grading did not return a usable report.",
+      preservedSourceMovables: [],
+      unselectedMovableItems: [],
+      missingCatalogProductIds: references.map((reference) => reference.productId),
+    };
+  }
+  const compliance = report.freshCatalogCompliance;
+  if (!compliance) {
+    return {
+      outcome: "unavailable",
+      reasonCodes: ["fresh_compliance_fields_missing"],
+      confidence: null,
+      evidence: "Fresh-catalog compliance fields were missing from the grader report.",
+      preservedSourceMovables: [],
+      unselectedMovableItems: [],
+      missingCatalogProductIds: references.map((reference) => reference.productId),
+    };
+  }
+  const reasonCodes: string[] = [];
+  if (references.length === 0) reasonCodes.push("selected_catalog_references_empty");
+  if (compliance.status === "uncertain" || compliance.confidence < 0.8) {
+    reasonCodes.push("compliance_uncertain");
+  } else if (compliance.status !== "pass") {
+    reasonCodes.push("compliance_reported_failure");
+  }
+  if (!compliance.cameraAndFixedArchitecturePreserved ||
+    !report.architectureFidelity.preserved || report.architectureFidelity.confidence < 0.8) {
+    reasonCodes.push("camera_or_fixed_architecture_changed");
+  }
+  if (!compliance.fixedFinishesPreserved) reasonCodes.push("fixed_finishes_changed");
+  if (!compliance.sourceMovableFurnitureRemoved || compliance.preservedSourceMovables.length > 0) {
+    reasonCodes.push("source_movable_furniture_preserved");
+  }
+  if (!compliance.allVisibleMovablesMatchSelectedCatalog ||
+    compliance.unselectedMovableItems.length > 0) {
+    reasonCodes.push("unselected_movable_items");
+  }
+  const referenceIds = new Set(references.map((reference) => reference.productId));
+  const findings = new Map(report.catalogFidelity.map((finding) =>
+    [finding.product_id, finding] as const));
+  const missingCatalogProductIds = new Set(compliance.missingCatalogProductIds);
+  for (const reference of references) {
+    const finding = findings.get(reference.productId);
+    if (!finding?.detected || finding.identity_confidence < 0.8 || finding.score < 75) {
+      missingCatalogProductIds.add(reference.productId);
+    }
+  }
+  if (report.catalogFidelity.length !== referenceIds.size ||
+    report.catalogFidelity.some((finding) => !referenceIds.has(finding.product_id))) {
+    reasonCodes.push("catalog_reference_findings_incomplete");
+  }
+  if (missingCatalogProductIds.size > 0) reasonCodes.push("selected_catalog_products_missing");
+  const outcome = reasonCodes.length === 0 ? "pass"
+    : reasonCodes.includes("compliance_uncertain") ? "uncertain" : "failed";
+  return {
+    outcome,
+    reasonCodes,
+    confidence: compliance.confidence,
+    evidence: compliance.evidence.slice(0, 500),
+    preservedSourceMovables: compliance.preservedSourceMovables.slice(0, 30),
+    unselectedMovableItems: compliance.unselectedMovableItems.slice(0, 30),
+    missingCatalogProductIds: [...missingCatalogProductIds].slice(0, 30),
+  };
 }
 
 function normaliseCatalogFidelityFinding(raw: unknown): CatalogProductFidelityFinding | null {

@@ -1,23 +1,39 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import sharp from "sharp";
 
 const mockUpdate = vi.hoisted(() => vi.fn());
 const mockSet = vi.hoisted(() => vi.fn());
 const mockSelect = vi.hoisted(() => vi.fn());
 const mockEq = vi.hoisted(() => vi.fn((column: unknown, value: unknown) => ({ column, value })));
+const mockInArray = vi.hoisted(() => vi.fn((column: unknown, values: unknown[]) => ({ column, values })));
+const mockSql = vi.hoisted(() => vi.fn((strings: TemplateStringsArray, ...values: unknown[]) => ({
+  strings: [...strings],
+  values,
+})));
 const mockCreatePlan = vi.hoisted(() => vi.fn());
 const mockCorrectPlan = vi.hoisted(() => vi.fn());
 const mockAnalyzeSourceRoom = vi.hoisted(() => vi.fn());
 const mockGetRoomAnalysisFailure = vi.hoisted(() => vi.fn());
+const mockMatchCatalogItems = vi.hoisted(() => vi.fn());
+const mockHydrateAndVerifyCatalogReferences = vi.hoisted(() => vi.fn());
+const mockCallInteriorDesign = vi.hoisted(() => vi.fn());
+const mockGradePostRenderQuality = vi.hoisted(() => vi.fn());
+const mockRecordGeneratedImageProducts = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+const mockEnsureReviewRecord = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+const mockValidateGeneratedImage = vi.hoisted(() => vi.fn());
 const mockPersistV2StageReceipt = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 const mockRunV2Stage = vi.hoisted(() => vi.fn(
   (_jobId: string, _stage: string, operation: () => Promise<unknown>) => operation(),
 ));
 
 vi.mock("@workspace/db", () => ({
+  catalogItems: { id: "catalog-id" },
   restyleJobsTable: {
     id: "id",
     status: "status",
     pipelineVersion: "pipelineVersion",
+    candidateSnapshot: "candidateSnapshot",
+    designDirectorValidation: "designDirectorValidation",
   },
   db: { update: mockUpdate, select: mockSelect },
 }));
@@ -27,6 +43,9 @@ vi.mock("./objectStorage.js", () => ({
     getSignedDownloadUrl() {
       return Promise.resolve("https://example.com/source.jpg");
     }
+    uploadBuffer() {
+      return Promise.resolve();
+    }
   },
 }));
 
@@ -34,6 +53,10 @@ vi.mock("./roomAnalysis.js", async (importOriginal) => ({
   ...await importOriginal<typeof import("./roomAnalysis.js")>(),
   analyzeSourceRoom: mockAnalyzeSourceRoom,
   getRoomAnalysisFailure: mockGetRoomAnalysisFailure,
+}));
+
+vi.mock("./technicalImageQuality.js", () => ({
+  validateGeneratedImage: mockValidateGeneratedImage,
 }));
 
 vi.mock("./designDirectorProviderV2.js", async (importOriginal) => ({
@@ -49,6 +72,31 @@ vi.mock("./designDirectorCorrectionV2.js", async (importOriginal) => ({
   }),
 }));
 
+vi.mock("./catalogMatch.js", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./catalogMatch.js")>(),
+  matchCatalogItems: mockMatchCatalogItems,
+}));
+
+vi.mock("./catalogReferenceVerification.js", () => ({
+  hydrateAndVerifyCatalogReferences: mockHydrateAndVerifyCatalogReferences,
+}));
+
+vi.mock("./interiorRestyle.js", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./interiorRestyle.js")>(),
+  callInteriorDesign: mockCallInteriorDesign,
+  gradePostRenderQuality: mockGradePostRenderQuality,
+}));
+
+vi.mock("./generatedImageProducts.js", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./generatedImageProducts.js")>(),
+  recordGeneratedImageProducts: mockRecordGeneratedImageProducts,
+}));
+
+vi.mock("./restyleJobs.js", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./restyleJobs.js")>(),
+  ensureReviewRecord: mockEnsureReviewRecord,
+}));
+
 vi.mock("./v2StageReceipts.js", async (importOriginal) => ({
   ...await importOriginal<typeof import("./v2StageReceipts.js")>(),
   persistV2StageReceipt: mockPersistV2StageReceipt,
@@ -57,8 +105,9 @@ vi.mock("./v2StageReceipts.js", async (importOriginal) => ({
 
 vi.mock("drizzle-orm", () => ({
   eq: mockEq,
+  inArray: mockInArray,
+  sql: mockSql,
   and: vi.fn((...conditions: unknown[]) => conditions),
-  inArray: vi.fn((...conditions: unknown[]) => conditions),
 }));
 
 import { isValidatedRendererRetry, startDesignDirectorV2Job } from "./designDirectorV2.js";
@@ -171,6 +220,17 @@ describe("Design Director V2 orchestration", () => {
     mockCorrectPlan.mockRejectedValue(new Error("correction should not be called"));
     mockAnalyzeSourceRoom.mockResolvedValue(null);
     mockGetRoomAnalysisFailure.mockReturnValue(undefined);
+    mockMatchCatalogItems.mockResolvedValue([]);
+    mockHydrateAndVerifyCatalogReferences.mockResolvedValue({ candidates: [], warnings: [] });
+    mockValidateGeneratedImage.mockResolvedValue({
+      width: 1024,
+      height: 1024,
+      pixels: 1_048_576,
+      aspectRatio: 1,
+      focusVariance: 80,
+      contrastStdDev: 55,
+      generationQualityScore: 90,
+    });
   });
 
   it("recognizes only complete validated renderer retry checkpoints", () => {
@@ -191,14 +251,14 @@ describe("Design Director V2 orchestration", () => {
     } as never)).toBe(false);
   });
 
-  it("claims only V2, invokes the provider, and completes at the validation boundary", async () => {
+  it("claims supported V2 versions, invokes the provider, and completes at the validation boundary", async () => {
     const info = vi.fn();
     startDesignDirectorV2Job("v2-job", { info });
     await vi.waitFor(() => expect(mockSet).toHaveBeenCalledWith(expect.objectContaining({
       progress: "Design Director V2 objective validation complete",
     })));
 
-    expect(mockEq).toHaveBeenCalledWith("pipelineVersion", "v2");
+    expect(mockInArray).toHaveBeenCalledWith("pipelineVersion", ["v2", "v2-fresh"]);
     expect(mockSet).toHaveBeenCalledWith(expect.objectContaining({
       status: "running",
       progress: "Design Director V2 objective validation complete",
@@ -221,6 +281,483 @@ describe("Design Director V2 orchestration", () => {
     for (const [fields] of info.mock.calls) {
       expect(fields).toMatchObject({ pipelineVersion: "v2", jobId: "v2-job" });
     }
+  });
+
+  it("persists planning omissions and fails a fresh job before creative planning when no references verify", async () => {
+    mockUpdate.mockImplementation(() => ({
+      set: (values: unknown) => {
+        mockSet(values);
+        return {
+          where: () => ({
+            returning: () => Promise.resolve([{
+              id: "fresh-job",
+              status: "running",
+              pipelineVersion: "v2-fresh",
+              sourceStorageKey: "/objects/source",
+              roomType: "home-office",
+              products: [],
+              roomAnalysis: {
+                version: 1,
+                observedRoomType: "home-office",
+                existingFurnishings: ["photographed desk"],
+                functionCriticalItems: ["desk"],
+                observedObjects: [],
+                fixedElements: {
+                  flooring: { material: "oak", tone: "warm", value: "mid", description: "oak floor" },
+                  wallFinish: { color: "white", value: "light", undertone: "warm" },
+                  trimAndMillwork: "painted trim",
+                  builtIns: [],
+                  permanentFeatures: [],
+                },
+                openings: { windows: [], doors: [] },
+                capacity: { recommendedPieceCount: { min: 1, max: 3 }, rationale: "Room" },
+              },
+            }]),
+          }),
+        };
+      },
+    }));
+    mockSelect.mockReturnValue({
+      from: () => ({ where: () => Promise.resolve([{
+        id: "unverified",
+        name: "Catalog Chair",
+      }]) }),
+    });
+    mockMatchCatalogItems.mockResolvedValue([{
+      id: "unverified",
+      name: "Catalog Chair",
+      category: "chair",
+    }]);
+    mockHydrateAndVerifyCatalogReferences.mockResolvedValue({
+      candidates: [],
+      warnings: [{
+        productId: "unverified",
+        productName: "Catalog Chair",
+        reason: "No current catalog image reference returned valid, decodable image bytes.",
+        stage: "planning",
+      }],
+    });
+
+    const info = vi.fn();
+    startDesignDirectorV2Job("fresh-job", { info });
+    await vi.waitFor(() => expect(mockSet).toHaveBeenCalledWith(expect.objectContaining({
+      status: "failed",
+    })));
+
+    expect(mockCreatePlan).not.toHaveBeenCalled();
+    expect(mockCorrectPlan).not.toHaveBeenCalled();
+    expect(mockMatchCatalogItems).toHaveBeenCalledWith(
+      "home-office",
+      "earthy-modern",
+      24,
+      expect.objectContaining({ info: expect.any(Function) }),
+      { includeMissingReferenceMetadata: true },
+    );
+    const persistedWarningState = mockSet.mock.calls
+      .map(([fields]) => fields)
+      .find((fields) => JSON.stringify(fields).includes("unverified"));
+    expect(persistedWarningState).toBeDefined();
+    expect(JSON.stringify(persistedWarningState)).toContain("catalogReferenceWarnings");
+    expect(JSON.stringify(persistedWarningState)).toContain("planning");
+  });
+
+  it("records selected-reference loss and never starts generation on a fresh render retry", async () => {
+    const selectedPlan = {
+      ...plan,
+      catalogSelections: [{
+        productId: "selected-product",
+        role: "chair",
+        placementIntent: "Place the exact selected chair clear of the walkway.",
+        designPurpose: "Provide seating.",
+      }],
+      catalogDecisions: [{
+        productId: "selected-product",
+        decision: "selected",
+        rationale: "The verified product fits.",
+      }],
+      supportingDesign: [],
+      exactExistingObjectsToKeep: [],
+      redesignExisting: [],
+    };
+    mockUpdate.mockImplementation(() => ({
+      set: (values: unknown) => {
+        mockSet(values);
+        return {
+          where: () => ({
+            returning: () => Promise.resolve([{
+              id: "fresh-render-retry",
+              status: "running",
+              pipelineVersion: "v2-fresh",
+              sourceStorageKey: "/objects/source",
+              roomType: "home-office",
+              roomAnalysis: {
+                version: 1,
+                observedRoomType: "home-office",
+                shape: "rectangular",
+                proportions: "balanced",
+                estimatedFloorAreaSqFt: 120,
+                estimatedCeilingHeightFt: 9,
+                confidence: "high",
+                fixedElements: {
+                  flooring: { material: "wood", tone: "warm", value: "mid", description: "wood floor" },
+                  wallFinish: { color: "white", value: "light", undertone: "warm" },
+                  trimAndMillwork: "painted trim",
+                  builtIns: [],
+                  permanentFeatures: [],
+                },
+                naturalLight: { direction: "left", strength: "moderate", quality: "neutral" },
+                openings: { windows: [], doors: [] },
+                focalWall: { wallId: "back", rationale: "Main wall" },
+                circulationPaths: [],
+                existingFurnishings: ["photographed chair"],
+                observedObjects: [],
+                functionCriticalItems: [],
+                constraints: [],
+                capacity: { recommendedPieceCount: { min: 1, max: 3 }, rationale: "Room" },
+              },
+              terminalFailureStage: "renderer_compilation",
+              products: [{
+                id: "selected-product",
+                name: "Catalog Chair",
+                category: "chair",
+                imageUrls: ["https://expired.example/chair.jpg"],
+              }],
+              designDirectorPlan: selectedPlan,
+              candidateSnapshot: {},
+              designDirectorValidation: { status: "valid" },
+            }]),
+          }),
+        };
+      },
+    }));
+    mockSelect.mockReturnValue({
+      from: () => ({ where: () => Promise.resolve([{
+        id: "selected-product",
+        name: "Catalog Chair",
+      }]) }),
+    });
+    mockHydrateAndVerifyCatalogReferences.mockResolvedValue({
+      candidates: [],
+      warnings: [{
+        productId: "selected-product",
+        productName: "Catalog Chair",
+        reason: "The selected product reference expired before rendering.",
+        stage: "rendering",
+      }],
+    });
+
+    startDesignDirectorV2Job("fresh-render-retry", { info: vi.fn() });
+    await vi.waitFor(() => expect(JSON.stringify(mockSet.mock.calls)).toContain("rendering"));
+
+    expect(mockCallInteriorDesign).not.toHaveBeenCalled();
+    expect(mockCreatePlan).not.toHaveBeenCalled();
+  });
+
+  it("keeps the validated snapshot and diagnostics when fresh rendering fails after planning", async () => {
+    const selectedPlan = {
+      ...plan,
+      designIntent: "Create a complete office using exact selected catalog furnishings.",
+      catalogSelections: [{
+        productId: "selected-product",
+        role: "chair",
+        placementIntent: "Place the exact Catalog Chair at a practical room-appropriate position.",
+        designPurpose: "Provide seating.",
+      }],
+      catalogDecisions: [
+        { productId: "selected-product", decision: "selected", rationale: "Verified product reference." },
+        { productId: "warning-product", decision: "rejected", rationale: "Not selected for this design." },
+      ],
+      supportingDesign: [],
+      exactExistingObjectsToKeep: [],
+      redesignExisting: [],
+      designMoves: [{ instruction: "Use quiet asymmetry.", priority: "primary" }],
+    };
+    const planningWarning = {
+      productId: "planning-warning",
+      productName: "Omitted Catalog Item",
+      reason: "No current catalog image reference returned valid, decodable image bytes.",
+      stage: "planning",
+    };
+    const persistedSnapshot = {
+      candidateSnapshotSentinel: "snapshot-preserved",
+      catalogReferenceWarnings: [planningWarning],
+    };
+    const persistedValidation = {
+      status: "valid",
+      diagnostics: { finishEditingValidation: "passed", diagnosticSentinel: "validity-preserved" },
+      catalogReferenceWarnings: [planningWarning],
+    };
+    const selectedCandidate = {
+      id: "selected-product",
+      name: "Catalog Chair",
+      category: "chair",
+      imageUrls: ["https://catalog.example/chair.jpg"],
+      primaryReferenceImage: { url: "https://catalog.example/chair.jpg" },
+    };
+    const otherCandidate = {
+      id: "warning-product",
+      name: "Omitted Catalog Item",
+      category: "table",
+      imageUrls: ["https://catalog.example/table.jpg"],
+      primaryReferenceImage: { url: "https://catalog.example/table.jpg" },
+    };
+    mockUpdate.mockImplementation(() => ({
+      set: (values: unknown) => {
+        mockSet(values);
+        return {
+          where: () => ({
+            returning: () => Promise.resolve([{
+              id: "fresh-render-failure",
+              status: "running",
+              pipelineVersion: "v2-fresh",
+              sourceStorageKey: "/objects/source",
+              roomType: "home-office",
+              roomAnalysis: {
+                version: 1,
+                observedRoomType: "home-office",
+                existingFurnishings: ["photographed chair"],
+                functionCriticalItems: [],
+                observedObjects: [],
+                fixedElements: {
+                  flooring: { material: "wood", tone: "warm", value: "mid", description: "wood floor" },
+                  wallFinish: { color: "white", value: "light", undertone: "warm" },
+                  trimAndMillwork: "painted trim",
+                  builtIns: [],
+                  permanentFeatures: [],
+                },
+                openings: { windows: [], doors: [] },
+                capacity: { recommendedPieceCount: { min: 1, max: 3 }, rationale: "Room" },
+              },
+              terminalFailureStage: "renderer_compilation",
+              products: [selectedCandidate, otherCandidate],
+              designDirectorPlan: selectedPlan,
+              candidateSnapshot: persistedSnapshot,
+              designDirectorValidation: persistedValidation,
+            }]),
+          }),
+        };
+      },
+    }));
+    mockSelect.mockReturnValue({
+      from: () => ({
+        where: () => Promise.resolve([
+          { id: "selected-product", name: "Catalog Chair" },
+          { id: "warning-product", name: "Omitted Catalog Item" },
+        ]),
+      }),
+    });
+    mockHydrateAndVerifyCatalogReferences.mockResolvedValue({
+      candidates: [selectedCandidate],
+      warnings: [{
+        productId: "render-warning",
+        productName: "Catalog Item Omitted Before Rendering",
+        reason: "Its current image reference could not be decoded.",
+        stage: "rendering",
+      }],
+    });
+    mockCallInteriorDesign.mockRejectedValue(new Error("renderer request failed"));
+
+    const info = vi.fn();
+    startDesignDirectorV2Job("fresh-render-failure", { info });
+    await vi.waitFor(() => expect(mockSet.mock.calls.some(([fields]) =>
+      fields && typeof fields === "object" &&
+      (fields as { status?: string }).status === "failed")).toBe(true));
+    const failureLog = info.mock.calls.find(([, message]) =>
+      message === "Design Director V2 orchestration failed")?.[0] as
+      | { err?: Error }
+      | undefined;
+    expect(failureLog?.err?.message).toBe("renderer request failed");
+
+    const serializedUpdates = JSON.stringify(mockSet.mock.calls);
+    expect(serializedUpdates).toContain("planning-warning");
+    expect(serializedUpdates).toContain("render-warning");
+    const warningMerge = mockSet.mock.calls
+      .map(([fields]) => fields)
+      .find((fields) => fields && typeof fields === "object" &&
+        "candidateSnapshot" in fields && "designDirectorValidation" in fields) as {
+          candidateSnapshot: { strings: string[]; values: unknown[] };
+          designDirectorValidation: { strings: string[]; values: unknown[] };
+        } | undefined;
+    expect(warningMerge).toBeDefined();
+    expect(warningMerge?.candidateSnapshot.strings.join("")).toContain("jsonb_set");
+    expect(JSON.stringify(warningMerge?.candidateSnapshot.values)).toContain("candidateSnapshot");
+    expect(warningMerge?.designDirectorValidation.strings.join("")).toContain("jsonb_set");
+    expect(JSON.stringify(warningMerge?.designDirectorValidation.values))
+      .toContain("designDirectorValidation");
+    expect(JSON.stringify(warningMerge?.designDirectorValidation.values))
+      .toContain("render-warning");
+    expect(mockCallInteriorDesign).toHaveBeenCalledOnce();
+    expect(isValidatedRendererRetry({
+      terminalFailureStage: "renderer_compilation",
+      designDirectorPlan: selectedPlan,
+      candidateSnapshot: persistedSnapshot,
+      designDirectorValidation: persistedValidation,
+    } as never)).toBe(true);
+    expect(isValidatedRendererRetry({
+      terminalFailureStage: "image_generation",
+      designDirectorPlan: selectedPlan,
+      candidateSnapshot: persistedSnapshot,
+      designDirectorValidation: persistedValidation,
+    } as never)).toBe(false);
+    const failureUpdate = mockSet.mock.calls
+      .map(([fields]) => fields)
+      .find((fields) => fields && typeof fields === "object" &&
+        (fields as { terminalFailureStage?: string }).terminalFailureStage === "image_generation");
+    expect(failureUpdate).not.toHaveProperty("candidateSnapshot");
+    expect(failureUpdate).not.toHaveProperty("designDirectorValidation");
+  });
+
+  it("completes a fresh render only after exact-catalog compliance passes", async () => {
+    const selectedPlan = {
+      ...plan,
+      designIntent: "Create a complete office using exact selected catalog furnishings.",
+      catalogSelections: [{
+        productId: "selected-product",
+        role: "chair",
+        placementIntent: "Place the exact Catalog Chair in the seating area.",
+        designPurpose: "Provide seating.",
+      }],
+      catalogDecisions: [{
+        productId: "selected-product",
+        decision: "selected",
+        rationale: "Verified product reference.",
+      }],
+      supportingDesign: [],
+      exactExistingObjectsToKeep: [],
+      redesignExisting: [],
+      designMoves: [{ instruction: "Keep a clear circulation path.", priority: "primary" as const }],
+    };
+    const selectedCandidate = {
+      id: "selected-product",
+      name: "Catalog Chair",
+      category: "chair",
+      imageUrls: ["https://catalog.example/chair.jpg"],
+      primaryReferenceImage: { url: "https://catalog.example/chair.jpg" },
+    };
+    const width = 1024;
+    const pixels = Buffer.alloc(width * width * 3);
+    for (let y = 0; y < width; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const value = (x + y) % 2 === 0 ? 28 : 228;
+        const index = (y * width + x) * 3;
+        pixels[index] = value;
+        pixels[index + 1] = value;
+        pixels[index + 2] = value;
+      }
+    }
+    const renderedPng = await sharp(pixels, {
+      raw: { width, height: width, channels: 3 },
+    }).png().toBuffer();
+    const freshPassReport = {
+      requiredVisibleInterventions: [],
+      compositionStyleAssessment: { score: 90, rationale: "The selected chair is correctly placed." },
+      holisticStyleAssessment: {
+        requestedStyle: "Earthy Modern",
+        perceivedPrimaryStyle: "Earthy Modern",
+        requestedStyleConfidence: 0.95,
+        conflictingStyleSignals: [],
+        strongestConflict: null,
+      },
+      catalogFidelity: [{
+        product_id: "selected-product",
+        detected: true,
+        identity_confidence: 0.95,
+        shape_match: 0.94,
+        material_match: 0.9,
+        color_match: 0.92,
+        placement_match: 0.95,
+        score: 94,
+        evidence: "The exact selected chair silhouette and upholstery are visible.",
+      }],
+      architectureFidelity: {
+        preserved: true,
+        confidence: 0.98,
+        evidence: "Camera, room geometry, openings, and fixed architecture are unchanged.",
+      },
+      freshCatalogCompliance: {
+        status: "pass",
+        confidence: 0.97,
+        evidence: "The source chair is removed and the exact catalog chair is the only visible movable furnishing.",
+        cameraAndFixedArchitecturePreserved: true,
+        fixedFinishesPreserved: true,
+        sourceMovableFurnitureRemoved: true,
+        allVisibleMovablesMatchSelectedCatalog: true,
+        preservedSourceMovables: [],
+        unselectedMovableItems: [],
+        missingCatalogProductIds: [],
+      },
+    };
+    mockUpdate.mockImplementation(() => ({
+      set: (values: unknown) => {
+        mockSet(values);
+        return {
+          where: () => ({
+            returning: () => Promise.resolve([{
+              id: "fresh-clean-render",
+              status: "running",
+              pipelineVersion: "v2-fresh",
+              sourceStorageKey: "/objects/source",
+              roomType: "home-office",
+              styleId: "earthy-modern",
+              roomAnalysis: {
+                version: 1,
+                observedRoomType: "home-office",
+                existingFurnishings: ["photographed chair"],
+                observedObjects: [],
+                functionCriticalItems: [],
+                fixedElements: {
+                  flooring: { material: "oak", tone: "warm", value: "mid", description: "oak floor" },
+                  wallFinish: { color: "white", value: "light", undertone: "warm" },
+                  trimAndMillwork: "painted trim",
+                  builtIns: [],
+                  permanentFeatures: [],
+                },
+                openings: { windows: [], doors: [] },
+                capacity: { recommendedPieceCount: { min: 1, max: 2 }, rationale: "Small office" },
+              },
+              terminalFailureStage: "renderer_compilation",
+              products: [selectedCandidate],
+              designDirectorPlan: selectedPlan,
+              candidateSnapshot: {},
+              designDirectorValidation: { status: "valid" },
+            }]),
+          }),
+        };
+      },
+    }));
+    mockSelect.mockReturnValue({
+      from: () => ({
+        where: () => Promise.resolve([{ id: "selected-product", name: "Catalog Chair" }]),
+      }),
+    });
+    mockHydrateAndVerifyCatalogReferences.mockResolvedValue({
+      candidates: [selectedCandidate],
+      warnings: [],
+    });
+    mockCallInteriorDesign.mockResolvedValue({
+      buffer: renderedPng,
+      graded: true,
+      structuralGrade: null,
+    });
+    mockGradePostRenderQuality.mockResolvedValue(freshPassReport);
+
+    startDesignDirectorV2Job("fresh-clean-render", { info: vi.fn() });
+    await vi.waitFor(() => expect(mockSet).toHaveBeenCalledWith(expect.objectContaining({
+      status: "completed",
+    })));
+
+    expect(mockGradePostRenderQuality).toHaveBeenCalledOnce();
+    expect(mockGradePostRenderQuality.mock.calls[0]?.[6]).toBe(true);
+    expect(mockCallInteriorDesign).toHaveBeenCalledOnce();
+    expect(mockRecordGeneratedImageProducts).toHaveBeenCalledOnce();
+    expect(mockSet.mock.calls.some(([fields]) =>
+      fields && typeof fields === "object" &&
+      (fields as { status?: string }).status === "failed")).toBe(false);
+    const preQualityPersistence = mockSet.mock.calls
+      .map(([fields]) => fields)
+      .find((fields) => fields && typeof fields === "object" && "gradingStatus" in fields);
+    expect(preQualityPersistence).not.toHaveProperty("outputStorageKey");
+    expect(preQualityPersistence).not.toHaveProperty("outputThumbnailStorageKey");
   });
 
   it("requeues interrupted V2 jobs and resumes only queued V2 jobs", async () => {
@@ -255,7 +792,7 @@ describe("Design Director V2 orchestration", () => {
       status: "queued",
       progress: "Resuming Design Director V2",
     }));
-    expect(mockEq).toHaveBeenCalledWith("pipelineVersion", "v2");
+    expect(mockInArray).toHaveBeenCalledWith("pipelineVersion", ["v2", "v2-fresh"]);
     expect(info).toHaveBeenCalledWith(
       expect.objectContaining({ pipelineVersion: "v2", resumableJobCount: 0 }),
       "Recovered durable Design Director V2 jobs",

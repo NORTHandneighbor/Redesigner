@@ -188,6 +188,24 @@ export const HomeImageVariantReviewStatus = {
   rejected: 'rejected',
 } as const;
 
+export type CatalogReferenceWarningStage = typeof CatalogReferenceWarningStage[keyof typeof CatalogReferenceWarningStage];
+
+
+export const CatalogReferenceWarningStage = {
+  planning: 'planning',
+  rendering: 'rendering',
+} as const;
+
+/**
+ * Catalog product excluded because its usable reference could not be verified.
+ */
+export interface CatalogReferenceWarning {
+  productId: string;
+  productName: string;
+  reason: string;
+  stage: CatalogReferenceWarningStage;
+}
+
 export interface HomeImageVariant {
   id: string;
   /** The ID of the original home image */
@@ -200,6 +218,8 @@ export interface HomeImageVariant {
   shopToken?: string;
   /** Administrative review metadata. Creator download, sharing, and shopping are available when generation completes. */
   reviewStatus?: HomeImageVariantReviewStatus;
+  /** Catalog products excluded during planning or rendering for this generated variant. */
+  catalogWarnings?: CatalogReferenceWarning[];
 }
 
 /**
@@ -264,6 +284,18 @@ export const ImageRestyleInputMoodId = {
   'moody-cozy': 'moody-cozy',
 } as const;
 
+/**
+ * Use v2-fresh for new designs based only on the uploaded photo, preserving room architecture and camera while clearing movable furniture and decor.
+ */
+export type ImageRestyleInputPipelineVersion = typeof ImageRestyleInputPipelineVersion[keyof typeof ImageRestyleInputPipelineVersion];
+
+
+export const ImageRestyleInputPipelineVersion = {
+  v1: 'v1',
+  v2: 'v2',
+  'v2-fresh': 'v2-fresh',
+} as const;
+
 export interface ImageRestyleInput {
   /** Storage key of the uploaded room photo */
   storageKey: string;
@@ -281,6 +313,8 @@ export interface ImageRestyleInput {
   requestId: string;
   /** Browser-library capability used to list this redesign later in Saved Designs. */
   libraryToken?: string;
+  /** Use v2-fresh for new designs based only on the uploaded photo, preserving room architecture and camera while clearing movable furniture and decor. */
+  pipelineVersion?: ImageRestyleInputPipelineVersion;
 }
 
 export type ImageRestyleJobStatus = typeof ImageRestyleJobStatus[keyof typeof ImageRestyleJobStatus];
@@ -330,6 +364,8 @@ export const ImageRestyleResultReviewStatus = {
   rejected: 'rejected',
 } as const;
 
+export type CatalogReferenceWarnings = CatalogReferenceWarning[];
+
 export interface ImageRestyleResult {
   /** Signed URL for the restyled image */
   outputUrl: string;
@@ -343,6 +379,7 @@ export interface ImageRestyleResult {
   reviewStatus?: ImageRestyleResultReviewStatus;
   /** Capability for polling /image-gen/render-status to refresh review status, output URL, and shopToken. */
   statusToken?: string;
+  catalogWarnings?: CatalogReferenceWarnings;
 }
 
 export type RoomLayoutPlanningFailureCause = typeof RoomLayoutPlanningFailureCause[keyof typeof RoomLayoutPlanningFailureCause];
@@ -384,6 +421,8 @@ export interface RestyleJobStatusResult {
   /** User-safe failure message, present only for failed jobs */
   error?: string;
   planningError?: RoomLayoutPlanningFailure;
+  /** Catalog products excluded during planning or rendering, including on failed jobs. */
+  catalogWarnings?: CatalogReferenceWarning[];
 }
 
 export interface SavedDesignLibraryInput {
@@ -408,11 +447,25 @@ export type RegenerateSavedDesignInputDimensions = {
   closetOpeningWidthIn?: number;
 };
 
+/**
+ * Use v2-fresh to redesign from the saved uploaded room photo without preserving prior movable furnishings.
+ */
+export type RegenerateSavedDesignInputPipelineVersion = typeof RegenerateSavedDesignInputPipelineVersion[keyof typeof RegenerateSavedDesignInputPipelineVersion];
+
+
+export const RegenerateSavedDesignInputPipelineVersion = {
+  v1: 'v1',
+  v2: 'v2',
+  'v2-fresh': 'v2-fresh',
+} as const;
+
 export type RegenerateSavedDesignInput = SavedDesignLibraryInput & {
   /** Idempotency key for this regenerated version */
   requestId: string;
   /** Optional measurements that refine the saved design without requiring another room upload */
   dimensions?: RegenerateSavedDesignInputDimensions;
+  /** Use v2-fresh to redesign from the saved uploaded room photo without preserving prior movable furnishings. */
+  pipelineVersion?: RegenerateSavedDesignInputPipelineVersion;
 };
 
 export interface SavedDesignProduct {
@@ -457,6 +510,7 @@ export interface SavedDesign {
   thumbnailUrl: string | null;
   outputStorageKey: string | null;
   products: SavedDesignProduct[];
+  catalogWarnings?: CatalogReferenceWarnings;
 }
 
 export interface SavedDesignList {

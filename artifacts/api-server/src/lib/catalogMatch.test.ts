@@ -35,6 +35,7 @@ import {
 // ---------------------------------------------------------------------------
 
 function makeRow(overrides: {
+  id?: string;
   designDirections?: string[];
   roomTypes?: string[];
   styles?: string[];
@@ -51,7 +52,7 @@ function makeRow(overrides: {
   externalImageUrls?: string[];
 }) {
   return {
-    id: "1",
+    id: overrides.id ?? "1",
     name: overrides.name ?? "Test Item",
     category: overrides.category ?? "sofa",
     productSubcategory: overrides.productSubcategory ?? "sofa",
@@ -219,6 +220,37 @@ describe("matchCatalogItems", () => {
 
     const result = await matchCatalogItems("living-room", undefined, 4);
     expect(result.length).toBe(4);
+  });
+
+  it("includes room-compatible products without image metadata only when requested", async () => {
+    mockOrderBy.mockResolvedValue([
+      makeRow({
+        id: "with-image",
+        name: "Image Product",
+        roomTypes: ["living-room"],
+        styles: ["warm-minimal"],
+        externalImageUrl: "https://images.example.com/product.jpg",
+      }),
+      makeRow({
+        id: "without-image",
+        name: "No Image Product",
+        roomTypes: ["living-room"],
+        styles: ["warm-minimal"],
+      }),
+    ]);
+
+    const legacy = await matchCatalogItems("living-room", "warm-minimal", 1);
+    expect(legacy.map((item) => item.id)).toEqual(["with-image"]);
+    expect(legacy[0]).not.toHaveProperty("referenceMetadataAvailable");
+
+    const fresh = await matchCatalogItems("living-room", "warm-minimal", 1, undefined, {
+      includeMissingReferenceMetadata: true,
+    });
+    expect(fresh.map((item) => item.id)).toEqual(["with-image", "without-image"]);
+    expect(fresh).toMatchObject([
+      { referenceMetadataAvailable: true, imageUrls: ["https://images.example.com/product.jpg"] },
+      { referenceMetadataAvailable: false, imageUrls: [] },
+    ]);
   });
 
   it("maps DB rows to CatalogPromptItem shape", async () => {

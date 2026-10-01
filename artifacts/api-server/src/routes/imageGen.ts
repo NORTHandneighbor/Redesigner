@@ -30,7 +30,8 @@ import { getShopTheLookItems } from "../lib/generatedImageProducts.js";
 import { createRateLimiter, createRateLimitMiddleware, sendRateLimited } from "../lib/rateLimit.js";
 import { startRestyleJob } from "../lib/restyleJobs.js";
 import { startDesignDirectorV2Job } from "../lib/designDirectorV2.js";
-import { configuredRedesignPipelineVersion } from "../lib/redesignPipelineVersion.js";
+import { configuredRedesignPipelineVersion, isV2PipelineVersion } from "../lib/redesignPipelineVersion.js";
+import { publicCatalogWarnings } from "../lib/catalogWarnings.js";
 import { applyRedesignWatermark } from "../lib/redesignWatermark.js";
 import { ImageQualityError, validateGeneratedImage } from "../lib/imageQuality.js";
 import { analyzeSourceRoom } from "../lib/roomAnalysis.js";
@@ -191,7 +192,7 @@ router.post(
     if (existingJob) {
       sendExistingRestyleJob(res, existingJob);
       if (existingJob.status === "queued") {
-        if (existingJob.pipelineVersion === "v2") startDesignDirectorV2Job(existingJob.id, req.log);
+        if (isV2PipelineVersion(existingJob.pipelineVersion)) startDesignDirectorV2Job(existingJob.id, req.log);
         else startRestyleJob(existingJob.id, req.log);
       }
       return;
@@ -239,9 +240,10 @@ router.post(
     // Queue before any Scout planning. The durable worker owns analysis,
     // program, layout, and composition so this request never waits on a
     // long-running Replicate prediction.
-    let matchedItems;
+    const pipelineVersion = configuredRedesignPipelineVersion();
+    let matchedItems: CatalogPromptItem[] = [];
     try {
-      matchedItems = await matchCatalogItems(
+      if (pipelineVersion !== "v2-fresh") matchedItems = await matchCatalogItems(
         roomType,
         normalizedStyleId,
         24,
@@ -254,13 +256,13 @@ router.post(
       }
       throw err;
     }
-    if (matchedItems.length === 0) {
+    if (pipelineVersion !== "v2-fresh" && matchedItems.length === 0) {
       res.status(409).json({ error: `No compatible products found for ${ROOM_LABELS[roomType]}.` });
       return;
     }
     // This prompt is only a non-null queue placeholder. The worker replaces it
     // after all persisted planning checkpoints have completed.
-    const prompt = `${buildRestylePrompt(
+    const prompt = pipelineVersion === "v2-fresh" ? "V2_PENDING" : `${buildRestylePrompt(
       normalizedStyleId,
       roomType,
       parsedDims.dims,
@@ -282,7 +284,7 @@ router.post(
         .values({
           requestKey: requestId,
           accessToken,
-           pipelineVersion: configuredRedesignPipelineVersion(),
+           pipelineVersion,
           ...(libraryToken ? { libraryToken } : {}),
           status: "queued",
           progress: "Preparing your redesign",
@@ -318,14 +320,14 @@ router.post(
         if (!racingJob) throw new Error("Restyle job was not created");
         sendExistingRestyleJob(res, racingJob);
         if (racingJob.status === "queued") {
-          if (racingJob.pipelineVersion === "v2") startDesignDirectorV2Job(racingJob.id, req.log);
+          if (isV2PipelineVersion(racingJob.pipelineVersion)) startDesignDirectorV2Job(racingJob.id, req.log);
           else startRestyleJob(racingJob.id, req.log);
         }
         return;
       }
        req.log.info({ jobId: job.id, styleId: normalizedStyleId, storageKey }, "Queued durable room redesign");
       sendExistingRestyleJob(res, job);
-       if (job.pipelineVersion === "v2") startDesignDirectorV2Job(job.id, req.log);
+       if (isV2PipelineVersion(job.pipelineVersion)) startDesignDirectorV2Job(job.id, req.log);
        else startRestyleJob(job.id, req.log);
     } catch (err) {
       req.log.error({ err }, "Could not queue GPT Image 2 restyle");
@@ -360,7 +362,7 @@ router.post(
       }
 
       if (job.status === "queued") {
-        if (job.pipelineVersion === "v2") startDesignDirectorV2Job(job.id, req.log);
+        if (isV2PipelineVersion(job.pipelineVersion)) startDesignDirectorV2Job(job.id, req.log);
         else startRestyleJob(job.id, req.log);
       }
 
@@ -377,7 +379,9 @@ router.post(
           jobId: job.id,
           status: "completed",
           progress: job.progress,
+          catalogWarnings: publicCatalogWarnings(job),
           result: {
+            catalogWarnings: publicCatalogWarnings(job),
             outputUrl,
             outputStorageKey: job.outputStorageKey,
             ...(job.styleId ? { styleId: job.styleId } : {}),
@@ -397,6 +401,7 @@ router.post(
         jobId: job.id,
         status: job.status,
         progress: job.progress,
+        catalogWarnings: publicCatalogWarnings(job),
         ...(error ? { error } : {}),
         ...(publicLayoutStatus(job.layoutPlan)
           ? { layout: publicLayoutStatus(job.layoutPlan) }
@@ -432,7 +437,7 @@ router.post("/image-gen/saved-designs", async (req: Request, res: Response) => {
       let thumbnailUrl: string | null = null;
       try {
         sourceUrl = await objectStorageService.getSignedDownloadUrl(job.sourceStorageKey);
-        if (job.outputStorageKey) {
+        if (job.status === "completed" && job.outputStorageKey) {
           outputUrl = await objectStorageService.getSignedDownloadUrl(job.outputStorageKey);
         }
         let thumbnailKey = job.outputThumbnailStorageKey;
@@ -466,7 +471,7 @@ router.post("/image-gen/saved-designs", async (req: Request, res: Response) => {
             }
           }
         }
-        if (thumbnailKey) {
+        if (job.status === "completed" && thumbnailKey) {
           thumbnailUrl = await objectStorageService.getSignedDownloadUrl(thumbnailKey);
         }
       } catch (err) {
@@ -486,6 +491,7 @@ router.post("/image-gen/saved-designs", async (req: Request, res: Response) => {
         : [];
       return {
         id: job.id,
+        catalogWarnings: publicCatalogWarnings(job),
         status: job.status,
         progress: job.progress,
         error: userFacingRestyleFailureReason(job),
@@ -497,7 +503,7 @@ router.post("/image-gen/saved-designs", async (req: Request, res: Response) => {
         sourceStorageKey: job.sourceStorageKey,
         outputUrl,
         thumbnailUrl,
-        outputStorageKey: job.outputStorageKey,
+        outputStorageKey: job.status === "completed" ? job.outputStorageKey : null,
         products,
         ...(publicLayoutStatus(job.layoutPlan)
           ? { layout: publicLayoutStatus(job.layoutPlan) }
@@ -545,7 +551,7 @@ router.post("/image-gen/saved-designs/:id/regenerate", async (req: Request, res:
     if (existing) {
       sendExistingRestyleJob(res, existing);
       if (existing.status === "queued") {
-        if (existing.pipelineVersion === "v2") startDesignDirectorV2Job(existing.id, req.log);
+        if (isV2PipelineVersion(existing.pipelineVersion)) startDesignDirectorV2Job(existing.id, req.log);
         else startRestyleJob(existing.id, req.log);
       }
       return;
@@ -582,8 +588,10 @@ router.post("/image-gen/saved-designs/:id/regenerate", async (req: Request, res:
       )
       : [];
     const validation = sourceJob.designDirectorValidation;
+    const newPipelineVersion = configuredRedesignPipelineVersion();
     const retryFromValidatedRendererBoundary =
-      sourceJob.pipelineVersion === "v2" &&
+      isV2PipelineVersion(sourceJob.pipelineVersion) &&
+      sourceJob.pipelineVersion === newPipelineVersion &&
       sourceJob.status === "failed" &&
       sourceJob.terminalFailureStage === "renderer_compilation" &&
       !parsedDims.dims &&
@@ -595,7 +603,7 @@ router.post("/image-gen/saved-designs/:id/regenerate", async (req: Request, res:
     const [job] = await db
       .insert(restyleJobsTable)
       .values({
-        pipelineVersion: sourceJob.pipelineVersion === "v2" ? "v2" : "v1",
+        pipelineVersion: newPipelineVersion,
         requestKey: requestId,
         accessToken,
         libraryToken,
@@ -617,10 +625,13 @@ router.post("/image-gen/saved-designs/:id/regenerate", async (req: Request, res:
             ? sourceJob.roomProgram as RoomProgram
             : undefined,
         ),
-        products: sourceJob.products,
-        candidateSnapshot: sourceJob.candidateSnapshot,
+        products: newPipelineVersion === "v2-fresh" && !retryFromValidatedRendererBoundary
+          ? [] : sourceJob.products,
+        candidateSnapshot: newPipelineVersion === "v2-fresh" && !retryFromValidatedRendererBoundary
+          ? null : sourceJob.candidateSnapshot,
         roomAnalysis: sourceJob.roomAnalysis,
-        roomProgram: sourceJob.roomProgram,
+        roomProgram: newPipelineVersion === "v2-fresh" && !retryFromValidatedRendererBoundary
+          ? null : sourceJob.roomProgram,
         attemptLog: [],
         ...(retryFromValidatedRendererBoundary ? {
           progress: "Preparing your validated design for rendering",
@@ -645,7 +656,7 @@ router.post("/image-gen/saved-designs/:id/regenerate", async (req: Request, res:
         progress: restyleJobsTable.progress,
       });
     sendExistingRestyleJob(res, job);
-    if (job.pipelineVersion === "v2") startDesignDirectorV2Job(job.id, req.log);
+    if (isV2PipelineVersion(job.pipelineVersion)) startDesignDirectorV2Job(job.id, req.log);
     else startRestyleJob(job.id, req.log);
   } catch (err) {
     req.log.error({ err, sourceJobId: designId }, "Could not regenerate saved redesign");

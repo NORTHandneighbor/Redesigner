@@ -5,7 +5,7 @@ import { z } from "zod/v4";
 
 export const RESTYLE_JOB_STATUSES = ["queued", "running", "completed", "failed"] as const;
 export type RestyleJobStatus = (typeof RESTYLE_JOB_STATUSES)[number];
-export const REDESIGN_PIPELINE_VERSIONS = ["v1", "v2"] as const;
+export const REDESIGN_PIPELINE_VERSIONS = ["v1", "v2", "v2-fresh"] as const;
 export type RedesignPipelineVersion = (typeof REDESIGN_PIPELINE_VERSIONS)[number];
 
 /**
@@ -71,7 +71,7 @@ export const restyleJobsTable = pgTable("restyle_jobs", {
 }, (table) => [
   uniqueIndex("restyle_jobs_request_key_idx").on(table.requestKey),
   index("restyle_jobs_library_token_idx").on(table.libraryToken),
-  check("restyle_jobs_pipeline_version_check", sql`${table.pipelineVersion} in ('v1', 'v2')`),
+  check("restyle_jobs_pipeline_version_check", sql`${table.pipelineVersion} in ('v1', 'v2', 'v2-fresh')`),
 ]);
 
 export const insertRestyleJobSchema = createInsertSchema(restyleJobsTable).omit({

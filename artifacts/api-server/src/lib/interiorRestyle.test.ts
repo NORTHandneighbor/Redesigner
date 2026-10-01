@@ -2605,9 +2605,52 @@ describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model o
 // ---------------------------------------------------------------------------
 
 describe("probeGraderHealth", () => {
+  beforeEach(() => {
+    vi.stubEnv("SKIP_STARTUP_REPLICATE_MODEL_PROBE", "");
+  });
   afterEach(() => {
     vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it.each(["development", "test"])("skips only the startup probe in %s when explicitly enabled", async (environment) => {
+    vi.stubEnv("NODE_ENV", environment);
+    vi.stubEnv("SKIP_STARTUP_REPLICATE_MODEL_PROBE", "true");
+    vi.stubEnv("REPLICATE_API_TOKEN", "test-token");
+    const fetchMock = vi.fn(() => { throw new Error("Provider call prohibited"); });
+    vi.stubGlobal("fetch", fetchMock);
+    const logEntries: Array<{ obj: unknown; msg: string }> = [];
+    await probeGraderHealth({ info: (obj, msg) => logEntries.push({ obj, msg }) });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(logEntries).toEqual([expect.objectContaining({
+      obj: { grader_event: "startup_probe_skipped", reason: "development_test_flag" },
+    })]);
+  });
+
+  it.each(["", "false", "1"])("keeps the normal model-information probe when the flag is %j", async (flag) => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("SKIP_STARTUP_REPLICATE_MODEL_PROBE", flag);
+    vi.stubEnv("REPLICATE_API_TOKEN", "test-token");
+    const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await probeGraderHealth({ info: vi.fn() });
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.replicate.com/v1/models/meta/llama-4-scout-instruct",
+      expect.objectContaining({ headers: { Authorization: "Bearer test-token" } }),
+    );
+    expect(fetchMock.mock.calls[0][1]).not.toHaveProperty("method", "POST");
+  });
+
+  it.each(["production", ""])("does not disable the probe outside development/test (%j)", async (environment) => {
+    vi.stubEnv("NODE_ENV", environment);
+    vi.stubEnv("SKIP_STARTUP_REPLICATE_MODEL_PROBE", "true");
+    vi.stubEnv("REPLICATE_API_TOKEN", "test-token");
+    const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await probeGraderHealth({ info: vi.fn() });
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 
   it("logs grader_event=startup_probe_skipped when REPLICATE_API_TOKEN is absent", async () => {

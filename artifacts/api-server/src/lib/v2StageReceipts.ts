@@ -1,6 +1,7 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, restyleJobsTable } from "@workspace/db";
 import type { PipelineLogger } from "./interiorRestyle.js";
+import { V2_PIPELINE_VERSIONS } from "./redesignPipelineVersion.js";
 
 export const V2_RECEIPT_STAGES = [
   "room_analysis", "room_program", "catalog_snapshot", "design_director",
@@ -60,7 +61,7 @@ export async function persistV2StageReceipt(
       updatedAt: new Date(),
     }).where(and(
       eq(restyleJobsTable.id, jobId),
-      eq(restyleJobsTable.pipelineVersion, "v2"),
+      inArray(restyleJobsTable.pipelineVersion, [...V2_PIPELINE_VERSIONS]),
     ));
   } catch {
     // Receipts are diagnostics only. Their persistence must never change

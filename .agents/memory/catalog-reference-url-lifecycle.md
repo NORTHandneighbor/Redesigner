@@ -8,3 +8,15 @@ Persist stable catalog product identity and storage-backed reference provenance,
 **Why:** A durable office plan and prompt validated successfully, but a later GPT Image call failed input validation because its frozen hero reference still pointed at an expired signed URL. Refreshing only the room source or only `imageUrls` is insufficient when a separately persisted hero-reference field can still win reference selection.
 
 **How to apply:** At the final rendering boundary, resolve all selected hero and secondary catalog references from stable storage keys and update every reference-selection field consistently. Reports should record stable object paths or catalog IDs, never expiring signed URLs.
+
+Catalog image metadata and planner-ready references are separate evidence. Refresh references before creative planning and validation as well as rendering; a durable candidate with empty reference fields is not usable merely because its catalog row still has a storage key.
+
+**Why:** Persisted references can be empty while catalog storage metadata remains. Planning without actual references cannot see the selected products; absent reference URLs do not establish whether image bytes are missing or merely inaccessible.
+
+**How to apply:** Diagnose both persisted candidate references and current catalog metadata without assuming stored bytes are missing or present. For retries, require real call-time image references and verified catalog identity before paid planning. Never repair missing references by inventing an image or silently replacing the product.
+
+Image-reference verification must force bounded pixel decoding, not just inspect image metadata.
+
+**Why:** A truncated PNG can expose valid dimensions and format through Sharp metadata while failing when pixels are decoded. HTTP success, a signed URL, and recognizable image headers do not prove that the renderer can use the image.
+
+**How to apply:** Decode downloaded reference bytes with byte, pixel, and time limits before admitting a fresh catalog candidate; repeat at the rendering boundary. Test the real image decoder with corrupt/truncated images as well as mocking network responses. Record an omission warning and fail closed instead of creating a replacement object.

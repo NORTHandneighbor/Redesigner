@@ -33,6 +33,7 @@ import {
   SCORE_BOUNDS,
   STRUCTURAL_GRADE_JSON_SCHEMA,
   POST_RENDER_QUALITY_JSON_SCHEMA,
+  postRenderQualityJsonSchema,
   buildDesignQualitySystemPrompt,
   buildPostRenderQualitySystemPrompt,
   hasCompleteRequiredVisibleInterventionResults,
@@ -62,6 +63,7 @@ export {
   SCORE_BOUNDS,
   STRUCTURAL_GRADE_JSON_SCHEMA,
   POST_RENDER_QUALITY_JSON_SCHEMA,
+  postRenderQualityJsonSchema,
   buildDesignQualitySystemPrompt,
   buildPostRenderQualitySystemPrompt,
   hasCompleteRequiredVisibleInterventionResults,
@@ -964,6 +966,8 @@ export interface CatalogPromptItem {
   notes?: string | null;
   /** Signed URLs of product photos (primary + extra angles) fed to the model as visual reference. */
   imageUrls?: string[];
+  /** Whether the current catalog row contains any image-reference metadata. */
+  referenceMetadataAvailable?: boolean;
   /** Frozen catalog-time decision about the strongest product-fidelity angle and rare ambiguity angle. */
   primaryReferenceImage?: {
     url: string;
@@ -2848,6 +2852,18 @@ export function buildQualityRetryPrompt(
  * prevent the server from accepting requests.
  */
 export async function probeGraderHealth(log: PipelineLogger): Promise<void> {
+  // Diagnostic-only opt-out. Never disables generation, grading, or recovery,
+  // and production retains the normal probe even if this development flag leaks.
+  if (
+    ["development", "test"].includes(process.env.NODE_ENV ?? "") &&
+    process.env.SKIP_STARTUP_REPLICATE_MODEL_PROBE === "true"
+  ) {
+    log.info(
+      { grader_event: "startup_probe_skipped", reason: "development_test_flag" },
+      "Structural grader startup model-information probe skipped by development/test flag",
+    );
+    return;
+  }
   const token = process.env.REPLICATE_API_TOKEN;
   if (!token) {
     log.info(
@@ -3287,8 +3303,10 @@ function isCompletePostRenderReport(
   report: PostRenderQualityReport,
   expectations: readonly RequiredVisibleInterventionExpectation[],
   catalogReferences: readonly CatalogGradeReference[],
+  requireFreshCatalogCompliance = false,
 ): boolean {
   if (!hasCompleteRequiredVisibleInterventionResults(report, expectations)) return false;
+  if (requireFreshCatalogCompliance && !report.freshCatalogCompliance) return false;
   const expectedCatalogIds = new Set(catalogReferences.map((reference) => reference.productId));
   const actualCatalogIds = new Set(report.catalogFidelity.map((finding) => finding.product_id));
   return expectedCatalogIds.size === actualCatalogIds.size &&
@@ -3302,6 +3320,7 @@ async function invokeManagedPostRenderQuality(
   log: PipelineLogger,
   expectations: readonly RequiredVisibleInterventionExpectation[],
   catalogReferences: readonly CatalogGradeReference[],
+  requireFreshCatalogCompliance = false,
 ): Promise<PostRenderQualityReport | null> {
   const token = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
   const baseUrl = process.env.AI_INTEGRATIONS_OPENAI_BASE_URL;
@@ -3341,7 +3360,7 @@ async function invokeManagedPostRenderQuality(
           json_schema: {
             name: "post_render_quality",
             strict: true,
-            schema: POST_RENDER_QUALITY_JSON_SCHEMA,
+            schema: postRenderQualityJsonSchema(requireFreshCatalogCompliance),
           },
         },
         max_completion_tokens: 1800,
@@ -3361,8 +3380,10 @@ async function invokeManagedPostRenderQuality(
               ? String((part as { text: string }).text) : "",
         ).join("")
       : String(content ?? "");
-    const report = normalisePostRenderQualityReport(JSON.parse(raw));
-    if (!report || !isCompletePostRenderReport(report, expectations, catalogReferences)) {
+    const report = normalisePostRenderQualityReport(JSON.parse(raw), requireFreshCatalogCompliance);
+    if (!report || !isCompletePostRenderReport(
+      report, expectations, catalogReferences, requireFreshCatalogCompliance,
+    )) {
       throw new Error("Managed post-render QC returned an incomplete report");
     }
     log.info(
@@ -3388,6 +3409,7 @@ async function invokePostRenderQualityOnce(
   log: PipelineLogger,
   expectations: readonly RequiredVisibleInterventionExpectation[],
   catalogReferences: readonly CatalogGradeReference[],
+  requireFreshCatalogCompliance = false,
 ): Promise<{ report: PostRenderQualityReport } | { unusable: string } | null> {
   try {
     const createRes = await fetch(
@@ -3450,8 +3472,12 @@ async function invokePostRenderQualityOnce(
     const rawText = Array.isArray(output) ? output.join("") : output;
     const jsonMatch = /\{[\s\S]*\}/.exec(rawText);
     if (!jsonMatch) return { unusable: "non_json" };
-    const report = normalisePostRenderQualityReport(JSON.parse(jsonMatch[0]));
-    if (!report || !isCompletePostRenderReport(report, expectations, catalogReferences)) {
+    const report = normalisePostRenderQualityReport(
+      JSON.parse(jsonMatch[0]), requireFreshCatalogCompliance,
+    );
+    if (!report || !isCompletePostRenderReport(
+      report, expectations, catalogReferences, requireFreshCatalogCompliance,
+    )) {
       return { unusable: "invalid_schema" };
     }
     return { report };
@@ -3475,6 +3501,7 @@ export async function gradePostRenderQuality(
   expectations: readonly RequiredVisibleInterventionExpectation[],
   log: PipelineLogger,
   catalogReferences: readonly CatalogGradeReference[] = [],
+  requireFreshCatalogCompliance = false,
 ): Promise<PostRenderQualityReport | null> {
   let boundedOriginal: string;
   let boundedGenerated: string;
@@ -3495,6 +3522,7 @@ export async function gradePostRenderQuality(
     requestedStyle,
     expectations,
     catalogReferences.length > 0,
+    requireFreshCatalogCompliance,
   );
   const token = process.env.REPLICATE_API_TOKEN;
   if (!token) {
@@ -3505,6 +3533,7 @@ export async function gradePostRenderQuality(
       log,
       expectations,
       catalogReferences,
+      requireFreshCatalogCompliance,
     );
   }
 
@@ -3518,6 +3547,7 @@ export async function gradePostRenderQuality(
       log,
       expectations,
       catalogReferences,
+      requireFreshCatalogCompliance,
     );
     if (result === null) {
       return invokeManagedPostRenderQuality(
@@ -3527,6 +3557,7 @@ export async function gradePostRenderQuality(
         log,
         expectations,
         catalogReferences,
+        requireFreshCatalogCompliance,
       );
     }
     if ("report" in result) {
@@ -3545,6 +3576,7 @@ export async function gradePostRenderQuality(
     log,
     expectations,
     catalogReferences,
+    requireFreshCatalogCompliance,
   );
 }
 

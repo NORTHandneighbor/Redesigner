@@ -97,13 +97,14 @@ vi.mock("@workspace/db", () => {
     usersTable: {},
     catalogItems: {},
     REVIEW_STATUSES: ["pending", "approved", "rejected"],
-    REDESIGN_PIPELINE_VERSIONS: ["v1", "v2"],
+    REDESIGN_PIPELINE_VERSIONS: ["v1", "v2", "v2-fresh"],
   };
 });
 
 vi.mock("drizzle-orm", () => ({
   eq: vi.fn((_col: unknown, val: unknown) => val),
   desc: vi.fn(),
+  inArray: vi.fn((_col: unknown, vals: unknown) => vals),
 }));
 
 const mockStartDesignDirectorV2Job = vi.hoisted(() => vi.fn());
@@ -294,10 +295,26 @@ describe("POST /home-images/:id/variants", () => {
 });
 
 describe("POST /home-images/:id/restyle", () => {
+  it.each([
+    { roomType: "unknown-room" },
+    { styleId: "unknown-style" },
+    { styleLabel: "Unknown Style Label" },
+  ])("rejects invalid metadata before queuing a fresh job: %j", async (invalid) => {
+    process.env.REDESIGN_PIPELINE_VERSION = "v2-fresh";
+    const app = buildApp();
+    const response = await request(app)
+      .post("/home-images/parent-1/restyle")
+      .set(AUTH_HEADER)
+      .send({ imageKey: "concept1", ...invalid });
+    expect(response.status).toBe(400);
+    expect(mockAnalyzeSourceRoom).not.toHaveBeenCalled();
+    expect(mockCallInteriorDesign).not.toHaveBeenCalled();
+  });
   let app: ReturnType<typeof buildApp>;
 
   beforeEach(() => {
     app = buildApp();
+    process.env.REDESIGN_PIPELINE_VERSION = "v1";
     mockMatchCatalogItems.mockReset();
     mockAnalyzeSourceRoom.mockReset();
     mockAnalyzeSourceRoom.mockResolvedValue(null);
@@ -647,9 +664,8 @@ describe("authenticated V2 restyle intent idempotency", () => {
     mockDbSelect.mockImplementation(() => ({
       from: () => ({ where: () => ({ limit: () => Promise.resolve(rows[call++] ?? []) }) }),
     }));
-    mockDbInsert.mockReturnValue({
-      values: () => ({ returning: () => Promise.resolve([job]) }),
-    });
+    const values = vi.fn().mockReturnValue({ returning: () => Promise.resolve([job]) });
+    mockDbInsert.mockReturnValue({ values });
     const app = buildApp();
     const first = await request(app).post("/home-images/img-1/restyle").set(AUTH_HEADER).send(body);
     const second = await request(app).post("/home-images/img-1/restyle").set(AUTH_HEADER).send(body);
@@ -657,6 +673,73 @@ describe("authenticated V2 restyle intent idempotency", () => {
     expect(second.status).toBe(202);
     expect(second.body).toMatchObject({ jobId: "job-1", jobToken: "cap" });
     expect(mockDbInsert).toHaveBeenCalledTimes(1);
+    expect(values).toHaveBeenCalledWith(expect.objectContaining({ pipelineVersion: "v2-fresh" }));
+    expect(mockStartDesignDirectorV2Job).toHaveBeenCalledWith("job-1", expect.anything());
+  });
+
+  it("queues a fresh V2 mobile job without request-time catalog or model calls", async () => {
+    delete process.env.REDESIGN_PIPELINE_VERSION;
+    const job = {
+      id: "fresh-mobile-job", requestKey: "fresh-key", accessToken: "fresh-cap",
+      status: "queued", progress: "Preparing", sourceStorageKey: PARENT_IMAGE.storageKey,
+      pipelineVersion: "v2-fresh",
+    };
+    const rows = [[{ authVersion: 0 }], [PARENT_IMAGE], []];
+    let call = 0;
+    mockDbSelect.mockImplementation(() => ({
+      from: () => ({ where: () => ({ limit: () => Promise.resolve(rows[call++] ?? []) }) }),
+    }));
+    const values = vi.fn().mockReturnValue({ returning: () => Promise.resolve([job]) });
+    mockDbInsert.mockReturnValue({ values });
+
+    const response = await request(buildApp())
+      .post("/home-images/img-1/restyle")
+      .set(AUTH_HEADER)
+      .send(body);
+
+    expect(response.status).toBe(202);
+    expect(response.body).toMatchObject({
+      jobId: job.id,
+      pipelineVersion: "v2-fresh",
+      parentId: "img-1",
+    });
+    expect(typeof response.body.jobToken).toBe("string");
+    expect(values).toHaveBeenCalledWith(expect.objectContaining({
+      pipelineVersion: "v2-fresh",
+      requestKey: expect.any(String),
+      sourceStorageKey: PARENT_IMAGE.storageKey,
+      products: [],
+      prompt: "V2_PENDING",
+    }));
+    expect(mockMatchCatalogItems).not.toHaveBeenCalled();
+    expect(mockAnalyzeSourceRoom).not.toHaveBeenCalled();
+    expect(mockAnalyzeRoomLayout).not.toHaveBeenCalled();
+    expect(mockPlanCatalogSnapshotWithRecovery).not.toHaveBeenCalled();
+    expect(mockCallInteriorDesign).not.toHaveBeenCalled();
+    expect(mockStartDesignDirectorV2Job).toHaveBeenCalledWith(job.id, expect.anything());
+  });
+
+  it("persists v2-fresh identity when the former v2 environment value creates a mobile job", async () => {
+    process.env.REDESIGN_PIPELINE_VERSION = "v2";
+    const job = {
+      id: "configured-mobile-job", requestKey: "configured-key", accessToken: "configured-cap",
+      status: "queued", progress: "Preparing", sourceStorageKey: PARENT_IMAGE.storageKey,
+      pipelineVersion: "v2-fresh",
+    };
+    const rows = [[{ authVersion: 0 }], [PARENT_IMAGE], []];
+    let call = 0;
+    mockDbSelect.mockImplementation(() => ({
+      from: () => ({ where: () => ({ limit: () => Promise.resolve(rows[call++] ?? []) }) }),
+    }));
+    const values = vi.fn().mockReturnValue({ returning: () => Promise.resolve([job]) });
+    mockDbInsert.mockReturnValue({ values });
+    const response = await request(buildApp())
+      .post("/home-images/img-1/restyle").set(AUTH_HEADER).send(body);
+
+    expect(response.status).toBe(202);
+    expect(values).toHaveBeenCalledWith(expect.objectContaining({ pipelineVersion: "v2-fresh", products: [] }));
+    expect(mockMatchCatalogItems).not.toHaveBeenCalled();
+    expect(mockStartDesignDirectorV2Job).toHaveBeenCalledWith(job.id, expect.anything());
   });
 
   it("changes the derived request key when dimensions change", async () => {
@@ -712,6 +795,78 @@ describe("authenticated V2 restyle intent idempotency", () => {
     expect(retry.body.jobId).toBe("retry-job");
     expect(repeat.body).toMatchObject({ jobId: "retry-job", jobToken: "retry-cap" });
     expect(mockDbInsert).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("V2 catalog warnings on mobile materialization and variant fetch", () => {
+  const warning = {
+    productId: "catalog-chair",
+    productName: "Lumbar Chair",
+    reason: "Product reference was unavailable",
+    stage: "rendering",
+  };
+
+  function queueSelectResults(results: unknown[][]) {
+    let call = 0;
+    mockDbSelect.mockImplementation(() => {
+      const result = results[call++] ?? [];
+      const whereResult = {
+        limit: () => Promise.resolve(result),
+        orderBy: () => Promise.resolve(result),
+        then: (resolve: (value: unknown) => void, reject: (error: unknown) => void) =>
+          Promise.resolve(result).then(resolve, reject),
+      };
+      return { from: () => ({ where: () => whereResult }) };
+    });
+  }
+
+  beforeEach(() => {
+    process.env.REDESIGN_PIPELINE_VERSION = "v2-fresh";
+    mockDbSelect.mockReset();
+    mockDbInsert.mockReset();
+  });
+
+  it("returns catalog warnings when a completed mobile job is materialized", async () => {
+    const job = {
+      id: "completed-job",
+      pipelineVersion: "v2-fresh",
+      accessToken: "job-capability",
+      status: "completed",
+      sourceStorageKey: PARENT_IMAGE.storageKey,
+      outputStorageKey: "/objects/generated/mobile.jpg",
+      candidateSnapshot: { catalogReferenceWarnings: [warning] },
+    };
+    queueSelectResults([[{ authVersion: 0 }], [PARENT_IMAGE], [job], []]);
+    mockDbInsert.mockReturnValue({
+      values: vi.fn().mockReturnValue({ returning: vi.fn().mockResolvedValue([VARIANT_RECORD]) }),
+    });
+
+    const response = await request(buildApp())
+      .post("/home-images/img-1/restyle-materialize")
+      .set(AUTH_HEADER)
+      .send({ jobId: job.id, jobToken: job.accessToken });
+
+    expect(response.status).toBe(201);
+    expect(response.body.catalogWarnings).toEqual([warning]);
+  });
+
+  it("returns catalog warnings when fetching mobile variants", async () => {
+    const job = {
+      outputStorageKey: VARIANT_RECORD.storageKey,
+      candidateSnapshot: { catalogReferenceWarnings: [warning] },
+    };
+    queueSelectResults([[{ authVersion: 0 }], [PARENT_IMAGE], [VARIANT_RECORD], [job]]);
+
+    const response = await request(buildApp())
+      .get("/home-images/img-1/variants")
+      .set(AUTH_HEADER);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toHaveLength(1);
+    expect(response.body[0]).toMatchObject({
+      id: VARIANT_RECORD.id,
+      catalogWarnings: [warning],
+    });
   });
 });
 

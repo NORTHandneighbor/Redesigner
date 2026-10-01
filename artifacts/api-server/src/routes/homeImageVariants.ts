@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { createHash, randomUUID } from "node:crypto";
 import { db, homeImagesTable, homeImageVariantsTable, renderReviewsTable, restyleJobsTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth.js";
@@ -33,7 +33,8 @@ import { analyzeRoomLayout, planCatalogSnapshotWithRecovery, RoomLayoutPlanningE
 import { analyzeSourceRoom, type RoomAnalysis } from "../lib/roomAnalysis.js";
 import { generateRoomProgram, type RoomProgram } from "../lib/roomProgram.js";
 import { enrichCatalogCandidatesForProgram } from "../lib/catalogCasting.js";
-import { configuredRedesignPipelineVersion } from "../lib/redesignPipelineVersion.js";
+import { configuredRedesignPipelineVersion, isV2PipelineVersion } from "../lib/redesignPipelineVersion.js";
+import { publicCatalogWarnings } from "../lib/catalogWarnings.js";
 import { startDesignDirectorV2Job } from "../lib/designDirectorV2.js";
 import { verifyProductPresence } from "../lib/productPresenceVerification.js";
 import {
@@ -260,6 +261,22 @@ router.post(
       return;
     }
 
+    // These guards apply to both durable fresh jobs and legacy synchronous
+    // rendering. Never queue paid work for invalid style or room metadata.
+    if (roomType !== undefined && !ROOM_LABELS[roomType]) {
+      res.status(400).json({ error: `Unknown roomType "${roomType}". Valid values: ${Object.keys(ROOM_LABELS).join(", ")}` });
+      return;
+    }
+    try {
+      resolveStyleId(styleLabel, styleId);
+    } catch (error) {
+      if (error instanceof UnknownStyleError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+
     try {
       const parent = await getOwnedParent(parentId, userId, res);
       if (!parent) return;
@@ -268,7 +285,7 @@ router.post(
         res.status(422).json({ error: "Parent image has not been uploaded yet" });
         return;
       }
-      if (configuredRedesignPipelineVersion() === "v2") {
+      if (isV2PipelineVersion(configuredRedesignPipelineVersion())) {
         let requestKey = requestId ?? stableAuthenticatedRestyleRequestId({
           userId,
           parentId,
@@ -302,12 +319,12 @@ router.post(
           res.status(202).json({
             jobId: existingJob.id, jobToken: existingJob.accessToken,
             status: existingJob.status, progress: existingJob.progress,
-            pipelineVersion: "v2", parentId,
+            pipelineVersion: existingJob.pipelineVersion, parentId,
           });
           return;
         }
         const [job] = await db.insert(restyleJobsTable).values({
-          pipelineVersion: "v2",
+          pipelineVersion: configuredRedesignPipelineVersion(),
           requestKey,
           accessToken,
           status: "queued",
@@ -326,7 +343,7 @@ router.post(
           jobToken: accessToken,
           status: job.status,
           progress: job.progress,
-          pipelineVersion: "v2",
+          pipelineVersion: job.pipelineVersion,
           parentId,
         });
         return;
@@ -335,24 +352,6 @@ router.post(
       // Get a signed download URL so the GPT Image adapter can read the source
       // image. Long TTL allows the sequential product-insertion chain to finish.
       const sourceUrl = await objectStorageService.getSignedDownloadUrl(parent.storageKey, 3600);
-
-      // Validate optional roomType against the known room list; reject typos
-      // rather than silently generating against a generic "room".
-      if (roomType !== undefined && !ROOM_LABELS[roomType]) {
-        res.status(400).json({ error: `Unknown roomType "${roomType}". Valid values: ${Object.keys(ROOM_LABELS).join(", ")}` });
-        return;
-      }
-
-      // Reject invalid style metadata before making a paid room-analysis call.
-      try {
-        resolveStyleId(styleLabel, styleId);
-      } catch (err) {
-        if (err instanceof UnknownStyleError) {
-          res.status(400).json({ error: err.message });
-          return;
-        }
-        throw err;
-      }
 
       const resolvedRoomType = roomType ?? "room";
       const roomAnalysis = await analyzeSourceRoom(
@@ -574,7 +573,7 @@ router.post("/home-images/:id/restyle-materialize", requireAuth, async (req: Req
   const parent = await getOwnedParent(parentId, req.user!.sub, res);
   if (!parent) return;
   const [job] = await db.select().from(restyleJobsTable).where(eq(restyleJobsTable.id, jobId)).limit(1);
-  if (!job || job.pipelineVersion !== "v2" || job.accessToken !== jobToken ||
+  if (!job || !isV2PipelineVersion(job.pipelineVersion) || job.accessToken !== jobToken ||
       job.status !== "completed" || job.sourceStorageKey !== parent.storageKey || !job.outputStorageKey) {
     res.status(404).json({ error: "Completed redesign job not found" });
     return;
@@ -582,7 +581,7 @@ router.post("/home-images/:id/restyle-materialize", requireAuth, async (req: Req
   const [existing] = await db.select().from(homeImageVariantsTable)
     .where(eq(homeImageVariantsTable.storageKey, job.outputStorageKey)).limit(1);
   if (existing) {
-    res.status(200).json(withShopToken(existing));
+    res.status(200).json({ ...withShopToken(existing), catalogWarnings: publicCatalogWarnings(job) });
     return;
   }
   try {
@@ -593,14 +592,14 @@ router.post("/home-images/:id/restyle-materialize", requireAuth, async (req: Req
       parentId,
       storageKey: job.outputStorageKey,
       kind: "restyle",
-      pipelineVersion: "v2",
+      pipelineVersion: job.pipelineVersion,
       reviewStatus: "approved",
     }).returning();
-    res.status(201).json(withShopToken(variant));
+    res.status(201).json({ ...withShopToken(variant), catalogWarnings: publicCatalogWarnings(job) });
   } catch {
     const [race] = await db.select().from(homeImageVariantsTable)
       .where(eq(homeImageVariantsTable.storageKey, job.outputStorageKey)).limit(1);
-    if (race) res.status(200).json(withShopToken(race));
+    if (race) res.status(200).json({ ...withShopToken(race), catalogWarnings: publicCatalogWarnings(job) });
     else res.status(500).json({ error: "Could not materialize redesign" });
   }
 });
@@ -760,7 +759,17 @@ router.get(
         .where(eq(homeImageVariantsTable.parentId, parentId))
         .orderBy(homeImageVariantsTable.createdAt);
 
-      res.json(variants.map(withShopToken));
+      const outputKeys = variants.map((variant) => variant.storageKey);
+      const jobs = outputKeys.length > 0
+        ? await db.select().from(restyleJobsTable)
+          .where(inArray(restyleJobsTable.outputStorageKey, outputKeys))
+        : [];
+      const warningsByOutput = new Map(jobs.map((job) =>
+        [job.outputStorageKey, publicCatalogWarnings(job)]));
+      res.json(variants.map((variant) => ({
+        ...withShopToken(variant),
+        catalogWarnings: warningsByOutput.get(variant.storageKey) ?? [],
+      })));
     } catch (error) {
       req.log.error({ err: error }, "Error listing home image variants");
       res.status(500).json({ error: "Failed to list variants" });

@@ -124,6 +124,31 @@ describe("room program", () => {
     }));
   });
 
+  it("turns existing-function roles into catalog furnishing opportunities for fresh jobs", () => {
+    const freshProgram = validateRoomProgram(
+      rawProgram({
+        roles: roles.map((role) => ({
+          ...role,
+          roleIntent: "preserve_existing_function",
+        })),
+        paletteAnchors: {
+          ...rawProgram().paletteAnchors,
+          wallTreatment: "Repaint the walls warm beige.",
+        },
+      }),
+      officeAnalysis,
+      "modern",
+      "warm-collected",
+      undefined,
+      true,
+    );
+    expect(freshProgram.roles.every((role) =>
+      role.roleIntent === "catalog_opportunity" ||
+      role.roleIntent === "optional_catalog_upgrade")).toBe(true);
+    expect(freshProgram.paletteAnchors.wallTreatment)
+      .toBe("Preserve the observed teal green mid cool wall finish unchanged.");
+  });
+
   it("derives distinct non-empty palette anchors for warm and cool fixed floors", () => {
     const warm = validateRoomProgram(rawProgram(), analysis, "modern", "warm-collected");
     const coolAnalysis: RoomAnalysis = {
@@ -192,7 +217,9 @@ describe("room program", () => {
       "warm-collected",
     );
     const plan = planRoomFurnishings("living-room", [], undefined, program);
-    expect(plan.requirements.map((role) => role.id)).toEqual(["seating", "table", "rug", "lighting"]);
+    expect(plan.requirements.map((role) => role.id)).toEqual([
+      "seating", "coffee-table", "area-rug", "lighting",
+    ]);
   });
 
   it("keeps existing office functions out of catalog-shopping roles", () => {

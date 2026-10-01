@@ -33,6 +33,12 @@ All V2 objective checks must consume one shared normalized operation and source 
 
 **How to apply:** Build deterministic identities only from structured room evidence; never infer an observed child from a generic parent. Proposed targets may be source-less, but language referring to an existing anchor must resolve authoritatively. Keep target and anchor identities distinct, fail closed for absent/uncertain evidence and destructive unknown actions, and preserve natural design wording.
 
+Source aliases establish an object's identity, not unrecorded quantities, colors, or placement relationships. Keep diagnostic plan refinements separate from the accepted job and its original evidence.
+
+**Why:** One verified piece of framed art above a television does not establish a gallery beside it, and a verified window does not establish existing curtains. A movable-target exception must not authorize a different architectural destination or a later construction action.
+
+**How to apply:** Verify each action's complete target/anchor relationship and count only distinct verified objects. Keep unsupported existing-object edits blocked, even when their geometry classification is corrected. Replay narrowed proposals on copies; never rewrite the saved failure to make validation appear successful.
+
 Stage receipts are diagnostic-only, best-effort writes keyed by stage plus attempt; receipt storage failures must never change pipeline behavior. Persist terminal failure stage and code separately from validation state.
 
 **Why:** Awaited diagnostic failures can corrupt successful work, repeated phases can overwrite earlier evidence, and replacing a valid validation record with a later internal failure destroys root-cause context.

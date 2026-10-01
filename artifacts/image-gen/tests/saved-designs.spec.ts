@@ -26,6 +26,12 @@ const savedDesigns = [
       depthIn: 18,
       heightIn: 30,
     }],
+    catalogWarnings: [{
+      productId: 'catalog-sofa-1',
+      productName: 'Linen Slipcover Sofa',
+      reason: 'Its product reference image could not be verified.',
+      stage: 'planning',
+    }],
   },
   {
     id: failedId,
@@ -41,12 +47,18 @@ const savedDesigns = [
     thumbnailUrl: null,
     outputStorageKey: null,
     products: [],
+    catalogWarnings: [{
+      productId: 'catalog-nightstand-2',
+      productName: 'Walnut Nightstand',
+      reason: 'The usable catalog image was unavailable during rendering.',
+      stage: 'rendering',
+    }],
   },
 ];
 
 test('saved redesigns persist after refresh and completed or failed jobs reopen', async ({ page }) => {
   let listRequests = 0;
-  let regenerationRequest: { libraryToken?: string; requestId?: string } | null = null;
+  let regenerationRequest: { libraryToken?: string; requestId?: string; pipelineVersion?: string } | null = null;
   await page.addInitScript((token) => {
     localStorage.setItem('atelier-saved-designs-token-v1', token);
   }, libraryToken);
@@ -77,8 +89,14 @@ test('saved redesigns persist after refresh and completed or failed jobs reopen'
     await route.fulfill({
       json: {
         jobId: '55555555-5555-4555-8555-555555555555',
-        status: 'queued',
-        progress: 'Preparing your regenerated design',
+        status: 'running',
+        progress: 'Checking catalog references',
+        catalogWarnings: [{
+          productId: 'catalog-runner-3',
+          productName: 'Woven Wool Runner',
+          reason: 'The reference image was not usable for matching.',
+          stage: 'planning',
+        }],
       },
     });
   });
@@ -97,6 +115,9 @@ test('saved redesigns persist after refresh and completed or failed jobs reopen'
   await page.getByRole('button').filter({ hasText: 'Living Room' }).click();
   await expect(page.getByRole('heading', { name: 'Saved Redesign' })).toBeVisible();
   await expect(page.getByText('14 ft wide × 18 ft long × 9 ft ceiling')).toBeVisible();
+  await expect(page.getByText('Catalog items excluded from this design')).toBeVisible();
+  await expect(page.getByText('Linen Slipcover Sofa')).toBeVisible();
+  await expect(page.getByText('Its product reference image could not be verified.')).toBeVisible();
   await expect(page.getByText('Oak Console')).toBeVisible();
   await expect(page.getByRole('link', { name: 'View Product' })).toHaveAttribute('href', 'https://retailer.example/oak-console');
   const afterImage = page.getByRole('img', { name: 'After' });
@@ -115,11 +136,58 @@ test('saved redesigns persist after refresh and completed or failed jobs reopen'
   }
   await page.getByRole('button', { name: 'Regenerate Design' }).click();
   await expect(page.getByText('Synthesizing Design')).toBeVisible();
+  await expect(page.getByText('Woven Wool Runner')).toBeVisible();
+  await expect(page.getByText('The reference image was not usable for matching.')).toBeVisible();
   expect(regenerationRequest?.libraryToken).toBe(libraryToken);
   expect(regenerationRequest?.requestId).toMatch(/^[0-9a-f-]{36}$/);
+  expect(regenerationRequest?.pipelineVersion).toBe('v2-fresh');
 
   await page.getByTitle('Open Saved Designs').click();
   await page.getByRole('button').filter({ hasText: 'Bedroom' }).click();
   await expect(page.getByText('This redesign failed')).toBeVisible();
   await expect(page.getByText('The image provider could not complete this redesign.')).toBeVisible();
+  await expect(page.getByText('Walnut Nightstand')).toBeVisible();
+  await expect(page.getByText('The usable catalog image was unavailable during rendering.')).toBeVisible();
+});
+
+test('poll errors keep catalog exclusions visible during reconnects', async ({ page }) => {
+  await page.addInitScript((token) => {
+    localStorage.setItem('atelier-saved-designs-token-v1', token);
+  }, libraryToken);
+  await page.route('**/api/image-gen/saved-designs', async (route) => {
+    await route.fulfill({ json: { designs: [savedDesigns[0]] } });
+  });
+  await page.route(`**/api/image-gen/saved-designs/${completedId}/regenerate`, async (route) => {
+    await route.fulfill({
+      status: 202,
+      json: {
+        jobId: '66666666-6666-4666-8666-666666666666',
+        jobToken: 'poll-error-job-capability',
+        status: 'queued',
+        progress: 'Preparing your fresh redesign',
+      },
+    });
+  });
+  await page.route('**/api/image-gen/restyle-status', async (route) => {
+    await route.fulfill({
+      status: 503,
+      json: {
+        error: 'Status temporarily unavailable',
+        catalogWarnings: [{
+          productId: 'catalog-chair-9',
+          productName: 'Oak Lounge Chair',
+          reason: 'No usable catalog reference was available for verification.',
+          stage: 'rendering',
+        }],
+      },
+    });
+  });
+
+  await page.goto('/');
+  await page.getByTitle('Open Saved Designs').click();
+  await page.getByRole('button').filter({ hasText: 'Living Room' }).click();
+  await page.getByRole('button', { name: 'Regenerate Design' }).click();
+  await expect(page.getByText('Synthesizing Design')).toBeVisible();
+  await expect(page.getByText('Oak Lounge Chair')).toBeVisible();
+  await expect(page.getByText('No usable catalog reference was available for verification.')).toBeVisible();
 });

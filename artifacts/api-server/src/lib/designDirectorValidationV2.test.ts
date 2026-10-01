@@ -137,6 +137,157 @@ function validate(
 }
 
 describe("V2 deterministic truth validation", () => {
+  it("does not require preserving current movable furniture in a fresh-catalog plan", () => {
+    const evaluation = validateV2DesignDirectorPlan({
+      plan: planFor(true),
+      roomAnalysis: analysis,
+      eligibleCatalogCandidates: [candidate],
+      catalogRecords: [record],
+      roomDimensions: { widthFt: 10, lengthFt: 12, ceilingHeightFt: 10 },
+      freshCatalogFurnishing: true,
+    });
+    expect(evaluation).toMatchObject({ status: "valid" });
+  });
+
+  it("rejects photographed keeps and non-catalog additions in fresh-catalog plans", () => {
+    const evaluation = validateV2DesignDirectorPlan({
+      plan: planFor(true, {
+        exactExistingObjectsToKeep: [{
+          object: "substantial dark wood desk",
+          reason: "Keep the existing work surface.",
+        }],
+        supportingDesign: [{
+          item: "decorative plant",
+          placementIntent: "Place beside the wall.",
+          designPurpose: "Add organic height.",
+        }],
+      }),
+      roomAnalysis: analysis,
+      eligibleCatalogCandidates: [candidate],
+      catalogRecords: [record],
+      roomDimensions: { widthFt: 10, lengthFt: 12, ceilingHeightFt: 10 },
+      freshCatalogFurnishing: true,
+    });
+    expect(evaluation).toMatchObject({
+      status: "objective_conflict",
+      conflicts: expect.arrayContaining([
+        expect.objectContaining({ code: "V2_INVALID_EXACT_PRESERVE" }),
+        expect.objectContaining({ code: "V2_INVALID_CATALOG_ID" }),
+      ]),
+    });
+  });
+
+  it("rejects instructions for movable additions outside the exact selected catalog products", () => {
+    const evaluation = validateV2DesignDirectorPlan({
+      plan: planFor(true, {
+        designMoves: [{
+          instruction: "Add a potted plant beside the console.",
+          priority: "primary",
+        }],
+      }),
+      roomAnalysis: analysis,
+      eligibleCatalogCandidates: [candidate],
+      catalogRecords: [record],
+      roomDimensions: { widthFt: 10, lengthFt: 12, ceilingHeightFt: 10 },
+      freshCatalogFurnishing: true,
+    });
+    expect(evaluation).toMatchObject({
+      status: "objective_conflict",
+      conflicts: expect.arrayContaining([
+        expect.objectContaining({
+          code: "V2_INVALID_CATALOG_ID",
+          affectedInstruction: "Add a potted plant beside the console.",
+        }),
+      ]),
+    });
+  });
+
+  it("rejects fixed-finish edits regardless of which renderer-bearing field requests them", () => {
+    for (const overrides of [
+      { materialDirection: "Repaint the observed walls warm beige." },
+      { lightingDirection: "Refinish the fixed trim to dark walnut." },
+      { designIntent: "Create a warm office by painting the existing paneling terracotta." },
+    ]) {
+      const evaluation = validateV2DesignDirectorPlan({
+        plan: planFor(true, overrides),
+        roomAnalysis: analysis,
+        eligibleCatalogCandidates: [candidate],
+        catalogRecords: [record],
+        roomDimensions: { widthFt: 10, lengthFt: 12, ceilingHeightFt: 10 },
+        freshCatalogFurnishing: true,
+      });
+      expect(evaluation).toMatchObject({
+        status: "objective_conflict",
+        conflicts: expect.arrayContaining([
+          expect.objectContaining({ code: "V2_UNAUTHORIZED_FINISH_CHANGE" }),
+        ]),
+      });
+    }
+  });
+
+  it("rejects keeping photographed movable furniture outside exactExistingObjectsToKeep", () => {
+    for (const overrides of [
+      { materialDirection: "Retain the photographed walnut desk as the room's brown anchor." },
+      { lightingDirection: "Keep the current task chair beside the workstation." },
+      { designIntent: "Leave the visible desk in place while adding a catalog console." },
+    ]) {
+      const evaluation = validateV2DesignDirectorPlan({
+        plan: planFor(true, overrides),
+        roomAnalysis: analysis,
+        eligibleCatalogCandidates: [candidate],
+        catalogRecords: [record],
+        roomDimensions: { widthFt: 10, lengthFt: 12, ceilingHeightFt: 10 },
+        freshCatalogFurnishing: true,
+      });
+      expect(evaluation).toMatchObject({
+        status: "objective_conflict",
+        conflicts: expect.arrayContaining([
+          expect.objectContaining({ code: "V2_INVALID_EXACT_PRESERVE" }),
+        ]),
+      });
+    }
+  });
+
+  it("does not let a selected item exempt an adjacent unselected addition", () => {
+    const rug = { ...candidate, id: "rug", name: "Selected Wool Rug", category: "rug" };
+    const sofa = { ...candidate, id: "sofa", name: "Unselected Sofa", category: "sofa" };
+    const rugRecord = { ...record, id: rug.id, name: rug.name, category: rug.category };
+    const sofaRecord = { ...record, id: sofa.id, name: sofa.name, category: sofa.category };
+    const mixedPlan = planFor(true, {
+      catalogSelections: [{
+        productId: rug.id,
+        role: "area rug",
+        placementIntent: "Place the Selected Wool Rug in the seating zone.",
+        designPurpose: "Ground the room.",
+      }],
+      catalogDecisions: [
+        { productId: rug.id, decision: "selected", rationale: "The exact image is suitable." },
+        { productId: sofa.id, decision: "rejected", rationale: "Do not add the sofa." },
+      ],
+      designMoves: [{
+        instruction: "Place the Selected Wool Rug, and add an unselected sofa for balance.",
+        priority: "primary",
+      }],
+    });
+    const evaluation = validateV2DesignDirectorPlan({
+      plan: mixedPlan,
+      roomAnalysis: analysis,
+      eligibleCatalogCandidates: [rug, sofa],
+      catalogRecords: [rugRecord, sofaRecord],
+      roomDimensions: { widthFt: 10, lengthFt: 12, ceilingHeightFt: 10 },
+      freshCatalogFurnishing: true,
+    });
+    expect(evaluation).toMatchObject({
+      status: "objective_conflict",
+      conflicts: expect.arrayContaining([
+        expect.objectContaining({
+          code: "V2_INVALID_CATALOG_ID",
+          affectedInstruction: "Place the Selected Wool Rug, and add an unselected sofa for balance.",
+        }),
+      ]),
+    });
+  });
+
   it("normalizes target and placement anchor as separate source identities", () => {
     const bedroom = {
       ...analysis,

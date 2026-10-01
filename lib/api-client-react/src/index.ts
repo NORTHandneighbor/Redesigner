@@ -4,5 +4,5 @@ export * from "./generated/api.schemas";
 export { setBaseUrl,
   getBaseUrl, setAuthTokenGetter } from "./custom-fetch";
 export type { AuthTokenGetter } from "./custom-fetch";
-export { restyleHomeImage, setHomeImageVariantOrder, getHomeImageVariantOrder, resendEmailVerification } from "./manual";
+export { restyleHomeImage, RestyleHomeImageError, setHomeImageVariantOrder, getHomeImageVariantOrder, resendEmailVerification } from "./manual";
 export type { RestyleHomeImageRequest, VariantOrderResponse } from "./manual";

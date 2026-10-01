@@ -4,7 +4,12 @@
  */
 
 import { customFetch } from "./custom-fetch";
-import type { HomeImageVariant } from "./generated/api.schemas";
+import type {
+  CatalogReferenceWarning,
+  HomeImageVariant,
+  ImageRestyleInputPipelineVersion,
+  RestyleJobStatusResult,
+} from "./generated/api.schemas";
 
 export interface RestyleHomeImageRequest {
   /** Which design concept key is being restyled ('concept1' | 'concept2'). */
@@ -29,10 +34,33 @@ export interface RestyleHomeImageRequest {
   /** Optional lighting mood ('light-timeless' | 'warm-collected' | 'moody-cozy'). Defaults to warm-collected. */
   moodId?: string;
   requestId?: string;
+  /** Pipeline to use for the redesign. New designs should use v2-fresh. */
+  pipelineVersion?: ImageRestyleInputPipelineVersion;
   /** Exact catalog IDs to exclude before safe room planning. */
   excludedProductIds?: string[];
   /** Use the existing deterministic smaller furnishing plan. */
   reduceProductSet?: boolean;
+}
+
+/**
+ * A durable restyle completed unsuccessfully. Keep warning and planning data
+ * from the status response available to UI callers instead of reducing it to
+ * an untyped generic Error.
+ */
+export class RestyleHomeImageError extends Error {
+  readonly jobStatus: RestyleJobStatusResult["status"];
+  readonly catalogWarnings: CatalogReferenceWarning[];
+  readonly planningError: RestyleJobStatusResult["planningError"];
+  readonly data: RestyleJobStatusResult;
+
+  constructor(data: RestyleJobStatusResult) {
+    super(data.error ?? "Redesign failed");
+    this.name = "RestyleHomeImageError";
+    this.data = data;
+    this.jobStatus = data.status;
+    this.catalogWarnings = data.catalogWarnings ?? data.result?.catalogWarnings ?? [];
+    this.planningError = data.planningError;
+  }
 }
 
 /**
@@ -49,7 +77,11 @@ export async function restyleHomeImage(
   options?: RequestInit,
 ): Promise<HomeImageVariant> {
   const response = await customFetch<HomeImageVariant | {
-    jobId: string; jobToken: string; status: string; pipelineVersion: "v2"; parentId: string;
+    jobId: string;
+    jobToken: string;
+    status: "queued" | "running";
+    pipelineVersion?: ImageRestyleInputPipelineVersion;
+    parentId: string;
   }>(`/api/home-images/${parentId}/restyle`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -58,22 +90,25 @@ export async function restyleHomeImage(
   });
   if (!("jobId" in response)) return response;
   for (let attempt = 0; attempt < 60; attempt++) {
-    const status = await customFetch<{
-      status: string; result?: { outputStorageKey?: string };
-    }>("/api/image-gen/restyle-status", {
+    const status = await customFetch<RestyleJobStatusResult>(
+      "/api/image-gen/restyle-status",
+      {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ jobId: response.jobId, jobToken: response.jobToken }),
       ...options,
-    });
-    if (status.status === "failed") throw new Error("Redesign failed");
+      },
+    );
+    if (status.status === "failed") throw new RestyleHomeImageError(status);
     if (status.status === "completed") {
-      return customFetch<HomeImageVariant>(`/api/home-images/${parentId}/restyle-materialize`, {
+      const variant = await customFetch<HomeImageVariant>(`/api/home-images/${parentId}/restyle-materialize`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ jobId: response.jobId, jobToken: response.jobToken }),
         ...options,
       });
+      const catalogWarnings = status.catalogWarnings ?? status.result?.catalogWarnings ?? variant.catalogWarnings;
+      return catalogWarnings === undefined ? variant : { ...variant, catalogWarnings };
     }
     await new Promise((resolve) => setTimeout(resolve, 2000));
   }

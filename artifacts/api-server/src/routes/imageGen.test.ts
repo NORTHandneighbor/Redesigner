@@ -111,7 +111,11 @@ vi.mock("../lib/designDirectorV2.js", () => ({
   startDesignDirectorV2Job: mockStartDesignDirectorV2Job,
 }));
 vi.mock("../lib/redesignPipelineVersion.js", () => ({
-  configuredRedesignPipelineVersion: vi.fn(() => process.env.REDESIGN_PIPELINE_VERSION?.trim() || "v1"),
+  isV2PipelineVersion: (version: string) => version === "v2" || version === "v2-fresh",
+  configuredRedesignPipelineVersion: vi.fn(() => {
+    const configured = process.env.REDESIGN_PIPELINE_VERSION?.trim() || "v2-fresh";
+    return configured === "v2" ? "v2-fresh" : configured;
+  }),
 }));
 
 // Optional auth — most restyle tests don't need a real user.
@@ -155,7 +159,9 @@ vi.mock("@workspace/db", () => ({
 
 vi.mock("drizzle-orm", () => ({
   eq: vi.fn((_col: unknown, val: unknown) => val),
+  and: vi.fn((...conditions: unknown[]) => conditions),
   desc: vi.fn(),
+  isNull: vi.fn((column: unknown) => column),
 }));
 
 // Mock the recorded product list for shop-the-look.
@@ -236,22 +242,24 @@ describe("POST /image-gen/restyle", () => {
     mockCallInteriorDesign.mockReset();
     mockStartRestyleJob.mockReset();
     mockStartDesignDirectorV2Job.mockReset();
-    delete process.env.REDESIGN_PIPELINE_VERSION;
+    // Keep historical catalog-first assertions on the legacy policy. Fresh
+    // policy is exercised explicitly in dedicated tests below.
+    process.env.REDESIGN_PIPELINE_VERSION = "v1";
     // Default: catalog has one item and durable job creation succeeds.
     mockMatchCatalogItems.mockResolvedValue([CATALOG_ITEM]);
     mockDbLookup.mockResolvedValue([]);
     mockDbInsert.mockReturnValue({
-      values: vi.fn().mockReturnValue({
+      values: vi.fn().mockImplementation((insertValues: { pipelineVersion?: string }) => ({
         onConflictDoNothing: vi.fn().mockReturnValue({
           returning: vi.fn().mockImplementation(() => Promise.resolve([{
             id: JOB_ID,
             accessToken: "job-capability",
             status: "queued",
             progress: "Preparing your redesign",
-            pipelineVersion: process.env.REDESIGN_PIPELINE_VERSION || "v1",
+            pipelineVersion: insertValues.pipelineVersion,
           }])),
         }),
-      }),
+      })),
     });
     mockEditWithGptImage.mockResolvedValue({
       buffer: Buffer.from("generated-image"),
@@ -428,17 +436,38 @@ describe("POST /image-gen/restyle", () => {
     expect(mockStartRestyleJob).toHaveBeenCalledWith(JOB_ID, expect.anything());
   });
 
-  it.each(["v1", "v2"] as const)("persists configured %s routing and starts that worker", async (version) => {
+  it("defaults to v2-fresh, queues with no request-time catalog lookup, and starts the V2 worker", async () => {
+    delete process.env.REDESIGN_PIPELINE_VERSION;
+    const response = await request(app).post("/image-gen/restyle").send(BASE_BODY);
+    expect(response.status).toBe(202);
+    expect(mockMatchCatalogItems).not.toHaveBeenCalled();
+    const insertChain = mockDbInsert.mock.results[0]?.value;
+    expect(insertChain.values).toHaveBeenCalledWith(expect.objectContaining({
+      pipelineVersion: "v2-fresh",
+      products: [],
+    }));
+    expect(mockStartDesignDirectorV2Job).toHaveBeenCalledWith(JOB_ID, expect.anything());
+    expect(mockStartRestyleJob).not.toHaveBeenCalled();
+    expect(mockCallInteriorDesign).not.toHaveBeenCalled();
+    expect(mockEditWithGptImage).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["v1", "v1"],
+    ["v2", "v2-fresh"],
+    ["v2-fresh", "v2-fresh"],
+  ] as const)("maps configured %s to %s routing and starts that worker", async (version, persistedVersion) => {
     process.env.REDESIGN_PIPELINE_VERSION = version;
     const response = await request(app).post("/image-gen/restyle").send(BASE_BODY);
     expect(response.status).toBe(202);
     expect(mockDbInsert).toHaveBeenCalled();
     // The nested values spy is easier to assert through its recorded call.
     const insertChain = mockDbInsert.mock.results[0]?.value;
-    expect(insertChain.values).toHaveBeenCalledWith(expect.objectContaining({ pipelineVersion: version }));
-    if (version === "v2") {
+    expect(insertChain.values).toHaveBeenCalledWith(expect.objectContaining({ pipelineVersion: persistedVersion }));
+    if (persistedVersion === "v2-fresh") {
       expect(mockStartDesignDirectorV2Job).toHaveBeenCalledWith(JOB_ID, expect.anything());
       expect(mockStartRestyleJob).not.toHaveBeenCalled();
+      expect(mockMatchCatalogItems).not.toHaveBeenCalled();
     } else {
       expect(mockStartRestyleJob).toHaveBeenCalledWith(JOB_ID, expect.anything());
       expect(mockStartDesignDirectorV2Job).not.toHaveBeenCalled();
@@ -456,6 +485,8 @@ describe("POST /image-gen/restyle", () => {
     expect(mockStartDesignDirectorV2Job).toHaveBeenCalledWith(JOB_ID, expect.anything());
     expect(mockStartRestyleJob).not.toHaveBeenCalled();
     expect(mockMatchCatalogItems).not.toHaveBeenCalled();
+    expect(mockCallInteriorDesign).not.toHaveBeenCalled();
+    expect(mockEditWithGptImage).not.toHaveBeenCalled();
   });
 
   it("dispatches an on-conflict racing job by its persisted version", async () => {
@@ -551,6 +582,10 @@ describe("POST /image-gen/restyle-status", () => {
   });
 
   it("returns completed work ready for download and shopping", async () => {
+    const warning = {
+      productId: "chair-1", productName: "Chair", reason: "Reference image failed",
+      stage: "rendering",
+    };
     mockDbLookup.mockResolvedValue([{
       id: JOB_ID,
       accessToken: "capability",
@@ -558,6 +593,7 @@ describe("POST /image-gen/restyle-status", () => {
       progress: "Redesign complete",
       outputStorageKey: "/objects/generated/render.jpg",
       styleId: "warm-minimal",
+      designDirectorValidation: { catalogReferenceWarnings: [warning] },
     }]);
     const res = await request(app)
       .post("/image-gen/restyle-status")
@@ -567,7 +603,9 @@ describe("POST /image-gen/restyle-status", () => {
     expect(res.body).toMatchObject({
       jobId: JOB_ID,
       status: "completed",
+      catalogWarnings: [warning],
       result: {
+        catalogWarnings: [warning],
         outputStorageKey: "/objects/generated/render.jpg",
         reviewStatus: "approved",
         shopToken: "mock-shop-token",
@@ -633,6 +671,10 @@ describe("POST /image-gen/restyle-status", () => {
   });
 
   it("keeps ordinary failed-job errors unchanged", async () => {
+    const warning = {
+      productId: "lamp-1", productName: "Lamp", reason: "Catalog reference unavailable",
+      stage: "planning",
+    };
     mockDbLookup.mockResolvedValue([{
       id: JOB_ID,
       accessToken: "capability",
@@ -641,6 +683,7 @@ describe("POST /image-gen/restyle-status", () => {
       progress: "Rendering failed",
       errorMessage: "The image provider was unavailable.",
       designDirectorValidation: null,
+      candidateSnapshot: { catalogReferenceWarnings: [warning] },
     }]);
     const res = await request(app)
       .post("/image-gen/restyle-status")
@@ -649,6 +692,7 @@ describe("POST /image-gen/restyle-status", () => {
     expect(res.body).toMatchObject({
       status: "failed",
       error: "The image provider was unavailable.",
+      catalogWarnings: [warning],
     });
   });
 });
@@ -659,6 +703,31 @@ describe("POST /image-gen/saved-designs failure reasons", () => {
   beforeEach(() => {
     app = buildApp();
     mockDbLookup.mockReset();
+  });
+
+  it.each(["running", "failed"])("does not expose a fresh output before quality approval: %s", async (status) => {
+    mockDbLookup.mockResolvedValue([{
+      id: JOB_ID,
+      pipelineVersion: "v2-fresh",
+      status,
+      progress: "Checking catalog-only compliance",
+      roomType: "living-room",
+      createdAt: new Date("2026-10-01T00:00:00.000Z"),
+      sourceStorageKey: "/objects/uploads/source.jpg",
+      outputStorageKey: "/objects/uploads/unapproved-render.png",
+      outputThumbnailStorageKey: "/objects/uploads/unapproved-thumb.webp",
+      products: [],
+    }]);
+    const response = await request(app).post("/image-gen/saved-designs")
+      .send({ libraryToken: "33333333-3333-4333-8333-333333333333" });
+    expect(response.status).toBe(200);
+    expect(response.body.designs[0]).toMatchObject({
+      status,
+      sourceUrl: expect.any(String),
+      outputUrl: null,
+      thumbnailUrl: null,
+      outputStorageKey: null,
+    });
   });
 
   it("uses the safe explanation for a failed V2 corrected installation conflict", async () => {
@@ -680,6 +749,12 @@ describe("POST /image-gen/saved-designs failure reasons", () => {
       outputThumbnailStorageKey: null,
       products: [],
       layoutPlan: null,
+      candidateSnapshot: {
+        catalogReferenceWarnings: [{
+          productId: "chair-2", productName: "Chair", reason: "Image reference expired",
+          stage: "planning",
+        }],
+      },
     }]);
     const res = await request(app)
       .post("/image-gen/saved-designs")
@@ -690,7 +765,115 @@ describe("POST /image-gen/saved-designs failure reasons", () => {
       id: JOB_ID,
       status: "failed",
       error: expect.stringContaining("not a finding that construction occurred"),
+      catalogWarnings: [{
+        productId: "chair-2", productName: "Chair", reason: "Image reference expired",
+        stage: "planning",
+      }],
     });
+  });
+});
+
+describe("POST /image-gen/saved-designs/:id/regenerate", () => {
+  const libraryToken = "33333333-3333-4333-8333-333333333333";
+  const requestId = "44444444-4444-4444-8444-444444444444";
+
+  beforeEach(() => {
+    mockDbLookup.mockReset();
+    mockDbInsert.mockReset();
+    mockStartRestyleJob.mockReset();
+    mockStartDesignDirectorV2Job.mockReset();
+    delete process.env.REDESIGN_PIPELINE_VERSION;
+  });
+
+  it("regenerates a failed legacy design with fresh planning state and leaves the source immutable", async () => {
+    const sourceJob = {
+      id: JOB_ID,
+      libraryToken,
+      status: "failed",
+      pipelineVersion: "v1",
+      sourceStorageKey: "/objects/uploads/legacy-source.jpg",
+      roomType: "living-room",
+      roomDimensions: { widthFt: 12, lengthFt: 14 },
+      products: [CATALOG_ITEM],
+      candidateSnapshot: { requirements: [{ id: "old-candidate" }] },
+      roomProgram: { moodId: "warm-collected", direction: "legacy direction", roles: [] },
+      roomAnalysis: { roomType: "living-room", architecture: { windows: ["north"] } },
+    };
+    const immutableSource = structuredClone(sourceJob);
+    mockDbLookup
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([sourceJob]);
+    const values = vi.fn().mockReturnValue({
+      returning: vi.fn().mockResolvedValue([{
+        id: "new-job",
+        accessToken: "new-capability",
+        status: "queued",
+        progress: "Preparing your regenerated design",
+        pipelineVersion: "v2-fresh",
+      }]),
+    });
+    mockDbInsert.mockReturnValue({ values });
+    const response = await request(buildApp())
+      .post(`/image-gen/saved-designs/${JOB_ID}/regenerate`)
+      .send({ libraryToken, requestId });
+
+    expect(response.status).toBe(202);
+    expect(values).toHaveBeenCalledWith(expect.objectContaining({
+      pipelineVersion: "v2-fresh",
+      products: [],
+      candidateSnapshot: null,
+      roomProgram: null,
+      roomAnalysis: sourceJob.roomAnalysis,
+      sourceStorageKey: sourceJob.sourceStorageKey,
+    }));
+    expect(sourceJob).toEqual(immutableSource);
+    expect(mockStartDesignDirectorV2Job).toHaveBeenCalledWith("new-job", expect.anything());
+    expect(mockStartRestyleJob).not.toHaveBeenCalled();
+  });
+
+  it("reuses a validated renderer boundary only when the new policy matches the failed V2 source", async () => {
+    process.env.REDESIGN_PIPELINE_VERSION = "v2-fresh";
+    const designDirectorPlan = { planVersion: 2, placements: [] };
+    const candidateSnapshot = { requirements: [{ id: "candidate" }] };
+    const designDirectorValidation = { status: "valid", correctedConflicts: [] };
+    const sourceJob = {
+      id: JOB_ID,
+      libraryToken,
+      status: "failed",
+      pipelineVersion: "v2-fresh",
+      terminalFailureStage: "renderer_compilation",
+      sourceStorageKey: "/objects/uploads/source.jpg",
+      roomType: "living-room",
+      products: [CATALOG_ITEM],
+      candidateSnapshot,
+      roomProgram: { moodId: "warm-collected", roles: [] },
+      roomAnalysis: { architecture: { windows: ["north"] } },
+      designDirectorPlan,
+      designDirectorValidation,
+    };
+    mockDbLookup.mockResolvedValueOnce([]).mockResolvedValueOnce([sourceJob]);
+    const values = vi.fn().mockReturnValue({
+      returning: vi.fn().mockResolvedValue([{
+        id: "retry-job", accessToken: "retry-capability", status: "queued",
+        progress: "Preparing your validated design for rendering", pipelineVersion: "v2-fresh",
+      }]),
+    });
+    mockDbInsert.mockReturnValue({ values });
+    const response = await request(buildApp())
+      .post(`/image-gen/saved-designs/${JOB_ID}/regenerate`)
+      .send({ libraryToken, requestId });
+
+    expect(response.status).toBe(202);
+    expect(values).toHaveBeenCalledWith(expect.objectContaining({
+      pipelineVersion: "v2-fresh",
+      products: sourceJob.products,
+      candidateSnapshot,
+      roomProgram: sourceJob.roomProgram,
+      designDirectorPlan,
+      designDirectorValidation,
+      terminalFailureStage: "renderer_compilation",
+    }));
+    expect(mockStartDesignDirectorV2Job).toHaveBeenCalledWith("retry-job", expect.anything());
   });
 });
 

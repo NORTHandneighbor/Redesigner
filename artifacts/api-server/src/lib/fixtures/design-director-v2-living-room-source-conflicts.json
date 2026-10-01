@@ -1,0 +1,603 @@
+{
+  "metadata": {
+    "description": "Immutable original plan and source analysis from the duplicate-preservation correction failure; not the discarded raw correction response.",
+    "jobId": "6fb50d7b-e583-4499-ac89-8d4aaadf834f",
+    "observedReferenceEvidence": "Catalog records retain storage-backed image metadata; saved candidates contain no reference URLs. Image bytes and external URLs were not fetched."
+  },
+  "roomAnalysis": {
+    "shape": "rectangular",
+    "version": 1,
+    "capacity": {
+      "rationale": "The room already contains a complete living-room setup; only a restrained number of additional movable pieces would fit comfortably without crowding circulation.",
+      "recommendedPieceCount": {
+        "max": 7,
+        "min": 4
+      }
+    },
+    "openings": {
+      "doors": [
+        {
+          "wallId": "right-wall",
+          "swingsInto": false,
+          "normalizedX": 0.92,
+          "normalizedWidth": 0.08
+        },
+        {
+          "wallId": "left-wall",
+          "swingsInto": true,
+          "normalizedX": 0.12,
+          "normalizedWidth": 0.12
+        }
+      ],
+      "windows": [
+        {
+          "wallId": "right-wall",
+          "normalizedX": 0.58,
+          "normalizedWidth": 0.28
+        }
+      ]
+    },
+    "focalWall": {
+      "wallId": "back-wall",
+      "rationale": "The back wall holds the television and media console, with artwork arranged above, making it the primary visual focus from the seating area."
+    },
+    "confidence": "high",
+    "constraints": [
+      "Large sectional dominates the central seating zone and limits additional large seating pieces",
+      "Right wall window and exterior door reduce usable wall space for tall furniture",
+      "Left wall arched opening limits continuous placement along that side",
+      "Ceiling height appears generous, but room already has strong vertical focal elements",
+      "Keep circulation clear between seating area and right-side door/window"
+    ],
+    "proportions": "balanced",
+    "naturalLight": {
+      "quality": "warm",
+      "strength": "bright",
+      "direction": "right"
+    },
+    "fixedElements": {
+      "builtIns": [],
+      "flooring": {
+        "tone": "warm",
+        "value": "mid",
+        "material": "large-format tile",
+        "description": "Diagonal large-format tile flooring with a warm beige/taupe tone in the main circulation area; area rug defines the seating zone."
+      },
+      "wallFinish": {
+        "color": "taupe beige",
+        "value": "mid",
+        "undertone": "warm"
+      },
+      "trimAndMillwork": "White baseboards and white ceiling trim; simple painted trim around openings and windows.",
+      "permanentFeatures": [
+        "arched wall niche/opening on left wall",
+        "large rear window",
+        "glass exterior door at right wall",
+        "ceiling fan centered in room",
+        "HVAC supply/return vents on back wall"
+      ]
+    },
+    "observedObjects": [
+      {
+        "fixed": false,
+        "confidence": "high",
+        "displayLabel": "Sectional sofa",
+        "canonicalType": "sofa",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "center-right foreground"
+      },
+      {
+        "fixed": false,
+        "confidence": "high",
+        "displayLabel": "Round ottoman coffee table",
+        "canonicalType": "coffee_table",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "center of seating area"
+      },
+      {
+        "fixed": false,
+        "confidence": "high",
+        "displayLabel": "Wall-mounted TV",
+        "canonicalType": "television",
+        "functionCritical": true,
+        "visuallyObserved": true,
+        "approximateLocation": "back-wall center"
+      },
+      {
+        "fixed": false,
+        "confidence": "high",
+        "displayLabel": "Low media console",
+        "canonicalType": "media_console",
+        "functionCritical": true,
+        "visuallyObserved": true,
+        "approximateLocation": "back-wall center below TV"
+      },
+      {
+        "fixed": false,
+        "confidence": "high",
+        "displayLabel": "Tall floor speaker",
+        "canonicalType": "speaker",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "back-wall left of TV"
+      },
+      {
+        "fixed": false,
+        "confidence": "high",
+        "displayLabel": "Tall floor speaker",
+        "canonicalType": "speaker",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "back-wall right of TV"
+      },
+      {
+        "fixed": false,
+        "confidence": "high",
+        "displayLabel": "Arc floor lamp",
+        "canonicalType": "floor_lamp",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "right side near window"
+      },
+      {
+        "fixed": false,
+        "confidence": "high",
+        "displayLabel": "Small side table",
+        "canonicalType": "side_table",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "left foreground"
+      },
+      {
+        "fixed": false,
+        "confidence": "high",
+        "displayLabel": "Table lamp",
+        "canonicalType": "table_lamp",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "left foreground on side table"
+      },
+      {
+        "fixed": false,
+        "confidence": "high",
+        "displayLabel": "Area rug",
+        "canonicalType": "rug",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "under seating area"
+      },
+      {
+        "fixed": false,
+        "confidence": "high",
+        "displayLabel": "Framed wall art",
+        "canonicalType": "artwork",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "back-wall above TV"
+      },
+      {
+        "fixed": false,
+        "confidence": "high",
+        "displayLabel": "Decorative metal wall piece",
+        "canonicalType": "wall_decor",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "left wall above arched opening"
+      },
+      {
+        "fixed": true,
+        "confidence": "high",
+        "displayLabel": "Ceiling fan with light",
+        "canonicalType": "ceiling_fan",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "ceiling center"
+      },
+      {
+        "fixed": true,
+        "confidence": "high",
+        "displayLabel": "Large window",
+        "canonicalType": "window",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "right wall"
+      },
+      {
+        "fixed": true,
+        "confidence": "high",
+        "displayLabel": "Exterior glass door",
+        "canonicalType": "door",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "right wall far right"
+      },
+      {
+        "fixed": true,
+        "confidence": "high",
+        "displayLabel": "Arched opening",
+        "canonicalType": "archway",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "left wall"
+      },
+      {
+        "fixed": true,
+        "confidence": "high",
+        "displayLabel": "Wall vent",
+        "canonicalType": "hvac_vent",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "back wall upper left"
+      },
+      {
+        "fixed": true,
+        "confidence": "high",
+        "displayLabel": "Wall vent",
+        "canonicalType": "hvac_vent",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "back wall upper right"
+      }
+    ],
+    "circulationPaths": [
+      "Clear path from foreground toward the right-side exterior door and window area",
+      "Clear path along the left side from the arched opening into the room",
+      "Perimeter circulation around the sectional seating to the back wall and right wall"
+    ],
+    "observedRoomType": "living room",
+    "existingFurnishings": [
+      "sectional sofa",
+      "round ottoman/coffee table",
+      "media console",
+      "television",
+      "two tall speakers",
+      "floor lamp",
+      "side table",
+      "area rug",
+      "small accent table",
+      "lamp on left side table"
+    ],
+    "functionCriticalItems": [
+      "Wall-mounted TV",
+      "Low media console"
+    ],
+    "estimatedFloorAreaSqFt": 260,
+    "estimatedCeilingHeightFt": 10
+  },
+  "originalPlan": {
+    "roomType": "living room",
+    "designMoves": [
+      {
+        "priority": "primary",
+        "instruction": "Make the lighter sectional and unified rug the primary tonal reset, allowing the retained media equipment to read as intentional contrast rather than the room's dominant character."
+      },
+      {
+        "priority": "primary",
+        "instruction": "Edit the television wall into three clear elements: one substantial artwork, the centered media composition, and an organic plant transition toward the window."
+      },
+      {
+        "priority": "primary",
+        "instruction": "Maintain uninterrupted circulation along the left approach and right exterior-door route; do not expand furniture into either pathway."
+      },
+      {
+        "priority": "supporting",
+        "instruction": "Use asymmetrical textile styling and sparse console objects to soften the room without rebuilding visual clutter."
+      },
+      {
+        "priority": "supporting",
+        "instruction": "Keep the area around the arch and exterior door visually quiet so the openings remain legible and functional."
+      }
+    ],
+    "designIntent": "Rebalance the dark, furniture-heavy room with a lighter tailored seating envelope, one coherent floor plane, softened daylight, and an edited media wall while preserving the practical viewing layout and a restrained rust accent.",
+    "catalogDecisions": [
+      {
+        "decision": "rejected",
+        "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+        "rationale": "The long table would either crowd the circulation behind the sectional or duplicate the existing media console; its added wood mass would not solve the room's primary need for softness and tonal relief."
+      },
+      {
+        "decision": "selected",
+        "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+        "rationale": "The room needs one sufficiently scaled, lighter rug to unify the seating zone, replace the competing floor coverings, and relieve the visual weight of the sectional and AV equipment."
+      },
+      {
+        "decision": "rejected",
+        "productId": "6ca36994-798f-4c5c-9820-ce5d369df016",
+        "rationale": "Installing this rattan pendant would conflict with the centered ceiling fan and introduce an overly bohemian material note rather than the restrained, tailored texture needed here."
+      },
+      {
+        "decision": "rejected",
+        "productId": "fbdbd2c7-30af-4952-8463-90538458efdd",
+        "rationale": "The oversized black chandelier cannot coexist appropriately with the functional ceiling fan and would add excessive dark overhead weight to an already dark composition."
+      },
+      {
+        "decision": "rejected",
+        "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+        "rationale": "The lightweight white sheers lack the fullness, warmth, and light-control needed for this broad, highly exposed window; tailored flax linen panels are the stronger room-specific treatment."
+      }
+    ],
+    "redesignExisting": [
+      "Repaint the taupe-beige walls a lighter warm mushroom with a quiet plaster-like matte appearance; retain the existing trim and ceiling in a softened warm white.",
+      "Replace the dark leather sectional with the tailored mushroom textile sectional while preserving the current viewing orientation and circulation envelope.",
+      "Remove the shag rug and the separate patterned foreground rug, then establish a single continuous seating zone with the selected catalog rug.",
+      "Replace the burgundy ottoman with the sculptural oak-and-stone coffee table; carry rust back only through a restrained textile accent.",
+      "Remove the small mismatched gallery frames above and beside the television and remove the decorative metal scroll above the arch.",
+      "Replace the blue window curtains with full-height flax linen panels.",
+      "Remove the foreground dark side table and glass lamp, which create an isolated cluttered vignette at the edge of the composition.",
+      "Replace the chrome arc floor lamp with a slender dark-bronze floor lamp and warm linen shade positioned behind the sectional near the window.",
+      "Conceal visible television and component cables and reduce loose electronics on top of the media console."
+    ],
+    "stylingDirection": "Favor a few substantial gestures over many small objects: one large artwork, one airy tree, tactile sectional textiles, and a restrained ceramic-and-book grouping. Keep remotes contained in the stone tray, AV surfaces clear, and the rust and deep-blue accents limited enough to remain intentional.",
+    "supportingDesign": [
+      {
+        "item": "Low-profile L-shaped sectional in mushroom performance linen with tailored cushions",
+        "designPurpose": "Preserves the room's lounging capacity while reducing the dominant dark mass and introducing breathable textile softness.",
+        "placementIntent": "Replace the dark leather sectional in approximately the same television-facing orientation and footprint, keeping the right-side door route clear."
+      },
+      {
+        "item": "Sculptural oval coffee table combining warm oak and honed travertine",
+        "designPurpose": "Provides a more useful surface, introduces believable wood and stone texture, and offsets the room's rectilinear architecture with a controlled organic form.",
+        "placementIntent": "Replace the small burgundy ottoman at the center of the seating group with comfortable clearance on all sides."
+      },
+      {
+        "item": "Ceiling-height flax linen drapery on a dark bronze rod",
+        "designPurpose": "Softens the bright opening, visually raises the window, and repeats the new upholstery's warm light value without becoming cream-on-cream.",
+        "placementIntent": "Replace the short blue window panels and frame the existing window without covering the glass or obstructing the exterior door."
+      },
+      {
+        "item": "Large vertical abstract artwork in parchment, charcoal, clay, and muted deep blue",
+        "designPurpose": "Creates a single legible art moment, balances the bright window, and carries a restrained saturated earth accent across the room.",
+        "placementIntent": "Hang on the open portion of the back wall left of the television after removing the scattered small frames."
+      },
+      {
+        "item": "Tall airy indoor tree in a matte aged-ceramic planter",
+        "designPurpose": "Adds organic vertical relief between the hard media equipment and window while giving the background a collected, residential layer.",
+        "placementIntent": "Place near the window end of the media wall where it will not overlap the glazing, speaker, or door path."
+      },
+      {
+        "item": "Textile layer of flax, bark, charcoal, and restrained rust pillows with one wool throw",
+        "designPurpose": "Adds tactile depth, tonal range, and lived-in warmth while keeping the palette disciplined.",
+        "placementIntent": "Distribute asymmetrically across the new sectional, concentrating the rust accent away from the television wall."
+      },
+      {
+        "item": "Edited media-console styling with one hand-thrown ceramic vessel, a shallow stone tray, and two stacked books",
+        "designPurpose": "Integrates the technical focal wall into the material story without cluttering it.",
+        "placementIntent": "Group sparingly on the console while leaving equipment vents, controls, and speaker faces unobstructed."
+      }
+    ],
+    "catalogSelections": [
+      {
+        "role": "primary area rug",
+        "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+        "designPurpose": "Its light, softly patterned field replaces the fragmented rugs, counterbalances the room's dark media equipment, and adds tactile warmth without introducing another heavy brown mass.",
+        "placementIntent": "Center it beneath the full seating group so the sectional and coffee table read as one composition while perimeter circulation remains open."
+      }
+    ],
+    "lightingDirection": "Preserve the bright right-side daylight but diffuse it through full-height linen drapery. Use the existing ceiling fan light only as broad functional illumination and add warm-neutral shaded floor light for evening depth. Keep exposure luminous and realistic with gentle shadows, natural highlight rolloff, and no cool cast or isolated orange pools.",
+    "materialDirection": "Build a balanced earthy-modern palette around warm mushroom, flax, parchment, warm oak, honed travertine, and matte ceramic, grounded by the retained black AV elements and dark bronze. Use rust sparingly as the saturated earth accent and avoid adding further glossy brown leather or heavy espresso wood.",
+    "negativeDirection": "Do not add secondary seating because the sectional already supplies ample capacity and another chair would constrict the approach from the arch or the route to the exterior door. Do not add a foyer table, additional storage cabinet, or built-in wall treatment because the existing console meets the storage need and more casework would crowd the media wall. Do not add a chandelier or pendant because it would conflict with the centered ceiling fan and create unnecessary overhead weight.",
+    "transformationLevel": "substantial",
+    "wholeRoomAssessment": {
+      "status": "resolved",
+      "rationale": "The plan addresses the room's central imbalance—an overly dark seating mass, fragmented rugs, underscaled wall decor, and abrupt window treatment—while preserving the successful television layout, audio function, architecture, and circulation.",
+      "compositionAssessment": "The finished room reads as intentionally composed rather than merely cleared out: the light sectional and unified rug establish the foreground and middle ground, the edited media wall provides hierarchy, linen drapery and greenery soften the bright background, and dark AV elements are distributed as controlled grounding notes. The arch and door paths retain purposeful negative space, while art, stone, wood, textiles, and organic form provide sufficient scale variation and visual layering for a complete editorial living room."
+    },
+    "functionalRequirements": [
+      "Maintain comfortable television viewing and generous lounge seating.",
+      "Preserve clear circulation from the arched opening to the exterior door and around the sectional.",
+      "Retain accessible, ventilated storage for media components and speakers.",
+      "Control glare and provide privacy at the large window without suppressing natural light.",
+      "Provide a durable central surface and layered evening illumination."
+    ],
+    "exactExistingObjectsToKeep": [
+      {
+        "object": "Wall-mounted television",
+        "reason": "It is functionally essential, appropriately centered for the established seating orientation, and does not require relocation."
+      },
+      {
+        "object": "Low media console",
+        "reason": "Its long, low proportion fits the television wall, contains the AV equipment, and provides a useful warm-wood note once cables and surface clutter are edited."
+      },
+      {
+        "object": "Pair of tall floor speakers",
+        "reason": "Their symmetrical placement supports the audio system and supplies a controlled dark grounding note; keeping them avoids replacing functioning specialty equipment."
+      },
+      {
+        "object": "Ceiling fan",
+        "reason": "It is fixed, centered, and functionally valuable in the warm, bright room."
+      }
+    ]
+  },
+  "eligibleCatalogCandidates": [
+    {
+      "id": "d7629033-3501-4209-8935-01aea122b8f0",
+      "name": "Everett Long Wood Foyer Table",
+      "category": "table",
+      "widthIn": 71,
+      "depthIn": 16,
+      "heightIn": 32,
+      "imageUrls": []
+    },
+    {
+      "id": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+      "name": "Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet",
+      "category": "rug",
+      "widthIn": 108,
+      "depthIn": 144,
+      "heightIn": null,
+      "imageUrls": []
+    },
+    {
+      "id": "6ca36994-798f-4c5c-9820-ce5d369df016",
+      "name": "Rattan Chandelier for Dining Room, Large Boho Pendant Light",
+      "category": "lamp",
+      "widthIn": 18,
+      "depthIn": null,
+      "heightIn": 12,
+      "imageUrls": []
+    },
+    {
+      "id": "fbdbd2c7-30af-4952-8463-90538458efdd",
+      "name": "Oversized Farmhouse Chandelier with Shades, 6-Light Foyer Chandelier",
+      "category": "lamp",
+      "widthIn": 47,
+      "depthIn": null,
+      "heightIn": null,
+      "imageUrls": []
+    },
+    {
+      "id": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+      "name": "Classic Voile Sheer Curtain, Set of 2",
+      "category": "decor",
+      "widthIn": null,
+      "depthIn": null,
+      "heightIn": null,
+      "imageUrls": []
+    }
+  ],
+  "catalogRecords": [
+    {
+      "id": "d7629033-3501-4209-8935-01aea122b8f0",
+      "name": "Everett Long Wood Foyer Table",
+      "category": "table",
+      "widthIn": 71,
+      "depthIn": 16,
+      "heightIn": 32,
+      "referenceImageAvailable": true,
+      "available": true
+    },
+    {
+      "id": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+      "name": "Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet",
+      "category": "rug",
+      "widthIn": 108,
+      "depthIn": 144,
+      "heightIn": null,
+      "referenceImageAvailable": true,
+      "available": true
+    },
+    {
+      "id": "6ca36994-798f-4c5c-9820-ce5d369df016",
+      "name": "Rattan Chandelier for Dining Room, Large Boho Pendant Light",
+      "category": "lamp",
+      "widthIn": 18,
+      "depthIn": null,
+      "heightIn": 12,
+      "referenceImageAvailable": true,
+      "available": true
+    },
+    {
+      "id": "fbdbd2c7-30af-4952-8463-90538458efdd",
+      "name": "Oversized Farmhouse Chandelier with Shades, 6-Light Foyer Chandelier",
+      "category": "lamp",
+      "widthIn": 47,
+      "depthIn": null,
+      "heightIn": null,
+      "referenceImageAvailable": true,
+      "available": true
+    },
+    {
+      "id": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+      "name": "Classic Voile Sheer Curtain, Set of 2",
+      "category": "decor",
+      "widthIn": null,
+      "depthIn": null,
+      "heightIn": null,
+      "referenceImageAvailable": true,
+      "available": true
+    }
+  ],
+  "initialConflicts": [
+    {
+      "code": "V2_MISSING_PRODUCT_REFERENCE",
+      "message": "Selected product b8e64e31-8bc5-4890-9564-029d330a98c3 has no usable reference image for exact rendering.",
+      "issueType": "evidence",
+      "operation": "exact product rendering",
+      "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+      "canonicalTarget": "catalog product reference",
+      "allowedOperations": [
+        "select products with usable references"
+      ],
+      "disallowedOperations": [
+        "render without a reference"
+      ],
+      "authoritativeSourceFact": "A selected product must have an available reference image."
+    },
+    {
+      "code": "V2_INVENTED_ARCHITECTURE",
+      "message": "The plan attempts to alter locked architecture geometry.",
+      "issueType": "geometry",
+      "operation": "geometry/construction",
+      "canonicalTarget": "locked architecture",
+      "parentOrAnchorId": "anchor:full-height-flax-linen-panels-1izm6lq",
+      "allowedOperations": [
+        "preserve observed architecture"
+      ],
+      "affectedInstruction": "Replace the blue window curtains with full-height flax linen panels.",
+      "normalizedOperation": "replace",
+      "disallowedOperations": [
+        "invent, move, remove, or reconstruct locked architecture"
+      ],
+      "authoritativeSourceFact": "Source architecture and geometry are locked."
+    },
+    {
+      "code": "V2_INVENTED_ARCHITECTURE",
+      "message": "The redesign instruction does not refer to an observed object, observed finish, or allowed utility refinement.",
+      "issueType": "evidence",
+      "operation": "redesign existing",
+      "evidenceStatus": "absent",
+      "canonicalTarget": "unknown object",
+      "parentOrAnchorId": "observed:coffee-table-round-ottoman-coffee-table-k3soju",
+      "allowedOperations": [
+        "redesign verified observed object"
+      ],
+      "parentOrAnchorType": "coffee-table",
+      "affectedInstruction": "Replace the burgundy ottoman with the sculptural oak-and-stone coffee table; carry rust back only through a restrained textile accent.",
+      "normalizedOperation": "replace",
+      "disallowedOperations": [
+        "redesign absent or uncertain object"
+      ],
+      "authoritativeSourceFact": "No matching object exists in the structured source registry."
+    },
+    {
+      "code": "V2_INVENTED_ARCHITECTURE",
+      "message": "The redesign instruction does not refer to an observed object, observed finish, or allowed utility refinement.",
+      "issueType": "evidence",
+      "operation": "redesign existing",
+      "evidenceStatus": "absent",
+      "canonicalTarget": "unknown object",
+      "parentOrAnchorId": "observed:television-wall-mounted-tv-1ly1u04",
+      "allowedOperations": [
+        "redesign verified observed object"
+      ],
+      "parentOrAnchorType": "television",
+      "affectedInstruction": "Remove the small mismatched gallery frames above and beside the television and remove the decorative metal scroll above the arch.",
+      "normalizedOperation": "remove",
+      "disallowedOperations": [
+        "redesign absent or uncertain object"
+      ],
+      "authoritativeSourceFact": "No matching object exists in the structured source registry."
+    },
+    {
+      "code": "V2_INVENTED_ARCHITECTURE",
+      "message": "The redesign instruction does not refer to an observed object, observed finish, or allowed utility refinement.",
+      "issueType": "evidence",
+      "operation": "redesign existing",
+      "evidenceStatus": "absent",
+      "canonicalTarget": "curtain",
+      "parentOrAnchorId": "anchor:full-height-flax-linen-panels-1izm6lq",
+      "allowedOperations": [
+        "redesign verified observed object"
+      ],
+      "affectedInstruction": "Replace the blue window curtains with full-height flax linen panels.",
+      "normalizedOperation": "replace",
+      "disallowedOperations": [
+        "redesign absent or uncertain object"
+      ],
+      "authoritativeSourceFact": "No matching object exists in the structured source registry."
+    }
+  ],
+  "roomDimensions": null
+}

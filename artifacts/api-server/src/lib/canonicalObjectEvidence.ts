@@ -12,6 +12,10 @@ const OBJECT_ALIASES: Array<[string, string]> = [
   ["display case", "display-cabinet"], ["storage case", "display-cabinet"],
   ["framed poster", "wall-art"], ["movie poster", "wall-art"], ["film poster", "wall-art"],
   ["art print", "wall-art"], ["wall art", "wall-art"], ["artwork", "wall-art"],
+  ["gallery frames", "wall-art"], ["gallery frame", "wall-art"],
+  ["decorative metal scroll", "wall-decor"], ["decorative metal wall piece", "wall-decor"],
+  ["metal wall piece", "wall-decor"], ["metal wall decor", "wall-decor"],
+  ["wall decoration", "wall-decor"], ["wall decor", "wall-decor"], ["wall sculpture", "wall-decor"],
   ["ceiling mounted light fixture", "ceiling-light"], ["ceiling mounted fixture", "ceiling-light"],
   ["ceiling light fixture", "ceiling-light"], ["ceiling light", "ceiling-light"],
   ["ceiling pendant shade", "ceiling-light"], ["ceiling pendant", "ceiling-light"],
@@ -39,7 +43,8 @@ const OBJECT_ALIASES: Array<[string, string]> = [
   ["task chair", "chair"], ["dining chair", "chair"], ["armchair", "chair"], ["chair", "chair"],
   ["workstation", "desk"], ["work desk", "desk"], ["desk", "desk"],
   ["bedside table", "side-table"], ["nightstand", "side-table"], ["side table", "side-table"],
-  ["dining table", "dining-table"], ["coffee table", "coffee-table"], ["table", "table"],
+  ["dining table", "dining-table"], ["coffee table", "coffee-table"],
+  ["ottoman", "coffee-table"], ["table", "table"],
   ["fireplace", "fireplace"], ["hearth", "fireplace"],
   ["vanity", "vanity"], ["bathroom vanity", "vanity"],
   ["console", "console"], ["console table", "console"],
@@ -85,10 +90,11 @@ export function referencedCanonicalTypes(value: string): string[] {
       candidate === "coffee-table");
     const wallIsOnlyAQualifier = distinct.some((candidate) =>
       candidate === "window" || candidate === "door" ||
-      candidate === "wall-shelf" || candidate === "wall-art");
+      candidate === "wall-shelf" || candidate === "wall-art" ||
+      candidate === "wall-decor");
     const windowIsOnlyAQualifier = distinct.some((candidate) =>
       candidate === "decorative-frame" || candidate === "window-covering" ||
-      candidate === "curtain");
+      candidate === "curtain") || /\bwindow\s+frames?\b/.test(normalized);
     if (canonical === "cabinet" && hasSpecificCabinet) return false;
     if (canonical === "built-in" && hasSpecificCabinet) return false;
     if (canonical === "table" && hasSpecificTable) return false;

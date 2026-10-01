@@ -7,6 +7,7 @@
  */
 import type { ImageRestyleInputDimensions } from './imageRestyleInputDimensions';
 import type { ImageRestyleInputMoodId } from './imageRestyleInputMoodId';
+import type { ImageRestyleInputPipelineVersion } from './imageRestyleInputPipelineVersion';
 import type { ImageRestyleInputRoomType } from './imageRestyleInputRoomType';
 import type { ImageRestyleInputStyleId } from './imageRestyleInputStyleId';
 
@@ -27,4 +28,6 @@ export interface ImageRestyleInput {
   requestId: string;
   /** Browser-library capability used to list this redesign later in Saved Designs. */
   libraryToken?: string;
+  /** Use v2-fresh for new designs based only on the uploaded photo, preserving room architecture and camera while clearing movable furniture and decor. */
+  pipelineVersion?: ImageRestyleInputPipelineVersion;
 }

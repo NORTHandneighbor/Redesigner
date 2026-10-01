@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CatalogReferenceWarnings } from './catalogReferenceWarnings';
 import type { SavedDesignProduct } from './savedDesignProduct';
 import type { SavedDesignRoomDimensions } from './savedDesignRoomDimensions';
 import type { SavedDesignStatus } from './savedDesignStatus';
@@ -23,4 +24,5 @@ export interface SavedDesign {
   thumbnailUrl: string | null;
   outputStorageKey: string | null;
   products: SavedDesignProduct[];
+  catalogWarnings?: CatalogReferenceWarnings;
 }

@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createHomeImageVariant, deleteHomeImageVariant, getHomeImageVariantOrder, listHomeImageVariants, renameHomeImageVariant, restyleHomeImage, setHomeImageVariantOrder } from '@workspace/api-client-react';
+import type { CatalogReferenceWarning } from '@workspace/api-client-react';
 
 export interface StyleOption {
   id: string;
@@ -38,6 +39,7 @@ export interface ImageVariant {
   shopToken?: string | null;
   /** Human-review status ('pending' | 'approved' | 'rejected'). Missing = approved (legacy). */
   reviewStatus?: string | null;
+  catalogWarnings?: CatalogReferenceWarning[];
   /** Whether this individual result was generated with room dimensions. */
   layoutProvenance?: 'estimated' | 'measured';
 }
@@ -409,14 +411,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         try {
           if (project.roomStorageKey && !project.roomStorageKey.startsWith('mock/')) {
             // Real uploaded image → trigger the shared GPT Image 2 restyle.
-            const remote = await restyleHomeImage(project.roomImageId, {
+            const restyleInput = {
               imageKey: design.imageKey,
               styleId: 'earthy-modern',
               roomType: project.roomType ?? undefined,
               label: label ?? design.name,
               dimensions: project.roomDimensions ?? undefined,
               moodId: project.moodId ?? undefined,
-            });
+              pipelineVersion: 'v2-fresh' as const,
+            };
+            const remote = await restyleHomeImage(project.roomImageId, restyleInput);
             variant = {
               id: remote.id,
               parentId: remote.parentId,
@@ -426,6 +430,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               createdAt: remote.createdAt,
               shopToken: remote.shopToken ?? null,
               reviewStatus: remote.reviewStatus,
+              catalogWarnings: remote.catalogWarnings ?? [],
             };
           } else {
             // No real upload yet — fall back to creating a variant record with a
@@ -698,6 +703,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               createdAt: r.createdAt,
               shopToken: r.shopToken ?? null,
               reviewStatus: r.reviewStatus,
+              catalogWarnings: r.catalogWarnings ?? [],
               layoutProvenance: project.variants[matchingDesign.id]?.layoutProvenance ?? 'estimated',
             };
             variantIdToDesignId[r.id] = matchingDesign.id;

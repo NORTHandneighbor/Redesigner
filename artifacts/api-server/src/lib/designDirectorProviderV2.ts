@@ -20,6 +20,8 @@ export interface DesignDirectorV2Input {
   customerRequest?: string | null;
   moodId?: string | null;
   eligibleCatalogCandidates: CatalogPromptItem[];
+  /** New-job-only policy: start from an empty room and use verified catalog products only. */
+  freshCatalogFurnishing?: boolean;
 }
 
 export interface DesignDirectorV2Result {
@@ -85,28 +87,55 @@ export function designDirectorCatalogFacts(candidate: CatalogPromptItem) {
 
 export function buildDesignDirectorV2Prompt(input: DesignDirectorV2Input): string {
   const rules = loadRoomRulesGuidance();
+  const freshCatalogPolicy = input.freshCatalogFurnishing === true;
   return [
     "You are North + Neighbor's senior Design Director. Inspect the exact source room image directly and make one coherent set of interior-design decisions.",
     "CENTRAL QUESTION",
-    "Given this exact photographed room, what would a North + Neighbor designer actually change, preserve, add, remove, and emphasize to create the strongest finished room while incorporating only catalog products that genuinely improve the design?",
+    freshCatalogPolicy
+      ? "Given this exact photographed room, furnish a fresh empty-room composition using only the verified catalog products shown in this request."
+      : "Given this exact photographed room, what would a North + Neighbor designer actually change, preserve, add, remove, and emphasize to create the strongest finished room while incorporating only catalog products that genuinely improve the design?",
     "Reason about the room as one complete visual composition, never as a catalog-role checklist.",
     "DECISION RULES",
     "- Architecture is not furniture. Preserve all grounded architecture, openings, camera, crop, proportions, and circulation.",
-    "- Existing function may remain without preserving the exact visible movable object, but replace it only when replacement is materially beneficial.",
-    "- Separate functional requirements from exact object preservation. Keep a movable object exactly only when its scale, material, condition, and position intentionally support the design.",
-    "- Never use a generic room checklist or assume replacement versions of conventional furnishings associated with a room type. Evaluate the photographed room, its actual functional requirements, usable furnishings, circulation, and design opportunity first.",
-    "- Select zero or more catalog products only when they genuinely improve this exact composition. Selected products remain exact and shoppable.",
+    ...(freshCatalogPolicy ? [
+      "- The source photograph is authority for camera pose, framing, walls, windows, fireplace, openings, fixed architecture, floor, fixed finishes, and room layout only.",
+      "- Remove every photographed movable furnishing and decor item. Never preserve, match, reuse, restyle, or anchor the new palette to any photographed movable item.",
+      "- Furnish only with the exact eligible catalog products that have verified usable reference-image bytes. Do not invent products, substitute alternatives, add non-catalog supportingDesign, or add decorative fillers.",
+      "- Set exactExistingObjectsToKeep, redesignExisting, and supportingDesign to empty arrays. Every furnishing or decor item in the result must be a selected catalog product.",
+    ] : [
+      "- Existing function may remain without preserving the exact visible movable object, but replace it only when replacement is materially beneficial.",
+      "- Separate functional requirements from exact object preservation. Keep a movable object exactly only when its scale, material, condition, and position intentionally support the design.",
+    ]),
+    freshCatalogPolicy
+      ? "- Do not use photographed movable objects as furnishing, color, material, palette, or composition anchors. Derive new furnishing decisions from fixed architecture, room use, mood/style, and verified catalog product references."
+      : "- Never use a generic room checklist or assume replacement versions of conventional furnishings associated with a room type. Evaluate the photographed room, its actual functional requirements, usable furnishings, circulation, and design opportunity first.",
+    freshCatalogPolicy
+      ? "- Select only exact eligible catalog products with verified references that materially improve this fresh composition. The fresh result must have at least one selected catalog product."
+      : "- Select zero or more catalog products only when they genuinely improve this exact composition. Selected products remain exact and shoppable.",
     "- Put every eligible product in catalogDecisions exactly once as selected or rejected, with a room-specific rationale.",
-    "- Design the entire visible room, not merely the catalog products. Eligible catalog products should be incorporated when they genuinely improve the design, but the catalog is not the complete furnishing vocabulary of the finished room.",
-    "- You may introduce non-shoppable supporting furnishings and decor whenever needed for a complete North + Neighbor interior. These may include, where appropriate, plants, baskets, art, books, ceramics, textiles, pillows, throws, small tables, lamps, shelving, storage pieces, occasional seating, rugs, or other supporting elements.",
-    "- Record those generated, non-catalog additions only in supportingDesign. Choose them through design judgment, never a required checklist or category quota. Do not add an item merely because its category is available.",
-    V2_SUPPORTING_DESIGN_GUIDANCE,
+    ...(freshCatalogPolicy ? [
+      "- The eligible catalog is the complete furnishing vocabulary. Select only useful verified catalog products; do not create supportingDesign entries or render any unselected movable item.",
+    ] : [
+      "- Design the entire visible room, not merely the catalog products. Eligible catalog products should be incorporated when they genuinely improve the design, but the catalog is not the complete furnishing vocabulary of the finished room.",
+      "- You may introduce non-shoppable supporting furnishings and decor whenever needed for a complete North + Neighbor interior. These may include, where appropriate, plants, baskets, art, books, ceramics, textiles, pillows, throws, small tables, lamps, shelving, storage pieces, occasional seating, rugs, or other supporting elements.",
+      "- Record those generated, non-catalog additions only in supportingDesign. Choose them through design judgment, never a required checklist or category quota. Do not add an item merely because its category is available.",
+      V2_SUPPORTING_DESIGN_GUIDANCE,
+    ]),
     V2_PRINCIPLE_FIRST_RECALIBRATION_GUIDANCE,
-    V2_CROSS_ROOM_TONAL_LIGHTING_GUIDANCE,
+    ...(freshCatalogPolicy
+      ? [
+          "Keep the source camera, geometry, openings, fixed architecture, floor, and all fixed finishes unchanged. Use the requested mood/style and verified product references—not photographed movable furniture—as the furnishing palette authority.",
+          "Describe balanced realistic whole-room illumination without inventing windows, hardwired fixtures, or architectural lighting infrastructure.",
+        ]
+      : [V2_CROSS_ROOM_TONAL_LIGHTING_GUIDANCE]),
     "- A rejected catalog product rejects that exact product, not its entire category. Exclude a whole category only for a genuine room-specific design, architecture, circulation, function, or buildability reason.",
     "- Evaluate foreground, middle ground, background, vertical surfaces, floor area, visual weight, scale, softness, texture, and negative space as one complete composition.",
-    "- Negative space must be intentional. Do not leave a large visually inactive area merely because no suitable catalog product exists.",
-    "- Before finalizing, imagine a finished editorial interior photograph. If any visible area feels unfinished, sparse, accidental, or under-designed, improve it with appropriate supportingDesign while preserving architecture, circulation, function, and intentional breathing room.",
+    ...(freshCatalogPolicy
+      ? ["- Do not invent a substitute or filler to address negative space when a verified catalog product is unavailable."]
+      : ["- Negative space must be intentional. Do not leave a large visually inactive area merely because no suitable catalog product exists."]),
+    ...(freshCatalogPolicy ? [] : [
+      "- Before finalizing, imagine a finished editorial interior photograph. If any visible area feels unfinished, sparse, accidental, or under-designed, improve it with appropriate supportingDesign while preserving architecture, circulation, function, and intentional breathing room.",
+    ]),
     "- wholeRoomAssessment.compositionAssessment must explain whether the visible room feels intentionally composed and complete rather than simply uncluttered. Large empty areas are acceptable only when they serve the composition.",
     "- If excluding a major intervention such as an area rug, secondary seating, console/storage furniture, major artwork, or major lighting, negativeDirection must explain why that specific intervention would weaken this exact room.",
     "NORTH + NEIGHBOR",
@@ -123,6 +152,7 @@ export function buildDesignDirectorV2Prompt(input: DesignDirectorV2Input): strin
       requestedRoomType: input.roomType,
       customerRequest: input.customerRequest ?? null,
       moodId: input.moodId ?? rules.defaultMoodId,
+      ...(freshCatalogPolicy ? { furnishingPolicy: "new-job-fresh-catalog-only" } : {}),
     }),
     "STRUCTURED ROOM ANALYSIS — objective source facts",
     JSON.stringify(input.roomAnalysis),
@@ -140,7 +170,9 @@ export function buildDesignDirectorV2UserContent(
   const content: unknown[] = [
     {
       type: "text",
-      text: "IMAGE 1 is the authoritative original room photograph. Inspect it directly.",
+      text: input.freshCatalogFurnishing
+        ? "IMAGE 1 is the authoritative original room photograph for camera pose/framing and fixed architecture/finishes only. Remove every movable furnishing and decor item; never preserve or match photographed movable contents."
+        : "IMAGE 1 is the authoritative original room photograph. Inspect it directly.",
     },
     {
       type: "image_url",
@@ -177,7 +209,9 @@ export function buildDesignDirectorV2UserContent(
   }
   content.push({
     type: "text",
-    text: "Make the complete room decision now and return only the strict JSON plan.",
+    text: input.freshCatalogFurnishing
+      ? "Select only referenced eligible catalog products. Add no non-catalog objects, fillers, or photographed movable keeps. Return the strict JSON plan."
+      : "Make the complete room decision now and return only the strict JSON plan.",
   });
   return content;
 }
@@ -255,7 +289,7 @@ export class OpenAiDesignDirectorV2Provider implements DesignDirectorV2Provider 
     const plan = validateDesignDirectorPlan(JSON.parse(raw), eligibleIds);
     const latencyMs = Date.now() - startedAt;
     log.info({
-      pipelineVersion: "v2",
+      pipelineVersion: input.freshCatalogFurnishing ? "v2-fresh" : "v2",
       provider: this.id,
       latencyMs,
       eligibleCatalogCandidateCount: eligibleIds.length,

@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   POST_RENDER_QUALITY_JSON_SCHEMA,
+  postRenderQualityJsonSchema,
   buildPostRenderQualitySystemPrompt,
   buildDesignQualitySystemPrompt,
   hasCompleteRequiredVisibleInterventionResults,
   hasCompleteCatalogFidelityDetails,
+  evaluateFreshCatalogCompliance,
   isGradePassing,
   normalisePostRenderQualityReport,
   normaliseGrade,
@@ -89,6 +91,24 @@ function rawPostRenderReport() {
   };
 }
 
+function rawFreshPostRenderReport() {
+  return {
+    ...rawPostRenderReport(),
+    freshCatalogCompliance: {
+      status: "pass",
+      confidence: 0.96,
+      evidence: "The source chair is gone; the exact selected sofa is the only movable furnishing.",
+      cameraAndFixedArchitecturePreserved: true,
+      fixedFinishesPreserved: true,
+      sourceMovableFurnitureRemoved: true,
+      allVisibleMovablesMatchSelectedCatalog: true,
+      preservedSourceMovables: [],
+      unselectedMovableItems: [],
+      missingCatalogProductIds: [],
+    },
+  };
+}
+
 describe("semantic/design image quality", () => {
   it("normalizes the expanded 120-point scorecard", () => {
     const grade = normaliseGrade(rawGrade());
@@ -162,6 +182,8 @@ describe("report-only post-render quality", () => {
       "conflictingStyleSignals",
       "strongestConflict",
     ]);
+    expect(postRenderQualityJsonSchema().required).not.toContain("freshCatalogCompliance");
+    expect(postRenderQualityJsonSchema(true).required).toContain("freshCatalogCompliance");
   });
 
   it("normalizes a complete report without changing structural grading", () => {
@@ -177,6 +199,81 @@ describe("report-only post-render quality", () => {
     });
     expect(report?.architectureFidelity.preserved).toBe(true);
     expect(report?.compositionStyleAssessment.score).toBe(86);
+  });
+
+  it("requires and evaluates explicit fresh-catalog compliance evidence", () => {
+    const report = normalisePostRenderQualityReport(rawFreshPostRenderReport(), true);
+    expect(report?.freshCatalogCompliance).toMatchObject({
+      status: "pass",
+      sourceMovableFurnitureRemoved: true,
+      allVisibleMovablesMatchSelectedCatalog: true,
+    });
+    expect(evaluateFreshCatalogCompliance(report, references)).toMatchObject({
+      outcome: "pass",
+      reasonCodes: [],
+    });
+    expect(evaluateFreshCatalogCompliance(report, [])).toMatchObject({
+      outcome: "failed",
+      reasonCodes: expect.arrayContaining(["selected_catalog_references_empty"]),
+    });
+
+    const missingFields = rawPostRenderReport();
+    expect(normalisePostRenderQualityReport(missingFields, true)).toBeNull();
+    expect(evaluateFreshCatalogCompliance(null, references)).toMatchObject({
+      outcome: "unavailable",
+      reasonCodes: ["grader_unavailable"],
+    });
+  });
+
+  it("fails fresh quality when photographed furniture is preserved or a vase is invented", () => {
+    const preservedChair = rawFreshPostRenderReport();
+    preservedChair.freshCatalogCompliance.status = "fail";
+    preservedChair.freshCatalogCompliance.sourceMovableFurnitureRemoved = false;
+    (preservedChair.freshCatalogCompliance.preservedSourceMovables as string[])
+      .push("photographed source chair");
+    expect(evaluateFreshCatalogCompliance(
+      normalisePostRenderQualityReport(preservedChair, true),
+      references,
+    )).toMatchObject({
+      outcome: "failed",
+      reasonCodes: expect.arrayContaining(["source_movable_furniture_preserved"]),
+    });
+
+    const inventedVase = rawFreshPostRenderReport();
+    inventedVase.freshCatalogCompliance.status = "fail";
+    inventedVase.freshCatalogCompliance.allVisibleMovablesMatchSelectedCatalog = false;
+    (inventedVase.freshCatalogCompliance.unselectedMovableItems as string[])
+      .push("unselected ceramic vase");
+    expect(evaluateFreshCatalogCompliance(
+      normalisePostRenderQualityReport(inventedVase, true),
+      references,
+    )).toMatchObject({
+      outcome: "failed",
+      reasonCodes: expect.arrayContaining(["unselected_movable_items"]),
+    });
+  });
+
+  it("fails closed for uncertain or missing selected-catalog findings", () => {
+    const uncertain = rawFreshPostRenderReport();
+    uncertain.freshCatalogCompliance.status = "uncertain";
+    uncertain.freshCatalogCompliance.confidence = 0.55;
+    expect(evaluateFreshCatalogCompliance(
+      normalisePostRenderQualityReport(uncertain, true),
+      references,
+    )).toMatchObject({
+      outcome: "uncertain",
+      reasonCodes: expect.arrayContaining(["compliance_uncertain"]),
+    });
+
+    const missingProduct = rawFreshPostRenderReport();
+    (missingProduct.freshCatalogCompliance.missingCatalogProductIds as string[]).push("sofa-1");
+    expect(evaluateFreshCatalogCompliance(
+      normalisePostRenderQualityReport(missingProduct, true),
+      references,
+    )).toMatchObject({
+      outcome: "failed",
+      reasonCodes: expect.arrayContaining(["selected_catalog_products_missing"]),
+    });
   });
 
   it("rejects extra fields, invalid confidence, and malformed style conflicts", () => {
@@ -215,5 +312,10 @@ describe("report-only post-render quality", () => {
     expect(prompt).toMatch(/architecture fidelity/i);
     expect(prompt).toMatch(/missing or misplaced required intervention must materially reduce this score/i);
     expect(prompt).toMatch(/do not request, recommend, instruct, or imply regeneration/i);
+    expect(prompt).not.toMatch(/fresh-catalog furnishing job/i);
+    const freshPrompt = buildPostRenderQualitySystemPrompt("Earthy Modern", [], true, true);
+    expect(freshPrompt).toMatch(/remove every photographed movable furnishing/i);
+    expect(freshPrompt).toMatch(/no generic fillers or unselected products/i);
+    expect(freshPrompt).toMatch(/Use uncertain if any check cannot be made reliably/i);
   });
 });

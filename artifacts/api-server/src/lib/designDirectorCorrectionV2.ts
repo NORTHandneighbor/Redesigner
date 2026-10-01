@@ -59,15 +59,26 @@ export function preserveApprovedDesignDirection(
 export function buildDesignDirectorV2CorrectionPrompt(
   request: V2CorrectionRequest,
 ): string {
+  const freshCatalogPolicy = request.providerInput.freshCatalogFurnishing === true;
   return [
     "Your DesignDirectorPlan contains the following objective conflicts.",
     "Revise the design while preserving your overall design intent.",
     "Do not argue with these facts. Do not invent architecture or infrastructure.",
     "Use only the remaining eligible catalog products. Return a complete replacement DesignDirectorPlan.",
+    ...(freshCatalogPolicy ? [
+      "FRESH CATALOG-ONLY POLICY: the source image is authoritative for camera pose/framing and fixed architecture, openings, layout, floor, and fixed finishes only.",
+      "Remove every photographed movable furnishing and decor item; never preserve, match, reuse, or style around photographed movable objects.",
+      "Every furnishing and decor item must be an exact remaining catalog product with a verified reference image. Add no non-catalog supportingDesign, fillers, substitutions, or invented products.",
+      "exactExistingObjectsToKeep, redesignExisting, and supportingDesign must all be empty arrays.",
+    ] : []),
     "The roomType, designIntent, functionalRequirements, transformationLevel, materialDirection, stylingDirection, negativeDirection, and wholeRoomAssessment are approved design direction and must remain unchanged.",
-    "For exactExistingObjectsToKeep.object, copy one AUTHORITATIVE SOURCE LABEL verbatim. Never embellish, combine, or rename source objects. List each source object only once.",
-    "Continue to design the entire visible room. supportingDesign remains available for generated, non-catalog furnishings and decor needed for a complete composition.",
-    V2_SUPPORTING_DESIGN_GUIDANCE,
+    ...(freshCatalogPolicy ? [] : [
+      "For exactExistingObjectsToKeep.object, copy one AUTHORITATIVE SOURCE LABEL verbatim. Never embellish, combine, or rename source objects. List each source object only once.",
+    ]),
+    ...(freshCatalogPolicy ? [] : [
+      "Continue to design the entire visible room. supportingDesign remains available for generated, non-catalog furnishings and decor needed for a complete composition.",
+      V2_SUPPORTING_DESIGN_GUIDANCE,
+    ]),
     "A rejected catalog product does not prohibit its category. supportingDesign must remain separate from catalogSelections and must not contain catalog product identities.",
     "Reassess intentional negative space versus under-design in wholeRoomAssessment.compositionAssessment.",
     "Preserve the approved design functions and compositional logic wherever objectively feasible.",
@@ -131,7 +142,7 @@ export function parseDesignDirectorV2CorrectionResponse(
     corrected.exactExistingObjectsToKeep.length;
   if (removedCount > 0) {
     log.info({
-      pipelineVersion: "v2",
+        pipelineVersion: request.providerInput.freshCatalogFurnishing ? "v2-fresh" : "v2",
       field: "exactExistingObjectsToKeep",
       removedCount,
       normalization: "duplicate_authoritative_preservation_labels",

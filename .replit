@@ -67,3 +67,4 @@ externalPort = 3000
 
 [userenv.development]
 REDESIGN_PIPELINE_VERSION = "v2"
+SKIP_STARTUP_REPLICATE_MODEL_PROBE = "true"

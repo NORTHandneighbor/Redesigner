@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CatalogReferenceWarning } from './catalogReferenceWarning';
 import type { HomeImageVariantReviewStatus } from './homeImageVariantReviewStatus';
 
 export interface HomeImageVariant {
@@ -19,4 +20,6 @@ export interface HomeImageVariant {
   shopToken?: string;
   /** Administrative review metadata. Creator download, sharing, and shopping are available when generation completes. */
   reviewStatus?: HomeImageVariantReviewStatus;
+  /** Catalog products excluded during planning or rendering for this generated variant. */
+  catalogWarnings?: CatalogReferenceWarning[];
 }

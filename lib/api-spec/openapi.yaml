@@ -1779,6 +1779,11 @@ components:
           type: string
           enum: [pending, approved, rejected]
           description: Administrative review metadata. Creator download, sharing, and shopping are available when generation completes.
+        catalogWarnings:
+          type: array
+          description: Catalog products excluded during planning or rendering for this generated variant.
+          items:
+            $ref: "#/components/schemas/CatalogReferenceWarning"
       required:
         - id
         - parentId
@@ -1837,6 +1842,10 @@ components:
           type: string
           format: uuid
           description: Browser-library capability used to list this redesign later in Saved Designs.
+        pipelineVersion:
+          type: string
+          enum: [v1, v2, v2-fresh]
+          description: Use v2-fresh for new designs based only on the uploaded photo, preserving room architecture and camera while clearing movable furniture and decor.
       required:
         - storageKey
         - roomType
@@ -1895,6 +1904,11 @@ components:
           description: User-safe failure message, present only for failed jobs
         planningError:
           $ref: "#/components/schemas/RoomLayoutPlanningFailure"
+        catalogWarnings:
+          type: array
+          description: Catalog products excluded during planning or rendering, including on failed jobs.
+          items:
+            $ref: "#/components/schemas/CatalogReferenceWarning"
       required:
         - jobId
         - status
@@ -1971,7 +1985,31 @@ components:
                 closetOpeningWidthIn:
                   type: number
                   description: Width of the relevant closet opening in inches
+            pipelineVersion:
+              type: string
+              enum: [v1, v2, v2-fresh]
+              description: Use v2-fresh to redesign from the saved uploaded room photo without preserving prior movable furnishings.
           required: [requestId]
+
+    CatalogReferenceWarning:
+      type: object
+      description: Catalog product excluded because its usable reference could not be verified.
+      properties:
+        productId:
+          type: string
+        productName:
+          type: string
+        reason:
+          type: string
+        stage:
+          type: string
+          enum: [planning, rendering]
+      required: [productId, productName, reason, stage]
+
+    CatalogReferenceWarnings:
+      type: array
+      items:
+        $ref: "#/components/schemas/CatalogReferenceWarning"
 
     SavedDesignProduct:
       type: object
@@ -2014,6 +2052,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SavedDesignProduct"
+        catalogWarnings:
+          $ref: "#/components/schemas/CatalogReferenceWarnings"
       required: [id, status, progress, error, roomType, roomDimensions, createdAt, sourceUrl, sourceStorageKey, outputUrl, thumbnailUrl, outputStorageKey, products]
 
     SavedDesignList:
@@ -2660,6 +2700,8 @@ components:
         statusToken:
           type: string
           description: Capability for polling /image-gen/render-status to refresh review status, output URL, and shopToken.
+        catalogWarnings:
+          $ref: "#/components/schemas/CatalogReferenceWarnings"
       required:
         - outputUrl
         - outputStorageKey

@@ -70,7 +70,7 @@ export async function validateAndCorrectV2Plan(
     correctedPlan = await corrector.correctPlan(request, log);
   } catch (error) {
     log.info({
-      pipelineVersion: "v2",
+      pipelineVersion: validationInput.freshCatalogFurnishing ? "v2-fresh" : "v2",
       code: "V2_CORRECTION_FAILED",
       err: String(error),
       initialConflicts: initial.result.conflicts,
@@ -87,7 +87,7 @@ export async function validateAndCorrectV2Plan(
   });
   if (corrected.result.status === "objective_conflict") {
     log.info({
-      pipelineVersion: "v2",
+      pipelineVersion: validationInput.freshCatalogFurnishing ? "v2-fresh" : "v2",
       code: "V2_CORRECTION_FAILED",
       initialConflicts: initial.result.conflicts,
       correctedConflicts: corrected.result.conflicts,

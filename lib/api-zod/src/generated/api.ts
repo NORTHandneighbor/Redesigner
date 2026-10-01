@@ -240,7 +240,8 @@ export const RestyleRoomBody = zod.object({
   "sourceToken": zod.string().describe('Expiry-enforced generation token (generateToken) issued by the upload endpoint for this exact storageKey; required to authorize paid restyling'),
   "moodId": zod.enum(['light-timeless', 'warm-collected', 'moody-cozy']).optional().describe('Optional lighting\/atmosphere mood. Affects brightness and contrast only, never the style. Defaults to warm-collected (historical behavior).'),
   "requestId": zod.string().uuid().describe('Client-generated idempotency key. Persist before the first request and reuse after any interrupted connection so the same durable job is returned.'),
-  "libraryToken": zod.string().uuid().optional().describe('Browser-library capability used to list this redesign later in Saved Designs.')
+  "libraryToken": zod.string().uuid().optional().describe('Browser-library capability used to list this redesign later in Saved Designs.'),
+  "pipelineVersion": zod.enum(['v1', 'v2', 'v2-fresh']).optional().describe('Use v2-fresh for new designs based only on the uploaded photo, preserving room architecture and camera while clearing movable furniture and decor.')
 })
 
 export const RestyleRoomResponse = zod.object({
@@ -270,7 +271,13 @@ export const GetRestyleJobStatusResponse = zod.object({
   "styleId": zod.string().optional().describe('Legacy style that was applied. Omitted for rules-led redesigns.'),
   "shopToken": zod.string().optional().describe('Token authorizing Shop the Look for this generated image. Present immediately for generated renders regardless of review status.'),
   "reviewStatus": zod.enum(['pending', 'approved', 'rejected']).optional().describe('Administrative review metadata. New completed renders are approved automatically after automated quality checks.'),
-  "statusToken": zod.string().optional().describe('Capability for polling \/image-gen\/render-status to refresh review status, output URL, and shopToken.')
+  "statusToken": zod.string().optional().describe('Capability for polling \/image-gen\/render-status to refresh review status, output URL, and shopToken.'),
+  "catalogWarnings": zod.array(zod.object({
+  "productId": zod.string(),
+  "productName": zod.string(),
+  "reason": zod.string(),
+  "stage": zod.enum(['planning', 'rendering'])
+}).describe('Catalog product excluded because its usable reference could not be verified.')).optional()
 }).optional(),
   "error": zod.string().optional().describe('User-safe failure message, present only for failed jobs'),
   "planningError": zod.object({
@@ -284,7 +291,13 @@ export const GetRestyleJobStatusResponse = zod.object({
   "depthIn": zod.number()
 }).optional()
 }))
-}).optional().describe('A safe layout could not be verified. Present for planning failures only.')
+}).optional().describe('A safe layout could not be verified. Present for planning failures only.'),
+  "catalogWarnings": zod.array(zod.object({
+  "productId": zod.string(),
+  "productName": zod.string(),
+  "reason": zod.string(),
+  "stage": zod.enum(['planning', 'rendering'])
+}).describe('Catalog product excluded because its usable reference could not be verified.')).optional().describe('Catalog products excluded during planning or rendering, including on failed jobs.')
 })
 
 
@@ -323,7 +336,13 @@ export const ListSavedDesignsResponse = zod.object({
   "widthIn": zod.number().nullable(),
   "depthIn": zod.number().nullable(),
   "heightIn": zod.number().nullable()
-}))
+})),
+  "catalogWarnings": zod.array(zod.object({
+  "productId": zod.string(),
+  "productName": zod.string(),
+  "reason": zod.string(),
+  "stage": zod.enum(['planning', 'rendering'])
+}).describe('Catalog product excluded because its usable reference could not be verified.')).optional()
 }))
 })
 
@@ -347,7 +366,8 @@ export const RegenerateSavedDesignBody = zod.object({
   "doorWidthIn": zod.number().optional().describe('Width of the relevant door opening in inches'),
   "windowWidthIn": zod.number().optional().describe('Width of the relevant window opening in inches'),
   "closetOpeningWidthIn": zod.number().optional().describe('Width of the relevant closet opening in inches')
-}).optional().describe('Optional measurements that refine the saved design without requiring another room upload')
+}).optional().describe('Optional measurements that refine the saved design without requiring another room upload'),
+  "pipelineVersion": zod.enum(['v1', 'v2', 'v2-fresh']).optional().describe('Use v2-fresh to redesign from the saved uploaded room photo without preserving prior movable furnishings.')
 }))
 
 export const RegenerateSavedDesignResponse = zod.object({
@@ -1345,7 +1365,13 @@ export const RenameHomeImageVariantResponse = zod.object({
   "label": zod.string().nullish(),
   "createdAt": zod.coerce.date(),
   "shopToken": zod.string().optional().describe('Token authorizing Shop the Look for this variant\'s generated image. Absent only for mock\/placeholder variants.'),
-  "reviewStatus": zod.enum(['pending', 'approved', 'rejected']).optional().describe('Administrative review metadata. Creator download, sharing, and shopping are available when generation completes.')
+  "reviewStatus": zod.enum(['pending', 'approved', 'rejected']).optional().describe('Administrative review metadata. Creator download, sharing, and shopping are available when generation completes.'),
+  "catalogWarnings": zod.array(zod.object({
+  "productId": zod.string(),
+  "productName": zod.string(),
+  "reason": zod.string(),
+  "stage": zod.enum(['planning', 'rendering'])
+}).describe('Catalog product excluded because its usable reference could not be verified.')).optional().describe('Catalog products excluded during planning or rendering for this generated variant.')
 })
 
 
@@ -1380,7 +1406,13 @@ export const ReviewHomeImageVariantResponse = zod.object({
   "label": zod.string().nullish(),
   "createdAt": zod.coerce.date(),
   "shopToken": zod.string().optional().describe('Token authorizing Shop the Look for this variant\'s generated image. Absent only for mock\/placeholder variants.'),
-  "reviewStatus": zod.enum(['pending', 'approved', 'rejected']).optional().describe('Administrative review metadata. Creator download, sharing, and shopping are available when generation completes.')
+  "reviewStatus": zod.enum(['pending', 'approved', 'rejected']).optional().describe('Administrative review metadata. Creator download, sharing, and shopping are available when generation completes.'),
+  "catalogWarnings": zod.array(zod.object({
+  "productId": zod.string(),
+  "productName": zod.string(),
+  "reason": zod.string(),
+  "stage": zod.enum(['planning', 'rendering'])
+}).describe('Catalog product excluded because its usable reference could not be verified.')).optional().describe('Catalog products excluded during planning or rendering for this generated variant.')
 })
 
 
@@ -1408,7 +1440,13 @@ export const CreateHomeImageVariantResponse = zod.object({
   "label": zod.string().nullish(),
   "createdAt": zod.coerce.date(),
   "shopToken": zod.string().optional().describe('Token authorizing Shop the Look for this variant\'s generated image. Absent only for mock\/placeholder variants.'),
-  "reviewStatus": zod.enum(['pending', 'approved', 'rejected']).optional().describe('Administrative review metadata. Creator download, sharing, and shopping are available when generation completes.')
+  "reviewStatus": zod.enum(['pending', 'approved', 'rejected']).optional().describe('Administrative review metadata. Creator download, sharing, and shopping are available when generation completes.'),
+  "catalogWarnings": zod.array(zod.object({
+  "productId": zod.string(),
+  "productName": zod.string(),
+  "reason": zod.string(),
+  "stage": zod.enum(['planning', 'rendering'])
+}).describe('Catalog product excluded because its usable reference could not be verified.')).optional().describe('Catalog products excluded during planning or rendering for this generated variant.')
 })
 
 
@@ -1427,7 +1465,13 @@ export const ListHomeImageVariantsResponseItem = zod.object({
   "label": zod.string().nullish(),
   "createdAt": zod.coerce.date(),
   "shopToken": zod.string().optional().describe('Token authorizing Shop the Look for this variant\'s generated image. Absent only for mock\/placeholder variants.'),
-  "reviewStatus": zod.enum(['pending', 'approved', 'rejected']).optional().describe('Administrative review metadata. Creator download, sharing, and shopping are available when generation completes.')
+  "reviewStatus": zod.enum(['pending', 'approved', 'rejected']).optional().describe('Administrative review metadata. Creator download, sharing, and shopping are available when generation completes.'),
+  "catalogWarnings": zod.array(zod.object({
+  "productId": zod.string(),
+  "productName": zod.string(),
+  "reason": zod.string(),
+  "stage": zod.enum(['planning', 'rendering'])
+}).describe('Catalog product excluded because its usable reference could not be verified.')).optional().describe('Catalog products excluded during planning or rendering for this generated variant.')
 })
 export const ListHomeImageVariantsResponse = zod.array(ListHomeImageVariantsResponseItem)
 

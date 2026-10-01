@@ -9,6 +9,7 @@ import {
 import {
   buildSemanticSourceRegistry,
   normalizeSemanticOperation,
+  normalizeSemanticOperations,
   type SemanticSourceRegistry,
 } from "./semanticOperationRegistry.js";
 
@@ -105,6 +106,8 @@ export interface V2ValidationInput {
     ceilingHeightFt?: number;
   };
   permissions?: V2RedesignPermissions;
+  /** Enforces a new-job empty-room, catalog-only furnishing contract. */
+  freshCatalogFurnishing?: boolean;
 }
 
 export interface V2ValidationDiagnostics {
@@ -336,6 +339,11 @@ function refersToObservedObject(value: string, analysis: RoomAnalysis): boolean 
       ...analysis.fixedElements.builtIns.map((entry) => ({ value: entry, fixed: true })),
       ...analysis.fixedElements.permanentFeatures.map((entry) => ({ value: entry, fixed: true })),
     ];
+    if (/\bottoman\b/i.test(value)) {
+      return sourceEntries.some((entry) =>
+        /\bottoman\b/i.test(entry.value) &&
+        canonicalizeObservedObject(entry.value)?.canonicalType === "coffee-table");
+    }
     if (sourceEntries.some((entry) => {
       const canonical = canonicalizeObservedObject(entry.value);
         return canonical?.canonicalType === requested.canonicalType;
@@ -735,6 +743,67 @@ function statusFor(
     : "passed";
 }
 
+const FRESH_MOVABLE_OBJECT =
+  /\b(?:furnishings?|furniture|movable items?|decor(?:ations?)?|accessories|desks?|chairs?|sofas?|couches?|sectionals?|beds?|nightstands?|tables?|consoles?|credenzas?|cabinets?|shelves|shelving|bookcases?|storage units?|ottomans?|benches|stools|plants?|greenery|trees?|branches?|rugs?|baskets?|pillows?|cushions?|throws?|artworks?|prints?|posters?|vases?|ceramics?|vessels?|books?|trays?|bowls?|sculptures?|ornaments?|candles?|flowers?|lamps?|curtains?|drapes?|shades?)\b/gi;
+const FRESH_PRESERVE_VERB =
+  /\b(?:keep|retain|preserve|reuse|restyle|reupholster|leave|match)\b/i;
+const FRESH_FINISH_TARGET =
+  /\b(?:walls?|wall paint|wall finish|floors?|flooring|ceiling|doors?|windows?|trim|baseboards?|panel(?:ing)?|millwork|built-?ins?|permanent features?|fireplace|wood cap|architecture|fixed finishes?)\b/i;
+const FRESH_FINISH_ACTION =
+  /\b(?:repaint(?:ing|ed)?|paint(?:ing|ed)?|refinish(?:ing|ed)?|stain(?:ing|ed)?|recolor(?:ing|ed)?|replace|change|alter|cover|redo|apply)\b/i;
+
+function requestsFreshMovablePreservation(text: string): boolean {
+  for (const statement of text.split(/[.!?;]/)) {
+    FRESH_MOVABLE_OBJECT.lastIndex = 0;
+    const hasMovableObject = FRESH_MOVABLE_OBJECT.test(statement);
+    if (FRESH_PRESERVE_VERB.test(statement) && hasMovableObject &&
+      !/\b(?:do not|don't|never|avoid|without)\b.{0,35}\b(?:keep|retain|preserve|reuse|restyle|leave|match)\b/i
+        .test(statement)) {
+      return true;
+    }
+    if (/\b(?:do not|don't|never|avoid)\s+(?:remove|replace|discard|clear|move)\b/i.test(statement) &&
+      hasMovableObject) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function requestsFreshFixedFinishChange(text: string): boolean {
+  for (const statement of text.split(/[.!?;]/)) {
+    if (!FRESH_FINISH_TARGET.test(statement) || !FRESH_FINISH_ACTION.test(statement)) continue;
+    if (/\b(?:do not|don't|never|avoid|without)\b.{0,40}\b(?:repaint|paint|refinish|stain|recolor|replace|change|alter|cover|redo|apply)\b/i
+      .test(statement)) continue;
+    return true;
+  }
+  return false;
+}
+
+function requestsUnselectedFreshObject(
+  text: string,
+  selectedProductNames: string[],
+): boolean {
+  for (const statement of text.split(/[.!?;]/)) {
+    const selectedSpans = selectedProductNames.flatMap((name) => {
+      if (!name.trim()) return [];
+      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return [...statement.matchAll(new RegExp(`\\b${escaped}\\b`, "gi"))]
+        .map((match) => ({ start: match.index!, end: match.index! + match[0].length }));
+    });
+    FRESH_MOVABLE_OBJECT.lastIndex = 0;
+    for (const object of statement.matchAll(FRESH_MOVABLE_OBJECT)) {
+      const start = object.index!;
+      const end = start + object[0].length;
+      if (selectedSpans.some((span) => start >= span.start && end <= span.end)) continue;
+      const beforeObject = statement.slice(0, start);
+      if (/\b(?:no|not|do not|don't|never|avoid|exclude|without|remove|discard)\b[^.;]{0,50}$/i
+        .test(beforeObject)) continue;
+      return true;
+    }
+  }
+  return false;
+}
+
 export function evaluateV2DesignDirectorPlan(
   input: V2ValidationInput,
 ): V2ValidationEvaluation {
@@ -749,9 +818,89 @@ export function evaluateV2DesignDirectorPlan(
     input.eligibleCatalogCandidates.flatMap((candidate) =>
       candidate.id ? [[candidate.id, candidate] as const] : []),
   );
+  if (input.freshCatalogFurnishing) {
+    if (input.plan.catalogSelections.length === 0) {
+      add(conflicts, "V2_INVALID_CATALOG_ID",
+        "A fresh-catalog plan must select at least one verified catalog product.");
+    }
+    for (const kept of input.plan.exactExistingObjectsToKeep) {
+      add(conflicts, "V2_INVALID_EXACT_PRESERVE",
+        "Fresh-catalog jobs must remove every photographed movable item and cannot preserve source furnishings.",
+        { affectedInstruction: kept.object });
+    }
+    for (const instruction of input.plan.redesignExisting) {
+      add(conflicts, "V2_INVALID_EXACT_PRESERVE",
+        "Fresh-catalog jobs cannot retain, restyle, or modify photographed movable items.",
+        { affectedInstruction: instruction });
+    }
+    for (const support of input.plan.supportingDesign) {
+      add(conflicts, "V2_INVALID_CATALOG_ID",
+        "Fresh-catalog jobs cannot add non-catalog supporting design or movable fillers.",
+        { affectedInstruction: `${support.item}: ${support.placementIntent}` });
+    }
+    const selectedProductNames = input.plan.catalogSelections.flatMap((selection) => {
+      const candidate = candidates.get(selection.productId);
+      return candidate ? [candidate.name] : [];
+    });
+    const freshRendererProse = [
+      input.plan.designIntent,
+      ...input.plan.functionalRequirements,
+      ...input.plan.catalogSelections.flatMap((selection) => [
+        selection.role, selection.placementIntent, selection.designPurpose,
+      ]),
+      ...input.plan.supportingDesign.flatMap((item) => [
+        item.item, item.placementIntent, item.designPurpose,
+      ]),
+      ...input.plan.exactExistingObjectsToKeep.flatMap((item) => [item.object, item.reason]),
+      ...input.plan.redesignExisting,
+      ...input.plan.designMoves.map((move) => move.instruction),
+      input.plan.materialDirection,
+      input.plan.lightingDirection,
+      input.plan.stylingDirection,
+      input.plan.negativeDirection ?? "",
+      input.plan.wholeRoomAssessment.rationale,
+      input.plan.wholeRoomAssessment.compositionAssessment,
+    ];
+    for (const instruction of freshRendererProse) {
+      if (requestsFreshMovablePreservation(instruction)) {
+        add(conflicts, "V2_INVALID_EXACT_PRESERVE",
+          "Fresh-catalog plans cannot preserve photographed movable furnishings in any renderer-bearing field.",
+          { affectedInstruction: instruction });
+      }
+      if (requestsFreshFixedFinishChange(instruction)) {
+        add(conflicts, "V2_UNAUTHORIZED_FINISH_CHANGE",
+          "Fresh-catalog plans must preserve all observed fixed finishes unchanged.",
+          { affectedInstruction: instruction });
+      }
+    }
+    const freshObjectProse = [
+      input.plan.designIntent,
+      ...input.plan.catalogSelections.flatMap((selection) => [
+        selection.placementIntent, selection.designPurpose,
+      ]),
+      ...input.plan.supportingDesign.flatMap((item) => [
+        item.item, item.placementIntent, item.designPurpose,
+      ]),
+      ...input.plan.designMoves.map((move) => move.instruction),
+      input.plan.materialDirection,
+      input.plan.lightingDirection,
+      input.plan.stylingDirection,
+      input.plan.negativeDirection ?? "",
+      input.plan.wholeRoomAssessment.rationale,
+      input.plan.wholeRoomAssessment.compositionAssessment,
+    ];
+    for (const instruction of freshObjectProse) {
+      if (requestsUnselectedFreshObject(instruction, selectedProductNames)) {
+        add(conflicts, "V2_INVALID_CATALOG_ID",
+          "Fresh-catalog plans may refer only to selected catalog products; unselected furnishings and decor are forbidden.",
+          { affectedInstruction: instruction });
+      }
+    }
+  }
   // Normalize every plan-bearing instruction once at the evaluation boundary.
   // Validators below consume these records rather than reparsing raw prose.
   const normalizedCache = new Map<string, ReturnType<typeof normalizeSemanticOperation>>();
+  const expandedNormalizedCache = new Map<string, ReturnType<typeof normalizeSemanticOperation>[]>();
   const normalizeOnce = (instruction: string) => {
     const existing = normalizedCache.get(instruction);
     if (existing) return existing;
@@ -759,19 +908,49 @@ export function evaluateV2DesignDirectorPlan(
     normalizedCache.set(instruction, normalized);
     return normalized;
   };
+  const normalizeOperationsOnce = (instruction: string) => {
+    const existing = expandedNormalizedCache.get(instruction);
+    if (existing) return existing;
+    const normalized = normalizeSemanticOperations(instruction, semanticRegistry);
+    expandedNormalizedCache.set(instruction, normalized);
+    return normalized;
+  };
+  const expandInstruction = (
+    instruction: string,
+    normalizationText = instruction,
+  ) => normalizeOperationsOnce(normalizationText).map((normalizedOperation) => ({
+    instruction,
+    normalizedOperation,
+  }));
   const normalizedPlan = {
     redesignExisting: input.plan.redesignExisting.map(normalizeOnce),
+    redesignExistingOperations: input.plan.redesignExisting.flatMap((instruction) =>
+      normalizeOperationsOnce(instruction).map((normalizedOperation) => ({
+        instruction,
+        normalizedOperation,
+      }))),
     designMoves: input.plan.designMoves.map((move) => normalizeOnce(move.instruction)),
+    designMoveOperations: input.plan.designMoves.flatMap((move) =>
+      expandInstruction(move.instruction)),
     catalogSelections: input.plan.catalogSelections.map((selection) =>
       normalizeOnce(`${selection.placementIntent} ${candidates.get(selection.productId)?.name ?? ""}`)),
+    catalogSelectionOperations: input.plan.catalogSelections.flatMap((selection) =>
+      expandInstruction(selection.placementIntent,
+        `${selection.placementIntent} ${candidates.get(selection.productId)?.name ?? ""}`)),
     supportingDesign: input.plan.supportingDesign.map((support) => ({
       item: normalizeOnce(support.item),
       placementIntent: normalizeOnce(support.placementIntent),
       designPurpose: normalizeOnce(support.designPurpose),
     })),
+    supportingDesignOperations: input.plan.supportingDesign.flatMap((support) => [
+      ...expandInstruction(support.item),
+      ...expandInstruction(support.placementIntent),
+      ...expandInstruction(support.designPurpose),
+    ]),
     exactExistingObjectsToKeep: input.plan.exactExistingObjectsToKeep.map((kept) =>
       normalizeOnce(`Preserve ${kept.object}`)),
     lightingDirection: normalizeOnce(input.plan.lightingDirection),
+    lightingDirectionOperations: expandInstruction(input.plan.lightingDirection),
   };
   const records = new Map(input.catalogRecords.map((record) => [record.id, record]));
   const selections = new Map(
@@ -925,22 +1104,11 @@ export function evaluateV2DesignDirectorPlan(
   }
 
   const positiveInstructions = [
-    ...input.plan.redesignExisting.map((instruction, index) => ({
-      instruction, normalizedOperation: normalizedPlan.redesignExisting[index]!,
-    })),
-    ...input.plan.designMoves.map((move, index) => ({
-      instruction: move.instruction, normalizedOperation: normalizedPlan.designMoves[index]!,
-    })),
-    ...input.plan.catalogSelections.map((selection, index) => ({
-      instruction: selection.placementIntent,
-      normalizedOperation: normalizedPlan.catalogSelections[index]!,
-    })),
-    ...input.plan.supportingDesign.flatMap((item, index) => [
-      { instruction: item.item, normalizedOperation: normalizedPlan.supportingDesign[index]!.item },
-      { instruction: item.placementIntent, normalizedOperation: normalizedPlan.supportingDesign[index]!.placementIntent },
-      { instruction: item.designPurpose, normalizedOperation: normalizedPlan.supportingDesign[index]!.designPurpose },
-    ]),
-    { instruction: input.plan.lightingDirection, normalizedOperation: normalizedPlan.lightingDirection },
+    ...normalizedPlan.redesignExistingOperations,
+    ...normalizedPlan.designMoveOperations,
+    ...normalizedPlan.catalogSelectionOperations,
+    ...normalizedPlan.supportingDesignOperations,
+    ...normalizedPlan.lightingDirectionOperations,
   ];
   for (const { instruction, normalizedOperation } of positiveInstructions) {
     if (normalizedOperation.anchorText &&
@@ -980,17 +1148,12 @@ export function evaluateV2DesignDirectorPlan(
       (Boolean(normalizedOperation.anchorText) ||
         ["curtain", "window-covering"].includes(normalizedOperation.targetCanonicalType ?? "")) &&
       !normalizedOperation.affectsArchitecture;
-    const movableExistingTarget =
-      Boolean(normalizedOperation.targetObjectId) &&
-      normalizedOperation.fixed === false &&
-      !normalizedOperation.affectsArchitecture;
     if ((normalizedOperation.geometryMutation ||
       normalizedOperation.infrastructureMutation ||
       (normalizedOperation.ceilingInstallationRequest &&
         !ceilingInstallationObserved && !permissions.construction.electrical) ||
       normalizedOperation.unknownRiskAction) &&
       !placementOnlyInstallation &&
-      !movableExistingTarget &&
       !authorizedMillworkConstruction) {
       add(conflicts, "V2_INVENTED_ARCHITECTURE",
         "The plan attempts to alter locked architecture geometry.",
@@ -1092,8 +1255,7 @@ export function evaluateV2DesignDirectorPlan(
   }
 
   const allowedRefinement = /\b(wall|paint|panel|wood|cap|trim|finish|cabinets?|cabinetry|built-?in|art|prints?|posters?|printer|supply|desk|cable|cord|power|trash|waste|bin|bag|basket|paper|container|clutter|outlet|hardware|handle|pull|knob)\b/i;
-  for (const [instructionIndex, instruction] of input.plan.redesignExisting.entries()) {
-    const normalizedOperation = normalizedPlan.redesignExisting[instructionIndex]!;
+  for (const { instruction, normalizedOperation } of normalizedPlan.redesignExistingOperations) {
     if (normalizedOperation.operation === "unknown" &&
       !normalizedOperation.geometryMutation) {
       const referencedSource = normalizedOperation.targetStatus !== "absent";
@@ -1146,11 +1308,15 @@ export function evaluateV2DesignDirectorPlan(
     const targetText = normalizedOperation.targetText;
     const referencedObjects = normalizedOperation.targetCanonicalType
       ? [normalizedOperation.targetCanonicalType] : [];
-    const evidenceStatus = normalizedOperation.targetStatus;
     const hasStructuredRegistry = Boolean(input.roomAnalysis.observedObjects);
+    const legacyRestyleMatch = normalizedOperation.operation === "restyle" &&
+      !hasStructuredRegistry && referencedObjects.length > 0
+      ? observedInstructionMatch(targetText, input.roomAnalysis)
+      : undefined;
+    const evidenceStatus = legacyRestyleMatch?.status ?? normalizedOperation.targetStatus;
     const permittedSubjectiveRefinement =
-      normalizedOperation.operation === "restyle" ||
-      normalizedOperation.operation === "refinish";
+      normalizedOperation.operation === "refinish" ||
+      (normalizedOperation.operation === "restyle" && referencedObjects.length === 0);
     if (evidenceStatus !== "valid" &&
       !permittedSubjectiveRefinement &&
       ((hasStructuredRegistry && referencedObjects.length > 0) ||
@@ -1163,7 +1329,8 @@ export function evaluateV2DesignDirectorPlan(
       const conflict = conflicts[conflicts.length - 1]!;
        conflict.canonicalTarget = normalizedOperation.targetCanonicalType ?? "unknown object";
       conflict.operation = "redesign existing";
-       conflict.authoritativeSourceFact = normalizedOperation.sourceFact;
+        conflict.authoritativeSourceFact = legacyRestyleMatch?.fact ??
+          normalizedOperation.sourceFact;
       conflict.issueType = "evidence";
        conflict.evidenceStatus = evidenceStatus;
       conflict.allowedOperations = ["redesign verified observed object"];
@@ -1171,9 +1338,7 @@ export function evaluateV2DesignDirectorPlan(
     }
   }
 
-  for (const [moveIndex, move] of input.plan.designMoves.entries()) {
-    const instruction = move.instruction;
-    const normalizedOperation = normalizedPlan.designMoves[moveIndex]!;
+  for (const { instruction, normalizedOperation } of normalizedPlan.designMoveOperations) {
     const referencedObjects = normalizedOperation.targetCanonicalType
       ? [normalizedOperation.targetCanonicalType] : [];
     if (referencedObjects.length === 0) continue;

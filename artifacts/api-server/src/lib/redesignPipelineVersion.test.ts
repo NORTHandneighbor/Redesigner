@@ -3,6 +3,7 @@ import {
   REDESIGN_PIPELINE_VERSION_ENV,
   configuredRedesignPipelineVersion,
   isDesignDirectorV2Enabled,
+  isV2PipelineVersion,
   parseRedesignPipelineVersion,
 } from "./redesignPipelineVersion.js";
 
@@ -14,16 +15,26 @@ afterEach(() => {
 });
 
 describe("redesign pipeline version", () => {
-  it("keeps V1 as the default", () => {
+  it("uses fresh catalog furnishing for new jobs by default", () => {
     delete process.env[REDESIGN_PIPELINE_VERSION_ENV];
-    expect(configuredRedesignPipelineVersion()).toBe("v1");
-    expect(isDesignDirectorV2Enabled()).toBe(false);
+    expect(configuredRedesignPipelineVersion()).toBe("v2-fresh");
+    expect(isDesignDirectorV2Enabled()).toBe(true);
   });
 
-  it("enables only the explicit V2 value", () => {
+  it("upgrades the former V2 setting only for new requests", () => {
     process.env[REDESIGN_PIPELINE_VERSION_ENV] = "v2";
-    expect(configuredRedesignPipelineVersion()).toBe("v2");
+    expect(configuredRedesignPipelineVersion()).toBe("v2-fresh");
     expect(isDesignDirectorV2Enabled()).toBe(true);
+  });
+
+  it("recognizes frozen V2 jobs without relabeling their version", () => {
+    expect(parseRedesignPipelineVersion("v2")).toBe("v2");
+    expect(isV2PipelineVersion("v2")).toBe(true);
+    expect(isV2PipelineVersion("v2-fresh")).toBe(true);
+    expect(isV2PipelineVersion("v1")).toBe(false);
+    process.env[REDESIGN_PIPELINE_VERSION_ENV] = "v1";
+    expect(configuredRedesignPipelineVersion()).toBe("v1");
+    expect(isDesignDirectorV2Enabled()).toBe(false);
   });
 
   it("rejects unknown versions instead of silently changing behavior", () => {

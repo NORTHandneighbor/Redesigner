@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import {
   catalogItems,
   db,
@@ -18,6 +18,11 @@ import { generateRoomProgram, type RoomProgram } from "./roomProgram.js";
 import { enrichCatalogCandidatesForProgram } from "./catalogCasting.js";
 import { buildFurnishingCandidateSnapshot } from "./interiorRestyle.js";
 import { matchCatalogItems } from "./catalogMatch.js";
+import {
+  hydrateAndVerifyCatalogReferences,
+  type CatalogReferenceWarning,
+} from "./catalogReferenceVerification.js";
+import { isV2PipelineVersion, V2_PIPELINE_VERSIONS } from "./redesignPipelineVersion.js";
 import { configuredDesignDirectorV2Provider } from "./designDirectorProviderV2.js";
 import { configuredDesignDirectorV2Corrector } from "./designDirectorCorrectionV2.js";
 import {
@@ -39,6 +44,10 @@ import {
   type V2CatalogRecord,
 } from "./designDirectorValidationV2.js";
 import {
+  evaluateFreshCatalogCompliance,
+  type FreshCatalogComplianceDiagnostic,
+} from "./designImageQuality.js";
+import {
   V2CorrectionFailedError,
   validateAndCorrectV2Plan,
 } from "./designDirectorGuardrailV2.js";
@@ -58,6 +67,13 @@ const activeV2JobIds = new Set<string>();
 const activeV2Stages = new Map<string, V2ReceiptStage>();
 const objectStorageService = new ObjectStorageService();
 
+class FreshCatalogQualityError extends Error {
+  constructor(readonly diagnostic: FreshCatalogComplianceDiagnostic) {
+    super("Fresh-catalog image quality checks did not pass.");
+    this.name = "FreshCatalogQualityError";
+  }
+}
+
 async function gradeStoredV2Output(
   job: RestyleJob,
   buffer: Buffer,
@@ -69,7 +85,7 @@ async function gradeStoredV2Output(
   const selectedProducts = products.filter((product) => product.id && selectedIds.has(product.id));
   const manifest = buildImageRoleManifest(selectedProducts, selectedProducts.length);
   const sourceUrl = await objectStorageService.getSignedDownloadUrl(job.sourceStorageKey, 3600);
-  return gradePostRenderQuality(
+  const report = await gradePostRenderQuality(
     sourceUrl,
     `data:image/png;base64,${buffer.toString("base64")}`,
     job.styleId ?? "earthy-modern",
@@ -79,7 +95,19 @@ async function gradeStoredV2Output(
       productId: entry.productId, productName: entry.productName,
       requiredRole: entry.requiredRole, url: entry.referenceUrl, prominent: true,
     })),
+    job.pipelineVersion === "v2-fresh",
   );
+  if (job.pipelineVersion === "v2-fresh") {
+    const diagnostic = evaluateFreshCatalogCompliance(report, manifest.map((entry) => ({
+      productId: entry.productId,
+      productName: entry.productName,
+      requiredRole: entry.requiredRole,
+      url: entry.referenceUrl,
+      prominent: true,
+    })));
+    if (diagnostic.outcome !== "pass") throw new FreshCatalogQualityError(diagnostic);
+  }
+  return report;
 }
 
 async function finalizeStoredV2Output(
@@ -112,7 +140,9 @@ async function finalizeStoredV2Output(
       qc: { report },
     },
     updatedAt: new Date(),
-  }).where(and(eq(restyleJobsTable.id, job.id), eq(restyleJobsTable.pipelineVersion, "v2")));
+  }).where(and(eq(restyleJobsTable.id, job.id), inArray(
+    restyleJobsTable.pipelineVersion, [...V2_PIPELINE_VERSIONS],
+  )));
 }
 
 function hasCatalogReference(row: typeof catalogItems.$inferSelect): boolean {
@@ -127,6 +157,95 @@ function hasCatalogReference(row: typeof catalogItems.$inferSelect): boolean {
   } catch {
     return false;
   }
+}
+
+function architectureOnlyRoomAnalysis(analysis: RoomAnalysis): RoomAnalysis {
+  return {
+    ...analysis,
+    existingFurnishings: [],
+    functionCriticalItems: [],
+    observedObjects: analysis.observedObjects?.filter((object) => object.fixed),
+  };
+}
+
+async function currentReferenceRows(candidates: CatalogPromptItem[]) {
+  const ids = candidates.flatMap((candidate) => candidate.id ? [candidate.id] : []);
+  if (ids.length === 0) return [];
+  return db.select().from(catalogItems).where(inArray(catalogItems.id, ids));
+}
+
+function priorCatalogWarnings(job: RestyleJob): CatalogReferenceWarning[] {
+  const snapshot = job.candidateSnapshot;
+  const warnings = snapshot && typeof snapshot === "object"
+    ? (snapshot as { catalogReferenceWarnings?: unknown }).catalogReferenceWarnings
+    : undefined;
+  return Array.isArray(warnings) ? warnings as CatalogReferenceWarning[] : [];
+}
+
+async function persistCatalogWarnings(
+  job: RestyleJob,
+  warnings: CatalogReferenceWarning[],
+  candidateSnapshot?: Record<string, unknown>,
+): Promise<void> {
+  const uniqueWarnings = [...new Map(
+    warnings.map((warning) => [
+      `${warning.stage}:${warning.productId}:${warning.reason}`,
+      warning,
+    ]),
+  ).values()];
+  const currentSnapshot = candidateSnapshot ?? (
+    job.candidateSnapshot && typeof job.candidateSnapshot === "object"
+      ? job.candidateSnapshot as Record<string, unknown>
+      : {}
+  );
+  const snapshot = { ...currentSnapshot, catalogReferenceWarnings: uniqueWarnings };
+  job.candidateSnapshot = snapshot as RestyleJob["candidateSnapshot"];
+  job.designDirectorValidation = {
+    ...(job.designDirectorValidation && typeof job.designDirectorValidation === "object"
+      ? job.designDirectorValidation : {}),
+    catalogReferenceWarnings: uniqueWarnings,
+  };
+  const currentSnapshotWarnings = sql`CASE
+    WHEN jsonb_typeof(${restyleJobsTable.candidateSnapshot}->'catalogReferenceWarnings') = 'array'
+      THEN ${restyleJobsTable.candidateSnapshot}->'catalogReferenceWarnings'
+    ELSE '[]'::jsonb
+  END`;
+  const snapshotWarnings = sql`(
+    SELECT COALESCE(jsonb_agg(DISTINCT warning), '[]'::jsonb)
+    FROM jsonb_array_elements(
+      ${currentSnapshotWarnings} || ${JSON.stringify(uniqueWarnings)}::jsonb
+    ) AS expanded(warning)
+  )`;
+  const validationWarnings = sql`(
+    SELECT COALESCE(jsonb_agg(DISTINCT warning), '[]'::jsonb)
+    FROM jsonb_array_elements(
+      CASE
+        WHEN jsonb_typeof(${restyleJobsTable.designDirectorValidation}->'catalogReferenceWarnings') = 'array'
+          THEN ${restyleJobsTable.designDirectorValidation}->'catalogReferenceWarnings'
+        ELSE '[]'::jsonb
+      END || ${JSON.stringify(uniqueWarnings)}::jsonb
+    ) AS expanded(warning)
+  )`;
+  const snapshotBase = candidateSnapshot
+    ? sql`COALESCE(${restyleJobsTable.candidateSnapshot}, '{}'::jsonb) || ${JSON.stringify(candidateSnapshot)}::jsonb`
+    : sql`COALESCE(${restyleJobsTable.candidateSnapshot}, '{}'::jsonb)`;
+  await db.update(restyleJobsTable).set({
+    candidateSnapshot: sql`jsonb_set(
+      ${snapshotBase},
+      '{catalogReferenceWarnings}',
+      ${snapshotWarnings},
+      true
+    )`,
+    designDirectorValidation: sql`jsonb_set(
+      COALESCE(${restyleJobsTable.designDirectorValidation}, '{}'::jsonb),
+      '{catalogReferenceWarnings}',
+      ${validationWarnings},
+      true
+    )`,
+    updatedAt: new Date(),
+  }).where(and(eq(restyleJobsTable.id, job.id), inArray(
+    restyleJobsTable.pipelineVersion, [...V2_PIPELINE_VERSIONS],
+  )));
 }
 
 export async function loadCurrentCatalogRecords(
@@ -159,7 +278,7 @@ async function claimQueuedV2Job(jobId: string): Promise<RestyleJob | undefined> 
     .where(and(
       eq(restyleJobsTable.id, jobId),
       eq(restyleJobsTable.status, "queued"),
-      eq(restyleJobsTable.pipelineVersion, "v2"),
+      inArray(restyleJobsTable.pipelineVersion, [...V2_PIPELINE_VERSIONS]),
     ))
     .returning();
   return job;
@@ -181,7 +300,41 @@ async function compileRenderAndPersistV2Plan(
   sourceImageUrl: string,
   log: PipelineLogger,
 ): Promise<void> {
-  const candidateById = new Map(candidates.flatMap((candidate) =>
+  const freshCatalogFurnishing = job.pipelineVersion === "v2-fresh";
+  let renderCandidates = candidates;
+  if (freshCatalogFurnishing) {
+    const rows = await currentReferenceRows(candidates);
+    const verification = await hydrateAndVerifyCatalogReferences(
+      candidates,
+      rows,
+      undefined,
+      "rendering",
+    );
+    const warnings = [...priorCatalogWarnings(job), ...verification.warnings];
+    await persistCatalogWarnings(job, warnings);
+    const verifiedById = new Map(verification.candidates.flatMap((candidate) =>
+      candidate.id ? [[candidate.id, candidate] as const] : []));
+    const missing = plan.catalogSelections.filter((selection) =>
+      !verifiedById.has(selection.productId));
+    if (missing.length > 0) {
+      job.products = verification.candidates;
+      await db.update(restyleJobsTable).set({
+        products: verification.candidates,
+        prompt: "Fresh-catalog render aborted because a selected product reference became unusable.",
+        updatedAt: new Date(),
+      }).where(and(eq(restyleJobsTable.id, job.id), inArray(
+        restyleJobsTable.pipelineVersion, [...V2_PIPELINE_VERSIONS],
+      )));
+      throw new Error(
+        `Fresh-catalog product references became unusable before rendering: ${
+          missing.map((selection) => selection.productId).join(", ")
+        }`,
+      );
+    }
+    renderCandidates = plan.catalogSelections.map((selection) =>
+      verifiedById.get(selection.productId)!);
+  }
+  const candidateById = new Map(renderCandidates.flatMap((candidate) =>
     candidate.id ? [[candidate.id, candidate] as const] : []));
   const selectedProducts = plan.catalogSelections.map((selection) => {
     const candidate = candidateById.get(selection.productId);
@@ -196,6 +349,7 @@ async function compileRenderAndPersistV2Plan(
       plan,
       originalRoomImage: sourceImageUrl,
       eligibleCatalogCandidates: selectedProducts,
+      freshCatalogFurnishing,
     }));
   const imageRoleManifest = buildImageRoleManifest(selectedProducts, selectedProducts.length)
     .filter((entry) => compilation.references.some((reference) =>
@@ -210,7 +364,9 @@ async function compileRenderAndPersistV2Plan(
     terminalFailureCode: null,
     errorMessage: null,
     updatedAt: new Date(),
-  }).where(and(eq(restyleJobsTable.id, job.id), eq(restyleJobsTable.pipelineVersion, "v2")));
+  }).where(and(eq(restyleJobsTable.id, job.id), inArray(
+    restyleJobsTable.pipelineVersion, [...V2_PIPELINE_VERSIONS],
+  )));
 
   activeV2Stages.set(job.id, "image_generation");
   const rendered = await runV2Stage(job.id, "image_generation", () => callInteriorDesign(
@@ -228,7 +384,7 @@ async function compileRenderAndPersistV2Plan(
           updatedAt: new Date(),
         }).where(and(
           eq(restyleJobsTable.id, job.id),
-          eq(restyleJobsTable.pipelineVersion, "v2"),
+          inArray(restyleJobsTable.pipelineVersion, [...V2_PIPELINE_VERSIONS]),
         ));
       },
     },
@@ -249,13 +405,17 @@ async function compileRenderAndPersistV2Plan(
       .webp({ quality: 82, effort: 4 }).toBuffer();
     await objectStorageService.uploadBuffer(thumbnail, "image/webp", thumbnailId);
     await db.update(restyleJobsTable).set({
-      outputStorageKey: outputKey,
-      outputThumbnailStorageKey: thumbnailKey,
+      ...(job.pipelineVersion === "v2-fresh" ? {} : {
+        outputStorageKey: outputKey,
+        outputThumbnailStorageKey: thumbnailKey,
+      }),
       gradingStatus: rendered.graded ? "graded" : "ungraded",
       graderOutcome: rendered.graded ? "graded" : "ungraded",
       structuralGrade: rendered.structuralGrade,
       updatedAt: new Date(),
-    }).where(and(eq(restyleJobsTable.id, job.id), eq(restyleJobsTable.pipelineVersion, "v2")));
+    }).where(and(eq(restyleJobsTable.id, job.id), inArray(
+      restyleJobsTable.pipelineVersion, [...V2_PIPELINE_VERSIONS],
+    )));
   }, { attempt: 1 });
 
   job.designDirectorPlan = plan;
@@ -288,6 +448,10 @@ async function runDesignDirectorV2Job(
     log.info({ pipelineVersion: "v2", jobId }, "V2 durable job was not claimable");
     return;
   }
+  if (!isV2PipelineVersion(job.pipelineVersion)) {
+    throw new Error(`Unsupported pipeline version ${job.pipelineVersion} reached the V2 worker`);
+  }
+  const freshCatalogFurnishing = job.pipelineVersion === "v2-fresh";
   // Seed only missing skipped stages. Existing attempts survive restart.
   const existingReceipts = job.stageReceipts && typeof job.stageReceipts === "object"
     ? job.stageReceipts as Record<string, unknown>
@@ -330,7 +494,7 @@ async function runDesignDirectorV2Job(
       .set({ roomAnalysis, updatedAt: new Date() })
       .where(and(
         eq(restyleJobsTable.id, jobId),
-        eq(restyleJobsTable.pipelineVersion, "v2"),
+        inArray(restyleJobsTable.pipelineVersion, [...V2_PIPELINE_VERSIONS]),
       ));
   }
   let candidates = Array.isArray(job.products)
@@ -345,41 +509,84 @@ async function runDesignDirectorV2Job(
       candidates.flatMap((candidate) => candidate.id ? [candidate.id] : []),
     );
     log.info({
-      pipelineVersion: "v2",
+      pipelineVersion: job.pipelineVersion,
       jobId,
       retryBoundary: "renderer_compilation",
     }, "Resuming Design Director V2 from persisted validated plan");
     await compileRenderAndPersistV2Plan(job, retryPlan, candidates, sourceImageUrl, log);
     return;
   }
+  if (freshCatalogFurnishing) {
+    activeStage = "catalog_snapshot";
+    activeV2Stages.set(jobId, activeStage);
+    const matchedCandidates = await runV2Stage(jobId, "catalog_snapshot", () =>
+      matchCatalogItems(
+        job.roomType,
+        job.styleId ?? "earthy-modern",
+        24,
+        log,
+        freshCatalogFurnishing ? { includeMissingReferenceMetadata: true } : undefined,
+      ));
+    const rows = await currentReferenceRows(matchedCandidates);
+    const verification = await hydrateAndVerifyCatalogReferences(
+      matchedCandidates,
+      rows,
+      undefined,
+      "planning",
+    );
+    candidates = verification.candidates;
+    const warnings = [...priorCatalogWarnings(job), ...verification.warnings];
+    const warningSnapshot = {
+      ...(job.candidateSnapshot && typeof job.candidateSnapshot === "object"
+        ? job.candidateSnapshot as Record<string, unknown> : {}),
+      catalogReferenceWarnings: warnings,
+    };
+    await persistCatalogWarnings(job, warnings, warningSnapshot);
+    if (candidates.length === 0) {
+      throw new Error(
+        `No catalog products with usable reference-image bytes are available for ${job.roomType}.`,
+      );
+    }
+  }
   // Public V2 jobs intentionally enqueue before paid planning. Perform the
   // same durable preparation stages as V1 at the worker boundary.
-  let roomProgram = job.roomProgram && typeof job.roomProgram === "object"
+  let roomProgram = !freshCatalogFurnishing && job.roomProgram && typeof job.roomProgram === "object"
     ? job.roomProgram as RoomProgram
     : null;
   if (!roomProgram) {
     activeStage = "room_program";
     activeV2Stages.set(jobId, activeStage);
     roomProgram = await runV2Stage(jobId, "room_program", () => generateRoomProgram(
-      roomAnalysis, job.roomType, job.styleId ?? "earthy-modern", job.moodId ?? "warm-collected",
-      job.roomDimensions as never, log,
+      freshCatalogFurnishing ? architectureOnlyRoomAnalysis(roomAnalysis) : roomAnalysis,
+      job.roomType, job.styleId ?? "earthy-modern", job.moodId ?? "warm-collected",
+      job.roomDimensions as never, log, undefined, freshCatalogFurnishing,
     ));
     await db.update(restyleJobsTable).set({ roomProgram, updatedAt: new Date() })
-      .where(and(eq(restyleJobsTable.id, jobId), eq(restyleJobsTable.pipelineVersion, "v2")));
+      .where(and(eq(restyleJobsTable.id, jobId), inArray(
+        restyleJobsTable.pipelineVersion, [...V2_PIPELINE_VERSIONS],
+      )));
   }
-  if (!job.candidateSnapshot) {
+  if (!job.candidateSnapshot || freshCatalogFurnishing) {
     activeStage = "catalog_snapshot";
     activeV2Stages.set(jobId, activeStage);
     const snapshot = await runV2Stage(jobId, "catalog_snapshot", async () => {
-      if (candidates.length === 0) {
+      if (candidates.length === 0 && !freshCatalogFurnishing) {
         candidates = await matchCatalogItems(job.roomType, job.styleId ?? "earthy-modern", 24, log);
       }
       candidates = await enrichCatalogCandidatesForProgram(roomProgram!, candidates, log);
       const candidateSnapshot = {
         ...buildFurnishingCandidateSnapshot(job.roomType, candidates, job.roomDimensions as never, roomProgram!),
         roomAnalysis, roomProgram,
+        ...(freshCatalogFurnishing
+          ? { catalogReferenceWarnings: priorCatalogWarnings(job) }
+          : {}),
       };
       if (candidateSnapshot.initialProductIds.length === 0) {
+        if (freshCatalogFurnishing) await persistCatalogWarnings(
+          job,
+          priorCatalogWarnings(job),
+          candidateSnapshot,
+        );
         throw new Error(
           `No role-compatible catalog products were selected for ${job.roomType}; ` +
           "V2 will not render a catalog-free redesign.",
@@ -392,16 +599,23 @@ async function runDesignDirectorV2Job(
       return candidateSnapshot;
     });
     const candidateSnapshot = snapshot;
+    job.candidateSnapshot = candidateSnapshot as RestyleJob["candidateSnapshot"];
+    job.products = candidates;
     await db.update(restyleJobsTable).set({
       products: candidates, candidateSnapshot, updatedAt: new Date(),
-    }).where(and(eq(restyleJobsTable.id, jobId), eq(restyleJobsTable.pipelineVersion, "v2")));
+    }).where(and(eq(restyleJobsTable.id, jobId), inArray(
+      restyleJobsTable.pipelineVersion, [...V2_PIPELINE_VERSIONS],
+    )));
   }
   const providerInput = {
     sourceImageUrl,
-    roomAnalysis,
+    roomAnalysis: freshCatalogFurnishing
+      ? architectureOnlyRoomAnalysis(roomAnalysis)
+      : roomAnalysis,
     roomType: job.roomType,
     moodId: job.moodId,
     eligibleCatalogCandidates: candidates,
+    freshCatalogFurnishing,
   };
   activeStage = "design_director";
   activeV2Stages.set(jobId, activeStage);
@@ -449,7 +663,18 @@ async function runDesignDirectorV2Job(
             ceilingHeightFt?: number;
           }
         : undefined,
-      permissions: DEFAULT_V2_REDESIGN_PERMISSIONS,
+      permissions: freshCatalogFurnishing
+        ? {
+            ...DEFAULT_V2_REDESIGN_PERMISSIONS,
+            editableFixedFinishes: {
+              wallPaint: false,
+              panelFinish: false,
+              trimFinish: false,
+              woodFinish: false,
+            },
+          }
+        : DEFAULT_V2_REDESIGN_PERMISSIONS,
+      freshCatalogFurnishing,
     }, providerInput, timedCorrectionProvider, log);
     await persistV2StageReceipt(jobId, {
       stage: "initial_validation", provider: null, startedAt: new Date().toISOString(),
@@ -514,18 +739,36 @@ async function runDesignDirectorV2Job(
             code: error.code,
             initialConflicts: error.initialConflicts,
             correctedConflicts: error.correctedConflicts,
+             ...(freshCatalogFurnishing
+               ? { catalogReferenceWarnings: priorCatalogWarnings(job) }
+               : {}),
           },
           errorMessage: error.code,
           updatedAt: new Date(),
         })
         .where(and(
           eq(restyleJobsTable.id, jobId),
-          eq(restyleJobsTable.pipelineVersion, "v2"),
+          inArray(restyleJobsTable.pipelineVersion, [...V2_PIPELINE_VERSIONS]),
         ));
       return;
     }
     throw error;
   }
+  const validationRecord = {
+    status: "valid" as const,
+    diagnostics: guardrail.diagnostics,
+    correctedPlan: guardrail.correctedPlan,
+    selectedCatalogProductIds:
+      guardrail.finalPlan.catalogSelections.map((selection) => selection.productId),
+    rejectedCatalogProductIds:
+      guardrail.finalPlan.catalogDecisions
+        .filter((decision) => decision.decision === "rejected")
+        .map((decision) => decision.productId),
+    finalEligibleCatalogProductIds: guardrail.finalEligibleCatalogProductIds,
+    ...(freshCatalogFurnishing
+      ? { catalogReferenceWarnings: priorCatalogWarnings(job) }
+      : {}),
+  };
   await db
     .update(restyleJobsTable)
     .set({
@@ -535,18 +778,7 @@ async function runDesignDirectorV2Job(
       designDirectorPlan: guardrail.finalPlan,
       designDirectorConflicts: guardrail.initialConflicts,
       designDirectorCorrectionUsed: guardrail.correctionUsed,
-      designDirectorValidation: {
-        status: "valid",
-        diagnostics: guardrail.diagnostics,
-        correctedPlan: guardrail.correctedPlan,
-        selectedCatalogProductIds:
-          guardrail.finalPlan.catalogSelections.map((selection) => selection.productId),
-        rejectedCatalogProductIds:
-          guardrail.finalPlan.catalogDecisions
-            .filter((decision) => decision.decision === "rejected")
-            .map((decision) => decision.productId),
-        finalEligibleCatalogProductIds: guardrail.finalEligibleCatalogProductIds,
-      },
+      designDirectorValidation: validationRecord,
       designDirectorProvider: result.provider,
       designDirectorLatencyMs: result.latencyMs,
       errorMessage: null,
@@ -554,10 +786,13 @@ async function runDesignDirectorV2Job(
     })
     .where(and(
       eq(restyleJobsTable.id, jobId),
-      eq(restyleJobsTable.pipelineVersion, "v2"),
+      inArray(restyleJobsTable.pipelineVersion, [...V2_PIPELINE_VERSIONS]),
     ));
+  job.designDirectorValidation = validationRecord;
+  job.designDirectorPlan = guardrail.finalPlan;
+  job.products = candidates;
   log.info({
-    pipelineVersion: "v2",
+    pipelineVersion: job.pipelineVersion,
     jobId,
     provider: result.provider,
     selectedCatalogIds:
@@ -588,10 +823,13 @@ export function startDesignDirectorV2Job(
     .catch(async (err) => {
       const rendererCompilationFailed = err instanceof V2RendererPromptBudgetError;
       const roomAnalysisFailed = err instanceof RoomAnalysisUnavailableError;
+      const freshCatalogQualityFailed = err instanceof FreshCatalogQualityError;
       const failureStage = rendererCompilationFailed
         ? "renderer_compilation"
         : roomAnalysisFailed ? "room_analysis" : (activeV2Stages.get(jobId) ?? "design_director");
-      const terminalCode = roomAnalysisFailed
+      const terminalCode = freshCatalogQualityFailed
+        ? "FRESH_CATALOG_QC_FAILED"
+        : roomAnalysisFailed
         ? "ROOM_ANALYSIS_FAILED"
         : rendererCompilationFailed
           ? "RENDERER_COMPILATION_FAILED"
@@ -608,11 +846,28 @@ export function startDesignDirectorV2Job(
           status: "failed",
           terminalFailureStage: failureStage,
           terminalFailureCode: terminalCode,
+          ...(freshCatalogQualityFailed ? {
+            outputStorageKey: null,
+            outputThumbnailStorageKey: null,
+          } : {}),
           progress: rendererCompilationFailed
             ? "Couldn’t prepare the validated design for rendering"
-            : roomAnalysisFailed
+            : freshCatalogQualityFailed
+              ? "Fresh-catalog quality checks did not pass"
+              : roomAnalysisFailed
               ? "Couldn’t start Design Director V2"
               : "Couldn’t complete Design Director V2",
+          ...(freshCatalogQualityFailed ? {
+            designDirectorValidation: sql`jsonb_set(
+              COALESCE(${restyleJobsTable.designDirectorValidation}, '{}'::jsonb),
+              '{qc}',
+              ${JSON.stringify({
+                status: "failed",
+                freshCatalogCompliance: err.diagnostic,
+              })}::jsonb,
+              true
+            )`,
+          } : {}),
           ...(err instanceof RoomAnalysisUnavailableError
             ? {
                 designDirectorValidation: {
@@ -625,7 +880,9 @@ export function startDesignDirectorV2Job(
                 },
               }
             : {}),
-          errorMessage: rendererCompilationFailed
+          errorMessage: freshCatalogQualityFailed
+            ? "The fresh-catalog image did not pass required quality checks."
+            : rendererCompilationFailed
             ? "The validated design could not be prepared for rendering."
             : roomAnalysisFailed
               ? "Design Director V2 scaffold failed."
@@ -634,7 +891,7 @@ export function startDesignDirectorV2Job(
         })
         .where(and(
           eq(restyleJobsTable.id, jobId),
-          eq(restyleJobsTable.pipelineVersion, "v2"),
+          inArray(restyleJobsTable.pipelineVersion, [...V2_PIPELINE_VERSIONS]),
         ));
     })
     .finally(() => {
@@ -651,7 +908,7 @@ export async function resumeDesignDirectorV2Jobs(log: PipelineLogger): Promise<v
       .from(restyleJobsTable)
       .where(and(
         eq(restyleJobsTable.status, "running"),
-        eq(restyleJobsTable.pipelineVersion, "v2"),
+        inArray(restyleJobsTable.pipelineVersion, [...V2_PIPELINE_VERSIONS]),
       ));
     for (const runningJob of runningJobs) {
       // Once rendering has begun, a restart cannot distinguish an interrupted
@@ -717,14 +974,37 @@ export async function resumeDesignDirectorV2Jobs(log: PipelineLogger): Promise<v
             log.info({ error, jobId: runningJob.id }, "Stored V2 output could not be finalized");
             await db.update(restyleJobsTable).set({
               status: "failed",
-              progress: "V2 output finalization failed",
+              progress: error instanceof FreshCatalogQualityError
+                ? "Fresh-catalog quality checks did not pass"
+                : "V2 output finalization failed",
               terminalFailureStage: recoveryFailureStage,
-              terminalFailureCode: recoveryFailureStage === "qc"
-                ? "QC_FAILED"
+              terminalFailureCode: error instanceof FreshCatalogQualityError
+                ? "FRESH_CATALOG_QC_FAILED"
+                : recoveryFailureStage === "qc"
+                  ? "QC_FAILED"
                 : "PERSISTENCE_FAILED",
-              errorMessage: "Stored output was found but could not be finalized safely.",
+              ...(error instanceof FreshCatalogQualityError ? {
+                outputStorageKey: null,
+                outputThumbnailStorageKey: null,
+              } : {}),
+              ...(error instanceof FreshCatalogQualityError ? {
+                designDirectorValidation: sql`jsonb_set(
+                  COALESCE(${restyleJobsTable.designDirectorValidation}, '{}'::jsonb),
+                  '{qc}',
+                  ${JSON.stringify({
+                    status: "failed",
+                    freshCatalogCompliance: error.diagnostic,
+                  })}::jsonb,
+                  true
+                )`,
+              } : {}),
+              errorMessage: error instanceof FreshCatalogQualityError
+                ? "The stored fresh-catalog image did not pass required quality checks."
+                : "Stored output was found but could not be finalized safely.",
               updatedAt: new Date(),
-            }).where(and(eq(restyleJobsTable.id, runningJob.id), eq(restyleJobsTable.pipelineVersion, "v2")));
+            }).where(and(eq(restyleJobsTable.id, runningJob.id), inArray(
+              restyleJobsTable.pipelineVersion, [...V2_PIPELINE_VERSIONS],
+            )));
           }
           continue;
         }
@@ -737,7 +1017,7 @@ export async function resumeDesignDirectorV2Jobs(log: PipelineLogger): Promise<v
           updatedAt: new Date(),
         }).where(and(
           eq(restyleJobsTable.id, runningJob.id),
-          eq(restyleJobsTable.pipelineVersion, "v2"),
+          inArray(restyleJobsTable.pipelineVersion, [...V2_PIPELINE_VERSIONS]),
         ));
       } else {
         await db.update(restyleJobsTable).set({
@@ -746,7 +1026,7 @@ export async function resumeDesignDirectorV2Jobs(log: PipelineLogger): Promise<v
           updatedAt: new Date(),
         }).where(and(
           eq(restyleJobsTable.id, runningJob.id),
-          eq(restyleJobsTable.pipelineVersion, "v2"),
+          inArray(restyleJobsTable.pipelineVersion, [...V2_PIPELINE_VERSIONS]),
         ));
       }
     }
@@ -755,7 +1035,7 @@ export async function resumeDesignDirectorV2Jobs(log: PipelineLogger): Promise<v
       .from(restyleJobsTable)
       .where(and(
         eq(restyleJobsTable.status, "queued"),
-        eq(restyleJobsTable.pipelineVersion, "v2"),
+        inArray(restyleJobsTable.pipelineVersion, [...V2_PIPELINE_VERSIONS]),
       ));
     log.info({
       pipelineVersion: "v2",

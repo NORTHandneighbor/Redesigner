@@ -14,3 +14,9 @@ Migration journal indexes must be unique and contiguous. Column renames must be 
 **Why:** Duplicate journal indexes fail preview migration validation, while add/drop interpretation can create an empty duplicate and discard the original column's values.
 
 **How to apply:** Before publishing, validate journal ordering and test the rename transactionally with row/value counts unchanged. Preview validation must be able to inspect the DDL directly; resolve ambiguous schemas before creating the migration rather than with a `DO` block.
+
+Verify live CHECK constraint expressions after schema push; a successful push can leave an existing named CHECK expression unchanged.
+
+**Why:** Widening an allowed pipeline-policy set reported successful schema application while the database still enforced the old set. New-policy inserts would have failed despite a matching TypeScript schema.
+
+**How to apply:** Inspect the live constraint definition, not just the push exit status. If it did not change, apply the recorded constraint-only migration transactionally to development; avoid row rewrites or startup DDL, and keep production schema application in the publish workflow.

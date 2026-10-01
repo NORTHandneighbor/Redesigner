@@ -62,6 +62,7 @@ export interface V2RendererCompilerInput {
   originalRoomImage: string;
   eligibleCatalogCandidates: V2RendererCatalogCandidate[];
   rendererBehavior?: "standard" | "exact-clean";
+  freshCatalogFurnishing?: boolean;
 }
 
 function selectedCandidates(
@@ -114,6 +115,58 @@ function catalogParagraph(plan: DesignDirectorPlan, selected: V2RendererCatalogC
     fidelity,
     ...selected.map((candidate, index) =>
       `${rendererProductName(candidate)} (Image ${index + 2}): ${catalogPlacement(plan.catalogSelections[index]!.placementIntent, plan.supportingDesign, false)}`),
+  ].join(" ");
+}
+
+function constrainedFreshRendererPlan(plan: DesignDirectorPlan): DesignDirectorPlan {
+  return {
+    ...plan,
+    roomType: "room",
+    transformationLevel: "moderate",
+    designIntent: "Create a complete room furnished only with the exact selected catalog references.",
+    functionalRequirements: [
+      "Preserve fixed architecture and finishes; keep all openings and circulation clear.",
+    ],
+    catalogSelections: plan.catalogSelections.map((selection) => ({
+      ...selection,
+      role: "selected catalog furnishing",
+      placementIntent:
+        "Place this exact referenced product at a practical room-appropriate position and true scale, clear of openings and circulation.",
+      designPurpose: "Provide its intended furnishing function as shown in the exact product reference.",
+    })),
+    catalogDecisions: plan.catalogDecisions.map((decision) => ({
+      ...decision,
+      rationale: "Use only the exact selected catalog product reference.",
+    })),
+    supportingDesign: [],
+    exactExistingObjectsToKeep: [],
+    redesignExisting: [],
+    designMoves: [],
+    materialDirection:
+      "Use the exact materials and finishes visible in selected product references. Preserve every fixed room finish unchanged.",
+    lightingDirection:
+      "Preserve the source lighting and natural illumination; do not alter fixed lighting or add infrastructure.",
+    stylingDirection:
+      "Use only exact selected catalog products. Add no non-catalog furniture, decor, accessories, or props.",
+    negativeDirection:
+      "Do not alter architecture, openings, flooring, walls, trim, or fixed finishes; add no unselected furnishings or decor.",
+    wholeRoomAssessment: {
+      status: "resolved",
+      rationale: "Complete the room with the exact selected catalog products and no other movable items.",
+      compositionAssessment:
+        "Keep the source architecture intact and integrate selected products at realistic scale with clear circulation.",
+    },
+  };
+}
+
+function freshCatalogParagraph(selected: V2RendererCatalogCandidate[]): string {
+  if (selected.length === 0) {
+    throw new Error("Fresh-catalog renderer requires at least one selected verified catalog product");
+  }
+  return [
+    "Match only the exact selected products to their corresponding reference images; preserve each product's silhouette, true scale, construction, visible materials, color, texture, and finish.",
+    ...selected.map((_, index) =>
+      `Image ${index + 2}: place its exact product naturally at a room-appropriate position, maintaining circulation and clear openings.`),
   ].join(" ");
 }
 
@@ -175,14 +228,30 @@ function compilePrompt(
   plan: DesignDirectorPlan,
   candidates: V2RendererCatalogCandidate[],
   rendererBehavior: "standard" | "exact-clean" = "standard",
+  freshCatalogFurnishing = false,
 ): { prompt: string; semanticSummary: V2RendererCompilation["semanticSummary"] } {
   assertSource(plan, candidates);
   const selected = selectedCandidates(plan, candidates);
-  const catalog = catalogParagraph(plan, selected);
-  const brief = compileV2VisualBrief(plan, catalog,
-    plan.catalogSelections.some((selection) => /\blamp\b/i.test(selection.role)),
+  if (freshCatalogFurnishing && selected.length === 0) {
+    throw new Error("Fresh-catalog renderer requires at least one selected verified catalog product");
+  }
+  const renderPlan = freshCatalogFurnishing ? constrainedFreshRendererPlan(plan) : plan;
+  const catalog = freshCatalogFurnishing
+    ? freshCatalogParagraph(selected)
+    : catalogParagraph(plan, selected);
+  const brief = compileV2VisualBrief(renderPlan, catalog,
+    selected.some((candidate) => /\blamp\b/i.test(candidate.category)),
     V2_RENDERER_SECTION_HEADINGS, rendererBehavior);
-  const bodies = [V2_ARCHITECTURE_LOCK, brief.paragraphs.design, catalog,
+  const freshAuthority = [
+    "Image 1 is the authority for camera pose/framing, room layout, walls, windows, fireplace, openings, floor, and fixed finishes; preserve all unchanged.",
+    "Remove every photographed movable furnishing and decor item; preserve none and do not match their colors or styles.",
+  ].join(" ");
+  const freshCatalogOnly =
+    "Add only the exact selected catalog products shown in the referenced product images. Add no unselected item, non-catalog supporting design, decor, filler, or substitute.";
+  const bodies = [
+    freshCatalogFurnishing ? `${V2_ARCHITECTURE_LOCK} ${freshAuthority}` : V2_ARCHITECTURE_LOCK,
+    freshCatalogFurnishing ? `${brief.paragraphs.design} ${freshCatalogOnly}` : brief.paragraphs.design,
+    catalog,
     brief.paragraphs.materials, brief.paragraphs.lighting];
   const prompt = V2_RENDERER_SECTION_HEADINGS
     .map((heading, index) => `${heading}\n${bodies[index]}`).join("\n\n");
@@ -207,8 +276,14 @@ function compilePrompt(
 export function buildV2RendererPrompt(
   plan: DesignDirectorPlan,
   eligibleCatalogCandidates: V2RendererCatalogCandidate[],
+  options: { freshCatalogFurnishing?: boolean } = {},
 ): string {
-  return compilePrompt(plan, eligibleCatalogCandidates).prompt;
+  return compilePrompt(
+    plan,
+    eligibleCatalogCandidates,
+    "standard",
+    options.freshCatalogFurnishing === true,
+  ).prompt;
 }
 
 export function compileV2RendererInput(input: V2RendererCompilerInput): V2RendererCompilation {
@@ -224,6 +299,7 @@ export function compileV2RendererInput(input: V2RendererCompilerInput): V2Render
     input.plan,
     input.eligibleCatalogCandidates,
     input.rendererBehavior,
+    input.freshCatalogFurnishing === true,
   );
   return {
     prompt, wordCount: wordCount(prompt), references, semanticSummary,

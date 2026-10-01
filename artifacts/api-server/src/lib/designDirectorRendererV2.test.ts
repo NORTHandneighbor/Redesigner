@@ -107,6 +107,91 @@ const plan: DesignDirectorPlan = {
 };
 
 describe("Design Director V2 renderer compiler", () => {
+  it("makes fresh-catalog renders clear all movable contents and use only selected references", () => {
+    const freshPlan: DesignDirectorPlan = {
+      ...plan,
+      designIntent: "Create a fresh, catalog-only furnishing composition with a complete referenced lamp.",
+      functionalRequirements: ["Provide balanced lighting and keep circulation usable."],
+      catalogDecisions: [
+        { productId: lampBase.id!, decision: "selected", rationale: "Exact catalog lamp component." },
+        { productId: lampShade.id!, decision: "selected", rationale: "Exact catalog lamp component." },
+      ],
+      supportingDesign: [],
+      exactExistingObjectsToKeep: [],
+      redesignExisting: [],
+      designMoves: [],
+      materialDirection: "Match the exact ceramic, woven fabric, and finishes shown in the selected catalog references.",
+      lightingDirection: "Use soft natural daylight and the referenced plug-in lamp only.",
+      stylingDirection: "Keep the room edited and leave intentional clear space.",
+      negativeDirection: "Add nothing beyond the selected products.",
+    };
+    const compiled = compileV2RendererInput({
+      plan: freshPlan,
+      originalRoomImage: "https://example.com/room.jpg",
+      eligibleCatalogCandidates: [lampBase, lampShade],
+      freshCatalogFurnishing: true,
+    });
+    expect(compiled.prompt).toContain("Remove every photographed movable furnishing and decor item");
+    expect(compiled.prompt).toContain("preserve none");
+    expect(compiled.prompt).toContain("Add only the exact selected catalog products");
+    expect(compiled.references.map((reference) => reference.kind)).toEqual([
+      "original-room", "selected-catalog-product", "selected-catalog-product",
+    ]);
+    expect(compiled.references.slice(1).map((reference) => reference.productId)).toEqual([
+      lampBase.id, lampShade.id,
+    ]);
+  });
+
+  it("uses a constrained fresh renderer brief instead of unsafe plan prose", () => {
+    const unsafeFreshPlan: DesignDirectorPlan = {
+      ...plan,
+      designIntent:
+        "Repaint the photographed walls warm beige, retain the photographed chair, and add an unselected sofa.",
+      functionalRequirements: ["Keep the current desk and chair in place."],
+      catalogSelections: [{
+        productId: lampBase.id!,
+        role: "lamp",
+        placementIntent: "Place the exact reference at a practical location.",
+        designPurpose: "Provide light.",
+      }],
+      catalogDecisions: [{
+        productId: lampBase.id!,
+        decision: "selected",
+        rationale: "Exact catalog product.",
+      }],
+      supportingDesign: [],
+      exactExistingObjectsToKeep: [],
+      redesignExisting: [],
+      designMoves: [],
+      materialDirection: "Paint the fixed trim slate and preserve the current furniture.",
+      lightingDirection: "Retain the photographed chair beside the current desk.",
+      stylingDirection: "Add a plant and an unselected sofa.",
+      negativeDirection: "No extra furniture.",
+      wholeRoomAssessment: {
+        status: "resolved",
+        rationale: "Preserve the photographed desk.",
+        compositionAssessment: "The unselected sofa should anchor the room.",
+      },
+    };
+    const compiled = compileV2RendererInput({
+      plan: unsafeFreshPlan,
+      originalRoomImage: "https://example.com/room.jpg",
+      eligibleCatalogCandidates: [lampBase],
+      freshCatalogFurnishing: true,
+    });
+    expect(compiled.prompt).toContain("Add only the exact selected catalog products");
+    expect(compiled.prompt).not.toMatch(/repaint|photographed chair|current desk|unselected sofa|slate|add a plant/i);
+  });
+
+  it("fails closed instead of compiling a catalog-free fresh render", () => {
+    expect(() => compileV2RendererInput({
+      plan: { ...plan, catalogSelections: [] },
+      originalRoomImage: "https://example.com/room.jpg",
+      eligibleCatalogCandidates: [lampBase],
+      freshCatalogFurnishing: true,
+    })).toThrow(/requires at least one selected verified catalog product/);
+  });
+
   function approvedFixture(): {
     plan: DesignDirectorPlan;
     candidates: V2RendererCatalogCandidate[];

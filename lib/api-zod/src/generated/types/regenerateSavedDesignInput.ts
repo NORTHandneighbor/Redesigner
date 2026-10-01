@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { RegenerateSavedDesignInputDimensions } from './regenerateSavedDesignInputDimensions';
+import type { RegenerateSavedDesignInputPipelineVersion } from './regenerateSavedDesignInputPipelineVersion';
 import type { SavedDesignLibraryInput } from './savedDesignLibraryInput';
 
 export type RegenerateSavedDesignInput = SavedDesignLibraryInput & {
@@ -13,4 +14,6 @@ export type RegenerateSavedDesignInput = SavedDesignLibraryInput & {
   requestId: string;
   /** Optional measurements that refine the saved design without requiring another room upload */
   dimensions?: RegenerateSavedDesignInputDimensions;
+  /** Use v2-fresh to redesign from the saved uploaded room photo without preserving prior movable furnishings. */
+  pipelineVersion?: RegenerateSavedDesignInputPipelineVersion;
 };

@@ -252,6 +252,7 @@ function normalizeRole(
   value: unknown,
   index: number,
   analysis: RoomAnalysis,
+  freshCatalogFurnishing = false,
 ): RoomProgramRole {
   const role = object(value, `roles[${index}]`);
   if (![1, 2, 3].includes(Number(role.priority))) {
@@ -297,7 +298,9 @@ function normalizeRole(
     /\bmaterial(?:ly)?\b[^.]{0,80}\b(?:design|aesthetic|visual)\b|\b(?:design|aesthetic|visual coherence)\b[^.]{0,80}\b(?:improv|upgrade|strengthen)/i
       .test(normalizedRole.rationale);
   const roleIntent: RoomProgramRoleIntent =
-    overlapsRequiredFunction &&
+    freshCatalogFurnishing
+      ? "catalog_opportunity"
+      : overlapsRequiredFunction &&
       (suppliedIntent !== "optional_catalog_upgrade" || !materiallyImprovesDesign)
       ? "preserve_existing_function"
       : suppliedIntent as RoomProgramRoleIntent;
@@ -379,6 +382,7 @@ export function validateRoomProgram(
   styleId: string | undefined,
   moodId: string,
   dimensions?: RoomDimensions,
+  freshCatalogFurnishing = false,
 ): RoomProgram {
   const root = object(value, "root");
   if (root.version !== 1) throw new Error("Room program version must be 1");
@@ -399,7 +403,8 @@ export function validateRoomProgram(
   if (!Array.isArray(root.roles) || root.roles.length < 3) {
     throw new Error("Room program roles must contain at least three room-derived roles");
   }
-  const roles = root.roles.map((role, index) => normalizeRole(role, index, analysis));
+  const roles = root.roles.map((role, index) =>
+    normalizeRole(role, index, analysis, freshCatalogFurnishing));
   validateGroundedProgramClaims(root, roles, analysis);
   const unique = roles.filter((role, index) =>
     role.id && roles.findIndex((candidate) => candidate.id === role.id) === index);
@@ -427,7 +432,9 @@ export function validateRoomProgram(
     paletteAnchors: {
       // The observed floor is immutable context; never trust a freely chosen model value here.
       floorTone: fixedFloorTone(analysis),
-      wallTreatment: text(anchors.wallTreatment, "paletteAnchors.wallTreatment", 160),
+      wallTreatment: freshCatalogFurnishing
+        ? `Preserve the observed ${analysis.fixedElements.wallFinish.color} ${analysis.fixedElements.wallFinish.value} ${analysis.fixedElements.wallFinish.undertone} wall finish unchanged.`
+        : text(anchors.wallTreatment, "paletteAnchors.wallTreatment", 160),
       dominantWood: text(anchors.dominantWood, "paletteAnchors.dominantWood", 100),
       metalFinish: text(anchors.metalFinish, "paletteAnchors.metalFinish", 100),
       accentColor,
@@ -453,6 +460,7 @@ export function parseRoomProgramResponse(
   styleId: string | undefined,
   moodId: string,
   dimensions?: RoomDimensions,
+  freshCatalogFurnishing = false,
 ): RoomProgram {
   const trimmed = raw.trim();
   if (/my name is meta ai/i.test(trimmed)) {
@@ -462,7 +470,9 @@ export function parseRoomProgramResponse(
     .replace(/^```(?:json)?\s*/i, "")
     .replace(/\s*```$/i, "")
     .trim();
-  return validateRoomProgram(JSON.parse(json), analysis, styleId, moodId, dimensions);
+  return validateRoomProgram(
+    JSON.parse(json), analysis, styleId, moodId, dimensions, freshCatalogFurnishing,
+  );
 }
 
 function joinedOutput(output: unknown): string {
@@ -484,6 +494,7 @@ function programPrompt(
   styleId: string | undefined,
   moodId: string,
   dimensions?: RoomDimensions,
+  freshCatalogFurnishing = false,
 ): string {
   const rules = loadRoomRulesGuidance();
   const measuredArea = dimensions?.widthFt && dimensions.lengthFt
@@ -501,14 +512,18 @@ function programPrompt(
       /\b(teal|green)\b.*\b(panel|paneling|wall)\b/i.test(avoid)));
   return (
     "You are North + Neighbor's senior residential interior designer. Produce a room-specific design program before " +
-    "catalog matching. Given what already exists and must remain functional, identify only additional or replacement " +
-    "catalog furniture that would materially improve this exact room; do not use a generic room-type furnishing checklist. " +
-    "Every role must declare roleIntent. Existing functionCriticalItems default to preserve_existing_function and must not " +
-    "become shopping roles. Use optional_catalog_upgrade only when replacement materially improves the design, and explain " +
-    "that improvement in the rationale. Use catalog_opportunity for genuinely additive furniture. Preservation roles may " +
-    "return an empty matchTerms array and null targetFootprintIn because they never enter catalog matching; catalog opportunities " +
-    "and optional upgrades must return concrete match terms. " +
-    "Preservation roles may use 'retain existing material' for materialBrief because no catalog material is being matched. " +
+    "catalog matching. " +
+    (freshCatalogFurnishing
+      ? "Treat the source photograph as authority for camera pose/framing, fixed architecture, openings, layout, floor, and fixed finishes only. All photographed movable furniture and decor will be removed. Plan an empty-room furnishing using catalog products only; do not preserve existing movable function, infer furniture palette anchors from the photograph, or invent non-catalog fillers. "
+      : "Given what already exists and must remain functional, identify only additional or replacement catalog furniture that would materially improve this exact room; do not use a generic room-type furnishing checklist. ") +
+    (freshCatalogFurnishing
+      ? "Every role must be a new empty-room catalog furnishing opportunity with roleIntent catalog_opportunity. Do not declare preserve_existing_function or use photographed movable objects as function, palette, or placement anchors. Every role must include concrete catalog match terms, a material brief, and placement intent. "
+      : "Every role must declare roleIntent. Existing functionCriticalItems default to preserve_existing_function and must not " +
+        "become shopping roles. Use optional_catalog_upgrade only when replacement materially improves the design, and explain " +
+        "that improvement in the rationale. Use catalog_opportunity for genuinely additive furniture. Preservation roles may " +
+        "return an empty matchTerms array and null targetFootprintIn because they never enter catalog matching; catalog opportunities " +
+        "and optional upgrades must return concrete match terms. " +
+        "Preservation roles may use 'retain existing material' for materialBrief because no catalog material is being matched. ") +
     "do not target a fixed count of six. Roles must be ordered by priority, with 1 as hero/must-exist, 2 as supporting, " +
     "and 3 only when capacity allows. Return more candidate roles than capacity when useful; the server will truncate " +
     "them and diagnose exclusions. Give each role concrete catalog match terms, a material brief, placement intent, and " +
@@ -520,9 +535,12 @@ function programPrompt(
     `The final maxPieces is ${maxPieces}; ${measuredArea
       ? `the authoritative measured floor area is ${measuredArea} sq ft and overrides the vision estimate`
       : `use the analysis capacity; its floor area is only a visual estimate`}. ` +
-    `The floor anchor must remain ${fixedFloorTone(analysis)}. Wall treatment must either keep the observed ` +
-    `${analysis.fixedElements.wallFinish.color} ${analysis.fixedElements.wallFinish.value} ` +
-    `${analysis.fixedElements.wallFinish.undertone} wall or name one specific compatible repaint color. ` +
+    `The floor anchor must remain ${fixedFloorTone(analysis)}. ` +
+    (freshCatalogFurnishing
+      ? `Preserve the observed ${analysis.fixedElements.wallFinish.color} ${analysis.fixedElements.wallFinish.value} ` +
+        `${analysis.fixedElements.wallFinish.undertone} wall treatment unchanged; all fixed finishes are locked. `
+      : `Wall treatment must either keep the observed ${analysis.fixedElements.wallFinish.color} ` +
+        `${analysis.fixedElements.wallFinish.value} ${analysis.fixedElements.wallFinish.undertone} wall or name one specific compatible repaint color. `) +
     "Require one saturated earth accent and one dark grounding value so the result cannot become all-neutral beige. " +
     "Honor anti-sameness: do not default every room to olive, greige, brass, vintage rugs, linen curtains, or muted " +
     "landscapes. Choose art only when this room needs it and rotate among botanicals, abstracts, architectural drawings, " +
@@ -546,11 +564,14 @@ async function generateProgramOnce(
   dimensions: RoomDimensions | undefined,
   log: PipelineLogger,
   predictionContext?: ScoutPredictionContext,
+  freshCatalogFurnishing = false,
 ): Promise<RoomProgram> {
   const replicateToken = process.env.REPLICATE_API_TOKEN;
   const managedToken = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
   const managedBaseUrl = process.env.AI_INTEGRATIONS_OPENAI_BASE_URL;
-  const prompt = programPrompt(analysis, selectedRoomType, styleId, moodId, dimensions);
+  const prompt = programPrompt(
+    analysis, selectedRoomType, styleId, moodId, dimensions, freshCatalogFurnishing,
+  );
   let lastError: unknown = new Error("No room program provider is configured");
 
   if (replicateToken) {
@@ -572,7 +593,9 @@ async function generateProgramOnce(
           context: predictionContext ?? { log },
         });
         const raw = joinedOutput(result.output);
-        return parseRoomProgramResponse(raw, analysis, styleId, moodId, dimensions);
+        return parseRoomProgramResponse(
+          raw, analysis, styleId, moodId, dimensions, freshCatalogFurnishing,
+        );
       } catch (error) {
         lastError = error;
         await annotateScoutPrediction(
@@ -641,6 +664,7 @@ async function generateProgramOnce(
       styleId,
       moodId,
       dimensions,
+      freshCatalogFurnishing,
     );
   }
   throw lastError;
@@ -658,6 +682,7 @@ export async function generateRoomProgram(
   dimensions: RoomDimensions | undefined,
   log: PipelineLogger,
   predictionContext?: ScoutPredictionContext,
+  freshCatalogFurnishing = false,
 ): Promise<RoomProgram | null> {
   if (!analysis) return null;
   try {
@@ -669,6 +694,7 @@ export async function generateRoomProgram(
       dimensions,
       log,
       predictionContext,
+      freshCatalogFurnishing,
     );
     log.info({ selectedRoomType, roomProgram: program }, "Completed immutable room design program");
     return program;
