@@ -4,6 +4,7 @@ import type { RoomAnalysis } from "./roomAnalysis.js";
 import type { DesignDirectorPlan } from "./designDirectorPlanV2.js";
 import latestCorrectionFailure from "./fixtures/design-director-v2-latest-correction-failure.json";
 import latestBedroomCorrectionFailure from "./fixtures/design-director-v2-latest-bedroom-correction-failure.json";
+import millworkNegationCorrectionFailure from "./fixtures/design-director-v2-millwork-negation-correction-failure.json";
 import {
   DEFAULT_V2_REDESIGN_PERMISSIONS,
   canonicalizeObservedObject,
@@ -1087,6 +1088,47 @@ describe("V2 deterministic truth validation", () => {
     });
   });
 
+  it("revalidates the persisted freestanding-console corrected plan without model calls or plan edits", () => {
+    const fixture = millworkNegationCorrectionFailure as unknown as {
+      metadata: { terminalFailureStage: string };
+      roomAnalysis: RoomAnalysis;
+      correctedPlan: DesignDirectorPlan;
+      initialConflicts: Array<{ code: string; productId?: string }>;
+      correctedConflicts: Array<{ code: string; affectedInstruction?: string }>;
+      eligibleCatalogCandidates: CatalogPromptItem[];
+      remainingEligibleCatalogCandidates: CatalogPromptItem[];
+      remainingCatalogRecords: V2CatalogRecord[];
+      roomDimensions: V2ValidationInput["roomDimensions"] | null;
+      permissions: V2ValidationInput["permissions"];
+    };
+    const immutableBefore = JSON.stringify(fixture);
+    expect(fixture.metadata.terminalFailureStage).toBe("corrected_validation");
+    expect(fixture.correctedConflicts).toEqual([
+      expect.objectContaining({
+        code: "V2_UNSUPPORTED_INSTALLATION",
+        affectedInstruction: expect.stringContaining("without introducing built-in millwork"),
+      }),
+    ]);
+    const excludedIds = new Set(fixture.initialConflicts.flatMap((conflict) =>
+      conflict.productId ? [conflict.productId] : []));
+    expect(fixture.remainingEligibleCatalogCandidates).toEqual(
+      fixture.eligibleCatalogCandidates.filter((item) => !excludedIds.has(item.id!)),
+    );
+    expect(fixture.correctedPlan.supportingDesign.some((item) =>
+      item.item.includes("freestanding console") &&
+      item.designPurpose.includes("without introducing built-in millwork"))).toBe(true);
+    const result = validateV2DesignDirectorPlan({
+      plan: fixture.correctedPlan,
+      roomAnalysis: fixture.roomAnalysis,
+      eligibleCatalogCandidates: fixture.remainingEligibleCatalogCandidates,
+      catalogRecords: fixture.remainingCatalogRecords,
+      roomDimensions: fixture.roomDimensions ?? undefined,
+      permissions: fixture.permissions,
+    });
+    expect(result).toMatchObject({ status: "valid" });
+    expect(JSON.stringify(fixture)).toBe(immutableBefore);
+  });
+
   it("replays the actual newest bedroom fixture without model calls", () => {
     const fixture = latestBedroomCorrectionFailure as unknown as {
       roomAnalysis: RoomAnalysis;
@@ -1405,6 +1447,66 @@ describe("V2 deterministic truth validation", () => {
         conflicts: expect.arrayContaining([expect.objectContaining({ code })]),
       });
     }
+  });
+
+  describe("clause-scoped supporting installation checks", () => {
+    const supportFor = (instruction: string, field: "item" | "placementIntent" | "designPurpose") =>
+      planFor(false, {
+        supportingDesign: [{
+          item: "low freestanding oak console",
+          placementIntent: "Place against the back wall.",
+          designPurpose: "Provide closed storage.",
+          [field]: instruction,
+        }],
+      });
+
+    it.each([
+      "Provide closed storage without introducing built-in millwork.",
+      "Use a freestanding cabinet, not built-in cabinetry.",
+      "Use a non-built-in cabinet.",
+      "Do not introduce built-in storage.",
+      "Avoid installing floor-to-ceiling shelving.",
+      "Use plug-in lamps without altering electrical wiring.",
+      "No new plumbing pipes are needed.",
+      "Place a console without adding built-in cabinetry, and use a plug-in lamp.",
+      "Install no new electrical wiring.",
+      "Use a console without any new built-in cabinetry.",
+    ])("allows an explicit non-construction description: %s", (instruction) => {
+      for (const field of ["item", "placementIntent", "designPurpose"] as const) {
+        expect(validate(supportFor(instruction, field)), `${field}: ${instruction}`)
+          .toMatchObject({ status: "valid" });
+      }
+    });
+
+    it.each([
+      "Install built-in cabinets.",
+      "floor-to-ceiling built-in bookcase",
+      "Use built-in storage without adding electrical wiring.",
+      "Without introducing built-in millwork, install new electrical wiring.",
+      "Avoid built-in shelving but install new plumbing pipes.",
+      "Do not introduce built-in millwork; add built-in cabinetry.",
+      "Do not install electrical wiring, and run new plumbing pipes.",
+      "Avoid plumbing work while adding a hardwired sconce.",
+      "Install new electrical wiring without introducing built-in millwork.",
+      "Run new plumbing pipes without introducing built-in millwork.",
+      "Not only built-in cabinetry but also a console.",
+      "Not without built-in cabinetry.",
+      "Avoid built-in millwork and use built-in cabinetry instead.",
+      "Use a console that is not dark with built-in storage.",
+      "Use a console that is not dark and install new electrical wiring.",
+      "Use no clutter with a lamp and run new plumbing pipes.",
+      "Avoid built-in millwork with built-in cabinetry instead.",
+    ])("keeps an affirmative construction request blocked: %s", (instruction) => {
+      for (const field of ["item", "placementIntent", "designPurpose"] as const) {
+        expect(validate(supportFor(instruction, field)), `${field}: ${instruction}`)
+          .toMatchObject({
+            status: "objective_conflict",
+            conflicts: expect.arrayContaining([
+              expect.objectContaining({ code: "V2_UNSUPPORTED_INSTALLATION" }),
+            ]),
+          });
+      }
+    });
   });
 
   it("rejects explicit support-item fit, construction, and required-function conflicts", () => {

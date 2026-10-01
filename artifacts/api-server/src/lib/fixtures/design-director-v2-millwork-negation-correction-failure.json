@@ -1,0 +1,1819 @@
+{
+  "metadata": {
+    "jobId": "e74335bc-d95e-41d2-9672-d8d381787924",
+    "createdAt": "2026-09-24T22:50:26.292029",
+    "pipelineVersion": "v2",
+    "roomType": "living-room",
+    "terminalFailureStage": "corrected_validation",
+    "terminalFailureCode": "V2_CORRECTED_VALIDATION_FAILED",
+    "validationCode": "V2_CORRECTION_FAILED",
+    "validationStatus": "objective_conflict"
+  },
+  "roomAnalysis": {
+    "shape": "rectangular",
+    "version": 1,
+    "capacity": {
+      "rationale": "The room is empty and moderately sized, with a clear rectangular footprint suitable for a restrained living-room setup such as a sofa, coffee table, one or two accent chairs, and a media/storage piece without overcrowding circulation.",
+      "recommendedPieceCount": {
+        "max": 7,
+        "min": 4
+      }
+    },
+    "openings": {
+      "doors": [
+        {
+          "wallId": "left-wall",
+          "swingsInto": true,
+          "normalizedX": 0.08,
+          "normalizedWidth": 0.18
+        }
+      ],
+      "windows": []
+    },
+    "focalWall": {
+      "wallId": "back-wall",
+      "rationale": "Largest uninterrupted wall plane with multiple outlets and clear placement potential for media or seating focus"
+    },
+    "confidence": "medium",
+    "constraints": [
+      "No visible windows in the frame, so daylight access is uncertain",
+      "Sloped ceiling reduces usable vertical volume near perimeter edges",
+      "Left-side opening limits furniture placement and circulation near that edge",
+      "Back wall has multiple outlets but no built-in media niche or fireplace"
+    ],
+    "proportions": "balanced",
+    "naturalLight": {
+      "quality": "warm",
+      "strength": "moderate",
+      "direction": "unknown"
+    },
+    "fixedElements": {
+      "builtIns": [],
+      "flooring": {
+        "tone": "warm",
+        "value": "mid",
+        "material": "wood-look laminate or vinyl plank",
+        "description": "Medium-brown wood-look plank flooring with visible grain pattern"
+      },
+      "wallFinish": {
+        "color": "off-white",
+        "value": "light",
+        "undertone": "warm"
+      },
+      "trimAndMillwork": "Simple white baseboards and standard painted drywall; no decorative millwork observed",
+      "permanentFeatures": [
+        "sloped ceiling plane",
+        "HVAC supply vent in ceiling",
+        "electrical outlets and switches on walls",
+        "open passage to adjacent area on left"
+      ]
+    },
+    "observedObjects": [
+      {
+        "fixed": true,
+        "confidence": "high",
+        "displayLabel": "Recessed ceiling light",
+        "canonicalType": "ceilingLight",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "ceiling center-left"
+      },
+      {
+        "fixed": true,
+        "confidence": "high",
+        "displayLabel": "Ceiling HVAC vent",
+        "canonicalType": "hvacVent",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "ceiling upper-right"
+      },
+      {
+        "fixed": true,
+        "confidence": "high",
+        "displayLabel": "Wall outlet",
+        "canonicalType": "electricalOutlet",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "back-wall lower center-left"
+      },
+      {
+        "fixed": true,
+        "confidence": "high",
+        "displayLabel": "Wall outlet",
+        "canonicalType": "electricalOutlet",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "back-wall lower center"
+      },
+      {
+        "fixed": true,
+        "confidence": "high",
+        "displayLabel": "Wall outlet",
+        "canonicalType": "electricalOutlet",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "back-wall lower center-right"
+      },
+      {
+        "fixed": true,
+        "confidence": "high",
+        "displayLabel": "Wall outlet",
+        "canonicalType": "electricalOutlet",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "back-wall lower right"
+      },
+      {
+        "fixed": true,
+        "confidence": "high",
+        "displayLabel": "Light switch",
+        "canonicalType": "lightSwitch",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "back-wall left side"
+      },
+      {
+        "fixed": true,
+        "confidence": "high",
+        "displayLabel": "Open doorway to adjacent area",
+        "canonicalType": "door",
+        "functionCritical": false,
+        "visuallyObserved": true,
+        "approximateLocation": "left side opening"
+      }
+    ],
+    "circulationPaths": [
+      "Clear circulation along the left opening into the adjacent space",
+      "Open central floor area allows direct movement toward the back wall and right side"
+    ],
+    "observedRoomType": "living room",
+    "existingFurnishings": [],
+    "functionCriticalItems": [],
+    "estimatedFloorAreaSqFt": 220,
+    "estimatedCeilingHeightFt": 8.5
+  },
+  "initialPlan": {
+    "roomType": "living room",
+    "designMoves": [
+      {
+        "priority": "primary",
+        "instruction": "Build the room around one centered conversational island rather than pushing all furnishings against the perimeter."
+      },
+      {
+        "priority": "primary",
+        "instruction": "Make the long back wall the visual anchor with the selected console, one oversized artwork, and an offset tall plant."
+      },
+      {
+        "priority": "primary",
+        "instruction": "Use pale upholstery, a bone wool rug, and light honed stone to counterbalance the floor's strong brown grain."
+      },
+      {
+        "priority": "primary",
+        "instruction": "Keep the left side visually lighter and maintain a generous uninterrupted route from the passage into the room."
+      },
+      {
+        "priority": "supporting",
+        "instruction": "Repeat charcoal or blackened-bronze details sparingly across artwork, chair frames, and lighting for controlled grounding."
+      },
+      {
+        "priority": "supporting",
+        "instruction": "Style asymmetrically with a few substantial objects rather than numerous small accessories."
+      }
+    ],
+    "designIntent": "Create a warm, collected conversation room with a light, tailored seating composition, a calm art-led focal wall, and tactile natural materials that balance the visually active medium-brown floor.",
+    "catalogDecisions": [
+      {
+        "decision": "rejected",
+        "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+        "rationale": "The tall back, substantial recliner mechanism, and light cream upholstery would read as bulky and nursery-oriented in this open room, interrupting the lower, more tailored seating profile needed beneath the sloped ceiling."
+      },
+      {
+        "decision": "selected",
+        "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+        "rationale": "The 71-inch length gives the expansive back wall credible scale, while its shallow depth protects circulation and its light natural wood introduces tonal relief from the medium-dark floor."
+      },
+      {
+        "decision": "rejected",
+        "productId": "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+        "rationale": "Although the size is workable, the thin washable construction and casual plaid would not provide enough depth, woolly texture, or visual quiet against the floor's pronounced grain; a denser, restrained rug is materially better here."
+      }
+    ],
+    "redesignExisting": [
+      "Refresh the walls in a consistent soft bone mineral-matte paint to remove the current uneven warm cast while retaining a light envelope.",
+      "Standardize the existing recessed bulbs to dimmable warm-neutral, high-CRI lamps so the ceiling illumination reads soft and consistent rather than orange."
+    ],
+    "stylingDirection": "Keep the composition collected but disciplined: one major artwork, one tall plant, a limited pillow mix, a casually folded wool throw, and a few handmade ceramics and books. Preserve breathing room around the console and coffee table so the tactile materials and varied silhouettes remain legible.",
+    "supportingDesign": [
+      {
+        "item": "Low-profile sofa in mushroom-flax performance linen",
+        "designPurpose": "Establishes the primary seating hierarchy while keeping the room light, tailored, and visually open beneath the low ceiling plane.",
+        "placementIntent": "Float it in the middle ground facing the back-wall console, with sufficient clearance behind and a direct path around its left side."
+      },
+      {
+        "item": "Pair of compact sculptural lounge chairs in camel or muted clay upholstery with dark wood frames",
+        "designPurpose": "Completes a conversational grouping, adds an organic silhouette, and supplies the restrained saturated earth accent without introducing another large dark mass.",
+        "placementIntent": "Angle them toward the sofa from opposite sides of the rug, keeping the chair nearest the passage clear of the circulation route."
+      },
+      {
+        "item": "Large hand-tufted wool rug in bone, oatmeal, and soft charcoal",
+        "designPurpose": "Defines the living zone, softens the broad hard floor plane, and introduces quiet contrast without competing with the floor grain.",
+        "placementIntent": "Center it under the full seating group with the sofa and chairs securely engaging its edges."
+      },
+      {
+        "item": "Rounded rectangular coffee table in honed travertine or pale limestone",
+        "designPurpose": "Adds a substantial pale volume and softly rounded form that balances the room's rectilinear architecture and wood surfaces.",
+        "placementIntent": "Center it between the sofa and lounge chairs with comfortable reach and circulation on every side."
+      },
+      {
+        "item": "Oversized abstract artwork in parchment, charcoal, and restrained rust",
+        "designPurpose": "Activates the large back wall with appropriate scale, repeats the room palette, and creates vertical interest without visual clutter.",
+        "placementIntent": "Hang it above the selected console as a single dominant focal element rather than a gallery grouping."
+      },
+      {
+        "item": "Tall linen-shaded floor lamp with a blackened-bronze stem",
+        "designPurpose": "Provides warm eye-level illumination and a slim dark grounding note without requiring electrical alterations.",
+        "placementIntent": "Place it beside the sofa on the side away from the left passage."
+      },
+      {
+        "item": "Large olive or ficus in a matte earthenware planter",
+        "designPurpose": "Softens the wall-to-wall geometry, adds height beneath the sloped ceiling, and introduces an organic background layer.",
+        "placementIntent": "Use it at the right end of the back wall, offset from the console and clear of seating."
+      },
+      {
+        "item": "Restrained textile and ceramic styling",
+        "designPurpose": "Repeats color and material notes across the composition while keeping surfaces edited and lived-in.",
+        "placementIntent": "Use two rust or deep-ochre pillows, one charcoal lumbar pillow, a wool throw, and a small grouping of books and handmade ceramics across the sofa, coffee table, and console."
+      }
+    ],
+    "catalogSelections": [
+      {
+        "role": "Focal-wall console",
+        "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+        "designPurpose": "Its long, shallow profile gives the blank wall needed horizontal structure without consuming circulation, while light oak counterbalances the darker, strongly grained floor.",
+        "placementIntent": "Center it on the long back wall beneath one substantial artwork, leaving the left passage visually and physically open."
+      }
+    ],
+    "lightingDirection": "Maintain believable soft natural illumination despite the uncertain window source, with warm-neutral high-CRI recessed light used at a low dimmed level and eye-level glow from the linen-shaded floor lamp. Aim for luminous but realistic exposure, gentle dimensional shadows, gradual transitions, and no isolated orange pools or cool gray cast.",
+    "materialDirection": "Soft bone walls, mushroom-flax linen, camel or muted clay upholstery, dense oatmeal wool, pale honed travertine, light natural oak, matte earthenware, dark wood, and blackened bronze. Use restrained rust or ochre as the saturated accent and avoid adding more dominant brown wood masses.",
+    "negativeDirection": "Do not add a sectional, tall recliner, dark accent wall, wall-to-wall built-ins, or additional heavy wood casework; each would over-weight the already grounded floor and constrict the open approach from the left. Avoid a television as the default focal point unless functionally required, and do not introduce a pendant or other new hardwired fixture beneath the sloped ceiling. The major rug, secondary seating, console, artwork, and layered lighting are included, but calibrated to keep the room open rather than sparse.",
+    "transformationLevel": "substantial",
+    "wholeRoomAssessment": {
+      "status": "resolved",
+      "rationale": "The plan transforms the empty shell into a complete living room with seating, usable surfaces, an anchored focal wall, tactile floor definition, organic height, and layered lighting while preserving every architectural constraint.",
+      "compositionAssessment": "The finished room reads intentionally composed rather than merely uncluttered: the sofa and chairs establish the middle-ground social core, the console, artwork, and plant resolve the broad background wall, and the rug and stone table give the foreground appropriate softness and weight. Pale materials balance the active brown floor, sculptural curves temper the rectilinear shell, and the open left route remains purposeful negative space."
+    },
+    "functionalRequirements": [
+      "Comfortable seating for four to five people",
+      "A central surface within easy reach of all seats",
+      "Unobstructed circulation between the left passage and the room",
+      "A focal wall with useful display space and concealed cord management",
+      "Layered ambient and task lighting without new hardwired infrastructure"
+    ],
+    "exactExistingObjectsToKeep": [
+      {
+        "object": "Medium-brown wood-look plank flooring",
+        "reason": "Its warm tone provides a durable grounding plane; the new pale textiles, stone, and light oak will balance rather than duplicate its tonal weight."
+      },
+      {
+        "object": "Open left passage and doorway",
+        "reason": "This is essential architecture and the room's principal circulation connection."
+      },
+      {
+        "object": "Sloped ceiling plane, HVAC vent, recessed lights, outlets, switches, baseboards, and wall geometry",
+        "reason": "Preserve all fixed architecture and utilities; furnishings should work around them without concealment or alteration."
+      }
+    ]
+  },
+  "correctedPlan": {
+    "roomType": "living room",
+    "designMoves": [
+      {
+        "priority": "primary",
+        "instruction": "Build the room around one centered conversational island rather than pushing all furnishings against the perimeter."
+      },
+      {
+        "priority": "primary",
+        "instruction": "Make the long back wall the visual anchor with a low freestanding console, one oversized artwork, and an offset tall plant."
+      },
+      {
+        "priority": "primary",
+        "instruction": "Use pale upholstery, a bone wool rug, and light honed stone to counterbalance the floor's strong brown grain."
+      },
+      {
+        "priority": "primary",
+        "instruction": "Keep the left side visually lighter and maintain a generous uninterrupted route from the passage into the room."
+      },
+      {
+        "priority": "supporting",
+        "instruction": "Repeat charcoal or blackened-bronze details sparingly across artwork, chair frames, and lighting for controlled grounding."
+      },
+      {
+        "priority": "supporting",
+        "instruction": "Style asymmetrically with a few substantial objects rather than numerous small accessories."
+      }
+    ],
+    "designIntent": "Create a warm, collected conversation room with a light, tailored seating composition, a calm art-led focal wall, and tactile natural materials that balance the visually active medium-brown floor.",
+    "catalogDecisions": [
+      {
+        "decision": "rejected",
+        "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+        "rationale": "This product lacks a usable reference image and therefore cannot be selected for exact rendering. Its tall back, substantial recliner mechanism, and light cream upholstery would also interrupt the lower, tailored seating profile intended for the room."
+      },
+      {
+        "decision": "rejected",
+        "productId": "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+        "rationale": "This product lacks a usable reference image and therefore cannot be selected for exact rendering. Its thin washable construction and casual plaid would also provide less depth, texture, and visual quiet than the dense restrained rug specified for the composition."
+      }
+    ],
+    "redesignExisting": [
+      "Refresh the walls in a consistent soft bone mineral-matte paint to remove the current uneven warm cast while retaining the existing drywall, baseboards, openings, and geometry.",
+      "Standardize the existing recessed bulbs to dimmable warm-neutral, high-CRI lamps so the ceiling illumination reads soft and consistent rather than orange."
+    ],
+    "stylingDirection": "Keep the composition collected but disciplined: one major artwork, one tall plant, a limited pillow mix, a casually folded wool throw, and a few handmade ceramics and books. Preserve breathing room around the console and coffee table so the tactile materials and varied silhouettes remain legible.",
+    "supportingDesign": [
+      {
+        "item": "Low freestanding console in light natural oak with doors and integrated cable routing",
+        "designPurpose": "Gives the broad focal wall horizontal structure, useful display space, closed storage, and concealed cord management without introducing built-in millwork or another dominant dark wood mass.",
+        "placementIntent": "Center it against the long back wall while maintaining access to required outlets and leaving the left passage physically and visually open."
+      },
+      {
+        "item": "Low-profile sofa in mushroom-flax performance linen",
+        "designPurpose": "Establishes the primary seating hierarchy while maintaining a light, tailored profile and an open relationship with the surrounding floor area.",
+        "placementIntent": "Float it in the middle ground facing the back-wall composition, with sufficient clearance behind it and a direct circulation path around its left side."
+      },
+      {
+        "item": "Pair of compact sculptural lounge chairs in camel or muted clay upholstery with dark wood frames",
+        "designPurpose": "Completes seating for four to five, adds organic silhouettes, and supplies a restrained earth accent without introducing another large dark mass.",
+        "placementIntent": "Angle them toward the sofa from opposite sides of the rug, keeping the chair nearest the passage outside the circulation route."
+      },
+      {
+        "item": "Large hand-tufted wool rug in bone, oatmeal, and soft charcoal",
+        "designPurpose": "Defines the living zone, softens the broad hard floor plane, and introduces quiet contrast without competing with the pronounced floor grain.",
+        "placementIntent": "Center it beneath the full seating group, with the sofa and both chairs securely engaging its edges while preserving clear circulation outside the grouping."
+      },
+      {
+        "item": "Rounded rectangular coffee table in honed travertine or pale limestone",
+        "designPurpose": "Adds a substantial pale volume and softly rounded form that balances the room's rectilinear architecture and wood surfaces.",
+        "placementIntent": "Center it between the sofa and lounge chairs with comfortable reach from every seat and adequate circulation on all sides."
+      },
+      {
+        "item": "Oversized abstract artwork in parchment, charcoal, and restrained rust",
+        "designPurpose": "Activates the large wall at an appropriate scale, repeats the room palette, and creates vertical interest without visual clutter.",
+        "placementIntent": "Mount it as a single dominant focal element centered on the back-wall composition, with balanced clearance above the freestanding console and from adjacent wall edges."
+      },
+      {
+        "item": "Tall linen-shaded plug-in floor lamp with a blackened-bronze stem",
+        "designPurpose": "Provides warm eye-level illumination and a slim dark grounding note without new hardwired infrastructure.",
+        "placementIntent": "Place it beside the sofa on the side away from the left passage, using the nearest existing outlet and discreet floor-level cord routing."
+      },
+      {
+        "item": "Large olive or ficus in a matte earthenware planter",
+        "designPurpose": "Softens the wall-to-wall geometry, introduces organic height, and supplies a layered background element.",
+        "placementIntent": "Place it near the right end of the back wall, offset from the console and clear of seating and wall devices."
+      },
+      {
+        "item": "Restrained textile and ceramic styling",
+        "designPurpose": "Repeats color and material notes across the foreground, middle ground, and background while keeping surfaces composed and lived-in.",
+        "placementIntent": "Distribute two rust or deep-ochre pillows, one charcoal lumbar pillow, a wool throw, and a small edited grouping of books and handmade ceramics across the sofa, coffee table, and console."
+      }
+    ],
+    "catalogSelections": [],
+    "lightingDirection": "Maintain believable soft natural illumination despite the uncertain window source, with warm-neutral high-CRI recessed light used at a low dimmed level and eye-level glow from the linen-shaded floor lamp. Aim for luminous but realistic exposure, gentle dimensional shadows, gradual transitions, and no isolated orange pools or cool gray cast.",
+    "materialDirection": "Soft bone walls, mushroom-flax linen, camel or muted clay upholstery, dense oatmeal wool, pale honed travertine, light natural oak, matte earthenware, dark wood, and blackened bronze. Use restrained rust or ochre as the saturated accent and avoid adding more dominant brown wood masses.",
+    "negativeDirection": "Do not add a sectional, tall recliner, dark accent wall, wall-to-wall built-ins, or additional heavy wood casework; each would over-weight the already grounded floor and constrict the open approach from the left. Avoid a television as the default focal point unless functionally required, and do not introduce a pendant or other new hardwired fixture beneath the sloped ceiling. The major rug, secondary seating, console, artwork, and layered lighting are included, but calibrated to keep the room open rather than sparse.",
+    "transformationLevel": "substantial",
+    "wholeRoomAssessment": {
+      "status": "resolved",
+      "rationale": "The plan transforms the empty shell into a complete living room with seating, usable surfaces, an anchored focal wall, tactile floor definition, organic height, and layered lighting while preserving every architectural constraint.",
+      "compositionAssessment": "The finished room reads intentionally composed rather than merely uncluttered: the sofa and chairs establish the middle-ground social core, the console, artwork, and plant resolve the broad background wall, and the rug and stone table give the foreground appropriate softness and weight. Pale materials balance the active brown floor, sculptural curves temper the rectilinear shell, and the open left route remains purposeful negative space."
+    },
+    "functionalRequirements": [
+      "Comfortable seating for four to five people",
+      "A central surface within easy reach of all seats",
+      "Unobstructed circulation between the left passage and the room",
+      "A focal wall with useful display space and concealed cord management",
+      "Layered ambient and task lighting without new hardwired infrastructure"
+    ],
+    "exactExistingObjectsToKeep": [
+      {
+        "object": "Medium-brown wood-look plank flooring with visible grain pattern",
+        "reason": "Retain the observed flooring as the durable grounding plane; pale textiles, stone, and light oak will balance its warmth and visual activity."
+      },
+      {
+        "object": "Door on left-wall",
+        "reason": "Preserve the observed door, its location, and its operation without obstruction."
+      },
+      {
+        "object": "open passage to adjacent area on left",
+        "reason": "Preserve this principal circulation connection and keep its approach free of furniture."
+      },
+      {
+        "object": "Simple white baseboards and standard painted drywall; no decorative millwork observed",
+        "reason": "Preserve the existing wall geometry and simple trim profile; only the authorized painted finish will be refreshed."
+      },
+      {
+        "object": "sloped ceiling plane",
+        "reason": "Preserve the observed ceiling geometry without construction or alteration."
+      },
+      {
+        "object": "HVAC supply vent in ceiling",
+        "reason": "Keep the fixed HVAC component visible, accessible, and unobstructed."
+      },
+      {
+        "object": "electrical outlets and switches on walls",
+        "reason": "Preserve all existing electrical devices and coordinate freestanding furnishings so required access remains available."
+      },
+      {
+        "object": "Recessed ceiling light",
+        "reason": "Retain the observed fixture and use lamp and dimming adjustments only, without changing its location or adding hardwired infrastructure."
+      }
+    ]
+  },
+  "initialConflicts": [
+    {
+      "code": "V2_MISSING_PRODUCT_REFERENCE",
+      "message": "Selected product d7629033-3501-4209-8935-01aea122b8f0 has no usable reference image for exact rendering.",
+      "issueType": "evidence",
+      "operation": "exact product rendering",
+      "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+      "canonicalTarget": "catalog product reference",
+      "allowedOperations": [
+        "select products with usable references"
+      ],
+      "disallowedOperations": [
+        "render without a reference"
+      ],
+      "authoritativeSourceFact": "A selected product must have an available reference image."
+    },
+    {
+      "code": "V2_INVENTED_ARCHITECTURE",
+      "message": "Unknown objective-risk language affecting fixed architecture must fail closed.",
+      "issueType": "geometry",
+      "operation": "geometry/construction",
+      "canonicalTarget": "locked architecture",
+      "allowedOperations": [
+        "preserve observed architecture"
+      ],
+      "affectedInstruction": "Establishes the primary seating hierarchy while keeping the room light, tailored, and visually open beneath the low ceiling plane.",
+      "normalizedOperation": "unknown",
+      "disallowedOperations": [
+        "invent, move, remove, or reconstruct locked architecture"
+      ],
+      "authoritativeSourceFact": "Source architecture and geometry are locked."
+    },
+    {
+      "code": "V2_INVENTED_ARCHITECTURE",
+      "message": "The plan attempts to alter locked architecture geometry.",
+      "issueType": "geometry",
+      "operation": "geometry/construction",
+      "canonicalTarget": "locked architecture",
+      "allowedOperations": [
+        "preserve observed architecture"
+      ],
+      "affectedInstruction": "Establishes the primary seating hierarchy while keeping the room light, tailored, and visually open beneath the low ceiling plane.",
+      "normalizedOperation": "unknown",
+      "disallowedOperations": [
+        "invent, move, remove, or reconstruct locked architecture"
+      ],
+      "authoritativeSourceFact": "Source architecture and geometry are locked."
+    },
+    {
+      "code": "V2_INVENTED_ARCHITECTURE",
+      "message": "The placement anchor is not verified in the structured source evidence.",
+      "issueType": "geometry",
+      "operation": "geometry/construction",
+      "canonicalTarget": "locked architecture",
+      "parentOrAnchorId": "anchor:console-1dlq9q7",
+      "allowedOperations": [
+        "preserve observed architecture"
+      ],
+      "parentOrAnchorType": "console",
+      "affectedInstruction": "Hang it above the selected console as a single dominant focal element rather than a gallery grouping.",
+      "normalizedOperation": "install_removable",
+      "disallowedOperations": [
+        "invent, move, remove, or reconstruct locked architecture"
+      ],
+      "authoritativeSourceFact": "Source architecture and geometry are locked."
+    }
+  ],
+  "correctedConflicts": [
+    {
+      "code": "V2_UNSUPPORTED_INSTALLATION",
+      "message": "A supporting design item requires new millwork construction that is not authorized.",
+      "issueType": "installation",
+      "operation": "installation",
+      "canonicalTarget": "installation/infrastructure",
+      "allowedOperations": [
+        "use observed installation points or authorized construction"
+      ],
+      "affectedInstruction": "Low freestanding console in light natural oak with doors and integrated cable routing Center it against the long back wall while maintaining access to required outlets and leaving the left passage physically and visually open. Gives the broad focal wall horizontal structure, useful display space, closed storage, and concealed cord management without introducing built-in millwork or another dominant dark wood mass.",
+      "disallowedOperations": [
+        "invent electrical, plumbing, or millwork infrastructure"
+      ],
+      "authoritativeSourceFact": "Only observed mounting points and authorized construction may be used."
+    }
+  ],
+  "eligibleCatalogCandidates": [
+    {
+      "id": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+      "name": "Carter's by DaVinci Arlo Recliner, Cozy Cream",
+      "notes": "Soft smooth texture, cozy cream, linen",
+      "styles": [
+        "transitional",
+        "warm-minimal",
+        "organic",
+        "coastal"
+      ],
+      "depthIn": 38,
+      "widthIn": 29,
+      "category": "chair",
+      "heightIn": 41.5,
+      "shoppable": true,
+      "styleTags": [],
+      "requiredCategory": "seating",
+      "visualAttributes": {
+        "finish": "matte",
+        "version": 1,
+        "formality": "casual",
+        "undertone": "neutral",
+        "colorValue": "light",
+        "metalFinish": "black",
+        "visualWeight": "substantial",
+        "dominantColor": "off-white",
+        "primaryMaterial": "fabric upholstery"
+      },
+      "productSubcategory": "chair",
+      "referenceImagePreference": "auto",
+      "referenceImageAvailable": false
+    },
+    {
+      "id": "d7629033-3501-4209-8935-01aea122b8f0",
+      "name": "Everett Long Wood Foyer Table",
+      "notes": "Acacia, white pine, wood",
+      "styles": [
+        "transitional",
+        "warm-minimal",
+        "organic",
+        "coastal",
+        "modern",
+        "classic"
+      ],
+      "depthIn": 16,
+      "widthIn": 71,
+      "category": "table",
+      "heightIn": 32,
+      "shoppable": true,
+      "styleTags": [],
+      "requiredCategory": "seating",
+      "visualAttributes": {
+        "finish": "matte",
+        "version": 1,
+        "woodTone": "natural light oak",
+        "formality": "tailored",
+        "undertone": "warm",
+        "colorValue": "light",
+        "visualWeight": "medium",
+        "dominantColor": "light beige",
+        "primaryMaterial": "wood"
+      },
+      "productSubcategory": "table",
+      "referenceImagePreference": "auto",
+      "referenceImageAvailable": false
+    },
+    {
+      "id": "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+      "name": "Washable Area Rug 8x10 Plaid Rugs for Living Room Non Slip Bedroom Rug Soft Non-Shedding Floor Cover Classic Foldable Accent Carpet Low Pile Thin Mat for Bedroom Office Nursery Beige",
+      "notes": "rug, vintage, washable",
+      "styles": [],
+      "depthIn": 120,
+      "widthIn": 96,
+      "category": "rug",
+      "heightIn": null,
+      "shoppable": true,
+      "styleTags": [],
+      "requiredCategory": "area-rug",
+      "visualAttributes": {
+        "finish": "matte",
+        "version": 1,
+        "woodTone": "medium oak",
+        "formality": "casual",
+        "undertone": "warm",
+        "colorValue": "light",
+        "visualWeight": "medium",
+        "dominantColor": "beige",
+        "primaryMaterial": "woven textile"
+      },
+      "productSubcategory": "rug",
+      "referenceImagePreference": "auto",
+      "referenceImageAvailable": false
+    }
+  ],
+  "remainingEligibleCatalogCandidates": [
+    {
+      "id": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+      "name": "Carter's by DaVinci Arlo Recliner, Cozy Cream",
+      "notes": "Soft smooth texture, cozy cream, linen",
+      "styles": [
+        "transitional",
+        "warm-minimal",
+        "organic",
+        "coastal"
+      ],
+      "depthIn": 38,
+      "widthIn": 29,
+      "category": "chair",
+      "heightIn": 41.5,
+      "shoppable": true,
+      "styleTags": [],
+      "requiredCategory": "seating",
+      "visualAttributes": {
+        "finish": "matte",
+        "version": 1,
+        "formality": "casual",
+        "undertone": "neutral",
+        "colorValue": "light",
+        "metalFinish": "black",
+        "visualWeight": "substantial",
+        "dominantColor": "off-white",
+        "primaryMaterial": "fabric upholstery"
+      },
+      "productSubcategory": "chair",
+      "referenceImagePreference": "auto",
+      "referenceImageAvailable": false
+    },
+    {
+      "id": "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+      "name": "Washable Area Rug 8x10 Plaid Rugs for Living Room Non Slip Bedroom Rug Soft Non-Shedding Floor Cover Classic Foldable Accent Carpet Low Pile Thin Mat for Bedroom Office Nursery Beige",
+      "notes": "rug, vintage, washable",
+      "styles": [],
+      "depthIn": 120,
+      "widthIn": 96,
+      "category": "rug",
+      "heightIn": null,
+      "shoppable": true,
+      "styleTags": [],
+      "requiredCategory": "area-rug",
+      "visualAttributes": {
+        "finish": "matte",
+        "version": 1,
+        "woodTone": "medium oak",
+        "formality": "casual",
+        "undertone": "warm",
+        "colorValue": "light",
+        "visualWeight": "medium",
+        "dominantColor": "beige",
+        "primaryMaterial": "woven textile"
+      },
+      "productSubcategory": "rug",
+      "referenceImagePreference": "auto",
+      "referenceImageAvailable": false
+    }
+  ],
+  "catalogRecords": [
+    {
+      "id": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+      "name": "Carter's by DaVinci Arlo Recliner, Cozy Cream",
+      "category": "chair",
+      "widthIn": 29,
+      "depthIn": 38,
+      "heightIn": 41.5,
+      "referenceImageAvailable": false,
+      "available": true
+    },
+    {
+      "id": "d7629033-3501-4209-8935-01aea122b8f0",
+      "name": "Everett Long Wood Foyer Table",
+      "category": "table",
+      "widthIn": 71,
+      "depthIn": 16,
+      "heightIn": 32,
+      "referenceImageAvailable": false,
+      "available": true
+    },
+    {
+      "id": "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+      "name": "Washable Area Rug 8x10 Plaid Rugs for Living Room Non Slip Bedroom Rug Soft Non-Shedding Floor Cover Classic Foldable Accent Carpet Low Pile Thin Mat for Bedroom Office Nursery Beige",
+      "category": "rug",
+      "widthIn": 96,
+      "depthIn": 120,
+      "heightIn": null,
+      "referenceImageAvailable": false,
+      "available": true
+    }
+  ],
+  "remainingCatalogRecords": [
+    {
+      "id": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+      "name": "Carter's by DaVinci Arlo Recliner, Cozy Cream",
+      "category": "chair",
+      "widthIn": 29,
+      "depthIn": 38,
+      "heightIn": 41.5,
+      "referenceImageAvailable": false,
+      "available": true
+    },
+    {
+      "id": "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+      "name": "Washable Area Rug 8x10 Plaid Rugs for Living Room Non Slip Bedroom Rug Soft Non-Shedding Floor Cover Classic Foldable Accent Carpet Low Pile Thin Mat for Bedroom Office Nursery Beige",
+      "category": "rug",
+      "widthIn": 96,
+      "depthIn": 120,
+      "heightIn": null,
+      "referenceImageAvailable": false,
+      "available": true
+    }
+  ],
+  "candidateProvenance": {
+    "version": 1,
+    "roomProgram": null,
+    "requirements": [
+      {
+        "label": "comfortable seating",
+        "alternatives": [
+          {
+            "id": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+            "name": "Carter's by DaVinci Arlo Recliner, Cozy Cream",
+            "notes": "Soft smooth texture, cozy cream, linen",
+            "styles": [
+              "transitional",
+              "warm-minimal",
+              "organic",
+              "coastal"
+            ],
+            "depthIn": 38,
+            "widthIn": 29,
+            "category": "chair",
+            "heightIn": 41.5,
+            "shoppable": true,
+            "styleTags": [],
+            "requiredCategory": "seating",
+            "visualAttributes": {
+              "finish": "matte",
+              "version": 1,
+              "formality": "casual",
+              "undertone": "neutral",
+              "colorValue": "light",
+              "metalFinish": "black",
+              "visualWeight": "substantial",
+              "dominantColor": "off-white",
+              "primaryMaterial": "fabric upholstery"
+            },
+            "productSubcategory": "chair",
+            "referenceImagePreference": "auto"
+          },
+          {
+            "id": "d7629033-3501-4209-8935-01aea122b8f0",
+            "name": "Everett Long Wood Foyer Table",
+            "notes": "Acacia, white pine, wood",
+            "styles": [
+              "transitional",
+              "warm-minimal",
+              "organic",
+              "coastal",
+              "modern",
+              "classic"
+            ],
+            "depthIn": 16,
+            "widthIn": 71,
+            "category": "table",
+            "heightIn": 32,
+            "shoppable": true,
+            "styleTags": [],
+            "requiredCategory": "seating",
+            "visualAttributes": {
+              "finish": "matte",
+              "version": 1,
+              "woodTone": "natural light oak",
+              "formality": "tailored",
+              "undertone": "warm",
+              "colorValue": "light",
+              "visualWeight": "medium",
+              "dominantColor": "light beige",
+              "primaryMaterial": "wood"
+            },
+            "productSubcategory": "table",
+            "referenceImagePreference": "auto"
+          },
+          {
+            "id": "78195134-5e0b-415c-bd1e-162e22838420",
+            "name": "Macy's Radley Couch",
+            "notes": "Heavenly Chrome Beige, hardwood and pine frame, polyester, minimalistic",
+            "styles": [
+              "organic",
+              "warm-minimal",
+              "transitional",
+              "coastal",
+              "classic"
+            ],
+            "depthIn": 113,
+            "widthIn": 148,
+            "category": "sofa",
+            "heightIn": 30,
+            "shoppable": true,
+            "styleTags": [],
+            "requiredCategory": "seating",
+            "productSubcategory": "sofa",
+            "referenceImagePreference": "auto"
+          }
+        ],
+        "requiredCategory": "seating"
+      },
+      {
+        "label": "coffee or center table",
+        "alternatives": [
+          {
+            "id": "d7629033-3501-4209-8935-01aea122b8f0",
+            "name": "Everett Long Wood Foyer Table",
+            "notes": "Acacia, white pine, wood",
+            "styles": [
+              "transitional",
+              "warm-minimal",
+              "organic",
+              "coastal",
+              "modern",
+              "classic"
+            ],
+            "depthIn": 16,
+            "widthIn": 71,
+            "category": "table",
+            "heightIn": 32,
+            "shoppable": true,
+            "styleTags": [],
+            "requiredCategory": "coffee-table",
+            "visualAttributes": {
+              "finish": "matte",
+              "version": 1,
+              "woodTone": "natural light oak",
+              "formality": "tailored",
+              "undertone": "warm",
+              "colorValue": "light",
+              "visualWeight": "medium",
+              "dominantColor": "light beige",
+              "primaryMaterial": "wood"
+            },
+            "productSubcategory": "table",
+            "referenceImagePreference": "auto"
+          }
+        ],
+        "requiredCategory": "coffee-table"
+      },
+      {
+        "label": "area rug",
+        "alternatives": [
+          {
+            "id": "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+            "name": "Washable Area Rug 8x10 Plaid Rugs for Living Room Non Slip Bedroom Rug Soft Non-Shedding Floor Cover Classic Foldable Accent Carpet Low Pile Thin Mat for Bedroom Office Nursery Beige",
+            "notes": "rug, vintage, washable",
+            "styles": [],
+            "depthIn": 120,
+            "widthIn": 96,
+            "category": "rug",
+            "heightIn": null,
+            "shoppable": true,
+            "styleTags": [],
+            "requiredCategory": "area-rug",
+            "visualAttributes": {
+              "finish": "matte",
+              "version": 1,
+              "woodTone": "medium oak",
+              "formality": "casual",
+              "undertone": "warm",
+              "colorValue": "light",
+              "visualWeight": "medium",
+              "dominantColor": "beige",
+              "primaryMaterial": "woven textile"
+            },
+            "productSubcategory": "rug",
+            "referenceImagePreference": "auto"
+          },
+          {
+            "id": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+            "name": "Loloi Chris Loves Julia Polly Cream/Sand Area Rug",
+            "notes": "Hand tuffed",
+            "styles": [
+              "transitional",
+              "warm-minimal",
+              "organic"
+            ],
+            "depthIn": 117,
+            "widthIn": 95,
+            "category": "rug",
+            "heightIn": null,
+            "shoppable": true,
+            "styleTags": [],
+            "requiredCategory": "area-rug",
+            "visualAttributes": {
+              "finish": "matte",
+              "version": 1,
+              "formality": "casual",
+              "undertone": "warm",
+              "colorValue": "light",
+              "visualWeight": "medium",
+              "dominantColor": "beige",
+              "primaryMaterial": "textile"
+            },
+            "productSubcategory": "rug",
+            "referenceImagePreference": "auto"
+          },
+          {
+            "id": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+            "name": "DISTRESSED VINTAGE KENDRA ASH IN GREY-BROWN RUG",
+            "notes": "Rug, vintage, gray",
+            "styles": [],
+            "depthIn": 120,
+            "widthIn": 96,
+            "category": "rug",
+            "heightIn": null,
+            "shoppable": true,
+            "styleTags": [],
+            "requiredCategory": "area-rug",
+            "visualAttributes": {
+              "finish": "matte",
+              "version": 1,
+              "formality": "formal",
+              "undertone": "cool",
+              "colorValue": "light",
+              "visualWeight": "medium",
+              "dominantColor": "gray",
+              "primaryMaterial": "textile rug"
+            },
+            "productSubcategory": "rug",
+            "referenceImagePreference": "auto"
+          },
+          {
+            "id": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+            "name": "Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet",
+            "notes": "rug, vintage, washable",
+            "styles": [],
+            "depthIn": 144,
+            "widthIn": 108,
+            "category": "rug",
+            "heightIn": null,
+            "shoppable": true,
+            "styleTags": [],
+            "requiredCategory": "area-rug",
+            "visualAttributes": {
+              "finish": "matte",
+              "version": 1,
+              "woodTone": "light oak",
+              "formality": "tailored",
+              "undertone": "warm",
+              "colorValue": "light",
+              "metalFinish": "black",
+              "visualWeight": "medium",
+              "dominantColor": "beige",
+              "primaryMaterial": "textile"
+            },
+            "productSubcategory": "rug",
+            "referenceImagePreference": "auto"
+          },
+          {
+            "id": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+            "name": "Washable Bedroom Rug Non Slip Soft Large Carpet",
+            "notes": "rug, vintage, washable",
+            "styles": [],
+            "depthIn": 144,
+            "widthIn": 108,
+            "category": "rug",
+            "heightIn": null,
+            "shoppable": true,
+            "styleTags": [],
+            "requiredCategory": "area-rug",
+            "visualAttributes": {
+              "finish": "matte",
+              "version": 1,
+              "formality": "casual",
+              "undertone": "warm",
+              "colorValue": "light",
+              "visualWeight": "medium",
+              "dominantColor": "ivory",
+              "primaryMaterial": "textile rug"
+            },
+            "productSubcategory": "rug",
+            "referenceImagePreference": "auto"
+          },
+          {
+            "id": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+            "name": "Performance Mini Stripe Rug",
+            "notes": "Performance rug designed for high-traffic spaces with a subtle striped pattern. Neutral and versatile for bedrooms, playrooms and living spaces. Dimensions vary by selected rug size.",
+            "styles": [],
+            "depthIn": null,
+            "widthIn": null,
+            "category": "rug",
+            "heightIn": null,
+            "shoppable": true,
+            "styleTags": [],
+            "requiredCategory": "area-rug",
+            "visualAttributes": {
+              "finish": "matte",
+              "version": 1,
+              "formality": "casual",
+              "undertone": "cool",
+              "colorValue": "light",
+              "visualWeight": "light",
+              "dominantColor": "off-white with navy stripes",
+              "primaryMaterial": "textile"
+            },
+            "productSubcategory": "rug",
+            "referenceImagePreference": "auto"
+          }
+        ],
+        "requiredCategory": "area-rug"
+      }
+    ],
+    "roomAnalysis": {
+      "shape": "rectangular",
+      "version": 1,
+      "capacity": {
+        "rationale": "The room is empty and moderately sized, with a clear rectangular footprint suitable for a restrained living-room setup such as a sofa, coffee table, one or two accent chairs, and a media/storage piece without overcrowding circulation.",
+        "recommendedPieceCount": {
+          "max": 7,
+          "min": 4
+        }
+      },
+      "openings": {
+        "doors": [
+          {
+            "wallId": "left-wall",
+            "swingsInto": true,
+            "normalizedX": 0.08,
+            "normalizedWidth": 0.18
+          }
+        ],
+        "windows": []
+      },
+      "focalWall": {
+        "wallId": "back-wall",
+        "rationale": "Largest uninterrupted wall plane with multiple outlets and clear placement potential for media or seating focus"
+      },
+      "confidence": "medium",
+      "constraints": [
+        "No visible windows in the frame, so daylight access is uncertain",
+        "Sloped ceiling reduces usable vertical volume near perimeter edges",
+        "Left-side opening limits furniture placement and circulation near that edge",
+        "Back wall has multiple outlets but no built-in media niche or fireplace"
+      ],
+      "proportions": "balanced",
+      "naturalLight": {
+        "quality": "warm",
+        "strength": "moderate",
+        "direction": "unknown"
+      },
+      "fixedElements": {
+        "builtIns": [],
+        "flooring": {
+          "tone": "warm",
+          "value": "mid",
+          "material": "wood-look laminate or vinyl plank",
+          "description": "Medium-brown wood-look plank flooring with visible grain pattern"
+        },
+        "wallFinish": {
+          "color": "off-white",
+          "value": "light",
+          "undertone": "warm"
+        },
+        "trimAndMillwork": "Simple white baseboards and standard painted drywall; no decorative millwork observed",
+        "permanentFeatures": [
+          "sloped ceiling plane",
+          "HVAC supply vent in ceiling",
+          "electrical outlets and switches on walls",
+          "open passage to adjacent area on left"
+        ]
+      },
+      "observedObjects": [
+        {
+          "fixed": true,
+          "confidence": "high",
+          "displayLabel": "Recessed ceiling light",
+          "canonicalType": "ceilingLight",
+          "functionCritical": false,
+          "visuallyObserved": true,
+          "approximateLocation": "ceiling center-left"
+        },
+        {
+          "fixed": true,
+          "confidence": "high",
+          "displayLabel": "Ceiling HVAC vent",
+          "canonicalType": "hvacVent",
+          "functionCritical": false,
+          "visuallyObserved": true,
+          "approximateLocation": "ceiling upper-right"
+        },
+        {
+          "fixed": true,
+          "confidence": "high",
+          "displayLabel": "Wall outlet",
+          "canonicalType": "electricalOutlet",
+          "functionCritical": false,
+          "visuallyObserved": true,
+          "approximateLocation": "back-wall lower center-left"
+        },
+        {
+          "fixed": true,
+          "confidence": "high",
+          "displayLabel": "Wall outlet",
+          "canonicalType": "electricalOutlet",
+          "functionCritical": false,
+          "visuallyObserved": true,
+          "approximateLocation": "back-wall lower center"
+        },
+        {
+          "fixed": true,
+          "confidence": "high",
+          "displayLabel": "Wall outlet",
+          "canonicalType": "electricalOutlet",
+          "functionCritical": false,
+          "visuallyObserved": true,
+          "approximateLocation": "back-wall lower center-right"
+        },
+        {
+          "fixed": true,
+          "confidence": "high",
+          "displayLabel": "Wall outlet",
+          "canonicalType": "electricalOutlet",
+          "functionCritical": false,
+          "visuallyObserved": true,
+          "approximateLocation": "back-wall lower right"
+        },
+        {
+          "fixed": true,
+          "confidence": "high",
+          "displayLabel": "Light switch",
+          "canonicalType": "lightSwitch",
+          "functionCritical": false,
+          "visuallyObserved": true,
+          "approximateLocation": "back-wall left side"
+        },
+        {
+          "fixed": true,
+          "confidence": "high",
+          "displayLabel": "Open doorway to adjacent area",
+          "canonicalType": "door",
+          "functionCritical": false,
+          "visuallyObserved": true,
+          "approximateLocation": "left side opening"
+        }
+      ],
+      "circulationPaths": [
+        "Clear circulation along the left opening into the adjacent space",
+        "Open central floor area allows direct movement toward the back wall and right side"
+      ],
+      "observedRoomType": "living room",
+      "existingFurnishings": [],
+      "functionCriticalItems": [],
+      "estimatedFloorAreaSqFt": 220,
+      "estimatedCeilingHeightFt": 8.5
+    },
+    "initialProductIds": [
+      "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+      "d7629033-3501-4209-8935-01aea122b8f0",
+      "0d4aaae2-a27b-4e8d-a486-1f124a00edba"
+    ],
+    "initialSelections": [
+      {
+        "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+        "requiredCategory": "seating"
+      },
+      {
+        "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+        "requiredCategory": "coffee-table"
+      },
+      {
+        "productId": "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+        "requiredCategory": "area-rug"
+      }
+    ],
+    "castingDiagnostics": [
+      {
+        "roleId": "seating",
+        "runnersUp": [
+          {
+            "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+            "totalScore": null,
+            "productName": "Everett Long Wood Foyer Table",
+            "coherenceScore": null
+          },
+          {
+            "productId": "78195134-5e0b-415c-bd1e-162e22838420",
+            "totalScore": null,
+            "productName": "Macy's Radley Couch",
+            "coherenceScore": null
+          }
+        ],
+        "candidates": [
+          {
+            "accepted": false,
+            "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+            "totalScore": null,
+            "productName": "Carter's by DaVinci Arlo Recliner, Cozy Cream",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "earthy_modern_style_ineligible"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "78195134-5e0b-415c-bd1e-162e22838420",
+            "totalScore": null,
+            "productName": "Macy's Radley Couch",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "earthy_modern_style_ineligible"
+            ]
+          },
+          {
+            "accepted": true,
+            "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+            "totalScore": null,
+            "productName": "Everett Long Wood Foyer Table",
+            "coherenceScore": null,
+            "rejectionReasons": []
+          },
+          {
+            "accepted": false,
+            "productId": "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+            "totalScore": null,
+            "productName": "French Country Easel",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "6ca36994-798f-4c5c-9820-ce5d369df016",
+            "totalScore": null,
+            "productName": "Rattan Chandelier for Dining Room, Large Boho Pendant Light",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+            "totalScore": null,
+            "productName": "Washable Area Rug 8x10 Plaid Rugs for Living Room Non Slip Bedroom Rug Soft Non-Shedding Floor Cover Classic Foldable Accent Carpet Low Pile Thin Mat for Bedroom Office Nursery Beige",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+            "totalScore": null,
+            "productName": "Loloi Chris Loves Julia Polly Cream/Sand Area Rug",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+            "totalScore": null,
+            "productName": "DISTRESSED VINTAGE KENDRA ASH IN GREY-BROWN RUG",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+            "totalScore": null,
+            "productName": "Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+            "totalScore": null,
+            "productName": "Washable Bedroom Rug Non Slip Soft Large Carpet",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "2b426cae-e311-4c79-9a84-3e7734974521",
+            "totalScore": null,
+            "productName": "Lucca Iron Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+            "totalScore": null,
+            "productName": "Black Farmhouse Candle Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+            "totalScore": null,
+            "productName": "Dominique 3-light Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "fbdbd2c7-30af-4952-8463-90538458efdd",
+            "totalScore": null,
+            "productName": "Oversized Farmhouse Chandelier with Shades, 6-Light Foyer Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+            "totalScore": null,
+            "productName": "Classic Voile Sheer Curtain, Set of 2",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+            "totalScore": null,
+            "productName": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+            "totalScore": null,
+            "productName": "Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+            "totalScore": null,
+            "productName": "Performance Mini Stripe Rug",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible"
+            ]
+          }
+        ],
+        "totalScore": null,
+        "coherenceScore": null,
+        "selectedProductId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+        "selectedProductName": "Carter's by DaVinci Arlo Recliner, Cozy Cream"
+      },
+      {
+        "roleId": "coffee-table",
+        "runnersUp": [],
+        "candidates": [
+          {
+            "accepted": false,
+            "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+            "totalScore": null,
+            "productName": "Carter's by DaVinci Arlo Recliner, Cozy Cream",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible",
+              "already_selected_for_another_role"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "78195134-5e0b-415c-bd1e-162e22838420",
+            "totalScore": null,
+            "productName": "Macy's Radley Couch",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible"
+            ]
+          },
+          {
+            "accepted": true,
+            "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+            "totalScore": null,
+            "productName": "Everett Long Wood Foyer Table",
+            "coherenceScore": null,
+            "rejectionReasons": []
+          },
+          {
+            "accepted": false,
+            "productId": "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+            "totalScore": null,
+            "productName": "French Country Easel",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "6ca36994-798f-4c5c-9820-ce5d369df016",
+            "totalScore": null,
+            "productName": "Rattan Chandelier for Dining Room, Large Boho Pendant Light",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+            "totalScore": null,
+            "productName": "Washable Area Rug 8x10 Plaid Rugs for Living Room Non Slip Bedroom Rug Soft Non-Shedding Floor Cover Classic Foldable Accent Carpet Low Pile Thin Mat for Bedroom Office Nursery Beige",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+            "totalScore": null,
+            "productName": "Loloi Chris Loves Julia Polly Cream/Sand Area Rug",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+            "totalScore": null,
+            "productName": "DISTRESSED VINTAGE KENDRA ASH IN GREY-BROWN RUG",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+            "totalScore": null,
+            "productName": "Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+            "totalScore": null,
+            "productName": "Washable Bedroom Rug Non Slip Soft Large Carpet",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "2b426cae-e311-4c79-9a84-3e7734974521",
+            "totalScore": null,
+            "productName": "Lucca Iron Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+            "totalScore": null,
+            "productName": "Black Farmhouse Candle Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+            "totalScore": null,
+            "productName": "Dominique 3-light Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "fbdbd2c7-30af-4952-8463-90538458efdd",
+            "totalScore": null,
+            "productName": "Oversized Farmhouse Chandelier with Shades, 6-Light Foyer Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+            "totalScore": null,
+            "productName": "Classic Voile Sheer Curtain, Set of 2",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+            "totalScore": null,
+            "productName": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+            "totalScore": null,
+            "productName": "Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+            "totalScore": null,
+            "productName": "Performance Mini Stripe Rug",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible"
+            ]
+          }
+        ],
+        "totalScore": null,
+        "coherenceScore": null,
+        "selectedProductId": "d7629033-3501-4209-8935-01aea122b8f0",
+        "selectedProductName": "Everett Long Wood Foyer Table"
+      },
+      {
+        "roleId": "area-rug",
+        "runnersUp": [
+          {
+            "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+            "totalScore": null,
+            "productName": "Loloi Chris Loves Julia Polly Cream/Sand Area Rug",
+            "coherenceScore": null
+          },
+          {
+            "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+            "totalScore": null,
+            "productName": "DISTRESSED VINTAGE KENDRA ASH IN GREY-BROWN RUG",
+            "coherenceScore": null
+          },
+          {
+            "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+            "totalScore": null,
+            "productName": "Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet",
+            "coherenceScore": null
+          }
+        ],
+        "candidates": [
+          {
+            "accepted": false,
+            "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+            "totalScore": null,
+            "productName": "Carter's by DaVinci Arlo Recliner, Cozy Cream",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible",
+              "already_selected_for_another_role"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "78195134-5e0b-415c-bd1e-162e22838420",
+            "totalScore": null,
+            "productName": "Macy's Radley Couch",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+            "totalScore": null,
+            "productName": "Everett Long Wood Foyer Table",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "already_selected_for_another_role"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+            "totalScore": null,
+            "productName": "French Country Easel",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "6ca36994-798f-4c5c-9820-ce5d369df016",
+            "totalScore": null,
+            "productName": "Rattan Chandelier for Dining Room, Large Boho Pendant Light",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": true,
+            "productId": "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+            "totalScore": null,
+            "productName": "Washable Area Rug 8x10 Plaid Rugs for Living Room Non Slip Bedroom Rug Soft Non-Shedding Floor Cover Classic Foldable Accent Carpet Low Pile Thin Mat for Bedroom Office Nursery Beige",
+            "coherenceScore": null,
+            "rejectionReasons": []
+          },
+          {
+            "accepted": true,
+            "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+            "totalScore": null,
+            "productName": "Loloi Chris Loves Julia Polly Cream/Sand Area Rug",
+            "coherenceScore": null,
+            "rejectionReasons": []
+          },
+          {
+            "accepted": false,
+            "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+            "totalScore": null,
+            "productName": "DISTRESSED VINTAGE KENDRA ASH IN GREY-BROWN RUG",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "earthy_modern_style_ineligible"
+            ]
+          },
+          {
+            "accepted": true,
+            "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+            "totalScore": null,
+            "productName": "Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet",
+            "coherenceScore": null,
+            "rejectionReasons": []
+          },
+          {
+            "accepted": true,
+            "productId": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+            "totalScore": null,
+            "productName": "Washable Bedroom Rug Non Slip Soft Large Carpet",
+            "coherenceScore": null,
+            "rejectionReasons": []
+          },
+          {
+            "accepted": false,
+            "productId": "2b426cae-e311-4c79-9a84-3e7734974521",
+            "totalScore": null,
+            "productName": "Lucca Iron Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+            "totalScore": null,
+            "productName": "Black Farmhouse Candle Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+            "totalScore": null,
+            "productName": "Dominique 3-light Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "fbdbd2c7-30af-4952-8463-90538458efdd",
+            "totalScore": null,
+            "productName": "Oversized Farmhouse Chandelier with Shades, 6-Light Foyer Chandelier",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+            "totalScore": null,
+            "productName": "Classic Voile Sheer Curtain, Set of 2",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+            "totalScore": null,
+            "productName": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+            "totalScore": null,
+            "productName": "Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ]
+          },
+          {
+            "accepted": false,
+            "productId": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+            "totalScore": null,
+            "productName": "Performance Mini Stripe Rug",
+            "coherenceScore": null,
+            "rejectionReasons": [
+              "earthy_modern_style_ineligible"
+            ]
+          }
+        ],
+        "totalScore": null,
+        "coherenceScore": null,
+        "selectedProductId": "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+        "selectedProductName": "Washable Area Rug 8x10 Plaid Rugs for Living Room Non Slip Bedroom Rug Soft Non-Shedding Floor Cover Classic Foldable Accent Carpet Low Pile Thin Mat for Bedroom Office Nursery Beige"
+      }
+    ],
+    "roleSelectionDiagnostics": {
+      "rolesSentToCatalogMatching": [
+        "seating",
+        "coffee-table",
+        "area-rug"
+      ],
+      "candidateCatalogOpportunities": [
+        "seating",
+        "coffee-table",
+        "area-rug"
+      ],
+      "rolesSkippedBecauseFunctionExists": []
+    }
+  },
+  "roomDimensions": null,
+  "roomProgram": null,
+  "permissions": {
+    "architectureGeometryLocked": true,
+    "editableFixedFinishes": {
+      "wallPaint": true,
+      "panelFinish": true,
+      "trimFinish": true,
+      "woodFinish": true
+    },
+    "construction": {
+      "electrical": false,
+      "plumbing": false,
+      "millwork": false
+    }
+  }
+}

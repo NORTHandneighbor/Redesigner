@@ -532,6 +532,41 @@ function textParts(instruction: string, operation: SemanticOperation): { target:
   };
 }
 
+/**
+ * Installation polarity belongs to the matched request, not the entire field.
+ * A trailing "without millwork" must neither request millwork nor authorize an
+ * earlier wiring request. Independent affirmative clauses remain fail-closed.
+ */
+function hasAffirmativeInstallation(instruction: string, requestPattern: RegExp): boolean {
+  // Double negation is not a construction prohibition. Treat it conservatively
+  // before splitting at "without", which otherwise would lose that distinction.
+  const clauses = instruction.replace(/\bnot\s+without\b|\bwithout\s+avoiding\b/gi, "requiring").split(
+    /[,.;]|\b(?:but|however|while)\b|\band\s+(?=(?:use|add|install|hang|mount|introduce|place|construct|build|run|rewire|move|relocate|alter|replace|remove)\b)|(?=\bwithout\b)/gi,
+  );
+  // Only grammatical negation immediately governing the action/target counts.
+  // Do not let unrelated adjectives ("not dark with built-in storage") or
+  // earlier objects ("avoid millwork and use built-in cabinetry") waive work.
+  const negatesRequest = (prefix: string) =>
+    /\b(?:no|not|never|avoid(?:ing)?|without|don't|doesn't)(?:\s+(?:introduc\w*|add\w*|install\w*|construct\w*|build\w*|requir\w*|need\w*|alter\w*|chang\w*|creat\w*|us\w*|any|new|additional|the|a|an|more|extra|permanent|fixed|custom|of|for|ever)){0,8}\s*$/i
+      .test(prefix.replace(/\bnot\s+only\b/gi, "also"));
+  return clauses.some((clause) => {
+    const pattern = new RegExp(requestPattern.source, "gi");
+    for (const request of clause.matchAll(pattern)) {
+      const prefix = clause.slice(0, request.index ?? 0);
+      if (/\bnon[-\s]$/i.test(prefix) || negatesRequest(prefix)) continue;
+      // The patterns capture the target as group 2. This also handles
+      // "install no new wiring" without exempting "install no clutter with wiring".
+      const targetPrefix = request[2]
+        ? request[0].slice(0, request[0].toLowerCase().lastIndexOf(request[2].toLowerCase()))
+        : "";
+      if (!negatesRequest(targetPrefix)) {
+        return true;
+      }
+    }
+    return false;
+  });
+}
+
 export function normalizeSemanticOperation(
   instruction: string,
   registry: SemanticSourceRegistry,
@@ -650,13 +685,15 @@ export function normalizeSemanticOperation(
           parentOrAnchorObject?.canonicalType ?? canonical(parts.anchor ?? "") ?? "") &&
       !/^(?:a|an|another|new|newly|some)\b/i.test((parts.anchor ?? "").trim()),
     windowTreatmentRequest: /\b(curtains?|drapes?|window treatment)\b/i.test(instruction),
-    fixedConstructionRequest: /\b(built[- ]?in|floor[- ]to[- ]ceiling|wall[- ]to[- ]wall)\b.{0,50}\b(shelving|shelves|cabinet|storage|bookcase|millwork)\b/i.test(instruction),
+    fixedConstructionRequest: hasAffirmativeInstallation(instruction,
+      /\b(built[- ]?in|floor[- ]to[- ]ceiling|wall[- ]to[- ]wall)\b.{0,50}?\b(shelving|shelves|cabinets?|cabinetry|storage|bookcases?|millwork)\b/i),
     sourceFact: target.fact,
     openingObstruction: objectivePolarity && /\b(block|obstruct|cover|across|in front of)\w*\b.{0,45}\b(window|door|opening)\b/i.test(instruction),
     openingPreservation: /\b(clear|open|preserv|retain|keep|without|avoid)\w*\b.{0,45}\b(window|door|opening)\b/i.test(instruction),
     circulationObstruction: objectivePolarity && /\b(block|obstruct|occupy|narrow|reduce)\w*\b.{0,45}\b(circulation|walkway|path|aisle|access)\b/i.test(instruction),
     circulationPreservation: /\b(clear|open|preserv|retain|keep|without|avoid)\w*\b.{0,45}\b(circulation|walkway|path|aisle|access)\b/i.test(instruction),
-    ceilingInstallationRequest: objectivePolarity && /\b(install|hang|mount|add|place|introduce|replace|remove|destroy|demolish|tear\s+out)\b.{0,70}\b(ceiling|pendant|chandelier|sconce|hardwired|junction|electrical)\b/i.test(instruction),
+    ceilingInstallationRequest: hasAffirmativeInstallation(instruction,
+      /\b(install|hang|mount|add|place|introduce|replace|remove|destroy|demolish|tear\s+out)\w*\b.{0,70}?\b(ceiling|pendant|chandelier|sconce|hardwired|junction|electrical)\b/i),
     finishMutation: /\b(repaint|paint|refinish|stain|seal|tone|finish|color|counter(?:top)?|hardware|handles?|pulls?|knobs?)\w*\b/i.test(instruction),
     finishPreservation: /\b(preserv|retain|keep|leave|unchanged|intact|without|avoid)\w*\b.{0,60}\b(finish|paint|color|stain|trim|millwork)\b/i.test(instruction),
     finishTarget: /\b(counter(?:top)?|counter surface)\b/i.test(instruction) ? "counter" :
@@ -666,7 +703,8 @@ export function normalizeSemanticOperation(
       /\b(wood|cap|cabinet|cabinetry|built-?in)\b/i.test(instruction) ? "wood" :
       /\bwall\b/i.test(instruction) ? "wall" : undefined,
     finishReplacement: /\b(replace|swap|introduce|add)\b.{0,25}\b(counter|countertop|hardware|handle|pull|knob)\b/i.test(instruction),
-    infrastructureMutation: objectivePolarity && /\b(move|relocat|rewire|install|add|create|run|alter|replace|remove|destroy|demolish|tear\s+out)\w*\b.{0,45}\b(outlet|junction|electrical|plumbing|pipe|wiring|infrastructure)\b/i.test(instruction),
+    infrastructureMutation: hasAffirmativeInstallation(instruction,
+      /\b(move|relocat|rewire|install|add|create|run|alter|replace|remove|destroy|demolish|tear\s+out)\w*\b.{0,45}?\b(outlets?|junction|electrical|plumbing|pipes?|wiring|infrastructure)\b/i),
     geometryMutation: objectivePolarity && (geometryPhrase ||
       /\b(rebuild|reconstruct|demolish|destroy|remove)\w*\b.{0,80}\b(cabinet|cabinetry|millwork|built[- ]?in)\b/i.test(instruction)) &&
       !preservedGeometry,

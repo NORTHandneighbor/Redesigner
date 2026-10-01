@@ -865,7 +865,9 @@ export function evaluateV2DesignDirectorPlan(
         `Selected curtains require a window, but no window is observed.`,
         { productId: id, affectedInstruction: selection.placementIntent });
     }
-    if (normalizedSelection.ceilingInstallationRequest) {
+    // Selecting a ceiling fixture itself requires a mounting point, even when
+    // its name is appended after a sentence boundary in the placement prose.
+    if (normalizedSelection.ceilingInstallationRequest || isCeilingFixture(candidate, "")) {
       selectedCeilingFixture = true;
       if (!ceilingInstallationObserved && !permissions.construction.electrical) {
         add(conflicts, "V2_UNSUPPORTED_INSTALLATION",
