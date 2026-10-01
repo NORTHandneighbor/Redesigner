@@ -70,6 +70,8 @@ import type {
   ShowPasswordResetFormParams,
   SignUpRequest,
   UpdateMeRequest,
+  UploadCatalogProductImage200,
+  UploadCatalogProductImageBody,
   UploadUrlRequest,
   UploadUrlResponse,
   UserProfile
@@ -1560,6 +1562,81 @@ export const useShopTheLook = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getShopTheLookMutationOptions(options));
+    }
+
+export const getUploadCatalogProductImageUrl = () => {
+
+
+
+
+  return `/api/catalog/images/upload`
+}
+
+/**
+ * @summary Upload and verify an original product image
+ */
+export const uploadCatalogProductImage = async (uploadCatalogProductImageBody: UploadCatalogProductImageBody, options?: RequestInit): Promise<UploadCatalogProductImage200> => {
+    const formData = new FormData();
+formData.append(`file`, uploadCatalogProductImageBody.file);
+if(uploadCatalogProductImageBody.productId !== undefined) {
+ formData.append(`productId`, uploadCatalogProductImageBody.productId);
+ }
+
+  return customFetch<UploadCatalogProductImage200>(getUploadCatalogProductImageUrl(),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+export const getUploadCatalogProductImageMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadCatalogProductImage>>, TError,{data: BodyType<UploadCatalogProductImageBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadCatalogProductImage>>, TError,{data: BodyType<UploadCatalogProductImageBody>}, TContext> => {
+
+const mutationKey = ['uploadCatalogProductImage'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadCatalogProductImage>>, {data: BodyType<UploadCatalogProductImageBody>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  uploadCatalogProductImage(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadCatalogProductImageMutationResult = NonNullable<Awaited<ReturnType<typeof uploadCatalogProductImage>>>
+    export type UploadCatalogProductImageMutationBody = BodyType<UploadCatalogProductImageBody>
+    export type UploadCatalogProductImageMutationError = ErrorType<void>
+
+    /**
+ * @summary Upload and verify an original product image
+ */
+export const useUploadCatalogProductImage = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadCatalogProductImage>>, TError,{data: BodyType<UploadCatalogProductImageBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof uploadCatalogProductImage>>,
+        TError,
+        {data: BodyType<UploadCatalogProductImageBody>},
+        TContext
+      > => {
+      return useMutation(getUploadCatalogProductImageMutationOptions(options));
     }
 
 export const getListCatalogItemsUrl = () => {

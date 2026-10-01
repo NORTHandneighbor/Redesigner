@@ -8,6 +8,8 @@
 
 export * from './authResponse';
 export * from './catalogBulkImportPreviewInput';
+export * from './catalogImageVerification';
+export * from './catalogImageVerificationStatus';
 export * from './catalogImportDraft';
 export * from './catalogImportDraftReviewStatus';
 export * from './catalogImportPreviewInput';

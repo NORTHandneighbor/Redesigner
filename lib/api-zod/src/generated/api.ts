@@ -478,7 +478,12 @@ export const ListCatalogItemsResponseItem = zod.object({
 }).and(zod.object({
   "id": zod.string(),
   "imageUrl": zod.string().nullish().describe('Signed URL for the product image'),
-  "extraImageUrls": zod.array(zod.string()).optional().describe('Signed URLs for the additional product photos'),
+  "extraImageUrls": zod.array(zod.string().nullable()).optional().describe('Verified URLs aligned with extra image keys; null retains an unreadable photo identity.'),
+  "imageVerification": zod.object({
+  "status": zod.enum(['verified', 'failed', 'missing']),
+  "eligibleForRedesign": zod.boolean().describe('At least one current reference returned fully decoded image pixels.'),
+  "errors": zod.array(zod.string())
+}).optional(),
   "createdAt": zod.string()
 }))
 export const ListCatalogItemsResponse = zod.array(ListCatalogItemsResponseItem)
@@ -574,7 +579,12 @@ export const CreateCatalogItemResponse = zod.object({
 }).and(zod.object({
   "id": zod.string(),
   "imageUrl": zod.string().nullish().describe('Signed URL for the product image'),
-  "extraImageUrls": zod.array(zod.string()).optional().describe('Signed URLs for the additional product photos'),
+  "extraImageUrls": zod.array(zod.string().nullable()).optional().describe('Verified URLs aligned with extra image keys; null retains an unreadable photo identity.'),
+  "imageVerification": zod.object({
+  "status": zod.enum(['verified', 'failed', 'missing']),
+  "eligibleForRedesign": zod.boolean().describe('At least one current reference returned fully decoded image pixels.'),
+  "errors": zod.array(zod.string())
+}).optional(),
   "createdAt": zod.string()
 }))
 
@@ -740,7 +750,12 @@ export const UpdateCatalogItemResponse = zod.object({
 }).and(zod.object({
   "id": zod.string(),
   "imageUrl": zod.string().nullish().describe('Signed URL for the product image'),
-  "extraImageUrls": zod.array(zod.string()).optional().describe('Signed URLs for the additional product photos'),
+  "extraImageUrls": zod.array(zod.string().nullable()).optional().describe('Verified URLs aligned with extra image keys; null retains an unreadable photo identity.'),
+  "imageVerification": zod.object({
+  "status": zod.enum(['verified', 'failed', 'missing']),
+  "eligibleForRedesign": zod.boolean().describe('At least one current reference returned fully decoded image pixels.'),
+  "errors": zod.array(zod.string())
+}).optional(),
   "createdAt": zod.string()
 }))
 
@@ -1293,7 +1308,12 @@ export const GetDesignerRoomResponse = zod.object({
 }).and(zod.object({
   "id": zod.string(),
   "imageUrl": zod.string().nullish().describe('Signed URL for the product image'),
-  "extraImageUrls": zod.array(zod.string()).optional().describe('Signed URLs for the additional product photos'),
+  "extraImageUrls": zod.array(zod.string().nullable()).optional().describe('Verified URLs aligned with extra image keys; null retains an unreadable photo identity.'),
+  "imageVerification": zod.object({
+  "status": zod.enum(['verified', 'failed', 'missing']),
+  "eligibleForRedesign": zod.boolean().describe('At least one current reference returned fully decoded image pixels.'),
+  "errors": zod.array(zod.string())
+}).optional(),
   "createdAt": zod.string()
 }))),
   "overrides": zod.array(zod.object({

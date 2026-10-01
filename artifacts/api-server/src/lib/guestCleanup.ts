@@ -1,3 +1,4 @@
+import { catalogReferenceStorageKeys } from "./catalogImageMetadata.js";
 import { db, usersTable, homeImagesTable, homeImageVariantsTable, catalogItems, restyleJobsTable } from "@workspace/db";
 import { eq, isNotNull } from "drizzle-orm";
 import { ObjectStorageService } from "./objectStorage";
@@ -45,9 +46,8 @@ async function collectReferencedKeys(): Promise<Set<string>> {
       .from(usersTable)
       .where(isNotNull(usersTable.profilePhotoKey)),
     db
-      .select({ key: catalogItems.imageStorageKey })
-      .from(catalogItems)
-      .where(isNotNull(catalogItems.imageStorageKey)),
+      .select({ imageStorageKey: catalogItems.imageStorageKey, extraImageKeys: catalogItems.extraImageKeys })
+      .from(catalogItems),
     db
       .select({ key: restyleJobsTable.sourceStorageKey })
       .from(restyleJobsTable)
@@ -63,10 +63,13 @@ async function collectReferencedKeys(): Promise<Set<string>> {
   ]);
 
   const keys = new Set<string>();
-  for (const rows of [images, variants, profiles, catalog, savedSources, savedOutputs, savedThumbnails]) {
+  for (const rows of [images, variants, profiles, savedSources, savedOutputs, savedThumbnails]) {
     for (const row of rows) {
       if (row.key) keys.add(row.key);
     }
+  }
+  for (const row of catalog) {
+    for (const key of catalogReferenceStorageKeys(row)) keys.add(key);
   }
   return keys;
 }

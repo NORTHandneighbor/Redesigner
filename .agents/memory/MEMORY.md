@@ -27,6 +27,9 @@
 - [Room composition planning](room-composition-planning.md) — layout owns physical fit; composition owns hierarchy, styling, lighting, negative space, and non-shoppable fillers.
 - [Scout prediction lifecycle](scout-prediction-lifecycle.md) — create once, persist IDs, poll to terminal, and never retry or fall back until cancellation is confirmed.
 - [Catalog reference URL lifecycle](catalog-reference-url-lifecycle.md) — persist stable catalog object identity; refresh signed product-reference URLs immediately before rendering.
+- [Catalog image retention](catalog-image-retention.md) — retain originals on catalog mutations; future cleanup must check all owners and coordinate reference changes.
+- [Node multipart schema codegen](node-multipart-codegen.md) — keep browser File contracts out of Node Zod generation; validate actual multipart Buffers.
+- [Native image DNS pinning](native-image-dns-pinning.md) — family auto-selection changes lookup callbacks; test both forms and preserve signed URL host/query.
 - [Composition planner strictness](composition-planner-strictness.md) — sparse-office Scout outputs may violate exact role/preservation sets; fail closed and inspect raw predictions before retrying.
 - [Immutable acceptance artifacts](immutable-acceptance-artifacts.md) — validation runs need unique report/image names plus a content hash; shared filenames can silently pair old reports with new images.
 - [Renderer authority hierarchy](renderer-authority-hierarchy.md) — fresh jobs clear all movables and use verified catalog products only; architecture/camera stay locked, legacy policy stays frozen.

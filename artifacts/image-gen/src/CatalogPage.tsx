@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ArrowLeft, ExternalLink, Link2, ListPlus, Loader2, LogIn, LogOut, Pencil, Plus, Star, Trash2, Upload, X } from 'lucide-react';
 import {
@@ -10,6 +10,7 @@ import {
   usePreviewCatalogProductImport,
   usePreviewBulkCatalogProductImport,
   type CatalogItem,
+  type CatalogImageVerification,
   type CatalogImportDraft,
 } from '@workspace/api-client-react';
 import { cn, Button } from './components/ui';
@@ -23,7 +24,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from './components/ui/alert-dialog';
-import { getAdminEmail, setAdminSession, clearAdminSession } from './adminAuth';
+import { getAdminEmail, getAdminToken, setAdminSession, clearAdminSession } from './adminAuth';
 import {
   CATEGORIES,
   REFERENCE_IMAGE_PREFERENCES,
@@ -44,13 +45,56 @@ function formatDims(item: CatalogItem): string {
   return parts.join(' × ');
 }
 
-async function uploadProductImage(file: File): Promise<string> {
+type UploadResult = { storageKey: string; previewUrl: string; productId: string; verified: true };
+
+function errorData(error: any): any {
+  const data = error?.data
+    ?? error?.response?.data
+    ?? error?.response?.body
+    ?? error?.error?.data
+    ?? error?.error
+    ?? error?.cause?.data;
+  if (typeof data === 'string') {
+    try {
+      return JSON.parse(data);
+    } catch {
+      return { error: data };
+    }
+  }
+  return data;
+}
+
+function imageErrorsFrom(error: any): string[] {
+  const data = errorData(error);
+  const values = data?.imageErrors ?? data?.error?.imageErrors;
+  if (Array.isArray(values)) return values.map((value) => String(value)).filter(Boolean);
+  const message = typeof data?.error === 'string'
+    ? data.error
+    : data?.error?.error ?? data?.error?.message ?? data?.message ?? error?.message;
+  return [typeof message === 'string' && message ? message : 'The image could not be verified.'];
+}
+
+async function uploadProductImage(file: File, productId?: string): Promise<UploadResult> {
   const form = new FormData();
   form.append('file', file);
-  const res = await fetch('/api/image-gen/upload', { method: 'POST', body: form });
-  if (!res.ok) throw new Error('Upload failed');
-  const data = (await res.json()) as { storageKey: string; previewUrl: string };
-  return data.storageKey;
+  if (productId) form.append('productId', productId);
+  const token = getAdminToken();
+  const res = await fetch('/api/catalog/images/upload', {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    body: form,
+  });
+  const data = await res.json().catch(() => ({})) as Partial<UploadResult> & { error?: string; imageErrors?: string[] };
+  if (!res.ok || data.verified !== true || !data.storageKey || !data.previewUrl || !data.productId) {
+    const message = Array.isArray(data.imageErrors) && data.imageErrors.length
+      ? data.imageErrors.join(' ')
+      : data.error || 'The uploaded image could not be verified.';
+    throw new Error(message);
+  }
+  if (productId && data.productId !== productId) {
+    throw new Error('The server returned an image for a different product. Please retry.');
+  }
+  return data as UploadResult;
 }
 
 export function CatalogPage({ onBack }: { onBack: () => void }) {
@@ -97,6 +141,21 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
   const [isUploadingExtras, setIsUploadingExtras] = useState(false);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [saveImageErrors, setSaveImageErrors] = useState<string[]>([]);
+  const formSessionRef = useRef(0);
+  const draftOwnerIdRef = useRef<string | null>(null);
+  const uploadBusyRef = useRef(false);
+  const pendingSaveSessionRef = useRef<number | null>(null);
+  const isSaving =
+    createMutation.isPending ||
+    updateMutation.isPending ||
+    pendingSaveSessionRef.current === formSessionRef.current;
+  const hasPendingSave = () =>
+    createMutation.isPending ||
+    updateMutation.isPending ||
+    pendingSaveSessionRef.current === formSessionRef.current;
+  const editorLocked = isSaving || uploadBusyRef.current;
   const [pasteProductUrl, setPasteProductUrl] = useState('');
   const [showBulkImport, setShowBulkImport] = useState(false);
   const [bulkProductUrls, setBulkProductUrls] = useState('');
@@ -112,6 +171,8 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
   const [fieldsNeedingReview, setFieldsNeedingReview] = useState<string[]>([]);
 
   const resetForm = () => {
+    formSessionRef.current += 1;
+    draftOwnerIdRef.current = null;
     setName(''); setRetailer(''); setBrand(''); setShopUrl(''); setCategory('sofa'); setProductSubcategory('');
     setCategoryTouched(false);
     setRoomTypes([]); setStyles([]); setStyleTagsText(''); setReferenceImagePreference('auto');
@@ -119,6 +180,8 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
     setDiameterIn(''); setDimensionsNote(''); setAvailableVariantsText('');
     setNotes(''); setImageStorageKey(null); setExternalImageUrl(null); setExternalImageUrls([]);
     setImagePreview(null); setExtraImages([]); setEditingId(null); setReviewingImport(false);
+    setUploadError(null); setSaveImageErrors([]);
+    setIsUploadingImage(false); setIsUploadingExtras(false);
     setPastedProductDetails(''); setFieldsNeedingReview([]);
   };
 
@@ -157,6 +220,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
   };
 
   const handleLogout = () => {
+    if (hasPendingSave() || uploadBusyRef.current) return;
     clearAdminSession();
     setAdminEmail(null);
     setShowForm(false);
@@ -185,7 +249,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
           toast.success('Product draft is ready to review.');
         },
         onError: (err: any) => {
-          const status = err?.status ?? err?.response?.status;
+          const status = err?.status ?? err?.response?.status ?? errorData(err)?.status;
           if (status === 401) handleSessionExpired();
           else if (status === 403) toast.error("This account doesn't have permission to import products.");
           else toast.error(err?.data?.error || err?.error?.error || 'Could not read that product page.');
@@ -238,6 +302,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
     parsed?: ParsedProductDetails,
     replace = false,
   ) => {
+    if (hasPendingSave() || uploadBusyRef.current) return;
     resetForm();
     const choose = (existing: string, incoming: string | undefined) =>
       incoming !== undefined && (replace || !existing) ? incoming : existing;
@@ -298,6 +363,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
   };
 
   const applyParsedDetailsToForm = (replace: boolean) => {
+    if (hasPendingSave()) return;
     const parsed = parseProductDetails(pastedProductDetails, CATEGORIES, ROOM_TYPE_OPTIONS, STYLE_OPTIONS);
     const fill = (current: string, incoming: string | undefined, setter: (value: string) => void) => {
       if (incoming !== undefined && (replace || !current)) setter(incoming);
@@ -351,12 +417,18 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
     item: (typeof importQueue)[number],
     replace: boolean,
   ) => {
+    if (hasPendingSave() || uploadBusyRef.current) return;
     if (!item.draft) return;
     const parsed = parseProductDetails(queueProductDetails[item.id] ?? '', CATEGORIES, ROOM_TYPE_OPTIONS, STYLE_OPTIONS);
     reviewImportDraft(item.id, item.draft, parsed, replace);
   };
 
   const startEdit = (item: CatalogItem) => {
+    if (hasPendingSave() || uploadBusyRef.current) return;
+    formSessionRef.current += 1;
+    draftOwnerIdRef.current = null;
+    setUploadError(null);
+    setSaveImageErrors([]);
     setEditingId(item.id);
     setName(item.name);
     setRetailer(item.retailer ?? '');
@@ -395,39 +467,64 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
   };
 
   const handleImageChange = async (file: File | undefined) => {
-    if (!file) return;
+    if (!file || hasPendingSave() || uploadBusyRef.current) return;
+    const session = formSessionRef.current;
+    uploadBusyRef.current = true;
     setIsUploadingImage(true);
+    setUploadError(null);
+    setSaveImageErrors([]);
     try {
-      const key = await uploadProductImage(file);
-      setImageStorageKey(key);
+      const ownerId = editingId ?? draftOwnerIdRef.current ?? undefined;
+      const result = await uploadProductImage(file, ownerId);
+      if (session !== formSessionRef.current) return;
+      if (!editingId) draftOwnerIdRef.current = result.productId;
+      setImageStorageKey(result.storageKey);
       setExternalImageUrl(null);
-      setImagePreview(URL.createObjectURL(file));
-    } catch {
-      toast.error('Image upload failed. Please try again.');
+      setImagePreview(result.previewUrl);
+      setUploadError(null);
+    } catch (error) {
+      if (session !== formSessionRef.current) return;
+      const message = error instanceof Error ? error.message : 'The uploaded image could not be verified.';
+      setUploadError(message);
+      toast.error(message);
     } finally {
-      setIsUploadingImage(false);
+      if (session === formSessionRef.current) setIsUploadingImage(false);
+      uploadBusyRef.current = false;
     }
   };
 
   const handleExtraImagesChange = async (files: FileList | null) => {
-    if (!files || files.length === 0) return;
+    if (!files || files.length === 0 || hasPendingSave() || uploadBusyRef.current) return;
     const remaining = 6 - extraImages.length - externalImageUrls.length;
     const selected = Array.from(files).slice(0, remaining);
     if (selected.length === 0) return;
+    const session = formSessionRef.current;
+    uploadBusyRef.current = true;
     setIsUploadingExtras(true);
+    setUploadError(null);
+    setSaveImageErrors([]);
     try {
       for (const file of selected) {
-        const key = await uploadProductImage(file);
-        setExtraImages((prev) => [...prev, { key, url: URL.createObjectURL(file) }]);
+        const ownerId = editingId ?? draftOwnerIdRef.current ?? undefined;
+        const result = await uploadProductImage(file, ownerId);
+        if (session !== formSessionRef.current) return;
+        if (!editingId) draftOwnerIdRef.current = result.productId;
+        setExtraImages((prev) => [...prev, { key: result.storageKey, url: result.previewUrl }]);
       }
-    } catch {
-      toast.error('Image upload failed. Please try again.');
+      if (session === formSessionRef.current) setUploadError(null);
+    } catch (error) {
+      if (session !== formSessionRef.current) return;
+      const message = error instanceof Error ? error.message : 'The uploaded image could not be verified.';
+      setUploadError(message);
+      toast.error(message);
     } finally {
-      setIsUploadingExtras(false);
+      if (session === formSessionRef.current) setIsUploadingExtras(false);
+      uploadBusyRef.current = false;
     }
   };
 
   const preferExternalImage = (index: number) => {
+    if (hasPendingSave() || uploadBusyRef.current) return;
     const selected = externalImageUrls[index];
     if (!selected) return;
     const remainingExternal = externalImageUrls.filter((_, itemIndex) => itemIndex !== index);
@@ -446,6 +543,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
   };
 
   const preferUploadedImage = (index: number) => {
+    if (hasPendingSave() || uploadBusyRef.current) return;
     const selected = extraImages[index];
     if (!selected) return;
     const remainingUploads = extraImages.filter((_, itemIndex) => itemIndex !== index);
@@ -464,8 +562,21 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (hasPendingSave()) return;
     if (!name.trim()) { toast.error('Please enter a product name.'); return; }
     if (!/^https?:\/\//i.test(shopUrl)) { toast.error('Please enter a valid product link (starting with http).'); return; }
+    if (uploadBusyRef.current || isUploadingImage || isUploadingExtras) {
+      setSaveImageErrors(['Wait for image verification to finish before saving.']);
+      return;
+    }
+    if (uploadError) {
+      setSaveImageErrors(['Resolve the failed image upload by retrying it or removing/replacing the image before saving.']);
+      return;
+    }
+    setSaveImageErrors([]);
+    const mutationSession = formSessionRef.current;
+    const isUpdating = Boolean(editingId);
+    pendingSaveSessionRef.current = mutationSession;
     const sharedData = {
       name: name.trim(),
       retailer: retailer.trim() || undefined,
@@ -477,8 +588,8 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
       referenceImagePreference,
       roomTypes,
       styles: styles as ('classic' | 'coastal' | 'modern' | 'transitional' | 'warm-minimal' | 'organic')[],
-      imageStorageKey: imageStorageKey ?? undefined,
-      externalImageUrl: externalImageUrl ?? undefined,
+      imageStorageKey: imageStorageKey ?? (editingId ? null : undefined),
+      externalImageUrl: externalImageUrl ?? (editingId ? null : undefined),
       externalImageUrls,
       extraImageStorageKeys: extraImages.map((i) => i.key),
       price: parseNum(price),
@@ -493,16 +604,33 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
     const data = sharedData;
     const callbacks = {
       onSuccess: () => {
+        if (mutationSession !== formSessionRef.current) return;
+        pendingSaveSessionRef.current = null;
         toast.success(editingId ? 'Product updated' : 'Product added to catalog');
         resetForm();
         setShowForm(false);
         refetch();
       },
       onError: (err: any) => {
-        const status = err?.status ?? err?.response?.status;
-        if (status === 401) handleSessionExpired();
+        if (mutationSession !== formSessionRef.current) return;
+        pendingSaveSessionRef.current = null;
+        const status = err?.status ?? err?.response?.status ?? errorData(err)?.status;
+        if (status === 401) {
+          handleSessionExpired();
+          return;
+        }
         else if (status === 403) toast.error("This account doesn't have permission to manage the catalog.");
-        else toast.error(err?.error?.error || 'Could not save the product.');
+        else if (isUpdating && status === 409) {
+          setSaveImageErrors([
+            'The product image references changed on the server while you were editing. Reload the product, then reselect or replace its images before saving again.',
+          ]);
+        }
+        else if (status === 422 || errorData(err)?.imageErrors) {
+          setSaveImageErrors(imageErrorsFrom(err));
+        } else {
+          setSaveImageErrors([]);
+          toast.error(imageErrorsFrom(err)[0] || 'Could not save the product.');
+        }
       },
     };
     if (editingId) {
@@ -513,6 +641,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
   };
 
   const handleDelete = (item: CatalogItem) => {
+    if (hasPendingSave() || uploadBusyRef.current) return;
     setPendingDelete(item);
   };
 
@@ -550,7 +679,8 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
         {/* Header */}
         <div className="flex items-center justify-between mb-2">
           <button
-            onClick={onBack}
+            onClick={() => { if (!hasPendingSave()) onBack(); }}
+            disabled={isSaving}
             className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-muted-foreground hover:text-foreground transition-colors"
           >
             <ArrowLeft className="w-4 h-4" /> Back to Studio
@@ -564,10 +694,15 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                   variant="outline"
                   className="uppercase tracking-widest text-[10px] font-bold"
                   onClick={handleLogout}
+                  disabled={editorLocked}
                 >
                   <LogOut className="w-3.5 h-3.5 mr-1.5" /> Sign Out
                 </Button>
-                <Button size="sm" className="uppercase tracking-widest text-[10px] font-bold" onClick={() => { if (showForm) { resetForm(); } setShowForm((v) => !v); }}>
+                <Button size="sm" disabled={editorLocked} className="uppercase tracking-widest text-[10px] font-bold" onClick={() => {
+                  if (hasPendingSave() || uploadBusyRef.current) return;
+                  if (showForm) resetForm();
+                  setShowForm((v) => !v);
+                }}>
                   {showForm ? <X className="w-3.5 h-3.5 mr-1.5" /> : <Plus className="w-3.5 h-3.5 mr-1.5" />}
                   {showForm ? 'Close' : 'Add Product'}
                 </Button>
@@ -678,6 +813,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                         <textarea
                           className={`${inputCls} min-h-28 resize-y`}
                           value={queueProductDetails[item.id] ?? ''}
+                          disabled={editorLocked}
                           onChange={(event) => setQueueProductDetails((prev) => ({
                             ...prev,
                             [item.id]: event.target.value,
@@ -689,7 +825,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                             type="button"
                             size="sm"
                             variant="outline"
-                            disabled={!(queueProductDetails[item.id] ?? '').trim()}
+                            disabled={isSaving || uploadBusyRef.current || !(queueProductDetails[item.id] ?? '').trim()}
                             onClick={() => applyQueueProductDetails(item, false)}
                             className="uppercase tracking-widest text-[10px] font-bold"
                           >
@@ -699,7 +835,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                             type="button"
                             size="sm"
                             variant="outline"
-                            disabled={!(queueProductDetails[item.id] ?? '').trim()}
+                            disabled={isSaving || uploadBusyRef.current || !(queueProductDetails[item.id] ?? '').trim()}
                             onClick={() => applyQueueProductDetails(item, true)}
                             className="uppercase tracking-widest text-[10px] font-bold"
                           >
@@ -716,6 +852,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                         size="sm"
                         className="uppercase tracking-widest text-[10px] font-bold"
                         onClick={() => reviewImportDraft(item.id, item.draft!)}
+                        disabled={editorLocked}
                       >
                         Review & Edit
                       </Button>
@@ -725,7 +862,12 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                       size="sm"
                       variant="outline"
                       className="uppercase tracking-widest text-[10px] font-bold"
-                      onClick={() => setImportQueue((prev) => prev.filter((queued) => queued.id !== item.id))}
+                      onClick={() => {
+                        if (!hasPendingSave() && !uploadBusyRef.current) {
+                          setImportQueue((prev) => prev.filter((queued) => queued.id !== item.id));
+                        }
+                      }}
+                      disabled={editorLocked}
                     >
                       Discard
                     </Button>
@@ -763,7 +905,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                   <Button
                     type="button"
                     onClick={handlePreviewProductLink}
-                    disabled={previewImportMutation.isPending}
+                    disabled={isSaving || previewImportMutation.isPending}
                     className="uppercase tracking-widest text-[10px] font-bold"
                   >
                     {previewImportMutation.isPending && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
@@ -792,7 +934,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                       <Button
                         type="button"
                         onClick={handleBulkPreview}
-                        disabled={previewBulkImportMutation.isPending}
+                    disabled={isSaving || previewBulkImportMutation.isPending}
                         className="uppercase tracking-widest text-[10px] font-bold"
                       >
                         {previewBulkImportMutation.isPending && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
@@ -806,6 +948,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                   <textarea
                     className={`${inputCls} min-h-52 resize-y`}
                     value={pastedProductDetails}
+                    disabled={isSaving}
                     onChange={(event) => setPastedProductDetails(event.target.value)}
                     placeholder="Product Name:&#10;Product Link:&#10;Retailer:&#10;Brand / Manufacturer:&#10;Category:&#10;Rooms: Living Room, Bedroom&#10;Width: 84&quot;&#10;Depth: 36&#10;Height: 32 in&#10;Diameter:&#10;Price: $1,299&#10;Available Sizes / Variants:&#10;Product Image URL:&#10;Additional Image URLs:&#10;Notes:"
                   />
@@ -816,7 +959,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                     <Button
                       type="button"
                       variant="outline"
-                      disabled={!pastedProductDetails.trim()}
+                      disabled={isSaving || !pastedProductDetails.trim()}
                       onClick={() => applyParsedDetailsToForm(false)}
                       className="uppercase tracking-widest text-[10px] font-bold"
                     >
@@ -825,7 +968,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                     <Button
                       type="button"
                       variant="outline"
-                      disabled={!pastedProductDetails.trim()}
+                      disabled={isSaving || !pastedProductDetails.trim()}
                       onClick={() => applyParsedDetailsToForm(true)}
                       className="uppercase tracking-widest text-[10px] font-bold"
                     >
@@ -839,6 +982,18 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
             {fieldsNeedingReview.length > 0 && (
               <div role="status" className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-900">
                 <strong>Check these fields:</strong> {fieldsNeedingReview.join(', ')}. The pasted value was uncertain, so it was not guessed.
+              </div>
+            )}
+
+            {(uploadError || saveImageErrors.length > 0) && (
+              <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive">
+                <strong>Image verification needs attention.</strong>
+                {uploadError && <p className="mt-1">{uploadError}</p>}
+                {saveImageErrors.length > 0 && (
+                  <ul className="mt-1 list-disc pl-4">
+                    {saveImageErrors.map((error, index) => <li key={`${error}-${index}`}>{error}</li>)}
+                  </ul>
+                )}
               </div>
             )}
 
@@ -1008,7 +1163,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                 <label
                   className={cn(
                     'flex items-center gap-3 border border-dashed border-border rounded-md px-4 py-3 cursor-pointer hover:border-foreground/40 transition-colors',
-                    isUploadingImage && 'opacity-60 pointer-events-none',
+                    (editorLocked || isUploadingImage || isUploadingExtras) && 'opacity-60 pointer-events-none',
                   )}
                 >
                   {imagePreview ? (
@@ -1025,6 +1180,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                     type="file"
                     accept="image/*"
                     className="hidden"
+                    disabled={editorLocked || isUploadingImage || isUploadingExtras}
                     onChange={(e) => handleImageChange(e.target.files?.[0])}
                   />
                 </label>
@@ -1040,11 +1196,14 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                 <input
                   className={inputCls}
                   value={externalImageUrl ?? ''}
+                  disabled={editorLocked}
                   onChange={(event) => {
                     const value = event.target.value;
                     setExternalImageUrl(value || null);
                     setImageStorageKey(null);
                     setImagePreview(value || null);
+                    setUploadError(null);
+                    setSaveImageErrors([]);
                   }}
                   placeholder="https://retailer.com/images/product.jpg"
                   inputMode="url"
@@ -1062,6 +1221,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                       <button
                         type="button"
                         onClick={() => preferExternalImage(idx)}
+                        disabled={editorLocked}
                         className="absolute inset-x-0 bottom-0 rounded-b bg-black/75 px-1 py-0.5 text-[8px] font-bold text-white opacity-0 transition-opacity group-hover/reference:opacity-100 group-focus-within/reference:opacity-100"
                         title="Make this the preferred AI reference"
                       >
@@ -1069,7 +1229,12 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setExternalImageUrls((prev) => prev.filter((_, i) => i !== idx))}
+                        onClick={() => {
+                          if (!hasPendingSave() && !uploadBusyRef.current) {
+                            setExternalImageUrls((prev) => prev.filter((_, i) => i !== idx));
+                          }
+                        }}
+                        disabled={editorLocked}
                         className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-foreground text-background text-[10px] leading-none flex items-center justify-center"
                         title="Remove"
                       >
@@ -1079,10 +1244,15 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                   ))}
                   {extraImages.map((img, idx) => (
                     <div key={img.key + idx} className="relative group/reference">
-                      <img src={img.url} alt="" className="w-12 h-12 rounded object-cover border border-border" />
+                      {img.url ? (
+                        <img src={img.url} alt="" className="w-12 h-12 rounded object-cover border border-border" />
+                      ) : (
+                        <div aria-label="Image preview unavailable" className="w-12 h-12 rounded border border-border bg-muted flex items-center justify-center text-[8px] text-muted-foreground">No preview</div>
+                      )}
                       <button
                         type="button"
                         onClick={() => preferUploadedImage(idx)}
+                        disabled={editorLocked}
                         className="absolute inset-x-0 bottom-0 rounded-b bg-black/75 px-1 py-0.5 text-[8px] font-bold text-white opacity-0 transition-opacity group-hover/reference:opacity-100 group-focus-within/reference:opacity-100"
                         title="Make this the preferred AI reference"
                       >
@@ -1090,7 +1260,12 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setExtraImages((prev) => prev.filter((_, i) => i !== idx))}
+                        onClick={() => {
+                          if (!hasPendingSave() && !uploadBusyRef.current) {
+                            setExtraImages((prev) => prev.filter((_, i) => i !== idx));
+                          }
+                        }}
+                        disabled={editorLocked}
                         className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-foreground text-background text-[10px] leading-none flex items-center justify-center"
                         title="Remove"
                       >
@@ -1102,7 +1277,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                     <label
                       className={cn(
                         'w-12 h-12 border border-dashed border-border rounded flex items-center justify-center cursor-pointer hover:border-foreground/40 transition-colors',
-                        isUploadingExtras && 'opacity-60 pointer-events-none',
+                        (editorLocked || isUploadingImage || isUploadingExtras) && 'opacity-60 pointer-events-none',
                       )}
                     >
                       {isUploadingExtras ? (
@@ -1115,6 +1290,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                         accept="image/*"
                         multiple
                         className="hidden"
+                        disabled={editorLocked || isUploadingImage || isUploadingExtras}
                         onChange={(e) => handleExtraImagesChange(e.target.files)}
                       />
                     </label>
@@ -1136,13 +1312,18 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
               {editingId && (
                 <button
                   type="button"
-                  onClick={() => { resetForm(); setShowForm(false); }}
+                  onClick={() => {
+                    if (hasPendingSave() || uploadBusyRef.current) return;
+                    resetForm();
+                    setShowForm(false);
+                  }}
+                  disabled={editorLocked}
                   className="text-xs font-semibold text-muted-foreground hover:text-foreground"
                 >
                   Cancel
                 </button>
               )}
-              <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending} className="uppercase tracking-widest text-[10px] font-bold">
+              <Button type="submit" disabled={isSaving || isUploadingImage || isUploadingExtras || Boolean(uploadError)} className="uppercase tracking-widest text-[10px] font-bold">
                 {(createMutation.isPending || updateMutation.isPending) && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
                 {editingId ? 'Save Changes' : 'Save Product'}
               </Button>
@@ -1212,6 +1393,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                         <button
                           type="button"
                           onClick={() => startEdit(item)}
+                          disabled={editorLocked}
                           className="p-1.5 rounded-md bg-background/80 backdrop-blur text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                           aria-label={`Edit ${item.name}`}
                           title="Edit"
@@ -1221,6 +1403,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                         <button
                           type="button"
                           onClick={() => handleDelete(item)}
+                          disabled={editorLocked}
                           className="p-1.5 rounded-md bg-background/80 backdrop-blur text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                           aria-label={`Delete ${item.name}`}
                           title="Delete"
@@ -1254,6 +1437,26 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                         {item.styleTags.join(' · ')}
                       </div>
                     )}
+                    {(() => {
+                      const verification = item.imageVerification;
+                      const status = verification?.status ?? 'missing';
+                      const eligible = verification?.eligibleForRedesign ?? false;
+                      return (
+                        <div className={cn(
+                          'rounded-md border px-2.5 py-2 text-[11px]',
+                          eligible ? 'border-emerald-500/30 bg-emerald-500/5 text-emerald-800' : 'border-amber-500/40 bg-amber-500/10 text-amber-900',
+                        )}>
+                          <p className="font-semibold">
+                            Image verification: {status === 'verified' ? 'Verified' : status === 'failed' ? 'Failed' : 'Missing'} · {eligible ? 'Eligible for redesign' : 'Not eligible for redesign'}
+                          </p>
+                          {verification?.errors?.length ? (
+                            <ul className="mt-1 list-disc pl-4">
+                              {verification.errors.map((error, index) => <li key={`${error}-${index}`}>{error}</li>)}
+                            </ul>
+                          ) : null}
+                        </div>
+                      );
+                    })()}
                     <a
                       href={item.shopUrl}
                       target="_blank"

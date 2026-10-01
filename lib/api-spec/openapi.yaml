@@ -611,6 +611,55 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /catalog/images/upload:
+    post:
+      operationId: uploadCatalogProductImage
+      summary: Upload and verify an original product image
+      tags:
+        - catalog
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                productId:
+                  type: string
+                  format: uuid
+                  description: Existing product or the draft product identity returned by its first upload.
+      responses:
+        "200":
+          description: Image saved, retrieved, fully decoded, and matched byte-for-byte to the upload.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [storageKey, previewUrl, productId, verified]
+                properties:
+                  storageKey:
+                    type: string
+                  previewUrl:
+                    type: string
+                  productId:
+                    type: string
+                    format: uuid
+                  verified:
+                    type: boolean
+        "422":
+          description: The image could not be decoded or reliably stored and retrieved.
+        "413":
+          description: The upload exceeds the 12 MB limit.
+        "401":
+          description: Authentication required.
+        "403":
+          description: Catalog administrator permission required.
   /catalog:
     get:
       operationId: listCatalogItems
@@ -2313,6 +2362,23 @@ components:
         error: { type: ["string", "null"] }
       required: [url, draft, error]
 
+    CatalogImageVerification:
+      type: object
+      required:
+        - status
+        - eligibleForRedesign
+        - errors
+      properties:
+        status:
+          type: string
+          enum: [verified, failed, missing]
+        eligibleForRedesign:
+          type: boolean
+          description: At least one current reference returned fully decoded image pixels.
+        errors:
+          type: array
+          items:
+            type: string
     CatalogItem:
       allOf:
         - $ref: "#/components/schemas/CatalogItemInput"
@@ -2328,7 +2394,10 @@ components:
               type: array
               items:
                 type: string
-              description: Signed URLs for the additional product photos
+                nullable: true
+              description: Verified URLs aligned with extra image keys; null retains an unreadable photo identity.
+            imageVerification:
+              $ref: "#/components/schemas/CatalogImageVerification"
             createdAt:
               type: string
           required:

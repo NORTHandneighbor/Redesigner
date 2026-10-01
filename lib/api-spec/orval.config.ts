@@ -13,6 +13,18 @@ const titleTransformer: InputTransformerFn = (config) => {
   return config;
 };
 
+// Multipart files are validated as multer Buffers + decoded pixels on the
+// server, not browser File instances. Keep the endpoint in OpenAPI/React
+// codegen, but do not emit an unusable browser-File Zod schema into Node.
+const serverSchemaTransformer: InputTransformerFn = (config) => {
+  const titled = titleTransformer(config) as typeof config;
+  return {
+    ...titled,
+    paths: Object.fromEntries(Object.entries(titled.paths ?? {})
+      .filter(([path]) => path !== "/catalog/images/upload")),
+  };
+};
+
 export default defineConfig({
   "api-client-react": {
     input: {
@@ -44,7 +56,7 @@ export default defineConfig({
     input: {
       target: "./openapi.yaml",
       override: {
-        transformer: titleTransformer,
+        transformer: serverSchemaTransformer,
       },
     },
     output: {

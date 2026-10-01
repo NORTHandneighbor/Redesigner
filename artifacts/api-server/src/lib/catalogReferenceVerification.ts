@@ -1,9 +1,11 @@
 import sharp from "sharp";
+import { parseCatalogImageStrings } from "./catalogImageMetadata.js";
 import type { CatalogPromptItem } from "./interiorRestyle.js";
 import {
   choosePrimaryReferenceImage,
   type CatalogImageCandidate,
 } from "./catalogMatch.js";
+import { fetchPublicCatalogImage } from "./catalogPublicImageFetch.js";
 
 export interface CatalogReferenceIdentity {
   id: string;
@@ -47,17 +49,6 @@ const storedObjectStorage = new (class {
   }
 })();
 
-function parseStrings(raw: string | null | undefined): string[] {
-  try {
-    const parsed: unknown = JSON.parse(raw ?? "[]");
-    return Array.isArray(parsed)
-      ? parsed.filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0)
-      : [];
-  } catch {
-    return [];
-  }
-}
-
 function catalogImageSources(row: CatalogReferenceIdentity): Array<{
   identity: string;
   primary: boolean;
@@ -73,29 +64,50 @@ function catalogImageSources(row: CatalogReferenceIdentity): Array<{
     storageKey?: string;
   }> = [];
   if (row.imageStorageKey?.trim()) {
-    sources.push({ identity: row.imageStorageKey, storageKey: row.imageStorageKey, primary: true, sourceOrder: 0 });
+    sources.push({ identity: row.imageStorageKey.trim(), storageKey: row.imageStorageKey.trim(), primary: true, sourceOrder: 0 });
   }
-  for (const [index, key] of parseStrings(row.extraImageKeys).entries()) {
+  for (const [index, key] of parseCatalogImageStrings(row.extraImageKeys).entries()) {
     sources.push({ identity: key, storageKey: key, primary: false, sourceOrder: index + 1 });
   }
   if (row.externalImageUrl?.trim()) {
     sources.push({
-      identity: row.externalImageUrl,
-      url: row.externalImageUrl,
+      identity: row.externalImageUrl.trim(),
+      url: row.externalImageUrl.trim(),
       primary: sources.length === 0,
       sourceOrder: sources.length,
     });
   }
-  for (const [index, url] of parseStrings(row.externalImageUrls).entries()) {
+  for (const [index, url] of parseCatalogImageStrings(row.externalImageUrls).entries()) {
     sources.push({ identity: url, url, primary: sources.length === 0, sourceOrder: sources.length + index });
   }
-  return sources;
+  const seen = new Set<string>();
+  return sources.filter(source => {
+    if (seen.has(source.identity)) return false;
+    seen.add(source.identity);
+    return true;
+  });
 }
+
+export type ReferenceFailure = "storage_missing" | "signing_failed" | "invalid_url" |
+  "http_error" | "download_failed" | "empty_image" | "image_too_large" |
+  "decode_failed" | "timeout";
+
+export const FAILURE_LABELS: Record<ReferenceFailure, string> = {
+  storage_missing: "Storage object not found",
+  signing_failed: "Storage lookup or signing failed",
+  invalid_url: "Invalid reference URL",
+  http_error: "Image download returned an HTTP error",
+  download_failed: "Image download failed",
+  empty_image: "Image download returned no bytes",
+  image_too_large: "Image exceeded the byte limit",
+  decode_failed: "Image pixel decoding failed",
+  timeout: "Image download timed out",
+};
 
 export function defaultCatalogReferenceVerificationDependencies(): CatalogReferenceVerificationDependencies {
   return {
     signStorageKey: (key) => storedObjectStorage.sign(key),
-    fetchImage: (url, signal) => fetch(url, { signal }),
+    fetchImage: (url, signal) => fetchPublicCatalogImage(url, signal),
     decodeImage: async (bytes) => {
       const options = {
         failOn: "error" as const,
@@ -103,6 +115,9 @@ export function defaultCatalogReferenceVerificationDependencies(): CatalogRefere
         sequentialRead: true,
       };
       const metadata = await sharp(bytes, options).metadata();
+      if (!metadata.format || !["jpeg", "png", "webp"].includes(metadata.format)) {
+        throw new Error("Catalog reference must be a JPEG, PNG, or WebP image.");
+      }
       const decoded = await sharp(bytes, options).raw().toBuffer({ resolveWithObject: true });
       if (decoded.data.byteLength === 0 || !decoded.info.width || !decoded.info.height) {
         throw new Error("Catalog image pixel decode returned no image data.");
@@ -112,19 +127,25 @@ export function defaultCatalogReferenceVerificationDependencies(): CatalogRefere
   };
 }
 
-async function verifiedUrl(
+export async function verifyCatalogReferenceUrl(
   url: string,
   dependencies: CatalogReferenceVerificationDependencies,
-): Promise<{ url: string; sourceHint: string } | null> {
+): Promise<{ ok: true; url: string; bytes: Buffer } | { ok: false; failure: ReferenceFailure }> {
+  const controller = new AbortController();
   try {
-    const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), dependencies.timeoutMs ?? DEFAULT_TIMEOUT_MS);
     try {
       const response = await dependencies.fetchImage(url, controller.signal);
-      if (!response.ok || response.status !== 200) return null;
+      if (!response.ok || response.status !== 200) {
+        await response.body?.cancel().catch(() => {});
+        return { ok: false, failure: "http_error" };
+      }
       const contentLength = Number(response.headers.get("content-length"));
       const maxBytes = dependencies.maxBytes ?? DEFAULT_MAX_IMAGE_BYTES;
-      if (Number.isFinite(contentLength) && contentLength > maxBytes) return null;
+      if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+        await response.body?.cancel().catch(() => {});
+        return { ok: false, failure: "image_too_large" };
+      }
       let bytes: Buffer;
       if (response.body) {
         const reader = response.body.getReader();
@@ -137,7 +158,7 @@ async function verifiedUrl(
           totalBytes += chunk.byteLength;
           if (totalBytes > maxBytes) {
             await reader.cancel();
-            return null;
+            return { ok: false, failure: "image_too_large" };
           }
           chunks.push(chunk);
         }
@@ -145,17 +166,24 @@ async function verifiedUrl(
       } else if (response.arrayBuffer) {
         bytes = Buffer.from(await response.arrayBuffer());
       } else {
-        return null;
+        return { ok: false, failure: "empty_image" };
       }
-      if (bytes.byteLength === 0 || bytes.byteLength > maxBytes) return null;
-      const decoded = await dependencies.decodeImage(bytes);
-      if (!decoded.width || !decoded.height || !decoded.format) return null;
-      return { url, sourceHint: url };
+      if (bytes.byteLength === 0) return { ok: false, failure: "empty_image" };
+      if (bytes.byteLength > maxBytes) return { ok: false, failure: "image_too_large" };
+      try {
+        const decoded = await dependencies.decodeImage(bytes);
+        if (!decoded.width || !decoded.height || !decoded.format) {
+          return { ok: false, failure: "decode_failed" };
+        }
+        return { ok: true, url, bytes };
+      } catch {
+        return { ok: false, failure: "decode_failed" };
+      }
     } finally {
       clearTimeout(timeout);
     }
   } catch {
-    return null;
+    return { ok: false, failure: controller.signal.aborted ? "timeout" : "download_failed" };
   }
 }
 
@@ -196,6 +224,9 @@ export async function hydrateAndVerifyCatalogReferences(
       continue;
     }
     const verified: CatalogImageCandidate[] = [];
+    const failures = new Map<ReferenceFailure, number>();
+    const recordFailure = (failure: ReferenceFailure) =>
+      failures.set(failure, (failures.get(failure) ?? 0) + 1);
     for (const source of sources) {
       let url: string;
       try {
@@ -204,13 +235,19 @@ export async function hydrateAndVerifyCatalogReferences(
         } else if (source.url && /^https?:\/\//i.test(source.url)) {
           url = source.url;
         } else {
+          recordFailure("invalid_url");
           continue;
         }
-      } catch {
+      } catch (error) {
+        recordFailure(error instanceof Error && error.name === "ObjectNotFoundError"
+          ? "storage_missing" : "signing_failed");
         continue;
       }
-      const proof = await verifiedUrl(url, dependencies);
-      if (!proof) continue;
+      const proof = await verifyCatalogReferenceUrl(url, dependencies);
+      if (!proof.ok) {
+        recordFailure(proof.failure);
+        continue;
+      }
       verified.push({
         url: proof.url,
         sourceHint: source.identity,
@@ -220,7 +257,8 @@ export async function hydrateAndVerifyCatalogReferences(
     }
     const uniqueVerified = [...new Map(verified.map((entry) => [entry.url, entry])).values()];
     if (uniqueVerified.length === 0) {
-      warn("No current catalog image reference returned valid, decodable image bytes.");
+      const details = [...failures].map(([failure, count]) => `${FAILURE_LABELS[failure]} (${count})`).join("; ");
+      warn(`No current catalog image reference returned valid, decodable image bytes. ${details}.`);
       continue;
     }
     const primaryReferenceImage = choosePrimaryReferenceImage(uniqueVerified, {

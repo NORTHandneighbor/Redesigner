@@ -212,6 +212,21 @@ export class ObjectStorageService {
     return `/objects/uploads/${objectId}`;
   }
 
+  /** Catalog files are product-scoped and are never anonymous guest uploads. */
+  async uploadCatalogBuffer(
+    buffer: Buffer, contentType: string, productId: string, imageId: string = randomUUID(),
+  ): Promise<string> {
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!uuid.test(productId) || !uuid.test(imageId)) throw new Error("Invalid catalog image identity");
+    const fullPath = `${this.getPrivateObjectDir().replace(/\/$/, '')}/catalog/${productId}/${imageId}`;
+    const { bucketName, objectName } = parseObjectPath(fullPath);
+    await objectStorageClient.bucket(bucketName).file(objectName).save(buffer, {
+      contentType, resumable: false, validation: "crc32c",
+      preconditionOpts: { ifGenerationMatch: 0 },
+    });
+    return `/objects/catalog/${productId}/${imageId}`;
+  }
+
   /**
    * Return a short-lived signed GET URL for an object that lives under the
    * private object dir (path must start with /objects/).

@@ -720,12 +720,29 @@ export interface CatalogImportPreviewResult {
   error: string | null;
 }
 
+export type CatalogImageVerificationStatus = typeof CatalogImageVerificationStatus[keyof typeof CatalogImageVerificationStatus];
+
+
+export const CatalogImageVerificationStatus = {
+  verified: 'verified',
+  failed: 'failed',
+  missing: 'missing',
+} as const;
+
+export interface CatalogImageVerification {
+  status: CatalogImageVerificationStatus;
+  /** At least one current reference returned fully decoded image pixels. */
+  eligibleForRedesign: boolean;
+  errors: string[];
+}
+
 export type CatalogItem = CatalogItemInput & ({
   id: string;
   /** Signed URL for the product image */
   imageUrl?: string | null;
-  /** Signed URLs for the additional product photos */
-  extraImageUrls?: string[];
+  /** Verified URLs aligned with extra image keys; null retains an unreadable photo identity. */
+  extraImageUrls?: (string | null)[];
+  imageVerification?: CatalogImageVerification;
   createdAt: string;
 });
 
@@ -1043,6 +1060,19 @@ export type ConfirmEmailChangeParams = {
  * Signed JWT from the verification email
  */
 token: string;
+};
+
+export type UploadCatalogProductImageBody = {
+  file: Blob;
+  /** Existing product or the draft product identity returned by its first upload. */
+  productId?: string;
+};
+
+export type UploadCatalogProductImage200 = {
+  storageKey: string;
+  previewUrl: string;
+  productId: string;
+  verified: boolean;
 };
 
 export type DeleteCatalogItem200 = {

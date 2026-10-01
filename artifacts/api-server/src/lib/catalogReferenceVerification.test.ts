@@ -3,6 +3,7 @@ import sharp from "sharp";
 import {
   defaultCatalogReferenceVerificationDependencies,
   hydrateAndVerifyCatalogReferences,
+  verifyCatalogReferenceUrl,
   type CatalogReferenceVerificationDependencies,
 } from "./catalogReferenceVerification.js";
 
@@ -19,6 +20,22 @@ function imageResponse(options: {
     arrayBuffer: async () => bytes.buffer,
   };
 }
+
+describe("rejected reference response cleanup", () => {
+  it.each([
+    { status: 404, contentLength: "4", failure: "http_error" },
+    { status: 200, contentLength: "999999999", failure: "image_too_large" },
+  ])("cancels rejected bodies for $failure", async ({ status, contentLength, failure }) => {
+    const cancel = vi.fn(async () => {});
+    const body = new ReadableStream<Uint8Array>({ cancel });
+    const deps = dependencies(async () => ({
+      ok: status === 200, status, headers: { get: () => contentLength }, body,
+    }));
+    expect(await verifyCatalogReferenceUrl("https://mock.example/image.png", deps))
+      .toEqual({ ok: false, failure });
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+});
 
 const candidate = {
   id: "catalog-1",
@@ -56,6 +73,72 @@ function dependencies(
 }
 
 describe("catalog reference byte verification", () => {
+  it("distinguishes missing stored objects from decoding errors without fetching or replacing products", async () => {
+    const deps = dependencies(async () => imageResponse({}));
+    deps.signStorageKey = vi.fn(async () => {
+      throw Object.assign(new Error("missing"), { name: "ObjectNotFoundError" });
+    });
+    const result = await hydrateAndVerifyCatalogReferences(
+      [candidate], [{ ...currentRow, extraImageKeys: '["/objects/catalog/extra"]' }], deps,
+    );
+    expect(result.candidates).toEqual([]);
+    expect(result.warnings[0]).toMatchObject({
+      productId: candidate.id,
+      reason: "No current catalog image reference returned valid, decodable image bytes. Storage object not found (2).",
+    });
+    expect(deps.fetchImage).not.toHaveBeenCalled();
+    expect(deps.decodeImage).not.toHaveBeenCalled();
+  });
+
+  it("resolves only a verified extra reference of the same current product when its primary is missing", async () => {
+    const deps = dependencies(async () => imageResponse({}));
+    deps.signStorageKey = vi.fn(async key => {
+      if (key === currentRow.imageStorageKey) {
+        throw Object.assign(new Error("missing"), { name: "ObjectNotFoundError" });
+      }
+      return "https://signed.example/exact-product-extra";
+    });
+    const result = await hydrateAndVerifyCatalogReferences(
+      [candidate],
+      [{ ...currentRow, extraImageKeys: '[" /objects/catalog/extra ", "/objects/catalog/extra"]' }],
+      deps,
+    );
+    expect(result.candidates).toHaveLength(1);
+    expect(result.candidates[0]).toMatchObject({
+      id: candidate.id, name: candidate.name,
+      imageUrls: ["https://signed.example/exact-product-extra"],
+    });
+    expect(deps.signStorageKey).toHaveBeenCalledTimes(2);
+    expect(deps.signStorageKey).toHaveBeenLastCalledWith("/objects/catalog/extra");
+    expect(result.warnings).toEqual([]);
+  });
+
+  it("normalizes and deduplicates identical storage references without losing primary provenance", async () => {
+    const deps = dependencies(async () => imageResponse({}));
+    const result = await hydrateAndVerifyCatalogReferences([candidate], [{
+      ...currentRow, imageStorageKey: ` ${currentRow.imageStorageKey} `,
+      extraImageKeys: JSON.stringify([currentRow.imageStorageKey]),
+    }], deps);
+    expect(deps.signStorageKey).toHaveBeenCalledOnce();
+    expect(deps.signStorageKey).toHaveBeenCalledWith(currentRow.imageStorageKey);
+    expect(result.candidates[0]?.imageUrls).toEqual(["https://signed.example/objects/catalog/current-chair?fresh=1"]);
+    expect(result.candidates[0]?.primaryReferenceImage?.url).toBe("https://signed.example/objects/catalog/current-chair?fresh=1");
+  });
+
+  it("distinguishes HTTP, empty-byte, and signing failures without leaking signed URLs", async () => {
+    const http = await hydrateAndVerifyCatalogReferences([candidate], [currentRow],
+      dependencies(async () => imageResponse({ status: 403 })));
+    expect(http.warnings[0]?.reason).toContain("HTTP error (1)");
+    const empty = await hydrateAndVerifyCatalogReferences([candidate], [currentRow],
+      dependencies(async () => imageResponse({ bytes: [] })));
+    expect(empty.warnings[0]?.reason).toContain("no bytes (1)");
+    const deps = dependencies(async () => imageResponse({}));
+    deps.signStorageKey = vi.fn(async () => { throw new Error("private signed URL must not leak"); });
+    const signing = await hydrateAndVerifyCatalogReferences([candidate], [currentRow], deps);
+    expect(signing.warnings[0]?.reason).toContain("Storage lookup or signing failed (1)");
+    expect(JSON.stringify(signing.warnings)).not.toContain("private signed URL");
+  });
+
   it("requires Sharp to decode bounded PNG pixels, not only accept image metadata", async () => {
     const validPng = await sharp({
       create: {
@@ -138,7 +221,7 @@ describe("catalog reference byte verification", () => {
     expect(corrupt.warnings).toMatchObject([{
       productId: currentRow.id,
       productName: currentRow.name,
-      reason: "No current catalog image reference returned valid, decodable image bytes.",
+      reason: "No current catalog image reference returned valid, decodable image bytes. Image pixel decoding failed (1).",
       stage: "planning",
     }]);
 

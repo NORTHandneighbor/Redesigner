@@ -1,7 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db, catalogItems } from "@workspace/db";
-import { eq, desc } from "drizzle-orm";
-import { ObjectStorageService } from "../lib/objectStorage.js";
+import { eq, desc, and, sql } from "drizzle-orm";
 import { STYLE_ADDITIONS } from "../lib/interiorRestyle.js";
 import { inspectProductUrl, ProductImportError } from "../lib/catalogImport.js";
 import {
@@ -13,9 +12,14 @@ import {
 // Shared admin allowlist (also gates render review) — see lib/adminAccess.ts.
 import { requireAdmin as requireCatalogAdmin } from "../lib/adminAccess.js";
 import { backfillCatalogVisualAttributes } from "../lib/catalogCasting.js";
+import multer from "multer";
+import { parseCatalogImageStrings } from "../lib/catalogImageMetadata.js";
+import {
+  CatalogImageError, CATALOG_IMAGE_MAX_BYTES, inspectCatalogImages,
+  uploadCatalogImage, verifyUploadedCatalogImage, validateCatalogImageOwnership,
+} from "../lib/catalogImageWorkflow.js";
 
 const router: IRouter = Router();
-const objectStorageService = new ObjectStorageService();
 
 export const DESIGN_DIRECTIONS = ["light-timeless", "warm-collected", "moody-cozy"] as const;
 export const REFERENCE_IMAGE_PREFERENCES = ["auto", "primary", "three-quarter", "front", "side"] as const;
@@ -23,20 +27,9 @@ export const REFERENCE_IMAGE_PREFERENCES = ["auto", "primary", "three-quarter", 
 type CatalogRow = typeof catalogItems.$inferSelect;
 type CatalogMetadata = Pick<
   CatalogRow,
-  "designDirections" | "styles" | "styleTags" | "productSubcategory" | "referenceImagePreference"
+  "designDirections" | "styles" | "styleTags" | "productSubcategory" | "referenceImagePreference" |
+  "imageStorageKey" | "extraImageKeys" | "externalImageUrl" | "externalImageUrls"
 >;
-
-/** Resolve the display image URL: signed uploaded object or external URL. */
-async function resolveImageUrl(row: CatalogRow): Promise<string | null> {
-  if (row.imageStorageKey) {
-    try {
-      return await objectStorageService.getSignedDownloadUrl(row.imageStorageKey);
-    } catch {
-      return null;
-    }
-  }
-  return row.externalImageUrl ?? null;
-}
 
 /** Parse a JSON text column into a string array; malformed/legacy values become []. */
 function parseStringArray(raw: string | null | undefined): string[] {
@@ -49,6 +42,7 @@ function parseStringArray(raw: string | null | undefined): string[] {
 }
 
 async function toApi(row: CatalogRow) {
+  const images = await inspectCatalogImages(row);
   return {
     id: row.id,
     name: row.name,
@@ -56,7 +50,8 @@ async function toApi(row: CatalogRow) {
     brand: row.brand,
     shopUrl: row.shopUrl,
     imageStorageKey: row.imageStorageKey,
-    imageUrl: await resolveImageUrl(row),
+    externalImageUrl: row.externalImageUrl,
+    ...images,
     externalImageUrls: parseStringArray(row.externalImageUrls),
     category: row.category,
     productSubcategory: row.productSubcategory,
@@ -65,25 +60,8 @@ async function toApi(row: CatalogRow) {
     designDirections: parseStringArray(row.designDirections),
     roomTypes: parseStringArray(row.roomTypes),
     styles: parseStringArray(row.styles),
-    // Keys and URLs must stay positionally paired (the web UI zips them by
-    // index), so a photo whose signing fails is dropped from BOTH arrays.
-    ...(await (async () => {
-      const pairs = (
-        await Promise.all(
-          parseStringArray(row.extraImageKeys).map(async (key) => {
-            try {
-              return { key, url: await objectStorageService.getSignedDownloadUrl(key) };
-            } catch {
-              return null;
-            }
-          }),
-        )
-      ).filter((p): p is { key: string; url: string } => p !== null);
-      return {
-        extraImageStorageKeys: pairs.map((p) => p.key),
-        extraImageUrls: pairs.map((p) => p.url),
-      };
-    })()),
+    // Keep missing reference identities visible, with aligned null preview URLs.
+    extraImageStorageKeys: parseCatalogImageStrings(row.extraImageKeys),
     price: row.price,
     widthIn: row.widthIn,
     depthIn: row.depthIn,
@@ -255,10 +233,10 @@ function parseBody(
       designDirections: JSON.stringify(designDirections),
       roomTypes: JSON.stringify(roomTypes),
       styles: JSON.stringify(styles),
-      imageStorageKey: (b.imageStorageKey as string | null | undefined) ?? null,
-      externalImageUrl: (b.externalImageUrl as string | null | undefined) ?? null,
-      externalImageUrls: JSON.stringify(externalImageUrls),
-      extraImageKeys: JSON.stringify(extraImageKeys),
+      imageStorageKey: b.imageStorageKey === undefined ? existingMetadata?.imageStorageKey ?? null : b.imageStorageKey as string | null,
+      externalImageUrl: b.externalImageUrl === undefined ? existingMetadata?.externalImageUrl ?? null : b.externalImageUrl as string | null,
+      externalImageUrls: b.externalImageUrls === undefined ? existingMetadata?.externalImageUrls ?? "[]" : JSON.stringify(externalImageUrls),
+      extraImageKeys: b.extraImageStorageKeys === undefined ? existingMetadata?.extraImageKeys ?? "[]" : JSON.stringify(extraImageKeys),
       price: numbers.price,
       widthIn: numbers.widthIn,
       depthIn: numbers.depthIn,
@@ -360,26 +338,88 @@ router.post(
 );
 
 /** POST /catalog — add a product. */
+const catalogUpload = multer({
+  storage: multer.memoryStorage(), limits: { fileSize: CATALOG_IMAGE_MAX_BYTES, files: 1, fields: 1 },
+}).single("file");
+router.post("/catalog/images/upload", requireCatalogAdmin, (req: Request, res: Response) => {
+  catalogUpload(req, res, async error => {
+    if (error) {
+      res.status(413).json({ error: "Catalog upload must contain one image of at most 12 MB." });
+      return;
+    }
+    if (!req.file) {
+      res.status(400).json({ error: "No image file provided (field name must be 'file')." });
+      return;
+    }
+    const productId = req.body.productId;
+    if (productId !== undefined && (typeof productId !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(productId))) {
+      res.status(400).json({ error: "Invalid product identity." });
+      return;
+    }
+    try {
+      await verifyUploadedCatalogImage(req.file.buffer);
+      res.json(await uploadCatalogImage(req.file.buffer, productId));
+    } catch (error) {
+      imageErrorResponse(res, error);
+    }
+  });
+});
+
+function imageErrorResponse(res: Response, error: unknown) {
+  if (error instanceof CatalogImageError) {
+    res.status(error.status).json({ error: error.message, imageErrors: error.imageErrors });
+  } else {
+    res.status(422).json({ error: "Catalog image could not be verified. Upload the original image again." });
+  }
+}
+
+async function verifyForSave(row: Parameters<typeof inspectCatalogImages>[0]) {
+  const result = await inspectCatalogImages(row);
+  if (result.imageVerification.status === "failed") {
+    throw new CatalogImageError(422, "Product photos could not be verified; this product was not saved.",
+      result.imageVerification.errors);
+  }
+}
+
 router.post("/catalog", requireCatalogAdmin, async (req: Request, res: Response) => {
   const parsed = parseBody(req.body);
   if (!parsed.ok) {
     res.status(400).json({ error: parsed.error });
     return;
   }
-  const [row] = await db.insert(catalogItems).values(parsed.values as typeof catalogItems.$inferInsert).returning();
-  res.status(200).json(await toApi(row));
+  try {
+    const values = parsed.values as typeof catalogItems.$inferInsert;
+    const owner = validateCatalogImageOwnership(values);
+    await verifyForSave(values);
+    if (owner) {
+      const [existing] = await db.select().from(catalogItems).where(eq(catalogItems.id, owner)).limit(1);
+      if (existing) {
+        res.status(409).json({ error: "This image belongs to an existing product. Edit that product instead." });
+        return;
+      }
+    }
+    const [row] = await db.insert(catalogItems).values({ ...values, ...(owner ? { id: owner } : {}) }).returning();
+    res.status(200).json(await toApi(row));
+  } catch (error) {
+    if (error instanceof CatalogImageError) imageErrorResponse(res, error);
+    else {
+      req.log.error({ err: error }, "Catalog product save failed");
+      res.status(503).json({ error: "Product could not be saved. Uploaded photos remain available; please try saving again." });
+    }
+  }
 });
 
-/** DELETE storage objects for a catalog item; failures are logged but not fatal. */
-async function deleteCatalogStorageObjects(keys: string[]): Promise<void> {
-  await Promise.all(
-    keys.map(async (key) => {
-      try {
-        await objectStorageService.deleteObjectEntity(key);
-      } catch (err) {
-        console.error(`[catalog] Failed to delete storage object ${key}:`, err);
-      }
-    }),
+/** Reject reference changes from a stale concurrent editor atomically. */
+export function catalogImageVersionCondition(
+  existing: Pick<CatalogRow, "id" | "imageStorageKey" | "extraImageKeys" | "externalImageUrl" | "externalImageUrls">,
+) {
+  return and(
+    eq(catalogItems.id, existing.id),
+    sql`${catalogItems.imageStorageKey} IS NOT DISTINCT FROM ${existing.imageStorageKey}`,
+    sql`${catalogItems.extraImageKeys} IS NOT DISTINCT FROM ${existing.extraImageKeys}`,
+    sql`${catalogItems.externalImageUrl} IS NOT DISTINCT FROM ${existing.externalImageUrl}`,
+    sql`${catalogItems.externalImageUrls} IS NOT DISTINCT FROM ${existing.externalImageUrls}`,
   );
 }
 
@@ -402,32 +442,33 @@ router.put("/catalog/:id", requireCatalogAdmin, async (req: Request, res: Respon
     return;
   }
 
-  const [row] = await db
-    .update(catalogItems)
-    .set(parsed.values as Partial<typeof catalogItems.$inferInsert>)
-    .where(eq(catalogItems.id, String(req.params.id)))
-    .returning();
-  if (!row) {
-    res.status(404).json({ error: "Catalog item not found" });
+  try {
+    const values = parsed.values as Partial<typeof catalogItems.$inferInsert>;
+    validateCatalogImageOwnership(values, String(req.params.id), existing);
+    await verifyForSave(values);
+  } catch (error) {
+    imageErrorResponse(res, error);
     return;
   }
 
-  // Delete storage objects that are no longer referenced by the updated item.
-  // Use a set-difference over ALL old keys vs ALL new keys so that a key
-  // moving between the primary and extra-image roles is not mistakenly deleted.
-  const oldAllKeys = new Set<string>();
-  if (existing.imageStorageKey) oldAllKeys.add(existing.imageStorageKey);
-  for (const key of parseStringArray(existing.extraImageKeys)) oldAllKeys.add(key);
-
-  const newAllKeys = new Set<string>();
-  const newImageKey = (parsed.values.imageStorageKey as string | null) ?? null;
-  if (newImageKey) newAllKeys.add(newImageKey);
-  for (const key of parseStringArray(parsed.values.extraImageKeys as string)) newAllKeys.add(key);
-
-  const keysToDelete = [...oldAllKeys].filter((k) => !newAllKeys.has(k));
-  if (keysToDelete.length > 0) {
-    await deleteCatalogStorageObjects(keysToDelete);
+  let row: CatalogRow | undefined;
+  try {
+    [row] = await db.update(catalogItems)
+      .set(parsed.values as Partial<typeof catalogItems.$inferInsert>)
+      .where(catalogImageVersionCondition(existing)).returning();
+  } catch (error) {
+    req.log.error({ err: error }, "Catalog product update failed");
+    res.status(503).json({ error: "Product could not be saved. Its previous photos are unchanged; please try saving again." });
+    return;
   }
+  if (!row) {
+    res.status(409).json({ error: "Product photos changed while you were saving. Reopen the product and review its current photos." });
+    return;
+  }
+
+  // Keep physical originals: another product/owning record or in-flight reader
+  // may still use them. Catalog files need separate reference-aware retention,
+  // not eager deletion inside a catalog mutation.
 
   res.status(200).json(await toApi(row));
 });
@@ -440,13 +481,7 @@ router.delete("/catalog/:id", requireCatalogAdmin, async (req: Request, res: Res
     return;
   }
 
-  // Clean up all storage objects associated with this item (best effort).
-  const keysToDelete: string[] = [];
-  if (row.imageStorageKey) keysToDelete.push(row.imageStorageKey);
-  keysToDelete.push(...parseStringArray(row.extraImageKeys));
-  if (keysToDelete.length > 0) {
-    await deleteCatalogStorageObjects(keysToDelete);
-  }
+  // Removing a product does not delete originals used by another owning record.
 
   res.status(200).json({ ok: true });
 });

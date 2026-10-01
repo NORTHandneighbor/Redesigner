@@ -20,3 +20,9 @@ Image-reference verification must force bounded pixel decoding, not just inspect
 **Why:** A truncated PNG can expose valid dimensions and format through Sharp metadata while failing when pixels are decoded. HTTP success, a signed URL, and recognizable image headers do not prove that the renderer can use the image.
 
 **How to apply:** Decode downloaded reference bytes with byte, pixel, and time limits before admitting a fresh catalog candidate; repeat at the rendering boundary. Test the real image decoder with corrupt/truncated images as well as mocking network responses. Record an omission warning and fail closed instead of creating a replacement object.
+
+Distinguish absent storage objects from signing, download, and pixel-decoding failures. A catalog row's surviving image key is not proof that its original bytes still exist.
+
+**Why:** An entire fresh candidate set was omitted under a generic “not decodable” warning, but read-only storage checks showed missing primary and extra objects; decoding had never started. Missing primary bytes alone do not prove the historical deletion cause.
+
+**How to apply:** Verify existence against the configured storage namespace, report the failing boundary without exposing signed URLs, and admit only verified references attached to the exact same catalog identity. If all its originals are absent, restore those originals or remain blocked; a code fix must not claim to have recovered missing assets or mutate historical failure evidence.
