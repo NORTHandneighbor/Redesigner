@@ -1,0 +1,418 @@
+{
+  "generatedAt": "2026-10-01T22:49:26.723Z",
+  "runId": "20261001T224911790Z-f304d384",
+  "mode": "read-only",
+  "summary": {
+    "productCount": 26,
+    "referenceCount": 41,
+    "missingCount": 39,
+    "restoredCount": 0,
+    "availableCount": 2,
+    "archivedCount": 2
+  },
+  "sourceCounts": {
+    "discoveredRecordedStorageVersions": 0,
+    "discoveredPublicCanonicalCurrentObjects": 0,
+    "verifiedLiveOriginals": 2,
+    "selectedRecoverySources": 0,
+    "archivedVerifiedOriginals": 2
+  },
+  "jobInvariant": {
+    "failedJobsFingerprint": "cf51fb04cd1aa5d95c8ebad9ee84c40f897087b71e428b171db909c360161539",
+    "activeJobCount": 0,
+    "unchanged": true
+  },
+  "results": [
+    {
+      "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+      "productName": "Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/uploads/bd1d4227-e0cf-473b-abd8-cc3375851079",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+      "productName": "Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet",
+      "role": "extra",
+      "index": 1,
+      "storageKey": "/objects/uploads/2b69aada-2481-4988-8817-d22adaec6478",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+      "productName": "Black Farmhouse Candle Chandelier",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/uploads/505c593e-af79-47fa-9920-896b19ba8e53",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+      "productName": "Black Farmhouse Candle Chandelier",
+      "role": "extra",
+      "index": 1,
+      "storageKey": "/objects/uploads/acb8aac9-de90-4ac3-8882-7a64c1250955",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+      "productName": "Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/uploads/0e169a8c-8090-4238-b99e-9459051d42a5",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 1200,
+        "height": 1200,
+        "sha256": "0177ec36f2c417f56d2903951779eedf20cf10a3b5d623a3fcdef68e4730ef49"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261001T224911790Z-f304d384/d9fb520c-81e2-4102-b502-5c80b140db22-primary.png",
+        "sha256": "0177ec36f2c417f56d2903951779eedf20cf10a3b5d623a3fcdef68e4730ef49"
+      }
+    },
+    {
+      "productId": "d720bbd7-199a-4857-b765-9cf1e38b3767",
+      "productName": "Cameron 3 x 3 Cubby & Cabinet Wall Storage System",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/uploads/bd7c9fa1-e171-468c-8080-86927d965b49",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "e25ea452-99a9-4974-8ae9-bf60017a181f",
+      "productName": "Carolina Craft Table",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/uploads/9133c5d3-4bf3-48f5-8ba0-7fbad79a48b0",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+      "productName": "Carter's by DaVinci Arlo Recliner, Cozy Cream",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/uploads/088163dc-8cb8-41cf-bcb7-28507eb0a9f0",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+      "productName": "Carter's by DaVinci Arlo Recliner, Cozy Cream",
+      "role": "extra",
+      "index": 1,
+      "storageKey": "/objects/uploads/9607ce88-2bda-4d5c-9b18-7aa76e8b2164",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+      "productName": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/uploads/b35e2c5e-0676-4143-8f75-59c882b756c3",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 1200,
+        "height": 1200,
+        "sha256": "49a678a896fb366d759c45e5631674b8a9cb3254c0c8b32316d608a6caf5f06d"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261001T224911790Z-f304d384/b271278c-ba8c-430a-9011-6cbf8a639c39-primary.png",
+        "sha256": "49a678a896fb366d759c45e5631674b8a9cb3254c0c8b32316d608a6caf5f06d"
+      }
+    },
+    {
+      "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+      "productName": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee",
+      "role": "extra",
+      "index": 1,
+      "storageKey": "/objects/uploads/f3bab814-a36c-4093-b893-6a5bc397812f",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "d7f2a431-3d07-497a-9a46-bf038ad3b76d",
+      "productName": "Chris Loves Julia Ruffle Rattan Chandelier",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/uploads/c94e0e54-eb55-4041-8122-fa12211d5758",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+      "productName": "Classic Voile Sheer Curtain, Set of 2",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/uploads/91fba268-f3a5-4ddf-8510-03d77dcbc5bb",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+      "productName": "DISTRESSED VINTAGE KENDRA ASH IN GREY-BROWN RUG",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/uploads/76ee69a0-6762-405f-930a-3f4bdcb18152",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "58393654-9b58-4b0c-a371-326fda8ed6b6",
+      "productName": "Deliah II Tall Natural Wood 3-Drawer Nightstand",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/uploads/1460d06c-76ab-4d71-adbb-b62b26f2fc20",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "58393654-9b58-4b0c-a371-326fda8ed6b6",
+      "productName": "Deliah II Tall Natural Wood 3-Drawer Nightstand",
+      "role": "extra",
+      "index": 1,
+      "storageKey": "/objects/uploads/3ea84d6e-cb4a-49f0-a7e3-6a7e156762ad",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "a2c299eb-6306-4c27-a68a-bb2921ef01a2",
+      "productName": "Deliah Tall Natural Wood 46\" 9 Drawer Chest",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/uploads/3a1e99b2-2568-4fb2-8c7e-f87e2ca4f9a1",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "a2c299eb-6306-4c27-a68a-bb2921ef01a2",
+      "productName": "Deliah Tall Natural Wood 46\" 9 Drawer Chest",
+      "role": "extra",
+      "index": 1,
+      "storageKey": "/objects/uploads/483861cc-1d44-48df-bf8b-ef326ab22d36",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+      "productName": "Dominique 3-light Chandelier",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/uploads/5d8b46ea-92e3-407a-9a8c-8043ce60141d",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+      "productName": "Dominique 3-light Chandelier",
+      "role": "extra",
+      "index": 1,
+      "storageKey": "/objects/uploads/36de9100-7525-4632-8117-638641f09406",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+      "productName": "Everett Long Wood Foyer Table",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/uploads/f6747747-ccf7-4d09-a114-80d252dfdc5c",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+      "productName": "Everett Long Wood Foyer Table",
+      "role": "extra",
+      "index": 1,
+      "storageKey": "/objects/uploads/b7de3238-c305-442d-94c5-bd3bfb62cb6b",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "1274128b-7978-4a07-a747-1d7046dc07d6",
+      "productName": "Farmhouse Executive Desk – Vintage Wood Computer Workstation With Thickened Tabletop, Large Writing & Conference Table For Home Office Or Study",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/uploads/1baa0eed-cd9d-4297-a9ba-421ef8010378",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "1274128b-7978-4a07-a747-1d7046dc07d6",
+      "productName": "Farmhouse Executive Desk – Vintage Wood Computer Workstation With Thickened Tabletop, Large Writing & Conference Table For Home Office Or Study",
+      "role": "extra",
+      "index": 1,
+      "storageKey": "/objects/uploads/9db3a69b-ff31-47d4-b327-000ce6278df7",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+      "productName": "French Country Easel",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/uploads/c1ba2fcd-f06d-40c0-b469-e339f8e37c8d",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+      "productName": "Loloi Chris Loves Julia Polly Cream/Sand Area Rug",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/uploads/a8e81cb4-4565-4bb2-8f12-f4681104f3a5",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+      "productName": "Loloi Chris Loves Julia Polly Cream/Sand Area Rug",
+      "role": "extra",
+      "index": 1,
+      "storageKey": "/objects/uploads/04a32a30-79fc-42c6-938f-b738cd4f0c04",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "2b426cae-e311-4c79-9a84-3e7734974521",
+      "productName": "Lucca Iron Chandelier",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/uploads/dc7b4342-e0d9-4e56-b076-23430114da4a",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "78195134-5e0b-415c-bd1e-162e22838420",
+      "productName": "Macy's Radley Couch",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/uploads/7b5eac56-7d77-4c12-b760-2712366d89e7",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "78195134-5e0b-415c-bd1e-162e22838420",
+      "productName": "Macy's Radley Couch",
+      "role": "extra",
+      "index": 1,
+      "storageKey": "/objects/uploads/e768d332-ef5a-4f70-ab29-48b103ba309b",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "78195134-5e0b-415c-bd1e-162e22838420",
+      "productName": "Macy's Radley Couch",
+      "role": "extra",
+      "index": 2,
+      "storageKey": "/objects/uploads/082d1653-51f6-4008-bef4-a94a0c14db68",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "78195134-5e0b-415c-bd1e-162e22838420",
+      "productName": "Macy's Radley Couch",
+      "role": "extra",
+      "index": 3,
+      "storageKey": "/objects/uploads/4dbde9e0-f25e-4a7b-984f-30c3b0605c8c",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "6e30ab9a-e206-44b0-808c-4d6f638ec0b8",
+      "productName": "Natural Wood Basketball Hoop",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/uploads/40c5ce53-8e83-430d-b13f-97d86db3371f",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "fbdbd2c7-30af-4952-8463-90538458efdd",
+      "productName": "Oversized Farmhouse Chandelier with Shades, 6-Light Foyer Chandelier",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/uploads/ab5be064-20c9-4127-83c2-c91930dbf84c",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "fbdbd2c7-30af-4952-8463-90538458efdd",
+      "productName": "Oversized Farmhouse Chandelier with Shades, 6-Light Foyer Chandelier",
+      "role": "extra",
+      "index": 1,
+      "storageKey": "/objects/uploads/eee7fc49-b346-4770-b706-c1db58e5d92f",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+      "productName": "Performance Mini Stripe Rug",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/uploads/2f986dc5-fa6f-4355-a99e-4d759cef6dd9",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "a0e877fd-d1d8-4a3f-86d0-545b614d9f02",
+      "productName": "Play Your Way Play Set, Chenille",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/uploads/8f17200d-572c-47f6-9cc3-bacdfe4614c3",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "6ca36994-798f-4c5c-9820-ce5d369df016",
+      "productName": "Rattan Chandelier for Dining Room, Large Boho Pendant Light",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/uploads/f1e30cc4-0fc1-4b45-a392-5bdf18b4016c",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+      "productName": "Washable Area Rug 8x10 Plaid Rugs for Living Room Non Slip Bedroom Rug Soft Non-Shedding Floor Cover Classic Foldable Accent Carpet Low Pile Thin Mat for Bedroom Office Nursery Beige",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/uploads/9a76cb32-05f3-4071-8d27-db231c720a60",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "0d4aaae2-a27b-4e8d-a486-1f124a00edba",
+      "productName": "Washable Area Rug 8x10 Plaid Rugs for Living Room Non Slip Bedroom Rug Soft Non-Shedding Floor Cover Classic Foldable Accent Carpet Low Pile Thin Mat for Bedroom Office Nursery Beige",
+      "role": "extra",
+      "index": 1,
+      "storageKey": "/objects/uploads/bc192652-a788-4a48-92ab-80840b96a570",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    },
+    {
+      "productId": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+      "productName": "Washable Bedroom Rug Non Slip Soft Large Carpet",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/uploads/72eb8186-1d63-4ca3-aa25-8715c07c4c2b",
+      "status": "needs_upload",
+      "reason": "Recorded original is missing and no readable, identity-matched original backup was found."
+    }
+  ]
+}
