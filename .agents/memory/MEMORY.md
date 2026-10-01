@@ -43,3 +43,4 @@
 - [Strict vision schemas](strict-vision-schemas.md) — strict provider schemas and local parsers must enforce the same contract; hidden parser-only constraints can discard valid provider output.
 - [V2 evidence and receipts](v2-evidence-receipts.md) — source identity is action-scoped and qualifier-aware; diagnostic receipts are best-effort and keyed by stage attempt.
 - [Renderer-compilation retries](renderer-compilation-retries.md) — validated V2 plans resume compilation in a new immutable job; dimension changes still replan.
+- [Photo job verification](photo-job-verification.md) — match the preview’s exact upload before claiming a completed job is its result; verify both images in a new tab.

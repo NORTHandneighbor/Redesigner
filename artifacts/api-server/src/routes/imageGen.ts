@@ -36,6 +36,7 @@ import { ImageQualityError, validateGeneratedImage } from "../lib/imageQuality.j
 import { analyzeSourceRoom } from "../lib/roomAnalysis.js";
 import { generateRoomProgram, type RoomProgram } from "../lib/roomProgram.js";
 import { enrichCatalogCandidatesForProgram } from "../lib/catalogCasting.js";
+import { userFacingRestyleFailureReason } from "../lib/userFacingRestyleFailure.js";
 
 // ---------------------------------------------------------------------------
 // Router
@@ -391,11 +392,12 @@ router.post(
         return;
       }
 
+      const error = job.status === "failed" ? userFacingRestyleFailureReason(job) : null;
       res.json({
         jobId: job.id,
         status: job.status,
         progress: job.progress,
-        ...(job.status === "failed" && job.errorMessage ? { error: job.errorMessage } : {}),
+        ...(error ? { error } : {}),
         ...(publicLayoutStatus(job.layoutPlan)
           ? { layout: publicLayoutStatus(job.layoutPlan) }
           : {}),
@@ -486,7 +488,7 @@ router.post("/image-gen/saved-designs", async (req: Request, res: Response) => {
         id: job.id,
         status: job.status,
         progress: job.progress,
-        error: job.errorMessage,
+        error: userFacingRestyleFailureReason(job),
         roomType: job.roomType,
         styleId: job.styleId,
         roomDimensions: job.roomDimensions,

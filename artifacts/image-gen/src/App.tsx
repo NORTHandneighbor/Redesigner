@@ -588,7 +588,8 @@ function SavedDesignsPage({
           ) : selected.status === 'failed' ? (
             <div className="mt-8 rounded-xl border border-red-200 bg-red-50 p-6 text-red-800">
               <h2 className="font-semibold">This redesign failed</h2>
-              <p className="mt-2 text-sm">{selected.error ?? 'The generation could not be completed.'}</p>
+              <p role="alert" className="mt-2 text-sm">{selected.error ?? 'The generation could not be completed.'}</p>
+              {selected.sourceUrl && <img src={selected.sourceUrl} alt="Uploaded photo" className="mt-5 h-auto w-full rounded-lg object-contain" />}
             </div>
           ) : (
             <div className="mt-8 rounded-xl border bg-card p-10 text-center">
@@ -762,6 +763,13 @@ function MainStudio() {
       };
       persistActiveRestyleJob(active);
       setActiveRestyleJob(active);
+      setFailedRestyle(null);
+      setSourceImage({
+        storageKey: design.sourceStorageKey,
+        previewUrl: design.sourceUrl ?? '',
+        token: '',
+        generateToken: '',
+      });
       setShowSavedDesigns(false);
       setCurrentEntryId(null);
       toast.success('Creating a new version. The previous design will remain saved.');
@@ -785,6 +793,15 @@ function MainStudio() {
     };
   }, [refreshSavedDesigns]);
 
+  React.useEffect(() => {
+    if (!activeRestyleJob || activeRestyleJob.sourcePreviewUrl) return;
+    const design = savedDesigns.find(item => item.id === activeRestyleJob.jobId);
+    if (design?.sourceUrl) {
+      setActiveRestyleJob(current => current?.jobId === design.id
+        ? { ...current, sourcePreviewUrl: design.sourceUrl! } : current);
+    }
+  }, [savedDesigns, activeRestyleJob]);
+
   // --- History persistence ---
   // Restore persisted history on mount: re-request fresh signed URLs and shop
   // tokens (both are short-lived) for every stored storage key.
@@ -793,12 +810,63 @@ function MainStudio() {
   // Whether persisted entries exist at mount — drives the "Restoring…" state
   // in the history strip while the rehydrate request is in flight.
   const [hasPersistedHistory] = useState(() => loadPersistedHistory().length > 0);
+  const libraryRestoredRef = useRef(false);
   // 'restoring' while the rehydrate request is in flight, 'error' when it
   // failed (shows the Retry state in the history strip), 'done' on success.
   const [restoreStatus, setRestoreStatus] = useState<'restoring' | 'error' | 'done'>(
     () => (loadPersistedHistory().length > 0 || loadActiveRestyleJob() || loadPendingRestyleSubmission() ? 'restoring' : 'done'),
   );
   const restoreInFlightRef = useRef(false);
+
+  // Server jobs are canonical across tabs. Recover only the newest job for
+  // this exact upload, never a successful render of a different photograph.
+  React.useEffect(() => {
+    if (!isHydrated || activeRestyleJob || pendingRestyleSubmission || !savedDesigns.length) return;
+    const sourceKey = failedRestyle?.sourceImage.storageKey;
+    let design = sourceKey
+      ? savedDesigns.find(item => item.sourceStorageKey === sourceKey)
+      : undefined;
+    if (!sourceKey) {
+      if (libraryRestoredRef.current || sourceImage || currentEntryId) return;
+      libraryRestoredRef.current = true;
+      design = savedDesigns[0];
+    }
+    if (!design?.sourceUrl) return;
+    if (design.status === 'completed' && design.outputUrl && design.outputStorageKey) {
+      setFailedRestyle(null);
+      setCurrentEntryId(current => current ?? `saved-${design!.id}`);
+    } else if (design.status === 'failed') {
+      const message = design.error ?? 'This redesign failed. No generated result is available.';
+      setFailedRestyle(current =>
+        current?.message === message && current.sourceImage.previewUrl === design!.sourceUrl
+          ? current
+          : {
+              input: current?.input ?? {
+                storageKey: design!.sourceStorageKey,
+                roomType: design!.roomType as RoomTypeId,
+                sourceToken: '',
+                libraryToken,
+                requestId: design!.id,
+              },
+              sourceImage: {
+                storageKey: design!.sourceStorageKey,
+                previewUrl: design!.sourceUrl!,
+                token: current?.sourceImage.token ?? '',
+                generateToken: current?.sourceImage.generateToken ?? '',
+              },
+              message,
+              isRateLimited: false,
+            });
+    }
+    setSourceImage(current => current?.storageKey === design!.sourceStorageKey &&
+      current.previewUrl === design!.sourceUrl ? current : {
+        storageKey: design!.sourceStorageKey,
+        previewUrl: design!.sourceUrl!,
+        token: current?.storageKey === design!.sourceStorageKey ? current.token : '',
+        generateToken: current?.storageKey === design!.sourceStorageKey ? current.generateToken : '',
+      });
+  }, [savedDesigns, failedRestyle, activeRestyleJob, pendingRestyleSubmission,
+    sourceImage, currentEntryId, isHydrated, libraryToken]);
 
   const runRestore = React.useCallback(async () => {
     if (restoreInFlightRef.current) return;
@@ -1043,12 +1111,6 @@ function MainStudio() {
         }
 
         if (status.status === 'failed') {
-          if (activeRestyleJob.regenerated) {
-            setActiveRestyleJob(null);
-            void refreshSavedDesigns();
-            toast.error(status.error ?? 'The regenerated design did not meet the required quality. It remains visible in My Designs.');
-            return;
-          }
           const source: SourceImage = {
             storageKey: activeRestyleJob.sourceStorageKey,
             previewUrl: activeRestyleJob.sourcePreviewUrl ?? '',
@@ -1266,6 +1328,12 @@ function MainStudio() {
       activeRestyleJob ||
       (generationCooldown !== null && generationCooldown.availableAt > Date.now())
     ) return;
+    const savedFailure = savedDesigns.find(design =>
+      design.sourceStorageKey === failedRestyle.sourceImage.storageKey);
+    if (savedFailure?.status === 'failed') {
+      void handleRegenerateDesign(savedFailure);
+      return;
+    }
     runRestyle(
       { ...failedRestyle.input, requestId: crypto.randomUUID() },
       failedRestyle.sourceImage,
@@ -1566,6 +1634,9 @@ function MainStudio() {
                 <p role="alert" className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-muted-foreground">
                   {failedRestyle.message}
                 </p>
+                {failedRestyle.sourceImage.previewUrl && (
+                  <img src={failedRestyle.sourceImage.previewUrl} alt="Uploaded photo" className="mt-5 h-auto w-full rounded-lg object-contain" />
+                )}
                 {failedRestyle.isRateLimited && (
                   <p className="mt-3 text-[10px] font-bold uppercase tracking-widest text-amber-700">
                     {retrySecondsRemaining > 0
@@ -1585,9 +1656,23 @@ function MainStudio() {
                 </Button>
               </div>
             ) : currentEntryId ? (() => {
-             const entry = history.find(e => e.id === currentEntryId);
+             const libraryDesign = savedDesigns.find(design => `saved-${design.id}` === currentEntryId);
+             const entry: HistoryEntry | undefined = history.find(e => e.id === currentEntryId) ??
+               (libraryDesign?.status === 'completed' && libraryDesign.sourceUrl &&
+                 libraryDesign.outputUrl && libraryDesign.outputStorageKey ? {
+                   id: currentEntryId,
+                   sourceStorageKey: libraryDesign.sourceStorageKey,
+                   sourceToken: '',
+                   sourcePreviewUrl: libraryDesign.sourceUrl,
+                   styleLabel: 'Earthy Modern',
+                   result: {
+                     outputUrl: libraryDesign.outputUrl,
+                     outputStorageKey: libraryDesign.outputStorageKey,
+                     reviewStatus: 'approved',
+                   },
+                 } : undefined);
              if (!entry) return null;
-              const savedDesign = savedDesigns.find((design) => `job-${design.id}` === entry.id);
+              const savedDesign = libraryDesign ?? savedDesigns.find((design) => `job-${design.id}` === entry.id);
              return (
                 <div className="w-full min-h-full flex flex-col relative z-10 animate-in fade-in zoom-in-[0.98] duration-700">
                  <div className="absolute top-0 right-0 z-20 flex gap-3">

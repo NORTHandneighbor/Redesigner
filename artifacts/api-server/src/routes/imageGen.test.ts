@@ -133,6 +133,7 @@ vi.mock("@workspace/db", () => ({
         // .limit() (render-status / admin email lookups).
         const whereResult = {
           limit: vi.fn(() => mockDbLookup()),
+          orderBy: vi.fn(() => mockDbLookup()),
           then: (resolve: (v: unknown) => void, reject: (e: unknown) => void) =>
             mockDbLookup().then(resolve, reject),
         };
@@ -600,6 +601,96 @@ describe("POST /image-gen/restyle-status", () => {
       verifiedFit: false,
     });
     expect(JSON.stringify(res.body)).not.toContain("provider details");
+  });
+
+  it("returns a safe installation-validator explanation for a failed V2 correction", async () => {
+    mockDbLookup.mockResolvedValue([{
+      id: JOB_ID,
+      accessToken: "capability",
+      pipelineVersion: "v2",
+      status: "failed",
+      progress: "Design Director V2 objective validation failed",
+      errorMessage: "V2_CORRECTED_VALIDATION_FAILED",
+      designDirectorValidation: {
+        correctedConflicts: [{
+          code: "V2_UNSUPPORTED_INSTALLATION",
+          message: "A wall-mounted design requires unauthorized millwork.",
+          affectedInstruction: "Use a low freestanding console without built-in millwork.",
+        }],
+      },
+    }]);
+    const res = await request(app)
+      .post("/image-gen/restyle-status")
+      .send({ jobId: JOB_ID, jobToken: "capability" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe("failed");
+    expect(res.body.error).toContain("not a finding that construction occurred");
+    expect(res.body.error).toContain("Rendering never started; no generated image was saved.");
+    expect(res.body.error).toContain("Code: V2_UNSUPPORTED_INSTALLATION.");
+    expect(res.body.error).not.toContain("freestanding console");
+    expect(mockStartDesignDirectorV2Job).not.toHaveBeenCalled();
+  });
+
+  it("keeps ordinary failed-job errors unchanged", async () => {
+    mockDbLookup.mockResolvedValue([{
+      id: JOB_ID,
+      accessToken: "capability",
+      pipelineVersion: "v2",
+      status: "failed",
+      progress: "Rendering failed",
+      errorMessage: "The image provider was unavailable.",
+      designDirectorValidation: null,
+    }]);
+    const res = await request(app)
+      .post("/image-gen/restyle-status")
+      .send({ jobId: JOB_ID, jobToken: "capability" });
+
+    expect(res.body).toMatchObject({
+      status: "failed",
+      error: "The image provider was unavailable.",
+    });
+  });
+});
+
+describe("POST /image-gen/saved-designs failure reasons", () => {
+  let app: ReturnType<typeof buildApp>;
+
+  beforeEach(() => {
+    app = buildApp();
+    mockDbLookup.mockReset();
+  });
+
+  it("uses the safe explanation for a failed V2 corrected installation conflict", async () => {
+    mockDbLookup.mockResolvedValue([{
+      id: JOB_ID,
+      pipelineVersion: "v2",
+      status: "failed",
+      progress: "Design Director V2 objective validation failed",
+      errorMessage: "V2_CORRECTED_VALIDATION_FAILED",
+      designDirectorValidation: {
+        correctedConflicts: [{ code: "V2_UNSUPPORTED_INSTALLATION" }],
+      },
+      roomType: "living-room",
+      styleId: "warm-minimal",
+      roomDimensions: null,
+      createdAt: new Date("2025-01-01T00:00:00.000Z"),
+      sourceStorageKey: "/objects/uploads/source.jpg",
+      outputStorageKey: null,
+      outputThumbnailStorageKey: null,
+      products: [],
+      layoutPlan: null,
+    }]);
+    const res = await request(app)
+      .post("/image-gen/saved-designs")
+      .send({ libraryToken: "33333333-3333-4333-8333-333333333333" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.designs[0]).toMatchObject({
+      id: JOB_ID,
+      status: "failed",
+      error: expect.stringContaining("not a finding that construction occurred"),
+    });
   });
 });
 
