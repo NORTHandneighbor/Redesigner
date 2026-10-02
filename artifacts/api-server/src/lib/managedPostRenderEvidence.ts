@@ -15,8 +15,12 @@ export const OBSERVATION_AUTHORITY =
   "Describe what is visibly there, not what a typical design would intend. Return report and imageBindings. " +
   "requiredVisibleInterventions must be empty. Report style/catalog fidelity and preliminary compliance, plus observations. " +
   "For every selected product record one object with its exact productId, full-frame normalized bounds [x,y,width,height], visibility, and observed location. " +
-  "Also record visible unselected or unidentified movable objects with productId null; never omit unknown inventory to obtain a pass. " +
+  "Also record actual visible unselected or unidentified movable objects with productId null; never omit an actually observed unknown object to obtain a pass. " +
+  "If no additional movable objects are observed, add NO extra object entries; an empty additional inventory is valid. Never create a placeholder object to say 'none', 'no additional objects', or 'no unselected items'. " +
+  "objects may be [] when there are no selected products to assess and no object observations; otherwise keep one visible, absent, or uncertain entry per selected product. " +
   "Use the productId as objectId for selected products. Absent objects have null bounds; occluded or ambiguous identity/location is uncertain. " +
+  "For a specific checked object that is not present, use visibility absent and bounds null, never visible with [0,0,0,0]. " +
+  "Every non-null bounds array must have positive width and height and remain inside the full image: x+width and y+height must not exceed 1. Visible objects require non-null bounds. Zero x or y at an image edge is valid; zero width or height is not. " +
   "Assign unique observationIds. Separately record observed spatial relationships between object IDs, product IDs, landmark:<landmarkId>, floor, or wall:back/left/right/front. " +
   "Keep object location separate from visible details: describe configuration, exposed backs, visible surface contents and components; explicitly note hidden or unresolved parts. " +
   "Wall names refer to the source room, not to the desired design. Distinguish exposed furniture backs, seating-facing sides, objects behind seating, and objects opposite its facing side. " +

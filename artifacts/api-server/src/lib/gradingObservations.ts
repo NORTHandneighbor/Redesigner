@@ -36,11 +36,20 @@ const object = (properties: Record<string, unknown>) => ({
 const anchor = object({ instanceId: text, anchorId: text, x: unit, y: unit });
 export function observationsJsonSchema(productIds: readonly string[]) {
   return object({
-    objects: { type: "array", maxItems: 60, items: object({
+    objects: {
+      type: "array", minItems: 0, maxItems: 60,
+      description: "Actual object observations only, not empty-inventory summaries. No extra unselected entries are required. An empty array is valid when no selected products or object observations exist; each selected product still needs a visible, absent or uncertain entry.",
+      items: object({
       observationId: text, objectId: text,
       productId: { anyOf: [{ type: "string", ...(productIds.length ? { enum: productIds } : {}) }, { type: "null" }] },
-      visibility,
-      bounds: { anyOf: [{ type: "array", minItems: 4, maxItems: 4, items: unit }, { type: "null" }] },
+      visibility: {
+        ...visibility,
+        description: "Use absent for a specific checked object not present, with null bounds. Do not encode an absence summary as a visible placeholder.",
+      },
+      bounds: {
+        description: "Full-frame [x,y,width,height]. Visible objects require non-null bounds. All non-null bounds require positive width and height, x+width<=1 and y+height<=1. Absent objects require null. These positional and cross-field constraints are enforced by application validation.",
+        anyOf: [{ type: "array", minItems: 4, maxItems: 4, items: unit }, { type: "null" }],
+      },
       location: text, details: text, confidence: unit,
     }) },
     relationships: { type: "array", maxItems: 100, items: object({
@@ -69,6 +78,9 @@ export function parseGradingObservations(raw: unknown, productIds: readonly stri
     !Array.isArray(raw.relationships) || raw.relationships.length > 100 ||
     !Array.isArray(raw.landmarks) || raw.landmarks.length !== LANDMARK_IDS.length) throw new Error("Missing observed scene evidence");
   const ids = new Set<string>(), objects = new Set<string>(), products = new Set<string>();
+  // Intentional post-provider validation: the scalar array schema cannot
+  // express per-position width/height or x+width/y+height constraints. Never
+  // remove/coerce a provider's invalid "empty inventory" placeholder here.
   for (const o of raw.objects) {
     if (!record(o) || !keys(o, ["observationId", "objectId", "productId", "visibility", "bounds", "location", "details", "confidence"]) ||
       !string(o.observationId) || ids.has(o.observationId) || !string(o.objectId) || objects.has(o.objectId) ||
