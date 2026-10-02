@@ -931,3 +931,17 @@ mtime_ms = 1790894966669
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/3cc7fdf8-e989-4626-a411-6bd81d782e81/2d2aecb9-52da-458f-bfbd-0bf537d6d5ac"
 storage_version_token = "1790895429130543"
 content_type = "image/png"
+
+[[outputs]]
+id = "NVRIBZ2BaqN3gDP85KGNg"
+uri = "file://artifacts/api-server/recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/living-room-eligibility.csv"
+type = "table"
+title = "Current catalog: readable images and living-room eligibility"
+description = "All 23 products have verified images. Lists 16 living-room-compatible candidates, seven room-tag exclusions, and photo counts. No missing current images."
+logical_id = "64efc6bc-5efc-497c-b52a-762e72471526"
+content_hash = "sha256:cf1c3e3ea40ea0180425d987aa31b603b3de9d5bf36a39c3c409fcd190af5ede"
+size = 4002
+mtime_ms = 1790901059188
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/64efc6bc-5efc-497c-b52a-762e72471526/94dd4b5e-4720-4d44-a05d-b0c1444638a9"
+storage_version_token = "1790901059969877"
+content_type = "text/csv"

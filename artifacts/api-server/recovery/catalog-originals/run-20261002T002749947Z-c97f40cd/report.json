@@ -1,0 +1,687 @@
+{
+  "generatedAt": "2026-10-02T00:28:19.131Z",
+  "runId": "20261002T002749947Z-c97f40cd",
+  "mode": "read-only",
+  "summary": {
+    "productCount": 23,
+    "referenceCount": 33,
+    "missingCount": 0,
+    "restoredCount": 0,
+    "availableCount": 33,
+    "archivedCount": 33
+  },
+  "sourceCounts": {
+    "discoveredRecordedStorageVersions": 0,
+    "discoveredPublicCanonicalCurrentObjects": 0,
+    "verifiedLiveOriginals": 33,
+    "selectedRecoverySources": 0,
+    "archivedVerifiedOriginals": 33
+  },
+  "jobInvariant": {
+    "failedJobsFingerprint": "cf51fb04cd1aa5d95c8ebad9ee84c40f897087b71e428b171db909c360161539",
+    "activeJobCount": 0,
+    "unchanged": true
+  },
+  "results": [
+    {
+      "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+      "productName": "Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/catalog/b8e64e31-8bc5-4890-9564-029d330a98c3/65881477-cbd6-443d-a1c7-d9d4e5fa7035",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 1202,
+        "height": 1056,
+        "sha256": "fd6ac5d51353d006c62405552a5a459077e6d123ae1fef8be2984ed6c083e443"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/b8e64e31-8bc5-4890-9564-029d330a98c3-primary.png",
+        "sha256": "fd6ac5d51353d006c62405552a5a459077e6d123ae1fef8be2984ed6c083e443"
+      }
+    },
+    {
+      "productId": "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+      "productName": "Black Farmhouse Candle Chandelier",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/catalog/c3ae85c7-860d-4fbb-b9aa-d54639de2591/1d02ce14-991a-49b2-ac0a-27aef71aa68c",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 1150,
+        "height": 916,
+        "sha256": "2f54166bdce043c47dd311e10eada8daaaa2734ad294e9e5ffb914c82f6186f6"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/c3ae85c7-860d-4fbb-b9aa-d54639de2591-primary.png",
+        "sha256": "2f54166bdce043c47dd311e10eada8daaaa2734ad294e9e5ffb914c82f6186f6"
+      }
+    },
+    {
+      "productId": "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+      "productName": "Black Farmhouse Candle Chandelier",
+      "role": "extra",
+      "index": 1,
+      "storageKey": "/objects/catalog/c3ae85c7-860d-4fbb-b9aa-d54639de2591/190414c6-fc3b-41f2-b56d-54b9f136fffc",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 1150,
+        "height": 916,
+        "sha256": "2f54166bdce043c47dd311e10eada8daaaa2734ad294e9e5ffb914c82f6186f6"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/c3ae85c7-860d-4fbb-b9aa-d54639de2591-extra1.png",
+        "sha256": "2f54166bdce043c47dd311e10eada8daaaa2734ad294e9e5ffb914c82f6186f6"
+      }
+    },
+    {
+      "productId": "d720bbd7-199a-4857-b765-9cf1e38b3767",
+      "productName": "Cameron 3 x 3 Cubby & Cabinet Wall Storage System",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/catalog/d720bbd7-199a-4857-b765-9cf1e38b3767/c329a90b-ce87-4c37-989c-2386f0f6b8d0",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 1444,
+        "height": 1214,
+        "sha256": "f1f8f46593188db26c2174123fe7971298d4f13e1888af7a3e8c22c528b8f644"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/d720bbd7-199a-4857-b765-9cf1e38b3767-primary.png",
+        "sha256": "f1f8f46593188db26c2174123fe7971298d4f13e1888af7a3e8c22c528b8f644"
+      }
+    },
+    {
+      "productId": "e25ea452-99a9-4974-8ae9-bf60017a181f",
+      "productName": "Carolina Craft Table",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/catalog/e25ea452-99a9-4974-8ae9-bf60017a181f/1021738d-52e8-4742-adb8-fbf1b2e460b0",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 1450,
+        "height": 984,
+        "sha256": "bb2f99b9a3831afa4a9c75ef8b10b5974ba6fce33d37750828638e218e29512c"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/e25ea452-99a9-4974-8ae9-bf60017a181f-primary.png",
+        "sha256": "bb2f99b9a3831afa4a9c75ef8b10b5974ba6fce33d37750828638e218e29512c"
+      }
+    },
+    {
+      "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+      "productName": "Carter's by DaVinci Arlo Recliner, Cozy Cream",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/catalog/e18d5e4c-f23b-4724-b5f1-36ede6697fc6/c412bb14-4d7d-4212-9b68-658c251cef1a",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 1044,
+        "height": 1016,
+        "sha256": "8fe10782aa82bfa56a7c2453e545cb4b7c13957828e180d5a24a51f32dc51db0"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/e18d5e4c-f23b-4724-b5f1-36ede6697fc6-primary.png",
+        "sha256": "8fe10782aa82bfa56a7c2453e545cb4b7c13957828e180d5a24a51f32dc51db0"
+      }
+    },
+    {
+      "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+      "productName": "Carter's by DaVinci Arlo Recliner, Cozy Cream",
+      "role": "extra",
+      "index": 1,
+      "storageKey": "/objects/catalog/e18d5e4c-f23b-4724-b5f1-36ede6697fc6/a1f0b7d7-3b98-49d0-88c3-9a428e45f16f",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 1044,
+        "height": 1016,
+        "sha256": "8fe10782aa82bfa56a7c2453e545cb4b7c13957828e180d5a24a51f32dc51db0"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/e18d5e4c-f23b-4724-b5f1-36ede6697fc6-extra1.png",
+        "sha256": "8fe10782aa82bfa56a7c2453e545cb4b7c13957828e180d5a24a51f32dc51db0"
+      }
+    },
+    {
+      "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+      "productName": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/uploads/b35e2c5e-0676-4143-8f75-59c882b756c3",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 1200,
+        "height": 1200,
+        "sha256": "49a678a896fb366d759c45e5631674b8a9cb3254c0c8b32316d608a6caf5f06d"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/b271278c-ba8c-430a-9011-6cbf8a639c39-primary.png",
+        "sha256": "49a678a896fb366d759c45e5631674b8a9cb3254c0c8b32316d608a6caf5f06d"
+      }
+    },
+    {
+      "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+      "productName": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee",
+      "role": "extra",
+      "index": 1,
+      "storageKey": "/objects/catalog/b271278c-ba8c-430a-9011-6cbf8a639c39/42dae4e1-e6f0-49f7-9901-72aa409a5cb2",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 638,
+        "height": 852,
+        "sha256": "92b24eba5e6cefd5a23d735cada63a273561b118ddf7933988f2aebd098db8be"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/b271278c-ba8c-430a-9011-6cbf8a639c39-extra1.png",
+        "sha256": "92b24eba5e6cefd5a23d735cada63a273561b118ddf7933988f2aebd098db8be"
+      }
+    },
+    {
+      "productId": "d7f2a431-3d07-497a-9a46-bf038ad3b76d",
+      "productName": "Chris Loves Julia Ruffle Rattan Chandelier",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/catalog/d7f2a431-3d07-497a-9a46-bf038ad3b76d/dc623d07-e037-4a93-97a4-eb7df663965a",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 1352,
+        "height": 1232,
+        "sha256": "b450e5c73e4415ee71ded0f41774b4c6da46457874f9faafb52251404b427578"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/d7f2a431-3d07-497a-9a46-bf038ad3b76d-primary.png",
+        "sha256": "b450e5c73e4415ee71ded0f41774b4c6da46457874f9faafb52251404b427578"
+      }
+    },
+    {
+      "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+      "productName": "Classic Voile Sheer Curtain, Set of 2",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/catalog/15bc0b58-98c1-4fc1-a56b-f9000cb88461/c5d1a1e2-b60a-4bdc-8400-24902a098e61",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 1092,
+        "height": 1234,
+        "sha256": "2e4e5e54c8e24d5560420877a793bb4e20a583d6160bea977cf17435da0a9c56"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/15bc0b58-98c1-4fc1-a56b-f9000cb88461-primary.png",
+        "sha256": "2e4e5e54c8e24d5560420877a793bb4e20a583d6160bea977cf17435da0a9c56"
+      }
+    },
+    {
+      "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+      "productName": "DISTRESSED VINTAGE KENDRA ASH IN GREY-BROWN RUG",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/catalog/640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8/cb7ee88e-f58e-4327-acc8-a0e1bb5b0bea",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 916,
+        "height": 1258,
+        "sha256": "98e8a2506d2644bf6c5e788b0b1a53ac8716e4fe2df2c958bdbebc42ebae6477"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8-primary.png",
+        "sha256": "98e8a2506d2644bf6c5e788b0b1a53ac8716e4fe2df2c958bdbebc42ebae6477"
+      }
+    },
+    {
+      "productId": "58393654-9b58-4b0c-a371-326fda8ed6b6",
+      "productName": "Deliah II Tall Natural Wood 3-Drawer Nightstand",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/catalog/58393654-9b58-4b0c-a371-326fda8ed6b6/86111e5f-1049-445f-a71d-dcfbe8caf75a",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 728,
+        "height": 752,
+        "sha256": "011d888cfc51ca45e56cd8cf3cad4d8830ea61f16369de79079f162bd55d3fcd"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/58393654-9b58-4b0c-a371-326fda8ed6b6-primary.png",
+        "sha256": "011d888cfc51ca45e56cd8cf3cad4d8830ea61f16369de79079f162bd55d3fcd"
+      }
+    },
+    {
+      "productId": "58393654-9b58-4b0c-a371-326fda8ed6b6",
+      "productName": "Deliah II Tall Natural Wood 3-Drawer Nightstand",
+      "role": "extra",
+      "index": 1,
+      "storageKey": "/objects/catalog/58393654-9b58-4b0c-a371-326fda8ed6b6/29485beb-c3f0-4d61-93c2-29f878a95904",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 728,
+        "height": 752,
+        "sha256": "011d888cfc51ca45e56cd8cf3cad4d8830ea61f16369de79079f162bd55d3fcd"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/58393654-9b58-4b0c-a371-326fda8ed6b6-extra1.png",
+        "sha256": "011d888cfc51ca45e56cd8cf3cad4d8830ea61f16369de79079f162bd55d3fcd"
+      }
+    },
+    {
+      "productId": "a2c299eb-6306-4c27-a68a-bb2921ef01a2",
+      "productName": "Deliah Tall Natural Wood 46\" 9 Drawer Chest",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/catalog/a2c299eb-6306-4c27-a68a-bb2921ef01a2/b507ba0a-4e71-4650-a67b-6810a3a9166b",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 846,
+        "height": 766,
+        "sha256": "02dcdf71fc6a878b6ab8643bea8c2c876b73e158ee78d756d1705732b20cdb69"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/a2c299eb-6306-4c27-a68a-bb2921ef01a2-primary.png",
+        "sha256": "02dcdf71fc6a878b6ab8643bea8c2c876b73e158ee78d756d1705732b20cdb69"
+      }
+    },
+    {
+      "productId": "a2c299eb-6306-4c27-a68a-bb2921ef01a2",
+      "productName": "Deliah Tall Natural Wood 46\" 9 Drawer Chest",
+      "role": "extra",
+      "index": 1,
+      "storageKey": "/objects/catalog/a2c299eb-6306-4c27-a68a-bb2921ef01a2/cd80412a-16cb-42c9-a6e2-00c3d2c3289e",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 846,
+        "height": 766,
+        "sha256": "02dcdf71fc6a878b6ab8643bea8c2c876b73e158ee78d756d1705732b20cdb69"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/a2c299eb-6306-4c27-a68a-bb2921ef01a2-extra1.png",
+        "sha256": "02dcdf71fc6a878b6ab8643bea8c2c876b73e158ee78d756d1705732b20cdb69"
+      }
+    },
+    {
+      "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+      "productName": "Dominique 3-light Chandelier",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/catalog/f6b4bdc6-b8e8-412a-8f8e-65b583d16066/5e2a46c4-10b4-4008-a3a1-a9f9c9332ac6",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 1656,
+        "height": 1130,
+        "sha256": "94faf036652b5b8ae40164fe74f3012961c62b3d8b89579d066bd2c8bf4b082b"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/f6b4bdc6-b8e8-412a-8f8e-65b583d16066-primary.png",
+        "sha256": "94faf036652b5b8ae40164fe74f3012961c62b3d8b89579d066bd2c8bf4b082b"
+      }
+    },
+    {
+      "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+      "productName": "Dominique 3-light Chandelier",
+      "role": "extra",
+      "index": 1,
+      "storageKey": "/objects/catalog/f6b4bdc6-b8e8-412a-8f8e-65b583d16066/aef6902e-2cb5-453d-a115-f0512ed8bee4",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 1656,
+        "height": 1130,
+        "sha256": "94faf036652b5b8ae40164fe74f3012961c62b3d8b89579d066bd2c8bf4b082b"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/f6b4bdc6-b8e8-412a-8f8e-65b583d16066-extra1.png",
+        "sha256": "94faf036652b5b8ae40164fe74f3012961c62b3d8b89579d066bd2c8bf4b082b"
+      }
+    },
+    {
+      "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+      "productName": "Everett Long Wood Foyer Table",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/catalog/d7629033-3501-4209-8935-01aea122b8f0/bc0d41a2-cdcb-417a-b0e8-05271120bf0f",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 1522,
+        "height": 888,
+        "sha256": "c9e39089c090a5da26b57e98cfa28852ebd19c72f7901318ce5ef30dd46cf13f"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/d7629033-3501-4209-8935-01aea122b8f0-primary.png",
+        "sha256": "c9e39089c090a5da26b57e98cfa28852ebd19c72f7901318ce5ef30dd46cf13f"
+      }
+    },
+    {
+      "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+      "productName": "Everett Long Wood Foyer Table",
+      "role": "extra",
+      "index": 1,
+      "storageKey": "/objects/catalog/d7629033-3501-4209-8935-01aea122b8f0/a06d88d3-c1d3-4b93-85b1-29cdc109c490",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 1522,
+        "height": 888,
+        "sha256": "c9e39089c090a5da26b57e98cfa28852ebd19c72f7901318ce5ef30dd46cf13f"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/d7629033-3501-4209-8935-01aea122b8f0-extra1.png",
+        "sha256": "c9e39089c090a5da26b57e98cfa28852ebd19c72f7901318ce5ef30dd46cf13f"
+      }
+    },
+    {
+      "productId": "1274128b-7978-4a07-a747-1d7046dc07d6",
+      "productName": "Farmhouse Executive Desk – Vintage Wood Computer Workstation With Thickened Tabletop, Large Writing & Conference Table For Home Office Or Study",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/catalog/1274128b-7978-4a07-a747-1d7046dc07d6/98ba5283-f509-4c0f-8638-2290665ec686",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 1330,
+        "height": 1030,
+        "sha256": "704bfa68451a21f7378de012fe11e3ac66b8efcbcd7a863a710ad38c3a1bc639"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/1274128b-7978-4a07-a747-1d7046dc07d6-primary.png",
+        "sha256": "704bfa68451a21f7378de012fe11e3ac66b8efcbcd7a863a710ad38c3a1bc639"
+      }
+    },
+    {
+      "productId": "1274128b-7978-4a07-a747-1d7046dc07d6",
+      "productName": "Farmhouse Executive Desk – Vintage Wood Computer Workstation With Thickened Tabletop, Large Writing & Conference Table For Home Office Or Study",
+      "role": "extra",
+      "index": 1,
+      "storageKey": "/objects/catalog/1274128b-7978-4a07-a747-1d7046dc07d6/59a5a465-43a1-4870-a3ef-7f67fc8b3bca",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 1330,
+        "height": 1030,
+        "sha256": "704bfa68451a21f7378de012fe11e3ac66b8efcbcd7a863a710ad38c3a1bc639"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/1274128b-7978-4a07-a747-1d7046dc07d6-extra1.png",
+        "sha256": "704bfa68451a21f7378de012fe11e3ac66b8efcbcd7a863a710ad38c3a1bc639"
+      }
+    },
+    {
+      "productId": "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+      "productName": "French Country Easel",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/catalog/ea0aff5c-b4a9-423c-bd79-15f3714021ef/6d0ef9a9-0a67-4322-a14a-4b24cdea59f5",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 780,
+        "height": 1226,
+        "sha256": "9b1e7263c65288d629acf72692a8dae01fee4f75bff6f793d4ca86b10353464d"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/ea0aff5c-b4a9-423c-bd79-15f3714021ef-primary.png",
+        "sha256": "9b1e7263c65288d629acf72692a8dae01fee4f75bff6f793d4ca86b10353464d"
+      }
+    },
+    {
+      "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+      "productName": "Loloi Chris Loves Julia Polly Cream/Sand Area Rug",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/catalog/4e93a86c-17da-48a2-b5df-b4bf49dff849/790e8eac-0dd9-411e-9907-c681972e987a",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 864,
+        "height": 1242,
+        "sha256": "58ee2b12af718642b34944a6671c136083974b37c248cefa6f174e86da709711"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/4e93a86c-17da-48a2-b5df-b4bf49dff849-primary.png",
+        "sha256": "58ee2b12af718642b34944a6671c136083974b37c248cefa6f174e86da709711"
+      }
+    },
+    {
+      "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+      "productName": "Loloi Chris Loves Julia Polly Cream/Sand Area Rug",
+      "role": "extra",
+      "index": 1,
+      "storageKey": "/objects/catalog/4e93a86c-17da-48a2-b5df-b4bf49dff849/2ff2315e-67fd-4cd3-a461-65a57e38e1d4",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 864,
+        "height": 1242,
+        "sha256": "58ee2b12af718642b34944a6671c136083974b37c248cefa6f174e86da709711"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/4e93a86c-17da-48a2-b5df-b4bf49dff849-extra1.png",
+        "sha256": "58ee2b12af718642b34944a6671c136083974b37c248cefa6f174e86da709711"
+      }
+    },
+    {
+      "productId": "2b426cae-e311-4c79-9a84-3e7734974521",
+      "productName": "Lucca Iron Chandelier",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/catalog/2b426cae-e311-4c79-9a84-3e7734974521/1ce8e3b5-93f4-4f3e-a7af-b1d5b196cbff",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 1308,
+        "height": 1166,
+        "sha256": "d04ae0ff93d6a98d628832637f6d9213659bdc1dc510937663524868058769ed"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/2b426cae-e311-4c79-9a84-3e7734974521-primary.png",
+        "sha256": "d04ae0ff93d6a98d628832637f6d9213659bdc1dc510937663524868058769ed"
+      }
+    },
+    {
+      "productId": "78195134-5e0b-415c-bd1e-162e22838420",
+      "productName": "Macy's Radley Couch",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/catalog/78195134-5e0b-415c-bd1e-162e22838420/7d1bc170-425b-48a7-8f05-224391334a4d",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 1264,
+        "height": 700,
+        "sha256": "4c2e6094e818884decf5856c4adc7a7627c111363cdf07c0c72dd0489a31b5af"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/78195134-5e0b-415c-bd1e-162e22838420-primary.png",
+        "sha256": "4c2e6094e818884decf5856c4adc7a7627c111363cdf07c0c72dd0489a31b5af"
+      }
+    },
+    {
+      "productId": "78195134-5e0b-415c-bd1e-162e22838420",
+      "productName": "Macy's Radley Couch",
+      "role": "extra",
+      "index": 1,
+      "storageKey": "/objects/catalog/78195134-5e0b-415c-bd1e-162e22838420/991b138d-9192-435b-865c-777d8c5d0bf0",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 1264,
+        "height": 700,
+        "sha256": "4c2e6094e818884decf5856c4adc7a7627c111363cdf07c0c72dd0489a31b5af"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/78195134-5e0b-415c-bd1e-162e22838420-extra1.png",
+        "sha256": "4c2e6094e818884decf5856c4adc7a7627c111363cdf07c0c72dd0489a31b5af"
+      }
+    },
+    {
+      "productId": "6e30ab9a-e206-44b0-808c-4d6f638ec0b8",
+      "productName": "Natural Wood Basketball Hoop",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/catalog/6e30ab9a-e206-44b0-808c-4d6f638ec0b8/d0322b55-dda9-4cce-90f0-69b234b1b837",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 1358,
+        "height": 1174,
+        "sha256": "e8b78fed7004c5785f1bae6d9c11cebba081478b4a00304b6d2cb2274523448a"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/6e30ab9a-e206-44b0-808c-4d6f638ec0b8-primary.png",
+        "sha256": "e8b78fed7004c5785f1bae6d9c11cebba081478b4a00304b6d2cb2274523448a"
+      }
+    },
+    {
+      "productId": "fbdbd2c7-30af-4952-8463-90538458efdd",
+      "productName": "Oversized Farmhouse Chandelier with Shades, 6-Light Foyer Chandelier",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/catalog/fbdbd2c7-30af-4952-8463-90538458efdd/7311dbce-3794-4de3-8d48-bcd7c3ac854d",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 1150,
+        "height": 922,
+        "sha256": "d4e3e9795f61edd821064ff87ce9116ef7cb9680cd988810c3dd883b64ae4e6b"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/fbdbd2c7-30af-4952-8463-90538458efdd-primary.png",
+        "sha256": "d4e3e9795f61edd821064ff87ce9116ef7cb9680cd988810c3dd883b64ae4e6b"
+      }
+    },
+    {
+      "productId": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+      "productName": "Performance Mini Stripe Rug",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/catalog/26d80d21-eef6-46f0-b920-4357fb3cd55f/383c24e6-5e6d-4a71-83a1-02a55cb34d28",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 914,
+        "height": 1260,
+        "sha256": "2d7beddfaab26eca66bf88871a27797baa2a204c027ab7a71a7a6e40bc9088f8"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/26d80d21-eef6-46f0-b920-4357fb3cd55f-primary.png",
+        "sha256": "2d7beddfaab26eca66bf88871a27797baa2a204c027ab7a71a7a6e40bc9088f8"
+      }
+    },
+    {
+      "productId": "6ca36994-798f-4c5c-9820-ce5d369df016",
+      "productName": "Rattan Chandelier for Dining Room, Large Boho Pendant Light",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/catalog/6ca36994-798f-4c5c-9820-ce5d369df016/ae0a9b83-6b72-4a97-82cf-0cfab26d9108",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 1148,
+        "height": 1148,
+        "sha256": "f17a8c5c683f38c6a9a8118f0a3a87160efbcff8ace2fd61d5f4837a14ab0532"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/6ca36994-798f-4c5c-9820-ce5d369df016-primary.png",
+        "sha256": "f17a8c5c683f38c6a9a8118f0a3a87160efbcff8ace2fd61d5f4837a14ab0532"
+      }
+    },
+    {
+      "productId": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+      "productName": "Washable Bedroom Rug Non Slip Soft Large Carpet",
+      "role": "primary",
+      "index": 0,
+      "storageKey": "/objects/catalog/e2af53a8-d133-4f2b-9f88-78cbb85c35b7/b56a17d9-1051-4682-b3a2-feb3a396bd6b",
+      "status": "available",
+      "reason": "Original at the recorded catalog key was fully pixel-decoded.",
+      "proof": {
+        "format": "png",
+        "width": 1276,
+        "height": 1054,
+        "sha256": "9523f4b41b37af6cbd620704ece37f2fc0761eb31b67f2f245ef9e272cf0cf29"
+      },
+      "source": "recorded-live-key",
+      "backup": {
+        "path": "recovery/catalog-originals/run-20261002T002749947Z-c97f40cd/e2af53a8-d133-4f2b-9f88-78cbb85c35b7-primary.png",
+        "sha256": "9523f4b41b37af6cbd620704ece37f2fc0761eb31b67f2f245ef9e272cf0cf29"
+      }
+    }
+  ]
+}
