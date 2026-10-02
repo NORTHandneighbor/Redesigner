@@ -1015,3 +1015,31 @@ mtime_ms = 1790962065719
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/552771f5-25a2-418b-a2ac-e7bcb4480908/ae4adf48-008c-41bf-a1b7-c7e0e7568f3d"
 storage_version_token = "1790962100082881"
 content_type = "text/html"
+
+[[outputs]]
+id = "lfB9HprTBYHw3AJFgDT-6"
+uri = "file://attached_assets/live-grading-20261002-independent-single-check/audit-comparison.html"
+type = "html"
+title = "Independent live grading comparison"
+description = "The single grading response compared with the audit, including source/draft images and why the draft remains unapproved."
+logical_id = "71606081-9628-46ba-85ad-d3039ea92953"
+content_hash = "sha256:348b93326405ef7181e621a86769141fc60479b964e6712ec4981ff1d536a362"
+size = 5275399
+mtime_ms = 1790963829523
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/71606081-9628-46ba-85ad-d3039ea92953/5f40bc3b-0bbe-4e16-8f7b-325a4fefda50"
+storage_version_token = "1790963923630546"
+content_type = "text/html"
+
+[[outputs]]
+id = "Hn8LwZIec-2EKZHQQhR5h"
+uri = "file://attached_assets/live-grading-20261002-independent-single-check.zip"
+type = "unspecified"
+title = "Exact request, response and evidence receipts"
+description = "Complete archive: exact request and response, five image derivatives, hashes, adapter result and offline comparison. One request; no retry, generation or approval."
+logical_id = "261cc5f0-0aa6-4889-91e8-358a47ab81a4"
+content_hash = "sha256:bb624ff5f6615fd5825f8ca7a789a0730fbdea03836f6ad92f06f913d2113220"
+size = 4861529
+mtime_ms = 1790963896023
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/261cc5f0-0aa6-4889-91e8-358a47ab81a4/6cc7a6d3-4153-41d6-8c30-84feded6d5aa"
+storage_version_token = "1790963924659642"
+content_type = "application/octet-stream"

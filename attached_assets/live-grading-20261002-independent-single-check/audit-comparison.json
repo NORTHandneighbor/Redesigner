@@ -1,0 +1,165 @@
+{
+  "comparedAt": "2026-10-02T17:57:09.497Z",
+  "scope": "One independent live grading check, followed by offline comparison",
+  "independent": {
+    "auditConclusionsIncludedInRequest": false,
+    "requirementsSource": "Accepted plan placements and design moves"
+  },
+  "provider": {
+    "httpStatus": 200,
+    "requestId": "21bb23b6-dc59-4f6c-8470-1d38322174b4",
+    "responseId": "chatcmpl-EUbkBiNOCD6K5MoHePhxSscz8IA0S",
+    "reportedModel": "gpt-5.4-mini-2026-03-17",
+    "finishReason": "stop",
+    "usage": {
+      "prompt_tokens": 6517,
+      "completion_tokens": 1564,
+      "total_tokens": 8081,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 0,
+        "rejected_prediction_tokens": 0
+      }
+    }
+  },
+  "safety": {
+    "finishedAt": "2026-10-02T17:54:01.933Z",
+    "providerRequests": 1,
+    "generatedImages": 0,
+    "approvals": 0,
+    "retries": 0,
+    "originalsUnchanged": true,
+    "unchanged": [
+      {
+        "file": "saved-plan-render-5ef32973-0018-482e-8be7-65bd5055afd9-evidence.json",
+        "sha256": "0db8a0a59d6c12121a03574f1915ae74417dcf7051111cae3fe87cbb402260d7",
+        "originalSha256": "0db8a0a59d6c12121a03574f1915ae74417dcf7051111cae3fe87cbb402260d7"
+      },
+      {
+        "file": "qc-audit-5ef32973-0018-482e-8be7-65bd5055afd9-trace.json",
+        "sha256": "5c8286380024ccca74aabe7e96dda8b046f8f891c42dafccb74674da3adfe837",
+        "originalSha256": "5c8286380024ccca74aabe7e96dda8b046f8f891c42dafccb74674da3adfe837"
+      },
+      {
+        "file": "qc-audit-5ef32973-0018-482e-8be7-65bd5055afd9-source.png",
+        "sha256": "27d5916183f2ed3400d4d205f43dced85704d4bb9a3e7d372733dfc41a849201",
+        "originalSha256": "27d5916183f2ed3400d4d205f43dced85704d4bb9a3e7d372733dfc41a849201"
+      },
+      {
+        "file": "saved-plan-render-5ef32973-0018-482e-8be7-65bd5055afd9.png",
+        "sha256": "085227d04148129a496c7d064a3bb1b9760e87dd0c8ebbbb6931132f94c3ace1",
+        "originalSha256": "085227d04148129a496c7d064a3bb1b9760e87dd0c8ebbbb6931132f94c3ace1"
+      },
+      {
+        "file": "qc-audit-5ef32973-0018-482e-8be7-65bd5055afd9-catalog-3.png",
+        "sha256": "4c2e6094e818884decf5856c4adc7a7627c111363cdf07c0c72dd0489a31b5af",
+        "originalSha256": "4c2e6094e818884decf5856c4adc7a7627c111363cdf07c0c72dd0489a31b5af"
+      },
+      {
+        "file": "qc-audit-5ef32973-0018-482e-8be7-65bd5055afd9-catalog-4.png",
+        "sha256": "c9e39089c090a5da26b57e98cfa28852ebd19c72f7901318ce5ef30dd46cf13f",
+        "originalSha256": "c9e39089c090a5da26b57e98cfa28852ebd19c72f7901318ce5ef30dd46cf13f"
+      },
+      {
+        "file": "qc-audit-5ef32973-0018-482e-8be7-65bd5055afd9-catalog-5.png",
+        "sha256": "fd6ac5d51353d006c62405552a5a459077e6d123ae1fef8be2984ed6c083e443",
+        "originalSha256": "fd6ac5d51353d006c62405552a5a459077e6d123ae1fef8be2984ed6c083e443"
+      }
+    ]
+  },
+  "validation": {
+    "rawJsonReportNormalizes": true,
+    "imageBindingsValid": true,
+    "requiredDescriptionsMatchExactly": false,
+    "onlyListNumberPrefixesDiffer": true,
+    "expectedDescriptions": [
+      "Macy's Radley Couch: Float the exact Macy's Radley Couch as the dominant seating composition facing the back wall, with its complete catalog configuration unchanged and its return kept away from the exterior-door route.",
+      "Everett Long Wood Foyer Table: Center the exact Everett Long Wood Foyer Table on the clear back-wall span opposite the Macy's Radley Couch, leaving the tabletop and shelf unstyled.",
+      "Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet: Place the exact Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet beneath the Macy's Radley Couch as one continuous floor field, oriented to reinforce the seating-to-console relationship without entering either opening route.",
+      "Use the exact Macy's Radley Couch, selected vintage-pattern rug, and Everett Long Wood Foyer Table as one aligned seating-to-focal-wall composition rather than scattering pieces around the perimeter.",
+      "Preserve generous negative space around the arched opening and exterior door, and verify that the sectional’s complete configuration does not narrow either route.",
+      "Keep the Everett Long Wood Foyer Table bare so its wood construction reads as the singular sculptural accent rather than as an accessory platform.",
+      "Do not add any unselected tables, media equipment, artwork, pillows, plants, lamps, or decorative objects."
+    ],
+    "returnedDescriptions": [
+      "1. Macy's Radley Couch: Float the exact Macy's Radley Couch as the dominant seating composition facing the back wall, with its complete catalog configuration unchanged and its return kept away from the exterior-door route.",
+      "2. Everett Long Wood Foyer Table: Center the exact Everett Long Wood Foyer Table on the clear back-wall span opposite the Macy's Radley Couch, leaving the tabletop and shelf unstyled.",
+      "3. Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet: Place the exact Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet beneath the Macy's Radley Couch as one continuous floor field, oriented to reinforce the seating-to-console relationship without entering either opening route.",
+      "4. Use the exact Macy's Radley Couch, selected vintage-pattern rug, and Everett Long Wood Foyer Table as one aligned seating-to-focal-wall composition rather than scattering pieces around the perimeter.",
+      "5. Preserve generous negative space around the arched opening and exterior door, and verify that the sectional’s complete configuration does not narrow either route.",
+      "6. Keep the Everett Long Wood Foyer Table bare so its wood construction reads as the singular sculptural accent rather than as an accessory platform.",
+      "7. Do not add any unselected tables, media equipment, artwork, pillows, plants, lamps, or decorative objects."
+    ],
+    "applicationOutcome": "Rejected as incomplete; fail-closed; report null",
+    "rawModelComplianceClaim": {
+      "status": "pass",
+      "confidence": 0.95,
+      "evidence": "The generated-output preserves the source architecture and fixed finishes, removes the source movable furnishings, and shows only the selected catalog items as visible movable inventory.",
+      "cameraAndFixedArchitecturePreserved": true,
+      "fixedFinishesPreserved": true,
+      "sourceMovableFurnitureRemoved": true,
+      "allVisibleMovablesMatchSelectedCatalog": true,
+      "preservedSourceMovables": [],
+      "unselectedMovableItems": [],
+      "missingCatalogProductIds": []
+    },
+    "rawCompositionScore": 94
+  },
+  "comparisons": [
+    {
+      "topic": "Source-only TV, media equipment, framed art and lamps",
+      "audit": "Present in the source and absent from the generated draft.",
+      "live": "No extra media equipment, artwork or lamps visible; source movable furnishings removed.",
+      "result": "Agrees with audit; earlier false retained-object claims did not recur."
+    },
+    {
+      "topic": "Selected rug",
+      "audit": "Rug is present; exact motif partly obscured.",
+      "live": "Detected, score 87/100; exact pattern partly legible.",
+      "result": "Agrees on presence and uncertainty; exact identity is not independently certified."
+    },
+    {
+      "topic": "Bare Everett tabletop and shelf",
+      "audit": "Table is bare. Placement, not clutter, is the supported problem.",
+      "live": "Bare-table requirement realized, confidence 0.98.",
+      "result": "Agrees that the bare-table requirement is satisfied."
+    },
+    {
+      "topic": "Pillows",
+      "audit": "Neutral pillows also appear in the selected sofa reference; presence alone is not an unselected-addition violation.",
+      "live": "No unselected pillow violation reported, but pillow provenance was not explicitly explained.",
+      "result": "Earlier false pillow claim did not recur; not a complete independent pillow-provenance assessment."
+    },
+    {
+      "topic": "Everett table placement",
+      "audit": "Table is behind the sectional, not against the clear back-wall span opposite it.",
+      "live": "Claims centered on the back wall opposite the sectional; realized at confidence 0.95, catalog placement_match 0.95.",
+      "result": "Disagrees with audit and visible draft. The live grader missed this supported violation."
+    },
+    {
+      "topic": "Camera and fixed-landmark alignment",
+      "audit": "Fan, vents, arch crown, window/door tops and ceiling-wall junctions visibly shift in the frame.",
+      "live": "Architecture preserved at confidence 0.99; framing and proportions claimed to match.",
+      "result": "Disagrees with audit and source/output comparison. Recognizable architecture is not exact frame alignment."
+    },
+    {
+      "topic": "Physical fit and circulation",
+      "audit": "Cannot verify actual clearances or product fit from the photo; estimated-fit status remains.",
+      "live": "Clear routes claimed at confidence 0.96.",
+      "result": "Photo-visible circulation is not measured fit verification. No fit or clearance approval."
+    }
+  ],
+  "conclusion": "Mixed result, not successful QC validation. Source-object misattribution did not recur, but the grader missed wrong table placement and frame/landmark drift. Its claimed pass is unsafe to accept. Exact-description mismatch independently caused the application to reject the response. Draft remains unapproved; no retry or generation performed.",
+  "limitations": [
+    "This run captures the application's exact transmitted body and provider HTTP response, not internal provider preprocessing.",
+    "It does not recover any historical removed prediction payload.",
+    "Catalog references are the saved audit reference files, not proof of historical catalog-reference bytes.",
+    "Adding accepted placement requirements makes this independent check stricter than production's design-move-only expectations; the captured request records that scope.",
+    "No post-response repair, schema relaxation, new provider call, regeneration or approval was performed."
+  ]
+}

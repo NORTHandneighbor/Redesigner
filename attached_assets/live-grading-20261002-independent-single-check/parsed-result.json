@@ -1,0 +1,24 @@
+{
+  "report": null,
+  "diagnostic": {
+    "outcome": "unavailable",
+    "reasonCodes": [
+      "grader_unavailable"
+    ],
+    "confidence": null,
+    "evidence": "Fresh-catalog compliance grading did not return a usable report.",
+    "preservedSourceMovables": [],
+    "unselectedMovableItems": [],
+    "missingCatalogProductIds": [
+      "78195134-5e0b-415c-bd1e-162e22838420",
+      "d7629033-3501-4209-8935-01aea122b8f0",
+      "b8e64e31-8bc5-4890-9564-029d330a98c3"
+    ]
+  },
+  "providerRequests": 1,
+  "generatedImages": 0,
+  "approvals": 0,
+  "retries": 0,
+  "usedApplicationAdapter": true,
+  "draftStillUnapproved": true
+}

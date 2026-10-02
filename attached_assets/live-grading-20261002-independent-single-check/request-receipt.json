@@ -1,0 +1,52 @@
+{
+  "capturedAt": "2026-10-02T17:53:54.937Z",
+  "endpoint": "managed OpenAI /chat/completions",
+  "method": "POST",
+  "model": "gpt-5.4-mini",
+  "requestBodySha256": "2cf9629c0fdcb34027ea010d4c215a6363db7734c0cddcf46b5503a8f11f790b",
+  "credentialHeadersOmitted": true,
+  "derivativeHashes": [
+    {
+      "imageNumber": 1,
+      "label": "Image 1; imageId=source-room; role=original room comparison authority, NOT the result being evaluated; sha256=77969338963bd7de6883645d147770dd26dfb6e8b72f73337fdd96f1bf5c1271.",
+      "file": "received-image-1.jpg",
+      "sha256": "77969338963bd7de6883645d147770dd26dfb6e8b72f73337fdd96f1bf5c1271"
+    },
+    {
+      "imageNumber": 2,
+      "label": "Image 2; imageId=generated-output; role=ONLY finished result to evaluate; sha256=f4f05f12cba6a987970020d03ab2991ac769896046304083f5e35866457a152a.",
+      "file": "received-image-2.jpg",
+      "sha256": "f4f05f12cba6a987970020d03ab2991ac769896046304083f5e35866457a152a"
+    },
+    {
+      "imageNumber": 3,
+      "label": "Image 3; imageId=catalog:78195134-5e0b-415c-bd1e-162e22838420; role=selected product Macy's Radley Couch; sha256=396e2df2ab3200bf899e984fce57a53d34407d9219f1141b569a05345455d2e7.",
+      "file": "received-image-3.jpg",
+      "sha256": "396e2df2ab3200bf899e984fce57a53d34407d9219f1141b569a05345455d2e7"
+    },
+    {
+      "imageNumber": 4,
+      "label": "Image 4; imageId=catalog:d7629033-3501-4209-8935-01aea122b8f0; role=selected product Everett Long Wood Foyer Table; sha256=5a5e888be2132f7934e45d0716a507c32d05046b7dce5b0642b9fcf60c226ddf.",
+      "file": "received-image-4.jpg",
+      "sha256": "5a5e888be2132f7934e45d0716a507c32d05046b7dce5b0642b9fcf60c226ddf"
+    },
+    {
+      "imageNumber": 5,
+      "label": "Image 5; imageId=catalog:b8e64e31-8bc5-4890-9564-029d330a98c3; role=selected product Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet; sha256=1bfed708228c791829ebac4a82f95a4232188e5b1430962f0d35008593420d04.",
+      "file": "received-image-5.jpg",
+      "sha256": "1bfed708228c791829ebac4a82f95a4232188e5b1430962f0d35008593420d04"
+    }
+  ],
+  "originalHashes": {
+    "saved-plan-render-5ef32973-0018-482e-8be7-65bd5055afd9-evidence.json": "0db8a0a59d6c12121a03574f1915ae74417dcf7051111cae3fe87cbb402260d7",
+    "qc-audit-5ef32973-0018-482e-8be7-65bd5055afd9-trace.json": "5c8286380024ccca74aabe7e96dda8b046f8f891c42dafccb74674da3adfe837",
+    "qc-audit-5ef32973-0018-482e-8be7-65bd5055afd9-source.png": "27d5916183f2ed3400d4d205f43dced85704d4bb9a3e7d372733dfc41a849201",
+    "saved-plan-render-5ef32973-0018-482e-8be7-65bd5055afd9.png": "085227d04148129a496c7d064a3bb1b9760e87dd0c8ebbbb6931132f94c3ace1",
+    "qc-audit-5ef32973-0018-482e-8be7-65bd5055afd9-catalog-3.png": "4c2e6094e818884decf5856c4adc7a7627c111363cdf07c0c72dd0489a31b5af",
+    "qc-audit-5ef32973-0018-482e-8be7-65bd5055afd9-catalog-4.png": "c9e39089c090a5da26b57e98cfa28852ebd19c72f7901318ce5ef30dd46cf13f",
+    "qc-audit-5ef32973-0018-482e-8be7-65bd5055afd9-catalog-5.png": "fd6ac5d51353d006c62405552a5a459077e6d123ae1fef8be2984ed6c083e443"
+  },
+  "maxRequests": 1,
+  "retryDisabled": true,
+  "auditConclusionsIncluded": false
+}

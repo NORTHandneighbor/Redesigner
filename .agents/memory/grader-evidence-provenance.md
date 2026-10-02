@@ -37,3 +37,17 @@ the accuracy of a provider's visual observations.
 the final quality gate. Keep saved-output tests separate from live provider
 verification. Correcting a grader does not repair visible placement or
 architecture defects in the saved image.
+
+Image identity validation is not visual accuracy validation. Explicit labels,
+hashes and correctly echoed bindings can coexist with confident but incorrect
+spatial and architecture judgments. Preserve audited negative controls when
+evaluating a live grader, rather than accepting its confidence as verification.
+
+**Why:** An independent live vision check stopped repeating source-only object
+claims, but incorrectly judged a behind-sofa table as being on the opposite
+wall and overlooked visible fixed-landmark frame drift.
+
+**How to apply:** Report identity-contract success and semantic accuracy
+separately. A model's claimed compliance pass must not override supported
+visual defects. Keep response-contract failures distinct from those defects,
+and never silently repair a rejected report into an approval.

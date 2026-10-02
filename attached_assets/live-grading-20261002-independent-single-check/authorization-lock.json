@@ -1,0 +1,19 @@
+{
+  "authorizedAt": "2026-10-02T17:53:54.428Z",
+  "maxRequests": 1,
+  "noRetry": true,
+  "noGeneration": true,
+  "noApproval": true,
+  "independentAssessment": true,
+  "auditConclusionsIncluded": false,
+  "evidenceHashChecks": {
+    "saved-plan-render-5ef32973-0018-482e-8be7-65bd5055afd9-evidence.json": "0db8a0a59d6c12121a03574f1915ae74417dcf7051111cae3fe87cbb402260d7",
+    "qc-audit-5ef32973-0018-482e-8be7-65bd5055afd9-trace.json": "5c8286380024ccca74aabe7e96dda8b046f8f891c42dafccb74674da3adfe837",
+    "qc-audit-5ef32973-0018-482e-8be7-65bd5055afd9-source.png": "27d5916183f2ed3400d4d205f43dced85704d4bb9a3e7d372733dfc41a849201",
+    "saved-plan-render-5ef32973-0018-482e-8be7-65bd5055afd9.png": "085227d04148129a496c7d064a3bb1b9760e87dd0c8ebbbb6931132f94c3ace1",
+    "qc-audit-5ef32973-0018-482e-8be7-65bd5055afd9-catalog-3.png": "4c2e6094e818884decf5856c4adc7a7627c111363cdf07c0c72dd0489a31b5af",
+    "qc-audit-5ef32973-0018-482e-8be7-65bd5055afd9-catalog-4.png": "c9e39089c090a5da26b57e98cfa28852ebd19c72f7901318ce5ef30dd46cf13f",
+    "qc-audit-5ef32973-0018-482e-8be7-65bd5055afd9-catalog-5.png": "fd6ac5d51353d006c62405552a5a459077e6d123ae1fef8be2984ed6c083e443"
+  },
+  "expectationsSource": "accepted placements and design moves, not audit conclusions"
+}

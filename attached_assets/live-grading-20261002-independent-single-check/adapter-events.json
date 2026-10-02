@@ -1,0 +1,55 @@
+[
+  {
+    "metadata": {
+      "grader_provider": "replicate_scout",
+      "grader_outcome": "unsupported_vision_schema"
+    },
+    "message": "Scout's text-only adapter cannot grade images; final QC uses managed vision directly"
+  },
+  {
+    "metadata": {
+      "grader_provider": "managed_openai",
+      "image_manifest": [
+        {
+          "imageNumber": 1,
+          "imageId": "source-room",
+          "role": "original room comparison authority, NOT the result being evaluated",
+          "sha256": "77969338963bd7de6883645d147770dd26dfb6e8b72f73337fdd96f1bf5c1271"
+        },
+        {
+          "imageNumber": 2,
+          "imageId": "generated-output",
+          "role": "ONLY finished result to evaluate",
+          "sha256": "f4f05f12cba6a987970020d03ab2991ac769896046304083f5e35866457a152a"
+        },
+        {
+          "imageNumber": 3,
+          "imageId": "catalog:78195134-5e0b-415c-bd1e-162e22838420",
+          "role": "selected product Macy's Radley Couch",
+          "sha256": "396e2df2ab3200bf899e984fce57a53d34407d9219f1141b569a05345455d2e7"
+        },
+        {
+          "imageNumber": 4,
+          "imageId": "catalog:d7629033-3501-4209-8935-01aea122b8f0",
+          "role": "selected product Everett Long Wood Foyer Table",
+          "sha256": "5a5e888be2132f7934e45d0716a507c32d05046b7dce5b0642b9fcf60c226ddf"
+        },
+        {
+          "imageNumber": 5,
+          "imageId": "catalog:b8e64e31-8bc5-4890-9564-029d330a98c3",
+          "role": "selected product Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet",
+          "sha256": "1bfed708228c791829ebac4a82f95a4232188e5b1430962f0d35008593420d04"
+        }
+      ]
+    },
+    "message": "Frozen final QC image identities"
+  },
+  {
+    "metadata": {
+      "grader_provider": "managed_openai",
+      "grader_outcome": "skipped_error",
+      "err": "Error: Managed post-render QC returned an incomplete report"
+    },
+    "message": "Managed report-only post-render QC was unavailable"
+  }
+]
