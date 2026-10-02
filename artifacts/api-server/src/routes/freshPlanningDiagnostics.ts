@@ -5,7 +5,7 @@ import { previewDiagnosticsOnly } from "../lib/previewDiagnostics.js";
 import { matchCatalogItems } from "../lib/catalogMatch.js";
 import { hydrateAndVerifyCatalogReferences } from "../lib/catalogReferenceVerification.js";
 import { buildFurnishingCandidateSnapshot } from "../lib/interiorRestyle.js";
-import { candidatesForCatalogSnapshot } from "../lib/designDirectorV2.js";
+import { candidatesForCatalogSnapshot, loadCurrentCatalogRecords } from "../lib/designDirectorV2.js";
 import { buildDesignDirectorV2Prompt } from "../lib/designDirectorProviderV2.js";
 import {
   architectureOnlyRoomAnalysis,
@@ -14,6 +14,9 @@ import {
 } from "../lib/freshRoomPlanning.js";
 import type { RoomAnalysis } from "../lib/roomAnalysis.js";
 import type { RoomDimensions } from "../lib/interiorRestyle.js";
+import { FRESH_VALIDATOR_REVISION, replayFreshValidator, savedFreshValidationInput } from "../lib/freshValidatorReplay.js";
+import type { CatalogPromptItem } from "../lib/interiorRestyle.js";
+import type { V2ObjectiveConflict } from "../lib/designDirectorValidationV2.js";
 
 export const FRESH_PLANNING_REVISION = "architecture-catalog-first-v1";
 const router: IRouter = Router();
@@ -27,6 +30,45 @@ async function fingerprints() {
   ]);
   return { jobs: jobs.rows[0], catalog: catalog.rows[0], activeJobs: active.rows[0].count };
 }
+
+/** Development-only proof that the running preview uses the repaired validator. */
+router.get("/healthz/fresh-validator-check", async (req, res) => {
+  if (!previewDiagnosticsOnly()) {
+    res.sendStatus(404);
+    return;
+  }
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Fresh-Validator-Policy", FRESH_VALIDATOR_REVISION);
+  const id = req.query.jobId;
+  if (typeof id !== "string" || !/^[a-f0-9-]{36}$/i.test(id)) {
+    res.status(400).json({ error: "The exact saved jobId UUID is required." });
+    return;
+  }
+  try {
+    const before = await fingerprints();
+    if (before.activeJobs !== 0) {
+      res.status(409).json({ error: "Read-only validation requires zero active jobs." });
+      return;
+    }
+    const [job] = await db.select().from(restyleJobsTable).where(eq(restyleJobsTable.id, id));
+    if (!job || job.status !== "failed" || !Array.isArray(job.products)) {
+      res.status(404).json({ error: "The saved failed plan was not found." });
+      return;
+    }
+    const records = await loadCurrentCatalogRecords(job.products as CatalogPromptItem[]);
+    const input = savedFreshValidationInput(job, records);
+    const report = replayFreshValidator(input, job.designDirectorConflicts as V2ObjectiveConflict[]);
+    const after = await fingerprints();
+    const unchanged = JSON.stringify(before) === JSON.stringify(after);
+    res.status(report.allPassed && unchanged ? 200 : 409).json({
+      ...report, sourceJobId: job.id, storedStatus: job.status,
+      readOnly: true, fingerprints: { before, after, unchanged },
+    });
+  } catch (error) {
+    req.log.error({ err: error }, "Provider-free saved validator replay failed");
+    res.status(500).json({ error: "Saved validator replay failed; no providers or writes were requested." });
+  }
+});
 
 /** Paused development only: exercise real fresh preparation without providers or writes. */
 router.get("/healthz/fresh-planning-check", async (_req, res) => {

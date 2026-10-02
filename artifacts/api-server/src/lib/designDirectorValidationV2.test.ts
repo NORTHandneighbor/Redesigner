@@ -475,6 +475,125 @@ describe("V2 deterministic truth validation", () => {
         expect.objectContaining({ code: "V2_PHYSICAL_FIT_CONFLICT" }),
       ]));
     });
+
+    it("scopes fresh-catalog preservation and additions to actual targets", () => {
+      const selectedRug = { ...candidate, id: "selected-rug", name: "Earthy Patterned Rug", category: "rug" };
+      const selectedConsole = {
+        ...candidate, id: "selected-console", name: "Everett Long Wood Foyer Table",
+        category: "console table",
+      };
+      const rugRecord = { ...record, id: selectedRug.id, name: selectedRug.name, category: selectedRug.category };
+      const consoleRecord = {
+        ...record, id: selectedConsole.id, name: selectedConsole.name,
+        category: selectedConsole.category,
+      };
+      const selectedCandidates = [radleySofa, selectedRug, selectedConsole];
+      const selectedRecords = [radleyRecord, rugRecord, consoleRecord];
+      const selections = [
+        {
+          productId: radleySofaId, role: "sectional sofa",
+          placementIntent: "Install Macy's Radley Couch in the seating area.",
+          designPurpose: "Provide the selected catalog sectional.",
+        },
+        {
+          productId: selectedRug.id, role: "area rug",
+          placementIntent: "Place the selected rug beneath the seating.",
+          designPurpose: "Soften the tile.",
+        },
+        {
+          productId: selectedConsole.id, role: "console",
+          placementIntent: "Place the Everett Long Wood Foyer Table at the focal wall.",
+          designPurpose: "Provide a natural-wood focal surface.",
+        },
+      ];
+      const decisions = selections.map(({ productId }) => ({
+        productId, decision: "selected" as const, rationale: "Exact eligible catalog item.",
+      }));
+      const acceptedPlan = planFor(true, {
+        designIntent:
+          "Create a warm, grounded room with tailored seating, an earthy rug, and a natural-wood focal surface.",
+        catalogSelections: selections,
+        catalogDecisions: decisions,
+        designMoves: [
+          { instruction: "Use Everett Long Wood Foyer Table as the sole focal-wall furnishing and keep it bare.", priority: "primary" },
+          { instruction: "Retain generous open floor around the composition so both openings remain connected and the large sectional reads intentional.", priority: "primary" },
+          { instruction: "Maintain the catalog sectional cushions as supplied, leave the console unstyled, and preserve purposeful negative space.", priority: "primary" },
+          { instruction: "Remove every photographed movable furnishing, textile, artwork, electronic component, lamp, accessory, and window treatment before installing the catalog composition.", priority: "primary" },
+          { instruction: "Install Macy's Radley Couch and the selected rug as one centered seating composition, preserving the product's complete configuration.", priority: "primary" },
+        ],
+        lightingDirection:
+          "Use the existing ceiling-fan light when needed; add no new fixtures or lighting infrastructure.",
+      });
+      const accepted = validateV2DesignDirectorPlan({
+        plan: acceptedPlan,
+        roomAnalysis: photographedSectionalAnalysis,
+        eligibleCatalogCandidates: selectedCandidates,
+        catalogRecords: selectedRecords,
+        roomDimensions: { widthFt: 10, lengthFt: 12, ceilingHeightFt: 10 },
+        freshCatalogFurnishing: true,
+      });
+      expect(accepted).toMatchObject({ status: "valid" });
+      expect(conflictsFrom(accepted)).not.toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          code: "V2_INVENTED_ARCHITECTURE",
+          affectedInstruction: expect.stringContaining("window treatment"),
+        }),
+      ]));
+
+      for (const instruction of [
+        "Retain the photographed gray sectional sofa as existing furniture.",
+        "Add a new decorative chair beside the selected rug.",
+        "Replace the selected rug with a non-catalog accent chair.",
+      ]) {
+        const rejected = validateV2DesignDirectorPlan({
+          plan: planFor(true, {
+            catalogSelections: selections,
+            catalogDecisions: decisions,
+            designMoves: [{ instruction, priority: "primary" }],
+          }),
+          roomAnalysis: photographedSectionalAnalysis,
+          eligibleCatalogCandidates: selectedCandidates,
+          catalogRecords: selectedRecords,
+          roomDimensions: { widthFt: 10, lengthFt: 12, ceilingHeightFt: 10 },
+          freshCatalogFurnishing: true,
+        });
+        expect(rejected.status).toBe("objective_conflict");
+        expect(conflictsFrom(rejected).some((conflict) =>
+          ["V2_INVALID_EXACT_PRESERVE", "V2_INVALID_CATALOG_ID"].includes(conflict.code),
+        )).toBe(true);
+      }
+    });
+
+    it("still rejects real fresh-plan architecture and infrastructure changes", () => {
+      for (const instruction of [
+        "Remove the existing window.",
+        "Add a new ceiling fixture and junction box.",
+        "Move the existing window.",
+        "Enlarge the archway.",
+        "Create a new doorway.",
+      ]) {
+        const evaluation = validateV2DesignDirectorPlan({
+          plan: planFor(true, {
+            designMoves: [{ instruction, priority: "primary" }],
+          }),
+          roomAnalysis: {
+            ...photographedSectionalAnalysis,
+            openings: {
+              windows: [{ wallId: "back-wall", normalizedX: 0.5, normalizedWidth: 0.3 }],
+              doors: [],
+            },
+          },
+          eligibleCatalogCandidates: [radleySofa],
+          catalogRecords: [radleyRecord],
+          roomDimensions: { widthFt: 10, lengthFt: 12, ceilingHeightFt: 10 },
+          freshCatalogFurnishing: true,
+        });
+        expect(conflictsFrom(evaluation).some((conflict) =>
+          conflict.code === "V2_INVENTED_ARCHITECTURE" ||
+          conflict.code === "V2_UNSUPPORTED_INSTALLATION",
+        )).toBe(true);
+      }
+    });
   });
 
   it("rejects photographed keeps and non-catalog additions in fresh-catalog plans", () => {

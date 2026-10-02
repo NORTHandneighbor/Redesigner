@@ -483,18 +483,38 @@ function hasAffirmativeArchitectureModification(instruction: string): boolean {
         (action.index ?? 0) + action[0].length + 60,
       );
       const scopedAfterAction = afterAction.split(
-        /\b(?:from|off|without|while|but|however|and\s+(?:do\s+not|don't|avoid|preserve|retain|keep))\b/i,
+        /\b(?:from|off|without|while|but|however|at|around|near|beside|to|into|beneath|above|under|over|along|against|through|behind|within|alongside|on|onto|in\s+front\s+of|and\s+(?:do\s+not|don't|avoid|preserve|retain|keep))\b/i,
       )[0] ?? afterAction;
       const architectureTargetText = scopedAfterAction.replace(
         /\bwindow[-\s]?frame\s+(?:decor|art|ornament)\b/gi,
         "decorative frame",
-      );
+      ).replace(/\bwindow[-\s]?treatments?\b/gi, "treatment");
       if (!ARCHITECTURE_MODIFICATION_TARGET.test(architectureTargetText)) continue;
       if (verb === "lower" && !/^\s+(?:the|an?|existing)\b/i.test(afterAction)) {
         continue;
       }
       const beforeAction = clause.slice(0, action.index);
       if (!NEGATED_ARCHITECTURE_ACTION.test(beforeAction)) return true;
+    }
+    return false;
+  });
+}
+
+function hasAffirmativeSafetyInstallation(instruction: string): boolean {
+  const clauses = instruction.split(/[,.;]|\b(?:but|however|while|then)\b/gi);
+  const actions = /\b(?:install|add|introduce|mount|hang|build|construct|create|run|rewire|move|relocate|alter|replace|remove)\b/gi;
+  const targets = /\b(?:ceiling[- ]mounted\s+(?:fixture|light)|ceiling\s+(?:fixture|light)|pendants?|chandeliers?|sconces?|junction\s+boxes?|electrical(?:\s+(?:wiring|infrastructure|system))?|wiring|plumbing|pipes?|outlets?|recessed\s+lights?|recessed\s+lighting|hardwired|millwork|built[- ]in\s+(?:cabinetry|shelving))\b/i;
+  return clauses.some((clause) => {
+    for (const action of clause.matchAll(actions)) {
+      const index = action.index ?? 0;
+      const end = index + action[0].length;
+      const after = clause.slice(end, end + 80);
+      const target = targets.exec(after);
+      if (!target || /\b(?:no|without|avoid|don't|do not|never)\b[^,.;]{0,35}$/i
+        .test(clause.slice(0, index))) continue;
+      const betweenActionAndTarget = after.slice(0, target.index);
+      if (/\b(?:no|without|avoid|don't|do not|never)\b/i.test(betweenActionAndTarget)) continue;
+      return true;
     }
     return false;
   });
@@ -744,25 +764,107 @@ function statusFor(
 }
 
 const FRESH_MOVABLE_OBJECT =
-  /\b(?:furnishings?|furniture|movable items?|decor(?:ations?)?|accessories|desks?|chairs?|sofas?|couches?|sectionals?|beds?|nightstands?|tables?|consoles?|credenzas?|cabinets?|shelves|shelving|bookcases?|storage units?|ottomans?|benches|stools|plants?|greenery|trees?|branches?|rugs?|baskets?|pillows?|cushions?|throws?|artworks?|prints?|posters?|vases?|ceramics?|vessels?|books?|trays?|bowls?|sculptures?|ornaments?|candles?|flowers?|lamps?|curtains?|drapes?|shades?)\b/gi;
+  /\b(?:furnishings?|furniture|movable items?|decor(?:ations?)?|accessories|desks?|chairs?|sofas?|couches?|sectionals?|beds?|nightstands?|tables?|consoles?|credenzas?|cabinets?|shelves|shelving|bookcases?|storage units?|ottomans?|benches|stools|plants?|greenery|trees?|branches?|rugs?|baskets?|pillows?|cushions?|throws?|artworks?|prints?|posters?|tvs?|televisions?|vases?|ceramics?|vessels?|books?|trays?|bowls?|sculptures?|ornaments?|candles?|flowers?|lamps?|curtains?|drapes?|shades?)\b/gi;
 const FRESH_PRESERVE_VERB =
-  /\b(?:keep|retain|preserve|reuse|restyle|reupholster|leave|match)\b/i;
+  /\b(?:keep|retain|preserve|reuse|restyle|reupholster|leave|match|maintain)\b/gi;
 const FRESH_FINISH_TARGET =
   /\b(?:walls?|wall paint|wall finish|floors?|flooring|ceiling|doors?|windows?|trim|baseboards?|panel(?:ing)?|millwork|built-?ins?|permanent features?|fireplace|wood cap|architecture|fixed finishes?)\b/i;
 const FRESH_FINISH_ACTION =
   /\b(?:repaint(?:ing|ed)?|paint(?:ing|ed)?|refinish(?:ing|ed)?|stain(?:ing|ed)?|recolor(?:ing|ed)?|replace|change|alter|cover|redo|apply)\b/i;
 
-function requestsFreshMovablePreservation(text: string): boolean {
-  for (const statement of text.split(/[.!?;]/)) {
+const freshClauseBoundary = /[,.;]|\b(?:but|however|while|then)\b/gi;
+const freshTargetBoundary =
+  /\b(?:from|off|with|rather than|instead of|around|at|on|above|over|beneath|under|below|against|near|beside|next to|behind|in front of|for|so that|because|as supplied|as|in place|before|after)\b/i;
+
+function freshActionTargets(text: string, action: RegExp): string[] {
+  const targets: string[] = [];
+  for (const clause of text.split(freshClauseBoundary)) {
+    action.lastIndex = 0;
+    for (const match of clause.matchAll(action)) {
+      const index = match.index ?? 0;
+      const before = clause.slice(0, index);
+      const negated = /\b(?:do not|don't|never|avoid|without|no)\b[^,.;]{0,35}$/i.test(before);
+      const after = clause.slice(index + match[0].length).trim();
+      const target = after.split(freshTargetBoundary)[0]?.trim() ?? "";
+      if (target) targets.push(`${negated ? "not " : ""}${target}`);
+    }
+  }
+  return targets;
+}
+
+function selectedCatalogAlias(
+  target: string,
+  names: string[],
+  aliases: string[],
+  allowGenericAlias = false,
+): boolean {
+  const normalized = normalizedObjectWords(target);
+  const explicitlySelected = /\b(?:selected|catalog|catalogue|product)\b/i.test(target);
+  const exactNameMatch = names.some((name) => {
+    const clean = normalizedObjectWords(name);
+    if (!clean) return false;
+    const escaped = clean.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+    return normalized === clean ||
+      clean.includes(" ") && new RegExp(`\\b${escaped}\\b`, "i").test(normalized);
+  });
+  if (exactNameMatch) return true;
+  return (explicitlySelected || allowGenericAlias) &&
+    referencedCanonicalTypes(target).some((type) =>
+      aliases.some((alias) => referencedCanonicalTypes(alias).includes(type)));
+}
+
+function requestsFreshMovablePreservation(
+  text: string,
+  registry: SemanticSourceRegistry,
+  analysis: RoomAnalysis,
+  selectedProductNames: string[],
+  selectedProductAliases: string[],
+): boolean {
+  const targets = freshActionTargets(
+    text,
+    /\b(?:keep|retain|preserve|reuse|restyle|reupholster|leave|match|maintain|(?:do not|don't|never|avoid)\s+(?:remove|replace|discard|clear|move))\b/gi,
+  );
+  for (const rawTarget of targets) {
+    const negated = /^not\b/i.test(rawTarget);
+    const target = rawTarget.replace(/^not\s+/i, "");
     FRESH_MOVABLE_OBJECT.lastIndex = 0;
-    const hasMovableObject = FRESH_MOVABLE_OBJECT.test(statement);
-    if (FRESH_PRESERVE_VERB.test(statement) && hasMovableObject &&
-      !/\b(?:do not|don't|never|avoid|without)\b.{0,35}\b(?:keep|retain|preserve|reuse|restyle|leave|match)\b/i
-        .test(statement)) {
+    if (!FRESH_MOVABLE_OBJECT.test(target)) continue;
+    const sourceQualifier =
+      /\b(?:existing|old|photographed|current|visible|observed|source)\b/i.test(target);
+    if (negated) continue;
+    if (!sourceQualifier && selectedCatalogAlias(
+      target, selectedProductNames, selectedProductAliases, true,
+    )) continue;
+    if (sourceQualifier) return true;
+    const evidence = registry.resolveTarget(target);
+    const legacyTypes = referencedCanonicalTypes(target);
+    const fixedTypes = new Set([
+      "window", "door", "wall-finish", "trim", "flooring", "built-in",
+      "ceiling-light", "millwork",
+    ]);
+    const legacyMovableMatch = !analysis.observedObjects &&
+      refersToObservedObject(target, analysis) &&
+      legacyTypes.some((type) => !fixedTypes.has(type));
+    if (evidence.status === "valid" && evidence.objects.some((object) => !object.fixed) ||
+      legacyMovableMatch) {
       return true;
     }
-    if (/\b(?:do not|don't|never|avoid)\s+(?:remove|replace|discard|clear|move)\b/i.test(statement) &&
-      hasMovableObject) {
+  }
+  return false;
+}
+
+function hasExistingMovablePlacementAnchor(
+  text: string,
+  registry: SemanticSourceRegistry,
+): boolean {
+  for (const match of text.matchAll(
+    /\b(?:beside|around|near|next to|with|on|above|against)\s+(?:the\s+)?(?:existing|photographed|current|visible|observed)\s+([^,.;]+)/gi,
+  )) {
+    const target = match[1]!.split(freshTargetBoundary)[0]!.trim();
+    FRESH_MOVABLE_OBJECT.lastIndex = 0;
+    if (!FRESH_MOVABLE_OBJECT.test(target)) continue;
+    const evidence = registry.resolveTarget(target);
+    if (evidence.status === "valid" && evidence.objects.some((object) => !object.fixed)) {
       return true;
     }
   }
@@ -782,26 +884,84 @@ function requestsFreshFixedFinishChange(text: string): boolean {
 function requestsUnselectedFreshObject(
   text: string,
   selectedProductNames: string[],
+  selectedProductAliases: string[],
 ): boolean {
-  for (const statement of text.split(/[.!?;]/)) {
-    const selectedSpans = selectedProductNames.flatMap((name) => {
-      if (!name.trim()) return [];
-      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      return [...statement.matchAll(new RegExp(`\\b${escaped}\\b`, "gi"))]
-        .map((match) => ({ start: match.index!, end: match.index! + match[0].length }));
-    });
+  const additions =
+    /\b(?:add|introduce|bring in|install|place|use|choose|furnish with|accessorize with)\b/gi;
+  const targets = freshActionTargets(text, additions);
+  const substitutions: string[] = [];
+  for (const match of text.matchAll(/\b(?:replace|substitute|swap)\b[^.;,]{0,80}?\bwith\b\s+([^.;,]+)/gi)) {
+    substitutions.push(match[1] ?? "");
+  }
+  for (const match of text.matchAll(/\b(?:use|choose|substitute|replace|swap)\b([^.;,]{0,80}?)\b(?:instead of|rather than)\b/gi)) {
+    const alternative = match[1] ?? "";
     FRESH_MOVABLE_OBJECT.lastIndex = 0;
-    for (const object of statement.matchAll(FRESH_MOVABLE_OBJECT)) {
-      const start = object.index!;
-      const end = start + object[0].length;
-      if (selectedSpans.some((span) => start >= span.start && end <= span.end)) continue;
-      const beforeObject = statement.slice(0, start);
-      if (/\b(?:no|not|do not|don't|never|avoid|exclude|without|remove|discard)\b[^.;]{0,50}$/i
-        .test(beforeObject)) continue;
+    if (/\b(?:non[- ]catalog|unselected|not selected)\b/i.test(alternative) &&
+      FRESH_MOVABLE_OBJECT.test(alternative)) return true;
+    FRESH_MOVABLE_OBJECT.lastIndex = 0;
+    if (FRESH_MOVABLE_OBJECT.test(alternative)) substitutions.push(alternative);
+  }
+  for (const target of targets) {
+    if (/^not\b/i.test(target)) continue;
+    const positiveTarget = target.replace(/^not\s+/i, "");
+    if (/^(?:it|them|this|that)\b/i.test(positiveTarget)) continue;
+    FRESH_MOVABLE_OBJECT.lastIndex = 0;
+    for (const object of positiveTarget.matchAll(FRESH_MOVABLE_OBJECT)) {
+      const before = positiveTarget.slice(0, object.index ?? 0);
+      if (/\b(?:no|not|do not|don't|never|avoid|exclude|without)\b[^,.;]{0,45}$/i
+        .test(before)) {
+        continue;
+      }
+      if (/\b(?:unselected|non[- ]catalog)\b[^,.;]{0,45}$/i.test(before)) return true;
+      const start = object.index ?? 0;
+      const contextualTarget = positiveTarget.slice(Math.max(0, start - 40), start + object[0].length);
+      if (selectedCatalogAlias(
+        contextualTarget, selectedProductNames, selectedProductAliases, true,
+      )) continue;
       return true;
     }
   }
+  for (const target of substitutions) {
+    FRESH_MOVABLE_OBJECT.lastIndex = 0;
+    for (const object of target.matchAll(FRESH_MOVABLE_OBJECT)) {
+      const before = target.slice(0, object.index ?? 0);
+      if (/\b(?:non[- ]catalog|unselected|not selected)\b[^,.;]{0,45}$/i.test(before)) {
+        return true;
+      }
+      if (!selectedCatalogAlias(object[0], selectedProductNames, selectedProductAliases) &&
+        !selectedCatalogAlias(target, selectedProductNames, selectedProductAliases)) return true;
+    }
+  }
   return false;
+}
+
+function selectedCatalogTarget(
+  instruction: string,
+  normalizedOperation: ReturnType<typeof normalizeSemanticOperation>,
+  selectedProductNames: string[],
+  selectedProductAliases: string[],
+): boolean {
+  if (normalizedOperation.operation === "replace") {
+    const replacement = instruction.match(/\breplace\b[^.;,]{0,100}?\bwith\b\s+([^.;,]+)/i)?.[1] ?? "";
+    return selectedProductNames.some((name) => {
+      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+      return name.trim().length > 0 && new RegExp(`\\b${escaped}\\b`, "i").test(replacement);
+    }) || selectedCatalogAlias(replacement, selectedProductNames, selectedProductAliases);
+  }
+  if (!["add", "install_removable", "install_fixed", "unknown"].includes(normalizedOperation.operation)) {
+    return false;
+  }
+  const action = /\b(?:add|introduce|install|place|use|furnish)\b/i.exec(instruction);
+  if (!action) return false;
+  const actionTarget = instruction.slice((action.index ?? 0) + action[0].length);
+  return selectedProductNames.some((name) =>
+    name.trim() && new RegExp(
+      `\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+")}\\b`, "i",
+    ).test(actionTarget)) ||
+    selectedCatalogAlias(actionTarget, selectedProductNames, selectedProductAliases) &&
+      referencedCanonicalTypes(actionTarget).some((type) =>
+        type === normalizedOperation.targetCanonicalType ||
+        type === "sofa" && normalizedOperation.targetCanonicalType === "sectional-sofa");
 }
 
 export function evaluateV2DesignDirectorPlan(
@@ -818,6 +978,28 @@ export function evaluateV2DesignDirectorPlan(
     input.eligibleCatalogCandidates.flatMap((candidate) =>
       candidate.id ? [[candidate.id, candidate] as const] : []),
   );
+  const selectedProductAliases = input.plan.catalogSelections.flatMap((selection) => {
+    const candidate = candidates.get(selection.productId);
+    if (!candidate) return [];
+    const categoryAliases: Record<string, string[]> = {
+      sofa: ["sofa", "couch", "sectional"],
+      "sectional sofa": ["sofa", "couch", "sectional"],
+      rug: ["rug", "area rug"],
+      table: ["table"],
+      console: ["console", "media console"],
+      "console table": ["console", "console table"],
+      chair: ["chair", "accent chair"],
+    };
+    return [
+      selection.role,
+      candidate.category,
+      ...(categoryAliases[normalizedObjectWords(candidate.category)] ?? []),
+    ].filter(Boolean);
+  });
+  const selectedProductNames = input.plan.catalogSelections.flatMap((selection) => {
+    const candidate = candidates.get(selection.productId);
+    return candidate ? [candidate.name] : [];
+  });
   if (input.freshCatalogFurnishing) {
     if (input.plan.catalogSelections.length === 0) {
       add(conflicts, "V2_INVALID_CATALOG_ID",
@@ -838,10 +1020,6 @@ export function evaluateV2DesignDirectorPlan(
         "Fresh-catalog jobs cannot add non-catalog supporting design or movable fillers.",
         { affectedInstruction: `${support.item}: ${support.placementIntent}` });
     }
-    const selectedProductNames = input.plan.catalogSelections.flatMap((selection) => {
-      const candidate = candidates.get(selection.productId);
-      return candidate ? [candidate.name] : [];
-    });
     const freshRendererProse = [
       input.plan.designIntent,
       ...input.plan.functionalRequirements,
@@ -862,7 +1040,10 @@ export function evaluateV2DesignDirectorPlan(
       input.plan.wholeRoomAssessment.compositionAssessment,
     ];
     for (const instruction of freshRendererProse) {
-      if (requestsFreshMovablePreservation(instruction)) {
+      if (requestsFreshMovablePreservation(
+        instruction, semanticRegistry, input.roomAnalysis,
+        selectedProductNames, selectedProductAliases,
+      )) {
         add(conflicts, "V2_INVALID_EXACT_PRESERVE",
           "Fresh-catalog plans cannot preserve photographed movable furnishings in any renderer-bearing field.",
           { affectedInstruction: instruction });
@@ -890,10 +1071,19 @@ export function evaluateV2DesignDirectorPlan(
       input.plan.wholeRoomAssessment.compositionAssessment,
     ];
     for (const instruction of freshObjectProse) {
-      if (requestsUnselectedFreshObject(instruction, selectedProductNames)) {
+      if (requestsUnselectedFreshObject(
+        instruction, selectedProductNames, selectedProductAliases,
+      )) {
         add(conflicts, "V2_INVALID_CATALOG_ID",
           "Fresh-catalog plans may refer only to selected catalog products; unselected furnishings and decor are forbidden.",
           { affectedInstruction: instruction });
+      }
+    }
+    for (const selection of input.plan.catalogSelections) {
+      if (hasExistingMovablePlacementAnchor(selection.placementIntent, semanticRegistry)) {
+        add(conflicts, "V2_INVALID_CATALOG_ID",
+          "A selected catalog product cannot be placed alongside retained photographed movable furniture.",
+          { productId: selection.productId, affectedInstruction: selection.placementIntent });
       }
     }
   }
@@ -1115,6 +1305,44 @@ export function evaluateV2DesignDirectorPlan(
     ...normalizedPlan.supportingDesignOperations,
     ...normalizedPlan.lightingDirectionOperations,
   ];
+  const safetyProse = [
+    input.plan.designIntent,
+    ...input.plan.functionalRequirements,
+    ...input.plan.catalogSelections.map((selection) => selection.designPurpose),
+    input.plan.materialDirection,
+    input.plan.stylingDirection,
+    input.plan.negativeDirection ?? "",
+    input.plan.wholeRoomAssessment.rationale,
+    input.plan.wholeRoomAssessment.compositionAssessment,
+  ];
+  const existingSafetyInstructions = new Set(positiveInstructions.map(({ instruction }) => instruction));
+  const safetyCeilingInstallationObserved = hasObservedCeilingInstallation(input.roomAnalysis);
+  for (const instruction of safetyProse) {
+    if (!instruction.trim() || existingSafetyInstructions.has(instruction)) continue;
+    if (hasAffirmativeArchitectureModification(instruction)) {
+      add(conflicts, "V2_INVENTED_ARCHITECTURE",
+        "Fresh renderer-bearing prose cannot add, move, remove, or modify locked architecture.",
+        { affectedInstruction: instruction });
+    }
+    if (hasAffirmativeSafetyInstallation(instruction)) {
+      const electricalRequest =
+        /\b(ceiling[- ]mounted\s+(?:fixture|light)|ceiling\s+(?:fixture|light)|pendants?|chandeliers?|sconces?|junction\s+boxes?|electrical|wiring|outlets?|recessed\s+lights?|recessed\s+lighting|hardwired)\b/i
+          .test(instruction);
+      const plumbingRequest = /\b(plumbing|pipes?)\b/i.test(instruction);
+      const millworkRequest = /\b(millwork|built[- ]in\s+(?:cabinetry|shelving))\b/i.test(instruction);
+      const ceilingFixtureRequest =
+        /\b(ceiling[- ]mounted\s+(?:fixture|light)|ceiling\s+(?:fixture|light)|pendants?|chandeliers?|sconces?|recessed\s+lights?|recessed\s+lighting)\b/i
+          .test(instruction);
+      if (!(electricalRequest && permissions.construction.electrical) &&
+        !(plumbingRequest && permissions.construction.plumbing) &&
+        !(millworkRequest && permissions.construction.millwork) &&
+        !(ceilingFixtureRequest && safetyCeilingInstallationObserved)) {
+        add(conflicts, "V2_UNSUPPORTED_INSTALLATION",
+          "Fresh renderer-bearing prose cannot invent unauthorized installation infrastructure.",
+          { affectedInstruction: instruction });
+      }
+    }
+  }
   for (const { instruction, normalizedOperation } of positiveInstructions) {
     if (normalizedOperation.anchorText &&
       normalizedOperation.parentOrAnchorCanonicalType &&
@@ -1132,7 +1360,9 @@ export function evaluateV2DesignDirectorPlan(
           : "Unknown objective-risk language affecting fixed architecture must fail closed.",
         { affectedInstruction: instruction, ...semanticConflictDetails(normalizedOperation) });
     }
-    if ((normalizedOperation.targetCanonicalType === "window" ||
+    const removesWindowTreatment = normalizedOperation.operation === "remove" &&
+      ["curtain", "window-covering"].includes(normalizedOperation.targetCanonicalType ?? "");
+    if (!removesWindowTreatment && (normalizedOperation.targetCanonicalType === "window" ||
       normalizedOperation.targetCanonicalType === "curtain" ||
       normalizedOperation.targetCanonicalType === "window-covering" ||
       normalizedOperation.parentOrAnchorCanonicalType === "window") &&
@@ -1347,6 +1577,17 @@ export function evaluateV2DesignDirectorPlan(
     const referencedObjects = normalizedOperation.targetCanonicalType
       ? [normalizedOperation.targetCanonicalType] : [];
     if (referencedObjects.length === 0) continue;
+    if (input.freshCatalogFurnishing &&
+      selectedCatalogTarget(
+        instruction, normalizedOperation, selectedProductNames, selectedProductAliases,
+      )) {
+      continue;
+    }
+    if (input.freshCatalogFurnishing &&
+      normalizedOperation.operation === "remove" &&
+      normalizedOperation.targetStatus === "absent") {
+      continue;
+    }
     if ((normalizedOperation.operation === "restyle" ||
       normalizedOperation.operation === "preserve") &&
       normalizedOperation.targetStatus === "absent") {

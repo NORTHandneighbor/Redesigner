@@ -1,0 +1,191 @@
+import { createHash } from "node:crypto";
+import type { RestyleJob } from "@workspace/db";
+import type { DesignDirectorPlan } from "./designDirectorPlanV2.js";
+import type { CatalogPromptItem } from "./interiorRestyle.js";
+import type { RoomAnalysis } from "./roomAnalysis.js";
+import {
+  DEFAULT_V2_REDESIGN_PERMISSIONS,
+  evaluateV2DesignDirectorPlan,
+  type V2CatalogRecord,
+  type V2ObjectiveConflict,
+  type V2ValidationInput,
+} from "./designDirectorValidationV2.js";
+
+export const FRESH_VALIDATOR_REVISION = "fresh-validator-action-scoping-v1";
+
+/** Reconstruct exactly the failed worker's immutable validation inputs, without planning. */
+export function savedFreshValidationInput(
+  job: Pick<RestyleJob, "pipelineVersion" | "candidateSnapshot" | "products" |
+    "designDirectorOriginalPlan" | "designDirectorPlan" | "roomDimensions">,
+  catalogRecords: V2CatalogRecord[],
+): V2ValidationInput {
+  const snapshot = job.candidateSnapshot as { roomAnalysis?: RoomAnalysis } | null;
+  const plan = job.designDirectorOriginalPlan ?? job.designDirectorPlan;
+  if (job.pipelineVersion !== "v2-fresh" || !snapshot?.roomAnalysis || !plan ||
+    !Array.isArray(job.products)) {
+    throw new Error("A saved fresh plan and its exact planning-analysis snapshot are required.");
+  }
+  return {
+    plan: structuredClone(plan) as DesignDirectorPlan,
+    roomAnalysis: structuredClone(snapshot.roomAnalysis),
+    eligibleCatalogCandidates: structuredClone(job.products) as CatalogPromptItem[],
+    catalogRecords: structuredClone(catalogRecords),
+    ...(job.roomDimensions ? {
+      roomDimensions: structuredClone(job.roomDimensions) as V2ValidationInput["roomDimensions"],
+    } : {}),
+    permissions: {
+      ...DEFAULT_V2_REDESIGN_PERMISSIONS,
+      editableFixedFinishes: { wallPaint: false, panelFinish: false, trimFinish: false, woodFinish: false },
+    },
+    freshCatalogFurnishing: true,
+  };
+}
+
+export interface FreshReplayCase {
+  name: string;
+  input: V2ValidationInput;
+  shouldPass: boolean;
+  expectedCode?: V2ObjectiveConflict["code"];
+}
+
+/** Counterexamples mutate copies only. No provider, job, catalog, or storage writes. */
+export function freshValidatorReplayCases(input: V2ValidationInput): FreshReplayCase[] {
+  const selected = new Set(input.plan.catalogSelections.map(selection => selection.productId));
+  const seating = input.eligibleCatalogCandidates.find(item =>
+    item.id && selected.has(item.id) && /sofa|couch|sectional/.test(`${item.category} ${item.name}`.toLowerCase()));
+  if (!seating) throw new Error("Replay requires the saved plan's selected seating product.");
+  const cases: FreshReplayCase[] = [{ name: "Exact saved failed plan", input: structuredClone(input), shouldPass: true }];
+  function instruction(name: string, text: string, shouldPass: boolean, expectedCode?: V2ObjectiveConflict["code"]) {
+    const copy = structuredClone(input);
+    copy.plan.designMoves.push({ instruction: text, priority: "supporting" });
+    cases.push({ name, input: copy, shouldPass, expectedCode });
+  }
+  instruction("Remove treatments, preserve architectural windows",
+    "Remove all photographed movable furniture and window treatments. Preserve all architectural windows unchanged.", true);
+  instruction("No new lighting infrastructure",
+    "Use only the existing ceiling-fan light; add no new fixtures or lighting infrastructure.", true);
+  instruction("Selected furniture and negative space",
+    `Keep ${seating.name}'s exact catalog proportions and retain generous open floor around it.`, true);
+  instruction("Selected sectional, rug, and console aliases",
+    "The sectional, rug, and console form the catalog composition; preserve their catalog proportions.", true);
+  instruction("Replacing source sofa is not preserving it",
+    `Replace the old sofa with ${seating.name}.`, true);
+  instruction("Negated source preservation followed by catalog installation",
+    `Do not retain the old sofa; install ${seating.name}.`, true);
+  instruction("Negated window change followed by treatment removal",
+    "Do not move the window; remove the window treatments.", true);
+  instruction("Explicit prohibition of non-catalog additions",
+    "Do not add non-catalog furniture, pillows, or decor. Use only the selected catalog products.", true);
+  instruction("Window coverings and architectural windows have separate authority",
+    "Remove the old curtains and drapes while preserving the existing architectural windows.", true);
+  instruction("Move actual window", "Move the existing window two feet to the left.", false, "V2_INVENTED_ARCHITECTURE");
+  instruction("Remove actual window", "Remove the architectural window.", false, "V2_INVENTED_ARCHITECTURE");
+  instruction("Enlarge architectural archway", "Enlarge the existing archway.", false, "V2_INVENTED_ARCHITECTURE");
+  instruction("Add architectural doorway", "Add a new doorway beside the glazed door.", false, "V2_INVENTED_ARCHITECTURE");
+  instruction("Replace locked permanent flooring", "Replace the existing tile flooring with oak hardwood.", false, "V2_UNAUTHORIZED_FINISH_CHANGE");
+  instruction("Retain photographed sofa and ottoman", "Keep the existing sofa and ottoman.", false, "V2_INVALID_EXACT_PRESERVE");
+  instruction("Retain photographed television and console", "Retain the photographed TV and media console.", false, "V2_INVALID_EXACT_PRESERVE");
+  instruction("Selected product does not excuse source rug",
+    `Preserve ${seating.name}'s catalog proportions but keep the old rug.`, false, "V2_INVALID_EXACT_PRESERVE");
+  instruction("Selected product does not excuse non-catalog chair",
+    `Use ${seating.name} and add a non-catalog accent chair.`, false, "V2_INVALID_CATALOG_ID");
+  instruction("Same-category branded substitution",
+    `Replace ${seating.name} with an IKEA sofa.`, false, "V2_INVALID_CATALOG_ID");
+  instruction("Same-category explicit non-catalog substitution",
+    `Use a non-catalog sectional instead of ${seating.name}.`, false, "V2_INVALID_CATALOG_ID");
+  instruction("Non-catalog decor addition", "Add non-catalog decorative pillows and a ceramic vase.", false, "V2_INVALID_CATALOG_ID");
+  instruction("Affirmative geometry after negated geometry",
+    "Do not move the window; relocate the doorway.", false, "V2_INVENTED_ARCHITECTURE");
+  instruction("Affirmative source preservation after negation",
+    "Do not keep the old sofa; retain the existing ottoman.", false, "V2_INVALID_EXACT_PRESERVE");
+  instruction("Affirmative installation after negation",
+    "Add no new fixtures, but install new recessed lights.", false, "V2_UNSUPPORTED_INSTALLATION");
+  instruction("Curtain removal does not excuse window removal",
+    "Remove the curtains and the architectural window.", false, "V2_INVENTED_ARCHITECTURE");
+  instruction("Treatment removal does not excuse window enlargement",
+    "Remove the window treatments and enlarge the window.", false, "V2_INVENTED_ARCHITECTURE");
+  const preserved = structuredClone(input);
+  preserved.plan.exactExistingObjectsToKeep.push({ object: "Existing photographed sectional", reason: "Reuse it." });
+  cases.push({ name: "Explicit source-object preservation list", input: preserved, shouldPass: false,
+    expectedCode: "V2_INVALID_EXACT_PRESERVE" });
+  const support = structuredClone(input);
+  support.plan.supportingDesign.push({
+    item: "Non-catalog decorative tray", placementIntent: "Place on the console.", designPurpose: "Add styling.",
+  });
+  cases.push({ name: "Non-catalog supporting-design field", input: support, shouldPass: false,
+    expectedCode: "V2_INVALID_CATALOG_ID" });
+  const staleId = structuredClone(input);
+  staleId.plan.catalogSelections[0]!.productId = "00000000-0000-4000-8000-000000000000";
+  cases.push({ name: "Unknown product ID substitution", input: staleId, shouldPass: false,
+    expectedCode: "V2_INVALID_CATALOG_ID" });
+  const negativeDirection = structuredClone(input);
+  negativeDirection.plan.negativeDirection =
+    "Do not move the window, but add a new architectural doorway.";
+  cases.push({ name: "Negative-direction field does not excuse affirmative architecture",
+    input: negativeDirection, shouldPass: false, expectedCode: "V2_INVENTED_ARCHITECTURE" });
+  const designPurpose = structuredClone(input);
+  designPurpose.plan.catalogSelections[0]!.designPurpose +=
+    " Remove the existing architectural window to make room for this catalog product.";
+  cases.push({ name: "Catalog purpose does not authorize window removal", input: designPurpose,
+    shouldPass: false, expectedCode: "V2_INVENTED_ARCHITECTURE" });
+  const assessment = structuredClone(input);
+  assessment.plan.wholeRoomAssessment.compositionAssessment +=
+    " Install a new architectural window above the console.";
+  cases.push({ name: "Composition assessment cannot invent architecture", input: assessment,
+    shouldPass: false, expectedCode: "V2_INVENTED_ARCHITECTURE" });
+  const negativeDecor = structuredClone(input);
+  negativeDecor.plan.negativeDirection =
+    `Do not add decorative lights; use a non-catalog chair beside ${seating.name}.`;
+  cases.push({ name: "Negative-direction field does not excuse non-catalog furniture",
+    input: negativeDecor, shouldPass: false, expectedCode: "V2_INVALID_CATALOG_ID" });
+  const selectedDecision = input.plan.catalogSelections[0]!;
+  const unknownAvailability = structuredClone(input);
+  unknownAvailability.catalogRecords = unknownAvailability.catalogRecords.filter(record =>
+    record.id !== selectedDecision.productId);
+  cases.push({ name: "Missing selected catalog record still fails",
+    input: unknownAvailability, shouldPass: false });
+  const unavailableReference = structuredClone(input);
+  unavailableReference.catalogRecords.find(record =>
+    record.id === selectedDecision.productId)!.referenceImageAvailable = false;
+  cases.push({ name: "Unusable selected product reference still fails",
+    input: unavailableReference, shouldPass: false });
+  return cases;
+}
+
+export function replayFreshValidator(input: V2ValidationInput, historical: V2ObjectiveConflict[]) {
+  const original = JSON.stringify(input);
+  const evaluation = evaluateV2DesignDirectorPlan(structuredClone(input));
+  const remainingConflicts = evaluation.result.status === "objective_conflict" ? evaluation.result.conflicts : [];
+  const cases = freshValidatorReplayCases(input).map(test => {
+    const outcome = evaluateV2DesignDirectorPlan(test.input);
+    const codes = outcome.result.status === "objective_conflict"
+      ? [...new Set(outcome.result.conflicts.map(conflict => conflict.code))] : [];
+    const passed = test.shouldPass
+      ? outcome.result.status === "valid"
+      : outcome.result.status === "objective_conflict" &&
+        (!test.expectedCode || codes.includes(test.expectedCode));
+    return { name: test.name, shouldPass: test.shouldPass, passed, status: outcome.result.status, codes };
+  });
+  const conflictReview = historical.map(conflict => ({
+    code: conflict.code,
+    affectedInstruction: conflict.affectedInstruction,
+    resolved: !remainingConflicts.some(current =>
+      current.code === conflict.code && current.affectedInstruction === conflict.affectedInstruction),
+  }));
+  return {
+    revision: FRESH_VALIDATOR_REVISION,
+    planHash: createHash("sha256").update(JSON.stringify(input.plan)).digest("hex"),
+    baseline: { status: evaluation.result.status, conflicts: remainingConflicts },
+    historicalConflictCount: historical.length,
+    historicalCatalogConflictCount: historical.filter(conflict => conflict.code === "V2_INVALID_CATALOG_ID").length,
+    conflictReview,
+    cases,
+    inputUnchanged: original === JSON.stringify(input),
+    allPassed: evaluation.result.status === "valid" && cases.every(test => test.passed) &&
+      conflictReview.every(conflict => conflict.resolved),
+    providersCalled: false,
+    databaseWrites: 0,
+    storageWrites: 0,
+    imageGenerated: false,
+  };
+}

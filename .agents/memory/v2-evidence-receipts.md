@@ -56,6 +56,21 @@ clearance, removal, and explicit prohibition instructions as unsafe actions.
 calls or job writes. Preserve genuine architecture and catalog-only blocking;
 do not bypass checks or request correction to compensate for parser mistakes.
 
+Catalog names used as placement anchors do not authorize other operation
+targets. Bind generic category aliases to selected products, but continue to
+reject distinct extra items, branded alternatives, and explicit non-catalog
+substitutions. Negation must follow coordinated targets and stop at an
+affirmative clause; a field named “negative direction” is not automatically safe.
+
+**Why:** Saved-plan counterexamples exposed unselected furniture beside a named
+catalog sofa and affirmative architecture changes hidden in rationale or purpose
+text. Checking only design moves leaves other renderer-bearing prose unsafe.
+
+**How to apply:** Run the same action/target and architecture/infrastructure
+safety checks across renderer-bearing prose. Include mixed affirmative/negative
+clauses, category-matched substitutions, and window-treatment/window pairs in
+deterministic replays without changing the saved evidence.
+
 **Why:** Awaited diagnostic failures can corrupt successful work, repeated phases can overwrite earlier evidence, and replacing a valid validation record with a later internal failure destroys root-cause context.
 
 **How to apply:** Record started and terminal states per attempt, preserve prior attempts across restart, separate QC from persistence, and leave valid validation evidence intact when a later stage fails.
