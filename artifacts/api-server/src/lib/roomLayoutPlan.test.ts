@@ -487,6 +487,65 @@ describe("validateRoomLayoutPlan", () => {
     }
   });
 
+  it("accepts a 90-degree rug footprint while preserving the catalog's true dimensions", () => {
+    const rug: LayoutProduct = {
+      id: "loloi-polly",
+      name: "Loloi Polly Wool Area Rug",
+      category: "rug",
+      requiredCategory: "area-rug",
+      widthIn: 95,
+      depthIn: 117,
+      heightIn: 0.2,
+    };
+    const raw = deliberatePlayroomPlan();
+    raw.roomSummary.doors = [];
+    raw.roomSummary.circulationZones = [{
+      id: "perimeter-path",
+      label: "perimeter circulation",
+      reason: "Leave clear path beside the rug.",
+      x: 0.85,
+      y: 0.05,
+      width: 0.1,
+      depth: 0.8,
+    }];
+    raw.roomSummary.noPlacementZones = [];
+    raw.roomSummary.features = [];
+    raw.roomSummary.recommendedFurnitureZones = [{
+      id: "rug-zone",
+      label: "open rug zone",
+      reason: "Rug footprint",
+      x: 0,
+      y: 0,
+      width: 1,
+      depth: 1,
+    }];
+    raw.placements = [{
+      productId: "loloi-polly",
+      zoneId: "rug-zone",
+      intendedZone: "open rug zone",
+      surface: "floor",
+      wallId: null,
+      x: 0.05,
+      y: 0.05,
+      width: 117 / (12 * 14),
+      depth: 95 / (12 * 12),
+      orientation: "left-facing",
+      frontClearanceIn: 36,
+      sideClearanceIn: 18,
+      mainWalkwayIn: 36,
+      reason: "Turn the area rug ninety degrees within the available floor rectangle.",
+    }];
+
+    const layout = validateRoomLayoutPlan(raw, [rug], { widthFt: 14, lengthFt: 12 });
+    expect(layout.placements).toHaveLength(1);
+    expect(layout.placements[0]).toMatchObject({
+      productId: "loloi-polly",
+      orientation: "left-facing",
+      widthIn: 95,
+      depthIn: 117,
+    });
+  });
+
   it("still fails closed when no catalog product can be placed safely", async () => {
     const raw = deliberatePlayroomPlan();
     raw.placements = [];

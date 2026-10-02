@@ -4,12 +4,16 @@ import type {
   CatalogRequirementSpec,
 } from "./interiorRestyle.js";
 import { buildFurnishingCandidateSnapshot, planRoomFurnishings } from "./interiorRestyle.js";
+import { selectCatalogCandidateRows } from "./catalogMatch.js";
 import {
+  catalogCandidateRejectionReasons,
   inferProductVisualAttributes,
   isEarthyModernEligible,
   rankCatalogCandidatesForRole,
   requirementMatches,
   scoreCatalogCandidate,
+  scoreCatalogCandidateBreakdown,
+  targetFootprintFitOrientation,
   validateProductVisualAttributes,
 } from "./catalogCasting.js";
 import type { RoomProgram } from "./roomProgram.js";
@@ -107,6 +111,10 @@ describe("catalog casting", () => {
     expect(requirementMatches(
       item("lamp", "Ceramic Lamp Base", { category: "lamp" }),
       taskLightRole,
+    )).toBe(false);
+    expect(requirementMatches(
+      item("lamp", "Ceramic Table Lamp", { category: "lamp" }),
+      taskLightRole,
     )).toBe(true);
     expect(requirementMatches(
       item("chandelier", "Black Farmhouse Chandelier", { category: "lamp" }),
@@ -133,6 +141,210 @@ describe("catalog casting", () => {
         matchTerms: ["framed art", "print", "canvas"],
       },
     )).toBe(false);
+  });
+
+  it("keeps French Country Easel out of pillow and rug roles while admitting actual catalog product types", () => {
+    // The easel/id/category mirror the currently uploaded catalog example; the
+    // other items model the candidate types in the reported living-room cast.
+    const easel = item("ea0aff5c-b4a9-423c-bd79-15f3714021ef", "French Country Easel", {
+      category: "decor",
+      productSubcategory: "accent decor",
+      styleTags: ["French country", "warm wood"],
+      imageUrls: ["https://catalog.test/french-country-easel.jpg"],
+      widthIn: 18,
+      depthIn: 12,
+      heightIn: 60,
+    });
+    const throwPillows = item("pillows", "Pair of Textured Throw Pillows", {
+      category: "decor",
+      productSubcategory: "throw pillows",
+      imageUrls: ["https://catalog.test/throw-pillows.jpg"],
+    });
+    const chair = item("chair", "Walnut Frame Accent Chair", {
+      category: "chair",
+      imageUrls: ["https://catalog.test/accent-chair.jpg"],
+      widthIn: 28,
+      depthIn: 32,
+    });
+    const arlo = item("arlo", "Arlo Accent Chair", {
+      category: "chair",
+      imageUrls: ["https://catalog.test/arlo-chair.jpg"],
+      widthIn: 29,
+      depthIn: 38,
+    });
+    const sideTable = item("side-table", "Round Walnut Side Table", {
+      category: "table",
+      productSubcategory: "side table",
+      imageUrls: ["https://catalog.test/side-table.jpg"],
+      widthIn: 22,
+      depthIn: 22,
+    });
+    const rug = item("rug", "Handwoven Wool Area Rug", {
+      category: "rug",
+      imageUrls: ["https://catalog.test/area-rug.jpg"],
+      widthIn: 96,
+      depthIn: 120,
+    });
+    const undimensionedTable = item("undimensioned-table", "Compact Walnut Side Table", {
+      category: "table",
+      productSubcategory: "side table",
+      imageUrls: ["https://catalog.test/undimensioned-side-table.jpg"],
+      widthIn: null,
+      depthIn: null,
+    });
+    const requirements: CatalogRequirementSpec[] = [
+      { id: "throw-pillows", label: "A pair of throw pillows", matchTerms: ["throw pillows pair", "pillows"] },
+      { id: "area-rug", label: "Area rug", matchTerms: ["area rug", "rug"] },
+      {
+        id: "accent-chair", label: "Accent chair", matchTerms: ["accent chair", "chair"],
+        targetFootprintIn: { maxWidth: 30, maxDepth: 34 },
+      },
+      { id: "side-table", label: "Side table", matchTerms: ["side table", "table"] },
+    ];
+
+    expect(requirementMatches(easel, requirements[0])).toBe(false);
+    expect(requirementMatches(easel, requirements[1])).toBe(false);
+    expect(requirementMatches(throwPillows, requirements[0])).toBe(true);
+    expect(requirementMatches(chair, requirements[2])).toBe(true);
+    expect(requirementMatches(sideTable, requirements[3])).toBe(true);
+    expect(requirementMatches(rug, requirements[1])).toBe(true);
+    expect(requirementMatches(arlo, requirements[2])).toBe(true);
+    expect(catalogCandidateRejectionReasons(arlo, requirements[2])).toContain(
+      "exceeds_target_footprint:29x38in>30x34in",
+    );
+    expect(catalogCandidateRejectionReasons(undimensionedTable, {
+      ...requirements[3],
+      targetFootprintIn: { maxWidth: 30, maxDepth: 30 },
+    })).toContain("missing_dimensions_for_target_footprint");
+
+    const programWithRoles: RoomProgram = {
+      ...program,
+      maxPieces: requirements.length,
+      roles: requirements.map((role, index) => ({
+        id: role.id,
+        label: role.label,
+        priority: (index < 2 ? 1 : 2) as 1 | 2,
+        rationale: "Catalog example regression",
+        matchTerms: role.matchTerms,
+        materialBrief: "warm natural material",
+        placementIntent: "place at the intended furnishing location",
+        roleIntent: "catalog_opportunity" as const,
+        ...(role.id === "side-table"
+          ? { targetFootprintIn: { maxWidth: 30, maxDepth: 30 } }
+          : {}),
+      })),
+    };
+    const snapshot = buildFurnishingCandidateSnapshot(
+      "living-room",
+      [easel, throwPillows, chair, arlo, sideTable, undimensionedTable, rug],
+      undefined,
+      programWithRoles,
+    );
+    expect(snapshot.initialSelections?.map((selection) => selection.productId)).toEqual([
+      "pillows", "rug", "chair", "side-table",
+    ]);
+    const pillowDiagnostic = snapshot.castingDiagnostics?.find((entry) =>
+      entry.roleId === "throw-pillows");
+    expect(pillowDiagnostic?.candidates?.find((candidate) =>
+      candidate.productId === easel.id)?.rejectionReasons).toContain("role_or_qualifier_mismatch");
+  });
+
+  it("keeps lamp bases, shades, floor lamps, and ceiling lights in explicit compatible lighting roles", () => {
+    const base = item("base", "Ceramic Lamp Base", { category: "lamp" });
+    const shade = item("shade", "Burlap Tapered Shade Brown", { category: "lamp" });
+    const floorLamp = item("floor", "Brass Floor Lamp", { category: "lamp" });
+    const ceilingLight = item("ceiling", "Aged Brass Chandelier with Shades", { category: "chandelier" });
+    const wallSconce = item("sconce", "Brass Wall Sconce", { category: "lamp" });
+    const baseRole: CatalogRequirementSpec = {
+      id: "lamp-base", label: "Lamp base", matchTerms: ["lamp base"],
+    };
+    const shadeRole: CatalogRequirementSpec = {
+      id: "lamp-shade", label: "Lamp shade", matchTerms: ["lamp shade"],
+    };
+    const floorRole: CatalogRequirementSpec = {
+      id: "floor-light", label: "Floor lamp", matchTerms: ["floor lamp", "lamp"],
+    };
+    const ceilingRole: CatalogRequirementSpec = {
+      id: "ceiling-light", label: "Ceiling lighting", matchTerms: ["ceiling light", "pendant"],
+    };
+    const sconceRole: CatalogRequirementSpec = {
+      id: "wall-sconce", label: "Wall sconce", matchTerms: ["sconce"],
+    };
+
+    expect(requirementMatches(base, baseRole)).toBe(true);
+    expect(requirementMatches(shade, shadeRole)).toBe(true);
+    expect(requirementMatches(base, shadeRole)).toBe(false);
+    expect(requirementMatches(shade, baseRole)).toBe(false);
+    expect(requirementMatches(floorLamp, floorRole)).toBe(true);
+    expect(requirementMatches(ceilingLight, ceilingRole)).toBe(true);
+    expect(requirementMatches(ceilingLight, floorRole)).toBe(false);
+    expect(requirementMatches(base, ceilingRole)).toBe(false);
+    expect(requirementMatches(shade, floorRole)).toBe(false);
+    expect(requirementMatches(wallSconce, floorRole)).toBe(false);
+    expect(requirementMatches(wallSconce, sconceRole)).toBe(true);
+  });
+
+  it("fails closed for unknown decor and unrelated furniture subtypes despite broad tags", () => {
+    const rugRole: CatalogRequirementSpec = {
+      id: "area_rug",
+      label: "Area rug",
+      matchTerms: ["rug", "runner"],
+    };
+    const pillowRole: CatalogRequirementSpec = {
+      id: "throw-pillows",
+      label: "Throw pillows",
+      matchTerms: ["pillows", "textiles"],
+    };
+    const sideTableRole: CatalogRequirementSpec = {
+      id: "side_table",
+      label: "Side table",
+      matchTerms: ["side table", "table"],
+    };
+    const chairRole: CatalogRequirementSpec = {
+      id: "accent_chair",
+      label: "Accent chair",
+      matchTerms: ["chair", "seating"],
+    };
+    const vase = item("vase", "Handmade Ceramic Vase", {
+      category: "decor",
+      styleTags: ["area rug", "throw pillows"],
+      notes: "Pairs beautifully with rugs and pillows.",
+    });
+    const foyerTable = item("foyer-table", "Narrow Foyer Table", {
+      category: "table",
+      widthIn: 36,
+      depthIn: 12,
+    });
+    const sofa = item("sofa", "Compact Linen Sofa", {
+      category: "sofa",
+      widthIn: 72,
+      depthIn: 34,
+    });
+
+    expect(requirementMatches(vase, rugRole)).toBe(false);
+    expect(requirementMatches(vase, pillowRole)).toBe(false);
+    expect(requirementMatches(foyerTable, sideTableRole)).toBe(false);
+    expect(requirementMatches(sofa, chairRole)).toBe(false);
+    expect(catalogCandidateRejectionReasons(
+      item("oversized-generic-rug", "Wool Area Rug", {
+        category: "rug",
+        widthIn: 96,
+        depthIn: 120,
+      }),
+      {
+        ...rugRole,
+        targetFootprintIn: { maxWidth: 90, maxDepth: 110 },
+      },
+    )).toContain("exceeds_target_footprint:96x120in>90x110in");
+  });
+
+  it("does not let general retrieval limits hide verified-image role alternatives", () => {
+    const uploadedLivingCatalog = Array.from({ length: 33 }, (_, index) => ({
+      id: `uploaded-${index}`,
+      imageUrls: [`https://catalog.test/uploaded-${index}.jpg`],
+    }));
+    expect(selectCatalogCandidateRows(uploadedLivingCatalog, 24, true)).toHaveLength(33);
+    expect(selectCatalogCandidateRows(uploadedLivingCatalog, 24, false)).toHaveLength(24);
   });
 
   it("ranks a coherent item ahead of a recently added but clashing item", () => {
@@ -221,6 +433,98 @@ describe("catalog casting", () => {
       [],
       program,
     )[0].id).toBe("z-fit");
+  });
+
+  it("allows a rug to quarter-turn inside its target rectangle without rotating furniture", () => {
+    const rugRole: CatalogRequirementSpec = {
+      id: "area-rug",
+      label: "Area rug",
+      priority: 1,
+      matchTerms: ["area rug", "rug"],
+      targetFootprintIn: { maxWidth: 132, maxDepth: 96 },
+    };
+    const attributes = {
+      version: 1 as const,
+      dominantColor: "warm neutral",
+      colorValue: "mid" as const,
+      undertone: "warm" as const,
+      primaryMaterial: "wool",
+      formality: "tailored" as const,
+      visualWeight: "medium" as const,
+      finish: "matte" as const,
+    };
+    const loloiPolly = item("loloi-polly", "Loloi Polly Wool Area Rug", {
+      category: "rug",
+      productSubcategory: "area rug",
+      widthIn: 95,
+      depthIn: 117,
+      heightIn: 0.2,
+      imageUrls: ["https://catalog.test/loloi-polly-verified-reference.jpg"],
+      visualAttributes: attributes,
+    });
+    const tooLarge = item("too-large-rug", "Loloi Polly Oversized Area Rug", {
+      category: "rug",
+      widthIn: 108,
+      depthIn: 144,
+      heightIn: 0.2,
+      imageUrls: ["https://catalog.test/too-large-rug.jpg"],
+      visualAttributes: attributes,
+    });
+    const freshRugProgram: RoomProgram = {
+      ...program,
+      maxPieces: 1,
+      roles: [{
+        id: rugRole.id,
+        label: rugRole.label,
+        priority: 1,
+        rationale: "Ground the seating group.",
+        matchTerms: rugRole.matchTerms,
+        materialBrief: "warm wool",
+        placementIntent: "under the seating group",
+        roleIntent: "catalog_opportunity",
+        targetFootprintIn: rugRole.targetFootprintIn,
+      }],
+    };
+
+    expect(requirementMatches(loloiPolly, rugRole)).toBe(true);
+    expect(isEarthyModernEligible(loloiPolly)).toBe(true);
+    expect(targetFootprintFitOrientation(loloiPolly, rugRole)).toBe("rotated_90");
+    expect(catalogCandidateRejectionReasons(loloiPolly, rugRole)).toEqual([]);
+    expect(scoreCatalogCandidateBreakdown(loloiPolly, rugRole, [], program).dimensionalScore)
+      .toBe(42);
+    expect(targetFootprintFitOrientation(tooLarge, rugRole)).toBeUndefined();
+    expect(catalogCandidateRejectionReasons(tooLarge, rugRole)).toContain(
+      "exceeds_target_footprint:108x144in>132x96in",
+    );
+
+    const chairRole: CatalogRequirementSpec = {
+      id: "accent-chair",
+      label: "Accent chair",
+      priority: 1,
+      matchTerms: ["accent chair"],
+      targetFootprintIn: rugRole.targetFootprintIn,
+    };
+    const chair = item("wide-chair", "Warm Upholstered Accent Chair", {
+      category: "chair",
+      widthIn: 95,
+      depthIn: 117,
+      heightIn: 32,
+      visualAttributes: attributes,
+    });
+    expect(targetFootprintFitOrientation(chair, chairRole)).toBeUndefined();
+    expect(catalogCandidateRejectionReasons(chair, chairRole)).toContain(
+      "exceeds_target_footprint:95x117in>132x96in",
+    );
+
+    const snapshot = buildFurnishingCandidateSnapshot(
+      "living-room",
+      [loloiPolly, tooLarge],
+      undefined,
+      freshRugProgram,
+      { preserveProgramRoles: true },
+    );
+    expect(snapshot.initialProductIds).toEqual(["loloi-polly"]);
+    expect(snapshot.requirements[0]?.alternatives[0]?.imageUrls).toEqual(loloiPolly.imageUrls);
   });
 
   it("strongly prefers fully measured major furniture over a photo-backed unmeasured alternative", () => {
@@ -454,6 +758,77 @@ describe("catalog casting", () => {
     expect(snapshot.initialProductIds)
       .toEqual(expect.arrayContaining(["curtains", "lamp"]));
     expect(snapshot.initialProductIds).not.toContain("sofa");
+  });
+
+  it("preserves every fresh frozen RoomProgram role and fails closed when no role candidate qualifies", () => {
+    const frozenProgram: RoomProgram = {
+      ...program,
+      maxPieces: 6,
+      roles: [
+        { id: "pillows", label: "Throw pillows", priority: 1, rationale: "soft layer", matchTerms: ["pillows"], materialBrief: "linen", placementIntent: "on sofa", roleIntent: "catalog_opportunity" },
+        { id: "rug", label: "Area rug", priority: 1, rationale: "grounding", matchTerms: ["area rug"], materialBrief: "wool", placementIntent: "under seating", roleIntent: "catalog_opportunity", targetFootprintIn: { maxWidth: 96, maxDepth: 120 } },
+        { id: "chair", label: "Accent chair", priority: 2, rationale: "seating", matchTerms: ["accent chair"], materialBrief: "wood and linen", placementIntent: "beside sofa", roleIntent: "catalog_opportunity", targetFootprintIn: { maxWidth: 32, maxDepth: 34 } },
+        { id: "side-table", label: "Side table", priority: 2, rationale: "surface", matchTerms: ["side table"], materialBrief: "walnut", placementIntent: "beside chair", roleIntent: "catalog_opportunity", targetFootprintIn: { maxWidth: 24, maxDepth: 24 } },
+        { id: "floor-lamp", label: "Floor lamp", priority: 2, rationale: "task light", matchTerms: ["floor lamp"], materialBrief: "aged brass", placementIntent: "beside chair", roleIntent: "catalog_opportunity" },
+        { id: "wall-art", label: "Large wall art", priority: 3, rationale: "focal point", matchTerms: ["large wall art"], materialBrief: "earth colors", placementIntent: "above console", roleIntent: "catalog_opportunity" },
+      ],
+    };
+    const easel = item("easel", "French Country Easel", {
+      category: "decor",
+      styleTags: ["throw pillows", "area rug", "accent chair", "side table", "floor lamp", "large wall art"],
+      notes: "Decor that coordinates with pillows, rugs, chairs, tables, lighting, and art.",
+      imageUrls: ["https://catalog.test/french-country-easel.jpg"],
+      widthIn: 18,
+      depthIn: 12,
+      heightIn: 60,
+    });
+
+    const freshSnapshot = buildFurnishingCandidateSnapshot(
+      "living-room",
+      [easel],
+      undefined,
+      frozenProgram,
+      { preserveProgramRoles: true },
+    );
+    const freshPlan = planRoomFurnishings(
+      "living-room",
+      [easel],
+      undefined,
+      frozenProgram,
+      { preserveProgramRoles: true },
+    );
+    expect(freshSnapshot.requirements.map((requirement) => requirement.requiredCategory))
+      .toEqual(frozenProgram.roles.map((role) => role.id));
+    expect(freshPlan.requirements.map((requirement) => ({
+      roleIntent: requirement.roleIntent,
+      targetFootprintIn: requirement.targetFootprintIn ?? null,
+    }))).toEqual(frozenProgram.roles.map((role) => ({
+      roleIntent: role.roleIntent,
+      targetFootprintIn: role.targetFootprintIn ?? null,
+    })));
+    expect(freshSnapshot.requirements.every((requirement) => requirement.alternatives.length === 0))
+      .toBe(true);
+    expect(freshSnapshot.initialProductIds).toEqual([]);
+    expect(freshSnapshot.initialSelections).toEqual([]);
+    expect(freshSnapshot.roleSelectionDiagnostics?.rolesSentToCatalogMatching)
+      .toEqual(frozenProgram.roles.map((role) => role.id));
+    expect(freshSnapshot.castingDiagnostics?.every((role) =>
+      role.candidates?.some((candidate) =>
+        candidate.productId === "easel" &&
+        candidate.rejectionReasons.includes("role_or_qualifier_mismatch")))).toBe(true);
+
+    const legacySnapshot = buildFurnishingCandidateSnapshot(
+      "living-room",
+      [easel],
+      undefined,
+      frozenProgram,
+    );
+    expect(legacySnapshot.requirements.map((requirement) => requirement.requiredCategory))
+      .not.toEqual(frozenProgram.roles.map((role) => role.id));
+    expect(legacySnapshot.requirements.map((requirement) => requirement.requiredCategory))
+      .toEqual([
+        "seating", "coffee-table", "area-rug", "lighting", "window-treatment", "storage",
+      ]);
   });
 
   it("records every rejection reason when a catalog role has zero matches", () => {

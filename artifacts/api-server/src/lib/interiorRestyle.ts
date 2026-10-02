@@ -1014,6 +1014,11 @@ export interface RoomFurnishingPlan {
   rolesSkippedBecauseFunctionExists?: Array<{ roleId: string; label: string; reason: string }>;
 }
 
+export interface RoomFurnishingPlanOptions {
+  /** Fresh catalog jobs must not replace immutable RoomProgram roles with generic fallbacks. */
+  preserveProgramRoles?: boolean;
+}
+
 /** Immutable, job-time catalog choices for each required furnishing role. */
 export interface FurnishingCandidateSnapshot {
   version: 1;
@@ -1201,6 +1206,7 @@ export function planRoomFurnishings(
   candidates: CatalogPromptItem[],
   dimensions?: RoomDimensions,
   roomProgram?: RoomProgram | null,
+  options: RoomFurnishingPlanOptions = {},
 ): RoomFurnishingPlan {
   const skippedFunctionRoles = roomProgram?.roles
     .filter((role) => role.roleIntent === "preserve_existing_function")
@@ -1225,7 +1231,7 @@ export function planRoomFurnishings(
       }))
     : null;
   let requirementPool = programRequirements ?? FURNISHING_PLANS[roomType] ?? DEFAULT_FURNISHING_PLAN;
-  if (roomProgram && requirementPool.every((requirement) =>
+  if (roomProgram && !options.preserveProgramRoles && requirementPool.every((requirement) =>
     rankCatalogCandidatesForRole(requirement, candidates, [], roomProgram).length === 0)) {
     const preservedText = roomProgram.roles
       .filter((role) => role.roleIntent === "preserve_existing_function")
@@ -1307,8 +1313,9 @@ export function buildFurnishingCandidateSnapshot(
   candidates: CatalogPromptItem[],
   dimensions?: RoomDimensions,
   roomProgram?: RoomProgram | null,
+  options: RoomFurnishingPlanOptions = {},
 ): FurnishingCandidateSnapshot {
-  const plan = planRoomFurnishings(roomType, candidates, dimensions, roomProgram);
+  const plan = planRoomFurnishings(roomType, candidates, dimensions, roomProgram, options);
   const requirements: FurnishingCandidateSnapshot["requirements"] = [];
   const castingDiagnostics: NonNullable<FurnishingCandidateSnapshot["castingDiagnostics"]> = [];
   const castForCoherence: CatalogPromptItem[] = [];

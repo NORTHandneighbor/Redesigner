@@ -1,15 +1,12 @@
 import app from "./app";
-import path from "node:path";
 import { logger } from "./lib/logger";
 import { startGuestObjectCleanup } from "./lib/guestCleanup";
 import { probeGraderHealth } from "./lib/interiorRestyle";
 import { resumeRestyleJobs } from "./lib/restyleJobs";
 import { resumeDesignDirectorV2Jobs } from "./lib/designDirectorV2";
-import { configuredRedesignPipelineVersion } from "./lib/redesignPipelineVersion";
-import {
-  configureDesignDirectorV2Exemplars,
-} from "./lib/designDirectorProviderV2";
-import { loadDesignQualityExemplars } from "./lib/designDirectorV2ExemplarExperiment";
+import { configuredRedesignPipelineVersion, isV2PipelineVersion } from "./lib/redesignPipelineVersion";
+import { bootstrapDesignDirectorV2Exemplars } from "./lib/designDirectorV2ExemplarBootstrap";
+import { previewDiagnosticsOnly, startPreviewBackgroundTasks } from "./lib/previewDiagnostics";
 
 const rawPort = process.env["PORT"];
 
@@ -25,13 +22,9 @@ const redesignPipelineVersion = configuredRedesignPipelineVersion();
 // V2 has four hash- and dimension-locked reasoning exemplars. Resolve them
 // before opening the listener so a missing or drifted authority fails startup,
 // never silently falling back to an unqualified prompt.
-if (redesignPipelineVersion === "v2") {
-  const cwd = process.cwd();
-  const workspaceRoot = cwd.endsWith(path.join("artifacts", "api-server"))
-    ? path.resolve(cwd, "../..")
-    : cwd;
-  const exemplars = await loadDesignQualityExemplars(workspaceRoot);
-  configureDesignDirectorV2Exemplars(exemplars);
+if (isV2PipelineVersion(redesignPipelineVersion)) {
+  const readiness = await bootstrapDesignDirectorV2Exemplars();
+  logger.info({ approvedExampleCount: readiness.count }, "Approved design-quality originals validated and configured");
 }
 
 if (Number.isNaN(port) || port <= 0) {
@@ -47,14 +40,14 @@ app.listen(port, (err) => {
   }
 
   logger.info({ port, redesignPipelineVersion }, "Server listening");
-  startGuestObjectCleanup();
-  void resumeRestyleJobs(pipelineLog);
-  if (redesignPipelineVersion === "v2") {
-    void resumeDesignDirectorV2Jobs(pipelineLog);
+  const diagnosticsOnly = previewDiagnosticsOnly();
+  startPreviewBackgroundTasks({
+    cleanup: () => startGuestObjectCleanup(),
+    resumeV1: () => { void resumeRestyleJobs(pipelineLog); },
+    resumeV2: () => { void resumeDesignDirectorV2Jobs(pipelineLog); },
+    probe: () => { void probeGraderHealth(pipelineLog).catch(() => {}); },
+  }, isV2PipelineVersion(redesignPipelineVersion), diagnosticsOnly);
+  if (diagnosticsOnly) {
+    logger.info({ diagnosticsOnly }, "Preview verification mode: automatic jobs, cleanup, and provider probes paused");
   }
-
-  // Non-blocking grader health check — logs a warning if the structural
-  // fidelity grader model is unreachable so silent skip is visible before
-  // any restyle request arrives.
-  probeGraderHealth(pipelineLog).catch(() => {/* never throws, but satisfy no-unhandled-rejection */});
 });

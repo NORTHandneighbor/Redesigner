@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build as esbuild } from "esbuild";
 import esbuildPluginPino from "esbuild-plugin-pino";
-import { rm } from "node:fs/promises";
+import { copyFile, mkdir, rm } from "node:fs/promises";
 
 // Plugins (e.g. 'esbuild-plugin-pino') may use `require` to resolve dependencies
 globalThis.require = createRequire(import.meta.url);
@@ -149,6 +149,24 @@ globalThis.__dirname = __bannerPath.dirname(globalThis.__filename);
     `,
     },
   });
+
+  // The production bundle is deployed from dist, while the approved originals
+  // live at the workspace root. Package only those existing authority files;
+  // the runtime loader verifies their locked hashes and pixel dimensions.
+  const approvedReferenceNames = [
+    "nn-quality-reference-01.png",
+    "nn-quality-reference-02.png",
+    "nn-quality-reference-03.png",
+    "nn-quality-reference-04.png",
+  ];
+  const packagedReferencesDir = path.join(distDir, "design-references");
+  await mkdir(packagedReferencesDir, { recursive: true });
+  for (const name of approvedReferenceNames) {
+    await copyFile(
+      path.resolve(artifactDir, "../../design-references", name),
+      path.join(packagedReferencesDir, name),
+    );
+  }
 }
 
 buildAll().catch((err) => {

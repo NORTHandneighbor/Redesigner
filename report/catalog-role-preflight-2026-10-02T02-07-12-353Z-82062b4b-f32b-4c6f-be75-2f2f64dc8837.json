@@ -1,0 +1,1957 @@
+{
+  "generatedAt": "2026-10-02T02:07:12.353Z",
+  "readOnly": true,
+  "providersCalled": false,
+  "plannerCalled": false,
+  "roomProgramGenerated": false,
+  "catalogEnrichmentCalled": false,
+  "catalogRoleMatchPolicy": "strict-product-types-v1",
+  "databaseWrites": 0,
+  "storageWrites": 0,
+  "job": {
+    "id": "a6e02a7d-29d3-43a4-b749-5b9b03c2ae3a",
+    "createdAt": "2026-10-02T01:28:05.533Z",
+    "roomType": "living-room",
+    "pipelineVersion": "v2-fresh",
+    "storedRoomProgramUsedUnchanged": true,
+    "storedRoomDimensionsUsedUnchanged": true
+  },
+  "databaseIntegrity": {
+    "catalogRecordCount": 23,
+    "jobRecordCount": 89,
+    "beforeCatalogFingerprint": "4889077bf246adadf661ac87e2e0a6fecb86c9ce105af5ca3ed48b9a0dbc4e28",
+    "afterCatalogFingerprint": "4889077bf246adadf661ac87e2e0a6fecb86c9ce105af5ca3ed48b9a0dbc4e28",
+    "beforeJobsFingerprint": "5baf2988d84a2e3301f8307a2343dc52aa3775ec9a887529a90345265483d031",
+    "afterJobsFingerprint": "5baf2988d84a2e3301f8307a2343dc52aa3775ec9a887529a90345265483d031",
+    "unchanged": true,
+    "activeJobsBefore": 0,
+    "activeJobsAfter": 0,
+    "activeJobCountRemainedZero": true
+  },
+  "candidatePool": {
+    "roomCompatibleCatalogRows": 16,
+    "matcherCandidateCount": 16,
+    "currentOriginalsVerifiedCandidateCount": 16,
+    "currentOriginalsVerifiedCandidates": [
+      {
+        "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+        "productName": "Carter's by DaVinci Arlo Recliner, Cozy Cream",
+        "category": "chair",
+        "productSubcategory": "chair",
+        "widthIn": 29,
+        "depthIn": 38,
+        "heightIn": 41.5,
+        "visualAttributes": {
+          "version": 1,
+          "dominantColor": "off-white",
+          "colorValue": "light",
+          "undertone": "neutral",
+          "primaryMaterial": "fabric upholstery",
+          "metalFinish": "black",
+          "formality": "casual",
+          "visualWeight": "substantial",
+          "finish": "matte"
+        },
+        "visualAttributesSource": "stored_catalog",
+        "verifiedCurrentImageCount": 2
+      },
+      {
+        "productId": "78195134-5e0b-415c-bd1e-162e22838420",
+        "productName": "Macy's Radley Couch",
+        "category": "sofa",
+        "productSubcategory": "sofa",
+        "widthIn": 148,
+        "depthIn": 113,
+        "heightIn": 30,
+        "visualAttributes": {
+          "version": 1,
+          "dominantColor": "neutral",
+          "colorValue": "mid",
+          "undertone": "cool",
+          "primaryMaterial": "wood",
+          "woodTone": "natural wood",
+          "metalFinish": "chrome",
+          "formality": "tailored",
+          "visualWeight": "medium",
+          "finish": "matte"
+        },
+        "visualAttributesSource": "local_text_inference",
+        "verifiedCurrentImageCount": 2
+      },
+      {
+        "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+        "productName": "Everett Long Wood Foyer Table",
+        "category": "table",
+        "productSubcategory": "table",
+        "widthIn": 71,
+        "depthIn": 16,
+        "heightIn": 32,
+        "visualAttributes": {
+          "version": 1,
+          "dominantColor": "light beige",
+          "colorValue": "light",
+          "undertone": "warm",
+          "primaryMaterial": "wood",
+          "woodTone": "natural light oak",
+          "formality": "tailored",
+          "visualWeight": "medium",
+          "finish": "matte"
+        },
+        "visualAttributesSource": "stored_catalog",
+        "verifiedCurrentImageCount": 2
+      },
+      {
+        "productId": "6ca36994-798f-4c5c-9820-ce5d369df016",
+        "productName": "Rattan Chandelier for Dining Room, Large Boho Pendant Light",
+        "category": "chandelier",
+        "productSubcategory": "lamp",
+        "widthIn": 18,
+        "depthIn": null,
+        "heightIn": 12,
+        "visualAttributes": {
+          "version": 1,
+          "dominantColor": "neutral",
+          "colorValue": "light",
+          "undertone": "neutral",
+          "primaryMaterial": "wood",
+          "woodTone": "natural wood",
+          "formality": "tailored",
+          "visualWeight": "medium",
+          "finish": "matte"
+        },
+        "visualAttributesSource": "local_text_inference",
+        "verifiedCurrentImageCount": 1
+      },
+      {
+        "productId": "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+        "productName": "French Country Easel",
+        "category": "decor",
+        "productSubcategory": "decor",
+        "widthIn": 20,
+        "depthIn": null,
+        "heightIn": 60,
+        "visualAttributes": {
+          "version": 1,
+          "dominantColor": "light brown",
+          "colorValue": "mid",
+          "undertone": "warm",
+          "primaryMaterial": "wood",
+          "woodTone": "light oak",
+          "formality": "tailored",
+          "visualWeight": "medium",
+          "finish": "matte"
+        },
+        "visualAttributesSource": "stored_catalog",
+        "verifiedCurrentImageCount": 1
+      },
+      {
+        "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+        "productName": "Loloi Chris Loves Julia Polly Cream/Sand Area Rug",
+        "category": "rug",
+        "productSubcategory": "rug",
+        "widthIn": 95,
+        "depthIn": 117,
+        "heightIn": null,
+        "visualAttributes": {
+          "version": 1,
+          "dominantColor": "beige",
+          "colorValue": "light",
+          "undertone": "warm",
+          "primaryMaterial": "textile",
+          "formality": "casual",
+          "visualWeight": "medium",
+          "finish": "matte"
+        },
+        "visualAttributesSource": "stored_catalog",
+        "verifiedCurrentImageCount": 2
+      },
+      {
+        "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+        "productName": "DISTRESSED VINTAGE KENDRA ASH IN GREY-BROWN RUG",
+        "category": "rug",
+        "productSubcategory": "rug",
+        "widthIn": 96,
+        "depthIn": 120,
+        "heightIn": null,
+        "visualAttributes": {
+          "version": 1,
+          "dominantColor": "gray",
+          "colorValue": "light",
+          "undertone": "cool",
+          "primaryMaterial": "textile rug",
+          "formality": "formal",
+          "visualWeight": "medium",
+          "finish": "matte"
+        },
+        "visualAttributesSource": "stored_catalog",
+        "verifiedCurrentImageCount": 1
+      },
+      {
+        "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+        "productName": "Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet",
+        "category": "rug",
+        "productSubcategory": "rug",
+        "widthIn": 108,
+        "depthIn": 144,
+        "heightIn": null,
+        "visualAttributes": {
+          "version": 1,
+          "dominantColor": "beige",
+          "colorValue": "light",
+          "undertone": "warm",
+          "primaryMaterial": "textile",
+          "woodTone": "light oak",
+          "metalFinish": "black",
+          "formality": "tailored",
+          "visualWeight": "medium",
+          "finish": "matte"
+        },
+        "visualAttributesSource": "stored_catalog",
+        "verifiedCurrentImageCount": 1
+      },
+      {
+        "productId": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+        "productName": "Washable Bedroom Rug Non Slip Soft Large Carpet",
+        "category": "rug",
+        "productSubcategory": "rug",
+        "widthIn": 108,
+        "depthIn": 144,
+        "heightIn": null,
+        "visualAttributes": {
+          "version": 1,
+          "dominantColor": "ivory",
+          "colorValue": "light",
+          "undertone": "warm",
+          "primaryMaterial": "textile rug",
+          "formality": "casual",
+          "visualWeight": "medium",
+          "finish": "matte"
+        },
+        "visualAttributesSource": "stored_catalog",
+        "verifiedCurrentImageCount": 1
+      },
+      {
+        "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+        "productName": "Dominique 3-light Chandelier",
+        "category": "chandelier",
+        "productSubcategory": "lamp",
+        "widthIn": 22,
+        "depthIn": null,
+        "heightIn": null,
+        "visualAttributes": {
+          "version": 1,
+          "dominantColor": "oak",
+          "colorValue": "light",
+          "undertone": "warm",
+          "primaryMaterial": "oak",
+          "woodTone": "oak",
+          "formality": "tailored",
+          "visualWeight": "medium",
+          "finish": "matte"
+        },
+        "visualAttributesSource": "local_text_inference",
+        "verifiedCurrentImageCount": 2
+      },
+      {
+        "productId": "fbdbd2c7-30af-4952-8463-90538458efdd",
+        "productName": "Oversized Farmhouse Chandelier with Shades, 6-Light Foyer Chandelier",
+        "category": "chandelier",
+        "productSubcategory": "lamp",
+        "widthIn": 47,
+        "depthIn": null,
+        "heightIn": null,
+        "visualAttributes": {
+          "version": 1,
+          "dominantColor": "black",
+          "colorValue": "dark",
+          "undertone": "neutral",
+          "primaryMaterial": "metal",
+          "metalFinish": "metal",
+          "formality": "tailored",
+          "visualWeight": "substantial",
+          "finish": "matte"
+        },
+        "visualAttributesSource": "local_text_inference",
+        "verifiedCurrentImageCount": 1
+      },
+      {
+        "productId": "2b426cae-e311-4c79-9a84-3e7734974521",
+        "productName": "Lucca Iron Chandelier",
+        "category": "lamp",
+        "productSubcategory": "lamp",
+        "widthIn": 50,
+        "depthIn": null,
+        "heightIn": null,
+        "visualAttributes": {
+          "version": 1,
+          "dominantColor": "neutral",
+          "colorValue": "mid",
+          "undertone": "neutral",
+          "primaryMaterial": "unspecified material",
+          "metalFinish": "iron",
+          "formality": "tailored",
+          "visualWeight": "medium",
+          "finish": "matte"
+        },
+        "visualAttributesSource": "local_text_inference",
+        "verifiedCurrentImageCount": 1
+      },
+      {
+        "productId": "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+        "productName": "Black Farmhouse Candle Chandelier",
+        "category": "lamp",
+        "productSubcategory": "lamp",
+        "widthIn": 26,
+        "depthIn": null,
+        "heightIn": null,
+        "visualAttributes": {
+          "version": 1,
+          "dominantColor": "black",
+          "colorValue": "dark",
+          "undertone": "neutral",
+          "primaryMaterial": "metal",
+          "metalFinish": "metal",
+          "formality": "tailored",
+          "visualWeight": "medium",
+          "finish": "matte"
+        },
+        "visualAttributesSource": "local_text_inference",
+        "verifiedCurrentImageCount": 2
+      },
+      {
+        "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+        "productName": "Classic Voile Sheer Curtain, Set of 2",
+        "category": "decor",
+        "productSubcategory": "decor",
+        "widthIn": null,
+        "depthIn": null,
+        "heightIn": null,
+        "visualAttributes": {
+          "version": 1,
+          "dominantColor": "white",
+          "colorValue": "light",
+          "undertone": "neutral",
+          "primaryMaterial": "sheer fabric",
+          "metalFinish": "black",
+          "formality": "casual",
+          "visualWeight": "light",
+          "finish": "matte"
+        },
+        "visualAttributesSource": "stored_catalog",
+        "verifiedCurrentImageCount": 1
+      },
+      {
+        "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+        "productName": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee",
+        "category": "lamp",
+        "productSubcategory": "lamp",
+        "widthIn": null,
+        "depthIn": null,
+        "heightIn": null,
+        "visualAttributes": {
+          "version": 1,
+          "dominantColor": "dark brown",
+          "colorValue": "dark",
+          "undertone": "warm",
+          "primaryMaterial": "wood",
+          "woodTone": "dark walnut",
+          "metalFinish": "black",
+          "formality": "tailored",
+          "visualWeight": "substantial",
+          "finish": "satin"
+        },
+        "visualAttributesSource": "stored_catalog",
+        "verifiedCurrentImageCount": 2
+      },
+      {
+        "productId": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+        "productName": "Performance Mini Stripe Rug",
+        "category": "rug",
+        "productSubcategory": "rug",
+        "widthIn": null,
+        "depthIn": null,
+        "heightIn": null,
+        "visualAttributes": {
+          "version": 1,
+          "dominantColor": "off-white with navy stripes",
+          "colorValue": "light",
+          "undertone": "cool",
+          "primaryMaterial": "textile",
+          "formality": "casual",
+          "visualWeight": "light",
+          "finish": "matte"
+        },
+        "visualAttributesSource": "stored_catalog",
+        "verifiedCurrentImageCount": 1
+      }
+    ],
+    "productsPassedToDesignDirectorCount": 1,
+    "productsPassedToDesignDirector": [
+      {
+        "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+        "productName": "Loloi Chris Loves Julia Polly Cream/Sand Area Rug",
+        "category": "rug",
+        "productSubcategory": "rug",
+        "widthIn": 95,
+        "depthIn": 117,
+        "heightIn": null,
+        "visualAttributes": {
+          "version": 1,
+          "dominantColor": "beige",
+          "colorValue": "light",
+          "undertone": "warm",
+          "primaryMaterial": "textile",
+          "formality": "casual",
+          "visualWeight": "medium",
+          "finish": "matte"
+        },
+        "visualAttributesSource": "stored_catalog"
+      }
+    ],
+    "currentOriginalsVerifiedImageCount": 23,
+    "referenceVerificationWarnings": [],
+    "visualAttributeInferenceCount": 6,
+    "visualAttributeMethod": "stored catalog visual attributes where present; deterministic local text inference otherwise; no vision or enrichment"
+  },
+  "approvedLocalDesignExemplars": {
+    "validatedCount": 4,
+    "manifest": [
+      {
+        "filename": "design-references/nn-quality-reference-01.png",
+        "sha256": "32d7c53a566c1eca4ec2c4a0353feaf30d09a8b06c2b70adff81ff6510fe1651",
+        "headers": {
+          "width": 1254,
+          "height": 1254
+        }
+      },
+      {
+        "filename": "design-references/nn-quality-reference-02.png",
+        "sha256": "c1e5dc766367f7e4ff0b41f7e6ae891e867d484317e02c26b623f75fd965dd5c",
+        "headers": {
+          "width": 1448,
+          "height": 1086
+        }
+      },
+      {
+        "filename": "design-references/nn-quality-reference-03.png",
+        "sha256": "d4e0b1cb649d951eec6378acee511dbc0a052cae5da31e7f06efcb3ee0d76a29",
+        "headers": {
+          "width": 1254,
+          "height": 1254
+        }
+      },
+      {
+        "filename": "design-references/nn-quality-reference-04.png",
+        "sha256": "34f9f20ed5fd694bb96152589df5f2ddb92669201d30ddada9381bbdcf1a0c16",
+        "headers": {
+          "width": 1402,
+          "height": 1122
+        }
+      }
+    ],
+    "modelInstanceCreated": false,
+    "providerCalled": false
+  },
+  "snapshotRoleResolution": {
+    "storedProgramRoleIds": [
+      "hero-seating-chair",
+      "support-side-table",
+      "support-floor-lamp",
+      "support-art-large",
+      "support-throw-pair",
+      "optional-rug-layer"
+    ],
+    "persistedSnapshotRequirementIds": [
+      "hero-seating-chair",
+      "support-side-table",
+      "support-floor-lamp",
+      "support-art-large",
+      "support-throw-pair",
+      "optional-rug-layer"
+    ],
+    "currentPureSnapshotRequirementIds": [
+      "hero-seating-chair",
+      "support-side-table",
+      "support-floor-lamp",
+      "support-art-large",
+      "support-throw-pair",
+      "optional-rug-layer"
+    ],
+    "currentPureSnapshotMatchesStoredProgramRoles": true,
+    "currentSnapshotUsedFallbackRoles": false,
+    "preserveProgramRoles": true,
+    "directRankMatchesActualSnapshotDiagnostics": true,
+    "diagnosticsSource": "actual_buildFurnishingCandidateSnapshot"
+  },
+  "priorPreflightAttempts": [
+    {
+      "reportPath": "report/catalog-role-preflight-2026-10-02T01-50-33-757Z-09aeb08e-b94f-40f6-af5f-612e33d447b8.json",
+      "validity": "invalid",
+      "reason": "Role diagnostics were joined against frozen role IDs after the snapshot silently switched to fallback role IDs.",
+      "artifactPreserved": false
+    },
+    {
+      "reportPath": "report/catalog-role-preflight-2026-10-02T01-51-47-343Z-cc29362a-5e69-461e-bb3b-08095cf665eb.json",
+      "validity": "invalid",
+      "reason": "The report disclosed generic fallback roles instead of asserting the exact frozen role IDs.",
+      "artifactPreserved": false
+    },
+    {
+      "reportPath": "report/catalog-role-preflight-2026-10-02T02-01-30-182Z-5c08e7c0-0ae7-4403-a09e-b69988ee2cda.json",
+      "validity": "direct-diagnostic-only",
+      "reason": "Direct frozen-role rank diagnostics were captured while the actual pure snapshot still used fallback roles; not a production-shaped snapshot report.",
+      "artifactPreserved": true
+    }
+  ],
+  "storedRoomProgramRoles": [
+    {
+      "roleId": "hero-seating-chair",
+      "label": "Accent lounge chair",
+      "roleIntent": "catalog_opportunity",
+      "targetFootprintIn": {
+        "maxDepth": 36,
+        "maxWidth": 34
+      },
+      "matchTerms": [
+        "walnut accent chair",
+        "charcoal upholstered lounge chair",
+        "walnut and linen occasional chair",
+        "modern club chair aged brass detail"
+      ],
+      "snapshotRequirementMatched": true
+    },
+    {
+      "roleId": "support-side-table",
+      "label": "Side table",
+      "roleIntent": "catalog_opportunity",
+      "targetFootprintIn": {
+        "maxDepth": 18,
+        "maxWidth": 18
+      },
+      "matchTerms": [
+        "walnut side table",
+        "bronze accent table",
+        "round ceramic side table",
+        "small modern drink table"
+      ],
+      "snapshotRequirementMatched": true
+    },
+    {
+      "roleId": "support-floor-lamp",
+      "label": "Floor lamp",
+      "roleIntent": "catalog_opportunity",
+      "targetFootprintIn": {
+        "maxDepth": 18,
+        "maxWidth": 18
+      },
+      "matchTerms": [
+        "arched floor lamp blackened steel",
+        "aged brass floor lamp linen shade",
+        "modern task floor lamp",
+        "slim sculptural floor lamp"
+      ],
+      "snapshotRequirementMatched": true
+    },
+    {
+      "roleId": "support-art-large",
+      "label": "Large wall art",
+      "roleIntent": "catalog_opportunity",
+      "targetFootprintIn": {
+        "maxDepth": 2,
+        "maxWidth": 54
+      },
+      "matchTerms": [
+        "abstract wall art rust",
+        "textile art warm taupe and rust",
+        "architectural drawing charcoal",
+        "large framed artwork earthy modern"
+      ],
+      "snapshotRequirementMatched": true
+    },
+    {
+      "roleId": "support-throw-pair",
+      "label": "Throw pillows pair",
+      "roleIntent": "catalog_opportunity",
+      "targetFootprintIn": {
+        "maxDepth": 6,
+        "maxWidth": 22
+      },
+      "matchTerms": [
+        "linen throw pillow rust",
+        "wool pillow charcoal",
+        "textured lumbar pillow warm taupe",
+        "modern accent pillows earthy"
+      ],
+      "snapshotRequirementMatched": true
+    },
+    {
+      "roleId": "optional-rug-layer",
+      "label": "Area rug",
+      "roleIntent": "catalog_opportunity",
+      "targetFootprintIn": {
+        "maxDepth": 96,
+        "maxWidth": 132
+      },
+      "matchTerms": [
+        "wool area rug warm taupe",
+        "abstract rug charcoal rust",
+        "low-pile modern rug earthy tones",
+        "large living room rug wool"
+      ],
+      "snapshotRequirementMatched": true
+    }
+  ],
+  "roles": [
+    {
+      "roleId": "hero-seating-chair",
+      "label": "Accent lounge chair",
+      "roleOrigin": "frozen_room_program",
+      "roleIntent": "catalog_opportunity",
+      "targetFootprintIn": {
+        "maxDepth": 36,
+        "maxWidth": 34
+      },
+      "matchTerms": [
+        "walnut accent chair",
+        "charcoal upholstered lounge chair",
+        "walnut and linen occasional chair",
+        "modern club chair aged brass detail"
+      ],
+      "alternatives": [],
+      "castingDiagnostics": {
+        "selectedProductId": null,
+        "selectedProductName": null,
+        "totalScore": null,
+        "coherenceScore": null,
+        "runnersUp": [],
+        "candidates": [
+          {
+            "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+            "productName": "Carter's by DaVinci Arlo Recliner, Cozy Cream",
+            "accepted": false,
+            "rejectionReasons": [
+              "earthy_modern_style_ineligible",
+              "exceeds_target_footprint:29x38in>34x36in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "78195134-5e0b-415c-bd1e-162e22838420",
+            "productName": "Macy's Radley Couch",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible",
+              "exceeds_target_footprint:148x113in>34x36in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+            "productName": "Everett Long Wood Foyer Table",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:71x16in>34x36in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "6ca36994-798f-4c5c-9820-ce5d369df016",
+            "productName": "Rattan Chandelier for Dining Room, Large Boho Pendant Light",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+            "productName": "French Country Easel",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+            "productName": "Loloi Chris Loves Julia Polly Cream/Sand Area Rug",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:95x117in>34x36in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+            "productName": "DISTRESSED VINTAGE KENDRA ASH IN GREY-BROWN RUG",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible",
+              "exceeds_target_footprint:96x120in>34x36in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+            "productName": "Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:108x144in>34x36in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+            "productName": "Washable Bedroom Rug Non Slip Soft Large Carpet",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:108x144in>34x36in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+            "productName": "Dominique 3-light Chandelier",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "fbdbd2c7-30af-4952-8463-90538458efdd",
+            "productName": "Oversized Farmhouse Chandelier with Shades, 6-Light Foyer Chandelier",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "2b426cae-e311-4c79-9a84-3e7734974521",
+            "productName": "Lucca Iron Chandelier",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+            "productName": "Black Farmhouse Candle Chandelier",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+            "productName": "Classic Voile Sheer Curtain, Set of 2",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+            "productName": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+            "productName": "Performance Mini Stripe Rug",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          }
+        ]
+      },
+      "photoVerifiedCurrentCandidateCount": 0
+    },
+    {
+      "roleId": "support-side-table",
+      "label": "Side table",
+      "roleOrigin": "frozen_room_program",
+      "roleIntent": "catalog_opportunity",
+      "targetFootprintIn": {
+        "maxDepth": 18,
+        "maxWidth": 18
+      },
+      "matchTerms": [
+        "walnut side table",
+        "bronze accent table",
+        "round ceramic side table",
+        "small modern drink table"
+      ],
+      "alternatives": [],
+      "castingDiagnostics": {
+        "selectedProductId": null,
+        "selectedProductName": null,
+        "totalScore": null,
+        "coherenceScore": null,
+        "runnersUp": [],
+        "candidates": [
+          {
+            "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+            "productName": "Carter's by DaVinci Arlo Recliner, Cozy Cream",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible",
+              "exceeds_target_footprint:29x38in>18x18in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "78195134-5e0b-415c-bd1e-162e22838420",
+            "productName": "Macy's Radley Couch",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible",
+              "exceeds_target_footprint:148x113in>18x18in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+            "productName": "Everett Long Wood Foyer Table",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:71x16in>18x18in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "6ca36994-798f-4c5c-9820-ce5d369df016",
+            "productName": "Rattan Chandelier for Dining Room, Large Boho Pendant Light",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+            "productName": "French Country Easel",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+            "productName": "Loloi Chris Loves Julia Polly Cream/Sand Area Rug",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:95x117in>18x18in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+            "productName": "DISTRESSED VINTAGE KENDRA ASH IN GREY-BROWN RUG",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible",
+              "exceeds_target_footprint:96x120in>18x18in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+            "productName": "Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:108x144in>18x18in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+            "productName": "Washable Bedroom Rug Non Slip Soft Large Carpet",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:108x144in>18x18in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+            "productName": "Dominique 3-light Chandelier",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "fbdbd2c7-30af-4952-8463-90538458efdd",
+            "productName": "Oversized Farmhouse Chandelier with Shades, 6-Light Foyer Chandelier",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "2b426cae-e311-4c79-9a84-3e7734974521",
+            "productName": "Lucca Iron Chandelier",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+            "productName": "Black Farmhouse Candle Chandelier",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+            "productName": "Classic Voile Sheer Curtain, Set of 2",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+            "productName": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+            "productName": "Performance Mini Stripe Rug",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          }
+        ]
+      },
+      "photoVerifiedCurrentCandidateCount": 0
+    },
+    {
+      "roleId": "support-floor-lamp",
+      "label": "Floor lamp",
+      "roleOrigin": "frozen_room_program",
+      "roleIntent": "catalog_opportunity",
+      "targetFootprintIn": {
+        "maxDepth": 18,
+        "maxWidth": 18
+      },
+      "matchTerms": [
+        "arched floor lamp blackened steel",
+        "aged brass floor lamp linen shade",
+        "modern task floor lamp",
+        "slim sculptural floor lamp"
+      ],
+      "alternatives": [],
+      "castingDiagnostics": {
+        "selectedProductId": null,
+        "selectedProductName": null,
+        "totalScore": null,
+        "coherenceScore": null,
+        "runnersUp": [],
+        "candidates": [
+          {
+            "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+            "productName": "Carter's by DaVinci Arlo Recliner, Cozy Cream",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible",
+              "exceeds_target_footprint:29x38in>18x18in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "78195134-5e0b-415c-bd1e-162e22838420",
+            "productName": "Macy's Radley Couch",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible",
+              "exceeds_target_footprint:148x113in>18x18in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+            "productName": "Everett Long Wood Foyer Table",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:71x16in>18x18in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "6ca36994-798f-4c5c-9820-ce5d369df016",
+            "productName": "Rattan Chandelier for Dining Room, Large Boho Pendant Light",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+            "productName": "French Country Easel",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+            "productName": "Loloi Chris Loves Julia Polly Cream/Sand Area Rug",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:95x117in>18x18in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+            "productName": "DISTRESSED VINTAGE KENDRA ASH IN GREY-BROWN RUG",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible",
+              "exceeds_target_footprint:96x120in>18x18in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+            "productName": "Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:108x144in>18x18in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+            "productName": "Washable Bedroom Rug Non Slip Soft Large Carpet",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:108x144in>18x18in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+            "productName": "Dominique 3-light Chandelier",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "fbdbd2c7-30af-4952-8463-90538458efdd",
+            "productName": "Oversized Farmhouse Chandelier with Shades, 6-Light Foyer Chandelier",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "2b426cae-e311-4c79-9a84-3e7734974521",
+            "productName": "Lucca Iron Chandelier",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+            "productName": "Black Farmhouse Candle Chandelier",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+            "productName": "Classic Voile Sheer Curtain, Set of 2",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+            "productName": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+            "productName": "Performance Mini Stripe Rug",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          }
+        ]
+      },
+      "photoVerifiedCurrentCandidateCount": 0
+    },
+    {
+      "roleId": "support-art-large",
+      "label": "Large wall art",
+      "roleOrigin": "frozen_room_program",
+      "roleIntent": "catalog_opportunity",
+      "targetFootprintIn": {
+        "maxDepth": 2,
+        "maxWidth": 54
+      },
+      "matchTerms": [
+        "abstract wall art rust",
+        "textile art warm taupe and rust",
+        "architectural drawing charcoal",
+        "large framed artwork earthy modern"
+      ],
+      "alternatives": [],
+      "castingDiagnostics": {
+        "selectedProductId": null,
+        "selectedProductName": null,
+        "totalScore": null,
+        "coherenceScore": null,
+        "runnersUp": [],
+        "candidates": [
+          {
+            "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+            "productName": "Carter's by DaVinci Arlo Recliner, Cozy Cream",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible",
+              "exceeds_target_footprint:29x38in>54x2in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "78195134-5e0b-415c-bd1e-162e22838420",
+            "productName": "Macy's Radley Couch",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible",
+              "exceeds_target_footprint:148x113in>54x2in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+            "productName": "Everett Long Wood Foyer Table",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:71x16in>54x2in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "6ca36994-798f-4c5c-9820-ce5d369df016",
+            "productName": "Rattan Chandelier for Dining Room, Large Boho Pendant Light",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+            "productName": "French Country Easel",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+            "productName": "Loloi Chris Loves Julia Polly Cream/Sand Area Rug",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:95x117in>54x2in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+            "productName": "DISTRESSED VINTAGE KENDRA ASH IN GREY-BROWN RUG",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible",
+              "exceeds_target_footprint:96x120in>54x2in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+            "productName": "Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:108x144in>54x2in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+            "productName": "Washable Bedroom Rug Non Slip Soft Large Carpet",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:108x144in>54x2in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+            "productName": "Dominique 3-light Chandelier",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "fbdbd2c7-30af-4952-8463-90538458efdd",
+            "productName": "Oversized Farmhouse Chandelier with Shades, 6-Light Foyer Chandelier",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "2b426cae-e311-4c79-9a84-3e7734974521",
+            "productName": "Lucca Iron Chandelier",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+            "productName": "Black Farmhouse Candle Chandelier",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+            "productName": "Classic Voile Sheer Curtain, Set of 2",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+            "productName": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+            "productName": "Performance Mini Stripe Rug",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          }
+        ]
+      },
+      "photoVerifiedCurrentCandidateCount": 0
+    },
+    {
+      "roleId": "support-throw-pair",
+      "label": "Throw pillows pair",
+      "roleOrigin": "frozen_room_program",
+      "roleIntent": "catalog_opportunity",
+      "targetFootprintIn": {
+        "maxDepth": 6,
+        "maxWidth": 22
+      },
+      "matchTerms": [
+        "linen throw pillow rust",
+        "wool pillow charcoal",
+        "textured lumbar pillow warm taupe",
+        "modern accent pillows earthy"
+      ],
+      "alternatives": [],
+      "castingDiagnostics": {
+        "selectedProductId": null,
+        "selectedProductName": null,
+        "totalScore": null,
+        "coherenceScore": null,
+        "runnersUp": [],
+        "candidates": [
+          {
+            "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+            "productName": "Carter's by DaVinci Arlo Recliner, Cozy Cream",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible",
+              "exceeds_target_footprint:29x38in>22x6in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "78195134-5e0b-415c-bd1e-162e22838420",
+            "productName": "Macy's Radley Couch",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible",
+              "exceeds_target_footprint:148x113in>22x6in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+            "productName": "Everett Long Wood Foyer Table",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:71x16in>22x6in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "6ca36994-798f-4c5c-9820-ce5d369df016",
+            "productName": "Rattan Chandelier for Dining Room, Large Boho Pendant Light",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+            "productName": "French Country Easel",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+            "productName": "Loloi Chris Loves Julia Polly Cream/Sand Area Rug",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:95x117in>22x6in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+            "productName": "DISTRESSED VINTAGE KENDRA ASH IN GREY-BROWN RUG",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible",
+              "exceeds_target_footprint:96x120in>22x6in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+            "productName": "Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:108x144in>22x6in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+            "productName": "Washable Bedroom Rug Non Slip Soft Large Carpet",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "exceeds_target_footprint:108x144in>22x6in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+            "productName": "Dominique 3-light Chandelier",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "fbdbd2c7-30af-4952-8463-90538458efdd",
+            "productName": "Oversized Farmhouse Chandelier with Shades, 6-Light Foyer Chandelier",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "2b426cae-e311-4c79-9a84-3e7734974521",
+            "productName": "Lucca Iron Chandelier",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+            "productName": "Black Farmhouse Candle Chandelier",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+            "productName": "Classic Voile Sheer Curtain, Set of 2",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+            "productName": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+            "productName": "Performance Mini Stripe Rug",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          }
+        ]
+      },
+      "photoVerifiedCurrentCandidateCount": 0
+    },
+    {
+      "roleId": "optional-rug-layer",
+      "label": "Area rug",
+      "roleOrigin": "frozen_room_program",
+      "roleIntent": "catalog_opportunity",
+      "targetFootprintIn": {
+        "maxDepth": 96,
+        "maxWidth": 132
+      },
+      "matchTerms": [
+        "wool area rug warm taupe",
+        "abstract rug charcoal rust",
+        "low-pile modern rug earthy tones",
+        "large living room rug wool"
+      ],
+      "alternatives": [
+        {
+          "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+          "productName": "Loloi Chris Loves Julia Polly Cream/Sand Area Rug",
+          "category": "rug",
+          "productSubcategory": "rug",
+          "widthIn": 95,
+          "depthIn": 117,
+          "heightIn": null,
+          "visualAttributes": {
+            "version": 1,
+            "dominantColor": "beige",
+            "colorValue": "light",
+            "undertone": "warm",
+            "primaryMaterial": "textile",
+            "formality": "casual",
+            "visualWeight": "medium",
+            "finish": "matte"
+          },
+          "visualAttributesSource": "stored_catalog",
+          "footprintFitOrientation": "rotated_90",
+          "totalScore": 1132,
+          "coherenceScore": 0
+        }
+      ],
+      "castingDiagnostics": {
+        "selectedProductId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+        "selectedProductName": "Loloi Chris Loves Julia Polly Cream/Sand Area Rug",
+        "totalScore": 1132,
+        "coherenceScore": 0,
+        "runnersUp": [],
+        "candidates": [
+          {
+            "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+            "productName": "Carter's by DaVinci Arlo Recliner, Cozy Cream",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "78195134-5e0b-415c-bd1e-162e22838420",
+            "productName": "Macy's Radley Couch",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "earthy_modern_style_ineligible",
+              "exceeds_target_footprint:148x113in>132x96in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+            "productName": "Everett Long Wood Foyer Table",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "6ca36994-798f-4c5c-9820-ce5d369df016",
+            "productName": "Rattan Chandelier for Dining Room, Large Boho Pendant Light",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "ea0aff5c-b4a9-423c-bd79-15f3714021ef",
+            "productName": "French Country Easel",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+            "productName": "Loloi Chris Loves Julia Polly Cream/Sand Area Rug",
+            "accepted": true,
+            "rejectionReasons": [],
+            "totalScore": 1132,
+            "coherenceScore": 0,
+            "rank": 0
+          },
+          {
+            "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+            "productName": "DISTRESSED VINTAGE KENDRA ASH IN GREY-BROWN RUG",
+            "accepted": false,
+            "rejectionReasons": [
+              "earthy_modern_style_ineligible"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+            "productName": "Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet",
+            "accepted": false,
+            "rejectionReasons": [
+              "exceeds_target_footprint:108x144in>132x96in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+            "productName": "Washable Bedroom Rug Non Slip Soft Large Carpet",
+            "accepted": false,
+            "rejectionReasons": [
+              "exceeds_target_footprint:108x144in>132x96in"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "f6b4bdc6-b8e8-412a-8f8e-65b583d16066",
+            "productName": "Dominique 3-light Chandelier",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "fbdbd2c7-30af-4952-8463-90538458efdd",
+            "productName": "Oversized Farmhouse Chandelier with Shades, 6-Light Foyer Chandelier",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "2b426cae-e311-4c79-9a84-3e7734974521",
+            "productName": "Lucca Iron Chandelier",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "c3ae85c7-860d-4fbb-b9aa-d54639de2591",
+            "productName": "Black Farmhouse Candle Chandelier",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+            "productName": "Classic Voile Sheer Curtain, Set of 2",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+            "productName": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee",
+            "accepted": false,
+            "rejectionReasons": [
+              "role_or_qualifier_mismatch",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          },
+          {
+            "productId": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+            "productName": "Performance Mini Stripe Rug",
+            "accepted": false,
+            "rejectionReasons": [
+              "earthy_modern_style_ineligible",
+              "missing_dimensions_for_target_footprint"
+            ],
+            "totalScore": null,
+            "coherenceScore": null,
+            "rank": null
+          }
+        ]
+      },
+      "photoVerifiedCurrentCandidateCount": 1
+    }
+  ]
+}

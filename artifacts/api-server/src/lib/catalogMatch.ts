@@ -23,8 +23,21 @@ export interface CatalogImageCandidate {
 }
 
 export interface CatalogMatchOptions {
-  /** Include room-compatible rows without any image metadata for explicit fresh-job warnings. */
+  /**
+   * Fresh catalog furnishing needs role casting to see every room-compatible
+   * product before verified-image filtering, including products beyond the
+   * general-purpose retrieval limit and rows without reference metadata.
+   */
   includeMissingReferenceMetadata?: boolean;
+}
+
+/** Fresh casting must not let retrieval rank/limit hide a valid role alternative. */
+export function selectCatalogCandidateRows<T>(
+  matched: T[],
+  limit: number,
+  includeAllRoomMatches: boolean,
+): T[] {
+  return includeAllRoomMatches ? matched : matched.slice(0, limit);
 }
 
 function resolutionHint(source: string): number {
@@ -219,14 +232,11 @@ export async function matchCatalogItems(
     rejectedProducts: rejected,
   }, "Ranked room-compatible catalog products");
 
-  const selectedRows = matched.slice(0, limit);
-  const selectedIds = new Set(selectedRows.map((row) => row.id));
-  const candidateRows = options.includeMissingReferenceMetadata
-    ? [
-        ...selectedRows,
-        ...matched.filter((row) => !selectedIds.has(row.id) && !hasCurrentImageMetadata(row)),
-      ]
-    : selectedRows;
+  const candidateRows = selectCatalogCandidateRows(
+    matched,
+    limit,
+    Boolean(options.includeMissingReferenceMetadata),
+  );
   return Promise.all(
     candidateRows.map(async (r) => {
       // Sign product photos (primary + extra angles) so the model can see the

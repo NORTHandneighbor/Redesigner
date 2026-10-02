@@ -110,7 +110,11 @@ vi.mock("drizzle-orm", () => ({
   and: vi.fn((...conditions: unknown[]) => conditions),
 }));
 
-import { isValidatedRendererRetry, startDesignDirectorV2Job } from "./designDirectorV2.js";
+import {
+  candidatesForCatalogSnapshot,
+  isValidatedRendererRetry,
+  startDesignDirectorV2Job,
+} from "./designDirectorV2.js";
 
 const plan = {
   roomType: "home-office",
@@ -137,6 +141,34 @@ const plan = {
     compositionAssessment: "The visible room feels intentionally balanced and complete.",
   },
 };
+
+describe("V2 catalog candidate pool", () => {
+  it("passes all fresh role alternatives to planning but preserves legacy selected-only pools", () => {
+    const selected = { id: "chair-a", name: "Chair A", category: "chair" };
+    const runnerUp = { id: "chair-b", name: "Chair B", category: "chair" };
+    const rug = { id: "rug-a", name: "Area Rug", category: "rug" };
+    const snapshot = {
+      initialProductIds: ["chair-a"],
+      requirements: [
+        {
+          requiredCategory: "chair",
+          label: "Accent chair",
+          alternatives: [selected, runnerUp],
+        },
+        {
+          requiredCategory: "area-rug",
+          label: "Area rug",
+          alternatives: [selected, rug],
+        },
+      ],
+    };
+
+    expect(candidatesForCatalogSnapshot(snapshot, true).map((item) => item.id))
+      .toEqual(["chair-a", "chair-b", "rug-a"]);
+    expect(candidatesForCatalogSnapshot(snapshot, false).map((item) => item.id))
+      .toEqual(["chair-a"]);
+  });
+});
 
 describe("Design Director V2 orchestration", () => {
   beforeEach(() => {

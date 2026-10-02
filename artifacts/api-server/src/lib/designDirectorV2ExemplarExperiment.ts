@@ -1,7 +1,18 @@
-import { createHash } from "node:crypto";
-import fs from "node:fs/promises";
-import path from "node:path";
 import type { PipelineLogger } from "./interiorRestyle.js";
+import {
+  DESIGN_QUALITY_EXEMPLARS,
+  loadDesignQualityExemplars,
+  type ExperimentReferenceManifestEntry,
+  type LoadedDesignQualityExemplars,
+} from "./designQualityExemplars.js";
+export {
+  DESIGN_QUALITY_EXEMPLARS,
+  loadDesignQualityExemplars,
+} from "./designQualityExemplars.js";
+export type {
+  ExperimentReferenceManifestEntry,
+  LoadedDesignQualityExemplars,
+} from "./designQualityExemplars.js";
 import {
   buildDesignDirectorPlanJsonSchema,
   validateDesignDirectorPlan,
@@ -73,105 +84,6 @@ Ask:
 adapted intelligently to this specific room?"
 
 If not, improve the design before returning the final DesignDirectorPlan.`;
-
-export const DESIGN_QUALITY_EXEMPLARS = [
-  {
-    imageNumber: 2,
-    path: "design-references/nn-quality-reference-01.png",
-    sha256: "32d7c53a566c1eca4ec2c4a0353feaf30d09a8b06c2b70adff81ff6510fe1651",
-    dimensions: { width: 1254, height: 1254 },
-  },
-  {
-    imageNumber: 3,
-    path: "design-references/nn-quality-reference-02.png",
-    sha256: "c1e5dc766367f7e4ff0b41f7e6ae891e867d484317e02c26b623f75fd965dd5c",
-    dimensions: { width: 1448, height: 1086 },
-  },
-  {
-    imageNumber: 4,
-    path: "design-references/nn-quality-reference-03.png",
-    sha256: "d4e0b1cb649d951eec6378acee511dbc0a052cae5da31e7f06efcb3ee0d76a29",
-    dimensions: { width: 1254, height: 1254 },
-  },
-  {
-    imageNumber: 5,
-    path: "design-references/nn-quality-reference-04.png",
-    sha256: "34f9f20ed5fd694bb96152589df5f2ddb92669201d30ddada9381bbdcf1a0c16",
-    dimensions: { width: 1402, height: 1122 },
-  },
-] as const;
-
-export interface ExperimentReferenceManifestEntry {
-  imageNumber: number;
-  role: "authoritative-original-room" | "design-quality-exemplar" | "catalog-candidate-reference";
-  kind: "original-room" | "design-quality-exemplar" | "catalog-candidate";
-  label: string;
-  authority: "sole-source-room-authority" | "zero-authority" | "product-identity-only";
-  exactPath: string | null;
-  sha256: string | null;
-  dimensions: { width: number; height: number } | null;
-  productId?: string;
-}
-
-export interface LoadedDesignQualityExemplars {
-  manifest: ExperimentReferenceManifestEntry[];
-  images: Array<{ dataUrl: string; imageNumber: number }>;
-}
-
-function pngDimensions(buffer: Buffer): { width: number; height: number } {
-  const pngSignature = "89504e470d0a1a0a";
-  if (buffer.length < 24 || buffer.subarray(0, 8).toString("hex") !== pngSignature) {
-    throw new Error("Design-quality exemplar is not a valid PNG");
-  }
-  return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) };
-}
-
-export async function loadDesignQualityExemplars(
-  workspaceRoot: string,
-): Promise<LoadedDesignQualityExemplars> {
-  const manifest: ExperimentReferenceManifestEntry[] = [];
-  const images: Array<{ dataUrl: string; imageNumber: number }> = [];
-  for (const expected of DESIGN_QUALITY_EXEMPLARS) {
-    const exactPath = path.resolve(workspaceRoot, expected.path);
-    let buffer: Buffer;
-    try {
-      buffer = await fs.readFile(exactPath);
-    } catch (error) {
-      throw new Error(
-        `Design-quality exemplar startup configuration missing: ${expected.path}`,
-        { cause: error },
-      );
-    }
-    const sha256 = createHash("sha256").update(buffer).digest("hex");
-    const dimensions = pngDimensions(buffer);
-    if (sha256 !== expected.sha256) {
-      throw new Error(`Exemplar hash drift at ${expected.path}: ${sha256}`);
-    }
-    if (
-      dimensions.width !== expected.dimensions.width ||
-      dimensions.height !== expected.dimensions.height
-    ) {
-      throw new Error(
-        `Exemplar dimension drift at ${expected.path}: ${dimensions.width}x${dimensions.height}`,
-      );
-    }
-    manifest.push({
-      imageNumber: expected.imageNumber,
-      role: "design-quality-exemplar",
-      kind: "design-quality-exemplar",
-      label: `IMAGE ${expected.imageNumber} — North + Neighbor design-quality exemplar; zero source-room or architectural authority`,
-      authority: "zero-authority",
-      exactPath: expected.path,
-      sha256,
-      dimensions,
-    });
-    images.push({
-      imageNumber: expected.imageNumber,
-      dataUrl: `data:image/png;base64,${buffer.toString("base64")}`,
-    });
-  }
-  return { manifest, images };
-}
 
 export interface DesignDirectorV2ExemplarExperimentInput extends DesignDirectorV2Input {
   sourceImagePath: string;

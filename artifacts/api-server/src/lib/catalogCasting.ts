@@ -109,10 +109,197 @@ function candidateText(item: CatalogPromptItem): string {
   ].join(" ").toLowerCase();
 }
 
+export const CATALOG_ROLE_MATCH_POLICY = "strict-product-types-v1" as const;
+
+type ProductRoleFamily =
+  | "easel"
+  | "pillow"
+  | "rug"
+  | "wall-art"
+  | "chair"
+  | "sofa"
+  | "stool"
+  | "bench"
+  | "seating"
+  | "side-table"
+  | "console-table"
+  | "coffee-table"
+  | "dining-table"
+  | "table"
+  | "storage"
+  | "floor-light"
+  | "ceiling-light"
+  | "table-light"
+  | "lamp-base"
+  | "lamp-shade"
+  | "sconce-light"
+  | "lighting";
+
+function normalizedRoleText(value: string): string {
+  return value
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function hasPhrase(text: string, phrase: string): boolean {
+  const normalizedText = ` ${normalizedRoleText(text)} `;
+  const normalizedPhrase = normalizedRoleText(phrase);
+  return Boolean(normalizedPhrase && normalizedText.includes(` ${normalizedPhrase} `));
+}
+
+/** Product identity comes from its category/subcategory/name, never broad style tags. */
+function productRoleFamily(item: CatalogPromptItem): ProductRoleFamily | undefined {
+  const identity = normalizedRoleText(
+    `${item.category} ${item.productSubcategory ?? ""} ${item.name}`,
+  );
+  if (/\beasel\b/.test(identity)) return "easel";
+  if (/\b(throw pillows?|pillows?|cushions?|poufs?)\b/.test(identity)) return "pillow";
+  if (/\b(rugs?|carpets?|runners?)\b/.test(identity)) return "rug";
+  if (/\b(wall art|artwork|print|paintings?|canvas|photographs?|drawings?|picture frame)\b/.test(identity)) {
+    return "wall-art";
+  }
+  if (/\b(sofas?|sectionals?|loveseats?)\b/.test(identity)) return "sofa";
+  if (/\b(stools?)\b/.test(identity)) return "stool";
+  if (/\b(benches|bench)\b/.test(identity)) return "bench";
+  if (/\b(chairs?|armchairs?|ottomans?|seats?)\b/.test(identity)) return "chair";
+  if (/\b(seating)\b/.test(identity)) return "seating";
+  if (/\b(floor lamp|floor light|standing lamp)\b/.test(identity)) return "floor-light";
+  if (/\b(chandelier|pendant lights?|ceiling lights?|ceiling lighting|overhead lights?|flush mount|semi flush)\b/.test(identity)) {
+    return "ceiling-light";
+  }
+  if (/\b(table lamp|desk lamp)\b/.test(identity)) {
+    return "table-light";
+  }
+  if (/\b(lamp bases?|bases?)\b/.test(identity)) return "lamp-base";
+  if (/\b(lamp shades?|shades?|lampshades?)\b/.test(identity)) return "lamp-shade";
+  if (/\b(sconces?)\b/.test(identity)) return "sconce-light";
+  if (/\b(lamp|light)\b/.test(identity)) return "lighting";
+  if (/\b(side tables?|end tables?|nightstands?|night stands?)\b/.test(identity)) return "side-table";
+  if (/\b(console tables?|foyer tables?)\b/.test(identity)) return "console-table";
+  if (/\b(coffee tables?|cocktail tables?|center tables?)\b/.test(identity)) return "coffee-table";
+  if (/\b(dining tables?)\b/.test(identity)) return "dining-table";
+  if (/\b(storage|cabinet|credenza|bookcase|shelf|dresser|sideboard|console)\b/.test(identity)) {
+    return "storage";
+  }
+  if (/\b(tables?|desk)\b/.test(identity)) {
+    return "table";
+  }
+  return undefined;
+}
+
+function requirementRoleFamily(requirement: CatalogRequirementSpec): ProductRoleFamily | undefined {
+  const roleName = normalizedRoleText(`${requirement.id} ${requirement.label}`);
+  const text = normalizedRoleText(`${roleName} ${requirement.matchTerms.join(" ")}`);
+  if (/\b(easel)\b/.test(roleName)) return "easel";
+  if (/\b(pillows?|cushions?|poufs?)\b/.test(roleName)) return "pillow";
+  if (/\b(rugs?|carpets?|runners?)\b/.test(roleName)) return "rug";
+  if (/\b(wall art|artwork|art|prints?|paintings?|canvas|photographs?|drawings?)\b/.test(roleName)) {
+    return "wall-art";
+  }
+  if (/\b(sofas?|sectionals?|loveseats?)\b/.test(roleName)) return "sofa";
+  if (/\b(stools?)\b/.test(roleName)) return "stool";
+  if (/\b(benches|bench)\b/.test(roleName)) return "bench";
+  if (/\b(chairs?|armchairs?|ottomans?|seats?)\b/.test(roleName)) return "chair";
+  if (/\b(seating)\b/.test(roleName)) return "seating";
+  if (/\b(floor lamp|floor light|standing lamp)\b/.test(roleName)) return "floor-light";
+  if (/\b(chandelier|pendant|ceiling light|ceiling lighting|overhead light|flush mount)\b/.test(roleName)) {
+    return "ceiling-light";
+  }
+  if (/\b(table lamp|desk lamp|task light|task lighting)\b/.test(roleName)) return "table-light";
+  if (/\b(lamp bases?|bases?)\b/.test(roleName)) return "lamp-base";
+  if (/\b(lamp shades?|shades?|lampshades?)\b/.test(roleName)) return "lamp-shade";
+  if (/\b(sconces?)\b/.test(roleName)) return "sconce-light";
+  if (/\b(side tables?|end tables?|nightstands?|night stands?)\b/.test(roleName)) return "side-table";
+  if (/\b(console tables?|foyer tables?)\b/.test(roleName)) return "console-table";
+  if (/\b(coffee tables?|cocktail tables?|center tables?)\b/.test(roleName)) return "coffee-table";
+  if (/\b(dining tables?)\b/.test(roleName)) return "dining-table";
+  if (/\b(pillows?|cushions?|poufs?)\b/.test(text)) return "pillow";
+  if (/\b(rugs?|carpets?|runners?)\b/.test(text)) return "rug";
+  if (/\b(wall art|artwork|art|prints?|paintings?|canvas|photographs?|drawings?)\b/.test(text)) {
+    return "wall-art";
+  }
+  if (/\b(chairs?|armchairs?|sofas?|sectionals?|loveseats?|stools?|benches|seating)\b/.test(text)) {
+    return "seating";
+  }
+  if (/\b(side tables?|end tables?|nightstands?|night stands?)\b/.test(text)) return "side-table";
+  if (/\b(console tables?|foyer tables?)\b/.test(text)) return "console-table";
+  if (/\b(coffee tables?|cocktail tables?|center tables?)\b/.test(text)) return "coffee-table";
+  if (/\b(dining tables?)\b/.test(text)) return "dining-table";
+  if (/\b(lighting|lamp|light|sconce)\b/.test(text)) return "lighting";
+  if (/\b(storage|cabinet|credenza|bookcase|shelf|dresser|sideboard|console)\b/.test(text)) {
+    return "storage";
+  }
+  if (/\b(tables?|desk)\b/.test(text)) return "table";
+  return undefined;
+}
+
+function productRoleIsCompatible(
+  item: CatalogPromptItem,
+  requirement: CatalogRequirementSpec,
+): boolean {
+  const candidate = productRoleFamily(item);
+  const requested = requirementRoleFamily(requirement);
+  if (!requested) return !candidate;
+  if (!candidate) return false;
+  if (["easel", "pillow", "rug", "wall-art", "chair", "sofa", "stool", "bench",
+    "side-table", "dining-table", "lamp-base", "lamp-shade"].includes(requested)) {
+    return candidate === requested;
+  }
+  if (requested === "seating") return ["chair", "sofa", "stool", "bench", "seating"].includes(candidate);
+  if (requested === "floor-light") return candidate === "floor-light";
+  if (requested === "ceiling-light") return candidate === "ceiling-light";
+  if (requested === "table-light") return candidate === "table-light";
+  if (requested === "sconce-light") return candidate === "sconce-light";
+  if (requested === "lighting") {
+    return ["floor-light", "ceiling-light", "table-light", "sconce-light", "lighting"].includes(candidate);
+  }
+  if (requested === "coffee-table") return ["coffee-table", "console-table", "table"].includes(candidate);
+  if (requested === "console-table") return ["console-table", "table"].includes(candidate);
+  if (requested === "storage" && candidate === "console-table") return true;
+  if (requested === "table") return ["table", "coffee-table", "console-table"].includes(candidate);
+  if (["floor-light", "ceiling-light", "table-light", "lamp-base", "lamp-shade", "sconce-light", "lighting"].includes(candidate)) {
+    return false;
+  }
+  return candidate === requested;
+}
+
 export function hasVerifiedProductDimensions(item: CatalogPromptItem): boolean {
   return [item.widthIn, item.depthIn, item.heightIn].every(
     (value) => typeof value === "number" && Number.isFinite(value) && value > 0,
   );
+}
+
+function hasVerifiedFootprintDimensions(
+  item: CatalogPromptItem,
+): item is CatalogPromptItem & { widthIn: number; depthIn: number } {
+  return [item.widthIn, item.depthIn].every(
+    (value) => typeof value === "number" && Number.isFinite(value) && value > 0,
+  );
+}
+
+export type TargetFootprintFitOrientation = "as_cataloged" | "rotated_90";
+
+/** Rugs may be quarter-turned within their target rectangle; other roles may not. */
+export function targetFootprintFitOrientation(
+  item: CatalogPromptItem,
+  requirement: CatalogRequirementSpec,
+): TargetFootprintFitOrientation | undefined {
+  const target = requirement.targetFootprintIn;
+  if (!target || !hasVerifiedFootprintDimensions(item)) return undefined;
+  if (item.widthIn <= target.maxWidth && item.depthIn <= target.maxDepth) {
+    return "as_cataloged";
+  }
+  if (
+    requirementRoleFamily(requirement) === "rug" &&
+    productRoleFamily(item) === "rug" &&
+    item.depthIn <= target.maxWidth &&
+    item.widthIn <= target.maxDepth
+  ) {
+    return "rotated_90";
+  }
+  return undefined;
 }
 
 function dimensionFieldCount(item: CatalogPromptItem): number {
@@ -222,6 +409,7 @@ export function requirementMatches(
   item: CatalogPromptItem,
   requirement: CatalogRequirementSpec,
 ): boolean {
+  if (!productRoleIsCompatible(item, requirement)) return false;
   const text = candidateText(item);
   const requirementText = `${requirement.id} ${requirement.label} ${requirement.matchTerms.join(" ")}`
     .toLowerCase();
@@ -232,11 +420,11 @@ export function requirementMatches(
     return false;
   }
   const matchesRole =
-    requirement.matchTerms.some((term) => text.includes(term.toLowerCase())) ||
+    requirement.matchTerms.some((term) => hasPhrase(text, term)) ||
     matchesCanonicalRole(text, requirement);
   if (!matchesRole) return false;
   return !requirement.qualifierTerms ||
-    requirement.qualifierTerms.some((term) => text.includes(term.toLowerCase()));
+    requirement.qualifierTerms.some((term) => hasPhrase(text, term));
 }
 
 export function inferProductVisualAttributes(item: CatalogPromptItem): ProductVisualAttributes {
@@ -342,11 +530,18 @@ function dimensionalScore(
 ): number {
   const target = requirement.targetFootprintIn;
   if (!target) return 0;
-  if (!item.widthIn || !item.depthIn) return -8;
-  if (item.widthIn <= target.maxWidth && item.depthIn <= target.maxDepth) return 42;
-  const widthOverflow = Math.max(0, item.widthIn - target.maxWidth) / target.maxWidth;
-  const depthOverflow = Math.max(0, item.depthIn - target.maxDepth) / target.maxDepth;
-  return -Math.round(80 * (1 + widthOverflow + depthOverflow));
+  if (!hasVerifiedFootprintDimensions(item)) return -8;
+  const fitOrientation = targetFootprintFitOrientation(item, requirement);
+  if (fitOrientation) return 42;
+  const overflowScore = (width: number, depth: number) => {
+    const widthOverflow = Math.max(0, width - target.maxWidth) / target.maxWidth;
+    const depthOverflow = Math.max(0, depth - target.maxDepth) / target.maxDepth;
+    return -Math.round(80 * (1 + widthOverflow + depthOverflow));
+  };
+  const straightScore = overflowScore(item.widthIn, item.depthIn);
+  return requirementRoleFamily(requirement) === "rug" && productRoleFamily(item) === "rug"
+    ? Math.max(straightScore, overflowScore(item.depthIn, item.widthIn))
+    : straightScore;
 }
 
 export function catalogCandidateRejectionReasons(
@@ -358,12 +553,11 @@ export function catalogCandidateRejectionReasons(
   if (!requirementMatches(item, requirement)) reasons.push("role_or_qualifier_mismatch");
   if (!isEarthyModernEligible(item)) reasons.push("earthy_modern_style_ineligible");
   const target = requirement.targetFootprintIn;
-  if (target && isMajorFurnitureCandidate(item, requirement) &&
-    (!item.widthIn || !item.depthIn)) {
+  if (target && !hasVerifiedFootprintDimensions(item)) {
     reasons.push("missing_dimensions_for_target_footprint");
   }
-  if (target && item.widthIn && item.depthIn &&
-    (item.widthIn > target.maxWidth || item.depthIn > target.maxDepth)) {
+  if (target && hasVerifiedFootprintDimensions(item) &&
+    !targetFootprintFitOrientation(item, requirement)) {
     reasons.push(
       `exceeds_target_footprint:${item.widthIn}x${item.depthIn}in>${target.maxWidth}x${target.maxDepth}in`,
     );

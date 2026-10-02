@@ -945,3 +945,17 @@ mtime_ms = 1790901059188
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/64efc6bc-5efc-497c-b52a-762e72471526/94dd4b5e-4720-4d44-a05d-b0c1444638a9"
 storage_version_token = "1790901059969877"
 content_type = "text/csv"
+
+[[outputs]]
+id = "J04GNgLsLv8VkBc37MZgj"
+uri = "file://report/catalog-role-preflight-2026-10-02T02-07-12-353Z-82062b4b-f32b-4c6f-be75-2f2f64dc8837-candidates.csv"
+type = "table"
+title = "Furnishing-role eligibility audit"
+description = "All 16 photo-verified living-room products evaluated against the six unchanged furnishing roles, with fit limits and every exclusion reason. No planning or image-provider calls."
+logical_id = "2464b241-bb84-4aa5-a776-563a71e5f25d"
+content_hash = "sha256:3808bd296012c493c0f131dda60dc85d7e1544f07e6a1d35bf070f017df63d8b"
+size = 22364
+mtime_ms = 1790907066341
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/2464b241-bb84-4aa5-a776-563a71e5f25d/2aca43c7-273b-4e79-b741-3a1181243429"
+storage_version_token = "1790907269016840"
+content_type = "text/csv"

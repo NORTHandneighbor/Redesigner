@@ -3,6 +3,7 @@ import cors from "cors";
 import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
+import { previewDiagnosticsOnly, previewProviderRoute } from "./lib/previewDiagnostics";
 
 const app: Express = express();
 
@@ -35,6 +36,16 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+app.use("/api", (req, res, next) => {
+  if (previewDiagnosticsOnly() && previewProviderRoute(req.method, req.path)) {
+    res.status(503).json({
+      error: "Planning and image generation are paused for provider-free preview verification. No job was started or retried.",
+      code: "PREVIEW_GENERATION_PAUSED",
+    });
+    return;
+  }
+  next();
+});
 app.use("/api", router);
 
 export default app;

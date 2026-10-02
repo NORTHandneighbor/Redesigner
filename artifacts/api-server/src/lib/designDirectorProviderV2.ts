@@ -10,6 +10,7 @@ import {
   type DesignDirectorPlan,
 } from "./designDirectorPlanV2.js";
 import type { LoadedDesignQualityExemplars } from "./designDirectorV2ExemplarExperiment.js";
+import { isApprovedDesignQualityExemplarLoad } from "./designQualityExemplars.js";
 
 export const OPENAI_DESIGN_DIRECTOR_V2_MODEL = "gpt-5.6-sol";
 
@@ -307,11 +308,48 @@ let configuredExemplars: LoadedDesignQualityExemplars | undefined;
 export function configureDesignDirectorV2Exemplars(
   exemplars: LoadedDesignQualityExemplars,
 ): void {
+  if (!isApprovedDesignQualityExemplarLoad(exemplars)) {
+    throw new Error(
+      "Design Director V2 startup configuration rejected: exemplars must come from the approved local-media loader",
+    );
+  }
   configuredExemplars = exemplars;
 }
 
+export function designDirectorV2ExemplarProviderReadiness(): {
+  ready: boolean;
+  approvedImageCount: number;
+  error?: string;
+} {
+  if (!configuredExemplars || !isApprovedDesignQualityExemplarLoad(configuredExemplars)) {
+    return {
+      ready: false,
+      approvedImageCount: 0,
+      error: "Approved design-quality exemplars were not loaded and configured",
+    };
+  }
+  return {
+    ready: true,
+    approvedImageCount: configuredExemplars.images.length,
+  };
+}
+
+/**
+ * Safe health/status introspection. This reports only local startup
+ * configuration and never constructs or calls a model provider.
+ */
+export function getConfiguredExemplarsReadiness(): {
+  loaded: boolean;
+  count: number;
+} {
+  if (!configuredExemplars || !isApprovedDesignQualityExemplarLoad(configuredExemplars)) {
+    return { loaded: false, count: 0 };
+  }
+  return { loaded: true, count: configuredExemplars.images.length };
+}
+
 export function configuredDesignDirectorV2Provider(): DesignDirectorV2Provider {
-  if (!configuredExemplars) {
+  if (!configuredExemplars || !isApprovedDesignQualityExemplarLoad(configuredExemplars)) {
     throw new Error(
       "Design Director V2 startup configuration is incomplete: approved design-quality exemplars were not loaded",
     );

@@ -5,7 +5,7 @@ import {
   restyleJobsTable,
   type RestyleJob,
 } from "@workspace/db";
-import type { PipelineLogger } from "./interiorRestyle.js";
+import type { FurnishingCandidateSnapshot, PipelineLogger } from "./interiorRestyle.js";
 import type { CatalogPromptItem } from "./interiorRestyle.js";
 import { ObjectStorageService } from "./objectStorage.js";
 import {
@@ -66,6 +66,24 @@ import {
 const activeV2JobIds = new Set<string>();
 const activeV2Stages = new Map<string, V2ReceiptStage>();
 const objectStorageService = new ObjectStorageService();
+
+export function candidatesForCatalogSnapshot(
+  snapshot: Pick<FurnishingCandidateSnapshot, "initialProductIds" | "requirements">,
+  includeAllRoleAlternatives: boolean,
+): CatalogPromptItem[] {
+  const alternatives = snapshot.requirements.flatMap((requirement) => requirement.alternatives);
+  if (!includeAllRoleAlternatives) {
+    return snapshot.initialProductIds.flatMap((id) =>
+      alternatives.find((item) => item.id === id) ?? [],
+    );
+  }
+  const seenIds = new Set<string>();
+  return alternatives.filter((item) => {
+    if (!item.id || seenIds.has(item.id)) return false;
+    seenIds.add(item.id);
+    return true;
+  });
+}
 
 class FreshCatalogQualityError extends Error {
   constructor(readonly diagnostic: FreshCatalogComplianceDiagnostic) {
@@ -575,7 +593,13 @@ async function runDesignDirectorV2Job(
       }
       candidates = await enrichCatalogCandidatesForProgram(roomProgram!, candidates, log);
       const candidateSnapshot = {
-        ...buildFurnishingCandidateSnapshot(job.roomType, candidates, job.roomDimensions as never, roomProgram!),
+        ...buildFurnishingCandidateSnapshot(
+          job.roomType,
+          candidates,
+          job.roomDimensions as never,
+          roomProgram!,
+          { preserveProgramRoles: freshCatalogFurnishing },
+        ),
         roomAnalysis, roomProgram,
         ...(freshCatalogFurnishing
           ? { catalogReferenceWarnings: priorCatalogWarnings(job) }
@@ -592,10 +616,7 @@ async function runDesignDirectorV2Job(
           "V2 will not render a catalog-free redesign.",
         );
       }
-      candidates = candidateSnapshot.initialProductIds.flatMap((id) =>
-        candidateSnapshot.requirements.flatMap((requirement) => requirement.alternatives)
-          .find((item) => item.id === id) ?? [],
-      );
+      candidates = candidatesForCatalogSnapshot(candidateSnapshot, freshCatalogFurnishing);
       return candidateSnapshot;
     });
     const candidateSnapshot = snapshot;

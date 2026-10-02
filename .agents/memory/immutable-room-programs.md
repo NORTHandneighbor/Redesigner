@@ -9,6 +9,20 @@ Successful source analysis feeds one text-only room program before catalog match
 
 **How to apply:** Persist source analysis and the accepted program as dedicated job fields, then reuse them for casting, layout recovery, rendering, and regeneration. Generate only missing nullable stages. Retain the legacy static plan when analysis or programming is unavailable.
 
+For fresh catalog-only jobs, an accepted program remains authoritative even when
+none of its roles has an eligible catalog product. Do not replace its roles with
+a generic room checklist. Keep all verified, role-compatible alternatives
+available for the Director rather than treating a first-choice cast as exhaustive.
+
+**Why:** Removing invalid product matches exposed a fallback that silently
+changed the accepted furnishing intent. It made a catalog gap appear solvable
+by substituting unrelated roles instead of reporting the missing products.
+
+**How to apply:** Preserve role identity, intent, and fit limits when diagnosing
+or casting fresh jobs. Empty eligibility is a reported gap, not authorization to
+replan. Keep legacy fallback policy scoped to legacy work, and do not overwrite
+historical failed-job evidence during a current-catalog audit.
+
 Program capacity uses measured floor area when width and length are supplied; otherwise it uses the vision analysis and remains an estimate. The observed floor is immutable, material stories stay inside the selected style vocabulary, and every program requires both a saturated earth accent and a dark grounding value.
 
 **Why:** Vision scale is not authoritative, and unconstrained neutral palettes repeatedly collapse into generic beige sameness.
