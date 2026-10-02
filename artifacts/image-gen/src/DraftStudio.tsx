@@ -280,6 +280,13 @@ export function DraftStudio() {
                   <h3 style={{ marginBottom: 4 }}>Frozen instructions{st === 'prepared' ? ' - review before rendering' : ''}</h3>
                   <p style={{ margin: '4px 0' }}>Room type: <strong>{status.roomType ?? 'not reported'}</strong></p>
                   <p style={{ margin: '4px 0' }}>Direction: {status.direction ?? 'not reported'}</p>
+                  <p role="note" data-testid="text-sectional-configuration-lock">
+                    Selected sectionals must retain their catalog module order, proportions, arms and chaise orientation.
+                    Rotation moves the entire assembly—not individual modules. No mirroring or second chaise.
+                    Radley front view: left chaise, two middle seats, corner, backed right return.
+                    From the rear, its catalog-left chaise reads image-right.
+                    These are rendering instructions, not verification that the result complies.
+                  </p>
                   <p role="note" style={{ padding: 12, background: '#fff6d8', border: '1px solid #d6aa4a', borderRadius: 8 }}>
                     <strong>Estimated fit—concept only.</strong> Room dimensions, product fit, and circulation clearances have not been verified.
                   </p>

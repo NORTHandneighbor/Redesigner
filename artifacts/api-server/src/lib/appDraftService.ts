@@ -9,6 +9,7 @@ import {
 } from "./draftOnlyRender.js";
 import { savedPlanHash } from "./savedPlanExecution.js";
 import { buildAppDraftPlan } from "./appDraftPlan.js";
+import { DRAFT_SECTIONAL_POLICY } from "./draftSectionalConfiguration.js";
 import type { V2RendererCatalogCandidate } from "./designDirectorRendererV2.js";
 
 export interface DraftPrepareInput {
@@ -78,12 +79,14 @@ export class AppDraftService {
       const input: FrozenDraftInput = {
         outputDir: path.join(temp, "prepared"), plan, expectedPlanHash: savedPlanHash(plan),
         userPlacementIntents: data.products.map(p => p.placementIntent),
+        sectionalConfigurationPolicy: DRAFT_SECTIONAL_POLICY,
         source: { bytes: sourceBytes, sha256: sha256(sourceBytes) },
         products: products.map(p => ({ candidate: p.candidate, bytes: p.bytes, sha256: sha256(p.bytes) })),
       };
       await prepareDraftOnlyRender(input); // compiler/request checks only, zero providers
       const manifest: Manifest = {
         plan, expectedPlanHash: input.expectedPlanHash, userPlacementIntents: input.userPlacementIntents,
+        sectionalConfigurationPolicy: input.sectionalConfigurationPolicy,
         source: { sha256: input.source.sha256 },
         products: input.products.map(p => ({ candidate: p.candidate, sha256: p.sha256 })),
       };
@@ -106,6 +109,9 @@ export class AppDraftService {
     if (state.status !== "prepared") throw new Error("This draft attempt cannot be resubmitted.");
     if (!Number.isFinite(state.executeBefore) || Date.now() > state.executeBefore!)
       throw new Error("Upload authorization expired; upload the photo again for a new draft.");
+    const manifest = JSON.parse((await this.d.read(id, "input-manifest.json")).toString()) as Manifest;
+    if (manifest.sectionalConfigurationPolicy !== DRAFT_SECTIONAL_POLICY)
+      throw new Error("This preparation predates sectional configuration locks. Prepare a new draft; the saved evidence is unchanged.");
     // Atomic, persistent object-creation precondition protects double click/multi-process/reload.
     await this.d.write(id, "execution-claim.json", json({
       instance: this.instance, claimedAt: new Date().toISOString(),

@@ -15,6 +15,9 @@ import {
   editRoomWithReferences, outputSizeForSource, serializeImageEditRequest,
   type ImageEditSource, type SupportedOutputSize,
 } from "./openaiImage.js";
+import {
+  DRAFT_SECTIONAL_POLICY, DRAFT_CONFIGURATION_WORD_LIMIT, draftSectionalInstructions,
+} from "./draftSectionalConfiguration.js";
 
 export const sha256 = (bytes: string | Buffer) => createHash("sha256").update(bytes).digest("hex");
 export const DRAFT_ONLY_POLICY = Object.freeze({
@@ -28,6 +31,7 @@ export interface FrozenDraftInput {
   expectedPlanHash: string;
   /** Explicit app drafts use user-authored placements, never the historical room's placement. */
   userPlacementIntents?: string[];
+  sectionalConfigurationPolicy?: typeof DRAFT_SECTIONAL_POLICY;
   source: { bytes: Buffer; sha256: string };
   products: Array<{
     candidate: V2RendererCatalogCandidate & { id: string };
@@ -68,6 +72,19 @@ export async function prepareDraftOnlyRender(input: FrozenDraftInput): Promise<P
     })),
     freshCatalogFurnishing: true,
   });
+  // Extend only newly prepared draft instructions. Never rewrite a frozen historical
+  // prompt/plan or loosen the normal renderer's existing 325-word contract.
+  if (input.sectionalConfigurationPolicy === DRAFT_SECTIONAL_POLICY) {
+    const locks = draftSectionalInstructions(input.products.map(p => p.candidate));
+    if (locks.length) {
+      compilation.prompt = compilation.prompt.replace(
+        "\n\nMATERIAL + STYLING\n", ` ${locks.join(" ")}\n\nMATERIAL + STYLING\n`,
+      );
+      compilation.wordCount = compilation.prompt.trim().split(/\s+/).length;
+      assert(compilation.wordCount <= DRAFT_CONFIGURATION_WORD_LIMIT,
+        "Draft configuration instructions exceed the bounded word limit; shorten placement notes, never truncate configuration locks");
+    }
+  }
   assert.equal(savedPlanHash(input.plan), input.expectedPlanHash, "Compiler mutated the accepted plan");
   const size = await outputSizeForSource(image(input.source.bytes));
   const body = serializeImageEditRequest(
@@ -88,6 +105,7 @@ export async function prepareDraftOnlyRender(input: FrozenDraftInput): Promise<P
     ...DRAFT_ONLY_POLICY, status: "preflight-passed-not-submitted",
     planHash: input.expectedPlanHash, requestBodySha256: prepared.bodySha256,
     compilerWordCount: compilation.wordCount,
+    sectionalConfigurationPolicy: input.sectionalConfigurationPolicy ?? null,
     outputSize: size,
     references: compilation.references.map((r, i) => ({
       imageNumber: r.imageNumber, kind: r.kind, productId: r.productId ?? null, label: r.label,
@@ -110,6 +128,10 @@ export function assertDraftOnlyOutbound(prepared: PreparedDraft, body: string): 
   assert.equal(savedPlanHash(input.plan), input.expectedPlanHash, "Accepted plan changed after preflight");
   assert.equal(body, prepared.body, "Actual outbound body differs from the checked request");
   const payload = JSON.parse(body).input;
+  if (input.sectionalConfigurationPolicy === DRAFT_SECTIONAL_POLICY) {
+    for (const instruction of draftSectionalInstructions(input.products.map(p => p.candidate)))
+      assert(payload.prompt.includes(instruction), "Outbound prompt lost a selected sectional configuration lock");
+  }
   assert.equal(payload.prompt, compilation.prompt, "Compiled instructions missing or changed");
   assert.deepEqual(payload.input_images, compilation.references.map(r => r.source),
     "Actual room/product inputs differ from compiler references");

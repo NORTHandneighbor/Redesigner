@@ -86,6 +86,32 @@ Browser storage holds only the current draft id/read capability, not image
 URLs or generation tokens. Starting another room leaves server evidence intact;
 it does not retry the prior attempt.
 
+### Sectional configuration lock
+
+New app preparations freeze a draft-only rigid-assembly policy. Selected
+sectionals preserve their catalog module count, order, connections, relative
+proportions, arms and chaise orientation. Placement may rotate the whole
+assembly, never mirror it, rearrange modules or convert a backed return into a
+second chaise.
+
+The selected Radley SKU has the user-confirmed catalog front-view sequence:
+left chaise, two middle seats, corner, backed right return. In the saved room's
+rear view the catalog-left chaise belongs on image-right near the window.
+New-room instructions condition window placement on Image 1's actual viewpoint;
+they do not transplant the prior room's layout into arbitrary uploads.
+
+Locks are added only to newly prepared draft prompts and rechecked at the final
+outbound boundary. The underlying normal compiler keeps its 325-word maximum;
+drafts have a separate bounded 450-word allowance for these mandatory locks.
+Nothing is silently truncated. Legacy requests remain byte-identical. Old
+unexecuted app preparations without the policy must be prepared again under a
+new explicit authorization; their files are not rewritten.
+
+The archive's visual-review panel distinguishes observed cushion/profile
+differences from occluded module connections. It does not assign an automated
+grade or approve the image. The original PNG and corrected Everett focal-wall
+placement remain unchanged.
+
 `appDraftService.test.ts` exercises new-room preparation, exact outbound and
 PNG bytes, protected HTTP preparation/execution/status/download, concurrent
 claims, expiry, process restart, HTTP 402/429/500, transport loss, missing

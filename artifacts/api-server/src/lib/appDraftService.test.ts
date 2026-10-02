@@ -150,4 +150,17 @@ describe("app draft flow — private storage and all provider transport mocked",
     await expect(service.claim(state.id)).rejects.toThrow("expired");
     expect(fetchMock).not.toHaveBeenCalled();
   });
+  it("freezes sectional instructions into new app preparations and rejects old unexecuted preparations", async () => {
+    data.products[0].productId = "78195134-5e0b-415c-bd1e-162e22838420";
+    const state = await service.prepare(data);
+    const manifest = JSON.parse((await deps.read(state.id, "input-manifest.json")).toString());
+    expect(manifest.sectionalConfigurationPolicy).toBe("catalog-rigid-assembly-v1");
+    const body = JSON.parse((await deps.read(state.id, "outbound-request-body.json")).toString());
+    expect(body.input.prompt).toContain("catalog-left chaise appears image-right");
+    delete manifest.sectionalConfigurationPolicy;
+    objects.set(key(state.id, "input-manifest.json"), Buffer.from(JSON.stringify(manifest)));
+    await expect(service.claim(state.id)).rejects.toThrow("predates sectional configuration locks");
+    expect(objects.has(key(state.id, "execution-claim.json"))).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });

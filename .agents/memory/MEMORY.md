@@ -49,3 +49,4 @@
 - [Photo job verification](photo-job-verification.md) — match the preview’s exact upload before claiming a completed job is its result; verify both images in a new tab.
 - [Catalog recovery isolation](catalog-recovery-isolation.md) — restoring originals is storage-only; avoid startup-triggered generation and keep asset availability separate from passing checks.
 - [Grader evidence provenance](grader-evidence-provenance.md) — identity is not geometry proof; keep observations separate from verdicts and require independent pixel verification.
+- [Sectional configuration](sectional-catalog-configuration.md) — preserve rigid module topology and handedness; Radley front-left chaise reads image-right in the saved rear view.

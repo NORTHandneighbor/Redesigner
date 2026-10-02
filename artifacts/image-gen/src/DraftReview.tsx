@@ -51,6 +51,21 @@ export function DraftReview(_props: { onOpenStudio: () => void }) {
         )}
       </section>
 
+      <section aria-labelledby="sectional-review-h" style={{ marginTop: 24 }} data-testid="panel-sectional-review">
+        <h2 id="sectional-review-h" style={{ fontSize: 22 }}>Radley configuration—visual review, not approval</h2>
+        <p>Catalog front view: left chaise, two middle seats, corner, backed right return.
+          Rotate the whole assembly to face the focal wall; from behind, the catalog-left chaise belongs on image-right near the window.</p>
+        <ul>
+          <li>The window-side projection is on image-right. That alone does not establish mirroring or exact configuration fidelity.</li>
+          <li>The window-side projection has a row of pillows and apparent backing along its far edge rather than clearly matching the catalog&apos;s open chaise profile.</li>
+          <li>The exposed draft back panels and cushions appear broader and more rounded; rear/front perspective prevents precise proportion comparison.</li>
+          <li>The foreground back hides the two middle seat cushions and corner junction. Exact module count, connections, inner arms and full chaise length cannot be confirmed.</li>
+          <li>The image-left return&apos;s full seating surface is obscured. Its conversion into another chaise cannot be conclusively established.</li>
+        </ul>
+        <p>The current draft and corrected focal-wall table placement are retained unchanged.
+          These observations are not an automated grade, approval or a new render.</p>
+      </section>
+
       <nav aria-label="Evidence files" style={{ display: 'flex', gap: 24, flexWrap: 'wrap', margin: '24px 0 8px' }}>
         <a href={draftUrl} download="unapproved-draft-evidence.png" style={linkStyle}>Download draft image (evidence copy)</a>
         <a href={`${import.meta.env.BASE_URL}?draft=1`} style={linkStyle} data-testid="link-generate-draft">Generate draft</a>
