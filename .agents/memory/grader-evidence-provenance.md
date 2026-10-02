@@ -100,3 +100,12 @@ lighting, reflected edges or an AI-redesigned image.
 cross-redesign localization accuracy. Preserve raw crops, manual inputs,
 uncertain features and preprocessing hashes. Require review and calibration
 before turning a demonstration into production architecture approval.
+
+Keep the offline geometry demonstration as diagnostic evidence. Further
+geometry-verifier development requires renewed explicit authorization.
+
+**Why:** The user paused that development and requested rendering work instead.
+The demonstration's suggested next implementation is not permission to build it.
+
+**How to apply:** Preserve the diagnostic receipts and overlays unchanged;
+do not extend the verifier or use the demonstration to approve a render.
