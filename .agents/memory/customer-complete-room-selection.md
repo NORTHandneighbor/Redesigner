@@ -33,6 +33,21 @@ Do not promise fidelity or capacity beyond tested evidence.
 a three-product draft tool, while requiring product fidelity and honest
 capacity limits.
 
+Customer redesigns are replacement-aware: a selected furnishing may replace a
+visible same-role item at its existing footprint, rather than needing an empty
+zone. Movable sofas, rugs, window treatments and appropriate light fixtures are
+replacement targets, not immutable architecture. Ambiguous replacement intent
+requires customer review without dropping the selection.
+
+**Why:** The user clarified that furnished-room redesigns must not treat every
+existing object as a permanent obstruction. A seating zone is not automatically
+the focal wall; evaluate visible TV/media evidence separately. Ceiling geometry
+must remain unknown when the photograph does not clearly establish it.
+
+**How to apply:** Keep raw observations immutable, derive replacement candidates
+from observed IDs/roles, and preserve windows, ceiling structure, built-ins,
+openings, camera and circulation when replacing functional furnishings.
+
 **How to apply:** Selection-storage capacity is not image-submission capacity.
 Increasing saved selections does not authorize widening the renderer's budget.
 Keep the full selection and optional

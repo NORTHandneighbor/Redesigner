@@ -1708,6 +1708,16 @@ components:
         verifiedFit: { type: boolean, enum: [false] }
         roomDimensions: { type: 'null' }
         notes: { type: array, items: { type: string } }
+        replacementCandidates:
+          type: array
+          items: { $ref: '#/components/schemas/CustomerReplacementCandidate' }
+        focalWall:
+          type: object
+          required: [wallId, description, reason]
+          properties:
+            wallId: { type: [string, 'null'] }
+            description: { type: string }
+            reason: { type: string }
         items:
           type: array
           items:
@@ -1724,6 +1734,9 @@ components:
               zoneId: { type: [string, 'null'] }
               wallId: { type: [string, 'null'] }
               orientation: { type: string }
+              role: { $ref: '#/components/schemas/FunctionalFurnitureRole' }
+              action: { type: string, enum: [replace, add, review] }
+              replacementCandidateId: { type: [string, 'null'] }
               fit:
                 type: object
                 required: [status, explanation]
@@ -1740,6 +1753,25 @@ components:
               productIds: { type: array, items: { type: string } }
               message: { type: string }
               blocking: { type: boolean }
+    FunctionalFurnitureRole:
+      type: string
+      enum: [seating, rug, window-treatment, ceiling, media-storage, table, storage, work, sleep, dining, wall, console, supporting, unknown]
+    CustomerReplacementCandidate:
+      type: object
+      required: [id, role, source, existingObjectIds, zoneId, wallId, position, description, confidence, provenance, replacesObject, requiresReview]
+      properties:
+        id: { type: string }
+        role: { $ref: '#/components/schemas/FunctionalFurnitureRole' }
+        source: { type: string, enum: [existing-furniture, window, ceiling-fixture, media-area] }
+        existingObjectIds: { type: array, items: { type: string } }
+        zoneId: { type: string }
+        wallId: { type: [string, 'null'] }
+        position: { type: [string, 'null'] }
+        description: { type: string }
+        confidence: { type: string, enum: [low, medium, high, unknown] }
+        provenance: { type: string, enum: [visually-observed, visually-estimated, unknown] }
+        replacesObject: { type: boolean }
+        requiresReview: { type: boolean }
     CustomerReferenceCapacity:
       type: object
       required: [required, supported, withinCapacity, missingProductIds, message]
@@ -1857,6 +1889,8 @@ components:
                 required: [productType]
                 properties:
                   productType: { type: [string, 'null'] }
+                  functionalRole: { $ref: '#/components/schemas/FunctionalFurnitureRole' }
+                  zoneId: { type: [string, 'null'] }
         focalArea:
           allOf:
             - { $ref: '#/components/schemas/PhotoObservation' }
@@ -1864,6 +1898,14 @@ components:
               required: [wallId]
               properties:
                 wallId: { type: [string, 'null'] }
+                kind: { type: string, enum: [media-wall, architectural-wall, seating-zone, unknown] }
+        ceilingGeometry:
+          allOf:
+            - { $ref: '#/components/schemas/PhotoObservation' }
+            - type: object
+              required: [shape]
+              properties:
+                shape: { type: string, enum: [flat, sloped, vaulted, unknown] }
         ceilingFixtures: { type: array, items: { $ref: '#/components/schemas/LocatedPhotoObservation' } }
         circulationPaths: { type: array, items: { $ref: '#/components/schemas/LocatedPhotoObservation' } }
         usableFurnitureZones:
@@ -1893,6 +1935,7 @@ components:
         sourceSha256: { type: string }
         analyzedAt: { type: string }
         provider: { type: string }
+        policy: { type: string, enum: [replacement-aware-v1] }
         observations: { $ref: '#/components/schemas/RoomPhotoObservations' }
     HealthStatus:
       type: object

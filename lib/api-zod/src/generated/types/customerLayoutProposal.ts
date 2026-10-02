@@ -6,9 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CustomerLayoutProposalConflictsItem } from './customerLayoutProposalConflictsItem';
+import type { CustomerLayoutProposalFocalWall } from './customerLayoutProposalFocalWall';
 import type { CustomerLayoutProposalItemsItem } from './customerLayoutProposalItemsItem';
 import type { CustomerLayoutProposalMode } from './customerLayoutProposalMode';
 import type { CustomerLayoutProposalVersion } from './customerLayoutProposalVersion';
+import type { CustomerReplacementCandidate } from './customerReplacementCandidate';
 
 export interface CustomerLayoutProposal {
   version: CustomerLayoutProposalVersion;
@@ -18,6 +20,8 @@ export interface CustomerLayoutProposal {
   /** @nullable */
   roomDimensions: null;
   notes: string[];
+  replacementCandidates?: CustomerReplacementCandidate[];
+  focalWall?: CustomerLayoutProposalFocalWall;
   items: CustomerLayoutProposalItemsItem[];
   conflicts: CustomerLayoutProposalConflictsItem[];
 }

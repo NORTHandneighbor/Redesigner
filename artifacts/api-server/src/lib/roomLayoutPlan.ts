@@ -4,7 +4,9 @@ import type {
   FurnishingCandidateSnapshot,
 } from "./interiorRestyle.js";
 import type { RoomAnalysis } from "./roomAnalysis.js";
-import type { PhotoRoomAnalysis, EffectiveMeasurements } from "./roomAnalysisPhoto.js";
+import type { PhotoRoomAnalysis, EffectiveMeasurements, FunctionalRole } from "./roomAnalysisPhoto.js";
+import { productFunctionalRole, existingFunctionalRole, replacementCandidates, decideReplacement, observedFocalWall,
+  type ReplacementCandidate } from "./customerReplacementPlanning.js";
 import {
   annotateScoutPrediction,
   runScoutPrediction,
@@ -634,7 +636,10 @@ export interface PhotoAwareLayoutProposal extends Omit<UnmeasuredLayoutProposal,
   label: "Photo-informed arrangement";
   version: 2;
   mode: "photo-aware";
+  replacementCandidates: ReplacementCandidate[];
+  focalWall: { wallId: string | null; description: string; reason: string };
   items: Array<UnmeasuredLayoutProposal["items"][number] & {
+    role: FunctionalRole; action: "replace" | "add" | "review"; replacementCandidateId: string | null;
     zoneId: string | null; wallId: string | null; orientation: string;
     fit: { status: "unverified" | "footprint-verified" | "conflict"; explanation: string };
   }>;
@@ -653,28 +658,52 @@ export function proposePhotoAwareRoomLayout(
 ): PhotoAwareLayoutProposal {
   const o = analysis.observations;
   const walls = new Map(o.visibleWalls.map(w => [w.id, w]));
-  const focal = o.focalArea.wallId ? walls.get(o.focalArea.wallId) : undefined;
+  const focalWall = observedFocalWall(o);
+  const focal = focalWall.wallId ? walls.get(focalWall.wallId) : undefined;
+  const replacements = replacementCandidates(o);
+  const decisions = new Map(products.map(p => [p.id, decideReplacement(p, replacements, o)]));
+  // Resolve dependent obstructions before assigning any product. A rejected
+  // replacement must not make its old object look removable to another item.
+  let changed = true;
+  while (changed) {
+    changed = false;
+    const replacedIds = new Set([...decisions.values()].filter(d => d.action === "replace")
+      .flatMap(d => d.candidate?.existingObjectIds ?? []));
+    for (const decision of decisions.values()) {
+      const replacement = decision.candidate;
+      if (!replacement || decision.action === "review" || ["window-treatment", "ceiling"].includes(replacement.role)) continue;
+      const occupied = o.usableFurnitureZones.find(z => z.id === replacement.zoneId);
+      if (occupied?.blockedBy.some(id =>
+        !replacedIds.has(id) && !(replacement.role === "rug" && o.existingFurniture.some(f => f.id === id &&
+          existingFunctionalRole(f) === "seating")) &&
+        !(replacement.role === "seating" && o.existingFurniture.some(f => f.id === id &&
+          existingFunctionalRole(f) === "rug")))) {
+        decision.action = "review";
+        decision.reason = "Replacement area has another unresolved obstruction; customer review required.";
+        changed = true;
+      }
+    }
+  }
+  const targetUsage = new Map<string, string[]>();
   const conflicts: PhotoAwareLayoutProposal["conflicts"] = [];
   const usage = new Map<string, string[]>();
   const items = products.map(p => {
     const text = `${p.category} ${p.name}`.toLowerCase();
     const preference = p.placementPreference?.trim() ?? "";
-    const seating = /\b(sofa|couch|sectional|chair|seating)\b/.test(text);
-    const role = /\b(desk|workstation)\b/.test(text) ? "work" : /\bbed\b/.test(text) ? "sleep"
-      : /\bdining\b/.test(text) ? "dining" : /\brug\b/.test(text) ? "rug"
-      : requiresCeiling(p) ? "ceiling" : requiresWallAnchor(p) ? "storage"
-      : requiresWall(p) && !/\b(floor|freestanding|easel)\b/.test(text) ? "wall"
-      : seating ? "seating" : /\bconsole|foyer\b/.test(text) ? "console" : "supporting";
+    const role = productFunctionalRole(p);
+    const seating = role === "seating";
+    const decision = decisions.get(p.id)!;
+    const replacement = decision.candidate;
     const candidates = o.usableFurnitureZones.filter(z =>
       z.provenance !== "unknown" && z.description && !z.blockedBy.length &&
       (!z.wallId || walls.get(z.wallId)?.usableForFurniture !== false) &&
-      (role !== "wall" && role !== "storage" || z.wallId !== null));
+      (role !== "wall" && role !== "storage" && role !== "media-storage" || z.wallId !== null));
     const score = (z: typeof candidates[number]) => {
       const description = `${z.description} ${z.suitableFor.join(" ")}`.toLowerCase();
       const wall = z.wallId ? walls.get(z.wallId) : undefined;
       let n = z.suitableFor.some(s => s.toLowerCase().includes(role)) || description.includes(role) ? 20 : 0;
       if (role === "rug" && /seating|living|activity/.test(description)) n += 20;
-      if (role === "console" && focal?.id === z.wallId) n += 20;
+      if ((role === "console" || role === "media-storage") && focal?.id === z.wallId) n += 20;
       if (preference && wall && preference.toLowerCase().includes(wall.label.toLowerCase())) n += 50;
       if (z.confidence === "high") n += 3;
       if (role !== "rug" && o.windows.some(w => w.wallId === z.wallId)) n -= 4;
@@ -683,45 +712,54 @@ export function proposePhotoAwareRoomLayout(
       n -= (usage.get(z.id)?.length ?? 0);
       return n;
     };
-    const zone = candidates.sort((a, b) => score(b) - score(a))[0];
+    const zone = replacement ? { id: replacement.zoneId, wallId: replacement.wallId,
+      position: replacement.position, description: replacement.description }
+      : decision.action === "review" || role === "window-treatment" || role === "ceiling"
+        ? undefined : candidates.sort((a, b) => score(b) - score(a))[0];
     const wall = zone?.wallId ? walls.get(zone.wallId) : undefined;
-    let orientation = seating && (focal || o.focalArea.description)
-      ? `Face ${focal?.label ?? o.focalArea.description}; rotate the complete catalog assembly, never mirror it.`
-      : role === "wall" || role === "storage" ? `Use ${wall?.label ?? "the observed wall"} without changing its architecture.`
+    let orientation = seating && focal
+      ? `Face ${focal.label}; rotate the complete catalog assembly, never mirror it.`
+      : role === "wall" || role === "storage" || role === "media-storage" ? `Use ${wall?.label ?? "the observed wall"} without changing its architecture.`
       : "Keep the exact catalog configuration and orient within the observed zone.";
-    if (role === "ceiling") orientation = "Use an existing suitable ceiling connection; preserve fixtures unless a specific change is authorized. Mounting remains unverified.";
-    const generated = zone ? `Use the observed ${role} zone (${zone.id}). ${seating && focal ? `Face ${focal.label}. ` : ""}Keep exact catalog configuration.`
+    if (role === "ceiling") orientation = "Replace only the recorded suitable light fixture at its existing connection. Preserve ceiling geometry; mounting, wiring and head clearance remain unverified.";
+    if (role === "window-treatment") orientation = "Use the existing visible window position; replace only its treatment, not the window, opening or wall. Rod mounting, coverage and clearance remain unverified.";
+    const generated = decision.action === "review" ? `Placement conflict — customer review required: ${decision.reason}`
+      : replacement ? `${decision.action === "replace" ? `Replace the existing ${role} (${replacement.existingObjectIds.join(", ")}).` : `Use the existing ${role} area without replacing its architecture.`} Use its observed location (${replacement.zoneId}). Keep exact catalog configuration.`
+      : zone ? `Use the observed ${role} zone (${zone.id}). Keep exact catalog configuration.`
       : "Placement conflict — customer review required: no reliable usable zone for this product was identified in the photograph.";
     const warnings = ["Circulation, delivery access and the complete combined arrangement remain unverified."];
     let fit: PhotoAwareLayoutProposal["items"][number]["fit"] = {
       status: "unverified", explanation: "No measured usable-zone footprint and complete catalog footprint are available.",
     };
-    if (zone) {
+    if (replacement && decision.action === "replace")
+      targetUsage.set(replacement.id, [...(targetUsage.get(replacement.id) ?? []), p.id]);
+    if (zone && decision.action !== "review") {
       usage.set(zone.id, [...(usage.get(zone.id) ?? []), p.id]);
       const measuredZone = measurements.zoneDimensionsIn[zone.id];
       const turn = /\b(?:90[ -]?(?:degree|degrees)?|quarter[ -]turn)\b/i.test(preference);
       const width = turn ? p.depthIn : p.widthIn, depth = turn ? p.widthIn : p.depthIn;
       if (turn) orientation += " Apply only the requested whole-product quarter-turn.";
-      if (role !== "ceiling" && role !== "wall" && finite(width) && finite(depth) && measuredZone?.widthIn.value && measuredZone.depthIn.value) {
+      if (role !== "ceiling" && role !== "wall" && role !== "window-treatment" && finite(width) && finite(depth) && measuredZone?.widthIn.value && measuredZone.depthIn.value) {
         const fits = width <= measuredZone.widthIn.value && depth <= measuredZone.depthIn.value;
         fit = { status: fits ? "footprint-verified" : "conflict",
           explanation: fits ? "Catalog footprint fits this customer-measured zone. This does not verify shared space, clearance or circulation."
             : "The catalog footprint exceeds this customer-measured zone in the proposed orientation." };
       }
       const rw = measurements.roomWidthFt.value, rl = measurements.roomLengthFt.value;
-      if (finite(p.widthIn) && finite(p.depthIn) && rw && rl &&
+      if (role !== "ceiling" && role !== "wall" && role !== "window-treatment" && finite(p.widthIn) && finite(p.depthIn) && rw && rl &&
         !(p.widthIn <= rw * 12 && p.depthIn <= rl * 12) &&
         !(p.depthIn <= rw * 12 && p.widthIn <= rl * 12))
         fit = { status: "conflict", explanation: "The catalog footprint exceeds the supplied room envelope in both whole-product orientations." };
       const ww = zone.wallId ? measurements.wallWidthsIn[zone.wallId]?.value : null;
-      if (ww && finite(width) && width > ww && (role === "wall" || role === "storage" || role === "console"))
+      if (ww && finite(width) && width > ww && (role === "wall" || role === "storage" || role === "media-storage" || role === "console"))
         fit = { status: "conflict", explanation: "Product width exceeds the customer-measured wall width." };
     }
-    if (!zone || fit.status === "conflict") conflicts.push({
-      code: zone ? "measured-fit-conflict" : "unknown-furniture-zone", productIds: [p.id],
-      message: `${p.name}: ${zone ? fit.explanation : generated}`, blocking: true,
+    if (!zone || fit.status === "conflict" || decision.action === "review") conflicts.push({
+      code: decision.action === "review" ? "replacement-review-required" : zone ? "measured-fit-conflict" : "unknown-furniture-zone", productIds: [p.id],
+      message: `${p.name}: ${decision.action === "review" ? decision.reason : zone ? fit.explanation : generated}`, blocking: true,
     });
-    const changes = preference.split(/[.;\n]/).filter(c => /\b(?:remove|replace|move|resize)\s+(?:the\s+)?(?:wall|window|door|ceiling|floor|built[ -]in|shelf)\b/i.test(c) &&
+    const changes = preference.split(/[.;\n]/).filter(c => /\b(?:remove|replace|move|resize)\s+(?:the\s+)?(?:wall|window|door|ceiling|floor|built[ -]in|shelf)\b/i.test(
+      c.replace(/\b(?:window treatment|ceiling (?:fixture|light|pendant|chandelier)|floor (?:rug|lamp))\b/gi, "movable furnishing")) &&
       !/\b(?:do not|don't|never|avoid|without)\b/i.test(c));
     const scopeAllows = changes.every(c => {
       const features = [...c.matchAll(/\b(wall|window|door|ceiling|floor|built[ -]in|shelf)\b/gi)].map(m => m[1]);
@@ -745,7 +783,7 @@ export function proposePhotoAwareRoomLayout(
     }
     for (const feature of o.permanentFeatures.filter(f => f.wallId === zone?.wallId)) {
       warnings.push(`Preserve and keep clear of ${feature.description ?? "the detected permanent feature"}.`);
-      if ((role === "wall" || role === "storage" || role === "console") && feature.position && feature.position === zone?.position)
+      if ((role === "wall" || role === "storage" || role === "media-storage" || role === "console") && feature.position && feature.position === zone?.position)
         conflicts.push({ code: "permanent-feature-overlap", productIds: [p.id], blocking: true,
           message: `${p.name}: the suggested zone overlaps an observed permanent feature. Review without replacing the product or changing architecture.` });
     }
@@ -758,18 +796,24 @@ export function proposePhotoAwareRoomLayout(
       warnings.push("Keep the detected openings and traffic paths clear; access widths are unknown unless supplied.");
     return {
       productId: p.id, productName: p.name, preference, placementIntent: preference || generated,
+      role, action: decision.action, replacementCandidateId: replacement?.id ?? null,
       source: preference ? "preference" as const : "suggested" as const,
       guidance: p.configurationGuidance ?? [], warnings, zoneId: zone?.id ?? null,
       wallId: zone?.wallId ?? null, orientation, fit,
     };
   });
   for (const [zoneId, productIds] of usage) if (productIds.length > 1) conflicts.push({
-    code: "shared-zone", productIds, message: `Several selected products use ${o.usableFurnitureZones.find(z => z.id === zoneId)!.description}. Combined fit and circulation require review.`,
+    code: "shared-zone", productIds, message: `Several selected products use ${o.usableFurnitureZones.find(z => z.id === zoneId)?.description ?? replacements.find(r => r.zoneId === zoneId)?.description ?? "the same observed area"}. Combined fit and circulation require review.`,
     blocking: false,
+  });
+  for (const [target, productIds] of targetUsage) if (productIds.length > 1) conflicts.push({
+    code: "duplicate-replacement", productIds, message: `Several selected products replace ${target}; customer review is required. Every product remains selected.`,
+    blocking: true,
   });
   return {
     version: 2, mode: "photo-aware", label: "Photo-informed arrangement", verifiedFit: false, roomDimensions: null,
-    items, conflicts, notes: [
+    items, conflicts, replacementCandidates: replacements, focalWall, notes: [
+      "Selected products may replace same-role existing furnishings. Replacement footprints do not need to be empty.",
       "Placements use the analyzed photograph. Physical dimensions are unknown unless supplied by the customer.",
       "All selected products remain included. Individual measured footprint checks do not verify the entire room layout.",
       architectureRequest.trim() ? "Only the explicitly requested architectural modification is permitted; camera and all other architecture remain locked."

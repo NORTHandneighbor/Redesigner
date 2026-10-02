@@ -8,6 +8,7 @@
 import type { LocatedPhotoObservation } from './locatedPhotoObservation';
 import type { PhotoObservation } from './photoObservation';
 import type { PhotoRoomWall } from './photoRoomWall';
+import type { RoomPhotoObservationsCeilingGeometry } from './roomPhotoObservationsCeilingGeometry';
 import type { RoomPhotoObservationsDimensions } from './roomPhotoObservationsDimensions';
 import type { RoomPhotoObservationsDoorsAndOpeningsItem } from './roomPhotoObservationsDoorsAndOpeningsItem';
 import type { RoomPhotoObservationsExistingFurnitureItem } from './roomPhotoObservationsExistingFurnitureItem';
@@ -23,6 +24,7 @@ export interface RoomPhotoObservations {
   permanentFeatures: LocatedPhotoObservation[];
   existingFurniture: RoomPhotoObservationsExistingFurnitureItem[];
   focalArea: RoomPhotoObservationsFocalArea;
+  ceilingGeometry?: RoomPhotoObservationsCeilingGeometry;
   ceilingFixtures: LocatedPhotoObservation[];
   circulationPaths: LocatedPhotoObservation[];
   usableFurnitureZones: RoomPhotoObservationsUsableFurnitureZonesItem[];

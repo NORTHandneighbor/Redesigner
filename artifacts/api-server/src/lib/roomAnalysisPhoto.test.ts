@@ -95,6 +95,9 @@ describe("mocked provider diagnostics and pre-response reference instructions", 
     const body = JSON.parse(transport.mock.calls[0][1].body as string);
     expect(body.model).toBe("gpt-5.4-mini");
     expect(body.messages[0].content).toContain(PHOTO_WALL_REFERENCE_RULE);
+    expect(body.messages[0].content).toContain("OCCUPIED replacement footprints");
+    expect(body.messages[0].content).toContain("seating alone does not establish one");
+    expect(body.messages[0].content).toContain("otherwise report shape unknown");
     expect(body.messages[1].content[1].image_url.url).toBe(sourceUrl);
     expect(body.response_format.json_schema.schema).toEqual(PHOTO_ROOM_OBSERVATIONS_SCHEMA);
     let references = 0;

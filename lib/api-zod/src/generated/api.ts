@@ -112,6 +112,8 @@ export const prepareAppDraftResponseRoomAnalysisObservationsExistingFurnitureIte
 
 export const prepareAppDraftResponseRoomAnalysisObservationsFocalAreaOneDescriptionMax = 350;
 
+export const prepareAppDraftResponseRoomAnalysisObservationsCeilingGeometryOneDescriptionMax = 350;
+
 export const prepareAppDraftResponseRoomAnalysisObservationsCeilingFixturesItemOneDescriptionMax = 350;
 
 export const prepareAppDraftResponseRoomAnalysisObservationsCeilingFixturesItemTwoIdMax = 80;
@@ -182,6 +184,25 @@ export const PrepareAppDraftResponse = zod.object({
   "verifiedFit": zod.literal(false),
   "roomDimensions": zod.null(),
   "notes": zod.array(zod.string()),
+  "replacementCandidates": zod.array(zod.object({
+  "id": zod.string(),
+  "role": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']),
+  "source": zod.enum(['existing-furniture', 'window', 'ceiling-fixture', 'media-area']),
+  "existingObjectIds": zod.array(zod.string()),
+  "zoneId": zod.string(),
+  "wallId": zod.string().nullable(),
+  "position": zod.string().nullable(),
+  "description": zod.string(),
+  "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
+  "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown']),
+  "replacesObject": zod.boolean(),
+  "requiresReview": zod.boolean()
+})).optional(),
+  "focalWall": zod.object({
+  "wallId": zod.string().nullable(),
+  "description": zod.string(),
+  "reason": zod.string()
+}).optional(),
   "items": zod.array(zod.object({
   "productId": zod.string(),
   "productName": zod.string(),
@@ -193,6 +214,9 @@ export const PrepareAppDraftResponse = zod.object({
   "zoneId": zod.string().nullish(),
   "wallId": zod.string().nullish(),
   "orientation": zod.string().optional(),
+  "role": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']).optional(),
+  "action": zod.enum(['replace', 'add', 'review']).optional(),
+  "replacementCandidateId": zod.string().nullish(),
   "fit": zod.object({
   "status": zod.enum(['unverified', 'footprint-verified', 'conflict']),
   "explanation": zod.string()
@@ -217,6 +241,7 @@ export const PrepareAppDraftResponse = zod.object({
   "sourceSha256": zod.string(),
   "analyzedAt": zod.string(),
   "provider": zod.string(),
+  "policy": zod.enum(['replacement-aware-v1']).optional(),
   "observations": zod.object({
   "roomType": zod.object({
   "description": zod.string().max(prepareAppDraftResponseRoomAnalysisObservationsRoomTypeDescriptionMax).nullable(),
@@ -279,15 +304,25 @@ export const PrepareAppDraftResponse = zod.object({
   "wallId": zod.string().max(prepareAppDraftResponseRoomAnalysisObservationsExistingFurnitureItemOneTwoWallIdMax).nullable(),
   "position": zod.string().max(prepareAppDraftResponseRoomAnalysisObservationsExistingFurnitureItemOneTwoPositionMax).nullable()
 })).and(zod.object({
-  "productType": zod.string().nullable()
+  "productType": zod.string().nullable(),
+  "functionalRole": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']).optional(),
+  "zoneId": zod.string().nullish()
 }))),
   "focalArea": zod.object({
   "description": zod.string().max(prepareAppDraftResponseRoomAnalysisObservationsFocalAreaOneDescriptionMax).nullable(),
   "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
   "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown'])
 }).and(zod.object({
-  "wallId": zod.string().nullable()
+  "wallId": zod.string().nullable(),
+  "kind": zod.enum(['media-wall', 'architectural-wall', 'seating-zone', 'unknown']).optional()
 })),
+  "ceilingGeometry": zod.object({
+  "description": zod.string().max(prepareAppDraftResponseRoomAnalysisObservationsCeilingGeometryOneDescriptionMax).nullable(),
+  "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
+  "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown'])
+}).and(zod.object({
+  "shape": zod.enum(['flat', 'sloped', 'vaulted', 'unknown'])
+})).optional(),
   "ceilingFixtures": zod.array(zod.object({
   "description": zod.string().max(prepareAppDraftResponseRoomAnalysisObservationsCeilingFixturesItemOneDescriptionMax).nullable(),
   "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
@@ -439,6 +474,8 @@ export const getAppDraftResponseRoomAnalysisObservationsExistingFurnitureItemOne
 
 export const getAppDraftResponseRoomAnalysisObservationsFocalAreaOneDescriptionMax = 350;
 
+export const getAppDraftResponseRoomAnalysisObservationsCeilingGeometryOneDescriptionMax = 350;
+
 export const getAppDraftResponseRoomAnalysisObservationsCeilingFixturesItemOneDescriptionMax = 350;
 
 export const getAppDraftResponseRoomAnalysisObservationsCeilingFixturesItemTwoIdMax = 80;
@@ -509,6 +546,25 @@ export const GetAppDraftResponse = zod.object({
   "verifiedFit": zod.literal(false),
   "roomDimensions": zod.null(),
   "notes": zod.array(zod.string()),
+  "replacementCandidates": zod.array(zod.object({
+  "id": zod.string(),
+  "role": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']),
+  "source": zod.enum(['existing-furniture', 'window', 'ceiling-fixture', 'media-area']),
+  "existingObjectIds": zod.array(zod.string()),
+  "zoneId": zod.string(),
+  "wallId": zod.string().nullable(),
+  "position": zod.string().nullable(),
+  "description": zod.string(),
+  "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
+  "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown']),
+  "replacesObject": zod.boolean(),
+  "requiresReview": zod.boolean()
+})).optional(),
+  "focalWall": zod.object({
+  "wallId": zod.string().nullable(),
+  "description": zod.string(),
+  "reason": zod.string()
+}).optional(),
   "items": zod.array(zod.object({
   "productId": zod.string(),
   "productName": zod.string(),
@@ -520,6 +576,9 @@ export const GetAppDraftResponse = zod.object({
   "zoneId": zod.string().nullish(),
   "wallId": zod.string().nullish(),
   "orientation": zod.string().optional(),
+  "role": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']).optional(),
+  "action": zod.enum(['replace', 'add', 'review']).optional(),
+  "replacementCandidateId": zod.string().nullish(),
   "fit": zod.object({
   "status": zod.enum(['unverified', 'footprint-verified', 'conflict']),
   "explanation": zod.string()
@@ -544,6 +603,7 @@ export const GetAppDraftResponse = zod.object({
   "sourceSha256": zod.string(),
   "analyzedAt": zod.string(),
   "provider": zod.string(),
+  "policy": zod.enum(['replacement-aware-v1']).optional(),
   "observations": zod.object({
   "roomType": zod.object({
   "description": zod.string().max(getAppDraftResponseRoomAnalysisObservationsRoomTypeDescriptionMax).nullable(),
@@ -606,15 +666,25 @@ export const GetAppDraftResponse = zod.object({
   "wallId": zod.string().max(getAppDraftResponseRoomAnalysisObservationsExistingFurnitureItemOneTwoWallIdMax).nullable(),
   "position": zod.string().max(getAppDraftResponseRoomAnalysisObservationsExistingFurnitureItemOneTwoPositionMax).nullable()
 })).and(zod.object({
-  "productType": zod.string().nullable()
+  "productType": zod.string().nullable(),
+  "functionalRole": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']).optional(),
+  "zoneId": zod.string().nullish()
 }))),
   "focalArea": zod.object({
   "description": zod.string().max(getAppDraftResponseRoomAnalysisObservationsFocalAreaOneDescriptionMax).nullable(),
   "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
   "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown'])
 }).and(zod.object({
-  "wallId": zod.string().nullable()
+  "wallId": zod.string().nullable(),
+  "kind": zod.enum(['media-wall', 'architectural-wall', 'seating-zone', 'unknown']).optional()
 })),
+  "ceilingGeometry": zod.object({
+  "description": zod.string().max(getAppDraftResponseRoomAnalysisObservationsCeilingGeometryOneDescriptionMax).nullable(),
+  "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
+  "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown'])
+}).and(zod.object({
+  "shape": zod.enum(['flat', 'sloped', 'vaulted', 'unknown'])
+})).optional(),
   "ceilingFixtures": zod.array(zod.object({
   "description": zod.string().max(getAppDraftResponseRoomAnalysisObservationsCeilingFixturesItemOneDescriptionMax).nullable(),
   "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
@@ -767,6 +837,8 @@ export const executeAppDraftResponseRoomAnalysisObservationsExistingFurnitureIte
 
 export const executeAppDraftResponseRoomAnalysisObservationsFocalAreaOneDescriptionMax = 350;
 
+export const executeAppDraftResponseRoomAnalysisObservationsCeilingGeometryOneDescriptionMax = 350;
+
 export const executeAppDraftResponseRoomAnalysisObservationsCeilingFixturesItemOneDescriptionMax = 350;
 
 export const executeAppDraftResponseRoomAnalysisObservationsCeilingFixturesItemTwoIdMax = 80;
@@ -837,6 +909,25 @@ export const ExecuteAppDraftResponse = zod.object({
   "verifiedFit": zod.literal(false),
   "roomDimensions": zod.null(),
   "notes": zod.array(zod.string()),
+  "replacementCandidates": zod.array(zod.object({
+  "id": zod.string(),
+  "role": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']),
+  "source": zod.enum(['existing-furniture', 'window', 'ceiling-fixture', 'media-area']),
+  "existingObjectIds": zod.array(zod.string()),
+  "zoneId": zod.string(),
+  "wallId": zod.string().nullable(),
+  "position": zod.string().nullable(),
+  "description": zod.string(),
+  "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
+  "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown']),
+  "replacesObject": zod.boolean(),
+  "requiresReview": zod.boolean()
+})).optional(),
+  "focalWall": zod.object({
+  "wallId": zod.string().nullable(),
+  "description": zod.string(),
+  "reason": zod.string()
+}).optional(),
   "items": zod.array(zod.object({
   "productId": zod.string(),
   "productName": zod.string(),
@@ -848,6 +939,9 @@ export const ExecuteAppDraftResponse = zod.object({
   "zoneId": zod.string().nullish(),
   "wallId": zod.string().nullish(),
   "orientation": zod.string().optional(),
+  "role": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']).optional(),
+  "action": zod.enum(['replace', 'add', 'review']).optional(),
+  "replacementCandidateId": zod.string().nullish(),
   "fit": zod.object({
   "status": zod.enum(['unverified', 'footprint-verified', 'conflict']),
   "explanation": zod.string()
@@ -872,6 +966,7 @@ export const ExecuteAppDraftResponse = zod.object({
   "sourceSha256": zod.string(),
   "analyzedAt": zod.string(),
   "provider": zod.string(),
+  "policy": zod.enum(['replacement-aware-v1']).optional(),
   "observations": zod.object({
   "roomType": zod.object({
   "description": zod.string().max(executeAppDraftResponseRoomAnalysisObservationsRoomTypeDescriptionMax).nullable(),
@@ -934,15 +1029,25 @@ export const ExecuteAppDraftResponse = zod.object({
   "wallId": zod.string().max(executeAppDraftResponseRoomAnalysisObservationsExistingFurnitureItemOneTwoWallIdMax).nullable(),
   "position": zod.string().max(executeAppDraftResponseRoomAnalysisObservationsExistingFurnitureItemOneTwoPositionMax).nullable()
 })).and(zod.object({
-  "productType": zod.string().nullable()
+  "productType": zod.string().nullable(),
+  "functionalRole": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']).optional(),
+  "zoneId": zod.string().nullish()
 }))),
   "focalArea": zod.object({
   "description": zod.string().max(executeAppDraftResponseRoomAnalysisObservationsFocalAreaOneDescriptionMax).nullable(),
   "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
   "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown'])
 }).and(zod.object({
-  "wallId": zod.string().nullable()
+  "wallId": zod.string().nullable(),
+  "kind": zod.enum(['media-wall', 'architectural-wall', 'seating-zone', 'unknown']).optional()
 })),
+  "ceilingGeometry": zod.object({
+  "description": zod.string().max(executeAppDraftResponseRoomAnalysisObservationsCeilingGeometryOneDescriptionMax).nullable(),
+  "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
+  "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown'])
+}).and(zod.object({
+  "shape": zod.enum(['flat', 'sloped', 'vaulted', 'unknown'])
+})).optional(),
   "ceilingFixtures": zod.array(zod.object({
   "description": zod.string().max(executeAppDraftResponseRoomAnalysisObservationsCeilingFixturesItemOneDescriptionMax).nullable(),
   "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
@@ -1097,6 +1202,8 @@ export const prepareCustomerSelectionResponseRoomAnalysisObservationsExistingFur
 
 export const prepareCustomerSelectionResponseRoomAnalysisObservationsFocalAreaOneDescriptionMax = 350;
 
+export const prepareCustomerSelectionResponseRoomAnalysisObservationsCeilingGeometryOneDescriptionMax = 350;
+
 export const prepareCustomerSelectionResponseRoomAnalysisObservationsCeilingFixturesItemOneDescriptionMax = 350;
 
 export const prepareCustomerSelectionResponseRoomAnalysisObservationsCeilingFixturesItemTwoIdMax = 80;
@@ -1167,6 +1274,25 @@ export const PrepareCustomerSelectionResponse = zod.object({
   "verifiedFit": zod.literal(false),
   "roomDimensions": zod.null(),
   "notes": zod.array(zod.string()),
+  "replacementCandidates": zod.array(zod.object({
+  "id": zod.string(),
+  "role": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']),
+  "source": zod.enum(['existing-furniture', 'window', 'ceiling-fixture', 'media-area']),
+  "existingObjectIds": zod.array(zod.string()),
+  "zoneId": zod.string(),
+  "wallId": zod.string().nullable(),
+  "position": zod.string().nullable(),
+  "description": zod.string(),
+  "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
+  "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown']),
+  "replacesObject": zod.boolean(),
+  "requiresReview": zod.boolean()
+})).optional(),
+  "focalWall": zod.object({
+  "wallId": zod.string().nullable(),
+  "description": zod.string(),
+  "reason": zod.string()
+}).optional(),
   "items": zod.array(zod.object({
   "productId": zod.string(),
   "productName": zod.string(),
@@ -1178,6 +1304,9 @@ export const PrepareCustomerSelectionResponse = zod.object({
   "zoneId": zod.string().nullish(),
   "wallId": zod.string().nullish(),
   "orientation": zod.string().optional(),
+  "role": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']).optional(),
+  "action": zod.enum(['replace', 'add', 'review']).optional(),
+  "replacementCandidateId": zod.string().nullish(),
   "fit": zod.object({
   "status": zod.enum(['unverified', 'footprint-verified', 'conflict']),
   "explanation": zod.string()
@@ -1202,6 +1331,7 @@ export const PrepareCustomerSelectionResponse = zod.object({
   "sourceSha256": zod.string(),
   "analyzedAt": zod.string(),
   "provider": zod.string(),
+  "policy": zod.enum(['replacement-aware-v1']).optional(),
   "observations": zod.object({
   "roomType": zod.object({
   "description": zod.string().max(prepareCustomerSelectionResponseRoomAnalysisObservationsRoomTypeDescriptionMax).nullable(),
@@ -1264,15 +1394,25 @@ export const PrepareCustomerSelectionResponse = zod.object({
   "wallId": zod.string().max(prepareCustomerSelectionResponseRoomAnalysisObservationsExistingFurnitureItemOneTwoWallIdMax).nullable(),
   "position": zod.string().max(prepareCustomerSelectionResponseRoomAnalysisObservationsExistingFurnitureItemOneTwoPositionMax).nullable()
 })).and(zod.object({
-  "productType": zod.string().nullable()
+  "productType": zod.string().nullable(),
+  "functionalRole": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']).optional(),
+  "zoneId": zod.string().nullish()
 }))),
   "focalArea": zod.object({
   "description": zod.string().max(prepareCustomerSelectionResponseRoomAnalysisObservationsFocalAreaOneDescriptionMax).nullable(),
   "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
   "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown'])
 }).and(zod.object({
-  "wallId": zod.string().nullable()
+  "wallId": zod.string().nullable(),
+  "kind": zod.enum(['media-wall', 'architectural-wall', 'seating-zone', 'unknown']).optional()
 })),
+  "ceilingGeometry": zod.object({
+  "description": zod.string().max(prepareCustomerSelectionResponseRoomAnalysisObservationsCeilingGeometryOneDescriptionMax).nullable(),
+  "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
+  "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown'])
+}).and(zod.object({
+  "shape": zod.enum(['flat', 'sloped', 'vaulted', 'unknown'])
+})).optional(),
   "ceilingFixtures": zod.array(zod.object({
   "description": zod.string().max(prepareCustomerSelectionResponseRoomAnalysisObservationsCeilingFixturesItemOneDescriptionMax).nullable(),
   "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
@@ -1427,6 +1567,8 @@ export const analyzeCustomerRoomResponseRoomAnalysisObservationsExistingFurnitur
 
 export const analyzeCustomerRoomResponseRoomAnalysisObservationsFocalAreaOneDescriptionMax = 350;
 
+export const analyzeCustomerRoomResponseRoomAnalysisObservationsCeilingGeometryOneDescriptionMax = 350;
+
 export const analyzeCustomerRoomResponseRoomAnalysisObservationsCeilingFixturesItemOneDescriptionMax = 350;
 
 export const analyzeCustomerRoomResponseRoomAnalysisObservationsCeilingFixturesItemTwoIdMax = 80;
@@ -1497,6 +1639,25 @@ export const AnalyzeCustomerRoomResponse = zod.object({
   "verifiedFit": zod.literal(false),
   "roomDimensions": zod.null(),
   "notes": zod.array(zod.string()),
+  "replacementCandidates": zod.array(zod.object({
+  "id": zod.string(),
+  "role": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']),
+  "source": zod.enum(['existing-furniture', 'window', 'ceiling-fixture', 'media-area']),
+  "existingObjectIds": zod.array(zod.string()),
+  "zoneId": zod.string(),
+  "wallId": zod.string().nullable(),
+  "position": zod.string().nullable(),
+  "description": zod.string(),
+  "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
+  "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown']),
+  "replacesObject": zod.boolean(),
+  "requiresReview": zod.boolean()
+})).optional(),
+  "focalWall": zod.object({
+  "wallId": zod.string().nullable(),
+  "description": zod.string(),
+  "reason": zod.string()
+}).optional(),
   "items": zod.array(zod.object({
   "productId": zod.string(),
   "productName": zod.string(),
@@ -1508,6 +1669,9 @@ export const AnalyzeCustomerRoomResponse = zod.object({
   "zoneId": zod.string().nullish(),
   "wallId": zod.string().nullish(),
   "orientation": zod.string().optional(),
+  "role": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']).optional(),
+  "action": zod.enum(['replace', 'add', 'review']).optional(),
+  "replacementCandidateId": zod.string().nullish(),
   "fit": zod.object({
   "status": zod.enum(['unverified', 'footprint-verified', 'conflict']),
   "explanation": zod.string()
@@ -1532,6 +1696,7 @@ export const AnalyzeCustomerRoomResponse = zod.object({
   "sourceSha256": zod.string(),
   "analyzedAt": zod.string(),
   "provider": zod.string(),
+  "policy": zod.enum(['replacement-aware-v1']).optional(),
   "observations": zod.object({
   "roomType": zod.object({
   "description": zod.string().max(analyzeCustomerRoomResponseRoomAnalysisObservationsRoomTypeDescriptionMax).nullable(),
@@ -1594,15 +1759,25 @@ export const AnalyzeCustomerRoomResponse = zod.object({
   "wallId": zod.string().max(analyzeCustomerRoomResponseRoomAnalysisObservationsExistingFurnitureItemOneTwoWallIdMax).nullable(),
   "position": zod.string().max(analyzeCustomerRoomResponseRoomAnalysisObservationsExistingFurnitureItemOneTwoPositionMax).nullable()
 })).and(zod.object({
-  "productType": zod.string().nullable()
+  "productType": zod.string().nullable(),
+  "functionalRole": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']).optional(),
+  "zoneId": zod.string().nullish()
 }))),
   "focalArea": zod.object({
   "description": zod.string().max(analyzeCustomerRoomResponseRoomAnalysisObservationsFocalAreaOneDescriptionMax).nullable(),
   "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
   "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown'])
 }).and(zod.object({
-  "wallId": zod.string().nullable()
+  "wallId": zod.string().nullable(),
+  "kind": zod.enum(['media-wall', 'architectural-wall', 'seating-zone', 'unknown']).optional()
 })),
+  "ceilingGeometry": zod.object({
+  "description": zod.string().max(analyzeCustomerRoomResponseRoomAnalysisObservationsCeilingGeometryOneDescriptionMax).nullable(),
+  "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
+  "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown'])
+}).and(zod.object({
+  "shape": zod.enum(['flat', 'sloped', 'vaulted', 'unknown'])
+})).optional(),
   "ceilingFixtures": zod.array(zod.object({
   "description": zod.string().max(analyzeCustomerRoomResponseRoomAnalysisObservationsCeilingFixturesItemOneDescriptionMax).nullable(),
   "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
@@ -1796,6 +1971,8 @@ export const updateCustomerMeasurementsResponseRoomAnalysisObservationsExistingF
 
 export const updateCustomerMeasurementsResponseRoomAnalysisObservationsFocalAreaOneDescriptionMax = 350;
 
+export const updateCustomerMeasurementsResponseRoomAnalysisObservationsCeilingGeometryOneDescriptionMax = 350;
+
 export const updateCustomerMeasurementsResponseRoomAnalysisObservationsCeilingFixturesItemOneDescriptionMax = 350;
 
 export const updateCustomerMeasurementsResponseRoomAnalysisObservationsCeilingFixturesItemTwoIdMax = 80;
@@ -1866,6 +2043,25 @@ export const UpdateCustomerMeasurementsResponse = zod.object({
   "verifiedFit": zod.literal(false),
   "roomDimensions": zod.null(),
   "notes": zod.array(zod.string()),
+  "replacementCandidates": zod.array(zod.object({
+  "id": zod.string(),
+  "role": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']),
+  "source": zod.enum(['existing-furniture', 'window', 'ceiling-fixture', 'media-area']),
+  "existingObjectIds": zod.array(zod.string()),
+  "zoneId": zod.string(),
+  "wallId": zod.string().nullable(),
+  "position": zod.string().nullable(),
+  "description": zod.string(),
+  "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
+  "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown']),
+  "replacesObject": zod.boolean(),
+  "requiresReview": zod.boolean()
+})).optional(),
+  "focalWall": zod.object({
+  "wallId": zod.string().nullable(),
+  "description": zod.string(),
+  "reason": zod.string()
+}).optional(),
   "items": zod.array(zod.object({
   "productId": zod.string(),
   "productName": zod.string(),
@@ -1877,6 +2073,9 @@ export const UpdateCustomerMeasurementsResponse = zod.object({
   "zoneId": zod.string().nullish(),
   "wallId": zod.string().nullish(),
   "orientation": zod.string().optional(),
+  "role": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']).optional(),
+  "action": zod.enum(['replace', 'add', 'review']).optional(),
+  "replacementCandidateId": zod.string().nullish(),
   "fit": zod.object({
   "status": zod.enum(['unverified', 'footprint-verified', 'conflict']),
   "explanation": zod.string()
@@ -1901,6 +2100,7 @@ export const UpdateCustomerMeasurementsResponse = zod.object({
   "sourceSha256": zod.string(),
   "analyzedAt": zod.string(),
   "provider": zod.string(),
+  "policy": zod.enum(['replacement-aware-v1']).optional(),
   "observations": zod.object({
   "roomType": zod.object({
   "description": zod.string().max(updateCustomerMeasurementsResponseRoomAnalysisObservationsRoomTypeDescriptionMax).nullable(),
@@ -1963,15 +2163,25 @@ export const UpdateCustomerMeasurementsResponse = zod.object({
   "wallId": zod.string().max(updateCustomerMeasurementsResponseRoomAnalysisObservationsExistingFurnitureItemOneTwoWallIdMax).nullable(),
   "position": zod.string().max(updateCustomerMeasurementsResponseRoomAnalysisObservationsExistingFurnitureItemOneTwoPositionMax).nullable()
 })).and(zod.object({
-  "productType": zod.string().nullable()
+  "productType": zod.string().nullable(),
+  "functionalRole": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']).optional(),
+  "zoneId": zod.string().nullish()
 }))),
   "focalArea": zod.object({
   "description": zod.string().max(updateCustomerMeasurementsResponseRoomAnalysisObservationsFocalAreaOneDescriptionMax).nullable(),
   "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
   "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown'])
 }).and(zod.object({
-  "wallId": zod.string().nullable()
+  "wallId": zod.string().nullable(),
+  "kind": zod.enum(['media-wall', 'architectural-wall', 'seating-zone', 'unknown']).optional()
 })),
+  "ceilingGeometry": zod.object({
+  "description": zod.string().max(updateCustomerMeasurementsResponseRoomAnalysisObservationsCeilingGeometryOneDescriptionMax).nullable(),
+  "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
+  "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown'])
+}).and(zod.object({
+  "shape": zod.enum(['flat', 'sloped', 'vaulted', 'unknown'])
+})).optional(),
   "ceilingFixtures": zod.array(zod.object({
   "description": zod.string().max(updateCustomerMeasurementsResponseRoomAnalysisObservationsCeilingFixturesItemOneDescriptionMax).nullable(),
   "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),

@@ -112,12 +112,87 @@ export const CustomerLayoutProposalMode = {
   'photo-aware': 'photo-aware',
 } as const;
 
+export type FunctionalFurnitureRole = typeof FunctionalFurnitureRole[keyof typeof FunctionalFurnitureRole];
+
+
+export const FunctionalFurnitureRole = {
+  seating: 'seating',
+  rug: 'rug',
+  'window-treatment': 'window-treatment',
+  ceiling: 'ceiling',
+  'media-storage': 'media-storage',
+  table: 'table',
+  storage: 'storage',
+  work: 'work',
+  sleep: 'sleep',
+  dining: 'dining',
+  wall: 'wall',
+  console: 'console',
+  supporting: 'supporting',
+  unknown: 'unknown',
+} as const;
+
+export type CustomerReplacementCandidateSource = typeof CustomerReplacementCandidateSource[keyof typeof CustomerReplacementCandidateSource];
+
+
+export const CustomerReplacementCandidateSource = {
+  'existing-furniture': 'existing-furniture',
+  window: 'window',
+  'ceiling-fixture': 'ceiling-fixture',
+  'media-area': 'media-area',
+} as const;
+
+export type CustomerReplacementCandidateConfidence = typeof CustomerReplacementCandidateConfidence[keyof typeof CustomerReplacementCandidateConfidence];
+
+
+export const CustomerReplacementCandidateConfidence = {
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+  unknown: 'unknown',
+} as const;
+
+export type CustomerReplacementCandidateProvenance = typeof CustomerReplacementCandidateProvenance[keyof typeof CustomerReplacementCandidateProvenance];
+
+
+export const CustomerReplacementCandidateProvenance = {
+  'visually-observed': 'visually-observed',
+  'visually-estimated': 'visually-estimated',
+  unknown: 'unknown',
+} as const;
+
+export interface CustomerReplacementCandidate {
+  id: string;
+  role: FunctionalFurnitureRole;
+  source: CustomerReplacementCandidateSource;
+  existingObjectIds: string[];
+  zoneId: string;
+  /** @nullable */
+  wallId: string | null;
+  /** @nullable */
+  position: string | null;
+  description: string;
+  confidence: CustomerReplacementCandidateConfidence;
+  provenance: CustomerReplacementCandidateProvenance;
+  replacesObject: boolean;
+  requiresReview: boolean;
+}
+
 export type CustomerLayoutProposalItemsItemSource = typeof CustomerLayoutProposalItemsItemSource[keyof typeof CustomerLayoutProposalItemsItemSource];
 
 
 export const CustomerLayoutProposalItemsItemSource = {
   preference: 'preference',
   suggested: 'suggested',
+} as const;
+
+export type CustomerLayoutProposalItemsItemAction = typeof CustomerLayoutProposalItemsItemAction[keyof typeof CustomerLayoutProposalItemsItemAction];
+
+
+export const CustomerLayoutProposalItemsItemAction = {
+  replace: 'replace',
+  add: 'add',
+  review: 'review',
 } as const;
 
 export type CustomerLayoutProposalItemsItemFitStatus = typeof CustomerLayoutProposalItemsItemFitStatus[keyof typeof CustomerLayoutProposalItemsItemFitStatus];
@@ -128,6 +203,13 @@ export const CustomerLayoutProposalItemsItemFitStatus = {
   'footprint-verified': 'footprint-verified',
   conflict: 'conflict',
 } as const;
+
+export type CustomerLayoutProposalFocalWall = {
+  /** @nullable */
+  wallId: string | null;
+  description: string;
+  reason: string;
+};
 
 export type CustomerLayoutProposalItemsItemFit = {
   status: CustomerLayoutProposalItemsItemFitStatus;
@@ -147,6 +229,10 @@ export type CustomerLayoutProposalItemsItem = {
   /** @nullable */
   wallId?: string | null;
   orientation?: string;
+  role?: FunctionalFurnitureRole;
+  action?: CustomerLayoutProposalItemsItemAction;
+  /** @nullable */
+  replacementCandidateId?: string | null;
   fit?: CustomerLayoutProposalItemsItemFit;
 };
 
@@ -165,6 +251,8 @@ export interface CustomerLayoutProposal {
   /** @nullable */
   roomDimensions: null;
   notes: string[];
+  replacementCandidates?: CustomerReplacementCandidate[];
+  focalWall?: CustomerLayoutProposalFocalWall;
   items: CustomerLayoutProposalItemsItem[];
   conflicts: CustomerLayoutProposalConflictsItem[];
 }
@@ -182,6 +270,13 @@ export type PhotoRoomAnalysisVersion = typeof PhotoRoomAnalysisVersion[keyof typ
 
 export const PhotoRoomAnalysisVersion = {
   NUMBER_2: 2,
+} as const;
+
+export type PhotoRoomAnalysisPolicy = typeof PhotoRoomAnalysisPolicy[keyof typeof PhotoRoomAnalysisPolicy];
+
+
+export const PhotoRoomAnalysisPolicy = {
+  'replacement-aware-v1': 'replacement-aware-v1',
 } as const;
 
 export type PhotoObservationConfidence = typeof PhotoObservationConfidence[keyof typeof PhotoObservationConfidence];
@@ -264,6 +359,26 @@ export const RoomPhotoObservationsDoorsAndOpeningsItemKind = {
   unknown: 'unknown',
 } as const;
 
+export type RoomPhotoObservationsFocalAreaKind = typeof RoomPhotoObservationsFocalAreaKind[keyof typeof RoomPhotoObservationsFocalAreaKind];
+
+
+export const RoomPhotoObservationsFocalAreaKind = {
+  'media-wall': 'media-wall',
+  'architectural-wall': 'architectural-wall',
+  'seating-zone': 'seating-zone',
+  unknown: 'unknown',
+} as const;
+
+export type RoomPhotoObservationsCeilingGeometryShape = typeof RoomPhotoObservationsCeilingGeometryShape[keyof typeof RoomPhotoObservationsCeilingGeometryShape];
+
+
+export const RoomPhotoObservationsCeilingGeometryShape = {
+  flat: 'flat',
+  sloped: 'sloped',
+  vaulted: 'vaulted',
+  unknown: 'unknown',
+} as const;
+
 export type RoomPhotoObservationsWindowsItem = LocatedPhotoObservation & {
   /** @nullable */
   widthIn: null;
@@ -282,12 +397,20 @@ export type RoomPhotoObservationsDoorsAndOpeningsItem = LocatedPhotoObservation 
 export type RoomPhotoObservationsExistingFurnitureItem = LocatedPhotoObservation & ({
   /** @nullable */
   productType: string | null;
+  functionalRole?: FunctionalFurnitureRole;
+  /** @nullable */
+  zoneId?: string | null;
 });
 
 export type RoomPhotoObservationsFocalArea = PhotoObservation & ({
   /** @nullable */
   wallId: string | null;
+  kind?: RoomPhotoObservationsFocalAreaKind;
 });
+
+export type RoomPhotoObservationsCeilingGeometry = PhotoObservation & {
+  shape: RoomPhotoObservationsCeilingGeometryShape;
+};
 
 export type RoomPhotoObservationsUsableFurnitureZonesItem = LocatedPhotoObservation & {
   suitableFor: string[];
@@ -311,6 +434,7 @@ export interface RoomPhotoObservations {
   permanentFeatures: LocatedPhotoObservation[];
   existingFurniture: RoomPhotoObservationsExistingFurnitureItem[];
   focalArea: RoomPhotoObservationsFocalArea;
+  ceilingGeometry?: RoomPhotoObservationsCeilingGeometry;
   ceilingFixtures: LocatedPhotoObservation[];
   circulationPaths: LocatedPhotoObservation[];
   usableFurnitureZones: RoomPhotoObservationsUsableFurnitureZonesItem[];
@@ -324,6 +448,7 @@ export interface PhotoRoomAnalysis {
   sourceSha256: string;
   analyzedAt: string;
   provider: string;
+  policy?: PhotoRoomAnalysisPolicy;
   observations: RoomPhotoObservations;
 }
 

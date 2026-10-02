@@ -1,3 +1,5 @@
+import type { CustomerLayoutProposal, PhotoRoomAnalysis } from '@workspace/api-client-react';
+
 export const ink = '#292923', line = '#d9d2bf', panel = '#fbf8ef', danger = '#9b2c1f';
 export const card = { background: panel, border: `1px solid ${line}`, borderRadius: 8, padding: 16, marginTop: 16 } as const;
 export const btn = { padding: '10px 16px', borderRadius: 8, border: `1px solid ${ink}`, background: ink, color: '#f6f1e4', cursor: 'pointer', font: 'inherit' } as const;
@@ -6,28 +8,13 @@ export const field = { width: '100%', padding: 8, border: `1px solid ${line}`, b
 export const img = { display: 'block', width: '100%', height: 'auto', objectFit: 'contain', background: '#f3efe4', border: `1px solid ${line}`, borderRadius: 8 } as const;
 export const notice = { padding: 12, background: '#fff6d8', border: '1px solid #d6aa4a', borderRadius: 8 } as const;
 
-export type Fit = { status: 'unverified' | 'footprint-verified' | 'conflict'; explanation: string };
-export type ProposalItem = {
-  productId: string; productName: string; preference: string; placementIntent: string;
-  source: 'preference' | 'suggested'; guidance: string[]; warnings: string[];
-  zoneId?: string | null; wallId?: string | null; orientation?: string; fit?: Fit;
-};
-export type Proposal = {
-  label: string; notes: string[]; items: ProposalItem[];
-  conflicts: Array<{ code: string; productIds: string[]; message: string; blocking: boolean }>;
-};
+export type ProposalItem = CustomerLayoutProposal['items'][number];
+export type Fit = NonNullable<ProposalItem['fit']>;
+export type Proposal = CustomerLayoutProposal;
 export type Capacity = { required: number; supported: number; withinCapacity: boolean; missingProductIds: string[]; message: string };
 export type Obs = { description: string | null; confidence: string; provenance: string };
 export type Located = Obs & { id: string; wallId?: string | null; position?: string | null };
-export type Analysis = {
-  version: number; sourceSha256: string; analyzedAt: string; provider: string;
-  observations: {
-    visibleWalls: Array<Obs & { id: string; label: string; position: string }>;
-    windows: Located[]; doorsAndOpenings: Array<Located & { kind: string }>;
-    permanentFeatures: Located[]; ceilingFixtures: Located[]; circulationPaths: Located[];
-    usableFurnitureZones: Located[]; focalArea: Obs; unknowns: string[];
-  };
-};
+export type Analysis = PhotoRoomAnalysis;
 export type MV = { value: number | null; provenance: string };
 export type Effective = {
   roomWidthFt: MV; roomLengthFt: MV; ceilingHeightFt: MV;

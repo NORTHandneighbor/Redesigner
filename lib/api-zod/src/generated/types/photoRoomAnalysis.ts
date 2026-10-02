@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { PhotoRoomAnalysisPolicy } from './photoRoomAnalysisPolicy';
 import type { PhotoRoomAnalysisVersion } from './photoRoomAnalysisVersion';
 import type { RoomPhotoObservations } from './roomPhotoObservations';
 
@@ -13,5 +14,6 @@ export interface PhotoRoomAnalysis {
   sourceSha256: string;
   analyzedAt: string;
   provider: string;
+  policy?: PhotoRoomAnalysisPolicy;
   observations: RoomPhotoObservations;
 }

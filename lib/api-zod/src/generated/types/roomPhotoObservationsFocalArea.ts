@@ -6,8 +6,10 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { PhotoObservation } from './photoObservation';
+import type { RoomPhotoObservationsFocalAreaKind } from './roomPhotoObservationsFocalAreaKind';
 
 export type RoomPhotoObservationsFocalArea = PhotoObservation & ({
   /** @nullable */
   wallId: string | null;
+  kind?: RoomPhotoObservationsFocalAreaKind;
 });

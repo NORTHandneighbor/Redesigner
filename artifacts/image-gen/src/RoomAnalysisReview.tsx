@@ -44,6 +44,12 @@ export function RoomAnalysisReview({ status, onSave }: Props) {
   const [done, setDone] = useState(false);
   if (!a) return null;
   const ob = a.observations;
+  const replacementZones = (status.proposal?.replacementCandidates ?? []).filter(c =>
+    !['ceiling', 'window-treatment'].includes(c.role) &&
+    !ob.usableFurnitureZones.some(z => z.id === c.zoneId));
+  const zonesToMeasure = [...ob.usableFurnitureZones.map(z => ({ id: z.id, description: z.description })),
+    ...replacementZones.map(c => ({ id: c.zoneId, description: `Replacement area: ${c.description}` }))]
+    .filter((z, i, all) => all.findIndex(other => other.id === z.id) === i);
   const g = (k: string) => v[k] ?? '';
   const set = (k: string) => (x: string) => { setV((p) => ({ ...p, [k]: x })); setDone(false); };
 
@@ -64,7 +70,7 @@ export function RoomAnalysisReview({ status, onSave }: Props) {
   const wn = map('n', ob.windows.map((x) => x.id)); if (wn) out.windowWidthsIn = wn;
   const zones: Record<string, { widthIn: number; depthIn: number }> = {};
   const zoneErr: Record<string, string> = {};
-  ob.usableFurnitureZones.forEach((z) => {
+  zonesToMeasure.forEach((z) => {
     const w = num(`zw:${z.id}`, 100000), d = num(`zd:${z.id}`, 100000);
     if (w !== undefined && d !== undefined) zones[z.id] = { widthIn: w, depthIn: d };
     else if ((w === undefined) !== (d === undefined)) { zoneErr[z.id] = 'Enter both width and depth, or leave both blank.'; bad = true; }
@@ -88,7 +94,11 @@ export function RoomAnalysisReview({ status, onSave }: Props) {
         Measurements: <strong>{supplied ? 'customer supplied' : 'not supplied'}</strong>. Sizes below come only from numbers you enter; nothing is measured from the photo.
       </p>
       <div style={{ margin: '12px 0' }}>
-        <div style={{ marginBottom: 10 }}><strong>Focal area</strong><div style={{ fontSize: 14 }}>{desc(ob.focalArea)}</div></div>
+        <div style={{ marginBottom: 10 }}><strong>Focal wall (separate from seating)</strong><div style={{ fontSize: 14 }}>{status.proposal?.focalWall?.description ?? desc(ob.focalArea)}</div></div>
+        <div style={{ marginBottom: 10 }}><strong>Ceiling geometry</strong><div style={{ fontSize: 14 }}>
+          {ob.ceilingGeometry?.shape ?? 'unknown'} — uncertain geometry is not treated as a sloped ceiling.
+        </div></div>
+        <Group title="Existing functional furnishings" items={ob.existingFurniture} />
         <Group title="Windows and openings" items={[...ob.windows, ...ob.doorsAndOpenings]} />
         <Group title="Circulation" items={ob.circulationPaths} />
         <Group title="Permanent features" items={ob.permanentFeatures} />
@@ -119,8 +129,8 @@ export function RoomAnalysisReview({ status, onSave }: Props) {
           <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
             {ob.windows.map((d) => <Num key={d.id} id={`input-window-width-${d.id}`} label={`${d.description ?? d.id} width`} unit="in" value={g(`n:${d.id}`)} onChange={set(`n:${d.id}`)} max={100000} />)}
           </div></>}
-        {ob.usableFurnitureZones.length > 0 && <><h4 style={{ margin: '14px 0 6px' }}>Furniture zones (footprint checks need width and depth)</h4>
-          {ob.usableFurnitureZones.map((z) => (
+        {zonesToMeasure.length > 0 && <><h4 style={{ margin: '14px 0 6px' }}>Furniture and replacement areas (footprint checks need width and depth)</h4>
+          {zonesToMeasure.map((z) => (
             <div key={z.id} style={{ marginBottom: 10 }}>
               <div style={{ fontSize: 14 }}>{z.description ?? z.id}</div>
               <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' }}>

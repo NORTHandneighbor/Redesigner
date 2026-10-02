@@ -9,14 +9,19 @@ export interface PhotoWall extends Observation {
   id: string; label: string; position: "left" | "right" | "back" | "foreground" | "unknown";
   oppositeWallId: string | null; usableForFurniture: boolean | null; widthIn: null; heightIn: null;
 }
+export const FUNCTIONAL_ROLES = ["seating", "rug", "window-treatment", "ceiling", "media-storage", "table",
+  "storage", "work", "sleep", "dining", "wall", "console", "supporting", "unknown"] as const;
+export type FunctionalRole = typeof FUNCTIONAL_ROLES[number];
+export const CUSTOMER_PHOTO_POLICY = "replacement-aware-v1";
 export interface RoomPhotoObservations {
   roomType: Observation;
   visibleWalls: PhotoWall[];
   windows: Array<LocatedObservation & { widthIn: null; heightIn: null }>;
   doorsAndOpenings: Array<LocatedObservation & { kind: "door" | "passage" | "archway" | "unknown"; widthIn: null; swingsIntoRoom: boolean | null }>;
   permanentFeatures: LocatedObservation[];
-  existingFurniture: Array<LocatedObservation & { productType: string | null }>;
-  focalArea: Observation & { wallId: string | null };
+  existingFurniture: Array<LocatedObservation & { productType: string | null; functionalRole?: FunctionalRole; zoneId?: string | null }>;
+  focalArea: Observation & { wallId: string | null; kind?: "media-wall" | "architectural-wall" | "seating-zone" | "unknown" };
+  ceilingGeometry?: Observation & { shape: "flat" | "sloped" | "vaulted" | "unknown" };
   ceilingFixtures: LocatedObservation[];
   circulationPaths: LocatedObservation[];
   usableFurnitureZones: Array<LocatedObservation & { suitableFor: string[]; blockedBy: string[] }>;
@@ -26,6 +31,7 @@ export interface RoomPhotoObservations {
 }
 export interface PhotoRoomAnalysis {
   version: 2; sourceSha256: string; analyzedAt: string; provider: string;
+  policy?: typeof CUSTOMER_PHOTO_POLICY;
   observations: RoomPhotoObservations;
 }
 export interface CustomerMeasurements {
@@ -65,8 +71,17 @@ export const PHOTO_ROOM_OBSERVATIONS_SCHEMA = object({
   doorsAndOpenings: array(object({ ...located, kind: { type: "string", enum: ["door", "passage", "archway", "unknown"] },
     widthIn: { type: "null" }, swingsIntoRoom: bool }), 16),
   permanentFeatures: array(object(located)),
-  existingFurniture: array(object({ ...located, productType: nullableText })),
-  focalArea: object({ ...observation, wallId: nullableId }),
+  existingFurniture: array(object({ ...located, productType: nullableText,
+    functionalRole: { type: "string", enum: FUNCTIONAL_ROLES,
+      description: "Identify visible functional furnishings: sofas/seating, rugs, curtains/window treatments, media/TV furniture, tables and storage. Built-ins remain permanentFeatures, not replaceable furniture." },
+    zoneId: { anyOf: [{ type: "string", minLength: 1, maxLength: 80 }, { type: "null" }],
+      description: "An id already present in usableFurnitureZones, including an occupied replacement footprint, or null. Never invent a zone ID." } })),
+  focalArea: object({ ...observation, wallId: nullableId,
+    kind: { type: "string", enum: ["media-wall", "architectural-wall", "seating-zone", "unknown"],
+      description: "A TV/media wall can be a focal wall; a sofa footprint is a seating zone, not automatically a focal wall." } }),
+  ceilingGeometry: object({ ...observation,
+    shape: { type: "string", enum: ["flat", "sloped", "vaulted", "unknown"],
+      description: "Sloped/vaulted requires clear visible structural evidence, visually-observed provenance and medium/high confidence. Perspective alone is not evidence. If uncertain use unknown." } }),
   ceilingFixtures: array(object(located), 12),
   circulationPaths: array(object(located), 16),
   usableFurnitureZones: array(object({ ...located, suitableFor: array(string, 12), blockedBy: array(id, 16) }), 16),
@@ -97,9 +112,9 @@ function validateWallReferences(value: unknown, walls: Set<string>, path = ""): 
 }
 
 /** Keep local validation and strict provider schema identical, including nullability. */
-function validate(value: unknown, schema: any, at: string): void {
+function validate(value: unknown, schema: any, at: string, allowLegacy = false): void {
   if (schema.anyOf) {
-    if (!schema.anyOf.some((s: unknown) => { try { validate(value, s, at); return true; } catch { return false; } }))
+    if (!schema.anyOf.some((s: unknown) => { try { validate(value, s, at, allowLegacy); return true; } catch { return false; } }))
       throw new Error(`${at}: invalid nullable observation`);
     return;
   }
@@ -114,16 +129,24 @@ function validate(value: unknown, schema: any, at: string): void {
   if (schema.type === "boolean") { if (typeof value !== "boolean") throw new Error(`${at}: invalid observation flag`); return; }
   if (schema.type === "array") {
     if (!Array.isArray(value) || value.length > schema.maxItems) throw new Error(`${at}: invalid observation list`);
-    value.forEach((v, i) => validate(v, schema.items, `${at}[${i}]`)); return;
+    value.forEach((v, i) => validate(v, schema.items, `${at}[${i}]`, allowLegacy)); return;
   }
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`${at}: missing observation object`);
   const record = value as Record<string, unknown>;
-  if (Object.keys(record).some(k => !Object.hasOwn(schema.properties, k)) || schema.required.some((k: string) => !Object.hasOwn(record, k)))
+  // Older persisted evidence remains readable, without adding or rewriting observations.
+  // New provider responses are always validated with allowLegacy=false.
+  const optional = allowLegacy ? at === "Room Analysis" ? ["ceilingGeometry"]
+    : at === "Room Analysis.focalArea" ? ["kind"]
+    : /^Room Analysis.existingFurniture\[\d+\]$/.test(at) ? ["functionalRole", "zoneId"] : [] : [];
+  if (Object.keys(record).some(k => !Object.hasOwn(schema.properties, k)) || schema.required.some((k: string) => !Object.hasOwn(record, k) && !optional.includes(k)))
     throw new Error(`${at}: observation fields do not match schema`);
-  for (const [k, s] of Object.entries(schema.properties)) validate(record[k], s, `${at}.${k}`);
+  for (const [k, s] of Object.entries(schema.properties)) {
+    if (!Object.hasOwn(record, k) && optional.includes(k)) continue;
+    validate(record[k], s, `${at}.${k}`, allowLegacy);
+  }
 }
-export function validatePhotoObservations(value: unknown): RoomPhotoObservations {
-  validate(value, PHOTO_ROOM_OBSERVATIONS_SCHEMA, "Room Analysis");
+export function validatePhotoObservations(value: unknown, options: { allowLegacy?: boolean } = {}): RoomPhotoObservations {
+  validate(value, PHOTO_ROOM_OBSERVATIONS_SCHEMA, "Room Analysis", options.allowLegacy);
   const v = value as RoomPhotoObservations;
   // Intentional post-schema graph checks: uniqueness and cross-object references
   // cannot be expressed by the provider's supported strict JSON-schema subset.
@@ -132,6 +155,11 @@ export function validatePhotoObservations(value: unknown): RoomPhotoObservations
     ...v.existingFurniture, ...v.ceilingFixtures, ...v.circulationPaths, ...v.usableFurnitureZones];
   if (new Set(all.map(o => o.id)).size !== all.length) throw new Error("Room Analysis contains duplicate observation IDs");
   validateWallReferences(v, walls);
+  if (v.existingFurniture.some(f => f.zoneId != null && !v.usableFurnitureZones.some(z => z.id === f.zoneId)))
+    throw new Error("Room Analysis furniture references an unobserved zone");
+  if (v.ceilingGeometry && ["sloped", "vaulted"].includes(v.ceilingGeometry.shape) &&
+    (v.ceilingGeometry.provenance !== "visually-observed" || !["medium", "high"].includes(v.ceilingGeometry.confidence)))
+    throw new Error("Sloped/vaulted ceiling geometry requires clear observed structural evidence; uncertain geometry must be unknown");
   if (v.usableFurnitureZones.some(z => z.blockedBy.some(id => !all.some(o => o.id === id))))
     throw new Error("Room Analysis zone references an unknown obstruction");
   for (const o of [v.roomType, v.focalArea, v.relativeScale, ...all])

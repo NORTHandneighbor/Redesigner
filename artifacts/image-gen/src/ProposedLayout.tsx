@@ -36,6 +36,12 @@ export function ProposedLayout({ status, thumbs, preparing, error, onPrepare }: 
                 {thumbs[it.productId] && <img src={thumbs[it.productId]} alt="" style={{ width: 72, height: 72, objectFit: 'contain', flex: 'none' }} />}
                 <div style={{ minWidth: 0, fontSize: 14 }}>
                   <strong>{it.productName}</strong>
+                  {it.action && <div data-testid={`text-action-${it.productId}`}>
+                    Intent: <strong>{it.action === 'replace' ? 'Replace existing same-role item' : it.action === 'add' ? 'Add in the observed area' : 'Customer review required'}</strong>
+                    {it.replacementCandidateId && p.replacementCandidates?.find(c => c.id === it.replacementCandidateId) && <>
+                      {' — '}{p.replacementCandidates.find(c => c.id === it.replacementCandidateId)!.description}
+                    </>}
+                  </div>}
                   <div>Placement ({it.source === 'suggested' ? 'suggested by us' : 'your preference'}): {it.placementIntent}</div>
                   {it.zoneId && status.roomAnalysis?.observations.usableFurnitureZones.find(z => z.id === it.zoneId) && <div>
                     Photo location: {status.roomAnalysis.observations.usableFurnitureZones.find(z => z.id === it.zoneId)!.description}

@@ -1,6 +1,6 @@
 import type { PipelineLogger } from "./interiorRestyle.js";
 import type { ScoutPredictionContext } from "./scoutPrediction.js";
-import { PHOTO_ROOM_OBSERVATIONS_SCHEMA, PHOTO_WALL_REFERENCE_RULE, RoomAnalysisWallReferenceError, validatePhotoObservations,
+import { PHOTO_ROOM_OBSERVATIONS_SCHEMA, PHOTO_WALL_REFERENCE_RULE, CUSTOMER_PHOTO_POLICY, RoomAnalysisWallReferenceError, validatePhotoObservations,
   type RoomPhotoObservations, type PhotoRoomAnalysis } from "./roomAnalysisPhoto.js";
 
 const CACHE_LIMIT = 256;
@@ -544,6 +544,14 @@ async function analyzeOnce(
       "Record visible walls with stable ASCII IDs, openings, windows, permanent architecture, movable furniture and its approximate image-relative location, " +
       "ceiling fixtures, likely focal area, traffic paths and usable furniture zones. Each observation ID must be globally unique. " +
       PHOTO_WALL_REFERENCE_RULE + " " +
+      "Identify the existing functional furnishings separately: sofas/seating, rugs, curtains/window treatments, movable media/TV storage, tables and storage. " +
+      "Record their functionalRole and existing footprint zoneId, or null if not reliably linked. " +
+      "Usable furniture zones can be OCCUPIED replacement footprints: list the occupying object IDs in blockedBy; do not restrict zones to empty space. " +
+      "A replacement can use the existing same-role footprint, but openings, permanent architecture and circulation stay protected. " +
+      "Distinguish the seating zone from the focal wall. Evaluate a visible TV/media wall as a likely focal wall; seating alone does not establish one. " +
+      "Keep built-in media/storage in permanentFeatures, not replaceable movable furniture. " +
+      "Report ceiling geometry separately. Do not call a ceiling sloped or vaulted based on perspective, shadows or uncertain lines. " +
+      "Only clear visible structural evidence supports sloped/vaulted, with visually-observed provenance and medium/high confidence; otherwise report shape unknown. " +
       "Zones must reference only observed obstructions; never use an absent obstruction ID. " +
       "Do not recommend moving architecture, fill unseen space or remove existing objects in this analysis. " +
       "Use empty arrays for categories not observed and list uncertainty in unknowns. Unknown observations have unknown confidence. " +
@@ -695,18 +703,18 @@ export function analyzeSourceRoom(
   options?: PhotoAnalysisOptions,
 ): Promise<RoomAnalysis | PhotoRoomAnalysis | null> {
   if (options) {
-    const key = `photo-v2:gpt-5.4-mini:${options.sourceSha256}:${selectedRoomType}`;
+    const key = `photo-v2:${CUSTOMER_PHOTO_POLICY}:gpt-5.4-mini:${options.sourceSha256}:${selectedRoomType}`;
     if (options.retryFailed && photoAnalysisFailures.has(key)) {
       photoAnalysisCache.delete(key); photoAnalysisFailures.delete(key);
     }
     const cached = photoAnalysisCache.get(key);
     if (cached) return cached;
-    const pending = (async () => {
+    const pending: Promise<PhotoRoomAnalysis | null> = (async () => {
       try {
         if (!/^[a-f0-9]{64}$/.test(options.sourceSha256)) throw new Error("Invalid analysis source fingerprint");
         const observations = await analyzeOnce(sourceUrl, selectedRoomType, log, predictionContext, true) as RoomPhotoObservations;
         return { version: 2 as const, sourceSha256: options.sourceSha256, analyzedAt: new Date().toISOString(),
-          provider: "managed-openai:gpt-5.4-mini", observations };
+          provider: "managed-openai:gpt-5.4-mini", policy: CUSTOMER_PHOTO_POLICY, observations };
       } catch (error) {
         photoAnalysisFailures.add(key);
         log.info({ err: providerFailure(error), sourceSha256: options.sourceSha256 },

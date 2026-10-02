@@ -5,8 +5,10 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CustomerLayoutProposalItemsItemAction } from './customerLayoutProposalItemsItemAction';
 import type { CustomerLayoutProposalItemsItemFit } from './customerLayoutProposalItemsItemFit';
 import type { CustomerLayoutProposalItemsItemSource } from './customerLayoutProposalItemsItemSource';
+import type { FunctionalFurnitureRole } from './functionalFurnitureRole';
 
 export type CustomerLayoutProposalItemsItem = {
   productId: string;
@@ -21,5 +23,9 @@ export type CustomerLayoutProposalItemsItem = {
   /** @nullable */
   wallId?: string | null;
   orientation?: string;
+  role?: FunctionalFurnitureRole;
+  action?: CustomerLayoutProposalItemsItemAction;
+  /** @nullable */
+  replacementCandidateId?: string | null;
   fit?: CustomerLayoutProposalItemsItemFit;
 };

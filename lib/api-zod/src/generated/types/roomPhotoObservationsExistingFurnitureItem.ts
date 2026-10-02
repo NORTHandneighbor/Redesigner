@@ -5,9 +5,13 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { FunctionalFurnitureRole } from './functionalFurnitureRole';
 import type { LocatedPhotoObservation } from './locatedPhotoObservation';
 
 export type RoomPhotoObservationsExistingFurnitureItem = LocatedPhotoObservation & ({
   /** @nullable */
   productType: string | null;
+  functionalRole?: FunctionalFurnitureRole;
+  /** @nullable */
+  zoneId?: string | null;
 });

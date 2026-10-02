@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { AppDraftDependencies, DraftState } from "./appDraftService.js";
 import { validateProposal, type SavedSelection } from "./appCustomerSelection.js";
 import { proposePhotoAwareRoomLayout } from "./roomLayoutPlan.js";
-import { applyCustomerMeasurements, validateCustomerMeasurements, validatePhotoObservations, type CustomerMeasurements } from "./roomAnalysisPhoto.js";
+import { CUSTOMER_PHOTO_POLICY, applyCustomerMeasurements, validateCustomerMeasurements, validatePhotoObservations, type CustomerMeasurements } from "./roomAnalysisPhoto.js";
 import { catalogConfigurationGuidance } from "./draftSectionalConfiguration.js";
 import { sha256 } from "./draftOnlyRender.js";
 const json = (x: unknown) => Buffer.from(JSON.stringify(x, null, 2) + "\n");
@@ -28,7 +28,7 @@ async function replan(d: AppDraftDependencies, state: DraftState, saved: SavedSe
   const analysis = state.roomAnalysis!;
   assert.equal(analysis.version, 2, "Customer analysis must use the photo-grounded contract");
   assert.equal(analysis.sourceSha256, saved.sourceSha256, "Room Analysis belongs to a different photograph");
-  validatePhotoObservations(analysis.observations);
+  validatePhotoObservations(analysis.observations, { allowLegacy: analysis.policy !== CUSTOMER_PHOTO_POLICY });
   const effectiveMeasurements = applyCustomerMeasurements(analysis, state.measurements ?? {});
   const products = saved.products.map(p => ({ ...p.candidate, ...p.dimensions,
     placementPreference: p.preference, configurationGuidance: catalogConfigurationGuidance(p.candidate) }));
@@ -46,7 +46,7 @@ async function replan(d: AppDraftDependencies, state: DraftState, saved: SavedSe
       referenceAvailable: Boolean(p.references[0]?.sha256) })) };
 }
 export async function beginCustomerRoomAnalysis(d: AppDraftDependencies, state: DraftState, instance: string): Promise<DraftState> {
-  if (state.roomAnalysis && state.proposal?.mode === "photo-aware")
+  if (state.roomAnalysis?.policy === CUSTOMER_PHOTO_POLICY && state.proposal?.mode === "photo-aware")
     throw new Error("This room is already analyzed. Update measurements to replan without another vision call.");
   const current = await editable(d, state);
   const saved = await savedSelection(d, current.id);

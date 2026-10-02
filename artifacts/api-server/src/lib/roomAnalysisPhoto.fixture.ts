@@ -3,7 +3,7 @@ import type { PhotoRoomAnalysis } from "./roomAnalysisPhoto.js";
 export function offlinePhotoAnalysis(sourceSha256: string): PhotoRoomAnalysis {
   const evidence = { confidence: "high" as const, provenance: "visually-observed" as const };
   return {
-    version: 2, sourceSha256, analyzedAt: "2026-10-02T00:00:00.000Z", provider: "offline-mock",
+    version: 2, sourceSha256, analyzedAt: "2026-10-02T00:00:00.000Z", provider: "offline-mock", policy: "replacement-aware-v1",
     observations: {
       roomType: { ...evidence, description: "living room" },
       visibleWalls: [
@@ -16,8 +16,9 @@ export function offlinePhotoAnalysis(sourceSha256: string): PhotoRoomAnalysis {
       doorsAndOpenings: [{ ...evidence, id: "entry-1", wallId: "foreground-wall", position: "foreground left", description: "An open passage",
         kind: "passage", widthIn: null, swingsIntoRoom: null }],
       permanentFeatures: [{ ...evidence, id: "built-in-1", wallId: "back-wall", position: "center", description: "Existing built-in shelves" }],
-      existingFurniture: [{ ...evidence, id: "old-sofa", wallId: null, position: "center foreground", description: "Existing sofa", productType: "sofa" }],
-      focalArea: { ...evidence, wallId: "back-wall", description: "Back wall built-in feature" },
+      existingFurniture: [{ ...evidence, id: "old-sofa", wallId: null, position: "center foreground", description: "Existing sofa", productType: "sofa", functionalRole: "seating", zoneId: null }],
+      focalArea: { ...evidence, wallId: "back-wall", description: "Back wall built-in feature", kind: "architectural-wall" },
+      ceilingGeometry: { description: null, shape: "unknown", confidence: "unknown", provenance: "unknown" },
       ceilingFixtures: [{ ...evidence, id: "fan-1", wallId: null, position: "ceiling center", description: "Existing ceiling fan" }],
       circulationPaths: [{ ...evidence, id: "path-1", wallId: "foreground-wall", position: "left edge", description: "Entry passage into the room" }],
       usableFurnitureZones: [{ ...evidence, id: "main-zone", wallId: "back-wall", position: "center foreground away from the window and entry path",

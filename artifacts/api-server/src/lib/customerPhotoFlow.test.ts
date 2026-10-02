@@ -42,6 +42,66 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); clearRoomAnalysisCache(); });
 
 describe("saved customer photo analysis and measurement workflow — no image generation", () => {
+  it("prepares a furnished room with sofa, rug, curtains and pendant replacements using only saved evidence", async () => {
+    const categories = ["sofa", "rug", "curtains", "chandelier"];
+    const data = input();
+    data.products = categories.map((_, i) => ({
+      productId: `10000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`, placementIntent: "",
+    }));
+    d.selection = vi.fn(async productId => {
+      const category = categories[data.products.findIndex(p => p.productId === productId)];
+      return { candidate: { id: productId, name: `Selected ${category}`, category },
+        widthIn: 30, depthIn: 20, references: [{ bytes: image }] };
+    });
+    d.analyzeRoom = vi.fn(async ({ sourceSha256 }) => {
+      const a = offlinePhotoAnalysis(sourceSha256), o = a.observations;
+      o.permanentFeatures = [];
+      o.existingFurniture[0].zoneId = "main-zone";
+      o.existingFurniture.push(
+        { ...o.existingFurniture[0], id: "old-rug", productType: "rug", functionalRole: "rug", description: "Existing rug" },
+        { ...o.existingFurniture[0], id: "old-curtains", productType: "curtains", functionalRole: "window-treatment",
+          description: "Existing curtains", wallId: "back-wall", position: "left part of back wall", zoneId: null },
+      );
+      o.usableFurnitureZones[0].blockedBy = ["old-sofa", "old-rug"];
+      o.ceilingFixtures[0].description = "Existing pendant light";
+      return a;
+    });
+    const saved = await service.prepare(data);
+    const before = Buffer.from(await d.read(saved.id, "customer-selection.json"));
+    const reviewed = await analyze(saved);
+    expect(reviewed.status).toBe("layout-review");
+    expect(reviewed.proposal!.items.every(i => "action" in i && i.action === "replace")).toBe(true);
+    expect(reviewed.proposal!.conflicts.filter(c => c.blocking)).toEqual([]);
+    expect((await service.prepareSelection(saved.id)).status).toBe("prepared");
+    const body = JSON.parse((await d.read(saved.id, "outbound-request-body.json")).toString()).input;
+    expect(body.input_images).toHaveLength(5);
+    expect(body.prompt).toContain("replacementCandidateId");
+    expect(body.prompt).toContain("Window treatments attach at the existing window without replacing it");
+    expect(body.prompt).toContain("without changing ceiling geometry");
+    expect(await d.read(saved.id, "customer-selection.json")).toEqual(before);
+    expect(d.execute).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it("allows explicit re-analysis of the same saved photo when its successful analysis uses an older policy", async () => {
+    const saved = await service.prepare(input());
+    const old = offlinePhotoAnalysis(sha256(image));
+    delete old.policy;
+    const legacy: DraftState = { ...saved, status: "layout-review", roomAnalysis: old,
+      proposal: proposePhotoAwareRoomLayout(old, applyCustomerMeasurements(old, saved.measurements ?? {}),
+        [{ id, name: "Selected exact chair", category: "chair", placementPreference: input().products[0].placementIntent }]) };
+    await d.write(saved.id, "state.json", Buffer.from(JSON.stringify(legacy)), false);
+    const before = Buffer.from(await d.read(saved.id, "customer-selection.json"));
+    const result = await analyze(legacy);
+    expect(result.id).toBe(saved.id);
+    expect(result.roomAnalysis?.policy).toBe("replacement-aware-v1");
+    expect(result.products).toEqual(saved.products.map(p => ({ ...p,
+      placementIntent: result.products.find(r => r.productId === p.productId)?.placementIntent })));
+    expect(await d.read(saved.id, "customer-selection.json")).toEqual(before);
+    await expect(service.claimAnalysis(saved.id)).rejects.toThrow(/already analyzed/);
+    expect(d.analyzeRoom).toHaveBeenCalledTimes(1);
+    expect(d.execute).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
   it("invalid provider wall references preserve all six selections and block planning/preparation/rendering", async () => {
     vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "offline-test");
     vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "https://managed.test");

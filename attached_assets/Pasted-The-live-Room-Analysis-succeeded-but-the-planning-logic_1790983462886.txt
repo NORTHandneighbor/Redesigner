@@ -1,0 +1,37 @@
+The live Room Analysis succeeded, but the planning logic is treating the furnished room as though new products require empty zones.
+This is not the intended North + Neighbor behavior.
+In a redesign, selected products may REPLACE existing items of the same functional role.
+Please implement replacement-aware planning before another render.
+Requirements:
+1. Extend Room Analysis to identify existing functional objects/areas such as:
+* existing sofa/seating
+* existing rug
+* existing window treatment
+* existing ceiling fixture
+* existing media/TV wall and storage
+* existing tables/storage where visible
+2. For each selected product, classify its intended role and determine whether it should:
+* replace an existing object of the same role
+* be added to an open usable zone
+* require customer review because the intent is ambiguous
+3. Examples for this exact room:
+* a selected sofa may use the existing sectional footprint/zone
+* a selected rug may replace the existing rug
+* selected curtains may use the existing visible window
+* a selected chandelier/pendant may replace the existing ceiling fixture if appropriate
+* a selected media/storage unit may replace or occupy the existing TV/storage wall
+4. Do not require an empty zone when a valid replacement zone exists.
+5. Preserve room architecture and circulation.
+6. Improve focal-area logic:
+* distinguish focal wall from seating zone
+* in this photo, the TV/media wall should be evaluated as a likely focal wall
+* do not automatically call the sofa wall the focal area just because seating is present
+7. Tighten ceiling interpretation:
+* do not label a ceiling sloped unless the image clearly supports that conclusion
+* if uncertain, mark ceiling geometry unknown
+10. Add a replacementCandidates or equivalent structure linking detected existing objects/zones to selected product roles.
+11. Product placement planning should use: Room Analysis + existing-object roles + replacement candidates + user measurements + selected product dimensions.
+12. Keep every selected product. If replacement intent is uncertain, mark customer review required; do not remove or substitute the item.
+13. Do not run a live vision request or image-generation request while implementing this.
+14. Add mocked regression tests for a furnished living room where sofa, rug, curtains and ceiling fixture are replacements.
+15. After implementation, report the files changed and test results, then stop so I can retry the same saved room.

@@ -1,17 +1,35 @@
 import { expect, test, type Page } from '@playwright/test';
 import { offlinePhotoAnalysis } from '../../api-server/src/lib/roomAnalysisPhoto.fixture';
 import { applyCustomerMeasurements } from '../../api-server/src/lib/roomAnalysisPhoto';
+import { proposePhotoAwareRoomLayout } from '../../api-server/src/lib/roomLayoutPlan';
 import type { AppDraftState } from '@workspace/api-client-react';
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jG3sAAAAASUVORK5CYII=', 'base64');
-async function mockCustomer(page: Page, count: number, blocking = false, failOnce = false) {
+async function mockCustomer(page: Page, count: number, blocking = false, failOnce = false, replacements = false, legacy = false) {
+  const roles = ['sofa', 'rug', 'curtains', 'chandelier'];
   const products = Array.from({ length: count }, (_, i) => ({
     id: `10000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
-    name: `Selected chair ${i + 1}`, category: 'chair', imageUrl: '/offline.png',
+    name: replacements ? `Selected ${roles[i]}` : `Selected chair ${i + 1}`,
+    category: replacements ? roles[i] : 'chair', imageUrl: '/offline.png',
     imageVerification: { eligibleForRedesign: true },
   }));
   const analysis = offlinePhotoAnalysis('a'.repeat(64));
-  const proposal = {
+  if (replacements) {
+    const o = analysis.observations;
+    o.permanentFeatures = [];
+    o.existingFurniture[0].zoneId = 'main-zone';
+    o.existingFurniture.push(
+      { ...o.existingFurniture[0], id: 'old-rug', productType: 'rug', functionalRole: 'rug', description: 'Existing rug' },
+      { ...o.existingFurniture[0], id: 'old-curtains', productType: 'curtains', functionalRole: 'window-treatment',
+        wallId: 'back-wall', position: 'visible window', zoneId: null, description: 'Existing curtains' },
+    );
+    o.usableFurnitureZones[0].blockedBy = ['old-sofa', 'old-rug'];
+    o.ceilingFixtures[0].description = 'Existing pendant light';
+  }
+  const proposal: NonNullable<AppDraftState['proposal']> = replacements
+    ? proposePhotoAwareRoomLayout(analysis, applyCustomerMeasurements(analysis, {}),
+      products.map(p => ({ ...p, widthIn: 30, depthIn: 20 })))
+    : {
     version: 2 as const, mode: 'photo-aware' as const, label: 'Photo-informed arrangement', verifiedFit: false as const, roomDimensions: null,
     notes: ['Photo-informed placements; numeric dimensions remain unknown unless customer supplied.'],
     items: products.map(p => ({ productId: p.id, productName: p.name, preference: '', source: 'suggested' as const,
@@ -50,6 +68,8 @@ async function mockCustomer(page: Page, count: number, blocking = false, failOnc
       if (failOnce && analysisCalls === 1) {
         state.status = 'analysis-failed'; state.analysisError = 'Room analysis needs to be retried. Everything is saved.';
       } else {
+        if (legacy && analysisCalls === 1) delete analysis.policy;
+        else analysis.policy = 'replacement-aware-v1';
         state.status = 'layout-review'; state.roomAnalysis = analysis; state.proposal = proposal; delete state.analysisError;
         state.effectiveMeasurements = applyCustomerMeasurements(analysis, state.measurements ?? {});
       }
@@ -114,6 +134,36 @@ test('eight blank-note selections save and survive reload; capacity blocks rende
   await expect(page.getByTestId('panel-proposed-layout')).toBeVisible();
   for (const p of mock.products) await expect(page.getByTestId(`item-proposal-${p.id}`)).toBeVisible();
   expect(mock.prepareCalls()).toBe(0);
+  expect(mock.executeCalls()).toBe(0);
+});
+
+test('furnished room shows replacement intent for sofa, rug, curtains and light without generating an image', async ({ page }) => {
+  const mock = await mockCustomer(page, 4, false, false, true);
+  await page.getByTestId('button-prepare-draft').click();
+  await analyzeSaved(page);
+  for (const p of mock.products)
+    await expect(page.getByTestId(`text-action-${p.id}`)).toContainText('Replace existing same-role item');
+  await expect(page.getByTestId('panel-proposed-layout')).not.toContainText('no reliable usable zone');
+  await expect(page.getByTestId('button-prepare-selection')).toBeEnabled();
+  await expect(page.getByTestId('input-zone-width-old-rug')).not.toBeVisible(); // Shared seating footprint, not an invented duplicate.
+  await page.getByTestId('button-prepare-selection').click();
+  await expect(page.getByTestId('button-generate-draft')).toBeEnabled();
+  expect(mock.executeCalls()).toBe(0);
+});
+
+test('older successful analysis can explicitly re-analyze the saved photo without another upload or selection', async ({ page }) => {
+  const mock = await mockCustomer(page, 4, false, false, false, true);
+  await page.getByTestId('button-prepare-draft').click();
+  await analyzeSaved(page);
+  expect(mock.analysisCalls()).toBe(1);
+  await expect(page.getByTestId('button-reanalyze-saved-room')).toBeVisible();
+  await page.getByTestId('button-read-status').click();
+  expect(mock.analysisCalls()).toBe(1);
+  await page.getByTestId('button-reanalyze-saved-room').click();
+  await expect(page.getByTestId('button-reanalyze-saved-room')).not.toBeVisible();
+  await expect(page.getByTestId('panel-proposed-layout')).toBeVisible();
+  expect(mock.analysisCalls()).toBe(2);
+  expect(mock.saves).toHaveLength(1);
   expect(mock.executeCalls()).toBe(0);
 });
 

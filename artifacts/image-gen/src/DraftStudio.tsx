@@ -404,7 +404,16 @@ export function DraftStudio() {
       )}
 
       {ref && valid && status && st !== 'rendering' && status.roomAnalysis && (
-        <RoomAnalysisReview key={ref.id} status={status} onSave={saveMeasurements} />
+        <>
+          {status.roomAnalysis.policy !== 'replacement-aware-v1' && <section style={card}>
+            <p>Your saved analysis predates replacement-aware planning. You can re-analyze the same saved photograph without re-uploading or reselecting products. This runs vision analysis, not image generation.</p>
+            <button style={btn} disabled={analyzing} onClick={() => void analyze()} data-testid="button-reanalyze-saved-room">
+              {analyzing ? 'Starting...' : 'Re-analyze saved room'}
+            </button>
+            {analyzeErr && <p role="alert" style={{ color: danger }}>Could not re-analyze: {analyzeErr}</p>}
+          </section>}
+          <RoomAnalysisReview key={ref.id} status={status} onSave={saveMeasurements} />
+        </>
       )}
       {ref && valid && status && st === 'layout-review' && (
         <ProposedLayout status={status} thumbs={thumbs} preparing={prepping} error={prepErr} onPrepare={() => void prepareImage()} />
