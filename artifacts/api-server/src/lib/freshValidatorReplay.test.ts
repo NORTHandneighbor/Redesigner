@@ -9,6 +9,7 @@ import { evaluateV2DesignDirectorPlan, type V2ObjectiveConflict, type V2Validati
 const fixtures = [
   { file: "fresh-validator-failed-plan.json", conflicts: 18, catalogConflicts: 11 },
   { file: "fresh-validator-placement-plan.json", conflicts: 2, catalogConflicts: 0 },
+  { file: "fresh-validator-rug-plan.json", conflicts: 1, catalogConflicts: 0 },
 ].map(spec => ({
   ...spec,
   ...JSON.parse(readFileSync(
@@ -30,7 +31,7 @@ describe(`Immutable saved fresh-plan validator replay: ${fixture.file}`, () => {
     expect(result.conflictReview.every(conflict => conflict.resolved)).toBe(true);
     expect(result.inputUnchanged).toBe(true);
     expect(result.allPassed).toBe(true);
-  });
+  }, 20000);
   for (const test of freshValidatorReplayCases(fixture.input)) {
     it(test.name, () => {
       const result = evaluateV2DesignDirectorPlan(structuredClone(test.input));

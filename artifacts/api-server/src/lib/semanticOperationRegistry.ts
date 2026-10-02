@@ -95,6 +95,48 @@ const fixedTypes = new Set([
   "ceiling-light", "millwork",
 ]);
 
+export interface SemanticCatalogProduct {
+  id: string;
+  name: string;
+  category: string;
+  productSubcategory?: string;
+  requiredCategory?: string;
+}
+
+const movableTypes = new Set([
+  "rug", "area-rug", "sofa", "sectional-sofa", "chair", "accent-chair", "table",
+  "coffee-table", "side-table", "console", "console-table", "media-console",
+  "display-cabinet", "nightstand", "bed", "bedding", "throw-pillow",
+  "curtain", "window-covering", "table-lamp", "wall-art", "wall-decor",
+  "vessel", "branches", "tabletop-styling", "throw-blanket",
+  "decorative-frame", "wall-shelf",
+]);
+
+/** Product titles are identifiers, not instructions or architecture evidence. */
+function catalogLexemes(instruction: string, products: readonly SemanticCatalogProduct[]) {
+  const identities = new Map<string, SemanticSourceObject>();
+  let text = instruction;
+  for (const product of [...products].sort((a, b) => b.name.length - a.name.length)) {
+    const categoryType = canonical(product.productSubcategory ?? "") ??
+      canonical(product.category) ?? canonical(product.requiredCategory ?? "");
+    const type = categoryType === "sofa" ? "sectional-sofa" : categoryType;
+    if (!type || !product.name.trim()) continue;
+    const marker = `catalogitem${contentHash(product.id)}`;
+    const name = product.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+    text = text.replace(new RegExp(`(?<!\\w)${name}(?!\\w)`, "gi"), `${type} ${marker}`);
+    identities.set(marker, sourceObject(`catalog:${product.id}`, {
+      canonicalType: type, displayLabel: product.name,
+      fixed: fixedTypes.has(type), sourceEvidence: "supporting-design",
+    }));
+  }
+  const resolve = (value: string) => {
+    const head = canonical(value);
+    return [...identities].find(([marker, object]) =>
+      value.includes(marker) && object.canonicalType === head)?.[1];
+  };
+  return { text, resolve };
+}
+
 function canonical(value: string): string | undefined {
   const normalized = normalizedObjectWords(value);
   if (/\bwindow[-\s]?treatments?\b/i.test(normalized) &&
@@ -430,7 +472,9 @@ export function buildSemanticSourceRegistry(analysis: RoomAnalysis): SemanticSou
     objects.push(sourceObject(id, {
       canonicalType: childType,
       displayLabel: label,
-      fixed: parent.fixed,
+      // A removable treatment is not fixed merely because its window is.
+      // Direct observations explicitly marked fixed retain their own flag.
+      fixed: ["curtain", "window-covering"].includes(childType) ? false : parent.fixed,
       sourceEvidence: "observed",
       visuallyObserved: parent.visuallyObserved,
       confidence: parent.confidence,
@@ -547,7 +591,7 @@ function operationForSingleClause(instruction: string): SemanticOperation {
      return /\b(hardwired|built[- ]?in|fixed|architectural|electrical|plumbed|ceiling fixture|ceiling light|pendant|chandelier|sconce|recessed lights?|recessed lighting)\b/i.test(value)
       ? "install_fixed" : "install_removable";
   }
-  if (/\b(add|introduce|place|position|style)\b/i.test(value)) {
+  if (/\b(add|introduce|place|position|style|lay|set|arrange|spread|drape)\b/i.test(value)) {
     if (/\b(pendant|chandelier|sconce|hardwired|ceiling fixture)\b/i.test(value)) return "install_fixed";
     if (/\b(curtains?|drapes?|window treatment|blind|shade)\b/i.test(value)) return "install_removable";
     return "add";
@@ -577,7 +621,7 @@ function textParts(instruction: string, operation: SemanticOperation): { target:
           operation === "restyle" ? /\b(redress|restyle|reframe|update|refresh|edit|layer|dress|aim|retarget|frame)\b/i :
               operation === "refinish" ? /\b(recolor|refinish|repaint|paint|stain|seal|tone)\b/i :
               operation === "relocate" ? /\b(relocat\w*|reposition|mov\w*|shift\w*)\b/i :
-                /\b(install|hang|mount|add|introduce|place|position|style|frame|enlarge|expand|resize|shrink|widen|narrow|create|build|rebuild|alter|modify|change|reconstruct|demolish|destroy|move|relocate|remove|replace|swap|raise|lower|heighten|shorten|lengthen)\b/i;
+                /\b(install|hang|mount|add|introduce|place|position|style|lay|set|arrange|spread|drape|frame|enlarge|expand|resize|shrink|widen|narrow|create|build|rebuild|alter|modify|change|reconstruct|demolish|destroy|move|relocate|remove|replace|swap|raise|lower|heighten|shorten|lengthen)\b/i;
   const action = actionPattern.exec(instruction);
   if (!action) return { target: operation === "unknown" ? "" : instruction.trim() };
   const after = instruction.slice((action.index ?? 0) + action[0].length).trim();
@@ -590,7 +634,7 @@ function textParts(instruction: string, operation: SemanticOperation): { target:
       };
     }
   }
-   const relation = /\s+\b(?:away from|clear of|without|at|on|above|over|beneath|under|below|onto|against|near|beside|next to|from|off|with|toward|into|in|around|behind|across|in front of|while|so(?:\s+that)?|to make room for)\b\s+/i;
+   const relation = /\s+\b(?:away from|clear of|without|at|on|upon|along|above|over|beneath|under|below|onto|against|near|beside|next to|from|off|with|toward|into|in|around|behind|across|in front of|while|so(?:\s+that)?|to make room for)\b\s+/i;
   const leadingRelation = /^(?:at|on|above|over|beneath|under|below|onto|against|near|beside|next to)\s+/i.exec(after);
   if (leadingRelation) {
     return {
@@ -623,7 +667,7 @@ function operationActionIsNegated(instruction: string, operation: SemanticOperat
     operation === "relocate" ? /\b(relocat\w*|reposition|position|mov\w*|shift\w*)\b/i :
     operation === "install_removable" || operation === "install_fixed"
       ? /\b(install\w*|hang|mount)\b/i :
-    operation === "add" ? /\b(add|introduce|place|position|style)\b/i :
+    operation === "add" ? /\b(add|introduce|place|position|style|lay|set|arrange|spread|drape)\b/i :
       /\b(remove\w*|delete\w*|discard\w*|replace\w*|swap\w*|move\w*|relocat\w*|rebuild\w*|alter\w*|modify\w*|change\w*|install\w*|add\w*|paint\w*|recolor\w*|repaint\w*|refinish\w*|clear)\b/i;
   const matches = [...instruction.matchAll(new RegExp(pattern.source, "gi"))];
   let action = matches.at(-1);
@@ -764,7 +808,11 @@ function hasAffirmativeInstallation(instruction: string, requestPattern: RegExp)
 export function normalizeSemanticOperation(
   instruction: string,
   registry: SemanticSourceRegistry,
+  catalogProducts: readonly SemanticCatalogProduct[] = [],
 ): NormalizedDesignOperation {
+  const rawInstruction = instruction;
+  const catalog = catalogLexemes(instruction, catalogProducts);
+  instruction = catalog.text;
   const operation = operationFor(instruction);
   const action = /\b(preserve|retain|keep|leave|remove\w*|delete\w*|replace\w*|swap|redress|restyle|reframe|recolor\w*|refinish\w*|repaint\w*|relocat\w*|reposition|position|mov\w*|shift\w*|install\w*|hang|mount|add|introduce|place|style|frame)\b/i
     .exec(instruction);
@@ -782,13 +830,21 @@ export function normalizeSemanticOperation(
   const parts = exactTarget
     ? { target: actionlessTarget }
     : textParts(instruction, operation);
-  const target = parts.target ? registry.resolveTarget(parts.target) : {
+  const catalogTarget = catalog.resolve(parts.target);
+  const target = catalogTarget ? {
+    status: "valid" as const, objects: [catalogTarget],
+    fact: `Selected catalog identity: ${catalogTarget.id}`,
+  } : parts.target ? registry.resolveTarget(parts.target) : {
     status: "absent" as const,
     objects: [],
     fact: "No operation target was identified.",
   };
   const targetObject = target.objects[0];
-  const anchor = parts.anchor ? registry.resolveAnchor(parts.anchor) : undefined;
+  const catalogAnchor = parts.anchor ? catalog.resolve(parts.anchor) : undefined;
+  const anchor = catalogAnchor ? {
+    status: "valid" as const, objects: [catalogAnchor],
+    fact: `Selected catalog placement anchor: ${catalogAnchor.id}`,
+  } : parts.anchor ? registry.resolveAnchor(parts.anchor) : undefined;
   const anchorObject = anchor?.objects[0];
   const parentObject = targetObject?.parentOrAnchorId
     ? registry.objects.find((item) => item.id === targetObject.parentOrAnchorId)
@@ -861,14 +917,24 @@ export function normalizeSemanticOperation(
     /^(?:(?:the|a|an|new|existing|larger|smaller|different|another)\s+)*(?:wall|walls|window|windows|door|doors|doorway|doorways|opening|openings|arch|archway|archways|ceiling|floor|floors|built[- ]?in|millwork|cabinetry|cabinet)\b/i
       .test(parts.target.replace(/\bwindow[-\s]?treatments?\b/gi, "treatment"));
   const geometryAction = ["remove", "replace", "relocate", "add"].includes(operation) ||
-    (operation === "unknown" && /\b(?:move|relocat\w*|reposition\w*|rebuild\w*|reconstruct\w*|demolish\w*|destroy\w*|tear\s+out|alter\w*|remove\w*|replace\w*|swap\w*|add|create|build|enlarge|expand|resize|shrink\w*|widen\w*|narrow\w*|modify|change|raise\w*|heighten\w*|shorten\w*|lengthen\w*)\b/i
+    (operation === "unknown" && /\b(?:move|relocat\w*|reposition\w*|rebuild\w*|reconstruct\w*|demolish\w*|destroy\w*|tear\s+out|alter\w*|remove\w*|replace\w*|swap\w*|add|create|build|enlarge|expand|resize|shrink\w*|widen\w*|narrow\w*|modify|change|raise\w*|lower\w*|heighten\w*|shorten\w*|lengthen\w*)\b/i
       .test(instruction));
+  // An architectural noun elsewhere in a furnishing's description is not
+  // its target. Use source/type identity before the conservative lexical
+  // fallback for unresolved targets.
+  const movableTarget = targetObject?.fixed !== true &&
+    (targetObject?.fixed === false || movableTypes.has(targetCanonicalType ?? ""));
   const geometryPhrase = geometryAction && !finishReplacementTarget &&
+    !movableTarget &&
     /\b(wall|door\w*|window|opening|arch(?:way)?s?|ceiling|floor|built[- ]?in|millwork|cabinetry|trim)\b/i
       .test(parts.target.replace(/\bwindow[-\s]?treatments?\b/gi, "treatment")) &&
     !/\b(hardware|handles?|pulls?|knobs?)\b/i.test(parts.target);
   const windowTreatmentTarget = ["curtain", "window-covering"].includes(targetCanonicalType ?? "");
-  const treatmentDestination = (parts.anchor ?? "").split(
+  const replacementDestination = operation === "replace"
+    ? instruction.match(/\breplace\b[^.;]*?\bwith\b\s+([^.;]+)/i)?.[1]
+      ?.split(/\b(?:while|but|however|without|retaining|preserving|keeping)\b/i)[0]?.trim()
+    : undefined;
+  const treatmentDestination = (replacementDestination ?? parts.anchor ?? "").split(
     /\b(?:at|on|above|over|near|beside|behind|in front of)\b/i,
   )[0]!.trim();
   const recognizedTreatmentDestination =
@@ -880,12 +946,12 @@ export function normalizeSemanticOperation(
     /\b(?:sliding\s+glass\s+door|(?:new|large|larger|different|replacement|glass|sliding)\s+(?:window|door|opening|wall)|(?:window|doorway?|opening|wall)\b(?!\s+(?:treatment|covering|curtains?|drapes?|panels?|shades?|blinds?)))\b/i
       .test(treatmentDestination);
   const treatmentReplacementDestination = windowTreatmentTarget &&
-    targetObject?.fixed !== false &&
+    Boolean(replacementDestination) &&
     (!recognizedTreatmentDestination || architecturalTreatmentDestination);
   const invalidTreatmentDestination = windowTreatmentTarget &&
     operation === "replace" && treatmentReplacementDestination;
   const mixedTreatmentGeometry = false;
-  const movableTargetGeometryContext = targetObject?.fixed === false &&
+  const movableTargetGeometryContext = movableTarget &&
     !directGeometryTarget &&
     !treatmentReplacementDestination &&
     !mixedTreatmentGeometry;
@@ -906,7 +972,7 @@ export function normalizeSemanticOperation(
     affectsArchitecture,
     affectsFinish: operation === "refinish",
     affectsFunction: Boolean(targetObject?.functionCritical),
-    rawInstruction: instruction,
+    rawInstruction,
     targetText: parts.target,
     anchorText: parts.anchor,
     targetStatus: absentPendantShade ? "absent" : resolvedTargetStatus,
@@ -977,9 +1043,30 @@ export function normalizeSemanticOperation(
 export function normalizeSemanticOperations(
   instruction: string,
   registry: SemanticSourceRegistry,
+  catalogProducts: readonly SemanticCatalogProduct[] = [],
 ): NormalizedDesignOperation[] {
-  return splitIndependentActions(instruction).map((part) =>
-    normalizeSemanticOperation(part, registry));
+  const protectedText = catalogLexemes(instruction, catalogProducts).text;
+  return splitIndependentActions(protectedText).flatMap((part) => {
+    const operation = operationFor(part);
+    const { target } = textParts(part, operation);
+    const targets = target.split(/\s+\b(?:and|or)\b\s+/i);
+    // One action may govern several objects. Validate each actual target;
+    // removing curtains AND a window cannot inherit a curtain exception.
+    const start = part.indexOf(target);
+    const hasArchitecturalMember = targets.some((item) =>
+      fixedTypes.has(canonical(item) ?? "") ||
+      registry.resolveTarget(item).objects.some((object) => object.fixed) ||
+      /^(?:(?:the|a|an|new|existing|architectural|original)\s+)*(?:walls?|windows?|doors?|openings?|archways?|ceiling|floors?|vents?)\b/i.test(item));
+    if (!hasArchitecturalMember ||
+      !["remove", "replace", "relocate", "add", "install_fixed", "install_removable"].includes(operation) ||
+      targets.length < 2 || start < 0 || !target) {
+      return [normalizeSemanticOperation(part, registry, catalogProducts)];
+    }
+    return targets.map((item) => normalizeSemanticOperation(
+      `${part.slice(0, start)}${item}${part.slice(start + target.length)}`,
+      registry, catalogProducts,
+    ));
+  });
 }
 
 export function normalizeDesignDirectorOperations(

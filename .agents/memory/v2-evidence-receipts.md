@@ -33,6 +33,22 @@ All V2 objective checks must consume one shared normalized operation and source 
 
 **How to apply:** Build deterministic identities only from structured room evidence; never infer an observed child from a generic parent. Proposed targets may be source-less, but language referring to an existing anchor must resolve authoritatively. Keep target and anchor identities distinct, fail closed for absent/uncertain evidence and destructive unknown actions, and preserve natural design wording.
 
+Selected catalog titles are identity labels, not architectural descriptions.
+Bind them through eligible selected IDs and structured category/subtype/role
+metadata before interpreting their words. A product referenced only as an
+anchor cannot authorize a different action target. Explicit source fixedness
+wins over a generic movable type; removable window-treatment children do not
+inherit a window's fixedness.
+
+**Why:** A rug title containing “Carpet” resolved to source flooring, while
+window-derived valances inherited architectural fixedness. These are identity
+and authority errors, not sentence-specific exceptions.
+
+**How to apply:** Keep catalog admission/reference checks separate from target
+binding. Replay immutable fresh plans and legacy source-evidence fixtures
+together, including architectural words inside product titles, mixed targets,
+removable components, and genuine replacement/removal/relocation counterparts.
+
 Source aliases establish an object's identity, not unrecorded quantities, colors, or placement relationships. Keep diagnostic plan refinements separate from the accepted job and its original evidence.
 
 **Why:** One verified piece of framed art above a television does not establish a gallery beside it, and a verified window does not establish existing curtains. A movable-target exception must not authorize a different architectural destination or a later construction action.

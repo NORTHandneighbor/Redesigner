@@ -973,3 +973,31 @@ mtime_ms = 1790911078892
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/656baa2a-4a34-4b5f-ada3-19195682c685/ab39847f-ec54-4e1c-98e8-215557b39b4d"
 storage_version_token = "1790911079875407"
 content_type = "text/html"
+
+[[outputs]]
+id = "sSpDzHls2BUll5m3uqIl9"
+uri = "file://attached_assets/saved-plan-render-5ef32973-0018-482e-8be7-65bd5055afd9.png"
+type = "image"
+title = "Rendered room — QC-rejected preview"
+description = "The actual PNG from the one authorized render. Not approved as a completed design. Estimated fit only; room and product clearances require measurement."
+logical_id = "758c7b30-1189-486e-aec8-cb1c0c67ff2b"
+content_hash = "sha256:085227d04148129a496c7d064a3bb1b9760e87dd0c8ebbbb6931132f94c3ace1"
+size = 2556497
+mtime_ms = 1790918703905
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/758c7b30-1189-486e-aec8-cb1c0c67ff2b/c2ee5271-97a5-4dbe-9b56-e3521c18e521"
+storage_version_token = "1790918878583496"
+content_type = "image/png"
+
+[[outputs]]
+id = "82i0P_vn4PnCn1RLuSkyS"
+uri = "file://attached_assets/saved-plan-render-5ef32973-0018-482e-8be7-65bd5055afd9-evidence.html"
+type = "html"
+title = "Render evidence and before/after comparison"
+description = "Exact source and output images, preserved QC findings, catalog verification, immutable plan fingerprint, and a visible estimated-fit warning."
+logical_id = "c453bee8-515b-49dd-8a44-fbcc682dcc0c"
+content_hash = "sha256:1f453250700a4d2f44f22380a8e75f0835003dc1ccfc753d1f6599394e8193e6"
+size = 5266381
+mtime_ms = 1790918703961
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/c453bee8-515b-49dd-8a44-fbcc682dcc0c/26eac270-2ba7-48d8-922f-82a27412aded"
+storage_version_token = "1790918879735342"
+content_type = "text/html"

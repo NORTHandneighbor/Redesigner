@@ -58,6 +58,10 @@ import {
   validateAndCorrectV2Plan,
 } from "./designDirectorGuardrailV2.js";
 import { isSingleAttemptJob } from "./singleAttemptPolicy.js";
+import { hasSavedPlanExecution, assertSavedPlanExecution } from "./savedPlanExecution.js";
+import { savedFreshValidationInput } from "./freshValidatorReplay.js";
+import { evaluateV2DesignDirectorPlan } from "./designDirectorValidationV2.js";
+import { writeFile } from "node:fs/promises";
 import {
   runV2Stage,
   runV2CorrectionStage,
@@ -405,6 +409,10 @@ async function compileRenderAndPersistV2Plan(
       },
     },
   ));
+  if (hasSavedPlanExecution(job)) {
+    // Preserve the one provider result even if technical or semantic QC fails.
+    await writeFile(`/tmp/saved-plan-image-${job.id}.png`, rendered.buffer);
+  }
   activeV2Stages.set(job.id, "qc");
   await runV2Stage(job.id, "qc", () => validateGeneratedImage(rendered.buffer), {
     attempt: 1,
@@ -519,6 +527,29 @@ async function runDesignDirectorV2Job(
         typeof (item as CatalogPromptItem).id === "string" &&
         typeof (item as CatalogPromptItem).name === "string")
     : [];
+  if (hasSavedPlanExecution(job)) {
+    assertSavedPlanExecution(job);
+    if (!freshCatalogFurnishing) throw new Error("Saved-plan execution requires the fresh catalog-only policy.");
+    activeV2Stages.set(jobId, "initial_validation");
+    await runV2Stage(jobId, "initial_validation", async () => {
+      const records = await loadCurrentCatalogRecords(candidates);
+      const evaluation = evaluateV2DesignDirectorPlan(savedFreshValidationInput(job, records));
+      if (evaluation.result.status !== "valid") {
+        await db.update(restyleJobsTable).set({
+          designDirectorValidation: evaluation.result,
+          designDirectorConflicts: evaluation.result.conflicts,
+          updatedAt: new Date(),
+        }).where(eq(restyleJobsTable.id, jobId));
+        throw new V2InitialValidationFailedError(evaluation.result.conflicts);
+      }
+    }, { attempt: 1 });
+    const plan = validateDesignDirectorPlan(job.designDirectorPlan,
+      candidates.flatMap(candidate => candidate.id ? [candidate.id] : []));
+    log.info({ jobId, stage: "renderer_compilation" },
+      "Executing immutable saved plan without planning or correction");
+    await compileRenderAndPersistV2Plan(job, plan, candidates, sourceImageUrl, log);
+    return;
+  }
   if (isValidatedRendererRetry(job)) {
     const retryPlan = validateDesignDirectorPlan(
       job.designDirectorPlan,

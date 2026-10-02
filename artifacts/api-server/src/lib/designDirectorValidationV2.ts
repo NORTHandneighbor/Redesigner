@@ -968,14 +968,14 @@ function selectedCatalogTarget(
   if (!["add", "install_removable", "install_fixed", "unknown"].includes(normalizedOperation.operation)) {
     return false;
   }
-  const action = /\b(?:add|introduce|install|place|use|furnish)\b/i.exec(instruction);
-  if (!action) return false;
-  const actionTarget = instruction.slice((action.index ?? 0) + action[0].length);
+  const actionTarget = normalizedOperation.targetText;
+  if (!actionTarget || /\b(?:old|existing|photographed|non[- ]catalog)\b/i.test(actionTarget)) return false;
+  if (normalizedOperation.targetObjectId?.startsWith("catalog:")) return true;
   return selectedProductNames.some((name) =>
     name.trim() && new RegExp(
       `\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+")}\\b`, "i",
     ).test(actionTarget)) ||
-    selectedCatalogAlias(actionTarget, selectedProductNames, selectedProductAliases) &&
+    selectedCatalogAlias(actionTarget, selectedProductNames, selectedProductAliases, true) &&
       referencedCanonicalTypes(actionTarget).some((type) =>
         type === normalizedOperation.targetCanonicalType ||
         type === "sofa" && normalizedOperation.targetCanonicalType === "sectional-sofa");
@@ -1010,12 +1010,24 @@ export function evaluateV2DesignDirectorPlan(
     return [
       selection.role,
       candidate.category,
+      candidate.productSubcategory ?? "",
+      candidate.requiredCategory ?? "",
       ...(categoryAliases[normalizedObjectWords(candidate.category)] ?? []),
     ].filter(Boolean);
   });
   const selectedProductNames = input.plan.catalogSelections.flatMap((selection) => {
     const candidate = candidates.get(selection.productId);
     return candidate ? [candidate.name] : [];
+  });
+  const semanticCatalogProducts = input.plan.catalogSelections.flatMap((selection) => {
+    const candidate = candidates.get(selection.productId);
+    // Identity comes only from selected, eligible IDs. Availability/reference
+    // checks below still own admission; name binding never bypasses them.
+    return candidate?.id ? [{
+      id: candidate.id, name: candidate.name, category: candidate.category,
+      productSubcategory: candidate.productSubcategory,
+      requiredCategory: candidate.requiredCategory,
+    }] : [];
   });
   if (input.freshCatalogFurnishing) {
     if (input.plan.catalogSelections.length === 0) {
@@ -1111,14 +1123,14 @@ export function evaluateV2DesignDirectorPlan(
   const normalizeOnce = (instruction: string) => {
     const existing = normalizedCache.get(instruction);
     if (existing) return existing;
-    const normalized = normalizeSemanticOperation(instruction, semanticRegistry);
+    const normalized = normalizeSemanticOperation(instruction, semanticRegistry, semanticCatalogProducts);
     normalizedCache.set(instruction, normalized);
     return normalized;
   };
   const normalizeOperationsOnce = (instruction: string) => {
     const existing = expandedNormalizedCache.get(instruction);
     if (existing) return existing;
-    const normalized = normalizeSemanticOperations(instruction, semanticRegistry);
+    const normalized = normalizeSemanticOperations(instruction, semanticRegistry, semanticCatalogProducts);
     expandedNormalizedCache.set(instruction, normalized);
     return normalized;
   };

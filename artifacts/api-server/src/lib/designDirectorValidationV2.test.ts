@@ -1644,7 +1644,8 @@ describe("V2 deterministic truth validation", () => {
       designMoves: [{ instruction: recordedCorrectedConflicts[0][1], priority: "primary" }],
     });
 
-    expect(validate(original, [candidate], [record], failedRoomAnalysis))
+    const originalReplay = validate(original, [candidate], [record], failedRoomAnalysis);
+    expect(originalReplay, JSON.stringify(originalReplay))
       .toMatchObject({ status: "valid" });
     expect(validate(corrected, [candidate], [record], failedRoomAnalysis))
       .toMatchObject({ status: "valid" });
@@ -1683,7 +1684,7 @@ describe("V2 deterministic truth validation", () => {
       permissions: DEFAULT_V2_REDESIGN_PERMISSIONS,
     });
     const initialReplay = replay(fixture.initialPlan);
-    expect(initialReplay).toMatchObject({ status: "valid" });
+    expect(initialReplay, JSON.stringify(initialReplay)).toMatchObject({ status: "valid" });
     const correctedReplay = replay(fixture.correctedPlan);
     expect(correctedReplay).toMatchObject({ status: "valid" });
 

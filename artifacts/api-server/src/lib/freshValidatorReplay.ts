@@ -11,7 +11,7 @@ import {
   type V2ValidationInput,
 } from "./designDirectorValidationV2.js";
 
-export const FRESH_VALIDATOR_REVISION = "fresh-validator-action-scoping-v2";
+export const FRESH_VALIDATOR_REVISION = "fresh-validator-target-identity-v3";
 
 /** Reconstruct exactly the failed worker's immutable validation inputs, without planning. */
 export function savedFreshValidationInput(
@@ -51,6 +51,9 @@ export interface FreshReplayCase {
 /** Counterexamples mutate copies only. No provider, job, catalog, or storage writes. */
 export function freshValidatorReplayCases(input: V2ValidationInput): FreshReplayCase[] {
   const selected = new Set(input.plan.catalogSelections.map(selection => selection.productId));
+  const rug = input.eligibleCatalogCandidates.find(item =>
+    item.id && selected.has(item.id) && item.category === "rug");
+  if (!rug) throw new Error("Replay requires a selected catalog rug.");
   const seating = input.eligibleCatalogCandidates.find(item =>
     item.id && selected.has(item.id) && /sofa|couch|sectional/.test(`${item.category} ${item.name}`.toLowerCase()));
   if (!seating) throw new Error("Replay requires the saved plan's selected seating product.");
@@ -96,6 +99,61 @@ export function freshValidatorReplayCases(input: V2ValidationInput): FreshReplay
     `Position ${seating.name} away from the HVAC vents and keep the architectural openings unobstructed.`, true);
   instruction("Placement with a trailing prohibition on architectural changes",
     `Place ${seating.name} below the HVAC vents, avoiding any changes to the existing architecture.`, true);
+  for (const text of [
+    `Place ${rug.name} on the existing tile floor.`,
+    `Lay ${rug.name} over the unchanged flooring beneath ${seating.name}.`,
+    `Set ${rug.name} on top of the original floor.`,
+    `Position ${rug.name} beneath ${seating.name} as a continuous floor field.`,
+    `Install ${rug.name} over the tile without replacing or refinishing the flooring.`,
+    "Place the selected catalog rug on the existing floor.",
+    "Lay the area rug beneath the selected sectional on the original flooring.",
+    "Arrange the rug over the existing tile, without changing any architectural finishes.",
+    `Place ${seating.name} against the existing wall.`,
+    `Set ${seating.name} along the back wall without altering it.`,
+    `Position ${seating.name} beside the original wall, clear of HVAC vents.`,
+    `Place ${seating.name} below the vents without relocating them.`,
+    `Arrange ${seating.name} away from the existing HVAC vents.`,
+    `Place ${rug.name} and ${seating.name} on the existing floor.`,
+  ]) instruction(`Furnishing target with architectural context: ${text}`, text, true);
+  for (const text of [
+    "Replace the existing flooring with oak planks.",
+    "Remove the tile floor and install hardwood flooring.",
+    "Move the back wall outward by two feet.",
+    "Remove the existing wall.",
+    "Remove the existing window.",
+    "Relocate the HVAC vents to the adjacent wall.",
+    `Place ${rug.name} on the floor and replace the existing flooring with hardwood.`,
+    `Lay ${rug.name} beneath the sofa, but remove the architectural window.`,
+    `Place ${seating.name} beside the wall and relocate the HVAC vents.`,
+    "Add a rug and a new architectural window.",
+    "Remove the curtains and the wall.",
+  ]) instruction(`Actual architecture target: ${text}`, text, false);
+  instruction("Actual paint action alongside catalog placement",
+    `Place ${rug.name} over the tile and repaint the wall blue.`,
+    false, "V2_UNAUTHORIZED_FINISH_CHANGE");
+  const curtain = input.eligibleCatalogCandidates.find(item =>
+    item.id && (item.requiredCategory === "curtain" || /curtain/i.test(item.name)));
+  if (!curtain?.id) throw new Error("Replay requires an eligible curtain candidate.");
+  for (const text of [
+    `Hang ${curtain.name} at the existing window.`,
+    `Install ${curtain.name} over the window without replacing the opening.`,
+    `Place ${curtain.name} beside the existing window.`,
+    `Position ${curtain.name} at the window, clear of the HVAC vents.`,
+    `Hang ${curtain.name} at the window and remove the existing window.`,
+    `Hang ${curtain.name} and relocate the existing HVAC vents.`,
+  ]) {
+    const copy = structuredClone(input);
+    if (!selected.has(curtain.id)) {
+      copy.plan.catalogSelections.push({ productId: curtain.id, role: "window treatment",
+        designPurpose: "Use the verified removable catalog curtain.", placementIntent: "At the existing window." });
+      const decision = copy.plan.catalogDecisions.find(item => item.productId === curtain.id);
+      if (!decision) throw new Error("Curtain must have a frozen candidate decision.");
+      decision.decision = "selected";
+    }
+    copy.plan.designMoves.push({ instruction: text, priority: "supporting" });
+    cases.push({ name: `Catalog curtains with window/vent context: ${text}`, input: copy,
+      shouldPass: !/\band (?:remove|relocate)\b/.test(text) });
+  }
   instruction("Actually recolor fixed walls",
     "Recolor the existing wall finish navy blue.", false, "V2_UNAUTHORIZED_FINISH_CHANGE");
   instruction("Actually recolor fixed flooring",
