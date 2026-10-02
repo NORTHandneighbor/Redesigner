@@ -51,3 +51,4 @@
 - [Grader evidence provenance](grader-evidence-provenance.md) — identity is not geometry proof; keep observations separate from verdicts and require independent pixel verification.
 - [Sectional configuration](sectional-catalog-configuration.md) — preserve rigid module topology and handedness; Radley front-left chaise reads image-right in the saved rear view.
 - [User-authored drafts](draft-authored-instructions.md) — preserve full Direction and placements under the draft budget; never silently clip pasted notes or reuse obsolete errors.
+- [Complete-room selections](customer-complete-room-selection.md) — customers need more than three products, optional placement preferences and automatic layouts; never silently omit items.
