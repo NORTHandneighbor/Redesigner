@@ -1,0 +1,22 @@
+{
+  "httpStatus": 200,
+  "providerRequestId": "f7b6e60a-8035-4737-8fe5-83a2d925abea",
+  "receivedAt": "2026-10-02T18:38:14.881Z",
+  "responseBodySha256": "f7668c4dc234c208be3834d3f51a2ef47721e24dc3d56ba19899857cc3afe65e",
+  "finishReason": "stop",
+  "usage": {
+    "prompt_tokens": 6753,
+    "completion_tokens": 3900,
+    "total_tokens": 10653,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+    }
+  }
+}

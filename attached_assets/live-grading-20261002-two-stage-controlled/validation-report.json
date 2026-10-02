@@ -1,0 +1,196 @@
+{
+  "outcome": "stopped_after_observation_validation_failure",
+  "httpStatus": 200,
+  "finishReason": "stop",
+  "failure": {
+    "message": "Invalid or duplicate object observation",
+    "specificCause": "obs-4 / mov-1 is marked visible but has zero-area bounds [0,0,0,0] while describing absence of additional movable objects. Visible bounds require positive width and height.",
+    "rawObject": {
+      "observationId": "obs-4",
+      "objectId": "mov-1",
+      "productId": null,
+      "visibility": "visible",
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "location": "No additional movable furniture or decor is clearly identifiable beyond the selected catalog items.",
+      "details": "No clearly identifiable unselected movable objects are visible in the generated-output. Fixed architectural elements such as the wall vent, fan, window, door, and arched opening are present but are not movable inventory.",
+      "confidence": 0.84
+    }
+  },
+  "stages": {
+    "observation": "HTTP 200; raw response saved; rejected by local observation validator",
+    "comparison": "NOT SENT: stopped after first-stage failure",
+    "acceptedObservationFreeze": "Not reached; invalid raw observations were not repaired or accepted"
+  },
+  "auditComparedOnlyAfterProviderCall": true,
+  "savedAudit": {
+    "file": "attached_assets/qc-audit-5ef32973-0018-482e-8be7-65bd5055afd9-report.html",
+    "sha256": "b22c5580d6af62d8d546d571644eee0f532d393deef6767b6ef39bf656bd86e9"
+  },
+  "findings": {
+    "tablePlacement": {
+      "classification": "partially_detected_in_raw_observation_only",
+      "audit": "Everett table is behind the sectional, not centered on the clear back-wall span opposite it.",
+      "rawObject": {
+        "observationId": "obs-2",
+        "objectId": "d7629033-3501-4209-8935-01aea122b8f0",
+        "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+        "visibility": "visible",
+        "bounds": [
+          0.214,
+          0.611,
+          0.286,
+          0.289
+        ],
+        "location": "Foreground-left of the seating area, running diagonally from lower-left toward the center of the room.",
+        "details": "Long narrow natural-wood console table with turned legs and a lower shelf. The top surface is empty. The visible side is the long front/side edge facing the camera; the back side is not visible. It sits partly over the rug and partly near the tile transition, acting as a behind-sofa table relative to the sectional.",
+        "confidence": 0.98
+      },
+      "rawRelationships": [
+        {
+          "observationId": "rel-1",
+          "subjectId": "d7629033-3501-4209-8935-01aea122b8f0",
+          "targetId": "78195134-5e0b-415c-bd1e-162e22838420",
+          "relation": "in-front-of",
+          "status": "observed",
+          "evidence": "The console table is positioned in front of the sectional from the camera\u2019s viewpoint, between the viewer and the sofa.",
+          "confidence": 0.95
+        },
+        {
+          "observationId": "rel-3",
+          "subjectId": "d7629033-3501-4209-8935-01aea122b8f0",
+          "targetId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+          "relation": "on",
+          "status": "observed",
+          "evidence": "The console table stands on the rug, with its legs contacting the rug surface.",
+          "confidence": 0.96
+        },
+        {
+          "observationId": "rel-5",
+          "subjectId": "d7629033-3501-4209-8935-01aea122b8f0",
+          "targetId": "wall:left",
+          "relation": "near",
+          "status": "observed",
+          "evidence": "The console table is positioned toward the left side of the room, near the arched opening wall.",
+          "confidence": 0.8
+        }
+      ],
+      "conclusion": "Raw prose independently recognizes a behind-sofa table, but the typed relationship uses in-front-of from the camera viewpoint. The requirement comparison was not run, so no validated misplaced verdict exists."
+    },
+    "landmarkDrift": {
+      "classification": "missed_in_raw_observations_not_uncertain",
+      "audit": "Fan, vents, arch crown, window/door tops and ceiling-wall junctions shift in the full frame.",
+      "rawArchitectureClaim": {
+        "preserved": true,
+        "confidence": 0.98,
+        "evidence": "The room geometry, arched opening on the left, window and exterior door on the right, wall color family, ceiling height, and ceiling fan placement all remain consistent with the source-room."
+      },
+      "landmarks": [
+        {
+          "landmarkId": "arch",
+          "confidence": 0.99,
+          "sourceVisibility": "visible",
+          "outputVisibility": "visible",
+          "sourceAndOutputAnchorListsIdentical": true
+        },
+        {
+          "landmarkId": "window",
+          "confidence": 0.98,
+          "sourceVisibility": "visible",
+          "outputVisibility": "visible",
+          "sourceAndOutputAnchorListsIdentical": true
+        },
+        {
+          "landmarkId": "exterior-door",
+          "confidence": 0.98,
+          "sourceVisibility": "visible",
+          "outputVisibility": "visible",
+          "sourceAndOutputAnchorListsIdentical": true
+        },
+        {
+          "landmarkId": "vents",
+          "confidence": 0.99,
+          "sourceVisibility": "visible",
+          "outputVisibility": "visible",
+          "sourceAndOutputAnchorListsIdentical": true
+        },
+        {
+          "landmarkId": "fan",
+          "confidence": 0.99,
+          "sourceVisibility": "visible",
+          "outputVisibility": "visible",
+          "sourceAndOutputAnchorListsIdentical": true
+        },
+        {
+          "landmarkId": "wall-ceiling-boundaries",
+          "confidence": 0.9,
+          "sourceVisibility": "visible",
+          "outputVisibility": "visible",
+          "sourceAndOutputAnchorListsIdentical": true
+        }
+      ],
+      "conclusion": "All six landmark groups repeat identical source/output anchors. The raw response claims preservation rather than reporting drift or uncertainty; it disagrees with the saved audit. These invalid-stage findings are not accepted application evidence."
+    }
+  },
+  "safety": {
+    "providerRequests": 1,
+    "generatedImages": 0,
+    "approvals": 0,
+    "retries": 0,
+    "backgroundJobsResumed": false,
+    "originalFilesUnchanged": true,
+    "unchanged": [
+      {
+        "file": "saved-plan-render-5ef32973-0018-482e-8be7-65bd5055afd9-evidence.json",
+        "originalSha256": "0db8a0a59d6c12121a03574f1915ae74417dcf7051111cae3fe87cbb402260d7",
+        "sha256": "0db8a0a59d6c12121a03574f1915ae74417dcf7051111cae3fe87cbb402260d7"
+      },
+      {
+        "file": "qc-audit-5ef32973-0018-482e-8be7-65bd5055afd9-trace.json",
+        "originalSha256": "5c8286380024ccca74aabe7e96dda8b046f8f891c42dafccb74674da3adfe837",
+        "sha256": "5c8286380024ccca74aabe7e96dda8b046f8f891c42dafccb74674da3adfe837"
+      },
+      {
+        "file": "qc-audit-5ef32973-0018-482e-8be7-65bd5055afd9-source.png",
+        "originalSha256": "27d5916183f2ed3400d4d205f43dced85704d4bb9a3e7d372733dfc41a849201",
+        "sha256": "27d5916183f2ed3400d4d205f43dced85704d4bb9a3e7d372733dfc41a849201"
+      },
+      {
+        "file": "saved-plan-render-5ef32973-0018-482e-8be7-65bd5055afd9.png",
+        "originalSha256": "085227d04148129a496c7d064a3bb1b9760e87dd0c8ebbbb6931132f94c3ace1",
+        "sha256": "085227d04148129a496c7d064a3bb1b9760e87dd0c8ebbbb6931132f94c3ace1"
+      },
+      {
+        "file": "qc-audit-5ef32973-0018-482e-8be7-65bd5055afd9-catalog-3.png",
+        "originalSha256": "4c2e6094e818884decf5856c4adc7a7627c111363cdf07c0c72dd0489a31b5af",
+        "sha256": "4c2e6094e818884decf5856c4adc7a7627c111363cdf07c0c72dd0489a31b5af"
+      },
+      {
+        "file": "qc-audit-5ef32973-0018-482e-8be7-65bd5055afd9-catalog-4.png",
+        "originalSha256": "c9e39089c090a5da26b57e98cfa28852ebd19c72f7901318ce5ef30dd46cf13f",
+        "sha256": "c9e39089c090a5da26b57e98cfa28852ebd19c72f7901318ce5ef30dd46cf13f"
+      },
+      {
+        "file": "qc-audit-5ef32973-0018-482e-8be7-65bd5055afd9-catalog-5.png",
+        "originalSha256": "fd6ac5d51353d006c62405552a5a459077e6d123ae1fef8be2984ed6c083e443",
+        "sha256": "fd6ac5d51353d006c62405552a5a459077e6d123ae1fef8be2984ed6c083e443"
+      }
+    ],
+    "failure": {
+      "name": "Error",
+      "message": "Invalid or duplicate object observation"
+    },
+    "completedAt": "2026-10-02T18:38:14.895Z"
+  },
+  "remainingBlockers": [
+    "First-stage inventory contract failure prevented comparison.",
+    "Raw landmark coordinates remain visually unreliable despite independent observation instructions.",
+    "Camera-relative and seating-relative relationships are mixed.",
+    "No end-to-end two-stage live validation completed."
+  ],
+  "noAdditionalCalls": "This controlled attempt ended at its first failure. No retry, repair-and-resubmit, second comparison, rendering, approval or background-job resumption occurred."
+}

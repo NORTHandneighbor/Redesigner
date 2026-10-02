@@ -10,3 +10,15 @@ Local parsing must enforce the same contract submitted to the provider. Do not a
 **Why:** A schema repair was accepted by the provider with HTTP 200, but the valid structured response was discarded by an unstated local cross-field opening-coordinate constraint.
 
 **How to apply:** Recursively test strict schemas, test nullable values, and compare every parser rejection rule with the submitted schema before using a real provider call for acceptance.
+
+Schema-conformant placeholders are not necessarily valid scene observations.
+An inventory absence summary must not become a visible object; never silently
+remove an invalid observation to turn a rejected report into an approval.
+
+**Why:** A live provider response used a visible, zero-area placeholder to say
+there were no additional movables. HTTP success and numeric-range compliance
+did not satisfy the local observation contract, and the controlled run stopped.
+
+**How to apply:** Make empty-inventory semantics explicit in prompts and
+contracts, and include provider-shaped negative regressions. Preserve and
+diagnose rejected data; do not retry or coerce it under a no-retry authorization.

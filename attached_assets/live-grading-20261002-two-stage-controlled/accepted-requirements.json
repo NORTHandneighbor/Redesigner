@@ -1,0 +1,59 @@
+[
+  {
+    "requirementId": "placement:78195134-5e0b-415c-bd1e-162e22838420",
+    "productId": "78195134-5e0b-415c-bd1e-162e22838420",
+    "expectedDescription": "Float the exact Macy's Radley Couch as the dominant seating composition facing the back wall, with its complete catalog configuration unchanged and its return kept away from the exterior-door route.",
+    "spatialConstraints": [
+      {
+        "subjectId": "78195134-5e0b-415c-bd1e-162e22838420",
+        "relation": "faces",
+        "targetId": "wall:back"
+      }
+    ]
+  },
+  {
+    "requirementId": "placement:d7629033-3501-4209-8935-01aea122b8f0",
+    "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+    "expectedDescription": "Center the exact Everett Long Wood Foyer Table on the clear back-wall span opposite the Macy's Radley Couch, leaving the tabletop and shelf unstyled.",
+    "spatialConstraints": [
+      {
+        "subjectId": "d7629033-3501-4209-8935-01aea122b8f0",
+        "relation": "against",
+        "targetId": "wall:back"
+      },
+      {
+        "subjectId": "d7629033-3501-4209-8935-01aea122b8f0",
+        "relation": "opposite",
+        "targetId": "78195134-5e0b-415c-bd1e-162e22838420"
+      }
+    ]
+  },
+  {
+    "requirementId": "placement:b8e64e31-8bc5-4890-9564-029d330a98c3",
+    "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+    "expectedDescription": "Place the exact Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet beneath the Macy's Radley Couch as one continuous floor field, oriented to reinforce the seating-to-console relationship without entering either opening route.",
+    "spatialConstraints": [
+      {
+        "subjectId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+        "relation": "beneath",
+        "targetId": "78195134-5e0b-415c-bd1e-162e22838420"
+      }
+    ]
+  },
+  {
+    "expectedDescription": "Use the exact Macy's Radley Couch, selected vintage-pattern rug, and Everett Long Wood Foyer Table as one aligned seating-to-focal-wall composition rather than scattering pieces around the perimeter.",
+    "requirementId": "requirement:a8554e32277c9e199ed8cb84"
+  },
+  {
+    "expectedDescription": "Preserve generous negative space around the arched opening and exterior door, and verify that the sectional’s complete configuration does not narrow either route.",
+    "requirementId": "requirement:a64ea15d09af0b6bdb1d3cdc"
+  },
+  {
+    "expectedDescription": "Keep the Everett Long Wood Foyer Table bare so its wood construction reads as the singular sculptural accent rather than as an accessory platform.",
+    "requirementId": "requirement:2c876d236f5105a751eee926"
+  },
+  {
+    "expectedDescription": "Do not add any unselected tables, media equipment, artwork, pillows, plants, lamps, or decorative objects.",
+    "requirementId": "requirement:c84ba80c1a8ac7cad1c4d516"
+  }
+]

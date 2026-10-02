@@ -1,0 +1,24 @@
+{
+  "reason": {
+    "message": "Invalid or duplicate object observation",
+    "specificCause": "obs-4 / mov-1 is marked visible but has zero-area bounds [0,0,0,0] while describing absence of additional movable objects. Visible bounds require positive width and height.",
+    "rawObject": {
+      "observationId": "obs-4",
+      "objectId": "mov-1",
+      "productId": null,
+      "visibility": "visible",
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "location": "No additional movable furniture or decor is clearly identifiable beyond the selected catalog items.",
+      "details": "No clearly identifiable unselected movable objects are visible in the generated-output. Fixed architectural elements such as the wall vent, fan, window, door, and arched opening are present but are not movable inventory.",
+      "confidence": 0.84
+    }
+  },
+  "requests": 0,
+  "responses": 0,
+  "stopped": true
+}

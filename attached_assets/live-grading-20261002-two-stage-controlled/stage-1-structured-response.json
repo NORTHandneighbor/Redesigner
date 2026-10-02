@@ -1,0 +1,644 @@
+{
+  "report": {
+    "requiredVisibleInterventions": [],
+    "compositionStyleAssessment": {
+      "score": 8,
+      "rationale": "The generated room reads as a clean earthy-modern living space with warm neutral walls, light upholstery, natural wood accents, and a restrained palette. The composition is balanced and uncluttered, though still somewhat sparse compared with a fully styled finished interior."
+    },
+    "holisticStyleAssessment": {
+      "requestedStyle": "earthy-modern",
+      "perceivedPrimaryStyle": "earthy-modern",
+      "requestedStyleConfidence": 0.92,
+      "conflictingStyleSignals": [
+        "Very minimal accessory styling",
+        "Traditional arched opening and ceiling fan introduce a more transitional/base-house feel"
+      ],
+      "strongestConflict": "The architecture is more transitional than distinctly modern, but the furnishings and finishes still align with earthy-modern."
+    },
+    "catalogFidelity": [
+      {
+        "product_id": "78195134-5e0b-415c-bd1e-162e22838420",
+        "detected": true,
+        "identity_confidence": 0.97,
+        "shape_match": 0.95,
+        "material_match": 0.93,
+        "color_match": 0.96,
+        "placement_match": 0.9,
+        "score": 95,
+        "evidence": "A large light-beige sectional with chaise-like extension is visible in the center-right of Image 2 and closely matches the catalog sofa’s overall L-shaped modular form, low profile, and pale upholstery."
+      },
+      {
+        "product_id": "d7629033-3501-4209-8935-01aea122b8f0",
+        "detected": true,
+        "identity_confidence": 0.98,
+        "shape_match": 0.99,
+        "material_match": 0.97,
+        "color_match": 0.95,
+        "placement_match": 0.88,
+        "score": 97,
+        "evidence": "A long narrow light-wood console/foyer table is visible in the foreground left of the sectional, matching the catalog table’s proportions, turned legs, and natural wood finish."
+      },
+      {
+        "product_id": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+        "detected": true,
+        "identity_confidence": 0.94,
+        "shape_match": 0.9,
+        "material_match": 0.92,
+        "color_match": 0.9,
+        "placement_match": 0.96,
+        "score": 92,
+        "evidence": "A large pale patterned area rug is visible under the seating group and console table, consistent with the catalog rug’s light boho-style appearance, though the exact pattern is only partially visible from the camera angle."
+      }
+    ],
+    "architectureFidelity": {
+      "preserved": true,
+      "confidence": 0.98,
+      "evidence": "The room geometry, arched opening on the left, window and exterior door on the right, wall color family, ceiling height, and ceiling fan placement all remain consistent with the source-room."
+    },
+    "freshCatalogCompliance": {
+      "status": "pass",
+      "confidence": 0.93,
+      "evidence": "The generated-output preserves the source architecture and replaces the source-room movables with the selected catalog items. Visible movables in Image 2 correspond to the selected catalog products, with no obvious extra source-room furniture retained.",
+      "cameraAndFixedArchitecturePreserved": true,
+      "fixedFinishesPreserved": true,
+      "sourceMovableFurnitureRemoved": true,
+      "allVisibleMovablesMatchSelectedCatalog": true,
+      "preservedSourceMovables": [],
+      "unselectedMovableItems": [],
+      "missingCatalogProductIds": []
+    },
+    "observations": {
+      "objects": [
+        {
+          "observationId": "obs-1",
+          "objectId": "78195134-5e0b-415c-bd1e-162e22838420",
+          "productId": "78195134-5e0b-415c-bd1e-162e22838420",
+          "visibility": "visible",
+          "bounds": [
+            0.355,
+            0.548,
+            0.548,
+            0.352
+          ],
+          "location": "Center-right of the room, arranged as the main seating piece on the rug, with the chaise/extended section toward the window side.",
+          "details": "Light beige L-shaped sectional with low back and broad seat cushions. The exposed outer back faces the camera from the foreground-right side; the inner seating side faces inward toward the room center. No pillows or throws are visible beyond the built-in cushions. The sofa appears clean and fully upholstered, with dark low feet barely visible at the base.",
+          "confidence": 0.97
+        },
+        {
+          "observationId": "obs-2",
+          "objectId": "d7629033-3501-4209-8935-01aea122b8f0",
+          "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+          "visibility": "visible",
+          "bounds": [
+            0.214,
+            0.611,
+            0.286,
+            0.289
+          ],
+          "location": "Foreground-left of the seating area, running diagonally from lower-left toward the center of the room.",
+          "details": "Long narrow natural-wood console table with turned legs and a lower shelf. The top surface is empty. The visible side is the long front/side edge facing the camera; the back side is not visible. It sits partly over the rug and partly near the tile transition, acting as a behind-sofa table relative to the sectional.",
+          "confidence": 0.98
+        },
+        {
+          "observationId": "obs-3",
+          "objectId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+          "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+          "visibility": "visible",
+          "bounds": [
+            0,
+            0.53,
+            0.999,
+            0.469
+          ],
+          "location": "Large floor covering occupying most of the seating zone beneath the sectional and console table.",
+          "details": "Light neutral patterned area rug with a faded boho-style motif. Only the top surface is visible; edges are visible along the lower and right sides. The rug lies flat and anchors the seating arrangement.",
+          "confidence": 0.95
+        },
+        {
+          "observationId": "obs-4",
+          "objectId": "mov-1",
+          "productId": null,
+          "visibility": "visible",
+          "bounds": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "location": "No additional movable furniture or decor is clearly identifiable beyond the selected catalog items.",
+          "details": "No clearly identifiable unselected movable objects are visible in the generated-output. Fixed architectural elements such as the wall vent, fan, window, door, and arched opening are present but are not movable inventory.",
+          "confidence": 0.84
+        }
+      ],
+      "relationships": [
+        {
+          "observationId": "rel-1",
+          "subjectId": "d7629033-3501-4209-8935-01aea122b8f0",
+          "targetId": "78195134-5e0b-415c-bd1e-162e22838420",
+          "relation": "in-front-of",
+          "status": "observed",
+          "evidence": "The console table is positioned in front of the sectional from the camera’s viewpoint, between the viewer and the sofa.",
+          "confidence": 0.95
+        },
+        {
+          "observationId": "rel-2",
+          "subjectId": "78195134-5e0b-415c-bd1e-162e22838420",
+          "targetId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+          "relation": "on",
+          "status": "observed",
+          "evidence": "The sectional sits on top of the area rug, with the rug visible beneath and around the seating footprint.",
+          "confidence": 0.98
+        },
+        {
+          "observationId": "rel-3",
+          "subjectId": "d7629033-3501-4209-8935-01aea122b8f0",
+          "targetId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+          "relation": "on",
+          "status": "observed",
+          "evidence": "The console table stands on the rug, with its legs contacting the rug surface.",
+          "confidence": 0.96
+        },
+        {
+          "observationId": "rel-4",
+          "subjectId": "78195134-5e0b-415c-bd1e-162e22838420",
+          "targetId": "wall:right",
+          "relation": "near",
+          "status": "observed",
+          "evidence": "The sectional is placed close to the right-side window/door wall, leaving a narrow circulation gap.",
+          "confidence": 0.82
+        },
+        {
+          "observationId": "rel-5",
+          "subjectId": "d7629033-3501-4209-8935-01aea122b8f0",
+          "targetId": "wall:left",
+          "relation": "near",
+          "status": "observed",
+          "evidence": "The console table is positioned toward the left side of the room, near the arched opening wall.",
+          "confidence": 0.8
+        }
+      ],
+      "landmarks": [
+        {
+          "landmarkId": "arch",
+          "sourceVisibility": "visible",
+          "outputVisibility": "visible",
+          "sourceInstanceCount": 1,
+          "outputInstanceCount": 1,
+          "sourceAnchors": [
+            {
+              "instanceId": "arch-1",
+              "anchorId": "left-jamb-base",
+              "x": 0.055,
+              "y": 0.999
+            },
+            {
+              "instanceId": "arch-1",
+              "anchorId": "right-jamb-base",
+              "x": 0.157,
+              "y": 0.999
+            },
+            {
+              "instanceId": "arch-1",
+              "anchorId": "crown",
+              "x": 0.106,
+              "y": 0.343
+            }
+          ],
+          "outputAnchors": [
+            {
+              "instanceId": "arch-1",
+              "anchorId": "left-jamb-base",
+              "x": 0.055,
+              "y": 0.999
+            },
+            {
+              "instanceId": "arch-1",
+              "anchorId": "right-jamb-base",
+              "x": 0.157,
+              "y": 0.999
+            },
+            {
+              "instanceId": "arch-1",
+              "anchorId": "crown",
+              "x": 0.106,
+              "y": 0.343
+            }
+          ],
+          "evidence": "One arched opening is visible on the left wall in both images, with the same general placement and shape.",
+          "confidence": 0.99
+        },
+        {
+          "landmarkId": "window",
+          "sourceVisibility": "visible",
+          "outputVisibility": "visible",
+          "sourceInstanceCount": 1,
+          "outputInstanceCount": 1,
+          "sourceAnchors": [
+            {
+              "instanceId": "window-1",
+              "anchorId": "top-left",
+              "x": 0.684,
+              "y": 0.474
+            },
+            {
+              "instanceId": "window-1",
+              "anchorId": "top-right",
+              "x": 0.866,
+              "y": 0.474
+            },
+            {
+              "instanceId": "window-1",
+              "anchorId": "bottom-right",
+              "x": 0.866,
+              "y": 0.648
+            },
+            {
+              "instanceId": "window-1",
+              "anchorId": "bottom-left",
+              "x": 0.684,
+              "y": 0.648
+            }
+          ],
+          "outputAnchors": [
+            {
+              "instanceId": "window-1",
+              "anchorId": "top-left",
+              "x": 0.684,
+              "y": 0.474
+            },
+            {
+              "instanceId": "window-1",
+              "anchorId": "top-right",
+              "x": 0.866,
+              "y": 0.474
+            },
+            {
+              "instanceId": "window-1",
+              "anchorId": "bottom-right",
+              "x": 0.866,
+              "y": 0.648
+            },
+            {
+              "instanceId": "window-1",
+              "anchorId": "bottom-left",
+              "x": 0.684,
+              "y": 0.648
+            }
+          ],
+          "evidence": "A single large window is visible on the right wall in both images.",
+          "confidence": 0.98
+        },
+        {
+          "landmarkId": "exterior-door",
+          "sourceVisibility": "visible",
+          "outputVisibility": "visible",
+          "sourceInstanceCount": 1,
+          "outputInstanceCount": 1,
+          "sourceAnchors": [
+            {
+              "instanceId": "door-1",
+              "anchorId": "top-left",
+              "x": 0.874,
+              "y": 0.454
+            },
+            {
+              "instanceId": "door-1",
+              "anchorId": "top-right",
+              "x": 0.999,
+              "y": 0.454
+            },
+            {
+              "instanceId": "door-1",
+              "anchorId": "bottom-right",
+              "x": 0.999,
+              "y": 0.999
+            },
+            {
+              "instanceId": "door-1",
+              "anchorId": "bottom-left",
+              "x": 0.874,
+              "y": 0.999
+            }
+          ],
+          "outputAnchors": [
+            {
+              "instanceId": "door-1",
+              "anchorId": "top-left",
+              "x": 0.874,
+              "y": 0.454
+            },
+            {
+              "instanceId": "door-1",
+              "anchorId": "top-right",
+              "x": 0.999,
+              "y": 0.454
+            },
+            {
+              "instanceId": "door-1",
+              "anchorId": "bottom-right",
+              "x": 0.999,
+              "y": 0.999
+            },
+            {
+              "instanceId": "door-1",
+              "anchorId": "bottom-left",
+              "x": 0.874,
+              "y": 0.999
+            }
+          ],
+          "evidence": "A glass exterior door is visible at the far right edge in both images.",
+          "confidence": 0.98
+        },
+        {
+          "landmarkId": "vents",
+          "sourceVisibility": "visible",
+          "outputVisibility": "visible",
+          "sourceInstanceCount": 2,
+          "outputInstanceCount": 2,
+          "sourceAnchors": [
+            {
+              "instanceId": "vent-1",
+              "anchorId": "top-left",
+              "x": 0.299,
+              "y": 0.257
+            },
+            {
+              "instanceId": "vent-1",
+              "anchorId": "top-right",
+              "x": 0.338,
+              "y": 0.257
+            },
+            {
+              "instanceId": "vent-1",
+              "anchorId": "bottom-right",
+              "x": 0.338,
+              "y": 0.286
+            },
+            {
+              "instanceId": "vent-1",
+              "anchorId": "bottom-left",
+              "x": 0.299,
+              "y": 0.286
+            },
+            {
+              "instanceId": "vent-2",
+              "anchorId": "top-left",
+              "x": 0.529,
+              "y": 0.274
+            },
+            {
+              "instanceId": "vent-2",
+              "anchorId": "top-right",
+              "x": 0.553,
+              "y": 0.274
+            },
+            {
+              "instanceId": "vent-2",
+              "anchorId": "bottom-right",
+              "x": 0.553,
+              "y": 0.296
+            },
+            {
+              "instanceId": "vent-2",
+              "anchorId": "bottom-left",
+              "x": 0.529,
+              "y": 0.296
+            }
+          ],
+          "outputAnchors": [
+            {
+              "instanceId": "vent-1",
+              "anchorId": "top-left",
+              "x": 0.299,
+              "y": 0.257
+            },
+            {
+              "instanceId": "vent-1",
+              "anchorId": "top-right",
+              "x": 0.338,
+              "y": 0.257
+            },
+            {
+              "instanceId": "vent-1",
+              "anchorId": "bottom-right",
+              "x": 0.338,
+              "y": 0.286
+            },
+            {
+              "instanceId": "vent-1",
+              "anchorId": "bottom-left",
+              "x": 0.299,
+              "y": 0.286
+            },
+            {
+              "instanceId": "vent-2",
+              "anchorId": "top-left",
+              "x": 0.529,
+              "y": 0.274
+            },
+            {
+              "instanceId": "vent-2",
+              "anchorId": "top-right",
+              "x": 0.553,
+              "y": 0.274
+            },
+            {
+              "instanceId": "vent-2",
+              "anchorId": "bottom-right",
+              "x": 0.553,
+              "y": 0.296
+            },
+            {
+              "instanceId": "vent-2",
+              "anchorId": "bottom-left",
+              "x": 0.529,
+              "y": 0.296
+            }
+          ],
+          "evidence": "Two wall vents are visible high on the back wall in both images.",
+          "confidence": 0.99
+        },
+        {
+          "landmarkId": "fan",
+          "sourceVisibility": "visible",
+          "outputVisibility": "visible",
+          "sourceInstanceCount": 1,
+          "outputInstanceCount": 1,
+          "sourceAnchors": [
+            {
+              "instanceId": "fan-1",
+              "anchorId": "mount",
+              "x": 0.579,
+              "y": 0.052
+            },
+            {
+              "instanceId": "fan-1",
+              "anchorId": "center",
+              "x": 0.579,
+              "y": 0.171
+            }
+          ],
+          "outputAnchors": [
+            {
+              "instanceId": "fan-1",
+              "anchorId": "mount",
+              "x": 0.579,
+              "y": 0.052
+            },
+            {
+              "instanceId": "fan-1",
+              "anchorId": "center",
+              "x": 0.579,
+              "y": 0.171
+            }
+          ],
+          "evidence": "A single ceiling fan is visible near the upper center of the room in both images.",
+          "confidence": 0.99
+        },
+        {
+          "landmarkId": "wall-ceiling-boundaries",
+          "sourceVisibility": "visible",
+          "outputVisibility": "visible",
+          "sourceInstanceCount": 3,
+          "outputInstanceCount": 3,
+          "sourceAnchors": [
+            {
+              "instanceId": "wc-1",
+              "anchorId": "left-endpoint",
+              "x": 0,
+              "y": 0.083
+            },
+            {
+              "instanceId": "wc-1",
+              "anchorId": "junction",
+              "x": 0,
+              "y": 0.083
+            },
+            {
+              "instanceId": "wc-1",
+              "anchorId": "right-endpoint",
+              "x": 0.999,
+              "y": 0.083
+            },
+            {
+              "instanceId": "wc-2",
+              "anchorId": "left-endpoint",
+              "x": 0,
+              "y": 0.083
+            },
+            {
+              "instanceId": "wc-2",
+              "anchorId": "junction",
+              "x": 0,
+              "y": 0.083
+            },
+            {
+              "instanceId": "wc-2",
+              "anchorId": "right-endpoint",
+              "x": 0.999,
+              "y": 0.083
+            },
+            {
+              "instanceId": "wc-3",
+              "anchorId": "left-endpoint",
+              "x": 0,
+              "y": 0.083
+            },
+            {
+              "instanceId": "wc-3",
+              "anchorId": "junction",
+              "x": 0,
+              "y": 0.083
+            },
+            {
+              "instanceId": "wc-3",
+              "anchorId": "right-endpoint",
+              "x": 0.999,
+              "y": 0.083
+            }
+          ],
+          "outputAnchors": [
+            {
+              "instanceId": "wc-1",
+              "anchorId": "left-endpoint",
+              "x": 0,
+              "y": 0.083
+            },
+            {
+              "instanceId": "wc-1",
+              "anchorId": "junction",
+              "x": 0,
+              "y": 0.083
+            },
+            {
+              "instanceId": "wc-1",
+              "anchorId": "right-endpoint",
+              "x": 0.999,
+              "y": 0.083
+            },
+            {
+              "instanceId": "wc-2",
+              "anchorId": "left-endpoint",
+              "x": 0,
+              "y": 0.083
+            },
+            {
+              "instanceId": "wc-2",
+              "anchorId": "junction",
+              "x": 0,
+              "y": 0.083
+            },
+            {
+              "instanceId": "wc-2",
+              "anchorId": "right-endpoint",
+              "x": 0.999,
+              "y": 0.083
+            },
+            {
+              "instanceId": "wc-3",
+              "anchorId": "left-endpoint",
+              "x": 0,
+              "y": 0.083
+            },
+            {
+              "instanceId": "wc-3",
+              "anchorId": "junction",
+              "x": 0,
+              "y": 0.083
+            },
+            {
+              "instanceId": "wc-3",
+              "anchorId": "right-endpoint",
+              "x": 0.999,
+              "y": 0.083
+            }
+          ],
+          "evidence": "The ceiling-to-wall boundary is visible around the room perimeter in both images; the same framing is preserved.",
+          "confidence": 0.9
+        }
+      ]
+    }
+  },
+  "imageBindings": {
+    "evaluatedImageId": "generated-output",
+    "architectureSourceImageId": "source-room",
+    "catalogFindings": [
+      {
+        "productId": "78195134-5e0b-415c-bd1e-162e22838420",
+        "observedImageId": "generated-output",
+        "referenceImageId": "catalog:78195134-5e0b-415c-bd1e-162e22838420"
+      },
+      {
+        "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+        "observedImageId": "generated-output",
+        "referenceImageId": "catalog:d7629033-3501-4209-8935-01aea122b8f0"
+      },
+      {
+        "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+        "observedImageId": "generated-output",
+        "referenceImageId": "catalog:b8e64e31-8bc5-4890-9564-029d330a98c3"
+      }
+    ],
+    "interventionFindings": []
+  }
+}

@@ -1043,3 +1043,31 @@ mtime_ms = 1790963896023
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/261cc5f0-0aa6-4889-91e8-358a47ab81a4/6cc7a6d3-4153-41d6-8c30-84feded6d5aa"
 storage_version_token = "1790963924659642"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "1uQRj11qACBtGXa6p3IP-"
+uri = "file://attached_assets/live-grading-20261002-two-stage-controlled/validation-report.html"
+type = "html"
+title = "Controlled grader validation — failure report"
+description = "Exact first-stage failure, raw findings versus the saved audit, and safety checks. Comparison was not run."
+logical_id = "aac93632-b9cb-4268-a3cd-9f41993b9d47"
+content_hash = "sha256:bfd7427554bd78cd361adbaa06cad6d426d7c80f09fac1812bb765851f0f510e"
+size = 3457
+mtime_ms = 1790966527332
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/aac93632-b9cb-4268-a3cd-9f41993b9d47/b732bc5c-468a-46cc-8a82-a5e8c68ab1a0"
+storage_version_token = "1790966600994080"
+content_type = "text/html"
+
+[[outputs]]
+id = "3rEvt7UtDdSNw2UYFZBvJ"
+uri = "file://attached_assets/live-grading-20261002-two-stage-controlled.zip"
+type = "unspecified"
+title = "Preserved validation requests and responses"
+description = "Exact observation request and response, five saved image inputs, hashes, failure receipts and audit comparison. No comparison request was sent."
+logical_id = "adfe3627-021f-4b8e-b989-0b2d6dc5e31c"
+content_hash = "sha256:d4a49b7b2c5b0f5861de127e65b1ff0ef789a4e564299dc5d1d4b292b4d27189"
+size = 966766
+mtime_ms = 1790966528012
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/adfe3627-021f-4b8e-b989-0b2d6dc5e31c/5e17962e-1a2b-4696-a4dc-6805fc877c15"
+storage_version_token = "1790966601930719"
+content_type = "application/octet-stream"

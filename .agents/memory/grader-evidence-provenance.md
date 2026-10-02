@@ -53,3 +53,19 @@ visual defects. Keep response-contract failures distinct from those defects,
 and never silently repair a rejected report into an approval. Keep intended
 placements and audit verdicts out of the initial observation step; only compare
 them after spatial and landmark observations are frozen.
+
+Independent observation prompts do not guarantee independent measurements.
+Vision output can mix camera-relative and furniture-facing relationships, and
+copy the same coordinates into source and output while confidently claiming
+preservation.
+
+**Why:** A controlled observation-only check described a table as behind seating
+in prose but encoded a camera-relative front relationship. It also repeated
+identical anchors despite the saved audit's visible landmark drift. The stage
+failed validation, so no comparison or approval followed.
+
+**How to apply:** Treat generated coordinates as unverified model claims, not
+measurement proof. Check spatial reference conventions and independent
+source/output grounding; repairing a response-contract failure alone does not
+establish perceptual accuracy. Preserve the failed response without rewriting
+its findings or using the audit to supply the model's answers.

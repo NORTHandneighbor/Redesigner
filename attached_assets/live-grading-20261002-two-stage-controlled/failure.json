@@ -1,0 +1,7 @@
+{
+  "stage": 1,
+  "name": "Error",
+  "message": "Invalid or duplicate object observation",
+  "retries": 0,
+  "stopped": true
+}

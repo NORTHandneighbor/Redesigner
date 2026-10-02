@@ -1,0 +1,11 @@
+{
+  "schemaName": "post_render_observations",
+  "model": "gpt-5.4-mini",
+  "requestBodySha256": "a25686c89186470e195676b6eb9d7583dbe3df07f256479c3336f297372fa101",
+  "preparedAt": "2026-10-02T18:37:55.119Z",
+  "credentialHeadersOmitted": true,
+  "frozenSceneHash": null,
+  "requirementsIncluded": false,
+  "auditConclusionsIncluded": false,
+  "retries": 0
+}
