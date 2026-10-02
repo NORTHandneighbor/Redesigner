@@ -41,7 +41,12 @@ export interface EffectiveMeasurements {
 }
 const string = { type: "string", minLength: 1, maxLength: 350 };
 const nullableText = { anyOf: [string, { type: "null" }] };
-const nullableId = { anyOf: [{ type: "string", minLength: 1, maxLength: 80 }, { type: "null" }] };
+export const PHOTO_WALL_REFERENCE_RULE =
+  "Every wall reference (wallId, oppositeWallId, focalArea.wallId, and any other wall-reference field) MUST be null " +
+  "or exactly match an id already present in visibleWalls. Determine visibleWalls first. " +
+  "If a wall is unseen or its association is uncertain, use null. Never invent or append a missing wall to satisfy a reference.";
+const nullableId = { description: PHOTO_WALL_REFERENCE_RULE,
+  anyOf: [{ type: "string", minLength: 1, maxLength: 80 }, { type: "null" }] };
 const id = { type: "string", minLength: 1, maxLength: 80, pattern: "^[a-zA-Z0-9_-]+$" };
 const bool = { anyOf: [{ type: "boolean" }, { type: "null" }] };
 const object = (properties: Record<string, unknown>) => ({ type: "object", additionalProperties: false, properties, required: Object.keys(properties) });
@@ -69,6 +74,27 @@ export const PHOTO_ROOM_OBSERVATIONS_SCHEMA = object({
   dimensions: object({ roomWidthFt: { type: "null" }, roomLengthFt: { type: "null" }, ceilingHeightFt: { type: "null" } }),
   unknowns: array(string),
 });
+
+export class RoomAnalysisWallReferenceError extends Error {
+  constructor(readonly field: string, readonly wallId: string) {
+    super(`Room Analysis references an unobserved wall at ${field}: ${wallId}`);
+    this.name = "RoomAnalysisWallReferenceError";
+  }
+}
+
+/** Inspect every wall-reference field without repairing or mutating provider observations. */
+function validateWallReferences(value: unknown, walls: Set<string>, path = ""): void {
+  if (Array.isArray(value)) {
+    value.forEach((item, i) => validateWallReferences(item, walls, `${path}[${i}]`));
+  } else if (value && typeof value === "object") {
+    for (const [key, child] of Object.entries(value)) {
+      const field = path ? `${path}.${key}` : key;
+      if (/wallId$/i.test(key) && child !== null && !walls.has(child as string))
+        throw new RoomAnalysisWallReferenceError(field, child as string);
+      validateWallReferences(child, walls, field);
+    }
+  }
+}
 
 /** Keep local validation and strict provider schema identical, including nullability. */
 function validate(value: unknown, schema: any, at: string): void {
@@ -105,9 +131,7 @@ export function validatePhotoObservations(value: unknown): RoomPhotoObservations
   const all = [...v.visibleWalls, ...v.windows, ...v.doorsAndOpenings, ...v.permanentFeatures,
     ...v.existingFurniture, ...v.ceilingFixtures, ...v.circulationPaths, ...v.usableFurnitureZones];
   if (new Set(all.map(o => o.id)).size !== all.length) throw new Error("Room Analysis contains duplicate observation IDs");
-  const references = [...all.filter((o): o is LocatedObservation => "wallId" in o).map(o => o.wallId),
-    ...v.visibleWalls.map(w => w.oppositeWallId), v.focalArea.wallId];
-  if (references.some(w => w !== null && !walls.has(w))) throw new Error("Room Analysis references an unobserved wall");
+  validateWallReferences(v, walls);
   if (v.usableFurnitureZones.some(z => z.blockedBy.some(id => !all.some(o => o.id === id))))
     throw new Error("Room Analysis zone references an unknown obstruction");
   for (const o of [v.roomType, v.focalArea, v.relativeScale, ...all])

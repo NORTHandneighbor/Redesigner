@@ -1,6 +1,6 @@
 import type { PipelineLogger } from "./interiorRestyle.js";
 import type { ScoutPredictionContext } from "./scoutPrediction.js";
-import { PHOTO_ROOM_OBSERVATIONS_SCHEMA, validatePhotoObservations,
+import { PHOTO_ROOM_OBSERVATIONS_SCHEMA, PHOTO_WALL_REFERENCE_RULE, RoomAnalysisWallReferenceError, validatePhotoObservations,
   type RoomPhotoObservations, type PhotoRoomAnalysis } from "./roomAnalysisPhoto.js";
 
 const CACHE_LIMIT = 256;
@@ -78,6 +78,8 @@ export interface RoomAnalysisFailureDiagnostic {
   providerErrorCode: string | null;
   providerErrorType: string | null;
   providerMessage: string;
+  offendingField?: string;
+  offendingWallId?: string;
 }
 
 export class RoomAnalysisUnavailableError extends Error {
@@ -474,6 +476,9 @@ function providerFailure(
   error: unknown,
   httpStatus: number | null = null,
 ): RoomAnalysisFailureDiagnostic {
+  // Do not replace a provider/validation diagnostic with the wrapper's name
+  // and a null status when it crosses another catch boundary.
+  if (error instanceof RoomAnalysisProviderError) return error.diagnostic;
   const root = error && typeof error === "object" && "error" in error
     ? (error as { error?: unknown }).error
     : error;
@@ -491,6 +496,9 @@ function providerFailure(
         : error instanceof Error ? error.message
           : error,
     ),
+    ...(error instanceof RoomAnalysisWallReferenceError
+      ? { offendingField: error.field, offendingWallId: error.wallId }
+      : {}),
   };
 }
 
@@ -535,7 +543,8 @@ async function analyzeOnce(
       "Describe relative scale only in words. Unseen walls, hidden objects, depth, door swing or other unreliable details are unknown, never invented. " +
       "Record visible walls with stable ASCII IDs, openings, windows, permanent architecture, movable furniture and its approximate image-relative location, " +
       "ceiling fixtures, likely focal area, traffic paths and usable furniture zones. Each observation ID must be globally unique. " +
-      "Zones must reference only observed walls and obstructions; never use an unseen wall ID or an absent obstruction ID. " +
+      PHOTO_WALL_REFERENCE_RULE + " " +
+      "Zones must reference only observed obstructions; never use an absent obstruction ID. " +
       "Do not recommend moving architecture, fill unseen space or remove existing objects in this analysis. " +
       "Use empty arrays for categories not observed and list uncertainty in unknowns. Unknown observations have unknown confidence. " +
       `The selected room type is ${JSON.stringify(selectedRoomType)}; report what is actually visible, not what was selected. ` +

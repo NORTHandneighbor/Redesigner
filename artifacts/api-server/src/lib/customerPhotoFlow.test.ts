@@ -42,6 +42,42 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); clearRoomAnalysisCache(); });
 
 describe("saved customer photo analysis and measurement workflow — no image generation", () => {
+  it("invalid provider wall references preserve all six selections and block planning/preparation/rendering", async () => {
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "offline-test");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "https://managed.test");
+    const data = input();
+    data.products = Array.from({ length: 6 }, (_, i) => ({
+      productId: `10000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
+      placementIntent: `Preserve customer preference ${i + 1}.`,
+    }));
+    data.architectureRequest = "Replace only the back-wall built-in shelf.";
+    const saved = await service.prepare(data);
+    const original = Buffer.from(await d.read(saved.id, "original-room.png"));
+    const selection = Buffer.from(await d.read(saved.id, "customer-selection.json"));
+    const value = offlinePhotoAnalysis(sha256(image)).observations;
+    value.focalArea.wallId = "unseen-wall";
+    const transport = vi.fn(async () => new Response(JSON.stringify({
+      choices: [{ message: { content: JSON.stringify(value) } }],
+    }), { status: 200 }));
+    vi.stubGlobal("fetch", transport);
+    d.analyzeRoom = ({ sourceSha256 }) => analyzeSourceRoom("https://source.test/original-room.png",
+      "source", "living-room", { info: vi.fn() }, undefined, { schemaVersion: 2, sourceSha256 });
+    const failed = await analyze(saved);
+    expect(failed.status).toBe("analysis-failed");
+    expect(failed.products).toEqual(saved.products);
+    expect(failed.products).toHaveLength(6);
+    expect(failed.measurements).toEqual(data.measurements);
+    expect(failed.architectureRequest).toBe(data.architectureRequest);
+    expect(await d.read(saved.id, "original-room.png")).toEqual(original);
+    expect(await d.read(saved.id, "customer-selection.json")).toEqual(selection);
+    expect(failed.roomAnalysis).toBeUndefined();
+    expect(failed.proposal).toBeUndefined();
+    await expect(service.prepareSelection(saved.id)).rejects.toThrow(/Room analysis is required/);
+    expect(d.planRoom).not.toHaveBeenCalled();
+    expect(d.proposeLayout).not.toHaveBeenCalled();
+    expect(d.execute).not.toHaveBeenCalled();
+    expect(transport).toHaveBeenCalledTimes(1);
+  });
   it("saving is provider-free; analysis consumes the exact persisted photo before preparation", async () => {
     const saved = await service.prepare(input());
     expect(saved.status).toBe("analysis-required");

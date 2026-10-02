@@ -22,3 +22,14 @@ did not satisfy the local observation contract, and the controlled run stopped.
 **How to apply:** Make empty-inventory semantics explicit in prompts and
 contracts, and include provider-shaped negative regressions. Preserve and
 diagnose rejected data; do not retry or coerce it under a no-retry authorization.
+
+Wall-reference failures must stay fail-closed: never invent a missing wall,
+delete a rejected reference, or silently convert it to null after a response.
+Unknown associations must be expressed as null by the provider itself.
+
+**Why:** The customer explicitly requires preservation of rejected evidence
+and forbids silent wall/reference repairs, even when repairing would let planning continue.
+
+**How to apply:** State cross-object membership rules before requesting observations.
+Keep semantic rejection distinct from provider HTTP failure, and retain the
+offending field/ID and original status through error wrapping.
