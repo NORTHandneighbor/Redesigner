@@ -636,7 +636,9 @@ export function evaluateFreshCatalogCompliance(
       missingCatalogProductIds: references.map((reference) => reference.productId),
     };
   }
-  const reasonCodes: string[] = [];
+  // Unconditional until a trustworthy geometry verifier and its evidence-bound
+  // acceptance contract are implemented. Provider booleans cannot bypass this.
+  const reasonCodes: string[] = ["architecture_geometry_verification_uncertain"];
   // Older persisted reports remain readable, but cannot newly approve a draft.
   if (!report.observations) reasonCodes.push("observed_scene_missing");
   else {
@@ -677,7 +679,7 @@ export function evaluateFreshCatalogCompliance(
   }
   if (!compliance.cameraAndFixedArchitecturePreserved ||
     !report.architectureFidelity.preserved || report.architectureFidelity.confidence < 0.8) {
-    reasonCodes.push("camera_or_fixed_architecture_changed");
+    reasonCodes.push("camera_or_fixed_architecture_uncertain");
   }
   if (!compliance.fixedFinishesPreserved) reasonCodes.push("fixed_finishes_changed");
   if (!compliance.sourceMovableFurnitureRemoved || compliance.preservedSourceMovables.length > 0) {

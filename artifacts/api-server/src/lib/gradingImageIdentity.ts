@@ -39,7 +39,7 @@ export function buildGradingImageInputs(source: string, generated: string, refer
   return { content, manifest };
 }
 
-export function boundGradingSchema(reportSchema: unknown, references: readonly CatalogGradeReference[], requirements?: readonly string[]) {
+export function boundGradingSchema<T>(reportSchema: T, references: readonly CatalogGradeReference[], requirements?: readonly string[]) {
   const generated = { type: "string", enum: ["generated-output"] };
   const productIds = references.map(r => r.productId);
   return {
@@ -65,7 +65,7 @@ export function boundGradingSchema(reportSchema: unknown, references: readonly C
             },
           },
           interventionFindings: {
-            type: "array", items: {
+            type: "array", ...(requirements ? { minItems: requirements.length, maxItems: requirements.length } : {}), items: {
               type: "object", additionalProperties: false, required: [requirements ? "requirementId" : "index", "observedImageId"],
               properties: requirements
                 ? { requirementId: { type: "string", ...(requirements.length ? { enum: requirements } : {}) }, observedImageId: generated }

@@ -46,12 +46,13 @@ describe("evidence-first grading — offline only", () => {
       { productId: "console", placementIntent: "Center the console on the clear back-wall span opposite the Seat." },
     ], [{ id: "seat", name: "Seat" }])[0];
     expect(expected.spatialConstraints).toEqual([
-      { subjectId: "console", relation: "against", targetId: "wall:back" },
-      { subjectId: "console", relation: "opposite", targetId: "seat" },
+      { subjectId: "console", relation: "against", targetId: "wall:back", referenceFrame: "room-fixed" },
+      { subjectId: "console", relation: "opposite", targetId: "seat", referenceFrame: "target-facing" },
     ]);
     const scene = syntheticScene(["console", "seat"]);
     scene.relationships.push({ observationId: "behind", subjectId: "console", targetId: "seat",
-      relation: "behind", status: "observed", confidence: .99, evidence: "Observed furniture-facing relationship." });
+      relation: "behind", referenceFrame: "target-facing", referenceEvidence: "Visible exposed back establishes seating direction.",
+      status: "observed", confidence: .99, evidence: "Observed furniture-facing relationship." });
     const result = { requirementId: expected.requirementId, expectedDescription: "1. Arbitrary echoed text",
       realization: "realized" as const, confidence: .99, evidence: "Claimed pass", observationIds: ["object:console", "behind"] };
     expect(assessRequirementEvidence(result, expected, scene)).not.toBe("verified");
@@ -105,6 +106,7 @@ describe("evidence-first grading — offline only", () => {
     const conflict = syntheticScene(["seat", "table"]);
     conflict.relationships.push(...(["behind", "opposite"] as const).map(relation => ({
       observationId: relation, subjectId: "table", targetId: "seat", relation, status: "observed" as const, evidence: "Mutually incompatible observations.", confidence: .99,
+      referenceFrame: "target-facing" as const, referenceEvidence: "Visible seating orientation.",
     })));
     expect(observationReasonCodes(conflict)).toContain("contradictory_spatial_evidence");
   });
@@ -114,7 +116,9 @@ describe("evidence-first grading — offline only", () => {
       productId: p.product_id, productName: p.product_id, requiredRole: "test", url: "", prominent: true,
     }));
     const report = addSyntheticEvidence(normalisePostRenderQualityReport(envelope.report, true)!, refs);
-    expect(evaluateFreshCatalogCompliance(report, refs).outcome).toBe("pass");
+    expect(evaluateFreshCatalogCompliance(report, refs)).toMatchObject({
+      outcome: "uncertain", reasonCodes: expect.arrayContaining(["architecture_geometry_verification_uncertain"]),
+    });
     report.requiredVisibleInterventions[0].observationIds = [];
     expect(evaluateFreshCatalogCompliance(report, refs).outcome).not.toBe("pass");
     report.requiredVisibleInterventions[0].observationIds = ["invented"];
@@ -135,13 +139,16 @@ describe("evidence-first grading — offline only", () => {
       if (name === "post_render_observations") {
         expect(JSON.stringify({ prompt, content })).not.toContain(requirements[0].expectedDescription);
         expect(JSON.stringify(schema)).toContain('"observations"');
-        return { report: { ...envelope.report, requiredVisibleInterventions: [], observations: scene },
+        expect(JSON.stringify(schema)).not.toContain('"placement_match"');
+        expect(JSON.stringify(schema)).not.toContain('"architectureFidelity"');
+        expect(JSON.stringify(schema)).not.toContain('"freshCatalogCompliance"');
+        return { report: { observations: scene },
           imageBindings: syntheticBindings(references, []) };
       }
       expect(name).toBe("post_render_comparison");
       expect(JSON.stringify(content)).toContain(requirements[0].expectedDescription);
       expect(JSON.stringify(content)).not.toContain("image_url");
-      return { report: { requiredVisibleInterventions: [{
+      return { report: { ...envelope.report, requiredVisibleInterventions: [{
         requirementId: "stable:surface", realization: "requested", confidence: .99,
         evidence: "Evidence does not establish the requirement.", observationIds: [`object:${references[0].productId}`],
       }] }, imageBindings: syntheticBindings(references, requirements) };
@@ -164,13 +171,13 @@ describe("evidence-first grading — offline only", () => {
     }], refs.map((r: { productId: string; productName: string }) => ({ id: r.productId, name: r.productName })));
     const scene = syntheticScene(refs.map((r: { productId: string }) => r.productId));
     scene.relationships.push(
-      { observationId: "wall-contact", subjectId: refs[1].productId, relation: "against", targetId: "wall:back", status: "observed", evidence: "Observed wall contact.", confidence: .99 },
-      { observationId: "behind", subjectId: refs[1].productId, relation: "behind", targetId: refs[0].productId, status: "observed", evidence: "Observed behind the furniture-facing side.", confidence: .99 },
+      { observationId: "wall-contact", subjectId: refs[1].productId, relation: "against", targetId: "wall:back", referenceFrame: "room-fixed", referenceEvidence: "Visible source wall contact.", status: "observed", evidence: "Observed wall contact.", confidence: .99 },
+      { observationId: "behind", subjectId: refs[1].productId, relation: "behind", targetId: refs[0].productId, referenceFrame: "target-facing", referenceEvidence: "Visible exposed furniture back.", status: "observed", evidence: "Observed behind the furniture-facing side.", confidence: .99 },
     );
     const inputs = buildGradingImageInputs("data:image/png;base64,AA==", "data:image/png;base64,AQ==", refs);
     const call = vi.fn(async (name: string) => name === "post_render_observations"
-      ? { report: { ...envelope.report, requiredVisibleInterventions: [], observations: scene }, imageBindings: syntheticBindings(refs, []) }
-      : { report: { requiredVisibleInterventions: [{
+      ? { report: { observations: scene }, imageBindings: syntheticBindings(refs, []) }
+      : { report: { ...envelope.report, requiredVisibleInterventions: [{
         requirementId: expected[0].requirementId, realization: "realized", confidence: .99,
         evidence: "Unsupported claim that intended placement is satisfied.", observationIds: [`object:${refs[1].productId}`, "wall-contact", "behind"],
       }] }, imageBindings: syntheticBindings(refs, expected) });
@@ -199,8 +206,8 @@ describe("evidence-first grading — offline only", () => {
       "test", expected, refs, true, async (name, _prompt, _content, schema) => {
         walk(schema);
         return name === "post_render_observations"
-          ? { report: { ...envelope.report, requiredVisibleInterventions: [], observations: scene }, imageBindings: syntheticBindings(refs, []) }
-          : { report: { requiredVisibleInterventions: [{
+          ? { report: { observations: scene }, imageBindings: syntheticBindings(refs, []) }
+          : { report: { ...envelope.report, requiredVisibleInterventions: [{
             requirementId: expected[0].requirementId, realization: "requested", confidence: .9, evidence: "Uncertain.",
             observationIds: [],
           }] }, imageBindings: syntheticBindings(refs, expected) };

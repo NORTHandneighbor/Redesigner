@@ -26,7 +26,8 @@ export function placementExpectations(
     const text = selection.placementIntent;
     const constraints: SpatialConstraint[] = [];
     const add = (relation: SpatialConstraint["relation"], targetId: string) =>
-      constraints.push({ subjectId: selection.productId, relation, targetId });
+      constraints.push({ subjectId: selection.productId, relation, targetId,
+        referenceFrame: relation === "beneath" ? "world-vertical" : targetId.startsWith("wall:") ? "room-fixed" : "target-facing" });
     for (const wall of ["back", "left", "right", "front"]) {
       if (new RegExp(`\\b(fac(?:e|es|ing)|oriented toward)\\b[^.;]{0,80}\\b${wall}[ -]wall\\b`, "i").test(text)) add("faces", `wall:${wall}`);
       if (new RegExp(`\\b(on|against|along)\\b[^.;]{0,80}\\b${wall}[ -]wall\\b`, "i").test(text)) add("against", `wall:${wall}`);
@@ -64,18 +65,25 @@ export function assessRequirementEvidence(
   if (objects.some(o => o.visibility === "uncertain" || o.confidence < .8) ||
     relations.some(r => r.status !== "observed" || r.confidence < .8)) return "uncertain";
   if (expected.productId) {
+    // A generic contact or camera-depth fact cannot verify an uncompiled
+    // seating-side/location instruction. Do not let unrelated citations fill
+    // in the missing accepted spatial frame.
+    if (!expected.spatialConstraints?.length) return "uncertain";
     const object = objects.find(o => o.productId === expected.productId);
     if (!object) return "uncertain";
     if (object.visibility === "absent") return "contradicted";
     // Placement requirements always need an observed relationship, even when
     // their free-form intent cannot be completely compiled deterministically.
-    if (!relations.some(r => r.subjectId === expected.productId || r.subjectId === object.objectId)) return "uncertain";
+    if (!relations.some(r => (r.subjectId === expected.productId || r.subjectId === object.objectId) &&
+      r.referenceFrame !== "camera-depth" && r.referenceFrame !== "uncertain")) return "uncertain";
   }
   for (const c of expected.spatialConstraints ?? []) {
-    const match = relations.find(r => r.subjectId === c.subjectId && r.targetId === c.targetId && r.relation === c.relation);
+    if (!c.referenceFrame || c.referenceFrame === "uncertain") return "uncertain";
+    const match = relations.find(r => r.subjectId === c.subjectId && r.targetId === c.targetId &&
+      r.referenceFrame === c.referenceFrame && r.relation === c.relation);
     if (!match) {
       const alternative = scene.relationships.find(r => r.subjectId === c.subjectId && r.targetId === c.targetId &&
-        r.status === "observed" && ((c.relation === "opposite" && r.relation === "behind") ||
+        r.referenceFrame === c.referenceFrame && r.status === "observed" && ((c.relation === "opposite" && r.relation === "behind") ||
           (c.relation === "against" && r.relation === "near")));
       return alternative ? "contradicted" : "uncertain";
     }

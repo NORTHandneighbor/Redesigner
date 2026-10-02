@@ -55,7 +55,7 @@ describe("empty grading inventory — offline saved-response regressions", () =>
     await expect(gradeFromFrozenObservations(
       buildGradingImageInputs("data:image/png;base64,AA==", "data:image/png;base64,AQ==", references),
       "test", [{ expectedDescription: "Generic inventory check." }], references, true, call,
-    )).rejects.toThrow("Independent observed scene missing");
+    )).rejects.toThrow("Observation-only report must contain observations only");
     expect(call).toHaveBeenCalledTimes(1);
     expect(scene.objects).toHaveLength(4); // No filtering/coercion of the rejected response.
     expect(hash(await readFile(new URL("stage-1-request-body.json", receipt)))).toBe(hash(requestBytes));

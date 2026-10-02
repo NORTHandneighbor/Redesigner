@@ -109,8 +109,8 @@ describe("saved-output grading fixes (all provider calls mocked)", () => {
       expect(url).toBe("https://managed.test/v1/chat/completions");
       const body = JSON.parse(String(init?.body));
       const envelope = body.response_format.json_schema.name === "post_render_observations"
-        ? { report: { ...report, requiredVisibleInterventions: [], observations: syntheticScene(refs.map(r => r.productId)) }, imageBindings: syntheticBindings(refs, []) }
-        : { report: { requiredVisibleInterventions: expectations.map(e => ({
+        ? { report: { observations: syntheticScene(refs.map(r => r.productId)) }, imageBindings: syntheticBindings(refs, []) }
+        : { report: { ...report, requiredVisibleInterventions: expectations.map(e => ({
           requirementId: e.requirementId, realization: "misplaced", confidence: .95, evidence: "Placement not established.",
           observationIds: [`object:${refs[0].productId}`],
         })) }, imageBindings: syntheticBindings(refs, expectations) };

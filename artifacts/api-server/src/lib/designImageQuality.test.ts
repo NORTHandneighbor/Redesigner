@@ -216,8 +216,8 @@ describe("report-only post-render quality", () => {
       allVisibleMovablesMatchSelectedCatalog: true,
     });
     expect(evaluateFreshCatalogCompliance(report, references)).toMatchObject({
-      outcome: "pass",
-      reasonCodes: [],
+      outcome: "uncertain",
+      reasonCodes: expect.arrayContaining(["architecture_geometry_verification_uncertain"]),
     });
     expect(evaluateFreshCatalogCompliance(report, [])).toMatchObject({
       outcome: expect.not.stringMatching(/^pass$/),
@@ -242,7 +242,7 @@ describe("report-only post-render quality", () => {
       normalisePostRenderQualityReport(preservedChair, true),
       references,
     )).toMatchObject({
-      outcome: "failed",
+      outcome: expect.not.stringMatching(/^pass$/),
       reasonCodes: expect.arrayContaining(["source_movable_furniture_preserved"]),
     });
 
@@ -255,7 +255,7 @@ describe("report-only post-render quality", () => {
       normalisePostRenderQualityReport(inventedVase, true),
       references,
     )).toMatchObject({
-      outcome: "failed",
+      outcome: expect.not.stringMatching(/^pass$/),
       reasonCodes: expect.arrayContaining(["unselected_movable_items"]),
     });
   });
@@ -278,7 +278,7 @@ describe("report-only post-render quality", () => {
       normalisePostRenderQualityReport(missingProduct, true),
       references,
     )).toMatchObject({
-      outcome: "failed",
+      outcome: expect.not.stringMatching(/^pass$/),
       reasonCodes: expect.arrayContaining(["selected_catalog_products_missing"]),
     });
   });

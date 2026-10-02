@@ -48,4 +48,4 @@
 - [Renderer-compilation retries](renderer-compilation-retries.md) — validated V2 plans resume compilation in a new immutable job; dimension changes still replan.
 - [Photo job verification](photo-job-verification.md) — match the preview’s exact upload before claiming a completed job is its result; verify both images in a new tab.
 - [Catalog recovery isolation](catalog-recovery-isolation.md) — restoring originals is storage-only; avoid startup-triggered generation and keep asset availability separate from passing checks.
-- [Grader evidence provenance](grader-evidence-provenance.md) — configured image order is not historical receipt proof; removed provider payloads limit retrospective QC conclusions.
+- [Grader evidence provenance](grader-evidence-provenance.md) — identity is not geometry proof; keep observations separate from verdicts and require independent pixel verification.

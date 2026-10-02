@@ -1231,7 +1231,7 @@ describe("Design Director V2 orchestration", () => {
     expect(failureUpdate).not.toHaveProperty("designDirectorValidation");
   });
 
-  it("completes a fresh render only after exact-catalog compliance passes", async () => {
+  it("blocks fresh completion when provider compliance passes but independent geometry verification is pending", async () => {
     const selectedPlan = {
       ...plan,
       designIntent: "Create a complete office using exact selected catalog furnishings.",
@@ -1380,7 +1380,10 @@ describe("Design Director V2 orchestration", () => {
 
     startDesignDirectorV2Job("fresh-clean-render", { info: vi.fn() });
     await vi.waitFor(() => expect(mockSet).toHaveBeenCalledWith(expect.objectContaining({
-      status: "completed",
+      status: "failed",
+      terminalFailureCode: "FRESH_CATALOG_QC_FAILED",
+      outputStorageKey: null,
+      outputThumbnailStorageKey: null,
     })));
 
     expect(mockGradePostRenderQuality).toHaveBeenCalledOnce();
@@ -1389,10 +1392,10 @@ describe("Design Director V2 orchestration", () => {
       expect.objectContaining({ requirementId: "placement:selected-product", productId: "selected-product" }),
     ]));
     expect(mockCallInteriorDesign).toHaveBeenCalledOnce();
-    expect(mockRecordGeneratedImageProducts).toHaveBeenCalledOnce();
+    expect(mockRecordGeneratedImageProducts).not.toHaveBeenCalled();
     expect(mockSet.mock.calls.some(([fields]) =>
       fields && typeof fields === "object" &&
-      (fields as { status?: string }).status === "failed")).toBe(false);
+      (fields as { status?: string }).status === "completed")).toBe(false);
     const preQualityPersistence = mockSet.mock.calls
       .map(([fields]) => fields)
       .find((fields) => fields && typeof fields === "object" && "gradingStatus" in fields);

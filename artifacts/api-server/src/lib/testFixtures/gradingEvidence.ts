@@ -14,6 +14,7 @@ export function syntheticScene(productIds: string[]): GradingObservations {
     relationships: productIds.map(productId => ({
       observationId: `relation:${productId}`, subjectId: productId, targetId: "floor",
       relation: "on", status: "observed", evidence: "Visible contact with the floor.", confidence: .95,
+      referenceFrame: "world-vertical", referenceEvidence: "Visible floor support, not camera depth.",
     })),
     landmarks: LANDMARK_IDS.map(landmarkId => ({
       landmarkId, sourceVisibility: "visible", outputVisibility: "visible",

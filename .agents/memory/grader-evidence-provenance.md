@@ -69,3 +69,21 @@ measurement proof. Check spatial reference conventions and independent
 source/output grounding; repairing a response-contract failure alone does not
 establish perceptual accuracy. Preserve the failed response without rewriting
 its findings or using the audit to supply the model's answers.
+
+Keep the initial observation contract free of compliance, preservation and
+placement-match verdicts, not just free of accepted placement instructions.
+Only the comparison stage receives intended style, policy and placements.
+Spatial matching must use the same explicit reference frame; camera depth
+cannot establish a sofa's seating-facing side.
+
+**Why:** The nominally observation-only request still required verdict fields,
+including placement scores with no placement requirements. Its response reused
+all source/output anchors and repeated a single horizontal line for three
+different ceiling boundaries despite visibly different feature positions.
+
+**How to apply:** Require independent pixel-grounded geometry evidence before
+automatic architecture approval. Model coordinates and confidence are claims,
+not verifier receipts. Identical coordinates alone are neither a failure nor
+a pass; an unchanged-image positive control should legitimately match.
+Until a calibrated geometry verifier is available, distinguish unverified
+architecture from a proven architecture change and keep approval blocked.
