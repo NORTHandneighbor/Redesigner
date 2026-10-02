@@ -2,6 +2,7 @@ import sharp from "sharp";
 import { validateGeneratedImage } from "./technicalImageQuality.js";
 import fs from "fs";
 import path from "path";
+import { buildGradingImageInputs, boundGradingSchema, parseBoundGradingResponse, GRADING_IMAGE_AUTHORITY } from "./gradingImageIdentity.js";
 import {
   editRoomWithReferences,
   MAX_PRODUCT_REFERENCES,
@@ -2869,226 +2870,21 @@ export function buildQualityRetryPrompt(
 }
 
 /**
- * Probe the structural grader model at server startup.
- *
- * Sends a lightweight GET request to confirm that the Replicate
- * `meta/llama-4-scout-instruct` model endpoint is accessible and that the
- * API token is valid.  Logs a WARN-level message when the probe fails so that
- * a silent grader outage is visible in log queries before any restyle request
- * arrives.
- *
- * Designed to be called once after the HTTP server begins listening.
- * Never throws — grading is best-effort and a startup probe failure must not
- * prevent the server from accepting requests.
+ * Report grader configuration at startup without creating a prediction.
+ * Configured credentials do not prove live vision receipt or grading health.
  */
 export async function probeGraderHealth(log: PipelineLogger): Promise<void> {
-  // Diagnostic-only opt-out. Never disables generation, grading, or recovery,
-  // and production retains the normal probe even if this development flag leaks.
-  if (
-    ["development", "test"].includes(process.env.NODE_ENV ?? "") &&
-    process.env.SKIP_STARTUP_REPLICATE_MODEL_PROBE === "true"
-  ) {
-    log.info(
-      { grader_event: "startup_probe_skipped", reason: "development_test_flag" },
-      "Structural grader startup model-information probe skipped by development/test flag",
-    );
-    return;
-  }
-  const token = process.env.REPLICATE_API_TOKEN;
-  if (!token) {
-    log.info(
-      { grader_event: "startup_probe_skipped", reason: "no_token" },
-      "Structural grader startup probe skipped — REPLICATE_API_TOKEN not set",
-    );
-    return;
-  }
-  try {
-    const res = await fetch(
-      `${REPLICATE_BASE}/models/meta/llama-4-scout-instruct`,
-      {
-        headers: { Authorization: `Bearer ${token}` },
-        signal: AbortSignal.timeout(15_000),
-      },
-    );
-    if (res.ok) {
-      log.info(
-        { grader_event: "startup_probe_ok", status: res.status },
-        "Structural grader startup probe passed — meta/llama-4-scout-instruct is reachable",
-      );
-    } else {
-      log.info(
-        { grader_event: "startup_probe_failed", status: res.status },
-        `WARN: Structural grader startup probe failed (HTTP ${res.status}) — grading will be silently skipped until model is reachable`,
-      );
-    }
-  } catch (err) {
-    log.info(
-      { grader_event: "startup_probe_error", err: String(err) },
-      "WARN: Structural grader startup probe error — grading will be silently skipped until model is reachable",
-    );
-  }
+  const configured = Boolean(process.env.AI_INTEGRATIONS_OPENAI_API_KEY && process.env.AI_INTEGRATIONS_OPENAI_BASE_URL);
+  log.info({
+    grader_event: configured ? "startup_provider_configured" : "startup_provider_unconfigured",
+    grader_provider: "managed_openai", model: "gpt-5.4-mini",
+    scout_vision: "unsupported_vision_schema", live_vision_verified: false,
+  }, configured
+    ? "Managed vision grading configured; text-only Scout is not a vision grader. This configuration check is not a live grading verification."
+    : "Managed vision grading unavailable; fresh-catalog final QC will fail closed. No provider request made.");
 }
 
-/**
- * Call a cheap vision-capable model on Replicate to compare the generated
- * image against the original room photograph and score structural fidelity
- * per the Room_Rules.md §11–12 rubric.
- *
- * Returns null on any failure — grading is best-effort and must never block
- * the pipeline or surface an error to the caller.
- *
- * All log events include a `grader_outcome` field so log queries can
- * distinguish "grader skipped (unavailable)" from "grader ran and scored":
- *   - "skipped_no_token"    — REPLICATE_API_TOKEN absent
- *   - "skipped_unavailable" — model returned non-2xx HTTP
- *   - "skipped_non_json"    — model output contained no parseable JSON object
- *   - "skipped_error"       — unexpected exception
- *   - "ran"                 — grader completed and returned a valid score
- */
-/**
- * Invoke the grader model once and return the raw text output, or null if the
- * HTTP request failed (model unavailable). Non-JSON or invalid schema replies
- * return the raw text so the caller can decide whether to retry.
- *
- * HTTP errors return null immediately — retrying a model-level outage won't
- * help and wastes time. Non-JSON / schema-invalid replies are worth retrying
- * because they are usually transient model hallucinations (like the
- * "My name is Meta AI" incident in Aug 2026).
- */
-async function invokeGraderOnce(
-  originalUrl: string,
-  generatedUrl: string,
-  token: string,
-  systemPrompt: string,
-  attempt: number,
-  log: PipelineLogger,
-  catalogReferences: CatalogGradeReference[],
-): Promise<{ grade: StructuralGradeResult } | { unusable: string } | null> {
-  try {
-    const createRes = await fetch(
-      `${REPLICATE_BASE}/models/meta/llama-4-scout-instruct/predictions`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-          Prefer: "wait=30",
-        },
-        body: JSON.stringify({
-          input: {
-            messages: [
-              { role: "system", content: systemPrompt },
-              {
-                role: "user",
-                content: [
-                  { type: "image_url", image_url: { url: originalUrl } },
-                  { type: "image_url", image_url: { url: generatedUrl } },
-                  ...catalogReferences.flatMap((reference, index) => [
-                    {
-                      type: "text" as const,
-                      text: `Image ${index + 3}: catalog product ${reference.productId}, ${reference.productName}, required role ${reference.requiredRole}, prominent=${reference.prominent}.`,
-                    },
-                    { type: "image_url" as const, image_url: { url: reference.url } },
-                  ]),
-                  {
-                    type: "text",
-                    text:
-                       "Image 1 is the original room and Image 2 is the redesign. " +
-                       "Evaluate semantic/design quality and exact identity fidelity for every named catalog reference. Return strict JSON only.",
-                  },
-                ],
-              },
-            ],
-             max_tokens: 1400,
-          },
-        }),
-        signal: AbortSignal.timeout(45_000),
-      },
-    );
-
-    if (!createRes.ok) {
-      log.info(
-        {
-          grader_provider: "replicate_scout",
-          grader_outcome: "skipped_unavailable",
-          status: createRes.status,
-          attempt,
-        },
-        "Replicate Scout structural grader unavailable",
-      );
-      return null; // HTTP error → bail immediately to the managed fallback
-    }
-
-    const prediction = (await createRes.json()) as {
-      id: string;
-      status: string;
-      output?: string | string[];
-      urls?: { get: string };
-    };
-
-    let rawText: string;
-    if (prediction.status === "succeeded") {
-      const o = prediction.output;
-      rawText = Array.isArray(o) ? o.join("") : (o ?? "");
-    } else {
-      const polled = await pollReplicateOutput(
-        prediction.id,
-        prediction.urls?.get ?? `${REPLICATE_BASE}/predictions/${prediction.id}`,
-      );
-      rawText = Array.isArray(polled) ? polled.join("") : polled;
-    }
-
-    // Extract JSON object from the response (model may prepend/append prose)
-    const jsonMatch = /\{[\s\S]*\}/.exec(rawText);
-    if (!jsonMatch) {
-      log.info(
-        {
-          grader_provider: "replicate_scout",
-          grader_outcome: "bad_reply_non_json",
-          rawPreview: rawText.slice(0, 300),
-          attempt,
-        },
-        `Structural grader attempt ${attempt}: non-JSON reply`,
-      );
-      return { unusable: `non_json:${rawText.slice(0, 60)}` };
-    }
-
-    const parsed = JSON.parse(jsonMatch[0]) as unknown;
-    const grade = normaliseGrade(parsed);
-    if (grade === null || !hasCompleteCatalogFidelityDetails(grade, catalogReferences)) {
-      log.info(
-        {
-          grader_provider: "replicate_scout",
-          grader_outcome: "bad_reply_invalid_schema",
-          rawPreview: rawText.slice(0, 300),
-          attempt,
-        },
-        `Structural grader attempt ${attempt}: valid JSON but invalid schema`,
-      );
-      return { unusable: "invalid_schema" };
-    }
-
-    return { grade };
-  } catch (err) {
-    log.info(
-      {
-        grader_provider: "replicate_scout",
-        grader_outcome: "bad_reply_error",
-        err: String(err),
-        attempt,
-      },
-      `Structural grader attempt ${attempt}: request error`,
-    );
-    return { unusable: `error:${String(err).slice(0, 60)}` };
-  }
-}
-
-/**
- * Maximum number of times to ask the grader for a usable scorecard. One
- * additional attempt beyond this is not made — the render proceeds ungraded
- * (fail-open) rather than blocking generation when the model is misbehaving.
- */
-const GRADER_MAX_ATTEMPTS = 3;
+/** Managed vision grading; unusable or misattributed responses return null. Fresh-catalog final QC fails closed on null. */
 const GRADER_IMAGE_MAX_DIMENSION = 1024;
 
 async function graderImageBuffer(input: string): Promise<Buffer> {
@@ -3135,12 +2931,18 @@ async function invokeManagedGrader(
   if (!token || !baseUrl) {
     log.info(
       { grader_provider: "managed_openai", grader_outcome: "skipped_no_credentials" },
-      "Managed structural grader fallback is not configured",
+      "Managed structural grader is not configured",
     );
     return null;
   }
 
   try {
+    const preparedReferences = await Promise.all(catalogReferences.map(async reference => ({
+      ...reference, url: await prepareGraderImage(reference.url),
+    })));
+    const gradingInputs = buildGradingImageInputs(originalUrl, generatedUrl, preparedReferences);
+    log.info({ grader_provider: "managed_openai", image_manifest: gradingInputs.manifest },
+      "Frozen structural grading image identities");
     const response = await fetch(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {
       method: "POST",
       headers: {
@@ -3150,24 +2952,10 @@ async function invokeManagedGrader(
       body: JSON.stringify({
         model: "gpt-5.4-mini",
         messages: [
-          { role: "system", content: systemPrompt },
+          { role: "system", content: `${systemPrompt} ${GRADING_IMAGE_AUTHORITY}` },
           {
             role: "user",
-            content: [
-              { type: "image_url", image_url: { url: originalUrl, detail: "high" } },
-              { type: "image_url", image_url: { url: generatedUrl, detail: "high" } },
-              ...catalogReferences.flatMap((reference, index) => [
-                {
-                  type: "text" as const,
-                  text: `Image ${index + 3}: catalog product ${reference.productId}, ${reference.productName}, required role ${reference.requiredRole}, prominent=${reference.prominent}.`,
-                },
-                { type: "image_url" as const, image_url: { url: reference.url, detail: "high" } },
-              ]),
-              {
-                type: "text",
-                 text: "Evaluate Image 2 against Image 1 and every named catalog reference. Return the complete semantic/design scorecard.",
-              },
-            ],
+            content: gradingInputs.content,
           },
         ],
         response_format: {
@@ -3175,10 +2963,10 @@ async function invokeManagedGrader(
           json_schema: {
             name: "structural_grade",
             strict: true,
-            schema: STRUCTURAL_GRADE_JSON_SCHEMA,
+            schema: boundGradingSchema(STRUCTURAL_GRADE_JSON_SCHEMA, catalogReferences),
           },
         },
-        max_completion_tokens: 1200,
+        max_completion_tokens: 2400,
         temperature: 0,
       }),
       signal: AbortSignal.timeout(60_000),
@@ -3195,10 +2983,11 @@ async function invokeManagedGrader(
               ? String((part as { text: string }).text) : "",
         ).join("")
       : String(content ?? "");
-     const grade = normaliseGrade(JSON.parse(raw));
-     if (!grade || !hasCompleteCatalogFidelityDetails(grade, catalogReferences)) {
-       throw new Error("Managed semantic grader returned an invalid or incomplete scorecard");
-     }
+    const bound = parseBoundGradingResponse(JSON.parse(raw), catalogReferences, 0, gradingInputs.manifest);
+    const grade = normaliseGrade(bound.report);
+    if (!grade || !hasCompleteCatalogFidelityDetails(grade, catalogReferences)) {
+      throw new Error("Managed semantic grader returned an invalid or incomplete scorecard");
+    }
     log.info(
       {
         grader_provider: "managed_openai",
@@ -3206,13 +2995,13 @@ async function invokeManagedGrader(
         total: grade.total,
         architecture_camera: grade.scores.architecture_camera,
       },
-      "Managed structural grader fallback ran successfully",
+      "Managed structural grader ran successfully",
     );
-    return grade;
+    return { ...grade, imageEvidence: bound.imageEvidence };
   } catch (err) {
     log.info(
       { grader_provider: "managed_openai", grader_outcome: "skipped_error", err: String(err) },
-      "Managed structural grader fallback was unavailable",
+      "Managed structural grader was unavailable",
     );
     return null;
   }
@@ -3224,13 +3013,12 @@ export async function gradeStructuralFidelity(
   log: PipelineLogger,
   catalogReferences: CatalogGradeReference[] = [],
 ): Promise<StructuralGradeResult | null> {
-  const token = process.env.REPLICATE_API_TOKEN;
-  const hasManagedFallback =
+  const hasManagedVision =
     Boolean(process.env.AI_INTEGRATIONS_OPENAI_API_KEY) &&
     Boolean(process.env.AI_INTEGRATIONS_OPENAI_BASE_URL);
-  if (!token && !hasManagedFallback) {
+  if (!hasManagedVision) {
     log.info(
-      { grader_provider: "replicate_scout", grader_outcome: "skipped_no_token" },
+      { grader_provider: "managed_openai", grader_outcome: "skipped_no_credentials" },
       "Structural grader skipped — no grader provider is configured",
     );
     return null;
@@ -3266,65 +3054,9 @@ export async function gradeStructuralFidelity(
 
   const systemPrompt = buildDesignQualitySystemPrompt(catalogReferences.length > 0);
 
-  // ---------------------------------------------------------------------------
-  // Bounded re-ask loop: retry on unusable replies (non-JSON, invalid schema,
-  // or transient errors). HTTP-level failures bail immediately — retrying a
-  // genuine model outage wastes time and still won't produce a scorecard.
-  // ---------------------------------------------------------------------------
-  if (!token) {
-    log.info(
-      { grader_provider: "replicate_scout", grader_outcome: "skipped_no_token" },
-      "Replicate Scout structural grader is not configured — trying managed fallback",
-    );
-    return invokeManagedGrader(boundedOriginal, boundedGenerated, systemPrompt, log, catalogReferences);
-  }
-
-  for (let attempt = 1; attempt <= GRADER_MAX_ATTEMPTS; attempt++) {
-    const result = await invokeGraderOnce(
-      boundedOriginal, boundedGenerated, token, systemPrompt, attempt, log, catalogReferences,
-    );
-
-    if (result === null) {
-      // HTTP-level failure — model is unavailable, stop immediately.
-      return invokeManagedGrader(boundedOriginal, boundedGenerated, systemPrompt, log, catalogReferences);
-    }
-
-    if ("grade" in result) {
-      // Got a valid scorecard.
-      const { grade } = result;
-      log.info(
-        {
-          grader_outcome: "ran",
-          grader_provider: "replicate_scout",
-          attempt,
-          total: grade.total,
-          architecture_camera: grade.scores.architecture_camera,
-        },
-        attempt === 1
-          ? "Structural grader ran successfully"
-          : `Structural grader ran successfully on attempt ${attempt} (after ${attempt - 1} bad reply(s))`,
-      );
-      return grade;
-    }
-
-    // Unusable reply — retry if attempts remain.
-    if (attempt < GRADER_MAX_ATTEMPTS) {
-      log.info(
-        {
-          grader_provider: "replicate_scout",
-          grader_outcome: "retrying",
-          attempt,
-          nextAttempt: attempt + 1,
-          reason: result.unusable,
-        },
-        `Structural grader attempt ${attempt} unusable — retrying (attempt ${attempt + 1}/${GRADER_MAX_ATTEMPTS})`,
-      );
-    }
-  }
-
   log.info(
-    { grader_provider: "replicate_scout", grader_outcome: "skipped_all_unusable", attempts: GRADER_MAX_ATTEMPTS },
-    `Replicate Scout returned unusable output on all ${GRADER_MAX_ATTEMPTS} attempts — trying managed fallback`,
+    { grader_provider: "replicate_scout", grader_outcome: "unsupported_vision_schema" },
+    "Scout's prompt/system_prompt endpoint has no image input; grading uses managed vision directly",
   );
   return invokeManagedGrader(boundedOriginal, boundedGenerated, systemPrompt, log, catalogReferences);
 }
@@ -3356,6 +3088,12 @@ async function invokeManagedPostRenderQuality(
   const baseUrl = process.env.AI_INTEGRATIONS_OPENAI_BASE_URL;
   if (!token || !baseUrl) return null;
   try {
+    const preparedReferences = await Promise.all(catalogReferences.map(async reference => ({
+      ...reference, url: await prepareGraderImage(reference.url),
+    })));
+    const gradingInputs = buildGradingImageInputs(originalUrl, generatedUrl, preparedReferences);
+    log.info({ grader_provider: "managed_openai", image_manifest: gradingInputs.manifest },
+      "Frozen final QC image identities");
     const response = await fetch(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {
       method: "POST",
       headers: {
@@ -3365,24 +3103,10 @@ async function invokeManagedPostRenderQuality(
       body: JSON.stringify({
         model: "gpt-5.4-mini",
         messages: [
-          { role: "system", content: systemPrompt },
+          { role: "system", content: `${systemPrompt} ${GRADING_IMAGE_AUTHORITY}` },
           {
             role: "user",
-            content: [
-              { type: "image_url", image_url: { url: originalUrl, detail: "high" } },
-              { type: "image_url", image_url: { url: generatedUrl, detail: "high" } },
-              ...catalogReferences.flatMap((reference, index) => [
-                {
-                  type: "text" as const,
-                  text: `Image ${index + 3}: exact catalog reference ${reference.productId}, ${reference.productName}.`,
-                },
-                { type: "image_url" as const, image_url: { url: reference.url, detail: "high" } },
-              ]),
-              {
-                type: "text",
-                text: "Image 1 is the original room and Image 2 is the completed redesign. Return the report-only QC JSON.",
-              },
-            ],
+            content: gradingInputs.content,
           },
         ],
         response_format: {
@@ -3390,10 +3114,10 @@ async function invokeManagedPostRenderQuality(
           json_schema: {
             name: "post_render_quality",
             strict: true,
-            schema: postRenderQualityJsonSchema(requireFreshCatalogCompliance),
+            schema: boundGradingSchema(postRenderQualityJsonSchema(requireFreshCatalogCompliance), catalogReferences),
           },
         },
-        max_completion_tokens: 1800,
+        max_completion_tokens: 3200,
         temperature: 0,
       }),
       signal: AbortSignal.timeout(60_000),
@@ -3410,7 +3134,8 @@ async function invokeManagedPostRenderQuality(
               ? String((part as { text: string }).text) : "",
         ).join("")
       : String(content ?? "");
-    const report = normalisePostRenderQualityReport(JSON.parse(raw), requireFreshCatalogCompliance);
+    const bound = parseBoundGradingResponse(JSON.parse(raw), catalogReferences, expectations.length, gradingInputs.manifest);
+    const report = normalisePostRenderQualityReport(bound.report, requireFreshCatalogCompliance);
     if (!report || !isCompletePostRenderReport(
       report, expectations, catalogReferences, requireFreshCatalogCompliance,
     )) {
@@ -3420,103 +3145,13 @@ async function invokeManagedPostRenderQuality(
       { grader_provider: "managed_openai", grader_outcome: "ran" },
       "Managed report-only post-render QC ran successfully",
     );
-    return report;
+    return { ...report, imageEvidence: bound.imageEvidence };
   } catch (err) {
     log.info(
       { grader_provider: "managed_openai", grader_outcome: "skipped_error", err: String(err) },
       "Managed report-only post-render QC was unavailable",
     );
     return null;
-  }
-}
-
-async function invokePostRenderQualityOnce(
-  originalUrl: string,
-  generatedUrl: string,
-  token: string,
-  systemPrompt: string,
-  attempt: number,
-  log: PipelineLogger,
-  expectations: readonly RequiredVisibleInterventionExpectation[],
-  catalogReferences: readonly CatalogGradeReference[],
-  requireFreshCatalogCompliance = false,
-): Promise<{ report: PostRenderQualityReport } | { unusable: string } | null> {
-  try {
-    const createRes = await fetch(
-      `${REPLICATE_BASE}/models/meta/llama-4-scout-instruct/predictions`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-          Prefer: "wait=30",
-        },
-        body: JSON.stringify({
-          input: {
-            messages: [
-              { role: "system", content: systemPrompt },
-              {
-                role: "user",
-                content: [
-                  { type: "image_url", image_url: { url: originalUrl } },
-                  { type: "image_url", image_url: { url: generatedUrl } },
-                  ...catalogReferences.flatMap((reference, index) => [
-                    {
-                      type: "text" as const,
-                      text: `Image ${index + 3}: exact catalog reference ${reference.productId}, ${reference.productName}.`,
-                    },
-                    { type: "image_url" as const, image_url: { url: reference.url } },
-                  ]),
-                  {
-                    type: "text",
-                    text: "Image 1 is the original room and Image 2 is the completed redesign. Return the report-only QC JSON.",
-                  },
-                ],
-              },
-            ],
-            max_tokens: 1800,
-          },
-        }),
-        signal: AbortSignal.timeout(45_000),
-      },
-    );
-    if (!createRes.ok) {
-      log.info(
-        { grader_provider: "replicate_scout", grader_outcome: "skipped_unavailable", status: createRes.status, attempt },
-        "Replicate Scout report-only post-render QC unavailable",
-      );
-      return null;
-    }
-    const prediction = (await createRes.json()) as {
-      id: string;
-      status: string;
-      output?: string | string[];
-      urls?: { get: string };
-    };
-    const output = prediction.status === "succeeded"
-      ? prediction.output ?? ""
-      : await pollReplicateOutput(
-          prediction.id,
-          prediction.urls?.get ?? `${REPLICATE_BASE}/predictions/${prediction.id}`,
-        );
-    const rawText = Array.isArray(output) ? output.join("") : output;
-    const jsonMatch = /\{[\s\S]*\}/.exec(rawText);
-    if (!jsonMatch) return { unusable: "non_json" };
-    const report = normalisePostRenderQualityReport(
-      JSON.parse(jsonMatch[0]), requireFreshCatalogCompliance,
-    );
-    if (!report || !isCompletePostRenderReport(
-      report, expectations, catalogReferences, requireFreshCatalogCompliance,
-    )) {
-      return { unusable: "invalid_schema" };
-    }
-    return { report };
-  } catch (err) {
-    log.info(
-      { grader_provider: "replicate_scout", grader_outcome: "bad_reply_error", err: String(err), attempt },
-      "Replicate Scout report-only post-render QC request failed",
-    );
-    return { unusable: `error:${String(err).slice(0, 60)}` };
   }
 }
 
@@ -3554,51 +3189,10 @@ export async function gradePostRenderQuality(
     catalogReferences.length > 0,
     requireFreshCatalogCompliance,
   );
-  const token = process.env.REPLICATE_API_TOKEN;
-  if (!token) {
-    return invokeManagedPostRenderQuality(
-      boundedOriginal,
-      boundedGenerated,
-      systemPrompt,
-      log,
-      expectations,
-      catalogReferences,
-      requireFreshCatalogCompliance,
-    );
-  }
-
-  for (let attempt = 1; attempt <= GRADER_MAX_ATTEMPTS; attempt++) {
-    const result = await invokePostRenderQualityOnce(
-      boundedOriginal,
-      boundedGenerated,
-      token,
-      systemPrompt,
-      attempt,
-      log,
-      expectations,
-      catalogReferences,
-      requireFreshCatalogCompliance,
-    );
-    if (result === null) {
-      return invokeManagedPostRenderQuality(
-        boundedOriginal,
-        boundedGenerated,
-        systemPrompt,
-        log,
-        expectations,
-        catalogReferences,
-        requireFreshCatalogCompliance,
-      );
-    }
-    if ("report" in result) {
-      log.info(
-        { grader_provider: "replicate_scout", grader_outcome: "ran", attempt },
-        "Report-only post-render QC ran successfully",
-      );
-      return result.report;
-    }
-  }
-
+  log.info(
+    { grader_provider: "replicate_scout", grader_outcome: "unsupported_vision_schema" },
+    "Scout's text-only adapter cannot grade images; final QC uses managed vision directly",
+  );
   return invokeManagedPostRenderQuality(
     boundedOriginal,
     boundedGenerated,

@@ -16,6 +16,30 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import sharp from "sharp";
 import type { RoomCompositionPlan } from "./roomCompositionPlan.js";
+function managedGradePayload(grade: StructuralGradeResult) {
+  return { choices: [{ message: { content: JSON.stringify({
+    report: grade, imageBindings: {
+      evaluatedImageId: "generated-output", architectureSourceImageId: "source-room",
+      catalogFindings: grade.catalog_product_fidelity_details.map(f => ({
+        productId: f.product_id, observedImageId: "generated-output", referenceImageId: `catalog:${f.product_id}`,
+      })),
+      interventionFindings: [],
+    },
+  }) } }] };
+}
+function stubVisionQueue(responses: Response[]) {
+  vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "managed-test-key");
+  vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "https://managed.example.test/v1");
+  let index = 0;
+  const mock = vi.fn(async (url: string) => {
+    if (!url.includes("chat/completions")) return new Response(Buffer.from(TEST_IMAGE_DATA_URL.split(",")[1], "base64"));
+    const response = responses[index++];
+    if (!response) throw new Error("Unexpected grading request");
+    return response.clone();
+  });
+  vi.stubGlobal("fetch", mock);
+  return mock;
+}
 import {
   buildRestylePrompt,
   buildDesignBrief,
@@ -1411,8 +1435,9 @@ describe("runWithGradeCheck — real function, mocked fetch", () => {
   const prompt = "Edit this room. Replace furniture with coastal style.";
 
   beforeEach(() => {
-    // gradeStructuralFidelity returns null early when REPLICATE_API_TOKEN is absent
     vi.stubEnv("REPLICATE_API_TOKEN", "test-token");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "managed-test-key");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "https://managed.example.test/v1");
   });
 
   afterEach(() => {
@@ -1423,12 +1448,7 @@ describe("runWithGradeCheck — real function, mocked fetch", () => {
   /** Build a 200 OK grader Response whose output wraps a StructuralGradeResult. */
   function graderOkResponse(grade: StructuralGradeResult): Response {
     return new Response(
-      JSON.stringify({
-        id: "pred-test",
-        status: "succeeded",
-        output: [JSON.stringify(grade)],
-        urls: { get: "https://api.replicate.com/v1/predictions/pred-test" },
-      }),
+      JSON.stringify(managedGradePayload(grade)),
       { status: 200, headers: { "Content-Type": "application/json" } },
     );
   }
@@ -1447,7 +1467,7 @@ describe("runWithGradeCheck — real function, mocked fetch", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockImplementation((url: string) => {
-        if (!String(url).includes("api.replicate.com")) {
+        if (!String(url).includes("chat/completions")) {
           return Promise.resolve(new Response(
             Buffer.from(TEST_IMAGE_DATA_URL.split(",")[1], "base64"),
             { status: 200, headers: { "Content-Type": "image/png" } },
@@ -1655,13 +1675,13 @@ describe("runWithGradeCheck — real function, mocked fetch", () => {
     );
     await runWithGradeCheck(TEST_IMAGE_DATA_URL, TEST_IMAGE_DATA_URL, prompt, silentLog, vi.fn());
 
-    const graderCall = calls.find((c) => c.url.includes("llama-4-scout"));
+    const graderCall = calls.find((c) => c.url.includes("chat/completions"));
     expect(graderCall).toBeDefined();
 
     const body = graderCall!.body as {
-      input: { messages: Array<{ role: string; content: unknown }> };
+      messages: Array<{ role: string; content: unknown }>;
     };
-    const userMsg = body.input.messages.find((m) => m.role === "user");
+    const userMsg = body.messages.find((m) => m.role === "user");
     expect(userMsg).toBeDefined();
 
     const content = userMsg!.content as Array<{ type: string; image_url?: { url: string } }>;
@@ -1910,12 +1930,7 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
   it("returns the passing first-pass structural grade", async () => {
     vi.stubEnv("REPLICATE_API_TOKEN", "grader-token");
     const passing = makeGrade();
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      id: "grader-test",
-      status: "succeeded",
-      output: [JSON.stringify(passing)],
-      urls: { get: "https://api.replicate.com/v1/predictions/grader-test" },
-    }), { status: 200 })));
+    stubVisionQueue([new Response(JSON.stringify(managedGradePayload(passing)))]);
 
     const result = await callInteriorDesign(
       TEST_IMAGE_DATA_URL,
@@ -1933,16 +1948,8 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
     failing.scores.architecture_camera = 20;
     failing.total = 82;
     const passing = makeGrade();
-    const graderResponse = (grade: StructuralGradeResult) => new Response(JSON.stringify({
-      id: "grader-test",
-      status: "succeeded",
-      output: [JSON.stringify(grade)],
-      urls: { get: "https://api.replicate.com/v1/predictions/grader-test" },
-    }), { status: 200 });
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(graderResponse(failing))
-      .mockResolvedValueOnce(graderResponse(passing));
-    vi.stubGlobal("fetch", fetchMock);
+    const graderResponse = (grade: StructuralGradeResult) => new Response(JSON.stringify(managedGradePayload(grade)));
+    const fetchMock = stubVisionQueue([graderResponse(failing), graderResponse(passing)]);
 
     const result = await callInteriorDesign(
       TEST_IMAGE_DATA_URL,
@@ -1955,8 +1962,8 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
     expect(mockEditWithGptImage.mock.calls[1][1]).toEqual([]);
     expect(mockEditWithGptImage.mock.calls[1][2]).toMatch(/ARCHITECTURE CORRECTION RETRY/i);
     expect(result.graded).toBe(true);
-    expect(result.structuralGrade).toEqual(passing);
-    expect(fetchMock.mock.calls.every(([url]) => String(url).includes("meta/llama-4-scout-instruct"))).toBe(true);
+    expect(result.structuralGrade).toMatchObject(passing);
+    expect(fetchMock.mock.calls.every(([url]) => String(url).includes("chat/completions"))).toBe(true);
   });
 
   it("preserves inserted products when a non-architectural quality retry runs", async () => {
@@ -1964,15 +1971,8 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
     const failing = makeGrade({ regeneration_instruction: "Make the selected style more legible." });
     failing.scores.style_legibility = 12;
     failing.total = 80;
-    const graderResponse = (grade: StructuralGradeResult) => new Response(JSON.stringify({
-      id: "grader-test",
-      status: "succeeded",
-      output: [JSON.stringify(grade)],
-      urls: { get: "https://api.replicate.com/v1/predictions/grader-test" },
-    }), { status: 200 });
-    vi.stubGlobal("fetch", vi.fn()
-      .mockResolvedValueOnce(graderResponse(failing))
-      .mockResolvedValueOnce(graderResponse(makeGrade())));
+    const graderResponse = (grade: StructuralGradeResult) => new Response(JSON.stringify(managedGradePayload(grade)));
+    stubVisionQueue([graderResponse(failing), graderResponse(makeGrade())]);
 
     const product = {
       ...makeCatalogItem("Oak Chair"),
@@ -2032,12 +2032,7 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
     near.total = Object.values(near.scores).reduce((sum, score) => sum + score, 0);
     expect(near.total).toBe(101);
     expect(isGradeNearThreshold(near)).toBe(true);
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      id: "grader-test",
-      status: "succeeded",
-      output: [JSON.stringify(near)],
-      urls: { get: "https://api.replicate.com/v1/predictions/grader-test" },
-    }), { status: 200 })));
+    stubVisionQueue([new Response(JSON.stringify(managedGradePayload(near)))]);
 
     const result = await callInteriorDesign(TEST_IMAGE_DATA_URL, "Refresh this living room.", log);
 
@@ -2077,15 +2072,8 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
     const failing = makeGrade({ regeneration_instruction: "Strengthen the requested style." });
     failing.scores.style_legibility = 12;
     failing.total = Object.values(failing.scores).reduce((sum, score) => sum + score, 0);
-    const graderResponse = () => new Response(JSON.stringify({
-      id: "grader-test",
-      status: "succeeded",
-      output: [JSON.stringify(failing)],
-      urls: { get: "https://api.replicate.com/v1/predictions/grader-test" },
-    }), { status: 200 });
-    vi.stubGlobal("fetch", vi.fn()
-      .mockResolvedValueOnce(graderResponse())
-      .mockResolvedValueOnce(graderResponse()));
+    const graderResponse = () => new Response(JSON.stringify(managedGradePayload(failing)));
+    stubVisionQueue([graderResponse(), graderResponse()]);
 
     await expect(callInteriorDesign(
       TEST_IMAGE_DATA_URL,
@@ -2130,15 +2118,8 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
       score: 92,
       evidence: "The exact chair identity is now visible.",
     }];
-    const graderResponse = (grade: StructuralGradeResult) => new Response(JSON.stringify({
-      id: "grader-test",
-      status: "succeeded",
-      output: [JSON.stringify(grade)],
-      urls: { get: "https://api.replicate.com/v1/predictions/grader-test" },
-    }), { status: 200 });
-    vi.stubGlobal("fetch", vi.fn()
-      .mockResolvedValueOnce(graderResponse(failing))
-      .mockResolvedValueOnce(graderResponse(passing)));
+    const graderResponse = (grade: StructuralGradeResult) => new Response(JSON.stringify(managedGradePayload(grade)));
+    stubVisionQueue([graderResponse(failing), graderResponse(passing)]);
 
     const canvasImage = await sharp({
       create: { width: 2048, height: 2048, channels: 3, background: "#d8c8b0" },
@@ -2236,15 +2217,8 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
     const failing = makeGrade({ hard_fail: true, regeneration_instruction: "Restore the original window." });
     failing.scores.architecture_camera = 20;
     failing.total = 78;
-    const graderResponse = (grade: StructuralGradeResult) => new Response(JSON.stringify({
-      id: "grader-test",
-      status: "succeeded",
-      output: [JSON.stringify(grade)],
-      urls: { get: "https://api.replicate.com/v1/predictions/grader-test" },
-    }), { status: 200 });
-    vi.stubGlobal("fetch", vi.fn()
-      .mockResolvedValueOnce(graderResponse(failing))
-      .mockResolvedValueOnce(graderResponse(makeGrade())));
+    const graderResponse = (grade: StructuralGradeResult) => new Response(JSON.stringify(managedGradePayload(grade)));
+    stubVisionQueue([graderResponse(failing), graderResponse(makeGrade())]);
 
     const product = {
       ...makeCatalogItem("Oak Chair"),
@@ -2290,15 +2264,8 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
       }];
       return grade;
     };
-    const graderResponse = (grade: StructuralGradeResult) => new Response(JSON.stringify({
-      id: "grader-test",
-      status: "succeeded",
-      output: [JSON.stringify(grade)],
-      urls: { get: "https://api.replicate.com/v1/predictions/grader-test" },
-    }), { status: 200 });
-    vi.stubGlobal("fetch", vi.fn()
-      .mockResolvedValueOnce(graderResponse(gradeFor(82, -1)))
-      .mockResolvedValueOnce(graderResponse(gradeFor(94))));
+    const graderResponse = (grade: StructuralGradeResult) => new Response(JSON.stringify(managedGradePayload(grade)));
+    stubVisionQueue([graderResponse(gradeFor(82, -1)), graderResponse(gradeFor(94))]);
 
     const candidateA = await sharp({
       create: { width: 2048, height: 2048, channels: 3, background: "#d8c8b0" },
@@ -2337,11 +2304,11 @@ describe("callInteriorDesign — GPT Image 2 pipeline", () => {
 // gradeStructuralFidelity — JSON extraction and grader_outcome log labels
 // ---------------------------------------------------------------------------
 
-describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model output", () => {
+describe("gradeStructuralFidelity — managed image-bound response contract", () => {
   beforeEach(() => {
     vi.stubEnv("REPLICATE_API_TOKEN", "test-token");
-    vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "");
-    vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "managed-test-key");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "https://managed.example.test/v1");
   });
 
   afterEach(() => {
@@ -2375,12 +2342,7 @@ describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model o
   /** Build a succeeded Replicate prediction response whose output is a single text item. */
   function graderResponseWithOutput(outputText: string): Response {
     return new Response(
-      JSON.stringify({
-        id: "pred-abc",
-        status: "succeeded",
-        output: [outputText],
-        urls: { get: "https://api.replicate.com/v1/predictions/pred-abc" },
-      }),
+      JSON.stringify({ choices: [{ message: { content: outputText.startsWith("{") ? managedGradePayload(JSON.parse(outputText)).choices[0].message.content : outputText } }] }),
       { status: 200, headers: { "Content-Type": "application/json" } },
     );
   }
@@ -2394,7 +2356,7 @@ describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model o
     expect(result!.detected_style).toBe("coastal");
   });
 
-  it("extracts JSON when the model wraps it in prose (common LLM behaviour)", async () => {
+  it("rejects prose outside the strict managed JSON envelope", async () => {
     const grade = makeValidGrade();
     const proseWrapped =
       "Here is my evaluation of the two images:\n\n" +
@@ -2402,17 +2364,15 @@ describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model o
       "\n\nI hope this helps!";
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(graderResponseWithOutput(proseWrapped)));
     const result = await gradeStructuralFidelity(TEST_IMAGE_DATA_URL, TEST_IMAGE_DATA_URL, silentLog);
-    expect(result).not.toBeNull();
-    expect(result!.scores.architecture_camera).toBe(28);
+    expect(result).toBeNull();
   });
 
-  it("extracts JSON when the model wraps it in a markdown code fence", async () => {
+  it("rejects markdown outside the strict managed JSON envelope", async () => {
     const grade = makeValidGrade();
     const fenced = "```json\n" + JSON.stringify(grade) + "\n```";
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(graderResponseWithOutput(fenced)));
     const result = await gradeStructuralFidelity(TEST_IMAGE_DATA_URL, TEST_IMAGE_DATA_URL, silentLog);
-    expect(result).not.toBeNull();
-    expect(result!.hard_fail).toBe(false);
+    expect(result).toBeNull();
   });
 
   it("returns null and logs skipped_all_unusable when all attempts return no JSON object", async () => {
@@ -2424,48 +2384,20 @@ describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model o
     expect(result).toBeNull();
     // Each attempt logs bad_reply_non_json; final state logs skipped_all_unusable.
     const perAttemptEntries = logEntries.filter(
-      (e) => (e.obj as Record<string, unknown>).grader_outcome === "bad_reply_non_json",
+      (e) => (e.obj as Record<string, unknown>).grader_outcome === "skipped_error",
     );
     expect(perAttemptEntries.length).toBeGreaterThanOrEqual(1);
     const finalEntry = logEntries.find(
-      (e) => (e.obj as Record<string, unknown>).grader_outcome === "skipped_all_unusable",
+      (e) => (e.obj as Record<string, unknown>).grader_outcome === "skipped_error",
     );
     expect(finalEntry).toBeDefined();
   });
 
-  it("retries and returns a grade when the second attempt succeeds after a bad first reply", async () => {
-    const logEntries: Array<{ obj: unknown; msg: string }> = [];
-    const capLog: PipelineLogger = { info: (obj, msg) => logEntries.push({ obj, msg }) };
-    const grade = makeValidGrade();
-    let callCount = 0;
-    vi.stubGlobal("fetch", vi.fn().mockImplementation(() => {
-      callCount++;
-      // Attempt 1: non-JSON conversational reply (like the Aug 2026 incident).
-      // Attempt 2+: valid grade.
-      return Promise.resolve(
-        callCount === 1
-          ? graderResponseWithOutput("My name is Meta AI. Think of me like an assistant…")
-          : graderResponseWithOutput(JSON.stringify(grade)),
-      );
-    }));
-    const result = await gradeStructuralFidelity(TEST_IMAGE_DATA_URL, TEST_IMAGE_DATA_URL, capLog);
-    expect(result).not.toBeNull();
-    expect(result!.total).toBe(110);
-    // Should have logged the per-attempt retry note and then "ran"
-    const retryEntry = logEntries.find(
-      (e) => (e.obj as Record<string, unknown>).grader_outcome === "retrying",
-    );
-    expect(retryEntry).toBeDefined();
-    const ranEntry = logEntries.find(
-      (e) => (e.obj as Record<string, unknown>).grader_outcome === "ran",
-    );
-    expect(ranEntry).toBeDefined();
-    expect((ranEntry!.obj as Record<string, unknown>).attempt).toBe(2);
-    // Should NOT log skipped_all_unusable
-    const skippedEntry = logEntries.find(
-      (e) => (e.obj as Record<string, unknown>).grader_outcome === "skipped_all_unusable",
-    );
-    expect(skippedEntry).toBeUndefined();
+  it("does not retry a malformed managed reply or call text-only Scout", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(graderResponseWithOutput("No usable JSON"));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await gradeStructuralFidelity(TEST_IMAGE_DATA_URL, TEST_IMAGE_DATA_URL, silentLog)).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("returns null and logs skipped_all_unusable on repeated fetch exceptions", async () => {
@@ -2475,11 +2407,11 @@ describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model o
     const result = await gradeStructuralFidelity(TEST_IMAGE_DATA_URL, TEST_IMAGE_DATA_URL, capLog);
     expect(result).toBeNull();
     const errEntries = logEntries.filter(
-      (e) => (e.obj as Record<string, unknown>).grader_outcome === "bad_reply_error",
+      (e) => (e.obj as Record<string, unknown>).grader_outcome === "skipped_error",
     );
     expect(errEntries.length).toBeGreaterThanOrEqual(1);
     const finalEntry = logEntries.find(
-      (e) => (e.obj as Record<string, unknown>).grader_outcome === "skipped_all_unusable",
+      (e) => (e.obj as Record<string, unknown>).grader_outcome === "skipped_error",
     );
     expect(finalEntry).toBeDefined();
   });
@@ -2496,10 +2428,10 @@ describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model o
     // HTTP errors bail immediately — only 1 call, no retries.
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const skipEntry = logEntries.find(
-      (e) => (e.obj as Record<string, unknown>).grader_outcome === "skipped_unavailable",
+      (e) => (e.obj as Record<string, unknown>).grader_outcome === "skipped_error",
     );
     expect(skipEntry).toBeDefined();
-    expect((skipEntry!.obj as Record<string, unknown>).status).toBe(503);
+    expect((skipEntry!.obj as Record<string, unknown>).err).toContain("503");
   });
 
   it("logs grader_outcome=ran when grader succeeds and returns valid JSON", async () => {
@@ -2517,7 +2449,7 @@ describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model o
     expect(ranEntry).toBeDefined();
     expect((ranEntry!.obj as Record<string, unknown>).total).toBe(110);
     // On first-attempt success, attempt=1 is logged.
-    expect((ranEntry!.obj as Record<string, unknown>).attempt).toBe(1);
+    expect((ranEntry!.obj as Record<string, unknown>).grader_provider).toBe("managed_openai");
   });
 
   it("sends fit-inside 1024px JPEG derivatives for both grader images", async () => {
@@ -2528,7 +2460,7 @@ describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model o
       create: { width: 1200, height: 1800, channels: 3, background: "#778899" },
     }).png().toBuffer();
     let requestBody: {
-      input: { messages: Array<{ role: string; content?: Array<{ type: string; image_url?: { url: string } }> }> };
+      messages: Array<{ role: string; content?: Array<{ type: string; image_url?: { url: string } }> }>;
     } | undefined;
     vi.stubGlobal("fetch", vi.fn().mockImplementation((url: string, init?: RequestInit) => {
       if (url === "https://images.example.test/original.png") {
@@ -2548,7 +2480,7 @@ describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model o
     );
 
     expect(result?.total).toBe(110);
-    const imageUrls = requestBody!.input.messages
+    const imageUrls = requestBody!.messages
       .flatMap((message) => message.content ?? [])
       .filter((part) => part.type === "image_url")
       .map((part) => part.image_url!.url);
@@ -2562,14 +2494,12 @@ describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model o
     }
   });
 
-  it("uses managed structured vision after all Scout replies are non-JSON", async () => {
+  it("uses managed structured vision directly without a Scout attempt", async () => {
     vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "managed-test-key");
     vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "https://managed.example.test/v1");
     const grade = makeValidGrade();
     const fetchMock = vi.fn().mockImplementation((url: string, init: RequestInit) => {
-      if (url.includes("llama-4-scout")) {
-        return Promise.resolve(graderResponseWithOutput("My name is Meta AI."));
-      }
+
       expect(url).toBe("https://managed.example.test/v1/chat/completions");
       const body = JSON.parse(String(init.body));
       expect(body.model).toBe("gpt-5.4-mini");
@@ -2583,9 +2513,7 @@ describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model o
       expect(imageParts).toHaveLength(2);
       expect(imageParts.every((part: { image_url: { url: string } }) =>
         part.image_url.url.startsWith("data:image/jpeg;base64,"))).toBe(true);
-      return Promise.resolve(new Response(JSON.stringify({
-        choices: [{ message: { content: JSON.stringify(grade) } }],
-      }), { status: 200 }));
+      return Promise.resolve(new Response(JSON.stringify(managedGradePayload(grade)), { status: 200 }));
     });
     vi.stubGlobal("fetch", fetchMock);
 
@@ -2595,8 +2523,8 @@ describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model o
       silentLog,
     );
 
-    expect(result).toEqual(grade);
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(result).toMatchObject(grade);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -2604,106 +2532,28 @@ describe("gradeStructuralFidelity — JSON extraction from prose-wrapped model o
 // probeGraderHealth — startup probe logs the right grader_event
 // ---------------------------------------------------------------------------
 
-describe("probeGraderHealth", () => {
-  beforeEach(() => {
-    vi.stubEnv("SKIP_STARTUP_REPLICATE_MODEL_PROBE", "");
-  });
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    vi.unstubAllGlobals();
-    vi.restoreAllMocks();
-  });
-
-  it.each(["development", "test"])("skips only the startup probe in %s when explicitly enabled", async (environment) => {
+describe("probeGraderHealth — configuration, not vision verification", () => {
+  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+  it.each(["development", "production", "test"])("does not call Scout or create predictions in %s", async environment => {
     vi.stubEnv("NODE_ENV", environment);
-    vi.stubEnv("SKIP_STARTUP_REPLICATE_MODEL_PROBE", "true");
-    vi.stubEnv("REPLICATE_API_TOKEN", "test-token");
-    const fetchMock = vi.fn(() => { throw new Error("Provider call prohibited"); });
+    vi.stubEnv("REPLICATE_API_TOKEN", "mock-replicate");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "managed-test-key");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "https://managed.test/v1");
+    const fetchMock = vi.fn(() => { throw new Error("Provider calls prohibited"); });
     vi.stubGlobal("fetch", fetchMock);
-    const logEntries: Array<{ obj: unknown; msg: string }> = [];
-    await probeGraderHealth({ info: (obj, msg) => logEntries.push({ obj, msg }) });
+    const logger = { info: vi.fn() };
+    await probeGraderHealth(logger);
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(logEntries).toEqual([expect.objectContaining({
-      obj: { grader_event: "startup_probe_skipped", reason: "development_test_flag" },
-    })]);
+    expect(logger.info).toHaveBeenCalledWith(expect.objectContaining({
+      grader_event: "startup_provider_configured", grader_provider: "managed_openai",
+      scout_vision: "unsupported_vision_schema", live_vision_verified: false,
+    }), expect.any(String));
   });
-
-  it.each(["", "false", "1"])("keeps the normal model-information probe when the flag is %j", async (flag) => {
-    vi.stubEnv("NODE_ENV", "development");
-    vi.stubEnv("SKIP_STARTUP_REPLICATE_MODEL_PROBE", flag);
-    vi.stubEnv("REPLICATE_API_TOKEN", "test-token");
-    const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
-    vi.stubGlobal("fetch", fetchMock);
-    await probeGraderHealth({ info: vi.fn() });
-    expect(fetchMock).toHaveBeenCalledOnce();
-    expect(fetchMock).toHaveBeenCalledWith(
-      "https://api.replicate.com/v1/models/meta/llama-4-scout-instruct",
-      expect.objectContaining({ headers: { Authorization: "Bearer test-token" } }),
-    );
-    expect(fetchMock.mock.calls[0][1]).not.toHaveProperty("method", "POST");
-  });
-
-  it.each(["production", ""])("does not disable the probe outside development/test (%j)", async (environment) => {
-    vi.stubEnv("NODE_ENV", environment);
-    vi.stubEnv("SKIP_STARTUP_REPLICATE_MODEL_PROBE", "true");
-    vi.stubEnv("REPLICATE_API_TOKEN", "test-token");
-    const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
-    vi.stubGlobal("fetch", fetchMock);
-    await probeGraderHealth({ info: vi.fn() });
-    expect(fetchMock).toHaveBeenCalledOnce();
-  });
-
-  it("logs grader_event=startup_probe_skipped when REPLICATE_API_TOKEN is absent", async () => {
-    vi.stubEnv("REPLICATE_API_TOKEN", "");
-    const logEntries: Array<{ obj: unknown; msg: string }> = [];
-    const capLog: PipelineLogger = { info: (obj, msg) => logEntries.push({ obj, msg }) };
-    await probeGraderHealth(capLog);
-    const entry = logEntries.find(
-      (e) => (e.obj as Record<string, unknown>).grader_event === "startup_probe_skipped",
-    );
-    expect(entry).toBeDefined();
-  });
-
-  it("logs grader_event=startup_probe_ok when model endpoint returns 200", async () => {
-    vi.stubEnv("REPLICATE_API_TOKEN", "test-token");
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: "meta/llama-4-scout-instruct" }), { status: 200 })),
-    );
-    const logEntries: Array<{ obj: unknown; msg: string }> = [];
-    const capLog: PipelineLogger = { info: (obj, msg) => logEntries.push({ obj, msg }) };
-    await probeGraderHealth(capLog);
-    const entry = logEntries.find(
-      (e) => (e.obj as Record<string, unknown>).grader_event === "startup_probe_ok",
-    );
-    expect(entry).toBeDefined();
-  });
-
-  it("logs grader_event=startup_probe_failed when model endpoint returns non-2xx", async () => {
-    vi.stubEnv("REPLICATE_API_TOKEN", "test-token");
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: "not found" }), { status: 404 })),
-    );
-    const logEntries: Array<{ obj: unknown; msg: string }> = [];
-    const capLog: PipelineLogger = { info: (obj, msg) => logEntries.push({ obj, msg }) };
-    await probeGraderHealth(capLog);
-    const entry = logEntries.find(
-      (e) => (e.obj as Record<string, unknown>).grader_event === "startup_probe_failed",
-    );
-    expect(entry).toBeDefined();
-    expect((entry!.obj as Record<string, unknown>).status).toBe(404);
-  });
-
-  it("logs grader_event=startup_probe_error on fetch exception (never throws)", async () => {
-    vi.stubEnv("REPLICATE_API_TOKEN", "test-token");
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("timeout")));
-    const logEntries: Array<{ obj: unknown; msg: string }> = [];
-    const capLog: PipelineLogger = { info: (obj, msg) => logEntries.push({ obj, msg }) };
-    await expect(probeGraderHealth(capLog)).resolves.toBeUndefined(); // never throws
-    const entry = logEntries.find(
-      (e) => (e.obj as Record<string, unknown>).grader_event === "startup_probe_error",
-    );
-    expect(entry).toBeDefined();
+  it("reports missing managed vision even with a Replicate token", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "mock-replicate");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "");
+    const logger = { info: vi.fn() };
+    await probeGraderHealth(logger);
+    expect(logger.info).toHaveBeenCalledWith(expect.objectContaining({ grader_event: "startup_provider_unconfigured" }), expect.stringContaining("fail closed"));
   });
 });

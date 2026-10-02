@@ -97,7 +97,10 @@ export function candidatesForCatalogSnapshot(
 }
 
 class FreshCatalogQualityError extends Error {
-  constructor(readonly diagnostic: FreshCatalogComplianceDiagnostic) {
+  constructor(
+    readonly diagnostic: FreshCatalogComplianceDiagnostic,
+    readonly report: Awaited<ReturnType<typeof gradePostRenderQuality>>,
+  ) {
     super("Fresh-catalog image quality checks did not pass.");
     this.name = "FreshCatalogQualityError";
   }
@@ -134,7 +137,7 @@ async function gradeStoredV2Output(
       url: entry.referenceUrl,
       prominent: true,
     })));
-    if (diagnostic.outcome !== "pass") throw new FreshCatalogQualityError(diagnostic);
+    if (diagnostic.outcome !== "pass") throw new FreshCatalogQualityError(diagnostic, report);
   }
   return report;
 }
@@ -970,6 +973,7 @@ export function startDesignDirectorV2Job(
               ${JSON.stringify({
                 status: "failed",
                 freshCatalogCompliance: err.diagnostic,
+                report: err.report,
               })}::jsonb,
               true
             )`,
@@ -1111,6 +1115,7 @@ export async function resumeDesignDirectorV2Jobs(log: PipelineLogger): Promise<v
                   ${JSON.stringify({
                     status: "failed",
                     freshCatalogCompliance: error.diagnostic,
+                    report: error.report,
                   })}::jsonb,
                   true
                 )`,

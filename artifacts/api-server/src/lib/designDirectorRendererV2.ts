@@ -124,16 +124,8 @@ function constrainedFreshRendererPlan(plan: DesignDirectorPlan): DesignDirectorP
     roomType: "room",
     transformationLevel: "moderate",
     designIntent: "Create a complete room furnished only with the exact selected catalog references.",
-    functionalRequirements: [
-      "Preserve fixed architecture and finishes; keep all openings and circulation clear.",
-    ],
-    catalogSelections: plan.catalogSelections.map((selection) => ({
-      ...selection,
-      role: "selected catalog furnishing",
-      placementIntent:
-        "Place this exact referenced product at a practical room-appropriate position and true scale, clear of openings and circulation.",
-      designPurpose: "Provide its intended furnishing function as shown in the exact product reference.",
-    })),
+    functionalRequirements: [...plan.functionalRequirements],
+    catalogSelections: plan.catalogSelections.map((selection) => ({ ...selection })),
     catalogDecisions: plan.catalogDecisions.map((decision) => ({
       ...decision,
       rationale: "Use only the exact selected catalog product reference.",
@@ -159,14 +151,14 @@ function constrainedFreshRendererPlan(plan: DesignDirectorPlan): DesignDirectorP
   };
 }
 
-function freshCatalogParagraph(selected: V2RendererCatalogCandidate[]): string {
+function freshCatalogParagraph(plan: DesignDirectorPlan, selected: V2RendererCatalogCandidate[]): string {
   if (selected.length === 0) {
     throw new Error("Fresh-catalog renderer requires at least one selected verified catalog product");
   }
   return [
-    "Match only the exact selected products to their corresponding reference images; preserve each product's silhouette, true scale, construction, visible materials, color, texture, and finish.",
-    ...selected.map((_, index) =>
-      `Image ${index + 2}: place its exact product naturally at a room-appropriate position, maintaining circulation and clear openings.`),
+    "Match each referenced product's exact silhouette, proportions, scale, construction, materials, color, texture and finish.",
+    ...selected.map((candidate, index) =>
+      `Image ${index + 2}, ${rendererProductName(candidate)}: ${plan.catalogSelections[index]!.placementIntent}`),
   ].join(" ");
 }
 
@@ -237,17 +229,17 @@ function compilePrompt(
   }
   const renderPlan = freshCatalogFurnishing ? constrainedFreshRendererPlan(plan) : plan;
   const catalog = freshCatalogFurnishing
-    ? freshCatalogParagraph(selected)
+    ? freshCatalogParagraph(plan, selected)
     : catalogParagraph(plan, selected);
   const brief = compileV2VisualBrief(renderPlan, catalog,
     selected.some((candidate) => /\blamp\b/i.test(candidate.category)),
     V2_RENDERER_SECTION_HEADINGS, rendererBehavior);
   const freshAuthority = [
-    "Image 1 is the authority for camera pose/framing, room layout, walls, windows, fireplace, openings, floor, and fixed finishes; preserve all unchanged.",
+    "Image 1 alone controls camera pose, crop, lens perspective and fixed geometry. Keep window/door frames, arch crowns, vents, fan and ceiling-wall junctions at identical frame positions and proportions; do not reframe, zoom, raise the viewpoint or resize openings. Catalog images control products only, never room geometry.",
     "Remove every photographed movable furnishing and decor item; preserve none and do not match their colors or styles.",
   ].join(" ");
   const freshCatalogOnly =
-    "Add only the exact selected catalog products shown in the referenced product images. Add no unselected item, non-catalog supporting design, decor, filler, or substitute.";
+    "Add only the exact selected catalog products; no unselected furnishings, decor, fillers or substitutes.";
   const bodies = [
     freshCatalogFurnishing ? `${V2_ARCHITECTURE_LOCK} ${freshAuthority}` : V2_ARCHITECTURE_LOCK,
     freshCatalogFurnishing ? `${brief.paragraphs.design} ${freshCatalogOnly}` : brief.paragraphs.design,

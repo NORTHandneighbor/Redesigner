@@ -20,3 +20,20 @@ reconstructed inputs explicitly, inspect provider retention flags, and report
 unavailable receipt evidence honestly. Keep visually supported rendering
 violations separate from incorrect grader findings; neither an incorrect
 finding nor a passing first grader approves the result.
+
+Vision grading must use an endpoint with a verified image-input contract.
+Text prompts containing image URLs do not establish vision support. Freeze
+the actual image bytes, label source/result/catalog roles explicitly, and
+require result findings and product comparisons to acknowledge those identities.
+Treat configured credentials as configuration, not proof of a successful
+live vision evaluation.
+
+**Why:** The audited Scout endpoint exposed prompt/system_prompt but no image
+input; sending multimodal messages to it did not establish that it received
+or evaluated the images. Mocked request checks prove application wiring, not
+the accuracy of a provider's visual observations.
+
+**How to apply:** Reject missing or cross-image attribution without relaxing
+the final quality gate. Keep saved-output tests separate from live provider
+verification. Correcting a grader does not repair visible placement or
+architecture defects in the saved image.

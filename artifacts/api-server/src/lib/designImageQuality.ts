@@ -73,6 +73,7 @@ export interface CompositionStyleAssessment {
 }
 
 export interface PostRenderQualityReport {
+  imageEvidence?: import("./gradingImageIdentity.js").GradingImageEvidence;
   requiredVisibleInterventions: RequiredVisibleInterventionResult[];
   compositionStyleAssessment: CompositionStyleAssessment;
   holisticStyleAssessment: HolisticStyleAssessment;
@@ -341,6 +342,7 @@ export interface StructuralGradeScores {
 }
 
 export interface StructuralGradeResult {
+  imageEvidence?: import("./gradingImageIdentity.js").GradingImageEvidence;
   hard_fail: boolean;
   hard_fail_reasons: string[];
   scores: StructuralGradeScores;
