@@ -4,6 +4,9 @@ import sharp from "sharp";
 import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
 import { AppDraftService, type AppDraftDependencies, type DraftPrepareInput } from "./appDraftService.js";
 import { createAppDraftRouter } from "../routes/appDrafts.js";
+import { compileV2RendererInput, V2RendererPromptBudgetError } from "./designDirectorRendererV2.js";
+import { buildAppDraftPlan } from "./appDraftPlan.js";
+import { RADLEY_REFERENCE_ID } from "./draftSectionalConfiguration.js";
 
 const ids = ["10000000-0000-4000-8000-000000000001", "10000000-0000-4000-8000-000000000002"];
 let objects: Map<string, Buffer>;
@@ -45,6 +48,75 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe("app draft flow — private storage and all provider transport mocked", () => {
+  it("keeps full Direction and a couch note beyond the former 240-character cutoff; compiles under the draft budget", async () => {
+    const candidates = [
+      { id: RADLEY_REFERENCE_ID, name: "Macy's Radley Couch", category: "sofa" },
+      { id: "d7629033-3501-4209-8935-01aea122b8f0", name: "Everett Long Wood Foyer Table", category: "console" },
+      { id: ids[1], name: "Selected vintage-pattern washable rug", category: "rug" },
+    ];
+    deps.product = vi.fn(async id => ({ candidate: candidates.find(p => p.id === id)!, bytes: output }));
+    data.direction = "Preserve the room, camera, framing and architecture. Use these three products. Keep the sectional's catalog configuration exact. Put Everett against the back wall opposite the couch. Keep circulation clear.";
+    expect(data.direction.length).toBe(206);
+    data.products = [
+      { productId: candidates[0].id, placementIntent: "Rotate the entire Radley toward the focal wall. Preserve left chaise, two middle seats, corner and backed right return; do not mirror or rearrange modules. From behind, the catalog-left chaise belongs image-right near the window. Never turn the backed return into another chaise." },
+      { productId: candidates[1].id, placementIntent: "Place Everett against the back wall opposite the couch, not behind the couch or floating in the room." },
+      { productId: candidates[2].id, placementIntent: "Place the rug beneath the couch seating zone without changing the room or camera." },
+    ];
+    expect(data.products[0].placementIntent.length).toBeGreaterThan(240);
+    const planProducts = data.products.map(p => ({
+      candidate: candidates.find(c => c.id === p.productId)!,
+      placementIntent: p.placementIntent,
+    }));
+    // Prove the former fresh compiler ignored Direction, not that React sent stale state.
+    const longerDirection = `${data.direction} Keep all modules connected; never mirror, rearrange or add a new chaise`;
+    expect(longerDirection.length).toBe(278);
+    const legacyCounts = [data.direction, longerDirection].map(direction => {
+      try {
+        return compileV2RendererInput({
+          plan: buildAppDraftPlan(data.roomType, direction, planProducts),
+          originalRoomImage: "offline://room",
+          eligibleCatalogCandidates: candidates.map(c => ({ ...c, primaryReferenceImage: { url: `offline://${c.id}` } })),
+          freshCatalogFurnishing: true,
+        }).wordCount;
+      } catch (e) {
+        if (e instanceof V2RendererPromptBudgetError) return e.wordCount;
+        throw e;
+      }
+    });
+    expect(legacyCounts[0]).toBe(legacyCounts[1]);
+    const router = createAppDraftRouter({ service, enabled: () => true, validSource: () => true,
+      token: () => "offline-capability", validToken: () => true, read: deps.read });
+    const app = express().use(express.json()).use("/api", router);
+    const response = await request(app).post("/api/image-gen/drafts").send(data).expect(201);
+    const state = response.body;
+    const prompt = JSON.parse((await deps.read(state.id, "outbound-request-body.json")).toString()).input.prompt;
+    expect(prompt).toContain(data.direction);
+    for (const p of data.products) expect(prompt).toContain(p.placementIntent);
+    expect(prompt).toContain("never mirror, rearrange modules or convert a backed return into another chaise");
+    expect(prompt).toContain("do not reframe, zoom, raise the viewpoint or resize openings");
+    expect(state.compilerWordCount).toBe(prompt.trim().split(/\s+/).length);
+    expect(state.compilerWordCount).toBeLessThanOrEqual(450);
+    // This fixture is illustrative; the user's exact screenshot text is not available.
+    expect(state.compilerWordCount).toBe(327);
+    expect(state.products.map((p: { placementIntent: string }) => p.placementIntent)).toEqual(data.products.map(p => p.placementIntent));
+    expect(fetchMock).not.toHaveBeenCalled();
+    // Transport changes must really reach compilation, not a cached preparation.
+    data.direction = "Keep every room and camera feature unchanged. Use the three selected products and exact placements only.";
+    const updated = await request(app).post("/api/image-gen/drafts").send(data).expect(201);
+    expect(updated.body.id).not.toBe(state.id);
+    expect(updated.body.compilerWordCount).toBeLessThan(state.compilerWordCount);
+    const updatedPrompt = JSON.parse((await deps.read(updated.body.id, "outbound-request-body.json")).toString()).input.prompt;
+    expect(updatedPrompt).toContain(data.direction);
+    expect(updatedPrompt).not.toContain("User direction (subject to preservation and catalog locks): Preserve the room,");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it("rejects an over-budget draft explicitly instead of cutting user instructions", async () => {
+    data.direction = "exact ".repeat(49).trim();
+    data.products = ids.map(productId => ({ productId, placementIntent: "in ".repeat(160).trim() }));
+    await expect(service.prepare(data)).rejects.toThrow(/No instructions were truncated/);
+    expect(objects.size).toBe(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
   it("prepares a new room offline, retains exact upload and frozen references, executes once and downloads exact PNG", async () => {
     const state = await service.prepare(data);
     expect(fetchMock).not.toHaveBeenCalled();

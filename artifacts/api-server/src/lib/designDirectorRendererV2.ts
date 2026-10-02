@@ -1,4 +1,6 @@
 import type { DesignDirectorPlan } from "./designDirectorPlanV2.js";
+import { draftUserRendererBodies } from "./draftUserRendererBrief.js";
+import { DRAFT_CONFIGURATION_WORD_LIMIT } from "./draftSectionalConfiguration.js";
 import {
   catalogPlacement,
   compileV2VisualBrief,
@@ -63,6 +65,8 @@ export interface V2RendererCompilerInput {
   eligibleCatalogCandidates: V2RendererCatalogCandidate[];
   rendererBehavior?: "standard" | "exact-clean";
   freshCatalogFurnishing?: boolean;
+  /** Isolated app-draft mode. Normal and archived compilations retain their 325-word contract. */
+  draftUserInstructions?: { sectionalLocks: string[] };
 }
 
 function selectedCandidates(
@@ -221,6 +225,7 @@ function compilePrompt(
   candidates: V2RendererCatalogCandidate[],
   rendererBehavior: "standard" | "exact-clean" = "standard",
   freshCatalogFurnishing = false,
+  draftUserInstructions?: { sectionalLocks: string[] },
 ): { prompt: string; semanticSummary: V2RendererCompilation["semanticSummary"] } {
   assertSource(plan, candidates);
   const selected = selectedCandidates(plan, candidates);
@@ -240,7 +245,11 @@ function compilePrompt(
   ].join(" ");
   const freshCatalogOnly =
     "Add only the exact selected catalog products; no unselected furnishings, decor, fillers or substitutes.";
-  const bodies = [
+  if (draftUserInstructions && !freshCatalogFurnishing)
+    throw new Error("User-authored draft instructions require fresh catalog furnishing");
+  const bodies = draftUserInstructions
+    ? draftUserRendererBodies(plan, selected, draftUserInstructions.sectionalLocks)
+    : [
     freshCatalogFurnishing ? `${V2_ARCHITECTURE_LOCK} ${freshAuthority}` : V2_ARCHITECTURE_LOCK,
     freshCatalogFurnishing ? `${brief.paragraphs.design} ${freshCatalogOnly}` : brief.paragraphs.design,
     catalog,
@@ -251,7 +260,12 @@ function compilePrompt(
   if (new RegExp(V2_OPERATIONAL_HARDWARE.source, "i").test(prompt)) {
     throw new Error("V2 renderer prompt contains operational implementation hardware");
   }
-  if (wordCount(prompt) > V2_RENDERER_WORD_BUDGET.hardMaximum) {
+  const maximum = draftUserInstructions
+    ? DRAFT_CONFIGURATION_WORD_LIMIT : V2_RENDERER_WORD_BUDGET.hardMaximum;
+  if (wordCount(prompt) > maximum && draftUserInstructions) {
+    throw new Error(`Draft prompt compiled to ${wordCount(prompt)} words; maximum ${maximum}. No instructions were truncated. Shorten Direction or placement notes explicitly; catalog configuration and room/camera locks are retained.`);
+  }
+  if (wordCount(prompt) > maximum) {
     throw new V2RendererPromptBudgetError(
       wordCount(prompt),
       prompt,
@@ -292,6 +306,7 @@ export function compileV2RendererInput(input: V2RendererCompilerInput): V2Render
     input.eligibleCatalogCandidates,
     input.rendererBehavior,
     input.freshCatalogFurnishing === true,
+    input.draftUserInstructions,
   );
   return {
     prompt, wordCount: wordCount(prompt), references, semanticSummary,

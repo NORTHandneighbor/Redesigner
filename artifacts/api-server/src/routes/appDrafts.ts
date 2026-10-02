@@ -19,7 +19,8 @@ export function createAppDraftRouter(deps: {
   });
   router.post("/image-gen/drafts", async (req, res) => {
     const parsed = PrepareAppDraftBody.safeParse(req.body);
-    if (!parsed.success) { res.status(400).json({ error: "Provide a room photo, direction, and one to three unique catalog products with placement notes." }); return; }
+    if (!parsed.success) { res.status(400).json({ error: "Invalid draft input; nothing was truncated.",
+      detail: parsed.error.issues.map(issue => `${issue.path.join(".")}: ${issue.message}`).join("; ") }); return; }
     const data = parsed.data;
     if (!/^\/objects\/uploads\/[0-9a-f-]{36}$/i.test(data.storageKey) ||
         !deps.validSource(data.storageKey, data.sourceToken)) {
@@ -36,7 +37,7 @@ export function createAppDraftRouter(deps: {
       res.status(201).json({ ...state, token: deps.token(state.id) });
     } catch (error) {
       req.log?.warn({ err: error }, "Draft preflight stopped without provider dispatch");
-      res.status(422).json({ error: "Draft preflight failed; no image was requested. Check product references and shorten placement/direction notes.",
+      res.status(422).json({ error: "Draft preflight failed; no image was requested.",
         detail: error instanceof Error ? error.message : "Input could not be prepared." });
     }
   });

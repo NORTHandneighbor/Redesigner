@@ -18,5 +18,6 @@ export interface AppDraftState {
   createdAt: string;
   roomType?: string;
   direction?: string;
+  compilerWordCount?: number;
   products: AppDraftStateProductsItem[];
 }

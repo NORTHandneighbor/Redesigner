@@ -10,6 +10,7 @@ import {
 import { savedPlanHash } from "./savedPlanExecution.js";
 import { buildAppDraftPlan } from "./appDraftPlan.js";
 import { DRAFT_SECTIONAL_POLICY } from "./draftSectionalConfiguration.js";
+import { DRAFT_USER_BRIEF_POLICY } from "./draftUserRendererBrief.js";
 import type { V2RendererCatalogCandidate } from "./designDirectorRendererV2.js";
 
 export interface DraftPrepareInput {
@@ -20,6 +21,7 @@ export interface DraftState {
   id: string; status: "prepared" | "rendering" | "draft-review-required" | "stopped" | "interrupted";
   approved: false; estimatedFit: true; products: Array<{ name: string; placementIntent?: string }>;
   roomType?: string; direction?: string;
+  compilerWordCount?: number;
   executeBefore?: number;
   createdAt: string; error?: string; instance?: string;
 }
@@ -80,13 +82,15 @@ export class AppDraftService {
         outputDir: path.join(temp, "prepared"), plan, expectedPlanHash: savedPlanHash(plan),
         userPlacementIntents: data.products.map(p => p.placementIntent),
         sectionalConfigurationPolicy: DRAFT_SECTIONAL_POLICY,
+        userAuthoredDraftBrief: DRAFT_USER_BRIEF_POLICY,
         source: { bytes: sourceBytes, sha256: sha256(sourceBytes) },
         products: products.map(p => ({ candidate: p.candidate, bytes: p.bytes, sha256: sha256(p.bytes) })),
       };
-      await prepareDraftOnlyRender(input); // compiler/request checks only, zero providers
+      const prepared = await prepareDraftOnlyRender(input); // compiler/request checks only, zero providers
       const manifest: Manifest = {
         plan, expectedPlanHash: input.expectedPlanHash, userPlacementIntents: input.userPlacementIntents,
         sectionalConfigurationPolicy: input.sectionalConfigurationPolicy,
+        userAuthoredDraftBrief: input.userAuthoredDraftBrief,
         source: { sha256: input.source.sha256 },
         products: input.products.map(p => ({ candidate: p.candidate, sha256: p.sha256 })),
       };
@@ -98,6 +102,7 @@ export class AppDraftService {
         id, status: "prepared", approved: false, estimatedFit: true,
         products: products.map(p => ({ name: p.candidate.name, placementIntent: p.placementIntent })),
         roomType: data.roomType, direction: data.direction, createdAt: new Date().toISOString(),
+        compilerWordCount: prepared.compilation.wordCount,
         executeBefore: Number(data.sourceToken.split(".")[0]) * 1000,
       };
       await this.saveState(state);

@@ -6,6 +6,7 @@ type Ref = { id: string; token: string };
 type Status = {
   id: string; status: 'prepared' | 'rendering' | 'draft-review-required' | 'stopped' | 'interrupted';
   roomType?: string; direction?: string;
+  compilerWordCount?: number;
   products: Array<{ name: string; placementIntent?: string }>; error?: string;
 };
 type CatalogItem = { id: string; name: string; category: string; imageUrl: string; imageVerification?: { eligibleForRedesign?: boolean } };
@@ -52,6 +53,10 @@ export function DraftStudio() {
   const currentRef = useRef<Ref | null>(ref);
   currentRef.current = ref;
   const blobsRef = useRef<string[]>([]);
+  const formKey = JSON.stringify([upload?.storageKey, picked, roomType, direction]);
+  const latestFormKey = useRef(formKey);
+  latestFormKey.current = formKey;
+  useEffect(() => { setFormErr(null); }, [formKey]);
 
   const loadCatalog = useCallback(() => {
     setCatalogErr(null); setCatalog(null);
@@ -145,13 +150,14 @@ export function DraftStudio() {
   };
 
   const toggle = (id: string) => setPicked((p) => p.some((x) => x.id === id) ? p.filter((x) => x.id !== id) : p.length >= 3 ? p : [...p, { id, intent: '' }]);
-  const intentsOk = picked.length >= 1 && picked.every((p) => p.intent.trim().length >= 1 && p.intent.length <= 240);
+  const intentsOk = picked.length >= 1 && picked.every((p) => p.intent.trim().length >= 1 && p.intent.length <= 500);
   const dirOk = direction.trim().length >= 1 && direction.length <= 300;
   const canPrepare = !!upload && intentsOk && dirOk && roomType.trim().length > 0 && !preparing;
 
   const prepare = async () => {
     if (!upload || !canPrepare) return;
     setPreparing(true); setFormErr(null);
+    const submittedFormKey = formKey;
     try {
       const r = await fetch('/api/image-gen/drafts', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -162,11 +168,13 @@ export function DraftStudio() {
       });
       if (!r.ok) throw new Error(await errText(r));
       const d = await r.json();
+      if (latestFormKey.current !== submittedFormKey) return;
       const nr = { id: String(d.id), token: String(d.token) };
       localStorage.setItem(LS_KEY, JSON.stringify(nr));
       setAmbiguous(null); setAssets({ products: [] }); setStatus(null); setRef(nr);
-    } catch (e) { setFormErr(String((e as Error).message || e)); }
-    setPreparing(false);
+    } catch (e) {
+      if (latestFormKey.current === submittedFormKey) setFormErr(String((e as Error).message || e));
+    } finally { setPreparing(false); }
   };
 
   const execute = async () => {
@@ -239,9 +247,10 @@ export function DraftStudio() {
                 const name = catalog?.find((c) => c.id === p.id)?.name ?? p.id;
                 return (
                   <label key={p.id} style={{ display: 'block', marginBottom: 12 }}>
-                    {i + 1}. {name} - where should it go? ({p.intent.length}/240)
-                    <input style={field} maxLength={240} value={p.intent} data-testid={`input-placement-${p.id}`}
+                    {i + 1}. {name} - where should it go? ({p.intent.length}/500)
+                    <textarea style={field} rows={3} value={p.intent} data-testid={`input-placement-${p.id}`}
                       onChange={(e) => setPicked((x) => x.map((y) => y.id === p.id ? { ...y, intent: e.target.value } : y))} />
+                    {p.intent.length > 500 && <span role="alert">Placement exceeds 500 characters. Nothing was cut off; shorten it explicitly before preparing.</span>}
                   </label>
                 );
               })}
@@ -256,7 +265,8 @@ export function DraftStudio() {
               </select>
             </label>
             <label style={{ display: 'block' }}>Direction ({direction.length}/300)
-              <textarea style={field} rows={3} maxLength={300} value={direction} onChange={(e) => setDirection(e.target.value)} data-testid="input-direction" />
+              <textarea style={field} rows={3} value={direction} onChange={(e) => setDirection(e.target.value)} data-testid="input-direction" />
+              {direction.length > 300 && <span role="alert">Direction exceeds 300 characters. Nothing was cut off; shorten it explicitly before preparing.</span>}
             </label>
             {formErr && <p role="alert" style={{ color: '#9b2c1f' }}>Could not prepare: {formErr}</p>}
             <button style={{ ...btn, marginTop: 12, opacity: canPrepare ? 1 : 0.5 }} disabled={!canPrepare} onClick={() => void prepare()} data-testid="button-prepare-draft">
@@ -280,6 +290,7 @@ export function DraftStudio() {
                   <h3 style={{ marginBottom: 4 }}>Frozen instructions{st === 'prepared' ? ' - review before rendering' : ''}</h3>
                   <p style={{ margin: '4px 0' }}>Room type: <strong>{status.roomType ?? 'not reported'}</strong></p>
                   <p style={{ margin: '4px 0' }}>Direction: {status.direction ?? 'not reported'}</p>
+                  {status.compilerWordCount != null && <p data-testid="text-compiled-word-count">Compiled prompt: {status.compilerWordCount} words (draft maximum 450). Full Direction and placement notes retained.</p>}
                   <p role="note" data-testid="text-sectional-configuration-lock">
                     Selected sectionals must retain their catalog module order, proportions, arms and chaise orientation.
                     Rotation moves the entire assembly—not individual modules. No mirroring or second chaise.

@@ -15,7 +15,7 @@ export const prepareAppDraftBodyRoomTypeMax = 60;
 
 export const prepareAppDraftBodyDirectionMax = 300;
 
-export const prepareAppDraftBodyProductsItemPlacementIntentMax = 240;
+export const prepareAppDraftBodyProductsItemPlacementIntentMax = 500;
 
 export const prepareAppDraftBodyProductsMax = 3;
 
@@ -42,6 +42,7 @@ export const PrepareAppDraftResponse = zod.object({
   "createdAt": zod.string(),
   "roomType": zod.string().optional(),
   "direction": zod.string().optional(),
+  "compilerWordCount": zod.number().optional(),
   "products": zod.array(zod.object({
   "name": zod.string(),
   "placementIntent": zod.string().optional()
@@ -67,6 +68,7 @@ export const GetAppDraftResponse = zod.object({
   "createdAt": zod.string(),
   "roomType": zod.string().optional(),
   "direction": zod.string().optional(),
+  "compilerWordCount": zod.number().optional(),
   "products": zod.array(zod.object({
   "name": zod.string(),
   "placementIntent": zod.string().optional()
@@ -93,6 +95,7 @@ export const ExecuteAppDraftResponse = zod.object({
   "createdAt": zod.string(),
   "roomType": zod.string().optional(),
   "direction": zod.string().optional(),
+  "compilerWordCount": zod.number().optional(),
   "products": zod.array(zod.object({
   "name": zod.string(),
   "placementIntent": zod.string().optional()

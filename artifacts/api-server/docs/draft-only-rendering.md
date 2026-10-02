@@ -103,6 +103,15 @@ they do not transplant the prior room's layout into arbitrary uploads.
 Locks are added only to newly prepared draft prompts and rechecked at the final
 outbound boundary. The underlying normal compiler keeps its 325-word maximum;
 drafts have a separate bounded 450-word allowance for these mandatory locks.
+Explicit app drafts use a compact draft-only brief under that budget, retaining
+the complete user Direction and each placement verbatim rather than routing
+through the normal fresh-room compiler's fixed Direction and 325-word guard.
+That brief policy is frozen in each new manifest; absent-policy preparations
+retain their original compiler behavior rather than silently changing requests.
+Placement notes accept up to 500 characters. The browser never clips pasted
+Direction or placements; over-limit values stay visible with explicit errors.
+Changing inputs clears obsolete preparation errors and ignores late responses
+for a previous form snapshot. Prepared review reports the compiled word count.
 Nothing is silently truncated. Legacy requests remain byte-identical. Old
 unexecuted app preparations without the policy must be prepared again under a
 new explicit authorization; their files are not rewritten.

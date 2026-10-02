@@ -10,7 +10,7 @@ export type AppDraftPreparationInputProductsItem = {
   productId: string;
   /**
      * @minLength 1
-     * @maxLength 240
+     * @maxLength 500
      */
   placementIntent: string;
 };

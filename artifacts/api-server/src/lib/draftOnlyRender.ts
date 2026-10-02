@@ -18,6 +18,7 @@ import {
 import {
   DRAFT_SECTIONAL_POLICY, DRAFT_CONFIGURATION_WORD_LIMIT, draftSectionalInstructions,
 } from "./draftSectionalConfiguration.js";
+import { DRAFT_USER_BRIEF_POLICY } from "./draftUserRendererBrief.js";
 
 export const sha256 = (bytes: string | Buffer) => createHash("sha256").update(bytes).digest("hex");
 export const DRAFT_ONLY_POLICY = Object.freeze({
@@ -32,6 +33,7 @@ export interface FrozenDraftInput {
   /** Explicit app drafts use user-authored placements, never the historical room's placement. */
   userPlacementIntents?: string[];
   sectionalConfigurationPolicy?: typeof DRAFT_SECTIONAL_POLICY;
+  userAuthoredDraftBrief?: typeof DRAFT_USER_BRIEF_POLICY;
   source: { bytes: Buffer; sha256: string };
   products: Array<{
     candidate: V2RendererCatalogCandidate & { id: string };
@@ -64,6 +66,9 @@ export async function prepareDraftOnlyRender(input: FrozenDraftInput): Promise<P
     assert.equal(p.candidate.id, input.plan.catalogSelections[i]?.productId, "Catalog reference order/identity changed");
     assert.equal(sha256(p.bytes), p.sha256, `Catalog reference bytes changed: ${p.candidate.name}`);
   }
+  const fullUserBrief = input.userAuthoredDraftBrief === DRAFT_USER_BRIEF_POLICY;
+  if (fullUserBrief) assert(input.userPlacementIntents && input.sectionalConfigurationPolicy === DRAFT_SECTIONAL_POLICY,
+    "Full user-authored draft brief requires explicit placements and catalog configuration locks");
   const compilation = compileV2RendererInput({
     plan: input.plan,
     originalRoomImage: uri(input.source.bytes),
@@ -71,10 +76,13 @@ export async function prepareDraftOnlyRender(input: FrozenDraftInput): Promise<P
       ...p.candidate, primaryReferenceImage: { url: uri(p.bytes) },
     })),
     freshCatalogFurnishing: true,
+    ...(fullUserBrief
+      ? { draftUserInstructions: { sectionalLocks: draftSectionalInstructions(input.products.map(p => p.candidate)) } }
+      : {}),
   });
   // Extend only newly prepared draft instructions. Never rewrite a frozen historical
   // prompt/plan or loosen the normal renderer's existing 325-word contract.
-  if (input.sectionalConfigurationPolicy === DRAFT_SECTIONAL_POLICY) {
+  if (!fullUserBrief && input.sectionalConfigurationPolicy === DRAFT_SECTIONAL_POLICY) {
     const locks = draftSectionalInstructions(input.products.map(p => p.candidate));
     if (locks.length) {
       compilation.prompt = compilation.prompt.replace(
@@ -106,6 +114,7 @@ export async function prepareDraftOnlyRender(input: FrozenDraftInput): Promise<P
     planHash: input.expectedPlanHash, requestBodySha256: prepared.bodySha256,
     compilerWordCount: compilation.wordCount,
     sectionalConfigurationPolicy: input.sectionalConfigurationPolicy ?? null,
+     userAuthoredDraftBrief: input.userAuthoredDraftBrief ?? null,
     outputSize: size,
     references: compilation.references.map((r, i) => ({
       imageNumber: r.imageNumber, kind: r.kind, productId: r.productId ?? null, label: r.label,
@@ -142,6 +151,8 @@ export function assertDraftOnlyOutbound(prepared: PreparedDraft, body: string): 
     assert.equal(sha256(Buffer.from(match[1], "base64")), expected.sha256, "Outbound image bytes changed");
   }
    if (input.userPlacementIntents) {
+     if (input.userAuthoredDraftBrief === DRAFT_USER_BRIEF_POLICY)
+       assert(payload.prompt.includes(input.plan.designIntent), "Actual prompt lost the complete user-authored Direction");
      assert.deepEqual(input.userPlacementIntents, input.plan.catalogSelections.map(s => s.placementIntent));
      for (const placement of input.userPlacementIntents)
        assert(payload.prompt.includes(placement), "Actual prompt lost a user-authored placement");

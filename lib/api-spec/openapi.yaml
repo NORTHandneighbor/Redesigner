@@ -1611,7 +1611,7 @@ components:
             required: [productId, placementIntent]
             properties:
               productId: { type: string, format: uuid }
-              placementIntent: { type: string, minLength: 1, maxLength: 240 }
+              placementIntent: { type: string, minLength: 1, maxLength: 500 }
     AppDraftState:
       type: object
       required: [id, status, approved, estimatedFit, products, createdAt]
@@ -1625,6 +1625,7 @@ components:
         createdAt: { type: string }
         roomType: { type: string }
         direction: { type: string }
+        compilerWordCount: { type: integer }
         products:
           type: array
           items:
