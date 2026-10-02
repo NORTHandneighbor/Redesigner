@@ -17,7 +17,7 @@ export const prepareAppDraftBodyDirectionMax = 300;
 
 export const prepareAppDraftBodyProductsItemPlacementIntentMax = 500;
 
-export const prepareAppDraftBodyProductsMax = 3;
+export const prepareAppDraftBodyProductsMax = 12;
 
 
 
@@ -25,17 +25,18 @@ export const PrepareAppDraftBody = zod.object({
   "storageKey": zod.string(),
   "sourceToken": zod.string(),
   "roomType": zod.string().min(1).max(prepareAppDraftBodyRoomTypeMax),
-  "direction": zod.string().min(1).max(prepareAppDraftBodyDirectionMax),
+  "direction": zod.string().max(prepareAppDraftBodyDirectionMax).optional(),
+  "customerFlow": zod.boolean().optional(),
   "products": zod.array(zod.object({
   "productId": zod.string().uuid(),
-  "placementIntent": zod.string().min(1).max(prepareAppDraftBodyProductsItemPlacementIntentMax)
+  "placementIntent": zod.string().max(prepareAppDraftBodyProductsItemPlacementIntentMax).optional()
 })).min(1).max(prepareAppDraftBodyProductsMax)
 })
 
 export const PrepareAppDraftResponse = zod.object({
   "id": zod.string(),
   "token": zod.string().optional(),
-  "status": zod.enum(['prepared', 'rendering', 'draft-review-required', 'stopped', 'interrupted']),
+  "status": zod.enum(['layout-review', 'prepared', 'rendering', 'draft-review-required', 'stopped', 'interrupted']),
   "approved": zod.literal(false),
   "estimatedFit": zod.literal(true),
   "error": zod.string().optional(),
@@ -43,9 +44,42 @@ export const PrepareAppDraftResponse = zod.object({
   "roomType": zod.string().optional(),
   "direction": zod.string().optional(),
   "compilerWordCount": zod.number().optional(),
+  "proposal": zod.object({
+  "version": zod.literal(1),
+  "mode": zod.enum(['unmeasured-concept']),
+  "label": zod.string(),
+  "verifiedFit": zod.literal(false),
+  "roomDimensions": zod.null(),
+  "notes": zod.array(zod.string()),
+  "items": zod.array(zod.object({
+  "productId": zod.string(),
+  "productName": zod.string(),
+  "preference": zod.string(),
+  "placementIntent": zod.string(),
+  "source": zod.enum(['preference', 'suggested']),
+  "guidance": zod.array(zod.string()),
+  "warnings": zod.array(zod.string())
+})),
+  "conflicts": zod.array(zod.object({
+  "code": zod.string(),
+  "productIds": zod.array(zod.string()),
+  "message": zod.string(),
+  "blocking": zod.boolean()
+}))
+}).optional(),
+  "referenceCapacity": zod.object({
+  "required": zod.number(),
+  "supported": zod.number(),
+  "withinCapacity": zod.boolean(),
+  "missingProductIds": zod.array(zod.string()),
+  "message": zod.string()
+}).optional(),
   "products": zod.array(zod.object({
   "name": zod.string(),
-  "placementIntent": zod.string().optional()
+  "productId": zod.string().optional(),
+  "placementIntent": zod.string().optional(),
+  "preference": zod.string().optional(),
+  "referenceAvailable": zod.boolean().optional()
 }))
 })
 
@@ -61,7 +95,7 @@ export const GetAppDraftHeader = zod.object({
 export const GetAppDraftResponse = zod.object({
   "id": zod.string(),
   "token": zod.string().optional(),
-  "status": zod.enum(['prepared', 'rendering', 'draft-review-required', 'stopped', 'interrupted']),
+  "status": zod.enum(['layout-review', 'prepared', 'rendering', 'draft-review-required', 'stopped', 'interrupted']),
   "approved": zod.literal(false),
   "estimatedFit": zod.literal(true),
   "error": zod.string().optional(),
@@ -69,9 +103,42 @@ export const GetAppDraftResponse = zod.object({
   "roomType": zod.string().optional(),
   "direction": zod.string().optional(),
   "compilerWordCount": zod.number().optional(),
+  "proposal": zod.object({
+  "version": zod.literal(1),
+  "mode": zod.enum(['unmeasured-concept']),
+  "label": zod.string(),
+  "verifiedFit": zod.literal(false),
+  "roomDimensions": zod.null(),
+  "notes": zod.array(zod.string()),
+  "items": zod.array(zod.object({
+  "productId": zod.string(),
+  "productName": zod.string(),
+  "preference": zod.string(),
+  "placementIntent": zod.string(),
+  "source": zod.enum(['preference', 'suggested']),
+  "guidance": zod.array(zod.string()),
+  "warnings": zod.array(zod.string())
+})),
+  "conflicts": zod.array(zod.object({
+  "code": zod.string(),
+  "productIds": zod.array(zod.string()),
+  "message": zod.string(),
+  "blocking": zod.boolean()
+}))
+}).optional(),
+  "referenceCapacity": zod.object({
+  "required": zod.number(),
+  "supported": zod.number(),
+  "withinCapacity": zod.boolean(),
+  "missingProductIds": zod.array(zod.string()),
+  "message": zod.string()
+}).optional(),
   "products": zod.array(zod.object({
   "name": zod.string(),
-  "placementIntent": zod.string().optional()
+  "productId": zod.string().optional(),
+  "placementIntent": zod.string().optional(),
+  "preference": zod.string().optional(),
+  "referenceAvailable": zod.boolean().optional()
 }))
 })
 
@@ -88,7 +155,7 @@ export const ExecuteAppDraftHeader = zod.object({
 export const ExecuteAppDraftResponse = zod.object({
   "id": zod.string(),
   "token": zod.string().optional(),
-  "status": zod.enum(['prepared', 'rendering', 'draft-review-required', 'stopped', 'interrupted']),
+  "status": zod.enum(['layout-review', 'prepared', 'rendering', 'draft-review-required', 'stopped', 'interrupted']),
   "approved": zod.literal(false),
   "estimatedFit": zod.literal(true),
   "error": zod.string().optional(),
@@ -96,9 +163,104 @@ export const ExecuteAppDraftResponse = zod.object({
   "roomType": zod.string().optional(),
   "direction": zod.string().optional(),
   "compilerWordCount": zod.number().optional(),
+  "proposal": zod.object({
+  "version": zod.literal(1),
+  "mode": zod.enum(['unmeasured-concept']),
+  "label": zod.string(),
+  "verifiedFit": zod.literal(false),
+  "roomDimensions": zod.null(),
+  "notes": zod.array(zod.string()),
+  "items": zod.array(zod.object({
+  "productId": zod.string(),
+  "productName": zod.string(),
+  "preference": zod.string(),
+  "placementIntent": zod.string(),
+  "source": zod.enum(['preference', 'suggested']),
+  "guidance": zod.array(zod.string()),
+  "warnings": zod.array(zod.string())
+})),
+  "conflicts": zod.array(zod.object({
+  "code": zod.string(),
+  "productIds": zod.array(zod.string()),
+  "message": zod.string(),
+  "blocking": zod.boolean()
+}))
+}).optional(),
+  "referenceCapacity": zod.object({
+  "required": zod.number(),
+  "supported": zod.number(),
+  "withinCapacity": zod.boolean(),
+  "missingProductIds": zod.array(zod.string()),
+  "message": zod.string()
+}).optional(),
   "products": zod.array(zod.object({
   "name": zod.string(),
-  "placementIntent": zod.string().optional()
+  "productId": zod.string().optional(),
+  "placementIntent": zod.string().optional(),
+  "preference": zod.string().optional(),
+  "referenceAvailable": zod.boolean().optional()
+}))
+})
+
+
+/**
+ * @summary Freeze every item from a saved proposed layout after explicit capacity checks
+ */
+export const PrepareCustomerSelectionParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const PrepareCustomerSelectionHeader = zod.object({
+  "X-Draft-Token": zod.string()
+})
+
+export const PrepareCustomerSelectionResponse = zod.object({
+  "id": zod.string(),
+  "token": zod.string().optional(),
+  "status": zod.enum(['layout-review', 'prepared', 'rendering', 'draft-review-required', 'stopped', 'interrupted']),
+  "approved": zod.literal(false),
+  "estimatedFit": zod.literal(true),
+  "error": zod.string().optional(),
+  "createdAt": zod.string(),
+  "roomType": zod.string().optional(),
+  "direction": zod.string().optional(),
+  "compilerWordCount": zod.number().optional(),
+  "proposal": zod.object({
+  "version": zod.literal(1),
+  "mode": zod.enum(['unmeasured-concept']),
+  "label": zod.string(),
+  "verifiedFit": zod.literal(false),
+  "roomDimensions": zod.null(),
+  "notes": zod.array(zod.string()),
+  "items": zod.array(zod.object({
+  "productId": zod.string(),
+  "productName": zod.string(),
+  "preference": zod.string(),
+  "placementIntent": zod.string(),
+  "source": zod.enum(['preference', 'suggested']),
+  "guidance": zod.array(zod.string()),
+  "warnings": zod.array(zod.string())
+})),
+  "conflicts": zod.array(zod.object({
+  "code": zod.string(),
+  "productIds": zod.array(zod.string()),
+  "message": zod.string(),
+  "blocking": zod.boolean()
+}))
+}).optional(),
+  "referenceCapacity": zod.object({
+  "required": zod.number(),
+  "supported": zod.number(),
+  "withinCapacity": zod.boolean(),
+  "missingProductIds": zod.array(zod.string()),
+  "message": zod.string()
+}).optional(),
+  "products": zod.array(zod.object({
+  "name": zod.string(),
+  "productId": zod.string().optional(),
+  "placementIntent": zod.string().optional(),
+  "preference": zod.string().optional(),
+  "referenceAvailable": zod.boolean().optional()
 }))
 })
 

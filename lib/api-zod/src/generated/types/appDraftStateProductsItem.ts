@@ -8,5 +8,8 @@
 
 export type AppDraftStateProductsItem = {
   name: string;
+  productId?: string;
   placementIntent?: string;
+  preference?: string;
+  referenceAvailable?: boolean;
 };

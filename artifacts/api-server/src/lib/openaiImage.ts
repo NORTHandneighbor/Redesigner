@@ -55,6 +55,7 @@ export function serializeImageEditRequest(
   prompt: string,
   outputSize: SupportedOutputSize,
 ): string {
+  assertProductReferenceCapacity(Math.max(0, sources.length - 1));
   return JSON.stringify({
     input: {
       prompt,
@@ -68,6 +69,12 @@ export function serializeImageEditRequest(
   });
 }
 
+export function assertProductReferenceCapacity(count: number): void {
+  if (count > MAX_PRODUCT_REFERENCES)
+    throw new OpenAiImageError(
+      `This image requires ${count} product-reference photos, exceeding the supported limit of ${MAX_PRODUCT_REFERENCES}. Nothing was discarded; reduce references explicitly or keep the selection without rendering.`,
+    );
+}
 export class OpenAiImageError extends Error {
   readonly userMessage: string;
 
@@ -215,6 +222,7 @@ export async function editRoomWithReferences(
   outputSize?: SupportedOutputSize,
   hooks?: ImageRequestEvidenceHooks,
 ): Promise<GeneratedImage> {
+  assertProductReferenceCapacity(productSources.length);
   const token = process.env.REPLICATE_API_TOKEN;
   if (!token) {
     throw new OpenAiImageError(
@@ -222,8 +230,7 @@ export async function editRoomWithReferences(
       "REPLICATE_API_TOKEN is not set",
     );
   }
-  const selectedProductSources = productSources.slice(0, MAX_PRODUCT_REFERENCES);
-  const inputImages = [roomSource, ...selectedProductSources];
+  const inputImages = [roomSource, ...productSources];
   const pinnedOutputSize = outputSize ?? await outputSizeForSource(roomSource);
   const body = serializeImageEditRequest(inputImages, prompt, pinnedOutputSize);
   // Deliberately outside the transport catch: a failed preflight is NOT a

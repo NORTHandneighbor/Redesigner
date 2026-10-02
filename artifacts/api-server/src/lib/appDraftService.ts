@@ -12,16 +12,22 @@ import { buildAppDraftPlan } from "./appDraftPlan.js";
 import { DRAFT_SECTIONAL_POLICY } from "./draftSectionalConfiguration.js";
 import { DRAFT_USER_BRIEF_POLICY } from "./draftUserRendererBrief.js";
 import type { V2RendererCatalogCandidate } from "./designDirectorRendererV2.js";
+import type { UnmeasuredLayoutProposal, LayoutProduct } from "./roomLayoutPlan.js";
+import type { ReferenceCapacity } from "./referenceCapacity.js";
+import { saveCustomerSelection, prepareSavedCustomerSelection } from "./appCustomerSelection.js";
 
 export interface DraftPrepareInput {
   storageKey: string; sourceToken: string; roomType: string; direction: string;
+  customerFlow?: boolean;
   products: Array<{ productId: string; placementIntent: string }>;
 }
 export interface DraftState {
-  id: string; status: "prepared" | "rendering" | "draft-review-required" | "stopped" | "interrupted";
-  approved: false; estimatedFit: true; products: Array<{ name: string; placementIntent?: string }>;
+  id: string; status: "layout-review" | "prepared" | "rendering" | "draft-review-required" | "stopped" | "interrupted";
+  approved: false; estimatedFit: true; products: Array<{ productId?: string; name: string; placementIntent?: string; preference?: string; referenceAvailable?: boolean }>;
   roomType?: string; direction?: string;
   compilerWordCount?: number;
+  proposal?: UnmeasuredLayoutProposal;
+  referenceCapacity?: ReferenceCapacity;
   executeBefore?: number;
   createdAt: string; error?: string; instance?: string;
 }
@@ -30,11 +36,19 @@ export interface AppDraftDependencies {
   write(id: string, file: string, bytes: Buffer, exclusive?: boolean): Promise<void>;
   source(key: string): Promise<Buffer>;
   product(id: string): Promise<{ candidate: V2RendererCatalogCandidate & { id: string }; bytes: Buffer }>;
+  selection?(id: string): Promise<CustomerCatalogSelection>;
+  proposeLayout?(products: Array<LayoutProduct & { id: string; placementPreference?: string; configurationGuidance?: string[] }>): Promise<UnmeasuredLayoutProposal>;
   execute?: typeof executeDraftOnlyRender;
 }
-type Manifest = Omit<FrozenDraftInput, "outputDir" | "source" | "products"> & {
+export interface CustomerCatalogSelection {
+  candidate: V2RendererCatalogCandidate & { id: string };
+  references: Array<{ bytes?: Buffer; error?: string }>;
+  widthIn?: number | null; depthIn?: number | null; heightIn?: number | null;
+}
+export type Manifest = Omit<FrozenDraftInput, "outputDir" | "source" | "products" | "additionalReferences"> & {
   source: { sha256: string };
   products: Array<{ candidate: V2RendererCatalogCandidate & { id: string }; sha256: string }>;
+  additionalReferences?: Array<{ productId: string; sha256: string }>;
 };
 const json = (x: unknown) => Buffer.from(JSON.stringify(x, null, 2) + "\n");
 const png = async (bytes: Buffer) => {
@@ -64,9 +78,13 @@ export class AppDraftService {
     const products = await Promise.all(m.products.map(async (p, i) => ({
       ...p, bytes: await this.d.read(id, `product-${i + 2}.png`),
     })));
-    return { ...m, source, products, outputDir };
+    const additionalReferences = await Promise.all((m.additionalReferences ?? []).map(async (p, i) => ({
+      ...p, bytes: await this.d.read(id, `reference-${m.products.length + 2 + i}.png`),
+    })));
+    return { ...m, source, products, additionalReferences: m.additionalReferences ? additionalReferences : undefined, outputDir };
   }
   async prepare(data: DraftPrepareInput): Promise<DraftState> {
+    if (data.customerFlow) return saveCustomerSelection(this.d, data, png);
     const id = randomUUID();
     const temp = await mkdtemp(path.join(tmpdir(), "app-draft-"));
     try {
@@ -108,6 +126,9 @@ export class AppDraftService {
       await this.saveState(state);
       return state;
     } finally { await rm(temp, { recursive: true, force: true }); }
+  }
+  async prepareSelection(id: string): Promise<DraftState> {
+    return prepareSavedCustomerSelection(this.d, await this.status(id));
   }
   async claim(id: string): Promise<DraftState> {
     const state = await this.status(id);

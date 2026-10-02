@@ -5,6 +5,15 @@ export const DRAFT_SECTIONAL_POLICY = "catalog-rigid-assembly-v1" as const;
 export const DRAFT_CONFIGURATION_WORD_LIMIT = 450;
 export const RADLEY_REFERENCE_ID = "78195134-5e0b-415c-bd1e-162e22838420";
 
+export function catalogConfigurationGuidance(product: V2RendererCatalogCandidate): string[] {
+  if (product.id === RADLEY_REFERENCE_ID) return [
+    "Radley front view: left chaise, two middle seats, corner and backed right return. Rotate the complete assembly; do not mirror or rearrange it, or add a second chaise.",
+    "From behind, the catalog-left chaise reads image-right. Keep the product's proportions, arms and connections unchanged.",
+  ];
+  if (/\b(sectional|sofa|couch|chaise|modular)\b/i.test(`${product.name} ${product.category}`))
+    return ["Keep this product's exact catalog configuration, proportions, arms and chaise orientation. Rotate it as one assembly; do not mirror or rearrange it."];
+  return [];
+}
 export function draftSectionalInstructions(products: V2RendererCatalogCandidate[]): string[] {
   return products.flatMap((product, index) => {
     const radley = product.id === RADLEY_REFERENCE_ID;

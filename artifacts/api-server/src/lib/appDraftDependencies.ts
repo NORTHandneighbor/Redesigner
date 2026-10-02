@@ -35,6 +35,22 @@ const service = new AppDraftService({
     return { candidate: { id: row.id, name: row.name, category: row.category, visualAttributes: row.visualAttributes ?? undefined },
       bytes: reference.bytes };
   },
+  selection: async id => {
+    const [row] = await db.select().from(catalogItems).where(eq(catalogItems.id, id));
+    if (!row) throw new Error("Selected catalog product is unavailable.");
+    const candidate = { id: row.id, name: row.name, category: row.category, visualAttributes: row.visualAttributes ?? undefined };
+    // Catalog asset reads only. Never invoke source analysis, planning, rendering or grading.
+    try {
+      const proof = await inspectCatalogImages(row);
+      const url = proof.imageUrl ?? proof.extraImageUrls.find(x => x !== null);
+      if (!url) return { candidate, references: [{ error: "Required catalog photo is unavailable." }] };
+      const ref = await verifyCatalogReferenceUrl(url, defaultCatalogReferenceVerificationDependencies());
+      return { candidate, widthIn: row.widthIn, depthIn: row.depthIn, heightIn: row.heightIn,
+        references: ref.ok ? [{ bytes: ref.bytes }] : [{ error: "Required catalog photo could not be retained." }] };
+    } catch {
+      return { candidate, references: [{ error: "Required catalog photo could not be retained." }] };
+    }
+  },
 });
 export default createAppDraftRouter({
   service, read,

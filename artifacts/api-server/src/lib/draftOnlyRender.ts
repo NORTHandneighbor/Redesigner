@@ -14,6 +14,7 @@ import {
 import {
   editRoomWithReferences, outputSizeForSource, serializeImageEditRequest,
   type ImageEditSource, type SupportedOutputSize,
+  MAX_PRODUCT_REFERENCES, assertProductReferenceCapacity,
 } from "./openaiImage.js";
 import {
   DRAFT_SECTIONAL_POLICY, DRAFT_CONFIGURATION_WORD_LIMIT, draftSectionalInstructions,
@@ -34,6 +35,8 @@ export interface FrozenDraftInput {
   userPlacementIntents?: string[];
   sectionalConfigurationPolicy?: typeof DRAFT_SECTIONAL_POLICY;
   userAuthoredDraftBrief?: typeof DRAFT_USER_BRIEF_POLICY;
+  customerSelection?: true;
+  additionalReferences?: Array<{ productId: string; bytes: Buffer; sha256: string }>;
   source: { bytes: Buffer; sha256: string };
   products: Array<{
     candidate: V2RendererCatalogCandidate & { id: string };
@@ -59,12 +62,19 @@ export async function prepareDraftOnlyRender(input: FrozenDraftInput): Promise<P
   assert.equal(savedPlanHash(input.plan), input.expectedPlanHash, "Accepted saved plan hash changed");
   assert.equal(sha256(input.source.bytes), input.source.sha256, "Original room bytes changed");
   if (input.userPlacementIntents) {
-    assert(input.products.length >= 1 && input.products.length <= 3, "Choose one to three catalog references");
+    const maximum = input.customerSelection ? MAX_PRODUCT_REFERENCES : 3;
+    assert(input.products.length >= 1 && input.products.length <= maximum, `Choose one to ${maximum} catalog references for this request`);
     assert.deepEqual(input.userPlacementIntents, input.plan.catalogSelections.map(s => s.placementIntent));
   } else assert.equal(input.products.length, 3, "Expected the same three selected catalog references");
   for (const [i, p] of input.products.entries()) {
     assert.equal(p.candidate.id, input.plan.catalogSelections[i]?.productId, "Catalog reference order/identity changed");
     assert.equal(sha256(p.bytes), p.sha256, `Catalog reference bytes changed: ${p.candidate.name}`);
+  }
+  const additional = input.additionalReferences ?? [];
+  assertProductReferenceCapacity(input.products.length + additional.length);
+  for (const ref of additional) {
+    assert(input.products.some(p => p.candidate.id === ref.productId), "Additional reference is not a selected product");
+    assert.equal(sha256(ref.bytes), ref.sha256, "Additional product reference bytes changed");
   }
   const fullUserBrief = input.userAuthoredDraftBrief === DRAFT_USER_BRIEF_POLICY;
   if (fullUserBrief) assert(input.userPlacementIntents && input.sectionalConfigurationPolicy === DRAFT_SECTIONAL_POLICY,
@@ -93,10 +103,23 @@ export async function prepareDraftOnlyRender(input: FrozenDraftInput): Promise<P
         "Draft configuration instructions exceed the bounded word limit; shorten placement notes, never truncate configuration locks");
     }
   }
+  if (additional.length) {
+    const instructions = additional.map((ref, i) => {
+      const imageNumber = input.products.length + 2 + i;
+      const candidate = input.products.find(p => p.candidate.id === ref.productId)!.candidate;
+      compilation.references.push({ imageNumber, kind: "selected-catalog-product", productId: ref.productId,
+        source: uri(ref.bytes), label: `${candidate.name} — additional required view` });
+      return `Image ${imageNumber}: additional required view of ${candidate.name}; preserve this same selected product's configuration.`;
+    }).join(" ");
+    compilation.prompt = compilation.prompt.replace("\n\nMATERIAL + STYLING\n", ` ${instructions}\n\nMATERIAL + STYLING\n`);
+    compilation.wordCount = compilation.prompt.trim().split(/\s+/).length;
+    assert(compilation.wordCount <= DRAFT_CONFIGURATION_WORD_LIMIT, "Complete draft references exceed instruction capacity; no reference or instruction was omitted");
+    compilation.redactedReferenceManifest = compilation.references.map(({ imageNumber, kind, label }) => ({ imageNumber, kind, label }));
+  }
   assert.equal(savedPlanHash(input.plan), input.expectedPlanHash, "Compiler mutated the accepted plan");
   const size = await outputSizeForSource(image(input.source.bytes));
   const body = serializeImageEditRequest(
-    [image(input.source.bytes), ...input.products.map(p => image(p.bytes))], compilation.prompt, size,
+    [image(input.source.bytes), ...input.products.map(p => image(p.bytes)), ...additional.map(p => image(p.bytes))], compilation.prompt, size,
   );
   const prepared = { input, compilation, size, body, bodySha256: sha256(body) };
   assertDraftOnlyOutbound(prepared, body);
@@ -109,6 +132,8 @@ export async function prepareDraftOnlyRender(input: FrozenDraftInput): Promise<P
   for (const [i, p] of input.products.entries()) {
     await save(input.outputDir, `product-${i + 2}.png`, p.bytes);
   }
+  for (const [i, ref] of additional.entries())
+    await save(input.outputDir, `reference-${input.products.length + 2 + i}.png`, ref.bytes);
   await save(input.outputDir, "preflight.json", json({
     ...DRAFT_ONLY_POLICY, status: "preflight-passed-not-submitted",
     planHash: input.expectedPlanHash, requestBodySha256: prepared.bodySha256,
@@ -118,7 +143,7 @@ export async function prepareDraftOnlyRender(input: FrozenDraftInput): Promise<P
     outputSize: size,
     references: compilation.references.map((r, i) => ({
       imageNumber: r.imageNumber, kind: r.kind, productId: r.productId ?? null, label: r.label,
-      sha256: i === 0 ? input.source.sha256 : input.products[i - 1].sha256,
+      sha256: i === 0 ? input.source.sha256 : [...input.products, ...additional][i - 1].sha256,
     })),
     checks: {
       exactAcceptedPlan: true, originalPhotoBytes: true, exactSelectedReferenceBytesAndOrder: true,
@@ -144,8 +169,8 @@ export function assertDraftOnlyOutbound(prepared: PreparedDraft, body: string): 
   assert.equal(payload.prompt, compilation.prompt, "Compiled instructions missing or changed");
   assert.deepEqual(payload.input_images, compilation.references.map(r => r.source),
     "Actual room/product inputs differ from compiler references");
-   assert.equal(payload.input_images.length, input.products.length + 1, "Original photo or selected reference missing");
-  for (const [i, expected] of [input.source, ...input.products].entries()) {
+   assert.equal(payload.input_images.length, input.products.length + (input.additionalReferences?.length ?? 0) + 1, "Original photo or selected required reference missing");
+  for (const [i, expected] of [input.source, ...input.products, ...(input.additionalReferences ?? [])].entries()) {
     const match = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(payload.input_images[i]);
     assert(match, "Outbound image is not the frozen original/reference PNG");
     assert.equal(sha256(Buffer.from(match[1], "base64")), expected.sha256, "Outbound image bytes changed");
@@ -191,7 +216,7 @@ export async function executeDraftOnlyRender(prepared: PreparedDraft) {
   let submitted = false;
   try {
     const result = await editRoomWithReferences(
-      image(input.source.bytes), input.products.map(p => image(p.bytes)),
+      image(input.source.bytes), [...input.products, ...(input.additionalReferences ?? [])].map(p => image(p.bytes)),
       compilation.prompt, prepared.size, {
         beforeSubmit: async (request) => {
           assert.equal(request.endpoint, "https://api.replicate.com/v1/models/openai/gpt-image-2/predictions");

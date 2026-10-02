@@ -7,6 +7,8 @@
  */
 import type { AppDraftStateProductsItem } from './appDraftStateProductsItem';
 import type { AppDraftStateStatus } from './appDraftStateStatus';
+import type { CustomerLayoutProposal } from './customerLayoutProposal';
+import type { CustomerReferenceCapacity } from './customerReferenceCapacity';
 
 export interface AppDraftState {
   id: string;
@@ -19,5 +21,7 @@ export interface AppDraftState {
   roomType?: string;
   direction?: string;
   compilerWordCount?: number;
+  proposal?: CustomerLayoutProposal;
+  referenceCapacity?: CustomerReferenceCapacity;
   products: AppDraftStateProductsItem[];
 }

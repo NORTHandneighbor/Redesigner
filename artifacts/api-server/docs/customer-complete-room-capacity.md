@@ -1,4 +1,57 @@
-# Complete-room customer selections: offline assessment and proposal
+# Complete-room customer selections: implementation and original assessment
+
+## Implemented customer flow — 2026-10-02
+
+- `customerFlow: true` saves 1–12 distinct catalog selections. Direction and
+  per-product placement preferences are optional, retained without clipping.
+- The existing `roomLayoutPlan` module has a provider-free qualitative mode.
+  It reuses wall/mounting/anchoring classification, proposes relationships
+  for every product and exposes configuration/architecture concerns. Unlike
+  its older measured/recovery path, it never invents room dimensions, reduces
+  selections or replaces products. This is **not photo-grounded planning**.
+- Customers review the unchanged room photo, each proposed placement,
+  applicable catalog-configuration guidance, missing-measurement warnings
+  and conflicts. Rug variant size and physical fit remain explicitly unverified.
+- Saving and preparing are separate. A protected `/drafts/:id/prepare` request
+  freezes the complete accepted proposal only when blocking conflicts are absent
+  and all required product photos fit the existing seven-reference budget.
+  Required secondary views consume slots too and are retained in the payload.
+  Over-capacity or missing-photo selections stay saved with every item intact.
+- Serializer and adapter reject excess references before dispatch; neither
+  silently truncates this request. Prompt overflow also fails explicitly rather
+  than trimming a product, preference or configuration instruction.
+- Historical draft state/evidence and the normal 325-word compiler are unchanged.
+  The customer screen omits prompt counts and diagnostic payload downloads.
+  Execution remains a separate explicit, single-attempt action without grading,
+  automatic retries or job recovery.
+
+### Provider documentation and capacity distinction
+
+Read-only documentation checked on 2026-10-02:
+[Replicate GPT Image 2 schema](https://replicate.com/openai/gpt-image-2/api/schema)
+lists `input_images` as an array without a published numeric maximum.
+Its `number_of_images` range (1–10) concerns **outputs**, not input references.
+[API reference](https://replicate.com/openai/gpt-image-2/api) recommends hosted
+URLs for larger image inputs; this is not evidence of a higher input count.
+The existing application budget remains seven product photos plus the room.
+It is a configured/mock-transport-tested budget, **not** a verified provider
+hard maximum or demonstrated visual-fidelity threshold.
+
+### Offline verification and remaining live evidence
+
+131 targeted backend tests and eight mocked desktop/mobile browser cases passed.
+Coverage includes 4/7/8/12 selections, blank notes, reload persistence, missing
+photos, architecture conflicts, required secondary views, protected preparation,
+full payload preservation and mocked render/download with a single execution.
+Typechecks and the frontend build passed. External transport was prohibited
+in customer backend tests; browser API/planning/render responses were mocked.
+No live planning, rendering, grading or background recovery was run.
+
+Photo-grounded arrangement quality, real physical fit, provider payload-byte
+limits and exact catalog/architecture fidelity for larger compositions still
+need separately authorized live validation. Do not promise them from these tests.
+
+## Original offline assessment (before implementation)
 
 ## Recorded requirement
 

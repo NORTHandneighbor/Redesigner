@@ -611,6 +611,95 @@ function requiredFrontClearance(product: LayoutProduct): number {
   return 12;
 }
 
+/** Provider-free entry point in the existing planner for rooms without measurements.
+ * Deliberately qualitative: no inferred dimensions, rectangles, verified clearances,
+ * catalog recovery, item reduction, or source-photo observations.
+ */
+export interface UnmeasuredLayoutProposal {
+  version: 1;
+  mode: "unmeasured-concept";
+  label: "Estimated arrangement";
+  verifiedFit: false;
+  roomDimensions: null;
+  items: Array<{
+    productId: string; productName: string; preference: string;
+    placementIntent: string; source: "preference" | "suggested";
+    guidance: string[]; warnings: string[];
+  }>;
+  conflicts: Array<{ code: string; productIds: string[]; message: string; blocking: boolean }>;
+  notes: string[];
+}
+export function proposeUnmeasuredRoomLayout(
+  products: Array<LayoutProduct & { id: string; placementPreference?: string; configurationGuidance?: string[] }>,
+): UnmeasuredLayoutProposal {
+  if (new Set(products.map(p => p.id)).size !== products.length)
+    throw new Error("Layout selection IDs must be unique");
+  const hasSeating = products.some(p => /\b(sofa|couch|sectional)\b/i.test(`${p.name} ${p.category}`));
+  const hasDining = products.some(p => /\bdining\b/i.test(`${p.name} ${p.category}`));
+  const items = products.map(p => {
+    const text = `${p.category} ${p.name}`;
+    const preference = p.placementPreference?.trim() ?? "";
+    const isRug = /\b(rug|carpet)\b/i.test(text);
+    const suggested = requiresCeiling(p)
+      ? "Over the main activity zone using an existing suitable ceiling connection; confirm mounting and head clearance."
+      : requiresWall(p)
+      ? "On a suitable wall, away from openings; confirm mounting and usable wall space."
+      : requiresWallAnchor(p)
+      ? "Against a suitable wall, leaving doors and walkways accessible; confirm anchoring."
+      : /\b(sofa|couch|sectional)\b/i.test(text)
+      ? "In the main seating zone facing the established focal wall; rotate the complete catalog assembly only."
+      : isRug
+      ? hasSeating ? "Under the main seating zone; confirm the selected rug size before purchase."
+        : "Under the main activity grouping; confirm the selected rug size before purchase."
+      : /\b(console|foyer)\b/i.test(text)
+      ? hasSeating ? "Against the back wall opposite the couch, not behind the couch; confirm available wall space."
+        : "Against a suitable wall outside the main circulation path."
+      : /\b(desk|workstation)\b/i.test(text)
+      ? "In a wall-side work zone with room to access the chair."
+      : /\b(dining|activity-table)\b/i.test(text)
+      ? "In the main dining or activity zone with access on all seating sides."
+      : /\b(coffee|cocktail)\b/i.test(text)
+      ? "In front of the main seating, allowing access around the table."
+      : /\b(side|end|accent|lamp)\b/i.test(text)
+      ? "Beside the main seating or activity grouping, outside walkways."
+      : /\bchair\b/i.test(text)
+      ? hasDining ? "At the selected dining table, with space to pull the chair out."
+        : "In a supporting seating position oriented toward the main activity zone."
+      : "In a supporting position near the main activity grouping, keeping openings and circulation clear.";
+    return {
+      productId: p.id, productName: p.name, preference,
+      placementIntent: preference || suggested,
+      source: preference ? "preference" as const : "suggested" as const,
+      guidance: p.configurationGuidance ?? [],
+      warnings: [
+        ...(isRug ? ["The selected rug variant's size and fit are not verified."] : []),
+        ...(!finite(p.widthIn) || !finite(p.depthIn) ? ["Product footprint is not available for measured fit checks."] : []),
+      ],
+    };
+  });
+  const conflicts: UnmeasuredLayoutProposal["conflicts"] = [];
+  for (const item of items) {
+    if (item.preference.split(/[.;\n]/).some(clause =>
+      /\b(?:remove|replace|move|resize)\s+(?:the\s+)?(?:wall|window|door|ceiling)\b/i.test(clause) &&
+      !/\b(?:do not|don't|never|avoid|without)\b/i.test(clause)))
+      conflicts.push({ code: "architecture-preference", productIds: [item.productId],
+        message: `${item.productName}: this preference may alter fixed architecture. Revise it before preparing an image.`, blocking: true });
+    if (/^(?:please\s+)?(?:mirror|rearrange|convert)\b/i.test(item.preference) && item.guidance.length)
+      conflicts.push({ code: "configuration-preference", productIds: [item.productId],
+        message: `${item.productName}: this preference conflicts with its exact catalog configuration.`, blocking: true });
+  }
+  const anchors = products.filter(p => /\b(sofa|couch|sectional|desk|dining)\b/i.test(`${p.name} ${p.category}`));
+  if (anchors.length > 1) conflicts.push({ code: "shared-room-space", productIds: anchors.map(p => p.id),
+    message: "Several large activity pieces share this room. Check their footprints and circulation before relying on this arrangement.", blocking: false });
+  return {
+    version: 1, mode: "unmeasured-concept", label: "Estimated arrangement", verifiedFit: false,
+    roomDimensions: null, items, conflicts,
+    notes: ["These are role-based suggestions, not a photo-analyzed or measured floor plan.",
+      "No room dimensions have been inferred. Room, camera and permanent features must remain unchanged.",
+      "Physical fit, circulation and mounting remain unverified. Every selected item is retained."],
+  };
+}
+
 /**
  * Treat the vision model as a proposal, never as fit authority. This strict
  * normalizer drops unsafe products and only returns collision-free placements.

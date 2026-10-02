@@ -311,6 +311,76 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getExecuteAppDraftMutationOptions(options));
     }
 
+export const getPrepareCustomerSelectionUrl = (id: string,) => {
+
+
+
+
+  return `/api/image-gen/drafts/${id}/prepare`
+}
+
+/**
+ * @summary Freeze every item from a saved proposed layout after explicit capacity checks
+ */
+export const prepareCustomerSelection = async (id: string, options?: RequestInit): Promise<AppDraftState> => {
+
+  return customFetch<AppDraftState>(getPrepareCustomerSelectionUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getPrepareCustomerSelectionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof prepareCustomerSelection>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof prepareCustomerSelection>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['prepareCustomerSelection'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof prepareCustomerSelection>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  prepareCustomerSelection(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PrepareCustomerSelectionMutationResult = NonNullable<Awaited<ReturnType<typeof prepareCustomerSelection>>>
+
+    export type PrepareCustomerSelectionMutationError = ErrorType<void>
+
+    /**
+ * @summary Freeze every item from a saved proposed layout after explicit capacity checks
+ */
+export const usePrepareCustomerSelection = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof prepareCustomerSelection>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof prepareCustomerSelection>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getPrepareCustomerSelectionMutationOptions(options));
+    }
+
 export const getGetAppDraftAssetUrl = (id: string,
     name: string,) => {
 

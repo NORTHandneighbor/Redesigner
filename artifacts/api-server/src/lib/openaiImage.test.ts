@@ -90,14 +90,14 @@ describe("editWithGptImage", () => {
     });
   });
 
-  it("keeps the room first and caps hero product references at seven", async () => {
+  it("keeps all seven product references and the room first", async () => {
     vi.stubEnv("REPLICATE_API_TOKEN", "test-token");
     const source = await imageBuffer(300, 200);
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify(succeededPrediction()), { status: 200 }))
       .mockResolvedValueOnce(outputResponse());
     vi.stubGlobal("fetch", fetchMock);
-    const references = Array.from({ length: 9 }, (_, index) => `https://catalog.test/product-${index}.png`);
+    const references = Array.from({ length: 7 }, (_, index) => `https://catalog.test/product-${index}.png`);
 
     await editRoomWithReferences(
       { buffer: source, contentType: "image/jpeg" },
@@ -109,8 +109,18 @@ describe("editWithGptImage", () => {
     expect(MAX_PRODUCT_REFERENCES).toBe(7);
     expect(input.input_images).toEqual([
       `data:image/jpeg;base64,${source.toString("base64")}`,
-      ...references.slice(0, MAX_PRODUCT_REFERENCES),
+      ...references,
     ]);
+  });
+  it("rejects excess references before transport rather than silently truncating them", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const source = await imageBuffer(30, 20);
+    await expect(editRoomWithReferences(
+      { buffer: source, contentType: "image/jpeg" },
+      Array.from({ length: 8 }, (_, i) => `https://catalog.test/${i}.png`), "Keep every selected product.",
+    )).rejects.toThrow(/Nothing was discarded/);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it.each([

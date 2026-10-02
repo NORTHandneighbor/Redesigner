@@ -15,14 +15,12 @@ export interface AppDraftPreparationInput {
      * @maxLength 60
      */
   roomType: string;
-  /**
-     * @minLength 1
-     * @maxLength 300
-     */
-  direction: string;
+  /** @maxLength 300 */
+  direction?: string;
+  customerFlow?: boolean;
   /**
      * @minItems 1
-     * @maxItems 3
+     * @maxItems 12
      */
   products: AppDraftPreparationInputProductsItem[];
 }

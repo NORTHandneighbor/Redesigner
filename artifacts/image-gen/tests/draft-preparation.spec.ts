@@ -40,7 +40,7 @@ test('draft preparation sends current complete inputs, clears obsolete errors an
   const couchNote = 'Rotate the entire Radley toward the focal wall. Preserve left chaise, two middle seats, corner and backed right return; do not mirror or rearrange modules. From behind, the catalog-left chaise belongs image-right near the window. Never turn the backed return into another chaise.';
   await couch.fill('a'.repeat(501));
   await expect(couch).toHaveValue('a'.repeat(501));
-  await expect(page.getByText('Placement exceeds 500 characters.', { exact: false })).toBeVisible();
+  await expect(page.getByText('Over 500 characters.', { exact: false })).toBeVisible();
   await expect(page.getByTestId('button-prepare-draft')).toBeDisabled();
   await couch.fill(couchNote);
   await expect(couch).toHaveValue(couchNote);
@@ -60,7 +60,8 @@ test('draft preparation sends current complete inputs, clears obsolete errors an
   await expect(page.getByRole('alert')).toHaveCount(0);
   await direction.fill('b'.repeat(206));
   await page.getByTestId('button-prepare-draft').click();
-  await expect(page.getByTestId('text-compiled-word-count')).toContainText('328 words');
+  await expect(page.getByTestId('text-compiled-word-count')).toHaveCount(0);
+  await expect(page.getByTestId('panel-draft-status')).toBeVisible();
   expect(requests.map(r => r.direction)).toEqual(['a'.repeat(278), 'b'.repeat(206), 'b'.repeat(206)]);
   for (const r of requests) {
     expect(r.products.map(p => p.productId)).toEqual(products.map(p => p.id));

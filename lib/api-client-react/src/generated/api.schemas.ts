@@ -7,11 +7,8 @@
  */
 export type AppDraftPreparationInputProductsItem = {
   productId: string;
-  /**
-     * @minLength 1
-     * @maxLength 500
-     */
-  placementIntent: string;
+  /** @maxLength 500 */
+  placementIntent?: string;
 };
 
 export interface AppDraftPreparationInput {
@@ -22,14 +19,12 @@ export interface AppDraftPreparationInput {
      * @maxLength 60
      */
   roomType: string;
-  /**
-     * @minLength 1
-     * @maxLength 300
-     */
-  direction: string;
+  /** @maxLength 300 */
+  direction?: string;
+  customerFlow?: boolean;
   /**
      * @minItems 1
-     * @maxItems 3
+     * @maxItems 12
      */
   products: AppDraftPreparationInputProductsItem[];
 }
@@ -38,6 +33,7 @@ export type AppDraftStateStatus = typeof AppDraftStateStatus[keyof typeof AppDra
 
 
 export const AppDraftStateStatus = {
+  'layout-review': 'layout-review',
   prepared: 'prepared',
   rendering: 'rendering',
   'draft-review-required': 'draft-review-required',
@@ -47,8 +43,70 @@ export const AppDraftStateStatus = {
 
 export type AppDraftStateProductsItem = {
   name: string;
+  productId?: string;
   placementIntent?: string;
+  preference?: string;
+  referenceAvailable?: boolean;
 };
+
+export type CustomerLayoutProposalVersion = typeof CustomerLayoutProposalVersion[keyof typeof CustomerLayoutProposalVersion];
+
+
+export const CustomerLayoutProposalVersion = {
+  NUMBER_1: 1,
+} as const;
+
+export type CustomerLayoutProposalMode = typeof CustomerLayoutProposalMode[keyof typeof CustomerLayoutProposalMode];
+
+
+export const CustomerLayoutProposalMode = {
+  'unmeasured-concept': 'unmeasured-concept',
+} as const;
+
+export type CustomerLayoutProposalItemsItemSource = typeof CustomerLayoutProposalItemsItemSource[keyof typeof CustomerLayoutProposalItemsItemSource];
+
+
+export const CustomerLayoutProposalItemsItemSource = {
+  preference: 'preference',
+  suggested: 'suggested',
+} as const;
+
+export type CustomerLayoutProposalItemsItem = {
+  productId: string;
+  productName: string;
+  preference: string;
+  placementIntent: string;
+  source: CustomerLayoutProposalItemsItemSource;
+  guidance: string[];
+  warnings: string[];
+};
+
+export type CustomerLayoutProposalConflictsItem = {
+  code: string;
+  productIds: string[];
+  message: string;
+  blocking: boolean;
+};
+
+export interface CustomerLayoutProposal {
+  version: CustomerLayoutProposalVersion;
+  mode: CustomerLayoutProposalMode;
+  label: string;
+  verifiedFit: false;
+  /** @nullable */
+  roomDimensions: null;
+  notes: string[];
+  items: CustomerLayoutProposalItemsItem[];
+  conflicts: CustomerLayoutProposalConflictsItem[];
+}
+
+export interface CustomerReferenceCapacity {
+  required: number;
+  supported: number;
+  withinCapacity: boolean;
+  missingProductIds: string[];
+  message: string;
+}
 
 export interface AppDraftState {
   id: string;
@@ -61,6 +119,8 @@ export interface AppDraftState {
   roomType?: string;
   direction?: string;
   compilerWordCount?: number;
+  proposal?: CustomerLayoutProposal;
+  referenceCapacity?: CustomerReferenceCapacity;
   products: AppDraftStateProductsItem[];
 }
 

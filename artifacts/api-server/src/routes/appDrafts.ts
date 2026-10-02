@@ -21,7 +21,11 @@ export function createAppDraftRouter(deps: {
     const parsed = PrepareAppDraftBody.safeParse(req.body);
     if (!parsed.success) { res.status(400).json({ error: "Invalid draft input; nothing was truncated.",
       detail: parsed.error.issues.map(issue => `${issue.path.join(".")}: ${issue.message}`).join("; ") }); return; }
-    const data = parsed.data;
+    const data = { ...parsed.data, direction: parsed.data.direction ?? "",
+      products: parsed.data.products.map(p => ({ ...p, placementIntent: p.placementIntent ?? "" })) };
+    if (!data.customerFlow && (data.products.length > 3 || !data.direction.trim() || data.products.some(p => !p.placementIntent.trim()))) {
+      res.status(400).json({ error: "For an automatic proposed layout, use the customer selection flow. Legacy drafts require one to three products and explicit placements." }); return;
+    }
     if (!/^\/objects\/uploads\/[0-9a-f-]{36}$/i.test(data.storageKey) ||
         !deps.validSource(data.storageKey, data.sourceToken)) {
       res.status(403).json({ error: "Re-upload the room: a valid upload-issued generation token is required." }); return;
@@ -64,13 +68,23 @@ export function createAppDraftRouter(deps: {
       res.status(409).json({ error: "Draft attempt already claimed or unavailable. Read its status; do not resubmit." });
     }
   });
+  router.post("/image-gen/drafts/:id/prepare", async (req, res) => {
+    try {
+      const state = await deps.service.prepareSelection(String(req.params.id));
+      res.json(state);
+    } catch (error) {
+      req.log?.warn({ err: error }, "Customer selection preparation blocked; saved layout unchanged");
+      res.status(422).json({ error: error instanceof Error && /capacity|photos|conflict|missing|already|expired/i.test(error.message)
+        ? error.message : "This selection could not be prepared. Your proposed layout and every selected item are still saved; no image was requested." });
+    }
+  });
   router.get("/image-gen/drafts/:id", async (req, res) => {
     try { res.json(await deps.service.status(String(req.params.id))); }
     catch { res.status(404).json({ error: "Draft evidence not found." }); }
   });
   router.get("/image-gen/drafts/:id/assets/:name", async (req, res) => {
     const name = String(req.params.name);
-    if (!/^(original-room\.png|product-[234]\.png|draft\.png|outbound-request-body\.json|completion-receipt\.json)$/.test(name)) {
+    if (!/^(original-room\.png|product-(?:[2-9]|1[0-3])\.png|draft\.png|outbound-request-body\.json|completion-receipt\.json)$/.test(name)) {
       res.sendStatus(404); return;
     }
     try {
