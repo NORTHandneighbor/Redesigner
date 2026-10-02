@@ -53,6 +53,7 @@ export function DraftReview(_props: { onOpenStudio: () => void }) {
 
       <nav aria-label="Evidence files" style={{ display: 'flex', gap: 24, flexWrap: 'wrap', margin: '24px 0 8px' }}>
         <a href={draftUrl} download="unapproved-draft-evidence.png" style={linkStyle}>Download draft image (evidence copy)</a>
+        <a href={`${import.meta.env.BASE_URL}?draft=1`} style={linkStyle} data-testid="link-generate-draft">Generate draft</a>
         <a href={draftUrl} target="_blank" rel="noreferrer" style={linkStyle}>Open draft image in new tab</a>
         {exactRequestUrl && <a href={exactRequestUrl} download style={linkStyle}>Download exact request</a>}
         {receiptUrl && <a href={receiptUrl} download style={linkStyle}>Download receipt</a>}

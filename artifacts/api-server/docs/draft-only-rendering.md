@@ -41,3 +41,52 @@ instructions, missing references, aspect ratio, and multiple-output rejection.
 The CLI's `--verify-only` compiles and writes evidence locally with no network
 calls. The existing provider adapter's before-submit hook independently
 rechecks the actual outgoing payload for the authorized `--execute` mode.
+
+## App draft flow
+
+The historical CLI remains pinned to its consumed authorization and archived
+inputs. The app extension does not unlock or reuse that authorization.
+
+Open the existing web app and choose **Generate draft** (`?draft=1`).
+The normal studio also links to this separate draft surface.
+
+1. Upload a PNG, JPEG or WebP room photo, maximum 12 MB.
+2. Select one to three eligible catalog products and enter concise, explicit
+   placement notes for each. Choose the room type and furnishing direction.
+3. Choose **Prepare draft (no render yet)**. This resolves and freezes the
+   actual catalog references, retains the raw uploaded photo, creates
+   uncropped/oriented lossless PNG inputs, and assembles a deterministic
+   user-authored V2 plan. No AI room analysis or planning is requested.
+4. Review the frozen source, references and exact placement/direction notes.
+   Fit and circulation are estimated, not verified.
+5. Only the explicit **Generate draft (one paid render)** action submits a
+   provider request. Leave the page open; status polling only reads metadata.
+6. When complete, view **Draft—review required** beside the original and
+   references. **Download draft PNG** saves the PNG through an authenticated
+   blob download. The exact request and unapproved receipt can also be saved.
+
+Preparation and execution require the existing paused-development flags.
+Neither flag is changed by this flow. Production grading/approval routes and
+completion gates are unchanged.
+
+Private evidence is retained in App Storage's dedicated `drafts/` namespace,
+outside anonymous-upload cleanup. No production restyle row, queue task, or
+recovery registration is created. Draft ownership uses an upload-issued
+generation capability, then a scoped read capability. Generation cannot extend
+the original upload capability's expiry.
+
+Persistent, atomic execution/continuation/provider-dispatch claims prevent
+double clicks, concurrent requests and accidental resubmission. After server
+restart an in-flight draft is reported interrupted; status reads never poll the
+provider or resume it. An ambiguous request or failure has no automatic retry.
+Failed persistence retains local diagnostic evidence rather than deleting the
+only returned bytes; this is operator evidence, never a recovery task.
+
+Browser storage holds only the current draft id/read capability, not image
+URLs or generation tokens. Starting another room leaves server evidence intact;
+it does not retry the prior attempt.
+
+`appDraftService.test.ts` exercises new-room preparation, exact outbound and
+PNG bytes, protected HTTP preparation/execution/status/download, concurrent
+claims, expiry, process restart, HTTP 402/429/500, transport loss, missing
+references and request tampering. All storage and provider transport are mocked.

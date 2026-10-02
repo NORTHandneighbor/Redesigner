@@ -212,6 +212,17 @@ export class ObjectStorageService {
     return `/objects/uploads/${objectId}`;
   }
 
+  /** Draft evidence has its own retained namespace, outside guest-upload cleanup. */
+  async writeDraftEvidence(id: string, name: string, bytes: Buffer, contentType: string, exclusive = true): Promise<void> {
+    if (!/^[0-9a-f-]{36}$/i.test(id) || !/^[a-z0-9.-]+$/i.test(name)) throw new Error("Invalid draft evidence identity");
+    const fullPath = `${this.getPrivateObjectDir().replace(/\/$/, '')}/drafts/${id}/${name}`;
+    const { bucketName, objectName } = parseObjectPath(fullPath);
+    await objectStorageClient.bucket(bucketName).file(objectName).save(bytes, {
+      contentType, resumable: false, validation: "crc32c",
+      ...(exclusive ? { preconditionOpts: { ifGenerationMatch: 0 } } : {}),
+    });
+  }
+
   /** Catalog files are product-scoped and are never anonymous guest uploads. */
   async uploadCatalogBuffer(
     buffer: Buffer, contentType: string, productId: string, imageId: string = randomUUID(),

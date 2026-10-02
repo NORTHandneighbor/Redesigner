@@ -1,0 +1,166 @@
+import { randomUUID } from "node:crypto";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import sharp from "sharp";
+import {
+  prepareDraftOnlyRender, executeDraftOnlyRender, sha256,
+  type FrozenDraftInput,
+} from "./draftOnlyRender.js";
+import { savedPlanHash } from "./savedPlanExecution.js";
+import { buildAppDraftPlan } from "./appDraftPlan.js";
+import type { V2RendererCatalogCandidate } from "./designDirectorRendererV2.js";
+
+export interface DraftPrepareInput {
+  storageKey: string; sourceToken: string; roomType: string; direction: string;
+  products: Array<{ productId: string; placementIntent: string }>;
+}
+export interface DraftState {
+  id: string; status: "prepared" | "rendering" | "draft-review-required" | "stopped" | "interrupted";
+  approved: false; estimatedFit: true; products: Array<{ name: string; placementIntent?: string }>;
+  roomType?: string; direction?: string;
+  executeBefore?: number;
+  createdAt: string; error?: string; instance?: string;
+}
+export interface AppDraftDependencies {
+  read(id: string, file: string): Promise<Buffer>;
+  write(id: string, file: string, bytes: Buffer, exclusive?: boolean): Promise<void>;
+  source(key: string): Promise<Buffer>;
+  product(id: string): Promise<{ candidate: V2RendererCatalogCandidate & { id: string }; bytes: Buffer }>;
+  execute?: typeof executeDraftOnlyRender;
+}
+type Manifest = Omit<FrozenDraftInput, "outputDir" | "source" | "products"> & {
+  source: { sha256: string };
+  products: Array<{ candidate: V2RendererCatalogCandidate & { id: string }; sha256: string }>;
+};
+const json = (x: unknown) => Buffer.from(JSON.stringify(x, null, 2) + "\n");
+const png = async (bytes: Buffer) => {
+  if (bytes.length > 12 * 1024 * 1024) throw new Error("Photo exceeds 12 MB.");
+  const image = sharp(bytes, { failOn: "error", limitInputPixels: 20_000_000 });
+  const meta = await image.metadata();
+  if (!["png", "jpeg", "webp"].includes(meta.format ?? "")) throw new Error("Use a PNG, JPEG or WebP photo.");
+  // Decode/orient without cropping/resizing. Original uploaded bytes are also retained.
+  return image.rotate().png().toBuffer();
+};
+export class AppDraftService {
+  private readonly instance = randomUUID();
+  constructor(private readonly d: AppDraftDependencies) {}
+  private async saveState(state: DraftState) {
+    await this.d.write(state.id, "state.json", json(state), false);
+  }
+  async status(id: string): Promise<DraftState> {
+    const state = JSON.parse((await this.d.read(id, "state.json")).toString()) as DraftState;
+    // Read-only observation, NOT provider polling or recovery after process loss.
+    if (state.status === "rendering" && state.instance !== this.instance)
+      return { ...state, status: "interrupted", error: "Server restarted during this attempt. No retry or recovery is permitted." };
+    return state;
+  }
+  private async frozen(id: string, outputDir: string): Promise<FrozenDraftInput> {
+    const m = JSON.parse((await this.d.read(id, "input-manifest.json")).toString()) as Manifest;
+    const source = { ...m.source, bytes: await this.d.read(id, "original-room.png") };
+    const products = await Promise.all(m.products.map(async (p, i) => ({
+      ...p, bytes: await this.d.read(id, `product-${i + 2}.png`),
+    })));
+    return { ...m, source, products, outputDir };
+  }
+  async prepare(data: DraftPrepareInput): Promise<DraftState> {
+    const id = randomUUID();
+    const temp = await mkdtemp(path.join(tmpdir(), "app-draft-"));
+    try {
+      const original = await this.d.source(data.storageKey);
+      const sourceBytes = await png(original);
+      const products = [];
+      for (const p of data.products) {
+        const resolved = await this.d.product(p.productId);
+        products.push({ ...resolved, bytes: await png(resolved.bytes), placementIntent: p.placementIntent });
+      }
+      const plan = buildAppDraftPlan(data.roomType, data.direction, products);
+      const input: FrozenDraftInput = {
+        outputDir: path.join(temp, "prepared"), plan, expectedPlanHash: savedPlanHash(plan),
+        userPlacementIntents: data.products.map(p => p.placementIntent),
+        source: { bytes: sourceBytes, sha256: sha256(sourceBytes) },
+        products: products.map(p => ({ candidate: p.candidate, bytes: p.bytes, sha256: sha256(p.bytes) })),
+      };
+      await prepareDraftOnlyRender(input); // compiler/request checks only, zero providers
+      const manifest: Manifest = {
+        plan, expectedPlanHash: input.expectedPlanHash, userPlacementIntents: input.userPlacementIntents,
+        source: { sha256: input.source.sha256 },
+        products: input.products.map(p => ({ candidate: p.candidate, sha256: p.sha256 })),
+      };
+      await this.d.write(id, "source-upload.bin", original);
+      await this.d.write(id, "input-manifest.json", json(manifest));
+      for (const name of await readdir(input.outputDir))
+        await this.d.write(id, name, await readFile(path.join(input.outputDir, name)));
+      const state: DraftState = {
+        id, status: "prepared", approved: false, estimatedFit: true,
+        products: products.map(p => ({ name: p.candidate.name, placementIntent: p.placementIntent })),
+        roomType: data.roomType, direction: data.direction, createdAt: new Date().toISOString(),
+        executeBefore: Number(data.sourceToken.split(".")[0]) * 1000,
+      };
+      await this.saveState(state);
+      return state;
+    } finally { await rm(temp, { recursive: true, force: true }); }
+  }
+  async claim(id: string): Promise<DraftState> {
+    const state = await this.status(id);
+    if (state.status !== "prepared") throw new Error("This draft attempt cannot be resubmitted.");
+    if (!Number.isFinite(state.executeBefore) || Date.now() > state.executeBefore!)
+      throw new Error("Upload authorization expired; upload the photo again for a new draft.");
+    // Atomic, persistent object-creation precondition protects double click/multi-process/reload.
+    await this.d.write(id, "execution-claim.json", json({
+      instance: this.instance, claimedAt: new Date().toISOString(),
+      maximumAttempts: 1, recoveryProhibited: true,
+    }));
+    const next: DraftState = { ...state, status: "rendering", instance: this.instance };
+    await this.saveState(next);
+    return next;
+  }
+  /** Called once by the explicit execute handler. Never registered with a queue/worker. */
+  async run(claim: DraftState): Promise<void> {
+    const current = await this.status(claim.id);
+    if (current.status !== "rendering" || current.instance !== this.instance) return;
+    try {
+      await this.d.write(claim.id, "continuation-claim.json", json({ instance: this.instance }));
+    } catch { return; } // Already continued: do not overwrite a successful/failed state.
+    const temp = await mkdtemp(path.join(tmpdir(), "app-draft-run-"));
+    const outputDir = path.join(temp, "evidence");
+    let retainedInStorage = false;
+    try {
+      const input = await this.frozen(claim.id, outputDir);
+      const prepared = await prepareDraftOnlyRender(input);
+      if (prepared.body !== (await this.d.read(claim.id, "outbound-request-body.json")).toString())
+        throw new Error("Prepared request changed. Attempt stopped before dispatch.");
+      prepared.beforeDispatch = () => this.d.write(claim.id, "provider-dispatch.json", json({
+        bodySha256: prepared.bodySha256, claimedAt: new Date().toISOString(),
+        maximumAttempts: 1, recoveryProhibited: true,
+      }));
+      const receipt = await (this.d.execute ?? executeDraftOnlyRender)(prepared);
+      // Preserve raw provider bytes/evidence before any optional PNG download conversion.
+      for (const name of await readdir(outputDir)) {
+        if (["dispatch-lock.json", "outbound-request-receipt.json", "completion-receipt.json"].includes(name) ||
+            name.startsWith("prediction-") || name.startsWith("draft."))
+          await this.d.write(claim.id, name, await readFile(path.join(outputDir, name)));
+      }
+      if (receipt.imageFile !== "draft.png") {
+        const raw = await readFile(path.join(outputDir, receipt.imageFile));
+        await this.d.write(claim.id, "draft.png", await sharp(raw).png().toBuffer());
+      }
+      await this.saveState({ ...claim, status: "draft-review-required" });
+      retainedInStorage = true;
+    } catch (error) {
+      // Retain failure/dispatch/prediction evidence even on ambiguous transport failure.
+      for (const name of await readdir(outputDir).catch(() => [])) {
+        if (name.startsWith("failure-") || name.startsWith("prediction-") ||
+            ["dispatch-lock.json", "outbound-request-receipt.json"].includes(name)) {
+          await this.d.write(claim.id, name, await readFile(path.join(outputDir, name))).catch(() => {});
+        }
+      }
+      await this.saveState({ ...claim, status: "stopped",
+        error: `Draft attempt stopped: ${error instanceof Error ? error.message.slice(0, 400) : "Execution failed"}. No automatic retry, correction, grading or recovery.` });
+    } finally {
+      // Failed persistence must not discard the only raw returned image/receipt.
+      // Retained local diagnostics are operator-only; never scanned/recovered.
+      if (retainedInStorage) await rm(temp, { recursive: true, force: true });
+    }
+  }
+}

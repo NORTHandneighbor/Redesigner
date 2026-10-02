@@ -26,6 +26,8 @@ export interface FrozenDraftInput {
   outputDir: string;
   plan: DesignDirectorPlan;
   expectedPlanHash: string;
+  /** Explicit app drafts use user-authored placements, never the historical room's placement. */
+  userPlacementIntents?: string[];
   source: { bytes: Buffer; sha256: string };
   products: Array<{
     candidate: V2RendererCatalogCandidate & { id: string };
@@ -45,11 +47,15 @@ export interface PreparedDraft {
   size: SupportedOutputSize;
   body: string;
   bodySha256: string;
+  beforeDispatch?: () => Promise<void>;
 }
 export async function prepareDraftOnlyRender(input: FrozenDraftInput): Promise<PreparedDraft> {
   assert.equal(savedPlanHash(input.plan), input.expectedPlanHash, "Accepted saved plan hash changed");
   assert.equal(sha256(input.source.bytes), input.source.sha256, "Original room bytes changed");
-  assert.equal(input.products.length, 3, "Expected the same three selected catalog references");
+  if (input.userPlacementIntents) {
+    assert(input.products.length >= 1 && input.products.length <= 3, "Choose one to three catalog references");
+    assert.deepEqual(input.userPlacementIntents, input.plan.catalogSelections.map(s => s.placementIntent));
+  } else assert.equal(input.products.length, 3, "Expected the same three selected catalog references");
   for (const [i, p] of input.products.entries()) {
     assert.equal(p.candidate.id, input.plan.catalogSelections[i]?.productId, "Catalog reference order/identity changed");
     assert.equal(sha256(p.bytes), p.sha256, `Catalog reference bytes changed: ${p.candidate.name}`);
@@ -89,10 +95,13 @@ export async function prepareDraftOnlyRender(input: FrozenDraftInput): Promise<P
     })),
     checks: {
       exactAcceptedPlan: true, originalPhotoBytes: true, exactSelectedReferenceBytesAndOrder: true,
-      oppositeFocalWallPlacement: true, originalCameraFramingArchitectureFinishes: true,
+       oppositeFocalWallPlacement: !input.userPlacementIntents, originalCameraFramingArchitectureFinishes: true,
+       exactUserPlacements: Boolean(input.userPlacementIntents),
       oneOutputOnly: true,
     },
-    referenceProvenance: "Frozen retained catalog-audit references. Historical renderer payload byte identity was unavailable in that audit; not asserted here.",
+     referenceProvenance: input.userPlacementIntents
+       ? "User-selected catalog references frozen as full-frame PNGs; exact sent hashes retained. Raw uploaded room bytes are also preserved."
+       : "Frozen retained catalog-audit references. Historical renderer payload byte identity was unavailable in that audit; not asserted here.",
   }));
   return prepared;
 }
@@ -104,17 +113,23 @@ export function assertDraftOnlyOutbound(prepared: PreparedDraft, body: string): 
   assert.equal(payload.prompt, compilation.prompt, "Compiled instructions missing or changed");
   assert.deepEqual(payload.input_images, compilation.references.map(r => r.source),
     "Actual room/product inputs differ from compiler references");
-  assert.equal(payload.input_images.length, 4, "Original photo or selected reference missing");
+   assert.equal(payload.input_images.length, input.products.length + 1, "Original photo or selected reference missing");
   for (const [i, expected] of [input.source, ...input.products].entries()) {
     const match = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(payload.input_images[i]);
     assert(match, "Outbound image is not the frozen original/reference PNG");
     assert.equal(sha256(Buffer.from(match[1], "base64")), expected.sha256, "Outbound image bytes changed");
   }
-  const everett = input.plan.catalogSelections.find(s => s.productId === "d7629033-3501-4209-8935-01aea122b8f0");
-  assert(everett && /back-wall span opposite the Macy's Radley Couch/.test(everett.placementIntent),
-    "Accepted opposite focal-wall Everett placement is missing");
-  assert(payload.prompt.includes(everett.placementIntent), "Actual prompt lost exact Everett opposite-wall placement");
-  assert(payload.prompt.includes("facing the back wall"), "Seating orientation lost");
+   if (input.userPlacementIntents) {
+     assert.deepEqual(input.userPlacementIntents, input.plan.catalogSelections.map(s => s.placementIntent));
+     for (const placement of input.userPlacementIntents)
+       assert(payload.prompt.includes(placement), "Actual prompt lost a user-authored placement");
+   } else {
+     const everett = input.plan.catalogSelections.find(s => s.productId === "d7629033-3501-4209-8935-01aea122b8f0");
+     assert(everett && /back-wall span opposite the Macy's Radley Couch/.test(everett.placementIntent),
+       "Accepted opposite focal-wall Everett placement is missing");
+     assert(payload.prompt.includes(everett.placementIntent), "Actual prompt lost exact Everett opposite-wall placement");
+     assert(payload.prompt.includes("facing the back wall"), "Seating orientation lost");
+   }
   for (const required of [
     "camera/crop/perspective/room geometry/openings/ceiling and permanent architecture exactly",
     "Image 1 alone controls camera pose, crop, lens perspective and fixed geometry",
@@ -151,6 +166,7 @@ export async function executeDraftOnlyRender(prepared: PreparedDraft) {
           assertDraftOnlyOutbound(prepared, request.body);
           assert.equal(await readFile(path.join(input.outputDir, "outbound-request-body.json"), "utf8"),
             request.body, "Saved request no longer equals actual outbound bytes");
+           await prepared.beforeDispatch?.();
           await save(input.outputDir, "dispatch-lock.json", json({
             requestBodySha256: sha256(request.body), maximumRenderAttempts: 1,
             recoveryProhibited: true, claimedAt: new Date().toISOString(),

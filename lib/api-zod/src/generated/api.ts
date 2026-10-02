@@ -9,6 +9,110 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary Freeze a user-directed draft without provider calls
+ */
+export const prepareAppDraftBodyRoomTypeMax = 60;
+
+export const prepareAppDraftBodyDirectionMax = 300;
+
+export const prepareAppDraftBodyProductsItemPlacementIntentMax = 240;
+
+export const prepareAppDraftBodyProductsMax = 3;
+
+
+
+export const PrepareAppDraftBody = zod.object({
+  "storageKey": zod.string(),
+  "sourceToken": zod.string(),
+  "roomType": zod.string().min(1).max(prepareAppDraftBodyRoomTypeMax),
+  "direction": zod.string().min(1).max(prepareAppDraftBodyDirectionMax),
+  "products": zod.array(zod.object({
+  "productId": zod.string().uuid(),
+  "placementIntent": zod.string().min(1).max(prepareAppDraftBodyProductsItemPlacementIntentMax)
+})).min(1).max(prepareAppDraftBodyProductsMax)
+})
+
+export const PrepareAppDraftResponse = zod.object({
+  "id": zod.string(),
+  "token": zod.string().optional(),
+  "status": zod.enum(['prepared', 'rendering', 'draft-review-required', 'stopped', 'interrupted']),
+  "approved": zod.literal(false),
+  "estimatedFit": zod.literal(true),
+  "error": zod.string().optional(),
+  "createdAt": zod.string(),
+  "roomType": zod.string().optional(),
+  "direction": zod.string().optional(),
+  "products": zod.array(zod.object({
+  "name": zod.string(),
+  "placementIntent": zod.string().optional()
+}))
+})
+
+
+export const GetAppDraftParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const GetAppDraftHeader = zod.object({
+  "X-Draft-Token": zod.string()
+})
+
+export const GetAppDraftResponse = zod.object({
+  "id": zod.string(),
+  "token": zod.string().optional(),
+  "status": zod.enum(['prepared', 'rendering', 'draft-review-required', 'stopped', 'interrupted']),
+  "approved": zod.literal(false),
+  "estimatedFit": zod.literal(true),
+  "error": zod.string().optional(),
+  "createdAt": zod.string(),
+  "roomType": zod.string().optional(),
+  "direction": zod.string().optional(),
+  "products": zod.array(zod.object({
+  "name": zod.string(),
+  "placementIntent": zod.string().optional()
+}))
+})
+
+
+export const ExecuteAppDraftParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const ExecuteAppDraftHeader = zod.object({
+  "X-Draft-Token": zod.string(),
+  "X-Draft-Intent": zod.enum(['single-attempt-no-grading'])
+})
+
+export const ExecuteAppDraftResponse = zod.object({
+  "id": zod.string(),
+  "token": zod.string().optional(),
+  "status": zod.enum(['prepared', 'rendering', 'draft-review-required', 'stopped', 'interrupted']),
+  "approved": zod.literal(false),
+  "estimatedFit": zod.literal(true),
+  "error": zod.string().optional(),
+  "createdAt": zod.string(),
+  "roomType": zod.string().optional(),
+  "direction": zod.string().optional(),
+  "products": zod.array(zod.object({
+  "name": zod.string(),
+  "placementIntent": zod.string().optional()
+}))
+})
+
+
+export const GetAppDraftAssetParams = zod.object({
+  "id": zod.coerce.string(),
+  "name": zod.coerce.string()
+})
+
+export const GetAppDraftAssetHeader = zod.object({
+  "X-Draft-Token": zod.string()
+})
+
+export const GetAppDraftAssetResponse = zod.unknown()
+
+
+/**
  * Returns server health status
  * @summary Health check
  */

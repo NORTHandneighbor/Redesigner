@@ -21,6 +21,63 @@ tags:
   - name: imageGen
     description: GPT Image 2 generation operations
 paths:
+  /image-gen/drafts:
+    post:
+      operationId: prepareAppDraft
+      tags: [image-gen]
+      summary: Freeze a user-directed draft without provider calls
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AppDraftPreparationInput' }
+      responses:
+        '201':
+          description: Frozen draft capability
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppDraftState' }
+  /image-gen/drafts/{id}:
+    get:
+      operationId: getAppDraft
+      tags: [image-gen]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: X-Draft-Token, in: header, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Read-only draft state; never resumes rendering
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppDraftState' }
+  /image-gen/drafts/{id}/execute:
+    post:
+      operationId: executeAppDraft
+      tags: [image-gen]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: X-Draft-Token, in: header, required: true, schema: { type: string } }
+        - { name: X-Draft-Intent, in: header, required: true, schema: { type: string, enum: [single-attempt-no-grading] } }
+      responses:
+        '202':
+          description: One claimed render attempt; no grading or recovery
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppDraftState' }
+  /image-gen/drafts/{id}/assets/{name}:
+    get:
+      operationId: getAppDraftAsset
+      tags: [image-gen]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: X-Draft-Token, in: header, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Private frozen PNG or JSON evidence
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
   /healthz:
     get:
       operationId: healthCheck
@@ -1537,6 +1594,45 @@ components:
       bearerFormat: JWT
 
   schemas:
+    AppDraftPreparationInput:
+      type: object
+      required: [storageKey, sourceToken, roomType, direction, products]
+      properties:
+        storageKey: { type: string }
+        sourceToken: { type: string }
+        roomType: { type: string, minLength: 1, maxLength: 60 }
+        direction: { type: string, minLength: 1, maxLength: 300 }
+        products:
+          type: array
+          minItems: 1
+          maxItems: 3
+          items:
+            type: object
+            required: [productId, placementIntent]
+            properties:
+              productId: { type: string, format: uuid }
+              placementIntent: { type: string, minLength: 1, maxLength: 240 }
+    AppDraftState:
+      type: object
+      required: [id, status, approved, estimatedFit, products, createdAt]
+      properties:
+        id: { type: string }
+        token: { type: string }
+        status: { type: string, enum: [prepared, rendering, draft-review-required, stopped, interrupted] }
+        approved: { type: boolean, enum: [false] }
+        estimatedFit: { type: boolean, enum: [true] }
+        error: { type: string }
+        createdAt: { type: string }
+        roomType: { type: string }
+        direction: { type: string }
+        products:
+          type: array
+          items:
+            type: object
+            required: [name]
+            properties:
+              name: { type: string }
+              placementIntent: { type: string }
     HealthStatus:
       type: object
       properties:

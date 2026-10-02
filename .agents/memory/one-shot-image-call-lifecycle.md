@@ -56,3 +56,18 @@ exclusive authorization claim that survives failure/process loss. Keep the
 draft read-only, labelled “Draft—review required,” with original/reference
 comparison and estimated-fit notice. Never register it as a completed or
 recoverable production job or infer permission for a later grade.
+
+The app's draft action uses explicit user-selected products and placement
+instructions rather than silently applying an earlier room's accepted plan or
+introducing paid AI planning.
+
+**Why:** The user requested a new-room upload-to-download draft flow that reuses
+the tested renderer, while keeping normal approval unchanged and forbidding
+live grading, corrections, retries and background recovery. A saved-plan-only
+CLI cannot supply authoritative placements for a different room.
+
+**How to apply:** Keep preparation provider-free and freeze the actual photo,
+references and user intent. Require a separate explicit paid-generation click
+with a durable single-attempt claim. Keep the original successful evidence
+immutable, all new outputs unapproved and fit unverified, and background tasks
+paused. Test new wiring with mocked providers, never a paid render by default.

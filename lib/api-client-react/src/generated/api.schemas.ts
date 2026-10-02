@@ -5,6 +5,64 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type AppDraftPreparationInputProductsItem = {
+  productId: string;
+  /**
+     * @minLength 1
+     * @maxLength 240
+     */
+  placementIntent: string;
+};
+
+export interface AppDraftPreparationInput {
+  storageKey: string;
+  sourceToken: string;
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  roomType: string;
+  /**
+     * @minLength 1
+     * @maxLength 300
+     */
+  direction: string;
+  /**
+     * @minItems 1
+     * @maxItems 3
+     */
+  products: AppDraftPreparationInputProductsItem[];
+}
+
+export type AppDraftStateStatus = typeof AppDraftStateStatus[keyof typeof AppDraftStateStatus];
+
+
+export const AppDraftStateStatus = {
+  prepared: 'prepared',
+  rendering: 'rendering',
+  'draft-review-required': 'draft-review-required',
+  stopped: 'stopped',
+  interrupted: 'interrupted',
+} as const;
+
+export type AppDraftStateProductsItem = {
+  name: string;
+  placementIntent?: string;
+};
+
+export interface AppDraftState {
+  id: string;
+  token?: string;
+  status: AppDraftStateStatus;
+  approved: false;
+  estimatedFit: true;
+  error?: string;
+  createdAt: string;
+  roomType?: string;
+  direction?: string;
+  products: AppDraftStateProductsItem[];
+}
+
 export interface HealthStatus {
   status: string;
 }

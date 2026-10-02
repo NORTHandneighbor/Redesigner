@@ -20,6 +20,8 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AppDraftPreparationInput,
+  AppDraftState,
   AuthResponse,
   CatalogBulkImportPreviewInput,
   CatalogImportDraft,
@@ -103,6 +105,287 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getPrepareAppDraftUrl = () => {
+
+
+
+
+  return `/api/image-gen/drafts`
+}
+
+/**
+ * @summary Freeze a user-directed draft without provider calls
+ */
+export const prepareAppDraft = async (appDraftPreparationInput: AppDraftPreparationInput, options?: RequestInit): Promise<AppDraftState> => {
+
+  return customFetch<AppDraftState>(getPrepareAppDraftUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(appDraftPreparationInput)
+  }
+);}
+
+
+
+
+export const getPrepareAppDraftMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof prepareAppDraft>>, TError,{data: BodyType<AppDraftPreparationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof prepareAppDraft>>, TError,{data: BodyType<AppDraftPreparationInput>}, TContext> => {
+
+const mutationKey = ['prepareAppDraft'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof prepareAppDraft>>, {data: BodyType<AppDraftPreparationInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  prepareAppDraft(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PrepareAppDraftMutationResult = NonNullable<Awaited<ReturnType<typeof prepareAppDraft>>>
+    export type PrepareAppDraftMutationBody = BodyType<AppDraftPreparationInput>
+    export type PrepareAppDraftMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Freeze a user-directed draft without provider calls
+ */
+export const usePrepareAppDraft = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof prepareAppDraft>>, TError,{data: BodyType<AppDraftPreparationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof prepareAppDraft>>,
+        TError,
+        {data: BodyType<AppDraftPreparationInput>},
+        TContext
+      > => {
+      return useMutation(getPrepareAppDraftMutationOptions(options));
+    }
+
+export const getGetAppDraftUrl = (id: string,) => {
+
+
+
+
+  return `/api/image-gen/drafts/${id}`
+}
+
+export const getAppDraft = async (id: string, options?: RequestInit): Promise<AppDraftState> => {
+
+  return customFetch<AppDraftState>(getGetAppDraftUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAppDraftQueryKey = (id: string,) => {
+    return [
+    `/api/image-gen/drafts/${id}`
+    ] as const;
+    }
+
+
+export const getGetAppDraftQueryOptions = <TData = Awaited<ReturnType<typeof getAppDraft>>, TError = ErrorType<unknown>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAppDraft>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAppDraftQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAppDraft>>> = ({ signal }) => getAppDraft(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAppDraft>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAppDraftQueryResult = NonNullable<Awaited<ReturnType<typeof getAppDraft>>>
+export type GetAppDraftQueryError = ErrorType<unknown>
+
+
+
+export function useGetAppDraft<TData = Awaited<ReturnType<typeof getAppDraft>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAppDraft>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAppDraftQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getExecuteAppDraftUrl = (id: string,) => {
+
+
+
+
+  return `/api/image-gen/drafts/${id}/execute`
+}
+
+export const executeAppDraft = async (id: string, options?: RequestInit): Promise<AppDraftState> => {
+
+  return customFetch<AppDraftState>(getExecuteAppDraftUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getExecuteAppDraftMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof executeAppDraft>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof executeAppDraft>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['executeAppDraft'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof executeAppDraft>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  executeAppDraft(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ExecuteAppDraftMutationResult = NonNullable<Awaited<ReturnType<typeof executeAppDraft>>>
+
+    export type ExecuteAppDraftMutationError = ErrorType<unknown>
+
+    export const useExecuteAppDraft = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof executeAppDraft>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof executeAppDraft>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getExecuteAppDraftMutationOptions(options));
+    }
+
+export const getGetAppDraftAssetUrl = (id: string,
+    name: string,) => {
+
+
+
+
+  return `/api/image-gen/drafts/${id}/assets/${name}`
+}
+
+export const getAppDraftAsset = async (id: string,
+    name: string, options?: RequestInit): Promise<Blob> => {
+
+  return customFetch<Blob>(getGetAppDraftAssetUrl(id,name),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAppDraftAssetQueryKey = (id: string,
+    name: string,) => {
+    return [
+    `/api/image-gen/drafts/${id}/assets/${name}`
+    ] as const;
+    }
+
+
+export const getGetAppDraftAssetQueryOptions = <TData = Awaited<ReturnType<typeof getAppDraftAsset>>, TError = ErrorType<unknown>>(id: string,
+    name: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAppDraftAsset>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAppDraftAssetQueryKey(id,name);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAppDraftAsset>>> = ({ signal }) => getAppDraftAsset(id,name, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined && name !== null && name !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAppDraftAsset>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAppDraftAssetQueryResult = NonNullable<Awaited<ReturnType<typeof getAppDraftAsset>>>
+export type GetAppDraftAssetQueryError = ErrorType<unknown>
+
+
+
+export function useGetAppDraftAsset<TData = Awaited<ReturnType<typeof getAppDraftAsset>>, TError = ErrorType<unknown>>(
+ id: string,
+    name: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAppDraftAsset>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAppDraftAssetQueryOptions(id,name,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getHealthCheckUrl = () => {
 

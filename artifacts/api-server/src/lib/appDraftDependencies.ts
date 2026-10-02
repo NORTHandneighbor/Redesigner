@@ -1,0 +1,46 @@
+import { db, catalogItems } from "@workspace/db";
+import { eq } from "drizzle-orm";
+import { ObjectStorageService } from "./objectStorage.js";
+import { inspectCatalogImages } from "./catalogImageWorkflow.js";
+import { verifyCatalogReferenceUrl, defaultCatalogReferenceVerificationDependencies } from "./catalogReferenceVerification.js";
+import { AppDraftService } from "./appDraftService.js";
+import { createAppDraftRouter } from "../routes/appDrafts.js";
+import { isValidGenerateToken, statusTokenFor, isValidStatusToken } from "./shopToken.js";
+import { previewDiagnosticsOnly, previewBackgroundTasksPaused } from "./previewDiagnostics.js";
+import { createRateLimiter } from "./rateLimit.js";
+
+const storage = new ObjectStorageService();
+const limits = {
+  prepare: createRateLimiter({ scope: "app-draft-prepare", limit: 20, windowMs: 60 * 60 * 1000 }),
+  execute: createRateLimiter({ scope: "app-draft-execute", limit: 6, windowMs: 60 * 60 * 1000 }),
+};
+const read = async (id: string, name: string) => {
+  const file = await storage.getObjectEntityFile(`/objects/drafts/${id}/${name}`);
+  return (await file.download())[0];
+};
+const service = new AppDraftService({
+  read,
+  write: (id, name, bytes, exclusive = true) => storage.writeDraftEvidence(
+    id, name, bytes, name.endsWith(".png") ? "image/png" : name.endsWith(".json") ? "application/json" : "application/octet-stream", exclusive,
+  ),
+  source: async key => (await (await storage.getObjectEntityFile(key)).download())[0],
+  product: async id => {
+    const [row] = await db.select().from(catalogItems).where(eq(catalogItems.id, id));
+    if (!row) throw new Error("Selected catalog product no longer exists.");
+    const proof = await inspectCatalogImages(row);
+    const url = proof.imageUrl ?? proof.extraImageUrls.find(x => x !== null);
+    if (!url) throw new Error(`No usable reference for ${row.name}.`);
+    const reference = await verifyCatalogReferenceUrl(url, defaultCatalogReferenceVerificationDependencies());
+    if (!reference.ok) throw new Error(`Could not retain the selected reference for ${row.name}.`);
+    return { candidate: { id: row.id, name: row.name, category: row.category, visualAttributes: row.visualAttributes ?? undefined },
+      bytes: reference.bytes };
+  },
+});
+export default createAppDraftRouter({
+  service, read,
+  enabled: () => previewDiagnosticsOnly() && previewBackgroundTasksPaused(),
+  validSource: isValidGenerateToken,
+  token: id => statusTokenFor(`draft:${id}`),
+  validToken: (id, token) => isValidStatusToken(`draft:${id}`, token),
+  limit: async (scope, key) => (await limits[scope].check(key)).ok,
+});

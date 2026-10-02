@@ -6,6 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './appDraftPreparationInput';
+export * from './appDraftPreparationInputProductsItem';
+export * from './appDraftState';
+export * from './appDraftStateProductsItem';
+export * from './appDraftStateStatus';
 export * from './authResponse';
 export * from './catalogBulkImportPreviewInput';
 export * from './catalogImageVerification';

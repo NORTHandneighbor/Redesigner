@@ -7,6 +7,7 @@ import { cn, Button } from './components/ui';
 import { CatalogPage } from './CatalogPage';
 import { getRestyleErrorState } from './restyleError';
 import { DraftReview } from './DraftReview';
+import { DraftStudio } from './DraftStudio';
 
 const queryClient = new QueryClient();
 
@@ -1981,9 +1982,12 @@ function App() {
   const [showDraft, setShowDraft] = useState(
     () => !window.location.search.includes('studio=1') && window.location.hash !== '#catalog',
   );
+  if (window.location.search.includes('draft=1')) return <DraftStudio />;
   if (showDraft) return <DraftReview onOpenStudio={() => setShowDraft(false)} />;
   return (
     <QueryClientProvider client={queryClient}>
+      <a href={`${import.meta.env.BASE_URL}?draft=1`} data-testid="link-generate-draft"
+        style={{ position: 'fixed', right: 12, bottom: 12, zIndex: 50, padding: '8px 12px', background: '#292923', color: '#f6f1e4', borderRadius: 8, fontSize: 13 }}>Generate draft</a>
       <MainStudio />
       <Toaster position="top-center" theme="light" className="font-sans uppercase tracking-widest text-[10px] font-bold" />
     </QueryClientProvider>
