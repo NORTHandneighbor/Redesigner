@@ -1,6 +1,13 @@
 import { createHash } from "node:crypto";
 import { verifyUploadedCatalogImage } from "./catalogImageWorkflow.js";
 import { parseCatalogImageStrings } from "./catalogImageMetadata.js";
+import { catalogReferenceStorageKeys } from "./catalogImageMetadata.js";
+import {
+  defaultCatalogReferenceVerificationDependencies,
+  type CatalogReferenceIdentity,
+  type CatalogReferenceVerificationDependencies,
+} from "./catalogReferenceVerification.js";
+import { preflightStorageReference } from "./catalogReferencePreflight.js";
 
 export interface RecoveryProduct {
   id: string;
@@ -158,4 +165,65 @@ export async function recoverCatalogOriginals(
     }
   }
   return results;
+}
+
+export interface OriginalPhotoBackup {
+  productId: string;
+  storageKey: string;
+  /** SHA-256 from a trusted, pre-existing backup receipt, not a new guess. */
+  sha256: string;
+  provenance: string;
+  bytes: Buffer;
+}
+
+export interface OriginalRecoveryDependencies {
+  references: CatalogReferenceVerificationDependencies;
+  restore(bytes: Buffer, contentType: string, storageKey: string): Promise<void>;
+}
+
+/**
+ * Original bytes only, exact identity/key binding, absent objects only.
+ * No catalog or restyle writes; post-write proof must match the backup receipt.
+ */
+export async function restoreCatalogOriginal(
+  row: CatalogReferenceIdentity,
+  backup: OriginalPhotoBackup,
+  dependencies: OriginalRecoveryDependencies = {
+    references: defaultCatalogReferenceVerificationDependencies(),
+    restore: async (bytes, contentType, key) => {
+      const { ObjectStorageService } = await import("./objectStorage.js");
+      await new ObjectStorageService().restoreOriginalBuffer(bytes, contentType, key);
+    },
+  },
+) {
+  if (row.id !== backup.productId || !catalogReferenceStorageKeys(row).includes(backup.storageKey)) {
+    throw new Error("Backup does not belong to this exact catalog identity and recorded key.");
+  }
+  const digest = createHash("sha256").update(backup.bytes).digest("hex");
+  if (!backup.provenance.trim() || !/^[a-f0-9]{64}$/.test(backup.sha256) || digest !== backup.sha256) {
+    throw new Error("Original backup provenance or byte hash is invalid.");
+  }
+  if (!backup.bytes.length || backup.bytes.length > 12 * 1024 * 1024) {
+    throw new Error("Original exceeds the image byte limit or is empty.");
+  }
+  const decoded = await dependencies.references.decodeImage(backup.bytes);
+  if (!decoded.width || !decoded.height || !decoded.format ||
+      !["jpeg", "png", "webp"].includes(decoded.format)) {
+    throw new Error("Original backup is not a decodable supported image.");
+  }
+  const before = await preflightStorageReference(backup.storageKey, dependencies.references);
+  if (before.available) {
+    if (before.sha256 !== backup.sha256) throw new Error("Existing object differs; refusing to overwrite.");
+    return { restored: false, proof: before };
+  }
+  if (before.failure !== "storage_missing") {
+    throw new Error("Storage absence is unproven; refusing restoration.");
+  }
+  await dependencies.restore(backup.bytes, `image/${decoded.format}`, backup.storageKey);
+  const after = await preflightStorageReference(backup.storageKey, dependencies.references);
+  if (!after.available || after.sha256 !== backup.sha256) {
+    // Retain the original rather than deleting possibly concurrently-owned bytes.
+    throw new Error("Original restoration read-back failed; reference availability is not confirmed.");
+  }
+  return { restored: true, proof: after };
 }

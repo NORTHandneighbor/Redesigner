@@ -14,6 +14,8 @@
     "validate:design-director-v2-renderer": "pnpm run build && node --enable-source-maps ./dist/run-persisted-office-design-director-v2-renderer-compiler.mjs",
     "render:design-director-v2-acceptance": "pnpm run build && node --enable-source-maps ./dist/render-persisted-office-design-director-v2-acceptance.mjs",
     "typecheck": "tsc -b ../../lib/db ../../lib/api-zod && tsc -p tsconfig.json --noEmit",
+    "preflight:catalog-references": "pnpm run build && node ./dist/catalog-reference-preflight.mjs",
+    "recover:catalog-originals": "pnpm run build && node ./dist/catalog-original-recovery.mjs",
     "test": "vitest run"
   },
   "dependencies": {

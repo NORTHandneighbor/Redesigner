@@ -47,3 +47,4 @@
 - [V2 evidence and receipts](v2-evidence-receipts.md) — source identity is action-scoped and qualifier-aware; diagnostic receipts are best-effort and keyed by stage attempt.
 - [Renderer-compilation retries](renderer-compilation-retries.md) — validated V2 plans resume compilation in a new immutable job; dimension changes still replan.
 - [Photo job verification](photo-job-verification.md) — match the preview’s exact upload before claiming a completed job is its result; verify both images in a new tab.
+- [Catalog recovery isolation](catalog-recovery-isolation.md) — restoring originals is storage-only; avoid startup-triggered generation and keep asset availability separate from passing checks.

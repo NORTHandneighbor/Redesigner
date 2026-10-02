@@ -227,6 +227,19 @@ export class ObjectStorageService {
     return `/objects/catalog/${productId}/${imageId}`;
   }
 
+  /** Restore an original at its recorded key; never overwrite a live object. */
+  async restoreOriginalBuffer(buffer: Buffer, contentType: string, storageKey: string): Promise<void> {
+    if (!/^\/objects\/(?:uploads\/[0-9a-f-]{36}|catalog\/[0-9a-f-]{36}\/[0-9a-f-]{36})$/i.test(storageKey)) {
+      throw new Error("Invalid original storage key");
+    }
+    const fullPath = `${this.getPrivateObjectDir().replace(/\/$/, '')}/${storageKey.slice('/objects/'.length)}`;
+    const { bucketName, objectName } = parseObjectPath(fullPath);
+    await objectStorageClient.bucket(bucketName).file(objectName).save(buffer, {
+      contentType, resumable: false, validation: "crc32c",
+      preconditionOpts: { ifGenerationMatch: 0 },
+    });
+  }
+
   /**
    * Return a short-lived signed GET URL for an object that lives under the
    * private object dir (path must start with /objects/).

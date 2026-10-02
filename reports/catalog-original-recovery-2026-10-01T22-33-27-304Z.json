@@ -1,0 +1,83 @@
+{
+  "checkedAt": "2026-10-01T22:33:27.303Z",
+  "mode": "read-only",
+  "providersCalled": false,
+  "jobsChanged": false,
+  "evidence": [
+    {
+      "productId": "b271278c-ba8c-430a-9011-6cbf8a639c39",
+      "productName": "Ceramic Lamp Base Black - Threshold™ designed with Studio McGee",
+      "filename": "reports/benchmark-references/experiment-10-catalog-lamp-base.png",
+      "sha256": "49a678a896fb366d759c45e5631674b8a9cb3254c0c8b32316d608a6caf5f06d",
+      "decoded": {
+        "width": 1200,
+        "height": 1200,
+        "format": "png"
+      },
+      "recordedPrimaryKey": "/objects/uploads/b35e2c5e-0676-4143-8f75-59c882b756c3",
+      "canonicalKeyMatches": false,
+      "restoration": null
+    },
+    {
+      "productId": "d9fb520c-81e2-4102-b502-5c80b140db22",
+      "productName": "Burlap Tapered Lamp Shade Brown - Threshold™ designed with Studio McGee",
+      "filename": "reports/benchmark-references/experiment-10-catalog-lamp-shade.png",
+      "sha256": "0177ec36f2c417f56d2903951779eedf20cf10a3b5d623a3fcdef68e4730ef49",
+      "decoded": {
+        "width": 1200,
+        "height": 1200,
+        "format": "png"
+      },
+      "recordedPrimaryKey": "/objects/uploads/0e169a8c-8090-4238-b99e-9459051d42a5",
+      "canonicalKeyMatches": false,
+      "restoration": null
+    }
+  ],
+  "backupInventory": [
+    {
+      "mode": "versions",
+      "matchingOriginals": 0,
+      "objects": []
+    },
+    {
+      "mode": "softDeleted",
+      "matchingOriginals": 0,
+      "objects": []
+    }
+  ],
+  "historicalSnapshotShape": [
+    {
+      "productsIsArray": true,
+      "productFields": [
+        "id",
+        "name",
+        "notes",
+        "styles",
+        "depthIn",
+        "shopUrl",
+        "widthIn",
+        "category",
+        "heightIn",
+        "imageUrls",
+        "shoppable",
+        "styleTags",
+        "requiredCategory",
+        "visualAttributes",
+        "heroReferenceImage",
+        "productSubcategory",
+        "referenceImagePreference"
+      ],
+      "candidateSnapshotIsArray": false,
+      "candidateSnapshotFields": [
+        "version",
+        "houseStyle",
+        "roomProgram",
+        "requirements",
+        "roomAnalysis",
+        "rulesVersion",
+        "initialProductIds",
+        "initialSelections"
+      ]
+    }
+  ]
+}

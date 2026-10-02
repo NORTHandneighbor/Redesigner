@@ -133,3 +133,210 @@ describe("exact original catalog-photo recovery", () => {
     expect((await recoverCatalogOriginals([product], altered, { apply: true }))[0]?.status).toBe("unverified");
   });
 });
+import { createHash } from "node:crypto";
+import {
+  restoreCatalogOriginal,
+  type OriginalPhotoBackup,
+} from "./catalogOriginalRecovery.js";
+import {
+  defaultCatalogReferenceVerificationDependencies,
+  type CatalogReferenceIdentity,
+  type CatalogReferenceVerificationDependencies,
+} from "./catalogReferenceVerification.js";
+import { preflightStorageReference } from "./catalogReferencePreflight.js";
+
+const row: CatalogReferenceIdentity = {
+  id: "catalog-chair-17",
+  name: "Oak lounge chair",
+  category: "chair",
+  imageStorageKey: "/objects/catalog/chair-17/original",
+  extraImageKeys: "[]",
+};
+
+const key = row.imageStorageKey!;
+const signedUrl = (storageKey: string) => `https://storage.test/${encodeURIComponent(storageKey)}?token=private`;
+
+function objectNotFound() {
+  return Object.assign(new Error("missing"), { name: "ObjectNotFoundError" });
+}
+
+function imageResponse(bytes: Buffer, status = 200) {
+  const copy = Buffer.from(bytes);
+  return {
+    ok: status === 200,
+    status,
+    headers: { get: (name: string) => name.toLowerCase() === "content-length" ? String(copy.length) : null },
+    arrayBuffer: async () => copy.buffer.slice(copy.byteOffset, copy.byteOffset + copy.byteLength),
+  };
+}
+
+function createStorage(initial: Record<string, Buffer> = {}) {
+  const objects = new Map(Object.entries(initial).map(([storageKey, bytes]) => [storageKey, Buffer.from(bytes)]));
+  const signStorageKey = vi.fn(async (storageKey: string) => {
+    if (!objects.has(storageKey)) throw objectNotFound();
+    return signedUrl(storageKey);
+  });
+  const fetchImage = vi.fn(async (url: string) => {
+    const storageKey = [...objects.keys()].find(candidate => signedUrl(candidate) === url);
+    if (!storageKey) return imageResponse(Buffer.alloc(0), 404);
+    return imageResponse(objects.get(storageKey)!);
+  });
+  const references: CatalogReferenceVerificationDependencies = {
+    signStorageKey,
+    fetchImage,
+    decodeImage: defaultCatalogReferenceVerificationDependencies().decodeImage,
+  };
+  return { objects, references, signStorageKey, fetchImage };
+}
+
+async function genuinePng() {
+  return sharp({
+    create: {
+      width: 48,
+      height: 32,
+      channels: 3,
+      background: { r: 132, g: 95, b: 61 },
+    },
+  }).png().toBuffer();
+}
+
+function backupFor(bytes: Buffer, overrides: Partial<OriginalPhotoBackup> = {}): OriginalPhotoBackup {
+  return {
+    productId: row.id,
+    storageKey: key,
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+    provenance: "trusted-backup-receipt:archive-2024-11",
+    bytes,
+    ...overrides,
+  };
+}
+
+describe("restoreCatalogOriginal", () => {
+  it("restores a missing original to the exact recorded key and proves the same bytes without changing identity", async () => {
+    const bytes = await genuinePng();
+    const beforeRow = structuredClone(row);
+    const storage = createStorage();
+    const restore = vi.fn(async (restoredBytes: Buffer, contentType: string, storageKey: string) => {
+      expect(contentType).toBe("image/png");
+      storage.objects.set(storageKey, Buffer.from(restoredBytes));
+    });
+
+    const result = await restoreCatalogOriginal(row, backupFor(bytes), {
+      references: storage.references,
+      restore,
+    });
+
+    expect(restore).toHaveBeenCalledOnce();
+    expect(restore).toHaveBeenCalledWith(bytes, "image/png", key);
+    expect([...storage.objects.keys()]).toEqual([key]);
+    expect(storage.objects.get(key)).toEqual(bytes);
+    expect(row).toEqual(beforeRow);
+    expect(result).toMatchObject({
+      restored: true,
+      proof: {
+        storageKey: key,
+        available: true,
+        byteLength: bytes.length,
+        sha256: createHash("sha256").update(bytes).digest("hex"),
+      },
+    });
+    await expect(preflightStorageReference(key, storage.references)).resolves.toMatchObject({
+      storageKey: key,
+      available: true,
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+    });
+  });
+
+  it("rejects a mismatched product, unrecorded key, hash, or provenance before any write", async () => {
+    const bytes = await genuinePng();
+    const storage = createStorage();
+    const restore = vi.fn(async () => {});
+    const dependencies = { references: storage.references, restore };
+
+    await expect(restoreCatalogOriginal(row, backupFor(bytes, { productId: "different-product" }), dependencies))
+      .rejects.toThrow(/exact catalog identity and recorded key/);
+    await expect(restoreCatalogOriginal(row, backupFor(bytes, { storageKey: "/objects/other-product/photo" }), dependencies))
+      .rejects.toThrow(/exact catalog identity and recorded key/);
+    await expect(restoreCatalogOriginal(row, backupFor(bytes, { sha256: "a".repeat(64) }), dependencies))
+      .rejects.toThrow(/provenance or byte hash is invalid/);
+    await expect(restoreCatalogOriginal(row, backupFor(bytes, { provenance: "  " }), dependencies))
+      .rejects.toThrow(/provenance or byte hash is invalid/);
+
+    expect(restore).not.toHaveBeenCalled();
+    expect(storage.objects.size).toBe(0);
+  });
+
+  it("is idempotent for an existing matching object and refuses to replace different bytes", async () => {
+    const bytes = await genuinePng();
+    const storage = createStorage({ [key]: bytes });
+    const restore = vi.fn(async () => {});
+
+    await expect(restoreCatalogOriginal(row, backupFor(bytes), {
+      references: storage.references,
+      restore,
+    })).resolves.toMatchObject({ restored: false, proof: { available: true } });
+    expect(restore).not.toHaveBeenCalled();
+
+    const different = await sharp({
+      create: { width: 48, height: 32, channels: 3, background: { r: 1, g: 2, b: 3 } },
+    }).png().toBuffer();
+    const differentStorage = createStorage({ [key]: different });
+    const refusal = vi.fn(async () => {});
+    await expect(restoreCatalogOriginal(row, backupFor(bytes), {
+      references: differentStorage.references,
+      restore: refusal,
+    })).rejects.toThrow(/Existing object differs; refusing to overwrite/);
+    expect(refusal).not.toHaveBeenCalled();
+    expect(differentStorage.objects.get(key)).toEqual(different);
+  });
+
+  it("never overwrites when signing, HTTP retrieval, or genuine image decoding fails", async () => {
+    const bytes = await genuinePng();
+    const backup = backupFor(bytes);
+
+    const signing = createStorage();
+    signing.references.signStorageKey = vi.fn(async () => { throw new Error("private signing failure"); });
+    const signingRestore = vi.fn(async () => {});
+    await expect(restoreCatalogOriginal(row, backup, {
+      references: signing.references, restore: signingRestore,
+    })).rejects.toThrow(/Storage absence is unproven/);
+    expect(signingRestore).not.toHaveBeenCalled();
+
+    const http = createStorage({ [key]: bytes });
+    http.references.fetchImage = vi.fn(async () => imageResponse(bytes, 503));
+    const httpRestore = vi.fn(async () => {});
+    await expect(restoreCatalogOriginal(row, backup, {
+      references: http.references, restore: httpRestore,
+    })).rejects.toThrow(/Storage absence is unproven/);
+    expect(httpRestore).not.toHaveBeenCalled();
+
+    const corrupt = Buffer.from("not an image");
+    const corruptStorage = createStorage({ [key]: corrupt });
+    const decodeRestore = vi.fn(async () => {});
+    await expect(restoreCatalogOriginal(row, backup, {
+      references: corruptStorage.references, restore: decodeRestore,
+    })).rejects.toThrow(/Storage absence is unproven/);
+    expect(decodeRestore).not.toHaveBeenCalled();
+
+    const invalidBackupRestore = vi.fn(async () => {});
+    await expect(restoreCatalogOriginal(row, backupFor(corrupt), {
+      references: createStorage().references, restore: invalidBackupRestore,
+    })).rejects.toThrow();
+    expect(invalidBackupRestore).not.toHaveBeenCalled();
+  });
+
+  it("reports an unconfirmed read-back when the attempted restore cannot be observed", async () => {
+    const bytes = await genuinePng();
+    const storage = createStorage();
+    const restore = vi.fn(async () => {
+      // Simulate a successful write request whose object is not readable afterward.
+    });
+
+    await expect(restoreCatalogOriginal(row, backupFor(bytes), {
+      references: storage.references,
+      restore,
+    })).rejects.toThrow(/read-back failed; reference availability is not confirmed/);
+    expect(restore).toHaveBeenCalledOnce();
+    expect(storage.objects.size).toBe(0);
+  });
+});

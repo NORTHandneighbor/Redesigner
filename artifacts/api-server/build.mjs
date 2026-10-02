@@ -17,6 +17,8 @@ async function buildAll() {
   await esbuild({
     entryPoints: {
       index: path.resolve(artifactDir, "src/index.ts"),
+      "catalog-reference-preflight": path.resolve(artifactDir, "src/scripts/catalogReferencePreflight.ts"),
+      "catalog-original-recovery": path.resolve(artifactDir, "src/scripts/catalogOriginalRecovery.ts"),
       "scout-planner-smoke": path.resolve(artifactDir, "src/scripts/scoutPlannerSmoke.ts"),
       "room-composition-smoke": path.resolve(artifactDir, "src/scripts/roomCompositionSmoke.ts"),
       "live-office-composition-validation": path.resolve(artifactDir, "src/scripts/liveOfficeCompositionValidation.ts"),
