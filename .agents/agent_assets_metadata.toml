@@ -1127,3 +1127,17 @@ mtime_ms = 1790969078557
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/62d9d41a-84d6-444e-8104-65e5b47fb890/53ca3693-a223-4042-850b-a6eb03115c3f"
 storage_version_token = "1790969124273869"
 content_type = "image/png"
+
+[[outputs]]
+id = "FmHbHYcp3hO3oHzIYXuHK"
+uri = "file://attached_assets/authorized-draft-render-20261002/draft.png"
+type = "image"
+title = "Draft—review required"
+description = "Exact returned image from the single authorized render. Unapproved and ungraded. Estimated fit only—room dimensions, product fit, and circulation have not been physically verified. See the app for the original-room comparison, selected references, and exact-request downloads."
+logical_id = "a4080b23-f883-40af-9c8d-b6bf99b8bffc"
+content_hash = "sha256:5ce6e569a946d18b63c10b97a550e5475b30f0de759e191c12a95ab78891ec4b"
+size = 2655604
+mtime_ms = 1790970274117
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/a4080b23-f883-40af-9c8d-b6bf99b8bffc/70e85565-e739-40fc-bbc8-8d48f7793801"
+storage_version_token = "1790970552669750"
+content_type = "image/png"

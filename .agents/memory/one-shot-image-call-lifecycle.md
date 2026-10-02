@@ -40,3 +40,19 @@ observe, but changes the number of provider requests needed for the check.
 **How to apply:** Offline fixes and mocked regressions need no live calls.
 Obtain explicit live scope before exercising both stages against saved images;
 do not reuse a single-request promise or approve a historical draft by default.
+
+An explicitly review-only render may stop as an unapproved diagnostic draft
+without running grading, but must remain isolated from production completion
+and recovery state. This exception does not relax normal approval requirements.
+
+**Why:** The user authorized inspecting one corrected-renderer result before
+grading, while forbidding automatic grading, retries, corrections and recovery.
+The normal saved-plan workflow couples rendering to grading and cannot be used
+by disabling credentials or pretending those checks passed.
+
+**How to apply:** For that explicitly authorized scope, retain the exact checked
+outbound payload, original/reference identities and raw returned image; use an
+exclusive authorization claim that survives failure/process loss. Keep the
+draft read-only, labelled “Draft—review required,” with original/reference
+comparison and estimated-fit notice. Never register it as a completed or
+recoverable production job or infer permission for a later grade.

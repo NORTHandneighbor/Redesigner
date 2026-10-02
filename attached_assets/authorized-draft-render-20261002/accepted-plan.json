@@ -1,0 +1,108 @@
+{
+  "roomType": "living room",
+  "designMoves": [
+    {
+      "priority": "primary",
+      "instruction": "Use the exact Macy's Radley Couch, selected vintage-pattern rug, and Everett Long Wood Foyer Table as one aligned seating-to-focal-wall composition rather than scattering pieces around the perimeter."
+    },
+    {
+      "priority": "primary",
+      "instruction": "Preserve generous negative space around the arched opening and exterior door, and verify that the sectional’s complete configuration does not narrow either route."
+    },
+    {
+      "priority": "supporting",
+      "instruction": "Keep the Everett Long Wood Foyer Table bare so its wood construction reads as the singular sculptural accent rather than as an accessory platform."
+    },
+    {
+      "priority": "supporting",
+      "instruction": "Do not add any unselected tables, media equipment, artwork, pillows, plants, lamps, or decorative objects."
+    }
+  ],
+  "designIntent": "Create a warm, collected earthy-modern living room with one generous seating volume, a softly patterned floor plane, and a restrained handcrafted wood focal point while preserving the room’s architecture and open circulation.",
+  "catalogDecisions": [
+    {
+      "decision": "selected",
+      "productId": "78195134-5e0b-415c-bd1e-162e22838420",
+      "rationale": "Its generous low sectional form appropriately carries the large room and creates a complete social zone, subject to confirmation of its exact configuration and clearances."
+    },
+    {
+      "decision": "rejected",
+      "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+      "rationale": "The substantial recliner would crowd the window-and-door side of this sectional composition, and its full recline or swivel envelope has not been confirmed."
+    },
+    {
+      "decision": "selected",
+      "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+      "rationale": "Its long, shallow profile can activate the back wall without consuming the circulation needed around the oversized sectional, while its warm wood adds useful material contrast."
+    },
+    {
+      "decision": "rejected",
+      "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+      "rationale": "Its pale open grid would create an overly cream-on-cream foundation with the selected sectional and provides less grounding contrast than the chosen vintage-pattern rug."
+    },
+    {
+      "decision": "selected",
+      "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+      "rationale": "Its warm distressed pattern gives the neutral seating depth, helps bridge the taupe walls and warm tile, and supports the requested collected mood."
+    },
+    {
+      "decision": "rejected",
+      "productId": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+      "rationale": "Its very light ivory field would visually wash into the selected upholstery and weaken the grounded material hierarchy."
+    },
+    {
+      "decision": "rejected",
+      "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+      "rationale": "Its cool gray cast would pull against the room’s warm fixed finishes and the selected console’s warm wood."
+    },
+    {
+      "decision": "rejected",
+      "productId": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+      "rationale": "The navy stripe introduces a crisp coastal graphic direction that is less compatible with the intended earthy, collected composition, and the available size is unspecified."
+    },
+    {
+      "decision": "rejected",
+      "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+      "rationale": "Panel length and required mounting hardware are unspecified, and adding sheers across this window-and-door elevation could complicate exterior-door access without delivering needed visual weight."
+    }
+  ],
+  "redesignExisting": [],
+  "stylingDirection": "Keep the composition edited and livable: one expansive upholstered form, one grounding patterned textile, and one warm wood focal piece. Leave the console and remaining floor and wall areas intentionally clear; render no non-catalog styling.",
+  "supportingDesign": [],
+  "catalogSelections": [
+    {
+      "role": "primary seating",
+      "productId": "78195134-5e0b-415c-bd1e-162e22838420",
+      "designPurpose": "Establish a low, tailored gathering zone whose neutral upholstery softens the taupe architecture without relying on photographed furnishings.",
+      "placementIntent": "Float the exact Macy's Radley Couch as the dominant seating composition facing the back wall, with its complete catalog configuration unchanged and its return kept away from the exterior-door route."
+    },
+    {
+      "role": "focal console",
+      "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+      "designPurpose": "Give the seating a purposeful visual destination and introduce warm, tactile wood as the room’s collected handcrafted note.",
+      "placementIntent": "Center the exact Everett Long Wood Foyer Table on the clear back-wall span opposite the Macy's Radley Couch, leaving the tabletop and shelf unstyled."
+    },
+    {
+      "role": "seating-zone rug",
+      "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+      "designPurpose": "Ground the large sectional, soften the tile, and add restrained vintage pattern and earthy contrast.",
+      "placementIntent": "Place the exact Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet beneath the Macy's Radley Couch as one continuous floor field, oriented to reinforce the seating-to-console relationship without entering either opening route."
+    }
+  ],
+  "lightingDirection": "Use the documented window and glazed exterior door for balanced warm daylight with realistic exposure and soft natural shadows. Retain the existing fixed ceiling fan and its supported light source without adding fixtures or architectural lighting.",
+  "materialDirection": "Retain the exact catalog finishes: neutral tailored upholstery on the Macy's Radley Couch, warm distressed pattern on the selected washable rug, and the Everett table’s light natural acacia and pine character. The resulting story is tactile and warm, with pattern and wood preventing the neutral upholstery from becoming generic.",
+  "negativeDirection": "Do not add the recliner unless its full operating envelope and the opening routes are field-verified; in this composition it would weaken circulation and overload the window side. Omit major artwork because no eligible catalog artwork exists and the clear wall above the wood console provides useful calm. Omit additional lighting because no eligible catalog fixture is available and the fixed fan light plus daylight already support realistic illumination. Do not add a coffee table or storage filler because neither is available in the verified catalog, and the open center preserves ease of movement around the deep sectional. Avoid curtains because their fit and mounting requirements are unresolved and they could interfere with the exterior-door elevation.",
+  "transformationLevel": "substantial",
+  "wholeRoomAssessment": {
+    "status": "resolved",
+    "rationale": "The three selected products establish seating, a grounded floor plane, and a purposeful focal wall with a coherent warm material progression. The concept is resolved visually, although installation remains conditional on field measurements.",
+    "compositionAssessment": "The room reads as intentionally composed rather than merely empty: the sectional supplies the dominant middle-ground mass, the patterned rug defines and softens the floor, and the long wood console balances the back wall. Clear vertical surfaces and open circulation zones function as deliberate negative space, allowing the architecture and bright window elevation to remain legible."
+  },
+  "functionalRequirements": [
+    "Preserve the arched left opening, large window, exterior door, ceiling fan, HVAC vents, fixed finishes, camera pose, and framing.",
+    "Maintain unobstructed circulation between both documented openings and keep the exterior-door approach clear.",
+    "Confirm the usable room spans, opening offsets and swings, and the Macy's Radley Couch configuration before installation; the proposed fit is not physically verified.",
+    "Remove every photographed movable furnishing and decor item."
+  ],
+  "exactExistingObjectsToKeep": []
+}

@@ -1,0 +1,11 @@
+{
+  "endpoint": "https://api.replicate.com/v1/models/openai/gpt-image-2/predictions",
+  "method": "POST",
+  "bodySha256": "bcdce4ca0046caafb1df74a2dd5195f170e3f48bcef54e6e35f7d45656a2c1d9",
+  "bodyBytes": 6819241,
+  "headers": {
+    "Content-Type": "application/json",
+    "Prefer": "wait=60"
+  },
+  "authorizationHeader": "OMITTED — credential never captured"
+}

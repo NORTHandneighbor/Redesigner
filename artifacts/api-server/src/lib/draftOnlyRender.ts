@@ -1,0 +1,193 @@
+/**
+ * Isolated evidence execution, NOT a restyle job.
+ * No DB/queue/planner/grader/QC/recovery imports. Normal approval is untouched.
+ */
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import type { DesignDirectorPlan } from "./designDirectorPlanV2.js";
+import { savedPlanHash } from "./savedPlanExecution.js";
+import {
+  compileV2RendererInput, type V2RendererCatalogCandidate, type V2RendererCompilation,
+} from "./designDirectorRendererV2.js";
+import {
+  editRoomWithReferences, outputSizeForSource, serializeImageEditRequest,
+  type ImageEditSource, type SupportedOutputSize,
+} from "./openaiImage.js";
+
+export const sha256 = (bytes: string | Buffer) => createHash("sha256").update(bytes).digest("hex");
+export const DRAFT_ONLY_POLICY = Object.freeze({
+  status: "draft-review-required", approved: false, estimatedFit: true,
+  planningCalls: 0, liveGradingCalls: 0, corrections: 0, retries: 0,
+  automaticRecovery: false, registeredProductionJob: false, maximumRenderAttempts: 1,
+});
+export interface FrozenDraftInput {
+  outputDir: string;
+  plan: DesignDirectorPlan;
+  expectedPlanHash: string;
+  source: { bytes: Buffer; sha256: string };
+  products: Array<{
+    candidate: V2RendererCatalogCandidate & { id: string };
+    bytes: Buffer;
+    sha256: string;
+  }>;
+}
+const uri = (bytes: Buffer) => `data:image/png;base64,${bytes.toString("base64")}`;
+const image = (bytes: Buffer): ImageEditSource => ({ buffer: bytes, contentType: "image/png" });
+const json = (value: unknown) => JSON.stringify(value, null, 2) + "\n";
+const save = (dir: string, name: string, bytes: string | Buffer) =>
+  writeFile(path.join(dir, name), bytes, { flag: "wx" });
+
+export interface PreparedDraft {
+  input: FrozenDraftInput;
+  compilation: V2RendererCompilation;
+  size: SupportedOutputSize;
+  body: string;
+  bodySha256: string;
+}
+export async function prepareDraftOnlyRender(input: FrozenDraftInput): Promise<PreparedDraft> {
+  assert.equal(savedPlanHash(input.plan), input.expectedPlanHash, "Accepted saved plan hash changed");
+  assert.equal(sha256(input.source.bytes), input.source.sha256, "Original room bytes changed");
+  assert.equal(input.products.length, 3, "Expected the same three selected catalog references");
+  for (const [i, p] of input.products.entries()) {
+    assert.equal(p.candidate.id, input.plan.catalogSelections[i]?.productId, "Catalog reference order/identity changed");
+    assert.equal(sha256(p.bytes), p.sha256, `Catalog reference bytes changed: ${p.candidate.name}`);
+  }
+  const compilation = compileV2RendererInput({
+    plan: input.plan,
+    originalRoomImage: uri(input.source.bytes),
+    eligibleCatalogCandidates: input.products.map(p => ({
+      ...p.candidate, primaryReferenceImage: { url: uri(p.bytes) },
+    })),
+    freshCatalogFurnishing: true,
+  });
+  assert.equal(savedPlanHash(input.plan), input.expectedPlanHash, "Compiler mutated the accepted plan");
+  const size = await outputSizeForSource(image(input.source.bytes));
+  const body = serializeImageEditRequest(
+    [image(input.source.bytes), ...input.products.map(p => image(p.bytes))], compilation.prompt, size,
+  );
+  const prepared = { input, compilation, size, body, bodySha256: sha256(body) };
+  assertDraftOnlyOutbound(prepared, body);
+  // Exclusive directory creation prevents overwrites/repeated authorization.
+  await mkdir(input.outputDir);
+  await save(input.outputDir, "accepted-plan.json", json(input.plan));
+  await save(input.outputDir, "compiler-prompt.txt", compilation.prompt);
+  await save(input.outputDir, "outbound-request-body.json", body);
+  await save(input.outputDir, "original-room.png", input.source.bytes);
+  for (const [i, p] of input.products.entries()) {
+    await save(input.outputDir, `product-${i + 2}.png`, p.bytes);
+  }
+  await save(input.outputDir, "preflight.json", json({
+    ...DRAFT_ONLY_POLICY, status: "preflight-passed-not-submitted",
+    planHash: input.expectedPlanHash, requestBodySha256: prepared.bodySha256,
+    compilerWordCount: compilation.wordCount,
+    outputSize: size,
+    references: compilation.references.map((r, i) => ({
+      imageNumber: r.imageNumber, kind: r.kind, productId: r.productId ?? null, label: r.label,
+      sha256: i === 0 ? input.source.sha256 : input.products[i - 1].sha256,
+    })),
+    checks: {
+      exactAcceptedPlan: true, originalPhotoBytes: true, exactSelectedReferenceBytesAndOrder: true,
+      oppositeFocalWallPlacement: true, originalCameraFramingArchitectureFinishes: true,
+      oneOutputOnly: true,
+    },
+    referenceProvenance: "Frozen retained catalog-audit references. Historical renderer payload byte identity was unavailable in that audit; not asserted here.",
+  }));
+  return prepared;
+}
+export function assertDraftOnlyOutbound(prepared: PreparedDraft, body: string): void {
+  const { input, compilation, size } = prepared;
+  assert.equal(savedPlanHash(input.plan), input.expectedPlanHash, "Accepted plan changed after preflight");
+  assert.equal(body, prepared.body, "Actual outbound body differs from the checked request");
+  const payload = JSON.parse(body).input;
+  assert.equal(payload.prompt, compilation.prompt, "Compiled instructions missing or changed");
+  assert.deepEqual(payload.input_images, compilation.references.map(r => r.source),
+    "Actual room/product inputs differ from compiler references");
+  assert.equal(payload.input_images.length, 4, "Original photo or selected reference missing");
+  for (const [i, expected] of [input.source, ...input.products].entries()) {
+    const match = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(payload.input_images[i]);
+    assert(match, "Outbound image is not the frozen original/reference PNG");
+    assert.equal(sha256(Buffer.from(match[1], "base64")), expected.sha256, "Outbound image bytes changed");
+  }
+  const everett = input.plan.catalogSelections.find(s => s.productId === "d7629033-3501-4209-8935-01aea122b8f0");
+  assert(everett && /back-wall span opposite the Macy's Radley Couch/.test(everett.placementIntent),
+    "Accepted opposite focal-wall Everett placement is missing");
+  assert(payload.prompt.includes(everett.placementIntent), "Actual prompt lost exact Everett opposite-wall placement");
+  assert(payload.prompt.includes("facing the back wall"), "Seating orientation lost");
+  for (const required of [
+    "camera/crop/perspective/room geometry/openings/ceiling and permanent architecture exactly",
+    "Image 1 alone controls camera pose, crop, lens perspective and fixed geometry",
+    "Keep window/door frames, arch crowns, vents, fan and ceiling-wall junctions at identical frame positions and proportions",
+    "do not reframe, zoom, raise the viewpoint or resize openings",
+    "Do not alter architecture, openings, flooring, walls, trim, or fixed finishes",
+  ]) assert(payload.prompt.includes(required), `Outbound preservation instruction missing: ${required}`);
+  assert.equal(payload.aspect_ratio, size, "Original aspect ratio lost");
+  assert.equal(payload.number_of_images, 1);
+  assert.equal(payload.output_format, "png");
+  assert.equal(payload.quality, "high");
+  assert.equal(payload.background, "opaque");
+}
+
+export async function executeDraftOnlyRender(prepared: PreparedDraft) {
+  const { input, compilation } = prepared;
+  // A re-execution never reaches the renderer, even after a failed POST.
+  try {
+    await readFile(path.join(input.outputDir, "dispatch-lock.json"));
+    throw new Error("Draft render authorization already consumed; no retry or recovery permitted");
+  }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  // Exclusive claim is made only in the adapter's final before-submit hook.
+  let submitted = false;
+  try {
+    const result = await editRoomWithReferences(
+      image(input.source.bytes), input.products.map(p => image(p.bytes)),
+      compilation.prompt, prepared.size, {
+        beforeSubmit: async (request) => {
+          assert.equal(request.endpoint, "https://api.replicate.com/v1/models/openai/gpt-image-2/predictions");
+          assert.equal(request.method, "POST");
+          assertDraftOnlyOutbound(prepared, request.body);
+          assert.equal(await readFile(path.join(input.outputDir, "outbound-request-body.json"), "utf8"),
+            request.body, "Saved request no longer equals actual outbound bytes");
+          await save(input.outputDir, "dispatch-lock.json", json({
+            requestBodySha256: sha256(request.body), maximumRenderAttempts: 1,
+            recoveryProhibited: true, claimedAt: new Date().toISOString(),
+          }));
+          await save(input.outputDir, "outbound-request-receipt.json", json({
+            endpoint: request.endpoint, method: request.method,
+            bodySha256: sha256(request.body), bodyBytes: Buffer.byteLength(request.body),
+            headers: { "Content-Type": "application/json", Prefer: "wait=60" },
+            authorizationHeader: "OMITTED — credential never captured",
+          }));
+          submitted = true;
+        },
+        onPrediction: async (prediction) => {
+          const safeId = prediction.id.replace(/[^a-zA-Z0-9_-]/g, "");
+          await save(input.outputDir, `prediction-${safeId}-${prediction.status}-${Date.now()}.json`, json(prediction));
+        },
+      },
+    );
+    assert(submitted, "Renderer returned without the checked submission boundary");
+    // Save raw returned bytes first. No quality/semantic check or transformation.
+    const imageFile = result.contentType === "image/png" ? "draft.png" :
+      result.contentType === "image/webp" ? "draft.webp" : "draft.bin";
+    await save(input.outputDir, imageFile, result.buffer);
+    const receipt = {
+      ...DRAFT_ONLY_POLICY, renderAttempts: 1, imageFile,
+      imageSha256: sha256(result.buffer), imageContentType: result.contentType,
+      requestBodySha256: prepared.bodySha256, planHash: input.expectedPlanHash,
+      stoppedBeforeGrading: true, completedAt: new Date().toISOString(),
+    };
+    await save(input.outputDir, "completion-receipt.json", json(receipt));
+    return receipt;
+  } catch (error) {
+    // Never relaunch, resume, correct, grade, or mark approved on any failure.
+    await save(input.outputDir, `failure-${Date.now()}.json`, json({
+      ...DRAFT_ONLY_POLICY, status: "stopped", submissionClaimed: submitted,
+      error: error instanceof Error ? error.message : String(error),
+    }));
+    throw error;
+  }
+}

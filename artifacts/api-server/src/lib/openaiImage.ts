@@ -39,6 +39,35 @@ export interface GeneratedImage {
   contentType: string;
 }
 
+/** Evidence hooks never receive authentication headers or credentials. */
+export interface ImageRequestEvidenceHooks {
+  beforeSubmit?: (request: {
+    endpoint: string;
+    method: "POST";
+    body: string;
+  }) => Promise<void>;
+  onPrediction?: (prediction: { id: string; status: string }) => Promise<void>;
+}
+
+/** The single serializer used by both preflight evidence and actual submission. */
+export function serializeImageEditRequest(
+  sources: ImageEditSource[],
+  prompt: string,
+  outputSize: SupportedOutputSize,
+): string {
+  return JSON.stringify({
+    input: {
+      prompt,
+      input_images: sources.map(sourceToReplicateReference),
+      aspect_ratio: outputSize,
+      quality: "high",
+      number_of_images: 1,
+      output_format: "png",
+      background: "opaque",
+    },
+  });
+}
+
 export class OpenAiImageError extends Error {
   readonly userMessage: string;
 
@@ -136,7 +165,11 @@ function outputUrl(prediction: ReplicatePrediction): string | null {
   return null;
 }
 
-async function waitForOutput(prediction: ReplicatePrediction, token: string): Promise<string> {
+async function waitForOutput(
+  prediction: ReplicatePrediction,
+  token: string,
+  hooks?: ImageRequestEvidenceHooks,
+): Promise<string> {
   let current = prediction;
   for (let attempt = 0; attempt < 150; attempt++) {
     if (current.status === "succeeded") {
@@ -166,6 +199,7 @@ async function waitForOutput(prediction: ReplicatePrediction, token: string): Pr
     });
     if (!response.ok) throw classifyOpenAiImageFailure(response.status, await response.text());
     current = await response.json() as ReplicatePrediction;
+    await hooks?.onPrediction?.({ id: current.id, status: current.status });
   }
   throw new OpenAiImageError(
     "The AI image service is taking too long. Please try again.",
@@ -179,6 +213,7 @@ export async function editRoomWithReferences(
   productSources: ImageEditSource[],
   prompt: string,
   outputSize?: SupportedOutputSize,
+  hooks?: ImageRequestEvidenceHooks,
 ): Promise<GeneratedImage> {
   const token = process.env.REPLICATE_API_TOKEN;
   if (!token) {
@@ -190,6 +225,10 @@ export async function editRoomWithReferences(
   const selectedProductSources = productSources.slice(0, MAX_PRODUCT_REFERENCES);
   const inputImages = [roomSource, ...selectedProductSources];
   const pinnedOutputSize = outputSize ?? await outputSizeForSource(roomSource);
+  const body = serializeImageEditRequest(inputImages, prompt, pinnedOutputSize);
+  // Deliberately outside the transport catch: a failed preflight is NOT a
+  // provider failure, and it must stop before fetch. Submit these exact bytes.
+  await hooks?.beforeSubmit?.({ endpoint: REPLICATE_GPT_IMAGE_URL, method: "POST", body });
   let response: Response;
   try {
     response = await fetch(REPLICATE_GPT_IMAGE_URL, {
@@ -199,17 +238,7 @@ export async function editRoomWithReferences(
         "Content-Type": "application/json",
         Prefer: "wait=60",
       },
-      body: JSON.stringify({
-        input: {
-          prompt,
-          input_images: inputImages.map(sourceToReplicateReference),
-          aspect_ratio: pinnedOutputSize,
-          quality: "high",
-          number_of_images: 1,
-          output_format: "png",
-          background: "opaque",
-        },
-      }),
+      body,
       signal: AbortSignal.timeout(120_000),
     });
   } catch (error) {
@@ -223,7 +252,9 @@ export async function editRoomWithReferences(
     throw classifyOpenAiImageFailure(response.status, await response.text());
   }
 
-  const generatedUrl = await waitForOutput(await response.json() as ReplicatePrediction, token);
+  const prediction = await response.json() as ReplicatePrediction;
+  await hooks?.onPrediction?.({ id: prediction.id, status: prediction.status });
+  const generatedUrl = await waitForOutput(prediction, token, hooks);
   const output = await fetch(generatedUrl, { signal: AbortSignal.timeout(60_000) });
   if (!output.ok) {
     throw new OpenAiImageError(

@@ -1,0 +1,55 @@
+{
+  "status": "preflight-passed-not-submitted",
+  "approved": false,
+  "estimatedFit": true,
+  "planningCalls": 0,
+  "liveGradingCalls": 0,
+  "corrections": 0,
+  "retries": 0,
+  "automaticRecovery": false,
+  "registeredProductionJob": false,
+  "maximumRenderAttempts": 1,
+  "planHash": "c426536b210b91346637a0943e36d8916085177ebcd3a4221dcb051a4cc59341",
+  "requestBodySha256": "bcdce4ca0046caafb1df74a2dd5195f170e3f48bcef54e6e35f7d45656a2c1d9",
+  "compilerWordCount": 321,
+  "outputSize": "1536x1152",
+  "references": [
+    {
+      "imageNumber": 1,
+      "kind": "original-room",
+      "productId": null,
+      "label": "Original room authority",
+      "sha256": "27d5916183f2ed3400d4d205f43dced85704d4bb9a3e7d372733dfc41a849201"
+    },
+    {
+      "imageNumber": 2,
+      "kind": "selected-catalog-product",
+      "productId": "78195134-5e0b-415c-bd1e-162e22838420",
+      "label": "Macy's Radley Couch",
+      "sha256": "4c2e6094e818884decf5856c4adc7a7627c111363cdf07c0c72dd0489a31b5af"
+    },
+    {
+      "imageNumber": 3,
+      "kind": "selected-catalog-product",
+      "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+      "label": "Everett Long Wood Foyer Table",
+      "sha256": "c9e39089c090a5da26b57e98cfa28852ebd19c72f7901318ce5ef30dd46cf13f"
+    },
+    {
+      "imageNumber": 4,
+      "kind": "selected-catalog-product",
+      "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+      "label": "Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet",
+      "sha256": "fd6ac5d51353d006c62405552a5a459077e6d123ae1fef8be2984ed6c083e443"
+    }
+  ],
+  "checks": {
+    "exactAcceptedPlan": true,
+    "originalPhotoBytes": true,
+    "exactSelectedReferenceBytesAndOrder": true,
+    "oppositeFocalWallPlacement": true,
+    "originalCameraFramingArchitectureFinishes": true,
+    "oneOutputOnly": true
+  },
+  "referenceProvenance": "Frozen retained catalog-audit references. Historical renderer payload byte identity was unavailable in that audit; not asserted here."
+}

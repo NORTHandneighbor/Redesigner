@@ -1,0 +1,14 @@
+ORIGINAL ROOM
+Match Image 1's camera/crop/perspective/room geometry/openings/ceiling and permanent architecture exactly. Image 1 alone controls camera pose, crop, lens perspective and fixed geometry. Keep window/door frames, arch crowns, vents, fan and ceiling-wall junctions at identical frame positions and proportions; do not reframe, zoom, raise the viewpoint or resize openings. Catalog images control products only, never room geometry. Remove every photographed movable furnishing and decor item; preserve none and do not match their colors or styles.
+
+DESIGN
+Create a complete room furnished only with the. Preserve clear circulation and access. Do not alter architecture, openings, flooring, walls, trim, or fixed finishes; add no unselected furnishings or decor. Declutter the surfaces. Add only the exact selected catalog products; no unselected furnishings, decor, fillers or substitutes.
+
+CATALOG PRODUCTS
+Match each referenced product's exact silhouette, proportions, scale, construction, materials, color, texture and finish. Image 2, Macy's Radley Couch: Float the exact Macy's Radley Couch as the dominant seating composition facing the back wall, with its complete catalog configuration unchanged and its return kept away from the exterior-door route. Image 3, Everett Long Wood Foyer Table: Center the exact Everett Long Wood Foyer Table on the clear back-wall span opposite the Macy's Radley Couch, leaving the tabletop and shelf unstyled. Image 4, Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet: Place the exact Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet beneath the Macy's Radley Couch as one continuous floor field, oriented to reinforce the seating-to-console relationship without entering either opening route.
+
+MATERIAL + STYLING
+Use the exact materials and finishes visible in selected product references.
+
+LIGHTING + PHOTOGRAPHY
+Preserve the source lighting and natural illumination; do not alter fixed lighting or add infrastructure. Crisp high-resolution, naturally-luminous photorealistic-photograph: soft daylight/lamps, natural highlight-rolloff, clean neutral blacks, restrained contrast; realistic wood/wool/linen/ceramic/stone texture, optically clean/smooth image; no film/digital grain/noise/haze, diffusion-filter/matte-film/texture overlays, vintage treatment, faded/lifted blacks, painterly softness/atmospheric veil/artificial vignette/heavy grading, gray-haze/orange-cast.

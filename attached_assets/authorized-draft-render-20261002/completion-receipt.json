@@ -1,0 +1,20 @@
+{
+  "status": "draft-review-required",
+  "approved": false,
+  "estimatedFit": true,
+  "planningCalls": 0,
+  "liveGradingCalls": 0,
+  "corrections": 0,
+  "retries": 0,
+  "automaticRecovery": false,
+  "registeredProductionJob": false,
+  "maximumRenderAttempts": 1,
+  "renderAttempts": 1,
+  "imageFile": "draft.png",
+  "imageSha256": "5ce6e569a946d18b63c10b97a550e5475b30f0de759e191c12a95ab78891ec4b",
+  "imageContentType": "image/png",
+  "requestBodySha256": "bcdce4ca0046caafb1df74a2dd5195f170e3f48bcef54e6e35f7d45656a2c1d9",
+  "planHash": "c426536b210b91346637a0943e36d8916085177ebcd3a4221dcb051a4cc59341",
+  "stoppedBeforeGrading": true,
+  "completedAt": "2026-10-02T19:44:34.123Z"
+}

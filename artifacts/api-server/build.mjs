@@ -45,6 +45,7 @@ async function buildAll() {
       "run-persisted-office-design-director-v2-validation": path.resolve(artifactDir, "src/scripts/runPersistedOfficeDesignDirectorV2Validation.ts"),
       "run-persisted-office-design-director-v2-renderer-compiler": path.resolve(artifactDir, "src/scripts/runPersistedOfficeDesignDirectorV2RendererCompiler.ts"),
       "render-persisted-office-design-director-v2-acceptance": path.resolve(artifactDir, "src/scripts/renderPersistedOfficeDesignDirectorV2Acceptance.ts"),
+      "render-draft-only-saved-plan": path.resolve(artifactDir, "src/scripts/renderDraftOnlySavedPlan.ts"),
     },
     platform: "node",
     bundle: true,
