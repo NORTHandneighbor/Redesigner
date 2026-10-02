@@ -1,0 +1,22 @@
+[
+  {
+    "stage": "structural-window",
+    "predictionId": "1cx8j8v9gxrmw0d0zc7sdty018",
+    "version": "hidden",
+    "schemaHttp": 404,
+    "dataRemoved": true,
+    "inputPropertyNames": [],
+    "messagesSupported": null,
+    "schemaVerification": "unavailable: historical version hidden"
+  },
+  {
+    "stage": "final-qc-window",
+    "predictionId": "bpyqfwdb3hrmr0d0zc7vjz4xr4",
+    "version": "hidden",
+    "schemaHttp": 404,
+    "dataRemoved": true,
+    "inputPropertyNames": [],
+    "messagesSupported": null,
+    "schemaVerification": "unavailable: historical version hidden"
+  }
+]

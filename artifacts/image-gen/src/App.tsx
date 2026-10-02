@@ -6,6 +6,7 @@ import { getRestyleJobStatus, useRestyleRoom, useShopTheLook, type CatalogRefere
 import { cn, Button } from './components/ui';
 import { CatalogPage } from './CatalogPage';
 import { getRestyleErrorState } from './restyleError';
+import { DraftReview } from './DraftReview';
 
 const queryClient = new QueryClient();
 
@@ -1977,6 +1978,10 @@ function MainStudio() {
 }
 
 function App() {
+  const [showDraft, setShowDraft] = useState(
+    () => !window.location.search.includes('studio=1') && window.location.hash !== '#catalog',
+  );
+  if (showDraft) return <DraftReview onOpenStudio={() => setShowDraft(false)} />;
   return (
     <QueryClientProvider client={queryClient}>
       <MainStudio />
