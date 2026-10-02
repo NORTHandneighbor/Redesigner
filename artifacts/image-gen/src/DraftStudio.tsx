@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ProposedLayout } from './ProposedLayout';
-import { btn, card, danger, field, ghost, img, ink, line, notice, type Status } from './draftUi';
+import { RoomAnalysisReview } from './RoomAnalysisReview';
+import { btn, card, danger, field, ghost, img, ink, line, notice, parsePos, type Measurements, type Status } from './draftUi';
 
 const BASE = import.meta.env.BASE_URL;
 const LS_KEY = 'image-gen.draft.ref';
@@ -38,6 +39,10 @@ export function DraftStudio() {
   const [picked, setPicked] = useState<Array<{ id: string; intent: string }>>([]);
   const [roomType, setRoomType] = useState('living-room');
   const [direction, setDirection] = useState('');
+  const [mRoom, setMRoom] = useState({ w: '', l: '', c: '' });
+  const [arch, setArch] = useState('');
+  const [analyzing, setAnalyzing] = useState(false);
+  const [analyzeErr, setAnalyzeErr] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [formErr, setFormErr] = useState<string | null>(null);
   const [prepping, setPrepping] = useState(false);
@@ -47,7 +52,7 @@ export function DraftStudio() {
   const currentRef = useRef<Ref | null>(ref);
   currentRef.current = ref;
   const blobsRef = useRef<string[]>([]);
-  const formKey = JSON.stringify([upload?.storageKey, picked, roomType, direction]);
+  const formKey = JSON.stringify([upload?.storageKey, picked, roomType, direction, mRoom, arch]);
   const latestFormKey = useRef(formKey);
   latestFormKey.current = formKey;
   useEffect(() => { setFormErr(null); }, [formKey]);
@@ -87,7 +92,7 @@ export function DraftStudio() {
   }, []);
 
   const valid = !!ref && status?.id === ref.id;
-  const rendering = valid && status?.status === 'rendering';
+  const rendering = valid && (status?.status === 'rendering' || status?.status === 'analyzing');
   useEffect(() => {
     if (!rendering || !ref) return;
     const t = setInterval(() => { void fetchStatus(ref); }, 2000);
@@ -99,7 +104,8 @@ export function DraftStudio() {
 
   const ready = valid && status?.status === 'draft-review-required';
   const pre = valid && (status?.status === 'prepared' || status?.status === 'rendering' || ready);
-  const stage = ready ? 2 : pre ? 1 : valid && status?.status === 'layout-review' ? 3 : 0;
+  const sourceReview = valid && status && ['analysis-required', 'analyzing', 'analysis-failed', 'layout-review'].includes(status.status);
+  const stage = ready ? 2 : pre ? 1 : sourceReview ? 3 : 0;
   const nProducts = valid ? status?.products.length ?? 0 : 0;
   const refAvail = JSON.stringify(valid ? status?.products.map((p) => p.referenceAvailable !== false) : []);
   useEffect(() => {
@@ -114,7 +120,7 @@ export function DraftStudio() {
     };
     (async () => {
       try {
-        const [original, request] = await Promise.all([get('original-room.png'), status?.proposal ? Promise.resolve(undefined) : get('outbound-request-body.json', true)]);
+        const [original, request] = await Promise.all([get('original-room.png'), status?.proposal || sourceReview ? Promise.resolve(undefined) : get('outbound-request-body.json', true)]);
         const [draft, receipt] = stage === 2 ? await Promise.all([get('draft.png'), status?.proposal ? Promise.resolve(undefined) : get('completion-receipt.json', true)]) : [undefined, undefined];
         const products = await Promise.all(Array.from({ length: nProducts }, (_, i) => get(`product-${i + 2}.png`, avail[i] === false)));
         if (dead) { made.forEach((u) => URL.revokeObjectURL(u)); return; }
@@ -145,7 +151,10 @@ export function DraftStudio() {
   const toggle = (id: string) => setPicked((p) => p.some((x) => x.id === id) ? p.filter((x) => x.id !== id) : p.length >= MAX_PICK ? p : [...p, { id, intent: '' }]);
   const intentsOk = picked.length >= 1 && picked.every((p) => p.intent.length <= 500);
   const dirOk = direction.length <= 300;
-  const canSave = !!upload && intentsOk && dirOk && roomType.trim().length > 0 && !saving;
+  const archOk = arch.length <= 300;
+  const mw = parsePos(mRoom.w, 10000), ml = parsePos(mRoom.l, 10000), mc = parsePos(mRoom.c, 10000);
+  const measOk = !mw.err && !ml.err && !mc.err;
+  const canSave = !!upload && intentsOk && dirOk && archOk && measOk && roomType.trim().length > 0 && !saving;
 
   const save = async () => {
     if (!upload || !canSave) return;
@@ -157,6 +166,12 @@ export function DraftStudio() {
         products: picked.map((p) => (p.intent.trim() ? { productId: p.id, placementIntent: p.intent.trim() } : { productId: p.id })),
       };
       if (direction.trim()) body.direction = direction.trim();
+      if (arch.trim()) body.architectureRequest = arch.trim();
+      const meas: Measurements = {};
+      if (mw.v !== undefined) meas.roomWidthFt = mw.v;
+      if (ml.v !== undefined) meas.roomLengthFt = ml.v;
+      if (mc.v !== undefined) meas.ceilingHeightFt = mc.v;
+      if (Object.keys(meas).length) body.measurements = meas;
       const r = await fetch('/api/image-gen/drafts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       if (!r.ok) throw new Error(await errText(r));
       const d = await r.json();
@@ -169,8 +184,38 @@ export function DraftStudio() {
     } finally { setSaving(false); }
   };
 
+  const adopt = async (d: { id?: string; token?: string; status?: string }, r0: Ref) => {
+    if (currentRef.current?.id !== r0.id) return;
+    if (d && d.id && d.id !== r0.id && d.token) {
+      const nr = { id: String(d.id), token: String(d.token) };
+      localStorage.setItem(LS_KEY, JSON.stringify(nr));
+      currentRef.current = nr;
+      setAssets({ products: [] }); setStatus(null); setRef(nr);
+    } else if (d && d.id === r0.id && d.status) setStatus(d as Status);
+    else await fetchStatus(r0);
+  };
+  const analyze = async () => {
+    if (!ref || !valid || analyzing) return;
+    const r0 = ref;
+    setAnalyzing(true); setAnalyzeErr(null);
+    try {
+      const r = await fetch(`/api/image-gen/drafts/${encodeURIComponent(r0.id)}/analyze`, { method: 'POST', headers: { 'X-Draft-Token': r0.token } });
+      if (!r.ok) throw new Error(await errText(r));
+      await adopt(await r.json(), r0);
+    } catch (e) {
+      if (currentRef.current?.id === r0.id) setAnalyzeErr(String((e as Error).message || e));
+    } finally { setAnalyzing(false); }
+  };
+  const saveMeasurements = async (m: Measurements) => {
+    if (!ref) return;
+    const r0 = ref;
+    const r = await fetch(`/api/image-gen/drafts/${encodeURIComponent(r0.id)}/measurements`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Draft-Token': r0.token }, body: JSON.stringify(m) });
+    if (!r.ok) throw new Error(await errText(r));
+    await adopt(await r.json(), r0);
+  };
+
   const prepareImage = async () => {
-    if (!ref || !valid || status?.status !== 'layout-review' || prepping) return;
+    if (!ref || !valid || status?.status !== 'layout-review' || !status.roomAnalysis || prepping) return;
     const r0 = ref;
     setPrepping(true); setPrepErr(null);
     try {
@@ -185,7 +230,7 @@ export function DraftStudio() {
   };
 
   const execute = async () => {
-    if (!ref || !valid || status?.status !== 'prepared' || status.id !== ref.id || ambiguous || !frozenReviewReady) return;
+    if (!ref || !valid || status?.status !== 'prepared' || !status.roomAnalysis || status.id !== ref.id || ambiguous || !frozenReviewReady) return;
     if (execRef.current.has(ref.id)) return;
     execRef.current.add(ref.id);
     setExecuting(true);
@@ -276,13 +321,30 @@ export function DraftStudio() {
                 {ROOMS.map((r) => <option key={r} value={r}>{r}</option>)}
               </select>
             </label>
+            <fieldset style={{ border: `1px solid ${line}`, borderRadius: 8, margin: '0 0 12px', padding: 10 }}>
+              <legend>Room measurements, optional (feet)</legend>
+              <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
+                {([['w', 'Room width', 'input-room-width', mw], ['l', 'Room length', 'input-room-length', ml], ['c', 'Ceiling height', 'input-ceiling-height', mc]] as const).map(([k, lab, tid, pr]) => (
+                  <label key={k} style={{ fontSize: 14 }}>{lab} (ft)
+                    <input style={field} inputMode="decimal" value={mRoom[k]} data-testid={tid} aria-invalid={!!pr.err} onChange={(e) => setMRoom((x) => ({ ...x, [k]: e.target.value }))} />
+                    {pr.err && <span role="alert" style={{ color: danger }}>{pr.err}</span>}
+                  </label>
+                ))}
+              </div>
+              <small>Blank fields are left out. Wall, door, window and zone sizes can be added after the room is analyzed.</small>
+            </fieldset>
+            <label style={{ display: 'block', marginBottom: 12 }}>Explicit architectural modification request, optional ({arch.length}/300)
+              <textarea style={field} rows={2} value={arch} onChange={(e) => setArch(e.target.value)} data-testid="input-architecture-request" />
+              <small>The room's architecture stays locked by default. Anything you list here authorizes only that change, not camera changes or unlisted features.</small>
+              {arch.length > 300 && <span role="alert" style={{ display: 'block', color: danger }}>Over 300 characters. Nothing was cut off; shorten it before saving.</span>}
+            </label>
             <label style={{ display: 'block' }}>Direction, optional ({direction.length}/300)
               <textarea style={field} rows={3} value={direction} onChange={(e) => setDirection(e.target.value)} data-testid="input-direction" />
               {direction.length > 300 && <span role="alert" style={{ color: danger }}>Over 300 characters. Nothing was cut off; shorten it before saving.</span>}
             </label>
             {formErr && <p role="alert" style={{ color: danger }}>Could not save: {formErr}</p>}
             <button style={{ ...btn, marginTop: 12, opacity: canSave ? 1 : 0.5 }} disabled={!canSave} onClick={() => void save()} data-testid="button-prepare-draft">
-              {saving ? 'Saving...' : 'Suggest arrangement and save selections'}
+              {saving ? 'Saving...' : 'Save complete selection'}
             </button>
           </section>
         </>
@@ -296,13 +358,34 @@ export function DraftStudio() {
           {valid && status && (
             <>
               <p data-testid="text-draft-status">Status: <strong>{st}</strong>{status.error ? ` - ${status.error}` : ''}</p>
-              {st === 'layout-review' && A.original && <figure style={{ margin: '12px 0' }}>
+              {sourceReview && A.original && <figure style={{ margin: '12px 0' }}>
                 <img src={A.original} alt="Uploaded room, unchanged and uncropped" style={{ ...img, maxWidth: 480 }} />
                 <figcaption>Uploaded room — unchanged</figcaption>
               </figure>}
+              {status.architectureRequest && <p style={{ fontSize: 14 }}>Architectural change requested (only this change is authorized): {status.architectureRequest}</p>}
+              {(st === 'analysis-required' || st === 'analysis-failed') && (
+                <>
+                  {st === 'analysis-failed' && <p role="alert" style={{ color: danger }} data-testid="text-analysis-error">{status.analysisError || 'Room analysis needs to be retried.'} Your selections, photo, notes and measurements are still saved.</p>}
+                  {st === 'analysis-required' && <p role="note" style={notice}>Room analysis is required before an arrangement can be suggested. It reads your photo only and never creates a picture.</p>}
+                </>
+              )}
+              {st === 'analyzing' && <p role="status">Analyzing your room photo. Checking status every 2 seconds.</p>}
+              {(st === 'analysis-required' || st === 'analysis-failed' || (st === 'prepared' && !status.roomAnalysis)) && (
+                <>
+                  {st === 'prepared' && <p role="note" style={notice}>This prepared selection has no room analysis, so it cannot be rendered. Analyzing creates a new copy with the same photo and products.</p>}
+                  {analyzeErr && <p role="alert" style={{ color: danger }}>Could not start analysis: {analyzeErr}</p>}
+                  <button style={{ ...btn, opacity: analyzing ? 0.5 : 1 }} disabled={analyzing} onClick={() => void analyze()} data-testid="button-analyze-room">
+                    {analyzing ? 'Starting...' : st === 'analysis-failed' ? 'Retry room analysis' : 'Analyze room photo'}
+                  </button>
+                </>
+              )}
               <p style={{ fontSize: 14 }}>Products ({status.products.length}): {status.products.map((p) => p.name).join(', ') || 'none'}</p>
+              {sourceReview && !status.proposal && status.products.some(p => p.preference) && <ul style={{ fontSize: 14 }}>
+                {status.products.filter(p => p.preference).map((p, i) => <li key={p.productId ?? i}>{p.name} — Your note: {p.preference}</li>)}
+              </ul>}
+              {sourceReview && !status.proposal && status.direction && <p style={{ fontSize: 14 }}>Direction: {status.direction}</p>}
               {ambiguous && <p role="alert" style={{ color: danger }}>{ambiguous}</p>}
-              {st === 'prepared' && !ambiguous && (
+              {st === 'prepared' && !!status.roomAnalysis && !ambiguous && (
                 <>
                   <p role="note" style={notice}>Creating the picture runs exactly one paid render. There is no grading and no retry. It starts only when you click.</p>
                   <button style={{ ...btn, opacity: executing || !frozenReviewReady ? 0.5 : 1 }} disabled={executing || !frozenReviewReady} onClick={() => void execute()} data-testid="button-generate-draft">
@@ -320,6 +403,9 @@ export function DraftStudio() {
         </section>
       )}
 
+      {ref && valid && status && st !== 'rendering' && status.roomAnalysis && (
+        <RoomAnalysisReview key={ref.id} status={status} onSave={saveMeasurements} />
+      )}
       {ref && valid && status && st === 'layout-review' && (
         <ProposedLayout status={status} thumbs={thumbs} preparing={prepping} error={prepErr} onPrepare={() => void prepareImage()} />
       )}
@@ -330,7 +416,7 @@ export function DraftStudio() {
           <p style={{ margin: '4px 0' }}>Room type: <strong>{status.roomType ?? 'not reported'}</strong></p>
           {status.direction && <p style={{ margin: '4px 0' }}>Direction: {status.direction}</p>}
           <p role="note" style={notice}>
-            <strong>Estimated layout, concept only.</strong> Room size is unmeasured and no photo analysis has been done. Fit and rug size are not verified, and the result is not checked for matching the product pictures.
+            <strong>Estimated layout, concept only.</strong> {status.roomAnalysis ? 'Room analyzed from your photo. Overall fit, circulation and rug size are not verified, and the result is not checked for matching the product pictures.' : 'Room size is unmeasured and no photo analysis has been done. Fit and rug size are not verified, and the result is not checked for matching the product pictures.'}
           </p>
           {assetErr && <p role="alert" style={{ color: danger }}>Could not load review files: {assetErr}</p>}
           {!A.original && !assetErr && <p role="status">Loading your room and references...</p>}

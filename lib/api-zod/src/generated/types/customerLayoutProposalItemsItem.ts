@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CustomerLayoutProposalItemsItemFit } from './customerLayoutProposalItemsItemFit';
 import type { CustomerLayoutProposalItemsItemSource } from './customerLayoutProposalItemsItemSource';
 
 export type CustomerLayoutProposalItemsItem = {
@@ -15,4 +16,10 @@ export type CustomerLayoutProposalItemsItem = {
   source: CustomerLayoutProposalItemsItemSource;
   guidance: string[];
   warnings: string[];
+  /** @nullable */
+  zoneId?: string | null;
+  /** @nullable */
+  wallId?: string | null;
+  orientation?: string;
+  fit?: CustomerLayoutProposalItemsItemFit;
 };

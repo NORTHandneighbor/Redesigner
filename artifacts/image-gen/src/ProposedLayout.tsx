@@ -9,7 +9,7 @@ export function ProposedLayout({ status, thumbs, preparing, error, onPrepare }: 
   const p = status.proposal, cap = status.referenceCapacity;
   const blocking = (p?.conflicts ?? []).filter((c) => c.blocking);
   const capOk = cap?.withinCapacity === true;
-  const can = !!p && !!cap && capOk && blocking.length === 0 && !preparing;
+  const can = !!status.roomAnalysis && !!p && !!cap && capOk && blocking.length === 0 && !preparing;
   return (
     <section style={card} aria-labelledby="pl" data-testid="panel-proposed-layout">
       <h2 id="pl" style={{ fontSize: 22, marginTop: 0 }}>Proposed arrangement</h2>
@@ -37,6 +37,13 @@ export function ProposedLayout({ status, thumbs, preparing, error, onPrepare }: 
                 <div style={{ minWidth: 0, fontSize: 14 }}>
                   <strong>{it.productName}</strong>
                   <div>Placement ({it.source === 'suggested' ? 'suggested by us' : 'your preference'}): {it.placementIntent}</div>
+                  {it.zoneId && status.roomAnalysis?.observations.usableFurnitureZones.find(z => z.id === it.zoneId) && <div>
+                    Photo location: {status.roomAnalysis.observations.usableFurnitureZones.find(z => z.id === it.zoneId)!.description}
+                  </div>}
+                  {it.orientation && <div>Orientation: {it.orientation}</div>}
+                  {it.fit && <div data-testid={`text-fit-${it.productId}`} style={{ color: it.fit.status === 'conflict' ? danger : undefined }}>
+                    Fit: <strong>{it.fit.status === 'footprint-verified' ? 'Footprint verified (measured zone only, not overall circulation)' : it.fit.status === 'conflict' ? 'Conflict' : 'Unverified'}</strong> - {it.fit.explanation}
+                  </div>}
                   {it.preference && <div>Your note: {it.preference}</div>}
                   {it.guidance.map((g, i) => <div key={i}>{g}</div>)}
                   {it.warnings.map((w, i) => <div key={i} style={{ color: danger }}>{w}</div>)}

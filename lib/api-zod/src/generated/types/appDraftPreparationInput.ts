@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { AppDraftPreparationInputProductsItem } from './appDraftPreparationInputProductsItem';
+import type { CustomerMeasurements } from './customerMeasurements';
 
 export interface AppDraftPreparationInput {
   storageKey: string;
@@ -18,6 +19,9 @@ export interface AppDraftPreparationInput {
   /** @maxLength 300 */
   direction?: string;
   customerFlow?: boolean;
+  measurements?: CustomerMeasurements;
+  /** @maxLength 300 */
+  architectureRequest?: string;
   /**
      * @minItems 1
      * @maxItems 12

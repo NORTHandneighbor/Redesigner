@@ -1,0 +1,123 @@
+Yes. Proceed with the recommended scope and implement the room-analysis connection into the saved customer-selection workflow.
+Do not start an image render and do not make any paid image-generation call.
+Preserve the product-selection system and all saved selections exactly as they currently work.
+Required workflow
+Change the customer-selection flow to:
+Upload room photo → save complete customer selection → analyze exact uploaded room photo → apply user measurements → create room-aware placement plan → review → prepare render → user explicitly starts render
+1. Reuse the existing vision analysis
+Reuse and strengthen analyzeSourceRoom() in lib/roomAnalysis.ts.
+Do not create a second competing room-analysis system if the existing implementation can be extended.
+The structured analysis should support:
+* room type
+* visible walls
+* windows
+* doors and openings
+* permanent architectural features
+* existing furniture and approximate positions
+* focal wall / focal area
+* ceiling fixtures
+* circulation paths
+* usable furniture zones
+* approximate relative spatial relationships
+* confidence/provenance for observations
+Do not invent dimensions from a photograph.
+Floor dimensions, wall dimensions, ceiling height, doorway widths, window measurements, etc. must support unknown.
+Visual estimates may describe relative relationships such as “wide wall,” “narrow passage,” or approximate object relationships, but should not be presented as measured dimensions.
+2. Measurements
+User-entered measurements are authoritative.
+They must override any visual estimate for layout planning while preserving the original photo observations separately.
+Track whether data came from:
+* user-measured
+* visually-observed
+* visually-estimated
+* unknown
+Never silently convert a visual estimate into a measured value.
+3. Replace generic placement planning
+The saved-selection workflow must no longer use proposeUnmeasuredRoomLayout() as the primary placement method when a room photograph is available.
+Placement recommendations must use:
+Room Analysis + customer measurements + selected product information
+The system should consider:
+* doors and openings
+* windows
+* focal wall
+* circulation
+* architectural constraints
+* existing permanent features
+* product type
+* product orientation
+* known product dimensions when available
+* customer measurements when available
+Every selected customer product must remain in the selection.
+Do not silently remove, substitute, downgrade, or replace a product because of layout difficulty.
+Instead flag:
+fit not verified
+or
+placement conflict — customer review required.
+4. Failure behavior
+If room analysis fails:
+* preserve the uploaded room
+* preserve every selected product
+* preserve customer preferences
+* preserve measurements
+* stop placement preparation
+* show a clear “Room analysis needs to be retried” state
+Do not silently fall back to generic placement suggestions.
+5. Architecture fidelity
+Architecture and camera perspective remain locked by default.
+The system should preserve:
+* walls
+* windows
+* doors
+* ceiling
+* floor boundaries
+* built-ins
+* camera viewpoint
+* room proportions
+unless the customer specifically requests an architectural modification.
+6. Render preparation
+When a design eventually reaches render preparation, provide the renderer with:
+* original room image
+* persisted Room Analysis
+* authoritative customer measurements
+* every selected product image
+* product orientation/configuration information
+* room-aware placement instructions
+* architecture/camera preservation instructions
+Do not truncate the customer’s product selection just to fit the image-generation request.
+7. UI
+Replace the current message:
+“Room size is unmeasured and no photo analysis has been done.”
+with an actual Room Analysis review section once analysis succeeds.
+I want the customer/design review screen to show concise information such as:
+Room analyzed ✓
+Detected:
+* focal wall
+* windows/openings
+* circulation
+* existing architectural features
+Measurements:
+* customer supplied / not supplied
+Product fit:
+* verified where measurements allow
+* otherwise clearly marked unverified
+Do not overwhelm the customer with developer/debug information.
+8. Testing
+Update the relevant tests alongside the implementation.
+Test at minimum:
+* successful photo analysis
+* analysis failure
+* unknown dimensions
+* user measurements overriding estimates
+* all selected products retained
+* architecture lock preserved
+* no generic fallback after failed analysis
+* preparation does not start an image render
+After implementing this, stop before any image generation.
+Show me:
+1. which files you changed
+2. what the new customer workflow is
+3. the Room Analysis schema
+4. how measurements override visual observations
+5. how you prevent product removal/substitution
+6. test results
+7. the browser screen where I can test Room Analysis

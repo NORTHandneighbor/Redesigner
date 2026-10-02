@@ -12,21 +12,31 @@ import { buildAppDraftPlan } from "./appDraftPlan.js";
 import { DRAFT_SECTIONAL_POLICY } from "./draftSectionalConfiguration.js";
 import { DRAFT_USER_BRIEF_POLICY } from "./draftUserRendererBrief.js";
 import type { V2RendererCatalogCandidate } from "./designDirectorRendererV2.js";
-import type { UnmeasuredLayoutProposal, LayoutProduct } from "./roomLayoutPlan.js";
+import type { UnmeasuredLayoutProposal, LayoutProduct, CustomerLayoutProposal, CustomerLayoutProduct, PhotoAwareLayoutProposal } from "./roomLayoutPlan.js";
+import type { PhotoRoomAnalysis, CustomerMeasurements, EffectiveMeasurements } from "./roomAnalysisPhoto.js";
 import type { ReferenceCapacity } from "./referenceCapacity.js";
 import { saveCustomerSelection, prepareSavedCustomerSelection } from "./appCustomerSelection.js";
+import { beginCustomerRoomAnalysis, finishCustomerRoomAnalysis, updateSavedMeasurements } from "./customerRoomAnalysisFlow.js";
 
 export interface DraftPrepareInput {
   storageKey: string; sourceToken: string; roomType: string; direction: string;
   customerFlow?: boolean;
+  measurements?: CustomerMeasurements;
+  architectureRequest?: string;
   products: Array<{ productId: string; placementIntent: string }>;
 }
 export interface DraftState {
-  id: string; status: "layout-review" | "prepared" | "rendering" | "draft-review-required" | "stopped" | "interrupted";
+  id: string; status: "analysis-required" | "analyzing" | "analysis-failed" | "layout-review" | "prepared" | "rendering" | "draft-review-required" | "stopped" | "interrupted";
   approved: false; estimatedFit: true; products: Array<{ productId?: string; name: string; placementIntent?: string; preference?: string; referenceAvailable?: boolean }>;
   roomType?: string; direction?: string;
   compilerWordCount?: number;
-  proposal?: UnmeasuredLayoutProposal;
+  proposal?: CustomerLayoutProposal;
+  roomAnalysis?: PhotoRoomAnalysis;
+  measurements?: CustomerMeasurements;
+  effectiveMeasurements?: EffectiveMeasurements;
+  architectureRequest?: string;
+  analysisError?: string;
+  analysisAttempt?: number;
   referenceCapacity?: ReferenceCapacity;
   executeBefore?: number;
   createdAt: string; error?: string; instance?: string;
@@ -38,6 +48,8 @@ export interface AppDraftDependencies {
   product(id: string): Promise<{ candidate: V2RendererCatalogCandidate & { id: string }; bytes: Buffer }>;
   selection?(id: string): Promise<CustomerCatalogSelection>;
   proposeLayout?(products: Array<LayoutProduct & { id: string; placementPreference?: string; configurationGuidance?: string[] }>): Promise<UnmeasuredLayoutProposal>;
+  analyzeRoom?(input: { id: string; sourceSha256: string; roomType: string; attempt: number }): Promise<PhotoRoomAnalysis | null>;
+  planRoom?(analysis: PhotoRoomAnalysis, measurements: EffectiveMeasurements, products: CustomerLayoutProduct[], architectureRequest: string): Promise<PhotoAwareLayoutProposal>;
   execute?: typeof executeDraftOnlyRender;
 }
 export interface CustomerCatalogSelection {
@@ -61,7 +73,17 @@ const png = async (bytes: Buffer) => {
 };
 export class AppDraftService {
   private readonly instance = randomUUID();
+  private readonly edits = new Map<string, Promise<void>>();
   constructor(private readonly d: AppDraftDependencies) {}
+  private async edit<T>(id: string, work: () => Promise<T>): Promise<T> {
+    const previous = this.edits.get(id) ?? Promise.resolve();
+    let release!: () => void;
+    const done = new Promise<void>(resolve => { release = resolve; });
+    this.edits.set(id, done);
+    await previous;
+    try { return await work(); }
+    finally { release(); if (this.edits.get(id) === done) this.edits.delete(id); }
+  }
   private async saveState(state: DraftState) {
     await this.d.write(state.id, "state.json", json(state), false);
   }
@@ -70,6 +92,8 @@ export class AppDraftService {
     // Read-only observation, NOT provider polling or recovery after process loss.
     if (state.status === "rendering" && state.instance !== this.instance)
       return { ...state, status: "interrupted", error: "Server restarted during this attempt. No retry or recovery is permitted." };
+    if (state.status === "analyzing" && state.instance !== this.instance)
+      return { ...state, status: "analysis-failed", analysisError: "Room analysis needs to be retried. The server restarted; nothing will resume automatically." };
     return state;
   }
   private async frozen(id: string, outputDir: string): Promise<FrozenDraftInput> {
@@ -128,7 +152,16 @@ export class AppDraftService {
     } finally { await rm(temp, { recursive: true, force: true }); }
   }
   async prepareSelection(id: string): Promise<DraftState> {
-    return prepareSavedCustomerSelection(this.d, await this.status(id));
+    return this.edit(id, async () => prepareSavedCustomerSelection(this.d, await this.status(id)));
+  }
+  async claimAnalysis(id: string): Promise<DraftState> {
+    return this.edit(id, async () => beginCustomerRoomAnalysis(this.d, await this.status(id), this.instance));
+  }
+  async runAnalysis(claim: DraftState): Promise<void> {
+    return finishCustomerRoomAnalysis(this.d, claim, this.instance);
+  }
+  async updateMeasurements(id: string, measurements: CustomerMeasurements): Promise<DraftState> {
+    return this.edit(id, async () => updateSavedMeasurements(this.d, await this.status(id), measurements));
   }
   async claim(id: string): Promise<DraftState> {
     const state = await this.status(id);
@@ -136,6 +169,8 @@ export class AppDraftService {
     if (!Number.isFinite(state.executeBefore) || Date.now() > state.executeBefore!)
       throw new Error("Upload authorization expired; upload the photo again for a new draft.");
     const manifest = JSON.parse((await this.d.read(id, "input-manifest.json")).toString()) as Manifest;
+    if (manifest.customerSelection && !manifest.customerRoomContext)
+      throw new Error("This customer selection needs photo analysis before image generation. Its saved preparation remains unchanged.");
     if (manifest.sectionalConfigurationPolicy !== DRAFT_SECTIONAL_POLICY)
       throw new Error("This preparation predates sectional configuration locks. Prepare a new draft; the saved evidence is unchanged.");
     // Atomic, persistent object-creation precondition protects double click/multi-process/reload.

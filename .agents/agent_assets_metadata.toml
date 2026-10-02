@@ -1141,3 +1141,17 @@ mtime_ms = 1790970274117
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/a4080b23-f883-40af-9c8d-b6bf99b8bffc/70e85565-e739-40fc-bbc8-8d48f7793801"
 storage_version_token = "1790970552669750"
 content_type = "image/png"
+
+[[outputs]]
+id = "vUIlzCzfFc-lx-Ea-EV5R"
+uri = "file://reports/room-analysis-implementation.html"
+type = "html"
+title = "Complete Room Analysis implementation report"
+description = "Full source/generated file list, schema, measurement rules, workflow and verification results."
+logical_id = "ac1d6cae-ee42-4848-940e-d7b54045ee28"
+content_hash = "sha256:2ca89c28bb6784c064c2fe649fdeb9542155f3a5065cb24e16310d1c45b0c2ac"
+size = 93100
+mtime_ms = 1790980954037
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/ac1d6cae-ee42-4848-940e-d7b54045ee28/07e68f04-c595-4651-9e8e-12358711e55e"
+storage_version_token = "1790981065604609"
+content_type = "text/html"

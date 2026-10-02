@@ -1,5 +1,7 @@
 import type { PipelineLogger } from "./interiorRestyle.js";
 import type { ScoutPredictionContext } from "./scoutPrediction.js";
+import { PHOTO_ROOM_OBSERVATIONS_SCHEMA, validatePhotoObservations,
+  type RoomPhotoObservations, type PhotoRoomAnalysis } from "./roomAnalysisPhoto.js";
 
 const CACHE_LIMIT = 256;
 
@@ -522,11 +524,23 @@ async function analyzeOnce(
   selectedRoomType: string,
   log: PipelineLogger,
   predictionContext?: ScoutPredictionContext,
-): Promise<RoomAnalysis> {
+  photoMode = false,
+): Promise<RoomAnalysis | RoomPhotoObservations> {
   const token = process.env.REPLICATE_API_TOKEN;
   const managedToken = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
   const managedBaseUrl = process.env.AI_INTEGRATIONS_OPENAI_BASE_URL;
-  const prompt = analysisPrompt(selectedRoomType);
+  const prompt = photoMode
+    ? "Analyze only this exact uploaded room photograph. Separate visible observations, qualitative visual estimates and unknowns. " +
+      "Never infer physical dimensions: all numeric room, wall, window and opening dimensions MUST be null. " +
+      "Describe relative scale only in words. Unseen walls, hidden objects, depth, door swing or other unreliable details are unknown, never invented. " +
+      "Record visible walls with stable ASCII IDs, openings, windows, permanent architecture, movable furniture and its approximate image-relative location, " +
+      "ceiling fixtures, likely focal area, traffic paths and usable furniture zones. Each observation ID must be globally unique. " +
+      "Zones must reference only observed walls and obstructions; never use an unseen wall ID or an absent obstruction ID. " +
+      "Do not recommend moving architecture, fill unseen space or remove existing objects in this analysis. " +
+      "Use empty arrays for categories not observed and list uncertainty in unknowns. Unknown observations have unknown confidence. " +
+      `The selected room type is ${JSON.stringify(selectedRoomType)}; report what is actually visible, not what was selected. ` +
+      "Return strict JSON matching this schema: " + JSON.stringify(PHOTO_ROOM_OBSERVATIONS_SCHEMA)
+    : analysisPrompt(selectedRoomType);
   let lastError: unknown = new Error("No room analysis provider is configured");
 
   if (token) {
@@ -568,12 +582,12 @@ async function analyzeOnce(
           response_format: {
             type: "json_schema",
             json_schema: {
-              name: "room_analysis",
+              name: photoMode ? "room_photo_observations_v2" : "room_analysis",
               strict: true,
-              schema: ROOM_ANALYSIS_JSON_SCHEMA,
+              schema: photoMode ? PHOTO_ROOM_OBSERVATIONS_SCHEMA : ROOM_ANALYSIS_JSON_SCHEMA,
             },
           },
-          max_completion_tokens: 3000,
+          max_completion_tokens: photoMode ? 5000 : 3000,
           temperature: 0,
         }),
         signal: AbortSignal.timeout(90_000),
@@ -596,7 +610,8 @@ async function analyzeOnce(
         ));
       }
       try {
-        return parseRoomAnalysisResponse(joinedOutput(payload?.choices?.[0]?.message?.content));
+        const raw = joinedOutput(payload?.choices?.[0]?.message?.content);
+        return photoMode ? validatePhotoObservations(JSON.parse(raw)) : parseRoomAnalysisResponse(raw);
       } catch (error) {
         throw new RoomAnalysisProviderError(providerFailure(error, response.status));
       }
@@ -620,7 +635,7 @@ async function uncachedAnalysis(
   predictionContext?: ScoutPredictionContext,
 ): Promise<RoomAnalysis | null> {
   try {
-    const analysis = await analyzeOnce(sourceUrl, selectedRoomType, log, predictionContext);
+    const analysis = await analyzeOnce(sourceUrl, selectedRoomType, log, predictionContext) as RoomAnalysis;
     const selected = roomSlug(selectedRoomType);
     const observed = roomSlug(analysis.observedRoomType);
     log.info(
@@ -651,13 +666,52 @@ async function uncachedAnalysis(
  * Analyze a source image once per storage key. Failures are cached too so a
  * regenerate never repeats a paid call merely because both providers failed.
  */
+export interface PhotoAnalysisOptions { schemaVersion: 2; sourceSha256: string; retryFailed?: boolean }
+const photoAnalysisCache = new Map<string, Promise<PhotoRoomAnalysis | null>>();
+const photoAnalysisFailures = new Set<string>();
+export function analyzeSourceRoom(
+  sourceUrl: string, sourceStorageKey: string, selectedRoomType: string, log: PipelineLogger,
+  predictionContext: ScoutPredictionContext | undefined, options: PhotoAnalysisOptions,
+): Promise<PhotoRoomAnalysis | null>;
+export function analyzeSourceRoom(
+  sourceUrl: string, sourceStorageKey: string, selectedRoomType: string, log: PipelineLogger,
+  predictionContext?: ScoutPredictionContext,
+): Promise<RoomAnalysis | null>;
 export function analyzeSourceRoom(
   sourceUrl: string,
   sourceStorageKey: string,
   selectedRoomType: string,
   log: PipelineLogger,
   predictionContext?: ScoutPredictionContext,
-): Promise<RoomAnalysis | null> {
+  options?: PhotoAnalysisOptions,
+): Promise<RoomAnalysis | PhotoRoomAnalysis | null> {
+  if (options) {
+    const key = `photo-v2:gpt-5.4-mini:${options.sourceSha256}:${selectedRoomType}`;
+    if (options.retryFailed && photoAnalysisFailures.has(key)) {
+      photoAnalysisCache.delete(key); photoAnalysisFailures.delete(key);
+    }
+    const cached = photoAnalysisCache.get(key);
+    if (cached) return cached;
+    const pending = (async () => {
+      try {
+        if (!/^[a-f0-9]{64}$/.test(options.sourceSha256)) throw new Error("Invalid analysis source fingerprint");
+        const observations = await analyzeOnce(sourceUrl, selectedRoomType, log, predictionContext, true) as RoomPhotoObservations;
+        return { version: 2 as const, sourceSha256: options.sourceSha256, analyzedAt: new Date().toISOString(),
+          provider: "managed-openai:gpt-5.4-mini", observations };
+      } catch (error) {
+        photoAnalysisFailures.add(key);
+        log.info({ err: providerFailure(error), sourceSha256: options.sourceSha256 },
+          "Customer room photo analysis failed; no placement fallback or rendering permitted");
+        return null;
+      }
+    })();
+    photoAnalysisCache.set(key, pending);
+    while (photoAnalysisCache.size > CACHE_LIMIT) {
+      const oldest = photoAnalysisCache.keys().next().value!;
+      photoAnalysisCache.delete(oldest); photoAnalysisFailures.delete(oldest);
+    }
+    return pending;
+  }
   const cached = analysisCache.get(sourceStorageKey);
   if (cached) return cached;
   const pending = uncachedAnalysis(sourceUrl, sourceStorageKey, selectedRoomType, log, predictionContext);
@@ -691,6 +745,7 @@ export function describeRoomAnalysis(analysis: RoomAnalysis): string {
 
 /** Test-only reset avoids cache leakage between provider scenarios. */
 export function clearRoomAnalysisCache(): void {
+  photoAnalysisCache.clear(); photoAnalysisFailures.clear();
   analysisCache.clear();
   analysisFailureCache.clear();
 }

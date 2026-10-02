@@ -10,6 +10,9 @@ export type AppDraftStateStatus = typeof AppDraftStateStatus[keyof typeof AppDra
 
 
 export const AppDraftStateStatus = {
+  'analysis-required': 'analysis-required',
+  analyzing: 'analyzing',
+  'analysis-failed': 'analysis-failed',
   'layout-review': 'layout-review',
   prepared: 'prepared',
   rendering: 'rendering',

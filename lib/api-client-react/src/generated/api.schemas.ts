@@ -11,6 +11,47 @@ export type AppDraftPreparationInputProductsItem = {
   placementIntent?: string;
 };
 
+export type CustomerMeasurementsWallWidthsIn = {[key: string]: number};
+
+export type CustomerMeasurementsDoorWidthsIn = {[key: string]: number};
+
+export type CustomerMeasurementsWindowWidthsIn = {[key: string]: number};
+
+export type CustomerMeasurementsZoneDimensionsIn = {[key: string]: {
+  /**
+     * @maximum 100000
+     * @exclusiveMinimum 0
+     */
+  widthIn: number;
+  /**
+     * @maximum 100000
+     * @exclusiveMinimum 0
+     */
+  depthIn: number;
+}};
+
+export interface CustomerMeasurements {
+  /**
+     * @maximum 10000
+     * @exclusiveMinimum 0
+     */
+  roomWidthFt?: number;
+  /**
+     * @maximum 10000
+     * @exclusiveMinimum 0
+     */
+  roomLengthFt?: number;
+  /**
+     * @maximum 10000
+     * @exclusiveMinimum 0
+     */
+  ceilingHeightFt?: number;
+  wallWidthsIn?: CustomerMeasurementsWallWidthsIn;
+  doorWidthsIn?: CustomerMeasurementsDoorWidthsIn;
+  windowWidthsIn?: CustomerMeasurementsWindowWidthsIn;
+  zoneDimensionsIn?: CustomerMeasurementsZoneDimensionsIn;
+}
+
 export interface AppDraftPreparationInput {
   storageKey: string;
   sourceToken: string;
@@ -22,6 +63,9 @@ export interface AppDraftPreparationInput {
   /** @maxLength 300 */
   direction?: string;
   customerFlow?: boolean;
+  measurements?: CustomerMeasurements;
+  /** @maxLength 300 */
+  architectureRequest?: string;
   /**
      * @minItems 1
      * @maxItems 12
@@ -33,6 +77,9 @@ export type AppDraftStateStatus = typeof AppDraftStateStatus[keyof typeof AppDra
 
 
 export const AppDraftStateStatus = {
+  'analysis-required': 'analysis-required',
+  analyzing: 'analyzing',
+  'analysis-failed': 'analysis-failed',
   'layout-review': 'layout-review',
   prepared: 'prepared',
   rendering: 'rendering',
@@ -54,6 +101,7 @@ export type CustomerLayoutProposalVersion = typeof CustomerLayoutProposalVersion
 
 export const CustomerLayoutProposalVersion = {
   NUMBER_1: 1,
+  NUMBER_2: 2,
 } as const;
 
 export type CustomerLayoutProposalMode = typeof CustomerLayoutProposalMode[keyof typeof CustomerLayoutProposalMode];
@@ -61,6 +109,7 @@ export type CustomerLayoutProposalMode = typeof CustomerLayoutProposalMode[keyof
 
 export const CustomerLayoutProposalMode = {
   'unmeasured-concept': 'unmeasured-concept',
+  'photo-aware': 'photo-aware',
 } as const;
 
 export type CustomerLayoutProposalItemsItemSource = typeof CustomerLayoutProposalItemsItemSource[keyof typeof CustomerLayoutProposalItemsItemSource];
@@ -71,6 +120,20 @@ export const CustomerLayoutProposalItemsItemSource = {
   suggested: 'suggested',
 } as const;
 
+export type CustomerLayoutProposalItemsItemFitStatus = typeof CustomerLayoutProposalItemsItemFitStatus[keyof typeof CustomerLayoutProposalItemsItemFitStatus];
+
+
+export const CustomerLayoutProposalItemsItemFitStatus = {
+  unverified: 'unverified',
+  'footprint-verified': 'footprint-verified',
+  conflict: 'conflict',
+} as const;
+
+export type CustomerLayoutProposalItemsItemFit = {
+  status: CustomerLayoutProposalItemsItemFitStatus;
+  explanation: string;
+};
+
 export type CustomerLayoutProposalItemsItem = {
   productId: string;
   productName: string;
@@ -79,6 +142,12 @@ export type CustomerLayoutProposalItemsItem = {
   source: CustomerLayoutProposalItemsItemSource;
   guidance: string[];
   warnings: string[];
+  /** @nullable */
+  zoneId?: string | null;
+  /** @nullable */
+  wallId?: string | null;
+  orientation?: string;
+  fit?: CustomerLayoutProposalItemsItemFit;
 };
 
 export type CustomerLayoutProposalConflictsItem = {
@@ -108,6 +177,191 @@ export interface CustomerReferenceCapacity {
   message: string;
 }
 
+export type PhotoRoomAnalysisVersion = typeof PhotoRoomAnalysisVersion[keyof typeof PhotoRoomAnalysisVersion];
+
+
+export const PhotoRoomAnalysisVersion = {
+  NUMBER_2: 2,
+} as const;
+
+export type PhotoObservationConfidence = typeof PhotoObservationConfidence[keyof typeof PhotoObservationConfidence];
+
+
+export const PhotoObservationConfidence = {
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+  unknown: 'unknown',
+} as const;
+
+export type PhotoObservationProvenance = typeof PhotoObservationProvenance[keyof typeof PhotoObservationProvenance];
+
+
+export const PhotoObservationProvenance = {
+  'visually-observed': 'visually-observed',
+  'visually-estimated': 'visually-estimated',
+  unknown: 'unknown',
+} as const;
+
+export interface PhotoObservation {
+  /**
+     * @maxLength 350
+     * @nullable
+     */
+  description: string | null;
+  confidence: PhotoObservationConfidence;
+  provenance: PhotoObservationProvenance;
+}
+
+export type PhotoRoomWallPosition = typeof PhotoRoomWallPosition[keyof typeof PhotoRoomWallPosition];
+
+
+export const PhotoRoomWallPosition = {
+  left: 'left',
+  right: 'right',
+  back: 'back',
+  foreground: 'foreground',
+  unknown: 'unknown',
+} as const;
+
+export type PhotoRoomWall = PhotoObservation & ({
+  /** @maxLength 80 */
+  id: string;
+  label: string;
+  position: PhotoRoomWallPosition;
+  /** @nullable */
+  oppositeWallId: string | null;
+  /** @nullable */
+  usableForFurniture: boolean | null;
+  /** @nullable */
+  widthIn: null;
+  /** @nullable */
+  heightIn: null;
+});
+
+export type LocatedPhotoObservation = PhotoObservation & ({
+  /** @maxLength 80 */
+  id: string;
+  /**
+     * @maxLength 80
+     * @nullable
+     */
+  wallId: string | null;
+  /**
+     * @maxLength 350
+     * @nullable
+     */
+  position: string | null;
+});
+
+export type RoomPhotoObservationsDoorsAndOpeningsItemKind = typeof RoomPhotoObservationsDoorsAndOpeningsItemKind[keyof typeof RoomPhotoObservationsDoorsAndOpeningsItemKind];
+
+
+export const RoomPhotoObservationsDoorsAndOpeningsItemKind = {
+  door: 'door',
+  passage: 'passage',
+  archway: 'archway',
+  unknown: 'unknown',
+} as const;
+
+export type RoomPhotoObservationsWindowsItem = LocatedPhotoObservation & {
+  /** @nullable */
+  widthIn: null;
+  /** @nullable */
+  heightIn: null;
+};
+
+export type RoomPhotoObservationsDoorsAndOpeningsItem = LocatedPhotoObservation & ({
+  kind: RoomPhotoObservationsDoorsAndOpeningsItemKind;
+  /** @nullable */
+  widthIn: null;
+  /** @nullable */
+  swingsIntoRoom: boolean | null;
+});
+
+export type RoomPhotoObservationsExistingFurnitureItem = LocatedPhotoObservation & ({
+  /** @nullable */
+  productType: string | null;
+});
+
+export type RoomPhotoObservationsFocalArea = PhotoObservation & ({
+  /** @nullable */
+  wallId: string | null;
+});
+
+export type RoomPhotoObservationsUsableFurnitureZonesItem = LocatedPhotoObservation & {
+  suitableFor: string[];
+  blockedBy: string[];
+};
+
+export type RoomPhotoObservationsDimensions = {
+  /** @nullable */
+  roomWidthFt: null;
+  /** @nullable */
+  roomLengthFt: null;
+  /** @nullable */
+  ceilingHeightFt: null;
+};
+
+export interface RoomPhotoObservations {
+  roomType: PhotoObservation;
+  visibleWalls: PhotoRoomWall[];
+  windows: RoomPhotoObservationsWindowsItem[];
+  doorsAndOpenings: RoomPhotoObservationsDoorsAndOpeningsItem[];
+  permanentFeatures: LocatedPhotoObservation[];
+  existingFurniture: RoomPhotoObservationsExistingFurnitureItem[];
+  focalArea: RoomPhotoObservationsFocalArea;
+  ceilingFixtures: LocatedPhotoObservation[];
+  circulationPaths: LocatedPhotoObservation[];
+  usableFurnitureZones: RoomPhotoObservationsUsableFurnitureZonesItem[];
+  relativeScale: PhotoObservation;
+  dimensions: RoomPhotoObservationsDimensions;
+  unknowns: string[];
+}
+
+export interface PhotoRoomAnalysis {
+  version: PhotoRoomAnalysisVersion;
+  sourceSha256: string;
+  analyzedAt: string;
+  provider: string;
+  observations: RoomPhotoObservations;
+}
+
+export type MeasuredRoomValueProvenance = typeof MeasuredRoomValueProvenance[keyof typeof MeasuredRoomValueProvenance];
+
+
+export const MeasuredRoomValueProvenance = {
+  'user-measured': 'user-measured',
+  unknown: 'unknown',
+} as const;
+
+export interface MeasuredRoomValue {
+  /** @nullable */
+  value: number | null;
+  provenance: MeasuredRoomValueProvenance;
+}
+
+export type EffectiveCustomerMeasurementsWallWidthsIn = {[key: string]: MeasuredRoomValue};
+
+export type EffectiveCustomerMeasurementsDoorWidthsIn = {[key: string]: MeasuredRoomValue};
+
+export type EffectiveCustomerMeasurementsWindowWidthsIn = {[key: string]: MeasuredRoomValue};
+
+export type EffectiveCustomerMeasurementsZoneDimensionsIn = {[key: string]: {
+  widthIn: MeasuredRoomValue;
+  depthIn: MeasuredRoomValue;
+}};
+
+export interface EffectiveCustomerMeasurements {
+  roomWidthFt: MeasuredRoomValue;
+  roomLengthFt: MeasuredRoomValue;
+  ceilingHeightFt: MeasuredRoomValue;
+  wallWidthsIn: EffectiveCustomerMeasurementsWallWidthsIn;
+  doorWidthsIn: EffectiveCustomerMeasurementsDoorWidthsIn;
+  windowWidthsIn: EffectiveCustomerMeasurementsWindowWidthsIn;
+  zoneDimensionsIn: EffectiveCustomerMeasurementsZoneDimensionsIn;
+}
+
 export interface AppDraftState {
   id: string;
   token?: string;
@@ -121,6 +375,11 @@ export interface AppDraftState {
   compilerWordCount?: number;
   proposal?: CustomerLayoutProposal;
   referenceCapacity?: CustomerReferenceCapacity;
+  roomAnalysis?: PhotoRoomAnalysis;
+  measurements?: CustomerMeasurements;
+  effectiveMeasurements?: EffectiveCustomerMeasurements;
+  analysisError?: string;
+  architectureRequest?: string;
   products: AppDraftStateProductsItem[];
 }
 

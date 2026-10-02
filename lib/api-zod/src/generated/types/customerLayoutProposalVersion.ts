@@ -11,4 +11,5 @@ export type CustomerLayoutProposalVersion = typeof CustomerLayoutProposalVersion
 
 export const CustomerLayoutProposalVersion = {
   NUMBER_1: 1,
+  NUMBER_2: 2,
 } as const;

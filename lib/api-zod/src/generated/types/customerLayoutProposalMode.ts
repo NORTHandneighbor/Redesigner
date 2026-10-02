@@ -11,4 +11,5 @@ export type CustomerLayoutProposalMode = typeof CustomerLayoutProposalMode[keyof
 
 export const CustomerLayoutProposalMode = {
   'unmeasured-concept': 'unmeasured-concept',
+  'photo-aware': 'photo-aware',
 } as const;

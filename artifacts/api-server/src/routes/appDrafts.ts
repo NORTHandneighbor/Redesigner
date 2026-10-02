@@ -1,6 +1,6 @@
 import { Router } from "express";
 import type { AppDraftService } from "../lib/appDraftService.js";
-import { PrepareAppDraftBody } from "@workspace/api-zod";
+import { PrepareAppDraftBody, UpdateCustomerMeasurementsBody } from "@workspace/api-zod";
 
 export function createAppDraftRouter(deps: {
   service: AppDraftService;
@@ -9,7 +9,7 @@ export function createAppDraftRouter(deps: {
   token(id: string): string;
   validToken(id: string, token: string): boolean;
   read(id: string, name: string): Promise<Buffer>;
-  limit?(scope: "prepare" | "execute", key: string): Promise<boolean>;
+  limit?(scope: "prepare" | "execute" | "analyze", key: string): Promise<boolean>;
 }) {
   const router = Router();
   router.use("/image-gen/drafts", (_req, res, next) => {
@@ -76,6 +76,32 @@ export function createAppDraftRouter(deps: {
       req.log?.warn({ err: error }, "Customer selection preparation blocked; saved layout unchanged");
       res.status(422).json({ error: error instanceof Error && /capacity|photos|conflict|missing|already|expired/i.test(error.message)
         ? error.message : "This selection could not be prepared. Your proposed layout and every selected item are still saved; no image was requested." });
+    }
+  });
+  router.post("/image-gen/drafts/:id/analyze", async (req, res) => {
+    if (deps.limit && !await deps.limit("analyze", req.ip ?? "anonymous")) {
+      res.status(429).json({ error: "Room analysis limit reached. Your full selection remains saved." }); return;
+    }
+    try {
+      const claim = await deps.service.claimAnalysis(String(req.params.id));
+      res.status(202).json({ ...claim, token: deps.token(claim.id) });
+      // Only this explicit user request continues a vision call. No scheduled recovery.
+      void deps.service.runAnalysis(claim).catch(error => req.log?.error({ err: error }, "Room analysis continuation failed; no automatic retry"));
+    } catch {
+      res.status(409).json({ error: "Room analysis is already in progress or this selection is unavailable. Read its status; do not automatically resubmit." });
+    }
+  });
+  router.post("/image-gen/drafts/:id/measurements", async (req, res) => {
+    const parsed = UpdateCustomerMeasurementsBody.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: "Enter positive measurements in the labeled units. Nothing was changed." }); return; }
+    if (deps.limit && !await deps.limit("prepare", req.ip ?? "anonymous")) {
+      res.status(429).json({ error: "Measurement update limit reached. Your previous values are still saved." }); return;
+    }
+    try {
+      const state = await deps.service.updateMeasurements(String(req.params.id), parsed.data);
+      res.json({ ...state, token: deps.token(state.id) });
+    } catch {
+      res.status(422).json({ error: "Measurements could not be updated while this selection has an active attempt or is unavailable. No image was requested." });
     }
   });
   router.get("/image-gen/drafts/:id", async (req, res) => {

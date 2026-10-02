@@ -15,6 +15,11 @@ actual uploaded photograph, with uncertainty marked unknown and user-entered
 measurements overriding visual estimates. Preserve architecture and camera
 by default; architectural changes require an explicit, scoped user request.
 
+If photo analysis fails, preserve the uploaded room, every selection,
+preferences and measurements, and stop placement preparation until an
+explicit retry. Generic placement suggestions are not an acceptable
+fallback for this customer workflow.
+
 With missing measurements, fit must remain estimated: do not invent room
 dimensions or claim a particular rug size is verified. Product-specific
 guidance belongs only with relevant selections. Keep technical prompt counts

@@ -4,7 +4,8 @@ import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { AppDraftDependencies, DraftPrepareInput, DraftState, CustomerCatalogSelection, Manifest } from "./appDraftService.js";
-import { proposeUnmeasuredRoomLayout, type UnmeasuredLayoutProposal } from "./roomLayoutPlan.js";
+import type { CustomerLayoutProposal, UnmeasuredLayoutProposal } from "./roomLayoutPlan.js";
+import { validateCustomerMeasurements } from "./roomAnalysisPhoto.js";
 import { catalogConfigurationGuidance, DRAFT_SECTIONAL_POLICY } from "./draftSectionalConfiguration.js";
 import { DRAFT_USER_BRIEF_POLICY } from "./draftUserRendererBrief.js";
 import { checkReferenceCapacity } from "./referenceCapacity.js";
@@ -13,22 +14,23 @@ import { buildAppDraftPlan } from "./appDraftPlan.js";
 import { savedPlanHash } from "./savedPlanExecution.js";
 
 const json = (x: unknown) => Buffer.from(JSON.stringify(x, null, 2) + "\n");
-interface SavedSelection {
+export interface SavedSelection {
   roomType: string; direction: string; sourceSha256: string;
   products: Array<{
     candidate: CustomerCatalogSelection["candidate"];
     preference: string;
+    dimensions?: { widthIn?: number | null; depthIn?: number | null; heightIn?: number | null };
     references: Array<{ file: string; sha256?: string; error?: string }>;
   }>;
 }
-function validateProposal(proposal: UnmeasuredLayoutProposal, saved: SavedSelection): void {
+export function validateProposal(proposal: CustomerLayoutProposal, saved: SavedSelection): void {
   assert.equal(proposal.verifiedFit, false, "Unmeasured layout cannot claim verified fit");
   assert.equal(proposal.roomDimensions, null, "Room dimensions must not be invented");
-  assert.equal(proposal.mode, "unmeasured-concept");
+  assert.equal(proposal.mode, "photo-aware", "Customer placements require photo analysis");
   assert.deepEqual(proposal.items.map(i => i.productId).sort(), saved.products.map(p => p.candidate.id).sort(),
     "Proposed layout must account for every selected item exactly once");
   for (const p of saved.products) {
-    const item = proposal.items.find(i => i.productId === p.candidate.id)!;
+    const item: UnmeasuredLayoutProposal["items"][number] = proposal.items.find(i => i.productId === p.candidate.id)!;
     assert.equal(item.productName, p.candidate.name, "Planner substituted a catalog product");
     assert.equal(item.preference, p.preference, "Planner changed a placement preference");
     assert(item.placementIntent.trim().length && item.placementIntent.length <= 500, "Layout placement is missing or exceeds its supported length");
@@ -45,12 +47,12 @@ export async function saveCustomerSelection(
 ): Promise<DraftState> {
   assert(data.products.length >= 1 && data.products.length <= 12, "Save one to twelve selected products");
   assert.equal(new Set(data.products.map(p => p.productId)).size, data.products.length, "Duplicate selected product IDs");
+  validateCustomerMeasurements(data.measurements ?? {});
   const id = randomUUID();
   const original = await d.source(data.storageKey);
   const sourceBytes = await png(original);
   const saved: SavedSelection = { roomType: data.roomType, direction: data.direction,
     sourceSha256: sha256(sourceBytes), products: [] };
-  const planningProducts = [];
   const files = new Map<string, Buffer>([["source-upload.bin", original], ["original-room.png", sourceBytes]]);
   for (const [i, selected] of data.products.entries()) {
     let resolved: CustomerCatalogSelection;
@@ -76,28 +78,20 @@ export async function saveCustomerSelection(
         references.push({ file, error: ref.error ?? "Required product photo could not be retained." });
       }
     }
-    saved.products.push({ candidate: resolved.candidate, preference, references });
-    planningProducts.push({ ...resolved.candidate, widthIn: resolved.widthIn, depthIn: resolved.depthIn,
-      heightIn: resolved.heightIn, placementPreference: preference,
-      configurationGuidance: catalogConfigurationGuidance(resolved.candidate) });
+    saved.products.push({ candidate: resolved.candidate, preference, references,
+      dimensions: { widthIn: resolved.widthIn, depthIn: resolved.depthIn, heightIn: resolved.heightIn } });
   }
-  const proposal = d.proposeLayout ? await d.proposeLayout(planningProducts) : proposeUnmeasuredRoomLayout(planningProducts);
-  validateProposal(proposal, saved);
   const capacity = checkReferenceCapacity(saved.products.map(p => ({
     productId: p.candidate.id, required: p.references.length, available: p.references.filter(r => r.sha256).length,
   })));
-  for (const productId of capacity.missingProductIds) proposal.conflicts.push({
-    code: "missing-reference", productIds: [productId], blocking: true,
-    message: `${saved.products.find(p => p.candidate.id === productId)!.candidate.name}: a required product photo is missing. The item remains selected.`,
-  });
   const state: DraftState = {
-    id, status: "layout-review", approved: false, estimatedFit: true,
+    id, status: "analysis-required", approved: false, estimatedFit: true,
     roomType: data.roomType, direction: data.direction,
     createdAt: new Date().toISOString(), executeBefore: Number(data.sourceToken.split(".")[0]) * 1000,
     products: saved.products.map(p => ({ productId: p.candidate.id, name: p.candidate.name,
-      preference: p.preference, placementIntent: proposal.items.find(i => i.productId === p.candidate.id)!.placementIntent,
+      preference: p.preference,
       referenceAvailable: Boolean(p.references[0]?.sha256) })),
-    proposal, referenceCapacity: capacity,
+    referenceCapacity: capacity, measurements: data.measurements ?? {}, architectureRequest: data.architectureRequest ?? "",
   };
   for (const [file, bytes] of files) await d.write(id, file, bytes);
   await d.write(id, "customer-selection.json", json(saved));
@@ -105,7 +99,9 @@ export async function saveCustomerSelection(
   return state;
 }
 export async function prepareSavedCustomerSelection(d: AppDraftDependencies, state: DraftState): Promise<DraftState> {
-  if (state.status === "prepared" && state.proposal) return state; // safe idempotent repeat
+  if (!state.roomAnalysis || state.proposal?.mode !== "photo-aware" || !state.effectiveMeasurements)
+    throw new Error("Room analysis is required before preparing placements or an image. Every selection remains saved.");
+  if (state.status === "prepared") return state; // safe idempotent repeat
   if (state.status !== "layout-review") throw new Error("This selection is already prepared or no longer editable.");
   if (!state.executeBefore || Date.now() > state.executeBefore) throw new Error("Photo authorization expired. The selection remains saved; upload the room again before preparing an image.");
   const saved = JSON.parse((await d.read(state.id, "customer-selection.json")).toString()) as SavedSelection;
@@ -117,6 +113,7 @@ export async function prepareSavedCustomerSelection(d: AppDraftDependencies, sta
   if (state.proposal!.conflicts.some(c => c.blocking)) throw new Error("Resolve the highlighted layout conflicts before preparing an image. Every selected item remains saved.");
   const sourceBytes = await d.read(state.id, "original-room.png");
   assert.equal(sha256(sourceBytes), saved.sourceSha256, "Saved source room changed");
+  assert.equal(state.roomAnalysis.sourceSha256, saved.sourceSha256, "Room Analysis belongs to a different photograph");
   const products = await Promise.all(saved.products.map(async p => ({
     candidate: p.candidate, bytes: await d.read(state.id, p.references[0].file), sha256: p.references[0].sha256!,
     placementIntent: state.proposal!.items.find(i => i.productId === p.candidate.id)!.placementIntent,
@@ -133,6 +130,11 @@ export async function prepareSavedCustomerSelection(d: AppDraftDependencies, sta
       userPlacementIntents: plan.catalogSelections.map(s => s.placementIntent),
       sectionalConfigurationPolicy: DRAFT_SECTIONAL_POLICY, userAuthoredDraftBrief: DRAFT_USER_BRIEF_POLICY,
       customerSelection: true, additionalReferences,
+      customerRoomContext: {
+        roomAnalysis: state.roomAnalysis, measurements: state.measurements ?? {},
+        effectiveMeasurements: state.effectiveMeasurements, architectureRequest: state.architectureRequest ?? "",
+        proposal: state.proposal,
+      },
       source: { bytes: sourceBytes, sha256: saved.sourceSha256 }, products,
     };
     await prepareDraftOnlyRender(input);
@@ -140,6 +142,7 @@ export async function prepareSavedCustomerSelection(d: AppDraftDependencies, sta
       plan, expectedPlanHash: input.expectedPlanHash, userPlacementIntents: input.userPlacementIntents,
       sectionalConfigurationPolicy: input.sectionalConfigurationPolicy, userAuthoredDraftBrief: input.userAuthoredDraftBrief,
       customerSelection: true, source: { sha256: saved.sourceSha256 },
+      customerRoomContext: input.customerRoomContext,
       products: products.map(p => ({ candidate: p.candidate, sha256: p.sha256 })),
       additionalReferences: additionalReferences.map(({ productId, sha256 }) => ({ productId, sha256 })),
     };

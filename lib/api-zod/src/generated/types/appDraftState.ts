@@ -8,7 +8,10 @@
 import type { AppDraftStateProductsItem } from './appDraftStateProductsItem';
 import type { AppDraftStateStatus } from './appDraftStateStatus';
 import type { CustomerLayoutProposal } from './customerLayoutProposal';
+import type { CustomerMeasurements } from './customerMeasurements';
 import type { CustomerReferenceCapacity } from './customerReferenceCapacity';
+import type { EffectiveCustomerMeasurements } from './effectiveCustomerMeasurements';
+import type { PhotoRoomAnalysis } from './photoRoomAnalysis';
 
 export interface AppDraftState {
   id: string;
@@ -23,5 +26,10 @@ export interface AppDraftState {
   compilerWordCount?: number;
   proposal?: CustomerLayoutProposal;
   referenceCapacity?: CustomerReferenceCapacity;
+  roomAnalysis?: PhotoRoomAnalysis;
+  measurements?: CustomerMeasurements;
+  effectiveMeasurements?: EffectiveCustomerMeasurements;
+  analysisError?: string;
+  architectureRequest?: string;
   products: AppDraftStateProductsItem[];
 }

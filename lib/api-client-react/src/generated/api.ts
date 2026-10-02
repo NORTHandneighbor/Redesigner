@@ -32,6 +32,7 @@ import type {
   ConfirmEmailChangeParams,
   CreateHomeImageRequest,
   CreateHomeImageVariantRequest,
+  CustomerMeasurements,
   DeleteCatalogItem200,
   DesignerRoomDetail,
   DesignerRoomSummary,
@@ -379,6 +380,147 @@ export const usePrepareCustomerSelection = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getPrepareCustomerSelectionMutationOptions(options));
+    }
+
+export const getAnalyzeCustomerRoomUrl = (id: string,) => {
+
+
+
+
+  return `/api/image-gen/drafts/${id}/analyze`
+}
+
+/**
+ * @summary Explicitly analyze the saved room photo; never generate an image
+ */
+export const analyzeCustomerRoom = async (id: string, options?: RequestInit): Promise<AppDraftState> => {
+
+  return customFetch<AppDraftState>(getAnalyzeCustomerRoomUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getAnalyzeCustomerRoomMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof analyzeCustomerRoom>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof analyzeCustomerRoom>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['analyzeCustomerRoom'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof analyzeCustomerRoom>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  analyzeCustomerRoom(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AnalyzeCustomerRoomMutationResult = NonNullable<Awaited<ReturnType<typeof analyzeCustomerRoom>>>
+
+    export type AnalyzeCustomerRoomMutationError = ErrorType<void>
+
+    /**
+ * @summary Explicitly analyze the saved room photo; never generate an image
+ */
+export const useAnalyzeCustomerRoom = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof analyzeCustomerRoom>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof analyzeCustomerRoom>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getAnalyzeCustomerRoomMutationOptions(options));
+    }
+
+export const getUpdateCustomerMeasurementsUrl = (id: string,) => {
+
+
+
+
+  return `/api/image-gen/drafts/${id}/measurements`
+}
+
+/**
+ * @summary Save authoritative measurements and replan from existing observations without a vision or image call
+ */
+export const updateCustomerMeasurements = async (id: string,
+    customerMeasurements: CustomerMeasurements, options?: RequestInit): Promise<AppDraftState> => {
+
+  return customFetch<AppDraftState>(getUpdateCustomerMeasurementsUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(customerMeasurements)
+  }
+);}
+
+
+
+
+export const getUpdateCustomerMeasurementsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCustomerMeasurements>>, TError,{id: string;data: BodyType<CustomerMeasurements>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCustomerMeasurements>>, TError,{id: string;data: BodyType<CustomerMeasurements>}, TContext> => {
+
+const mutationKey = ['updateCustomerMeasurements'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCustomerMeasurements>>, {id: string;data: BodyType<CustomerMeasurements>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateCustomerMeasurements(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCustomerMeasurementsMutationResult = NonNullable<Awaited<ReturnType<typeof updateCustomerMeasurements>>>
+    export type UpdateCustomerMeasurementsMutationBody = BodyType<CustomerMeasurements>
+    export type UpdateCustomerMeasurementsMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Save authoritative measurements and replan from existing observations without a vision or image call
+ */
+export const useUpdateCustomerMeasurements = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCustomerMeasurements>>, TError,{id: string;data: BodyType<CustomerMeasurements>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCustomerMeasurements>>,
+        TError,
+        {id: string;data: BodyType<CustomerMeasurements>},
+        TContext
+      > => {
+      return useMutation(getUpdateCustomerMeasurementsMutationOptions(options));
     }
 
 export const getGetAppDraftAssetUrl = (id: string,

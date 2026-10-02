@@ -8,11 +8,14 @@ import { createAppDraftRouter } from "../routes/appDrafts.js";
 import { isValidGenerateToken, statusTokenFor, isValidStatusToken } from "./shopToken.js";
 import { previewDiagnosticsOnly, previewBackgroundTasksPaused } from "./previewDiagnostics.js";
 import { createRateLimiter } from "./rateLimit.js";
+import { analyzeSourceRoom } from "./roomAnalysis.js";
+import { logger } from "./logger.js";
 
 const storage = new ObjectStorageService();
 const limits = {
   prepare: createRateLimiter({ scope: "app-draft-prepare", limit: 20, windowMs: 60 * 60 * 1000 }),
   execute: createRateLimiter({ scope: "app-draft-execute", limit: 6, windowMs: 60 * 60 * 1000 }),
+  analyze: createRateLimiter({ scope: "app-draft-analyze", limit: 6, windowMs: 60 * 60 * 1000 }),
 };
 const read = async (id: string, name: string) => {
   const file = await storage.getObjectEntityFile(`/objects/drafts/${id}/${name}`);
@@ -24,6 +27,11 @@ const service = new AppDraftService({
     id, name, bytes, name.endsWith(".png") ? "image/png" : name.endsWith(".json") ? "application/json" : "application/octet-stream", exclusive,
   ),
   source: async key => (await (await storage.getObjectEntityFile(key)).download())[0],
+  analyzeRoom: async ({ id, sourceSha256, roomType, attempt }) => {
+    const url = await storage.getSignedDownloadUrl(`/objects/drafts/${id}/original-room.png`);
+    return analyzeSourceRoom(url, `customer-photo:${sourceSha256}`, roomType, logger, undefined,
+      { schemaVersion: 2, sourceSha256, retryFailed: attempt > 1 });
+  },
   product: async id => {
     const [row] = await db.select().from(catalogItems).where(eq(catalogItems.id, id));
     if (!row) throw new Error("Selected catalog product no longer exists.");
