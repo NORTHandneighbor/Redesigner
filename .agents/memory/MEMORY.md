@@ -34,7 +34,7 @@
 - [Immutable acceptance artifacts](immutable-acceptance-artifacts.md) — validation runs need unique report/image names plus a content hash; shared filenames can silently pair old reports with new images.
 - [Renderer authority hierarchy](renderer-authority-hierarchy.md) — fresh jobs clear all movables and use verified catalog products only; architecture/camera stay locked, legacy policy stays frozen.
 - [Adaptive composition richness](adaptive-composition-richness.md) — layer supporting decor by unresolved design-role coverage and eligible surfaces, never a fixed object count.
-- [RoomProgram catalog intent](roomprogram-catalog-intent.md) — existing function-critical furnishings are preservation facts, not catalog roles; cast only explicit opportunities.
+- [RoomProgram catalog intent](roomprogram-catalog-intent.md) — legacy preservation is scoped; fresh briefs use catalog availability, not inherited movable anchors or estimated fit limits.
 - [Design Director V2 boundary](design-director-v2-boundary.md) — fresh customer policy supersedes legacy V2 freedoms; keep frozen jobs and experimental creative planning isolated.
 - [Visual-exemplar experiment](visual-exemplar-experiment.md) — near-identical exemplars can improve composition language while steering the Director toward copied room-specific arrangements.
 - [V2 correction candidate snapshot](v2-correction-candidate-snapshot.md) — revalidate corrections against post-conflict eligible products, not the original candidate set.
