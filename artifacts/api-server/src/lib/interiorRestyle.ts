@@ -3,6 +3,7 @@ import { validateGeneratedImage } from "./technicalImageQuality.js";
 import fs from "fs";
 import path from "path";
 import { buildGradingImageInputs, boundGradingSchema, parseBoundGradingResponse, GRADING_IMAGE_AUTHORITY } from "./gradingImageIdentity.js";
+import { gradeFromFrozenObservations } from "./managedPostRenderEvidence.js";
 import {
   editRoomWithReferences,
   MAX_PRODUCT_REFERENCES,
@@ -3078,7 +3079,7 @@ function isCompletePostRenderReport(
 async function invokeManagedPostRenderQuality(
   originalUrl: string,
   generatedUrl: string,
-  systemPrompt: string,
+  requestedStyle: string,
   log: PipelineLogger,
   expectations: readonly RequiredVisibleInterventionExpectation[],
   catalogReferences: readonly CatalogGradeReference[],
@@ -3094,6 +3095,8 @@ async function invokeManagedPostRenderQuality(
     const gradingInputs = buildGradingImageInputs(originalUrl, generatedUrl, preparedReferences);
     log.info({ grader_provider: "managed_openai", image_manifest: gradingInputs.manifest },
       "Frozen final QC image identities");
+    const report = await gradeFromFrozenObservations(gradingInputs, requestedStyle, expectations, catalogReferences,
+      requireFreshCatalogCompliance, async (name, prompt, userContent, schema) => {
     const response = await fetch(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {
       method: "POST",
       headers: {
@@ -3103,21 +3106,21 @@ async function invokeManagedPostRenderQuality(
       body: JSON.stringify({
         model: "gpt-5.4-mini",
         messages: [
-          { role: "system", content: `${systemPrompt} ${GRADING_IMAGE_AUTHORITY}` },
+          { role: "system", content: prompt },
           {
             role: "user",
-            content: gradingInputs.content,
+            content: userContent,
           },
         ],
         response_format: {
           type: "json_schema",
           json_schema: {
-            name: "post_render_quality",
+            name,
             strict: true,
-            schema: boundGradingSchema(postRenderQualityJsonSchema(requireFreshCatalogCompliance), catalogReferences),
+            schema,
           },
         },
-        max_completion_tokens: 3200,
+        max_completion_tokens: 9000,
         temperature: 0,
       }),
       signal: AbortSignal.timeout(60_000),
@@ -3134,18 +3137,16 @@ async function invokeManagedPostRenderQuality(
               ? String((part as { text: string }).text) : "",
         ).join("")
       : String(content ?? "");
-    const bound = parseBoundGradingResponse(JSON.parse(raw), catalogReferences, expectations.length, gradingInputs.manifest);
-    const report = normalisePostRenderQualityReport(bound.report, requireFreshCatalogCompliance);
-    if (!report || !isCompletePostRenderReport(
-      report, expectations, catalogReferences, requireFreshCatalogCompliance,
-    )) {
+    return JSON.parse(raw);
+    });
+    if (!isCompletePostRenderReport(report, expectations, catalogReferences, requireFreshCatalogCompliance)) {
       throw new Error("Managed post-render QC returned an incomplete report");
     }
     log.info(
       { grader_provider: "managed_openai", grader_outcome: "ran" },
       "Managed report-only post-render QC ran successfully",
     );
-    return { ...report, imageEvidence: bound.imageEvidence };
+    return report;
   } catch (err) {
     log.info(
       { grader_provider: "managed_openai", grader_outcome: "skipped_error", err: String(err) },
@@ -3183,12 +3184,6 @@ export async function gradePostRenderQuality(
     return null;
   }
 
-  const systemPrompt = buildPostRenderQualitySystemPrompt(
-    requestedStyle,
-    expectations,
-    catalogReferences.length > 0,
-    requireFreshCatalogCompliance,
-  );
   log.info(
     { grader_provider: "replicate_scout", grader_outcome: "unsupported_vision_schema" },
     "Scout's text-only adapter cannot grade images; final QC uses managed vision directly",
@@ -3196,7 +3191,7 @@ export async function gradePostRenderQuality(
   return invokeManagedPostRenderQuality(
     boundedOriginal,
     boundedGenerated,
-    systemPrompt,
+    requestedStyle,
     log,
     expectations,
     catalogReferences,

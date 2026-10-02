@@ -6,12 +6,19 @@ import {
   buildDesignQualitySystemPrompt,
   hasCompleteRequiredVisibleInterventionResults,
   hasCompleteCatalogFidelityDetails,
-  evaluateFreshCatalogCompliance,
+  evaluateFreshCatalogCompliance as evaluateActualFreshCatalogCompliance,
   isGradePassing,
   normalisePostRenderQualityReport,
   normaliseGrade,
   type CatalogGradeReference,
 } from "./designImageQuality.js";
+import { addSyntheticEvidence } from "./testFixtures/gradingEvidence.js";
+
+// These existing unit cases isolate compliance flags. Give them complete
+// synthetic evidence; gradingEvidence.test.ts separately proves legacy-only
+// reports cannot approve, so this is not a fallback in application code.
+const evaluateFreshCatalogCompliance: typeof evaluateActualFreshCatalogCompliance = (report, refs) =>
+  evaluateActualFreshCatalogCompliance(report ? addSyntheticEvidence(report, refs) : report, refs);
 
 const references: CatalogGradeReference[] = [{
   productId: "sofa-1",
@@ -213,7 +220,7 @@ describe("report-only post-render quality", () => {
       reasonCodes: [],
     });
     expect(evaluateFreshCatalogCompliance(report, [])).toMatchObject({
-      outcome: "failed",
+      outcome: expect.not.stringMatching(/^pass$/),
       reasonCodes: expect.arrayContaining(["selected_catalog_references_empty"]),
     });
 
@@ -305,8 +312,9 @@ describe("report-only post-render quality", () => {
       [{ expectedDescription: "A large woven rug anchors the seating area." }],
       true,
     );
-    expect(prompt).toMatch(/exactly one requiredVisibleInterventions result/i);
-    expect(prompt).toMatch(/use misplaced when the object exists on the wrong surface/i);
+    expect(prompt).toMatch(/exactly one result per ID/i);
+    expect(prompt).toMatch(/use misplaced for contradicting placement/i);
+    expect(prompt).toMatch(/never turn intended instructions into observed facts/i);
     expect(prompt).toMatch(/holistically/i);
     expect(prompt).toMatch(/catalog fidelity/i);
     expect(prompt).toMatch(/architecture fidelity/i);

@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { addSyntheticEvidence } from "./testFixtures/gradingEvidence.js";
+import { identifyRequirements } from "./gradingRequirements.js";
+import { normalisePostRenderQualityReport } from "./designImageQuality.js";
 import sharp from "sharp";
 
 const mockUpdate = vi.hoisted(() => vi.fn());
@@ -1360,7 +1363,20 @@ describe("Design Director V2 orchestration", () => {
       graded: true,
       structuralGrade: null,
     });
-    mockGradePostRenderQuality.mockResolvedValue(freshPassReport);
+    mockGradePostRenderQuality.mockImplementation(async (
+      _source: unknown, _output: unknown, _style: unknown,
+      expected: import("./designImageQuality.js").RequiredVisibleInterventionExpectation[],
+      _logger: unknown, references: import("./designImageQuality.js").CatalogGradeReference[],
+    ) => {
+      const requirements = identifyRequirements(expected);
+      const report = normalisePostRenderQualityReport(freshPassReport, true)!;
+      report.requiredVisibleInterventions = requirements.map(e => ({
+        requirementId: e.requirementId, expectedDescription: e.expectedDescription,
+        realization: "realized", confidence: .95, evidence: "Synthetic fixture satisfies its grounded requirement.",
+        observationIds: [],
+      }));
+      return { ...addSyntheticEvidence(report, references), requirementExpectations: requirements };
+    });
 
     startDesignDirectorV2Job("fresh-clean-render", { info: vi.fn() });
     await vi.waitFor(() => expect(mockSet).toHaveBeenCalledWith(expect.objectContaining({
@@ -1369,6 +1385,9 @@ describe("Design Director V2 orchestration", () => {
 
     expect(mockGradePostRenderQuality).toHaveBeenCalledOnce();
     expect(mockGradePostRenderQuality.mock.calls[0]?.[6]).toBe(true);
+    expect(mockGradePostRenderQuality.mock.calls[0]?.[3]).toEqual(expect.arrayContaining([
+      expect.objectContaining({ requirementId: "placement:selected-product", productId: "selected-product" }),
+    ]));
     expect(mockCallInteriorDesign).toHaveBeenCalledOnce();
     expect(mockRecordGeneratedImageProducts).toHaveBeenCalledOnce();
     expect(mockSet.mock.calls.some(([fields]) =>

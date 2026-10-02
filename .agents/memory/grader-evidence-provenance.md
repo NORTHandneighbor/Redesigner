@@ -50,4 +50,6 @@ wall and overlooked visible fixed-landmark frame drift.
 **How to apply:** Report identity-contract success and semantic accuracy
 separately. A model's claimed compliance pass must not override supported
 visual defects. Keep response-contract failures distinct from those defects,
-and never silently repair a rejected report into an approval.
+and never silently repair a rejected report into an approval. Keep intended
+placements and audit verdicts out of the initial observation step; only compare
+them after spatial and landmark observations are frozen.

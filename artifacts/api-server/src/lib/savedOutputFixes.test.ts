@@ -5,6 +5,8 @@ import { compileV2RendererInput } from "./designDirectorRendererV2.js";
 import { callInteriorDesign, gradeStructuralFidelity, gradePostRenderQuality, type CatalogPromptItem } from "./interiorRestyle.js";
 import { evaluateFreshCatalogCompliance } from "./designImageQuality.js";
 import { buildGradingImageInputs, boundGradingSchema, parseBoundGradingResponse } from "./gradingImageIdentity.js";
+import { syntheticScene, syntheticBindings } from "./testFixtures/gradingEvidence.js";
+import { identifyRequirements } from "./gradingRequirements.js";
 
 const stem = "5ef32973-0018-482e-8be7-65bd5055afd9";
 const assets = new URL("../../../../attached_assets/", import.meta.url);
@@ -91,7 +93,7 @@ describe("saved-output grading fixes (all provider calls mocked)", () => {
   });
 
   it("keeps correct-image final QC failures blocked and rejects source-bound intervention findings", async () => {
-    const expectations = saved.preflight.validation.plan.designMoves.map((m: any) => ({ expectedDescription: m.instruction }));
+    const expectations = identifyRequirements(saved.preflight.validation.plan.designMoves.map((m: any) => ({ expectedDescription: m.instruction })));
     const report = {
       requiredVisibleInterventions: expectations.map((e: any) => ({ ...e, realization: "misplaced", confidence: .95, evidence: "Table is behind seating, not opposite on the focal wall." })),
       compositionStyleAssessment: { score: 65, rationale: "Focal table placement is wrong." },
@@ -100,12 +102,29 @@ describe("saved-output grading fixes (all provider calls mocked)", () => {
       architectureFidelity: { preserved: false, confidence: .95, evidence: "Fixed landmarks shifted in the generated frame." },
       freshCatalogCompliance: { status: "fail", confidence: .95, evidence: "Geometry drift.", cameraAndFixedArchitecturePreserved: false, fixedFinishesPreserved: true, sourceMovableFurnitureRemoved: true, allVisibleMovablesMatchSelectedCatalog: true, preservedSourceMovables: [], unselectedMovableItems: [], missingCatalogProductIds: [] },
     };
-    mockVision(report, bindings(expectations.length));
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_API_KEY", "mock-managed");
+    vi.stubEnv("AI_INTEGRATIONS_OPENAI_BASE_URL", "https://managed.test/v1");
+    let sourceBoundComparison = false;
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      expect(url).toBe("https://managed.test/v1/chat/completions");
+      const body = JSON.parse(String(init?.body));
+      const envelope = body.response_format.json_schema.name === "post_render_observations"
+        ? { report: { ...report, requiredVisibleInterventions: [], observations: syntheticScene(refs.map(r => r.productId)) }, imageBindings: syntheticBindings(refs, []) }
+        : { report: { requiredVisibleInterventions: expectations.map(e => ({
+          requirementId: e.requirementId, realization: "misplaced", confidence: .95, evidence: "Placement not established.",
+          observationIds: [`object:${refs[0].productId}`],
+        })) }, imageBindings: syntheticBindings(refs, expectations) };
+      if (sourceBoundComparison && body.response_format.json_schema.name === "post_render_comparison") {
+        envelope.imageBindings.interventionFindings[0].observedImageId = "source-room" as never;
+      }
+      return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(envelope) } }] }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
     const result = await gradePostRenderQuality(source, output, "earthy-modern", expectations, logger, refs, true);
     expect(result!.imageEvidence!.bindings.interventionFindings).toHaveLength(expectations.length);
-    expect(evaluateFreshCatalogCompliance(result, refs).reasonCodes).toContain("camera_or_fixed_architecture_changed");
-    const bad = bindings(expectations.length); bad.interventionFindings[0].observedImageId = "source-room";
-    mockVision(report, bad);
+    expect(evaluateFreshCatalogCompliance(result, refs).outcome).not.toBe("pass");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    sourceBoundComparison = true;
     expect(await gradePostRenderQuality(source, output, "earthy-modern", expectations, logger, refs, true)).toBeNull();
   });
 

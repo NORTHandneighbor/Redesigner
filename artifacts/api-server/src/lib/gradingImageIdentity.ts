@@ -7,7 +7,7 @@ export interface GradingImageEvidence {
     evaluatedImageId: "generated-output";
     architectureSourceImageId: "source-room";
     catalogFindings: Array<{ productId: string; observedImageId: "generated-output"; referenceImageId: string }>;
-    interventionFindings: Array<{ index: number; observedImageId: "generated-output" }>;
+    interventionFindings: Array<{ index?: number; requirementId?: string; observedImageId: "generated-output" }>;
   };
 }
 
@@ -17,7 +17,7 @@ export const GRADING_IMAGE_AUTHORITY =
   "A movable seen only in source-room is not retained in generated-output. " +
   "Catalog images establish selected product identity, not permission to add their staging props. " +
   "Return report and imageBindings. Bind each catalog finding to generated-output and its exact catalog:<productId> reference; " +
-  "bind every required intervention by its zero-based index to generated-output. " +
+  "bind every required intervention by its supplied stable requirementId to generated-output; observation-only requests have no interventions. " +
   "Do not infer a violation from a prohibited item named in an instruction; verify it is visible in generated-output.";
 
 /** Inline bytes freeze the references received by the grader; no remote URL ambiguity. */
@@ -39,7 +39,7 @@ export function buildGradingImageInputs(source: string, generated: string, refer
   return { content, manifest };
 }
 
-export function boundGradingSchema(reportSchema: unknown, references: readonly CatalogGradeReference[]) {
+export function boundGradingSchema(reportSchema: unknown, references: readonly CatalogGradeReference[], requirements?: readonly string[]) {
   const generated = { type: "string", enum: ["generated-output"] };
   const productIds = references.map(r => r.productId);
   return {
@@ -66,8 +66,10 @@ export function boundGradingSchema(reportSchema: unknown, references: readonly C
           },
           interventionFindings: {
             type: "array", items: {
-              type: "object", additionalProperties: false, required: ["index", "observedImageId"],
-              properties: { index: { type: "integer", minimum: 0 }, observedImageId: generated },
+              type: "object", additionalProperties: false, required: [requirements ? "requirementId" : "index", "observedImageId"],
+              properties: requirements
+                ? { requirementId: { type: "string", ...(requirements.length ? { enum: requirements } : {}) }, observedImageId: generated }
+                : { index: { type: "integer", minimum: 0 }, observedImageId: generated },
             },
           },
         },
@@ -78,11 +80,16 @@ export function boundGradingSchema(reportSchema: unknown, references: readonly C
 
 /** Reject a usable-looking report if its observations are bound to another image. */
 export function parseBoundGradingResponse(
-  raw: unknown, references: readonly CatalogGradeReference[], interventionCount: number,
+  raw: unknown, references: readonly CatalogGradeReference[], interventionCount: number | readonly string[],
   manifest: GradingImageEvidence["manifest"],
 ): { report: unknown; imageEvidence: GradingImageEvidence } {
   const value = raw as { report?: unknown; imageBindings?: GradingImageEvidence["bindings"] };
   const b = value?.imageBindings;
+  const expectedImages = ["source-room", "generated-output", ...references.map(r => `catalog:${r.productId}`)];
+  if (manifest.length !== expectedImages.length || manifest.some((m, i) =>
+    m.imageNumber !== i + 1 || m.imageId !== expectedImages[i] || !/^[a-f0-9]{64}$/.test(m.sha256))) {
+    throw new Error("Missing or incorrect frozen image manifest");
+  }
   if (!value?.report || !b || b.evaluatedImageId !== "generated-output" ||
     b.architectureSourceImageId !== "source-room" || !Array.isArray(b.catalogFindings) ||
     !Array.isArray(b.interventionFindings)) throw new Error("Missing or incorrect grader image authority");
@@ -96,14 +103,17 @@ export function parseBoundGradingResponse(
     seen.add(finding.productId);
   }
   if (seen.size !== ids.size) throw new Error("Incomplete catalog image bindings");
-  const indices = new Set<number>();
+  const indices = new Set<number | string>();
   for (const finding of b.interventionFindings) {
-    if (!Number.isInteger(finding.index) || finding.index < 0 || finding.index >= interventionCount ||
-      indices.has(finding.index) || finding.observedImageId !== "generated-output") {
+    const id = Array.isArray(interventionCount) ? finding.requirementId : finding.index;
+    const valid = typeof interventionCount === "number"
+      ? typeof id === "number" && Number.isInteger(id) && id >= 0 && id < interventionCount
+      : typeof id === "string" && interventionCount.includes(id);
+    if (!valid || id === undefined || indices.has(id) || finding.observedImageId !== "generated-output") {
       throw new Error("Intervention finding attributed to the wrong image");
     }
-    indices.add(finding.index);
+    indices.add(id);
   }
-  if (indices.size !== interventionCount) throw new Error("Incomplete intervention image bindings");
+  if (indices.size !== (typeof interventionCount === "number" ? interventionCount : interventionCount.length)) throw new Error("Incomplete intervention image bindings");
   return { report: value.report, imageEvidence: { manifest, bindings: b } };
 }

@@ -28,3 +28,15 @@ the complete attempt, not merely the number of accepted image outputs.
 the failed plan and exact conflicts, report the failure, and request fresh
 authorization before another paid attempt. Keep unrelated automatic cleanup and
 old-job recovery disabled when the user requires historical records unchanged.
+
+A one-request live grading authorization does not silently authorize an
+observation-plus-comparison pair. Scope those as two sequential grading
+requests, not as a retry, before any future live verification.
+
+**Why:** Separating visual observation from requested placements prevents the
+grading prompt from supplying the very location the model must independently
+observe, but changes the number of provider requests needed for the check.
+
+**How to apply:** Offline fixes and mocked regressions need no live calls.
+Obtain explicit live scope before exercising both stages against saved images;
+do not reuse a single-request promise or approve a historical draft by default.

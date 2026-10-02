@@ -1,4 +1,5 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
+import { identifyRequirements, placementExpectations } from "./gradingRequirements.js";
 import {
   catalogItems,
   db,
@@ -121,7 +122,10 @@ async function gradeStoredV2Output(
     sourceUrl,
     `data:image/png;base64,${buffer.toString("base64")}`,
     job.styleId ?? "earthy-modern",
-    plan.designMoves.map((move) => ({ expectedDescription: move.instruction })),
+    identifyRequirements([
+      ...placementExpectations(plan.catalogSelections, selectedProducts),
+      ...plan.designMoves.map(move => ({ expectedDescription: move.instruction })),
+    ]),
     log,
     manifest.map((entry) => ({
       productId: entry.productId, productName: entry.productName,

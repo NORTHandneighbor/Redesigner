@@ -1,3 +1,7 @@
+import { parseGradingObservations, observationReasonCodes, type GradingObservations, type SpatialConstraint } from "./gradingObservations.js";
+import { identifyRequirements, requirementId, assessRequirementEvidence } from "./gradingRequirements.js";
+import { parseBoundGradingResponse } from "./gradingImageIdentity.js";
+
 export interface CatalogProductFidelityFinding {
   product_id: string;
   detected: boolean;
@@ -25,10 +29,15 @@ export interface CatalogGradeReference {
  * second rendering pass.
  */
 export interface RequiredVisibleInterventionExpectation {
+  requirementId?: string;
+  productId?: string;
+  spatialConstraints?: SpatialConstraint[];
   expectedDescription: string;
 }
 
 export interface RequiredVisibleInterventionResult {
+  requirementId?: string;
+  observationIds?: string[];
   expectedDescription: string;
   realization: "requested" | "realized" | "misplaced" | "missing";
   confidence: number;
@@ -73,6 +82,9 @@ export interface CompositionStyleAssessment {
 }
 
 export interface PostRenderQualityReport {
+  observations?: GradingObservations;
+  /** Application-owned manifest, never populated from a provider verdict. */
+  requirementExpectations?: RequiredVisibleInterventionExpectation[];
   imageEvidence?: import("./gradingImageIdentity.js").GradingImageEvidence;
   requiredVisibleInterventions: RequiredVisibleInterventionResult[];
   compositionStyleAssessment: CompositionStyleAssessment;
@@ -232,14 +244,14 @@ export function buildPostRenderQualitySystemPrompt(
   requireFreshCatalogCompliance = false,
 ): string {
   const interventions = expectedInterventions.length
-    ? expectedInterventions.map((item, index) => `${index + 1}. ${item.expectedDescription}`).join(" ")
+    ? JSON.stringify(identifyRequirements(expectedInterventions))
     : "None.";
   return [
     "You are an interior-design post-render quality-control reporter.",
     "Inspect the finished AI redesign image. Return strict JSON only matching the supplied schema.",
     `Requested finished-image style: ${requestedStyle}.`,
     `Required visible interventions: ${interventions}`,
-    "Return exactly one requiredVisibleInterventions result for each required intervention, preserving its expectedDescription exactly. Set realization to realized only when the full object and specified architectural/spatial relationship are visible; use misplaced when the object exists on the wrong surface or outside the required composition, missing when absent, and requested only when the image cannot support a reliable judgment. Include concise evidence and confidence from 0 to 1.",
+    "Identify requirements by requirementId, never by echoed or numbered description text. Return exactly one result per ID. Cite observationIds from the previously frozen scene; never turn intended instructions into observed facts. Set realization to realized only when cited object locations and spatial relationships establish the entire requirement; use misplaced for contradicting placement, missing for observed absence, and requested for missing or uncertain evidence. Confidence alone establishes nothing.",
     "Score compositionStyleAssessment from 0 to 100 for the finished composition and requested-style realization. Every missing or misplaced required intervention must materially reduce this score; explain the strongest reasons in its rationale.",
     "Assess the finished image holistically, not just individual objects. holisticStyleAssessment must report the requested style, perceived primary style, requested-style confidence from 0 to 1, all meaningful conflicting style signals, and the single strongest conflict or null when none exists.",
     hasCatalogReferences
@@ -436,22 +448,28 @@ export function normalisePostRenderQualityReport(
     "requiredVisibleInterventions", "compositionStyleAssessment",
     "holisticStyleAssessment", "catalogFidelity", "architectureFidelity",
     ...(requireFreshCatalogCompliance ? ["freshCatalogCompliance"] : []),
+    ...(raw && typeof raw === "object" && "observations" in raw ? ["observations"] : []),
   ])) return null;
 
   const interventionsRaw = raw.requiredVisibleInterventions;
   if (!Array.isArray(interventionsRaw)) return null;
   const requiredVisibleInterventions: RequiredVisibleInterventionResult[] = [];
-  const seenDescriptions = new Set<string>();
+  const seenIds = new Set<string>();
   for (const item of interventionsRaw) {
-    if (!isRecordWithOnlyKeys(item, ["expectedDescription", "realization", "confidence", "evidence"]) ||
+    const newFields = item && typeof item === "object" && "requirementId" in item
+      ? ["requirementId", "observationIds"] : [];
+    if (!isRecordWithOnlyKeys(item, ["expectedDescription", "realization", "confidence", "evidence", ...newFields]) ||
       !nonEmptyString(item.expectedDescription, 500) ||
-      seenDescriptions.has(item.expectedDescription) ||
+      (newFields.length > 0 && (!nonEmptyString(item.requirementId, 500) || !isBoundedStringArray(item.observationIds, 100, 500))) ||
       !["requested", "realized", "misplaced", "missing"].includes(String(item.realization)) ||
       !unitScore(item.confidence) ||
       !stringWithin(item.evidence, 500)
     ) return null;
-    seenDescriptions.add(item.expectedDescription);
+    const id = typeof item.requirementId === "string" ? item.requirementId : requirementId({ expectedDescription: item.expectedDescription });
+    if (seenIds.has(id)) return null;
+    seenIds.add(id);
     requiredVisibleInterventions.push({
+      ...(newFields.length ? { requirementId: id, observationIds: item.observationIds as string[] } : {}),
       expectedDescription: item.expectedDescription,
       realization: item.realization as RequiredVisibleInterventionResult["realization"],
       confidence: item.confidence,
@@ -530,7 +548,12 @@ export function normalisePostRenderQualityReport(
     };
   }
 
+  let observations: GradingObservations | undefined;
+  if ("observations" in raw) {
+    try { observations = parseGradingObservations(raw.observations, [...catalogIds]); } catch { return null; }
+  }
   return {
+    ...(observations ? { observations } : {}),
     requiredVisibleInterventions,
     compositionStyleAssessment: {
       score: compositionStyle.score,
@@ -568,9 +591,11 @@ export function hasCompleteRequiredVisibleInterventionResults(
   report: PostRenderQualityReport,
   expectations: readonly RequiredVisibleInterventionExpectation[],
 ): boolean {
-  const expected = new Set(expectations.map((item) => item.expectedDescription));
-  const actual = new Set(report.requiredVisibleInterventions.map((item) => item.expectedDescription));
-  return expected.size === actual.size && [...expected].every((description) => actual.has(description));
+  const expected = new Set(expectations.map(requirementId));
+  const actual = new Set(report.requiredVisibleInterventions.map(item =>
+    item.requirementId ?? requirementId(item)));
+  return expected.size === expectations.length && actual.size === report.requiredVisibleInterventions.length &&
+    expected.size === actual.size && [...expected].every(id => actual.has(id));
 }
 
 export interface FreshCatalogComplianceDiagnostic {
@@ -612,6 +637,38 @@ export function evaluateFreshCatalogCompliance(
     };
   }
   const reasonCodes: string[] = [];
+  // Older persisted reports remain readable, but cannot newly approve a draft.
+  if (!report.observations) reasonCodes.push("observed_scene_missing");
+  else {
+    try {
+      parseGradingObservations(report.observations, references.map(r => r.productId));
+      reasonCodes.push(...observationReasonCodes(report.observations));
+    } catch { reasonCodes.push("observed_scene_invalid"); }
+  }
+  const expected = report.requirementExpectations;
+  if (!expected || !hasCompleteRequiredVisibleInterventionResults(report, expected)) {
+    reasonCodes.push("required_intervention_evidence_incomplete");
+  } else {
+    for (const result of report.requiredVisibleInterventions) {
+      const requirement = expected.find(e => requirementId(e) === result.requirementId);
+      if (!result.requirementId || !requirement) {
+        reasonCodes.push("required_intervention_identity_missing");
+        continue;
+      }
+      if (!report.observations) continue;
+      const support = assessRequirementEvidence(result, requirement, report.observations);
+      if (support !== "verified") reasonCodes.push(`required_intervention_evidence_${support}`);
+      if (result.realization !== "realized") reasonCodes.push("required_intervention_not_realized");
+      if (result.confidence < .8) reasonCodes.push("required_intervention_evidence_uncertain");
+    }
+  }
+  if (!report.imageEvidence || !expected) reasonCodes.push("grading_image_evidence_missing");
+  else {
+    try {
+      parseBoundGradingResponse({ report: {}, imageBindings: report.imageEvidence.bindings }, references,
+        expected.map(requirementId), report.imageEvidence.manifest);
+    } catch { reasonCodes.push("grading_image_evidence_invalid"); }
+  }
   if (references.length === 0) reasonCodes.push("selected_catalog_references_empty");
   if (compliance.status === "uncertain" || compliance.confidence < 0.8) {
     reasonCodes.push("compliance_uncertain");
@@ -646,10 +703,10 @@ export function evaluateFreshCatalogCompliance(
   }
   if (missingCatalogProductIds.size > 0) reasonCodes.push("selected_catalog_products_missing");
   const outcome = reasonCodes.length === 0 ? "pass"
-    : reasonCodes.includes("compliance_uncertain") ? "uncertain" : "failed";
+    : reasonCodes.some(code => code.includes("uncertain")) ? "uncertain" : "failed";
   return {
     outcome,
-    reasonCodes,
+    reasonCodes: [...new Set(reasonCodes)],
     confidence: compliance.confidence,
     evidence: compliance.evidence.slice(0, 500),
     preservedSourceMovables: compliance.preservedSourceMovables.slice(0, 30),
