@@ -54,8 +54,10 @@ import {
 } from "./designImageQuality.js";
 import {
   V2CorrectionFailedError,
+  V2InitialValidationFailedError,
   validateAndCorrectV2Plan,
 } from "./designDirectorGuardrailV2.js";
+import { isSingleAttemptJob } from "./singleAttemptPolicy.js";
 import {
   runV2Stage,
   runV2CorrectionStage,
@@ -603,6 +605,9 @@ async function runDesignDirectorV2Job(
         candidates = await enrichCatalogCandidatesForProgram(roomProgram!, candidates, log);
       }
       const candidateSnapshot = {
+        ...(isSingleAttemptJob(job) ? {
+          executionPolicy: (job.candidateSnapshot as Record<string, unknown>).executionPolicy,
+        } : {}),
         ...buildFurnishingCandidateSnapshot(
           job.roomType,
           candidates,
@@ -714,7 +719,9 @@ async function runDesignDirectorV2Job(
           }
         : DEFAULT_V2_REDESIGN_PERMISSIONS,
       freshCatalogFurnishing,
-    }, providerInput, timedCorrectionProvider, log);
+    }, providerInput, timedCorrectionProvider, log, {
+      allowCorrection: !isSingleAttemptJob(job),
+    });
     await persistV2StageReceipt(jobId, {
       stage: "initial_validation", provider: null, startedAt: new Date().toISOString(),
       completedAt: new Date().toISOString(), status: "success", latencyMs: 0,
@@ -739,6 +746,35 @@ async function runDesignDirectorV2Job(
       });
     }
   } catch (error) {
+    if (error instanceof V2InitialValidationFailedError) {
+      await persistV2StageReceipt(jobId, {
+        stage: "initial_validation", provider: null, startedAt: new Date().toISOString(),
+        completedAt: new Date().toISOString(), status: "failure", latencyMs: 0,
+        attempt: 1, skipped: false,
+        failure: sanitizeV2Failure(error, error.code),
+      });
+      await db.update(restyleJobsTable).set({
+        status: "failed",
+        progress: "Single-attempt objective validation failed; no automatic correction",
+        terminalFailureStage: "initial_validation",
+        terminalFailureCode: error.code,
+        designDirectorOriginalPlan: result.plan,
+        designDirectorPlan: result.plan,
+        designDirectorConflicts: error.initialConflicts,
+        designDirectorCorrectionUsed: false,
+        designDirectorValidation: {
+          status: "objective_conflict",
+          code: error.code,
+          initialConflicts: error.initialConflicts,
+          correctionUsed: false,
+          catalogReferenceWarnings: priorCatalogWarnings(job),
+        },
+        errorMessage: error.message,
+        updatedAt: new Date(),
+      }).where(and(eq(restyleJobsTable.id, jobId),
+        inArray(restyleJobsTable.pipelineVersion, [...V2_PIPELINE_VERSIONS])));
+      return;
+    }
     if (error instanceof V2CorrectionFailedError) {
       await persistV2StageReceipt(jobId, {
         stage: "initial_validation", provider: null, startedAt: new Date().toISOString(),
@@ -950,6 +986,17 @@ export async function resumeDesignDirectorV2Jobs(log: PipelineLogger): Promise<v
         inArray(restyleJobsTable.pipelineVersion, [...V2_PIPELINE_VERSIONS]),
       ));
     for (const runningJob of runningJobs) {
+      if (isSingleAttemptJob(runningJob)) {
+        await db.update(restyleJobsTable).set({
+          status: "failed",
+          progress: "Single attempt interrupted; automatic recovery disabled",
+          terminalFailureCode: "SINGLE_ATTEMPT_INTERRUPTED",
+          errorMessage: "The single attempt was interrupted. No automatic retry or recovery was requested.",
+          updatedAt: new Date(),
+        }).where(and(eq(restyleJobsTable.id, runningJob.id),
+          inArray(restyleJobsTable.pipelineVersion, [...V2_PIPELINE_VERSIONS])));
+        continue;
+      }
       // Once rendering has begun, a restart cannot distinguish an interrupted
       // request from a completed provider call. Never spend another provider
       // call on that ambiguous checkpoint; fail closed for explicit retry.
@@ -1070,7 +1117,10 @@ export async function resumeDesignDirectorV2Jobs(log: PipelineLogger): Promise<v
       }
     }
     const queuedJobs = await db
-      .select({ id: restyleJobsTable.id })
+      .select({
+        id: restyleJobsTable.id,
+        candidateSnapshot: restyleJobsTable.candidateSnapshot,
+      })
       .from(restyleJobsTable)
       .where(and(
         eq(restyleJobsTable.status, "queued"),
@@ -1080,7 +1130,9 @@ export async function resumeDesignDirectorV2Jobs(log: PipelineLogger): Promise<v
       pipelineVersion: "v2",
       resumableJobCount: queuedJobs.length,
     }, "Recovered durable Design Director V2 jobs");
-    for (const job of queuedJobs) startDesignDirectorV2Job(job.id, log);
+    for (const job of queuedJobs) {
+      if (!isSingleAttemptJob(job)) startDesignDirectorV2Job(job.id, log);
+    }
   } catch (err) {
     log.info({ pipelineVersion: "v2", err }, "Could not resume Design Director V2 jobs");
   }

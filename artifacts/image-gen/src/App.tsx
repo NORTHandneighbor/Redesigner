@@ -142,6 +142,23 @@ function CatalogWarningList({ warnings, className = '' }: { warnings?: CatalogWa
   );
 }
 
+function FitConceptNotice({ className = '' }: { className?: string }) {
+  return (
+    <section
+      aria-label="Estimated fit—concept only"
+      className={cn('rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950', className)}
+      data-testid="fit-concept-notice"
+    >
+      <h3 className="text-sm font-semibold" data-testid="text-fit-concept-heading">
+        Estimated fit—concept only
+      </h3>
+      <p className="mt-1.5 text-xs leading-relaxed">
+        Room and product clearances have not been physically verified by this concept. Measure your room and each product, and confirm all needed clearances before purchase or installation.
+      </p>
+    </section>
+  );
+}
+
 function getSavedDesignsToken(): string {
   try {
     const existing = localStorage.getItem(SAVED_DESIGNS_TOKEN_KEY);
@@ -516,6 +533,7 @@ function ShopTheLookPage({ entry, onBack }: { entry: HistoryEntry; onBack: () =>
         <div className="lg:sticky lg:top-28 rounded-2xl overflow-hidden border border-border shadow-2xl bg-card">
           <img src={entry.result.outputUrl} alt="Generated design" className="w-full h-auto" />
         </div>
+        <FitConceptNotice />
 
         {/* Items */}
         <div className="space-y-4">
@@ -630,9 +648,12 @@ function SavedDesignsPage({
           </div>
 
           {selected.status === 'completed' && selected.sourceUrl && selected.outputUrl ? (
-            <div className="mt-8 w-full overflow-hidden rounded-xl bg-card shadow-xl">
-              <CompareSlider before={selected.sourceUrl} after={selected.outputUrl} />
-            </div>
+            <>
+              <FitConceptNotice className="mt-8" />
+              <div className="mt-4 w-full overflow-hidden rounded-xl bg-card shadow-xl">
+                <CompareSlider before={selected.sourceUrl} after={selected.outputUrl} />
+              </div>
+            </>
           ) : selected.status === 'failed' ? (
             <div className="mt-8 rounded-xl border border-red-200 bg-red-50 p-6 text-red-800">
               <h2 className="font-semibold">This redesign failed</h2>
@@ -1595,6 +1616,7 @@ function MainStudio() {
             <p className="text-xs leading-relaxed text-muted-foreground">
               Start with a photo of your room. We preserve its architecture and camera view, clear existing movable furniture and decor rather than preserving or matching them, and furnish only with catalog products that have usable references.
             </p>
+            {sourceImage && !failedSavedDesign && <FitConceptNotice />}
           </section>
 
           <section className="rounded-xl border border-border bg-muted/20 p-4 sm:p-5">
@@ -1761,11 +1783,14 @@ function MainStudio() {
                   <img src={failedRestyle.sourceImage.previewUrl} alt="Uploaded photo" className="mt-5 h-auto w-full rounded-lg object-contain" />
                 )}
                 {failedSavedDesign && (
-                  <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-                    Start a separate redesign using this uploaded photo for architecture and camera angle only.
-                    Existing movable furniture and decor will be cleared, and only catalog products with
-                    verified image references will be used. This failed job will remain unchanged.
-                  </p>
+                  <>
+                    <FitConceptNotice className="mt-5 text-left" />
+                    <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
+                      Start a separate redesign using this uploaded photo for architecture and camera angle only.
+                      Existing movable furniture and decor will be cleared, and only catalog products with
+                      verified image references will be used. This failed job will remain unchanged.
+                    </p>
+                  </>
                 )}
                 {failedRestyle.isRateLimited && (
                   <p className="mt-3 text-[10px] font-bold uppercase tracking-widest text-amber-700">
@@ -1837,6 +1862,7 @@ function MainStudio() {
                        </Button>
                    )}
                  </div>
+                  <FitConceptNotice className="mx-auto w-full max-w-[1400px]" />
                   <div className="flex-1 flex items-center justify-center w-full mt-14 lg:mt-12 py-4">
                     <div className="w-full max-w-[1400px] mx-auto rounded-xl ring-1 ring-border/50 bg-card">
                      <CompareSlider before={entry.sourcePreviewUrl} after={entry.result.outputUrl} />

@@ -70,6 +70,10 @@ for (const surface of ['sidebar', 'failure card'] as const) {
     await page.goto(process.env.PW_PREVIEW_URL ?? '/');
     await expect(page.getByRole('alert')).toContainText('V2_CORRECTION_FAILED');
     await expect(page.getByRole('img', { name: 'Uploaded photo' })).toBeVisible();
+    const fitNotice = page.getByTestId('fit-concept-notice');
+    await expect(fitNotice.getByRole('heading', { name: 'Estimated fit—concept only', exact: true })).toBeVisible();
+    await expect(fitNotice).toContainText('Room and product clearances have not been physically verified');
+    await expect(fitNotice).toContainText('before purchase or installation');
     await expect(page.getByText('This failed job will remain unchanged.', { exact: false })).toBeVisible();
     const buttons = page.getByRole('button', { name: 'Start New Catalog Redesign', exact: true });
     await expect(buttons).toHaveCount(2);

@@ -16,3 +16,15 @@ and retrying may violate the exact-once control.
 start Stage N+1 from that immutable output. Prefer a background task for a
 multi-stage run. If a synchronous invocation loses its response, mark the
 experiment inconclusive; never silently retry an exact-once call.
+
+An explicitly single-attempt concept must stop at the first failure, including
+initial planning validation. It does not authorize an automatic plan correction,
+fallback, replacement render, or restart recovery, even if rendering never began.
+
+**Why:** A one-concept authorization with a no-retry instruction is a limit on
+the complete attempt, not merely the number of accepted image outputs.
+
+**How to apply:** Keep the opt-out durable through planning snapshots. Preserve
+the failed plan and exact conflicts, report the failure, and request fresh
+authorization before another paid attempt. Keep unrelated automatic cleanup and
+old-job recovery disabled when the user requires historical records unchanged.

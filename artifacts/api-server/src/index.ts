@@ -6,7 +6,7 @@ import { resumeRestyleJobs } from "./lib/restyleJobs";
 import { resumeDesignDirectorV2Jobs } from "./lib/designDirectorV2";
 import { configuredRedesignPipelineVersion, isV2PipelineVersion } from "./lib/redesignPipelineVersion";
 import { bootstrapDesignDirectorV2Exemplars } from "./lib/designDirectorV2ExemplarBootstrap";
-import { previewDiagnosticsOnly, startPreviewBackgroundTasks } from "./lib/previewDiagnostics";
+import { previewDiagnosticsOnly, previewBackgroundTasksPaused, startPreviewBackgroundTasks } from "./lib/previewDiagnostics";
 
 const rawPort = process.env["PORT"];
 
@@ -41,13 +41,14 @@ app.listen(port, (err) => {
 
   logger.info({ port, redesignPipelineVersion }, "Server listening");
   const diagnosticsOnly = previewDiagnosticsOnly();
+  const backgroundTasksPaused = previewBackgroundTasksPaused();
   startPreviewBackgroundTasks({
     cleanup: () => startGuestObjectCleanup(),
     resumeV1: () => { void resumeRestyleJobs(pipelineLog); },
     resumeV2: () => { void resumeDesignDirectorV2Jobs(pipelineLog); },
     probe: () => { void probeGraderHealth(pipelineLog).catch(() => {}); },
-  }, isV2PipelineVersion(redesignPipelineVersion), diagnosticsOnly);
-  if (diagnosticsOnly) {
-    logger.info({ diagnosticsOnly }, "Preview verification mode: automatic jobs, cleanup, and provider probes paused");
+  }, isV2PipelineVersion(redesignPipelineVersion), backgroundTasksPaused);
+  if (backgroundTasksPaused) {
+    logger.info({ diagnosticsOnly, backgroundTasksPaused }, "Automatic jobs, cleanup, and provider probes paused; explicit generation follows the preview generation setting");
   }
 });

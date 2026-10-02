@@ -9,6 +9,15 @@ export function previewDiagnosticsOnly(
     env.REDESIGN_PREVIEW_DIAGNOSTICS_ONLY === "true";
 }
 
+/** Allow the explicitly requested job while leaving old jobs/assets untouched. */
+export function previewBackgroundTasksPaused(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return previewDiagnosticsOnly(env) ||
+    (env.NODE_ENV === "development" &&
+      env.REDESIGN_AUTOMATIC_BACKGROUND_TASKS_PAUSED === "true");
+}
+
 /** Express API-relative paths; keep catalog uploads, auth, and reads available. */
 export function previewProviderRoute(method: string, path: string): boolean {
   if (method.toUpperCase() !== "POST") return false;
@@ -30,7 +39,7 @@ export function startPreviewBackgroundTasks(
     probe(): void;
   },
   v2Enabled: boolean,
-  diagnosticsOnly: boolean = previewDiagnosticsOnly(),
+  diagnosticsOnly: boolean = previewBackgroundTasksPaused(),
 ): void {
   if (diagnosticsOnly) return;
   tasks.cleanup();

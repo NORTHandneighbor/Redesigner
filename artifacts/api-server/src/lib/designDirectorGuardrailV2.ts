@@ -35,11 +35,21 @@ export class V2CorrectionFailedError extends Error {
   }
 }
 
+export class V2InitialValidationFailedError extends Error {
+  readonly code = "V2_INITIAL_VALIDATION_FAILED" as const;
+  constructor(readonly initialConflicts: V2ObjectiveConflict[]) {
+    super(`Single-attempt validation failed; no correction requested: ${
+      initialConflicts.map((conflict) => conflict.code).join(", ")
+    }`);
+  }
+}
+
 export async function validateAndCorrectV2Plan(
   validationInput: V2ValidationInput,
   providerInput: DesignDirectorV2Input,
   corrector: V2DesignDirectorCorrector,
   log: PipelineLogger,
+  options: { allowCorrection?: boolean } = {},
 ): Promise<V2GuardrailOutcome> {
   const initial = evaluateV2DesignDirectorPlan(validationInput);
   if (initial.result.status === "valid") {
@@ -53,6 +63,9 @@ export async function validateAndCorrectV2Plan(
       finalEligibleCatalogProductIds:
         validationInput.eligibleCatalogCandidates.flatMap((item) => item.id ? [item.id] : []),
     };
+  }
+  if (options.allowCorrection === false) {
+    throw new V2InitialValidationFailedError(initial.result.conflicts);
   }
   const remaining = remainingCandidatesAfterObjectiveConflicts(
     validationInput.eligibleCatalogCandidates,

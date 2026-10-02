@@ -149,6 +149,7 @@ vi.mock("drizzle-orm", () => ({
 import {
   candidatesForCatalogSnapshot,
   isValidatedRendererRetry,
+  resumeDesignDirectorV2Jobs,
   startDesignDirectorV2Job,
 } from "./designDirectorV2.js";
 import {
@@ -402,6 +403,31 @@ describe("Design Director V2 orchestration", () => {
       ...retry,
       candidateSnapshot: null,
     } as never)).toBe(false);
+  });
+
+  it("does not resume a queued single-attempt job", async () => {
+    let selectCall = 0;
+    mockSelect.mockImplementation(() => ({
+      from: () => ({
+        where: () => Promise.resolve(selectCall++ === 0 ? [] : [{
+          id: "single-attempt-queued-job",
+          candidateSnapshot: {
+            executionPolicy: {
+              mode: "single-attempt",
+              automaticRetries: false,
+              sourceJobId: "source-job",
+            },
+          },
+        }]),
+      }),
+    }));
+
+    await resumeDesignDirectorV2Jobs({ info: vi.fn() });
+
+    expect(mockSelect).toHaveBeenCalledTimes(2);
+    expect(mockCreatePlan).not.toHaveBeenCalled();
+    expect(mockCorrectPlan).not.toHaveBeenCalled();
+    expect(mockSet).not.toHaveBeenCalled();
   });
 
   it("claims supported V2 versions, invokes the provider, and completes at the validation boundary", async () => {

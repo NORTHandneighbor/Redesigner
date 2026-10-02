@@ -191,3 +191,37 @@ test('poll errors keep catalog exclusions visible during reconnects', async ({ p
   await expect(page.getByText('Oak Lounge Chair')).toBeVisible();
   await expect(page.getByText('No usable catalog reference was available for verification.')).toBeVisible();
 });
+
+test('a completed saved job restored after reload shows the concept-only fit notice without starting a mutation', async ({ page }) => {
+  const unexpectedMutations: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/api/') &&
+      !['GET', 'HEAD'].includes(request.method()) &&
+      !request.url().endsWith('/image-gen/saved-designs')) {
+      unexpectedMutations.push(`${request.method()} ${request.url()}`);
+    }
+  });
+  await page.addInitScript((token) => {
+    localStorage.setItem('atelier-saved-designs-token-v1', token);
+  }, libraryToken);
+  await page.route('**/api/**', (route) =>
+    route.fulfill({ status: 400, json: { error: 'Unmocked API calls are blocked in this test' } }));
+  await page.route('**/api/image-gen/saved-designs', (route) =>
+    route.fulfill({ json: { designs: [savedDesigns[0]] } }));
+  await page.route('https://cdn.example/**', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="600"><rect width="900" height="600" fill="#ddd"/></svg>',
+    }));
+
+  await page.goto('/');
+  for (let load = 0; load < 2; load += 1) {
+    if (load > 0) await page.reload();
+    await expect(page.getByRole('img', { name: 'After' })).toBeVisible();
+    const fitNotice = page.getByTestId('fit-concept-notice').last();
+    await expect(fitNotice.getByRole('heading', { name: 'Estimated fit—concept only', exact: true })).toBeVisible();
+    await expect(fitNotice).toContainText('Room and product clearances have not been physically verified');
+    await expect(fitNotice).toContainText('before purchase or installation');
+    expect(unexpectedMutations).toEqual([]);
+  }
+});

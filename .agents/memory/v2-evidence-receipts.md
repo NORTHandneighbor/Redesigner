@@ -41,6 +41,21 @@ Source aliases establish an object's identity, not unrecorded quantities, colors
 
 Stage receipts are diagnostic-only, best-effort writes keyed by stage plus attempt; receipt storage failures must never change pipeline behavior. Persist terminal failure stage and code separately from validation state.
 
+Apply action-scoped, negation-aware checks to fresh-catalog prose too, not only
+existing-object evidence. Distinguish preserving a selected catalog product or
+open floor from preserving photographed movables; removing window treatments
+from removing a window; and “add no new fixtures” from installing infrastructure.
+Generic role aliases such as sectional, console, and rug must resolve to selected
+catalog products without requiring their full product names in every sentence.
+
+**Why:** A single fresh-catalog plan selected eligible products and no exact
+existing objects, yet broad word co-occurrence rejected catalog-preservation,
+clearance, removal, and explicit prohibition instructions as unsafe actions.
+
+**How to apply:** Replay the immutable failed plan on copies with no provider
+calls or job writes. Preserve genuine architecture and catalog-only blocking;
+do not bypass checks or request correction to compensate for parser mistakes.
+
 **Why:** Awaited diagnostic failures can corrupt successful work, repeated phases can overwrite earlier evidence, and replacing a valid validation record with a later internal failure destroys root-cause context.
 
 **How to apply:** Record started and terminal states per attempt, preserve prior attempts across restart, separate QC from persistence, and leave valid validation evidence intact when a later stage fails.

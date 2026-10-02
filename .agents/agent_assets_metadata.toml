@@ -959,3 +959,17 @@ mtime_ms = 1790907066341
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/2464b241-bb84-4aa5-a776-563a71e5f25d/2aca43c7-273b-4e79-b741-3a1181243429"
 storage_version_token = "1790907269016840"
 content_type = "text/csv"
+
+[[outputs]]
+id = "yPFcPvoNpecqzwu0nev3l"
+uri = "file://reports/catalog-concept-failure-b98e9338.html"
+type = "html"
+title = "Exact single-attempt failure report"
+description = "All 18 recorded validation conflicts, quoted instructions, and evidence that no render, correction, or retry ran."
+logical_id = "656baa2a-4a34-4b5f-ada3-19195682c685"
+content_hash = "sha256:063dd9300da8a7b9dc90a7c3ad018958800393e7b1d6f4bc4cdc1360b6495980"
+size = 11268
+mtime_ms = 1790911078892
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/656baa2a-4a34-4b5f-ada3-19195682c685/ab39847f-ec54-4e1c-98e8-215557b39b4d"
+storage_version_token = "1790911079875407"
+content_type = "text/html"

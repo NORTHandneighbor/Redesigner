@@ -30,6 +30,10 @@ test('primary source-room previews preserve the complete uploaded photo', async 
   const readyPreview = page.getByRole('img', { name: 'Ready' });
   await expect(sourcePreview).toBeVisible();
   await expect(readyPreview).toBeVisible();
+  const fitNotice = page.getByTestId('fit-concept-notice').first();
+  await expect(fitNotice.getByRole('heading', { name: 'Estimated fit—concept only', exact: true })).toBeVisible();
+  await expect(fitNotice).toContainText('Room and product clearances have not been physically verified');
+  await expect(fitNotice).toContainText('before purchase or installation');
   await expect(sourcePreview).toHaveCSS('object-fit', 'contain');
   await expect(readyPreview).toHaveCSS('object-fit', 'contain');
 
