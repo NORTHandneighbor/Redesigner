@@ -1,0 +1,90 @@
+{
+  "provenance": {
+    "annotator": "Replit Agent — manually selected image regions and landmark definitions from independent visual inspection of each saved image",
+    "externalHumanReview": false,
+    "graderCoordinatesUsed": false,
+    "coordinateFrame": "Complete image resized to 1024 x 768; origin upper-left; x rightwards, y downwards",
+    "annotationUncertainty": "Search windows and manual radii are analyst assumptions, not calibrated confidence intervals.",
+    "sourceImage": "attached_assets/qc-audit-5ef32973-0018-482e-8be7-65bd5055afd9-source.png",
+    "draftImage": "attached_assets/saved-plan-render-5ef32973-0018-482e-8be7-65bd5055afd9.png"
+  },
+  "features": [
+    {
+      "id": "F",
+      "label": "Fan ceiling canopy — top midpoint",
+      "definition": "Top visible edge of the ceiling-mounted canopy, not the fan body, moving blades, or a 3D camera measurement.",
+      "method": "first-canopy-dark-entry",
+      "source": { "region": [572, 122, 588, 139], "point": [580, 130] },
+      "draft": { "region": [572, 46, 588, 65], "point": [580, 54] },
+      "manualRadiusPx": 4
+    },
+    {
+      "id": "V1",
+      "label": "Left/larger vent — frame/grille center",
+      "definition": "Midpoint of dominant frame/grille edge transitions localized independently. This estimates center, not exact outer dimensions. The two vents are separate instances.",
+      "method": "vent-edge-projections",
+      "source": { "region": [292, 270, 345, 301], "box": [297, 276, 339, 297] },
+      "draft": { "region": [299, 202, 353, 237], "box": [305, 208, 349, 232] },
+      "manualRadiusPx": 3
+    },
+    {
+      "id": "V2",
+      "label": "Right/smaller vent — frame/grille center",
+      "definition": "Midpoint of dominant frame/grille edge transitions localized independently; no extra vent or exact outer silhouette is inferred.",
+      "method": "vent-edge-projections",
+      "source": { "region": [538, 284, 570, 308], "box": [543, 289, 565, 303] },
+      "draft": { "region": [549, 212, 585, 238], "box": [555, 217, 579, 232] },
+      "manualRadiusPx": 3
+    },
+    {
+      "id": "A",
+      "label": "Arch crown — upper inner-opening edge",
+      "definition": "Median local top edge across a manually selected central crown band. This is not a measurement of the entire arch silhouette.",
+      "method": "dark-entry-horizontal-edge",
+      "source": { "region": [134, 330, 150, 355], "point": [142, 342] },
+      "draft": { "region": [137, 266, 153, 288], "point": [145, 277] },
+      "manualRadiusPx": 4
+    },
+    {
+      "id": "J1",
+      "label": "Left ceiling offset — upper endpoint",
+      "definition": "Visible endpoint where the upper left ceiling boundary meets the short vertical offset. This and J2 are two endpoints of one offset, not separate room corners.",
+      "method": "manual-point-with-pixel-crop",
+      "source": { "region": [208, 146, 227, 174], "point": [217, 157] },
+      "draft": { "region": [218, 60, 239, 91], "point": [228, 69] },
+      "manualRadiusPx": 4
+    },
+    {
+      "id": "J2",
+      "label": "Left ceiling offset — lower endpoint",
+      "definition": "Visible endpoint where the offset joins the back-wall ceiling boundary. The position is manually marked, not an automatic corner detector result.",
+      "method": "manual-point-with-pixel-crop",
+      "source": { "region": [208, 146, 235, 179], "point": [221, 165] },
+      "draft": { "region": [218, 60, 244, 96], "point": [231, 80] },
+      "manualRadiusPx": 4
+    },
+    {
+      "id": "J3",
+      "label": "Right ceiling boundary — visible endpoint",
+      "definition": "Intersection of the visible wall/ceiling edge with the foreground right-side obstruction. This is a projected boundary endpoint, not proof of a hidden structural corner.",
+      "method": "manual-point-with-pixel-crop",
+      "source": { "region": [965, 160, 991, 194], "point": [976, 176] },
+      "draft": { "region": [967, 80, 997, 110], "point": [982, 95] },
+      "manualRadiusPx": 5
+    },
+    {
+      "id": "U1",
+      "label": "Back/right ceiling junction — shadowed zone",
+      "definition": "Broad shadow/rounded transition does not provide a uniquely grounded corner or correspondence. No point or displacement is accepted.",
+      "method": "unverified-zone",
+      "source": { "region": [615, 194, 675, 242] },
+      "draft": { "region": [612, 125, 672, 172] }
+    }
+  ],
+  "otherUnverified": [
+    "Source window outer frame is partly hidden by curtains; no complete opening-extent measurement.",
+    "Right-side obstruction hides part of the exterior-door/room boundary; no hidden endpoint is invented.",
+    "Fan rotation/blade blur is excluded from rigid landmark geometry.",
+    "The full arch profile, opening dimensions, wall proportions and 3D camera pose are outside this point demonstration."
+  ]
+}

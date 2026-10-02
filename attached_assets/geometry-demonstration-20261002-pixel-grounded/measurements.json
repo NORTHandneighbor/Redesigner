@@ -1,0 +1,1045 @@
+{
+  "kind": "offline-manual-assisted-geometry-demonstration",
+  "productionVerifier": false,
+  "draftApproved": false,
+  "liveProviderCalls": 0,
+  "generatedRoomImages": 0,
+  "approvals": 0,
+  "backgroundJobsResumed": false,
+  "annotationProvenance": {
+    "annotator": "Replit Agent — manually selected image regions and landmark definitions from independent visual inspection of each saved image",
+    "externalHumanReview": false,
+    "graderCoordinatesUsed": false,
+    "coordinateFrame": "Complete image resized to 1024 x 768; origin upper-left; x rightwards, y downwards",
+    "annotationUncertainty": "Search windows and manual radii are analyst assumptions, not calibrated confidence intervals.",
+    "sourceImage": "attached_assets/qc-audit-5ef32973-0018-482e-8be7-65bd5055afd9-source.png",
+    "draftImage": "attached_assets/saved-plan-render-5ef32973-0018-482e-8be7-65bd5055afd9.png"
+  },
+  "annotationsSha256": "cba60dd8ec7e5125a3f9d4952f526ce12d2ee6930d3d6f737e5871b5dcc11e33",
+  "scriptSha256": "30e2cfe9bfb86a915d87e5c03724023396f1e626cdbd80ac1228d566c2c3e0ff",
+  "coordinateFrame": {
+    "width": 1024,
+    "height": 768,
+    "origin": "upper-left",
+    "dxPositive": "right",
+    "dyPositive": "down",
+    "resize": "full-frame Lanczos3; no crop, warp, registration or output-to-source alignment"
+  },
+  "images": {
+    "source": {
+      "filename": "attached_assets/qc-audit-5ef32973-0018-482e-8be7-65bd5055afd9-source.png",
+      "originalSha256": "27d5916183f2ed3400d4d205f43dced85704d4bb9a3e7d372733dfc41a849201",
+      "originalWidth": 4032,
+      "originalHeight": 3024,
+      "orientation": 1,
+      "pngSha256": "1afd45cdb511146ab12a0087f78c3fe2e41f2545b631e878e725665b6cb2db8f"
+    },
+    "draft": {
+      "filename": "attached_assets/saved-plan-render-5ef32973-0018-482e-8be7-65bd5055afd9.png",
+      "originalSha256": "085227d04148129a496c7d064a3bb1b9760e87dd0c8ebbbb6931132f94c3ace1",
+      "originalWidth": 1536,
+      "originalHeight": 1152,
+      "orientation": 1,
+      "pngSha256": "8cb0fd54b06fd517674f09f21dba5557df1cbcd4aa93fc4cb7c3aba323bf956a"
+    }
+  },
+  "features": [
+    {
+      "id": "F",
+      "label": "Fan ceiling canopy — top midpoint",
+      "definition": "Top visible edge of the ceiling-mounted canopy, not the fan body, moving blades, or a 3D camera measurement.",
+      "source": {
+        "status": "pixel-assisted-estimate",
+        "point": [
+          580,
+          129
+        ],
+        "candidatePoint": [
+          580,
+          129
+        ],
+        "region": [
+          572,
+          122,
+          588,
+          139
+        ],
+        "method": "Manual x-band/ROI; first light-to-dark local peak with contrast >=25 gray levels per column; median y, manual band midpoint x. Row spread must remain <=9px.",
+        "meanEdgeStrengthGrayLevels": 90.106,
+        "edgeRowSpreadPx": 2,
+        "assumedRadiusPx": 4,
+        "scanEvidence": [
+          {
+            "x": 572,
+            "y": 129,
+            "contrast": 82.677
+          },
+          {
+            "x": 573,
+            "y": 129,
+            "contrast": 90.182
+          },
+          {
+            "x": 574,
+            "y": 129,
+            "contrast": 92.288
+          },
+          {
+            "x": 575,
+            "y": 128,
+            "contrast": 92.462
+          },
+          {
+            "x": 576,
+            "y": 128,
+            "contrast": 56.32
+          },
+          {
+            "x": 577,
+            "y": 128,
+            "contrast": 61.779
+          },
+          {
+            "x": 578,
+            "y": 128,
+            "contrast": 94.922
+          },
+          {
+            "x": 579,
+            "y": 128,
+            "contrast": 99.064
+          },
+          {
+            "x": 580,
+            "y": 128,
+            "contrast": 102.922
+          },
+          {
+            "x": 581,
+            "y": 129,
+            "contrast": 106.245
+          },
+          {
+            "x": 582,
+            "y": 129,
+            "contrast": 104.816
+          },
+          {
+            "x": 583,
+            "y": 129,
+            "contrast": 106.852
+          },
+          {
+            "x": 584,
+            "y": 129,
+            "contrast": 112.852
+          },
+          {
+            "x": 585,
+            "y": 129,
+            "contrast": 111.852
+          },
+          {
+            "x": 586,
+            "y": 129,
+            "contrast": 94.818
+          },
+          {
+            "x": 587,
+            "y": 130,
+            "contrast": 80.713
+          },
+          {
+            "x": 588,
+            "y": 129,
+            "contrast": 41.034
+          }
+        ],
+        "reason": "Local edge support met illustrative criteria; no independent human review."
+      },
+      "draft": {
+        "status": "pixel-assisted-estimate",
+        "point": [
+          580,
+          52
+        ],
+        "candidatePoint": [
+          580,
+          52
+        ],
+        "region": [
+          572,
+          46,
+          588,
+          65
+        ],
+        "method": "Manual x-band/ROI; first light-to-dark local peak with contrast >=25 gray levels per column; median y, manual band midpoint x. Row spread must remain <=9px.",
+        "meanEdgeStrengthGrayLevels": 77.363,
+        "edgeRowSpreadPx": 1,
+        "assumedRadiusPx": 4,
+        "scanEvidence": [
+          {
+            "x": 572,
+            "y": 52,
+            "contrast": 69.43
+          },
+          {
+            "x": 573,
+            "y": 52,
+            "contrast": 81.325
+          },
+          {
+            "x": 574,
+            "y": 52,
+            "contrast": 83.219
+          },
+          {
+            "x": 575,
+            "y": 52,
+            "contrast": 76.649
+          },
+          {
+            "x": 576,
+            "y": 51,
+            "contrast": 69.862
+          },
+          {
+            "x": 577,
+            "y": 51,
+            "contrast": 64.328
+          },
+          {
+            "x": 578,
+            "y": 52,
+            "contrast": 81.862
+          },
+          {
+            "x": 579,
+            "y": 52,
+            "contrast": 91.469
+          },
+          {
+            "x": 580,
+            "y": 52,
+            "contrast": 82.971
+          },
+          {
+            "x": 581,
+            "y": 52,
+            "contrast": 82.758
+          },
+          {
+            "x": 582,
+            "y": 52,
+            "contrast": 84.185
+          },
+          {
+            "x": 583,
+            "y": 52,
+            "contrast": 87.152
+          },
+          {
+            "x": 584,
+            "y": 52,
+            "contrast": 88.436
+          },
+          {
+            "x": 585,
+            "y": 52,
+            "contrast": 83.294
+          },
+          {
+            "x": 586,
+            "y": 52,
+            "contrast": 61.221
+          },
+          {
+            "x": 587,
+            "y": 52,
+            "contrast": 64.755
+          },
+          {
+            "x": 588,
+            "y": 52,
+            "contrast": 62.254
+          }
+        ],
+        "reason": "Local edge support met illustrative criteria; no independent human review."
+      },
+      "displacement": {
+        "dxPx": 0,
+        "dyPx": -77,
+        "distancePx": 77,
+        "dxNormalized": 0,
+        "dyNormalized": -0.1,
+        "assumedCombinedAxisBoundPx": 8,
+        "interpretation": "Image-space displacement estimate; annotation/search uncertainty is assumed, not calibrated. Not an architecture approval."
+      }
+    },
+    {
+      "id": "V1",
+      "label": "Left/larger vent — frame/grille center",
+      "definition": "Midpoint of dominant frame/grille edge transitions localized independently. This estimates center, not exact outer dimensions. The two vents are separate instances.",
+      "source": {
+        "status": "pixel-assisted-estimate",
+        "point": [
+          317,
+          286.5
+        ],
+        "region": [
+          292,
+          270,
+          345,
+          301
+        ],
+        "localizedBox": [
+          298,
+          277,
+          336,
+          296
+        ],
+        "edgeStrengthsGrayLevels": [
+          116.569,
+          86.397,
+          118.518,
+          84.043
+        ],
+        "method": "Manual approximate frame and ±3px search windows; maximum mean image gradient across each frame/grille-edge window, then midpoint of dominant edges. Not exact outer extents.",
+        "assumedRadiusPx": 3,
+        "reason": "All four local frame edges supported; estimate, not calibrated automatic verification."
+      },
+      "draft": {
+        "status": "pixel-assisted-estimate",
+        "point": [
+          327,
+          220
+        ],
+        "region": [
+          299,
+          202,
+          353,
+          237
+        ],
+        "localizedBox": [
+          306,
+          211,
+          348,
+          229
+        ],
+        "edgeStrengthsGrayLevels": [
+          103.617,
+          118.786,
+          74.599,
+          18.023
+        ],
+        "method": "Manual approximate frame and ±3px search windows; maximum mean image gradient across each frame/grille-edge window, then midpoint of dominant edges. Not exact outer extents.",
+        "assumedRadiusPx": 3,
+        "reason": "All four local frame edges supported; estimate, not calibrated automatic verification."
+      },
+      "displacement": {
+        "dxPx": 10,
+        "dyPx": -66.5,
+        "distancePx": 67.248,
+        "dxNormalized": 0.01,
+        "dyNormalized": -0.087,
+        "assumedCombinedAxisBoundPx": 6,
+        "interpretation": "Image-space displacement estimate; annotation/search uncertainty is assumed, not calibrated. Not an architecture approval."
+      }
+    },
+    {
+      "id": "V2",
+      "label": "Right/smaller vent — frame/grille center",
+      "definition": "Midpoint of dominant frame/grille edge transitions localized independently; no extra vent or exact outer silhouette is inferred.",
+      "source": {
+        "status": "pixel-assisted-estimate",
+        "point": [
+          553.5,
+          295.5
+        ],
+        "region": [
+          538,
+          284,
+          570,
+          308
+        ],
+        "localizedBox": [
+          544,
+          291,
+          563,
+          300
+        ],
+        "edgeStrengthsGrayLevels": [
+          155.431,
+          135.771,
+          133.312,
+          108.39
+        ],
+        "method": "Manual approximate frame and ±3px search windows; maximum mean image gradient across each frame/grille-edge window, then midpoint of dominant edges. Not exact outer extents.",
+        "assumedRadiusPx": 3,
+        "reason": "All four local frame edges supported; estimate, not calibrated automatic verification."
+      },
+      "draft": {
+        "status": "pixel-assisted-estimate",
+        "point": [
+          566.5,
+          224
+        ],
+        "region": [
+          549,
+          212,
+          585,
+          238
+        ],
+        "localizedBox": [
+          557,
+          219,
+          576,
+          229
+        ],
+        "edgeStrengthsGrayLevels": [
+          121.464,
+          104.275,
+          97.544,
+          99.593
+        ],
+        "method": "Manual approximate frame and ±3px search windows; maximum mean image gradient across each frame/grille-edge window, then midpoint of dominant edges. Not exact outer extents.",
+        "assumedRadiusPx": 3,
+        "reason": "All four local frame edges supported; estimate, not calibrated automatic verification."
+      },
+      "displacement": {
+        "dxPx": 13,
+        "dyPx": -71.5,
+        "distancePx": 72.672,
+        "dxNormalized": 0.013,
+        "dyNormalized": -0.093,
+        "assumedCombinedAxisBoundPx": 6,
+        "interpretation": "Image-space displacement estimate; annotation/search uncertainty is assumed, not calibrated. Not an architecture approval."
+      }
+    },
+    {
+      "id": "A",
+      "label": "Arch crown — upper inner-opening edge",
+      "definition": "Median local top edge across a manually selected central crown band. This is not a measurement of the entire arch silhouette.",
+      "source": {
+        "status": "pixel-assisted-estimate",
+        "point": [
+          142,
+          341
+        ],
+        "candidatePoint": [
+          142,
+          341
+        ],
+        "region": [
+          134,
+          330,
+          150,
+          355
+        ],
+        "method": "Manual x-band/ROI; strongest light-to-dark row transition independently per column; median y, manual band midpoint x.",
+        "meanEdgeStrengthGrayLevels": 62.695,
+        "edgeRowSpreadPx": 0,
+        "assumedRadiusPx": 4,
+        "scanEvidence": [
+          {
+            "x": 134,
+            "y": 341,
+            "contrast": 57.209
+          },
+          {
+            "x": 135,
+            "y": 341,
+            "contrast": 57.779
+          },
+          {
+            "x": 136,
+            "y": 341,
+            "contrast": 59.173
+          },
+          {
+            "x": 137,
+            "y": 341,
+            "contrast": 59.03
+          },
+          {
+            "x": 138,
+            "y": 341,
+            "contrast": 59.136
+          },
+          {
+            "x": 139,
+            "y": 341,
+            "contrast": 58.173
+          },
+          {
+            "x": 140,
+            "y": 341,
+            "contrast": 59.172
+          },
+          {
+            "x": 141,
+            "y": 341,
+            "contrast": 61.1
+          },
+          {
+            "x": 142,
+            "y": 341,
+            "contrast": 61.53
+          },
+          {
+            "x": 143,
+            "y": 341,
+            "contrast": 63.457
+          },
+          {
+            "x": 144,
+            "y": 341,
+            "contrast": 64.994
+          },
+          {
+            "x": 145,
+            "y": 341,
+            "contrast": 65.172
+          },
+          {
+            "x": 146,
+            "y": 341,
+            "contrast": 64.636
+          },
+          {
+            "x": 147,
+            "y": 341,
+            "contrast": 65.673
+          },
+          {
+            "x": 148,
+            "y": 341,
+            "contrast": 69.136
+          },
+          {
+            "x": 149,
+            "y": 341,
+            "contrast": 69.209
+          },
+          {
+            "x": 150,
+            "y": 341,
+            "contrast": 71.241
+          }
+        ],
+        "reason": "Local edge support met illustrative criteria; no independent human review."
+      },
+      "draft": {
+        "status": "pixel-assisted-estimate",
+        "point": [
+          145,
+          275
+        ],
+        "candidatePoint": [
+          145,
+          275
+        ],
+        "region": [
+          137,
+          266,
+          153,
+          288
+        ],
+        "method": "Manual x-band/ROI; strongest light-to-dark row transition independently per column; median y, manual band midpoint x.",
+        "meanEdgeStrengthGrayLevels": 108.388,
+        "edgeRowSpreadPx": 1,
+        "assumedRadiusPx": 4,
+        "scanEvidence": [
+          {
+            "x": 137,
+            "y": 276,
+            "contrast": 110.621
+          },
+          {
+            "x": 138,
+            "y": 276,
+            "contrast": 111.124
+          },
+          {
+            "x": 139,
+            "y": 276,
+            "contrast": 109.802
+          },
+          {
+            "x": 140,
+            "y": 276,
+            "contrast": 107.409
+          },
+          {
+            "x": 141,
+            "y": 276,
+            "contrast": 105.196
+          },
+          {
+            "x": 142,
+            "y": 276,
+            "contrast": 104.766
+          },
+          {
+            "x": 143,
+            "y": 276,
+            "contrast": 103.554
+          },
+          {
+            "x": 144,
+            "y": 275,
+            "contrast": 103.481
+          },
+          {
+            "x": 145,
+            "y": 275,
+            "contrast": 106.197
+          },
+          {
+            "x": 146,
+            "y": 275,
+            "contrast": 107.839
+          },
+          {
+            "x": 147,
+            "y": 275,
+            "contrast": 108.305
+          },
+          {
+            "x": 148,
+            "y": 275,
+            "contrast": 110.092
+          },
+          {
+            "x": 149,
+            "y": 275,
+            "contrast": 111.914
+          },
+          {
+            "x": 150,
+            "y": 275,
+            "contrast": 111.626
+          },
+          {
+            "x": 151,
+            "y": 275,
+            "contrast": 110.662
+          },
+          {
+            "x": 152,
+            "y": 275,
+            "contrast": 110.126
+          },
+          {
+            "x": 153,
+            "y": 275,
+            "contrast": 109.877
+          }
+        ],
+        "reason": "Local edge support met illustrative criteria; no independent human review."
+      },
+      "displacement": {
+        "dxPx": 3,
+        "dyPx": -66,
+        "distancePx": 66.068,
+        "dxNormalized": 0.003,
+        "dyNormalized": -0.086,
+        "assumedCombinedAxisBoundPx": 8,
+        "interpretation": "Image-space displacement estimate; annotation/search uncertainty is assumed, not calibrated. Not an architecture approval."
+      }
+    },
+    {
+      "id": "J1",
+      "label": "Left ceiling offset — upper endpoint",
+      "definition": "Visible endpoint where the upper left ceiling boundary meets the short vertical offset. This and J2 are two endpoints of one offset, not separate room corners.",
+      "source": {
+        "status": "manual-estimate",
+        "point": [
+          217,
+          157
+        ],
+        "region": [
+          208,
+          146,
+          227,
+          174
+        ],
+        "method": "Manual point from this image; pixel crop exported for review. No automatic refinement claimed.",
+        "assumedRadiusPx": 4
+      },
+      "draft": {
+        "status": "manual-estimate",
+        "point": [
+          228,
+          69
+        ],
+        "region": [
+          218,
+          60,
+          239,
+          91
+        ],
+        "method": "Manual point from this image; pixel crop exported for review. No automatic refinement claimed.",
+        "assumedRadiusPx": 4
+      },
+      "displacement": {
+        "dxPx": 11,
+        "dyPx": -88,
+        "distancePx": 88.685,
+        "dxNormalized": 0.011,
+        "dyNormalized": -0.115,
+        "assumedCombinedAxisBoundPx": 8,
+        "interpretation": "Image-space displacement estimate; annotation/search uncertainty is assumed, not calibrated. Not an architecture approval."
+      }
+    },
+    {
+      "id": "J2",
+      "label": "Left ceiling offset — lower endpoint",
+      "definition": "Visible endpoint where the offset joins the back-wall ceiling boundary. The position is manually marked, not an automatic corner detector result.",
+      "source": {
+        "status": "manual-estimate",
+        "point": [
+          221,
+          165
+        ],
+        "region": [
+          208,
+          146,
+          235,
+          179
+        ],
+        "method": "Manual point from this image; pixel crop exported for review. No automatic refinement claimed.",
+        "assumedRadiusPx": 4
+      },
+      "draft": {
+        "status": "manual-estimate",
+        "point": [
+          231,
+          80
+        ],
+        "region": [
+          218,
+          60,
+          244,
+          96
+        ],
+        "method": "Manual point from this image; pixel crop exported for review. No automatic refinement claimed.",
+        "assumedRadiusPx": 4
+      },
+      "displacement": {
+        "dxPx": 10,
+        "dyPx": -85,
+        "distancePx": 85.586,
+        "dxNormalized": 0.01,
+        "dyNormalized": -0.111,
+        "assumedCombinedAxisBoundPx": 8,
+        "interpretation": "Image-space displacement estimate; annotation/search uncertainty is assumed, not calibrated. Not an architecture approval."
+      }
+    },
+    {
+      "id": "J3",
+      "label": "Right ceiling boundary — visible endpoint",
+      "definition": "Intersection of the visible wall/ceiling edge with the foreground right-side obstruction. This is a projected boundary endpoint, not proof of a hidden structural corner.",
+      "source": {
+        "status": "manual-estimate",
+        "point": [
+          976,
+          176
+        ],
+        "region": [
+          965,
+          160,
+          991,
+          194
+        ],
+        "method": "Manual point from this image; pixel crop exported for review. No automatic refinement claimed.",
+        "assumedRadiusPx": 5
+      },
+      "draft": {
+        "status": "manual-estimate",
+        "point": [
+          982,
+          95
+        ],
+        "region": [
+          967,
+          80,
+          997,
+          110
+        ],
+        "method": "Manual point from this image; pixel crop exported for review. No automatic refinement claimed.",
+        "assumedRadiusPx": 5
+      },
+      "displacement": {
+        "dxPx": 6,
+        "dyPx": -81,
+        "distancePx": 81.222,
+        "dxNormalized": 0.006,
+        "dyNormalized": -0.105,
+        "assumedCombinedAxisBoundPx": 10,
+        "interpretation": "Image-space displacement estimate; annotation/search uncertainty is assumed, not calibrated. Not an architecture approval."
+      }
+    },
+    {
+      "id": "U1",
+      "label": "Back/right ceiling junction — shadowed zone",
+      "definition": "Broad shadow/rounded transition does not provide a uniquely grounded corner or correspondence. No point or displacement is accepted.",
+      "source": {
+        "status": "unverified",
+        "point": null,
+        "region": [
+          615,
+          194,
+          675,
+          242
+        ],
+        "reason": "Broad shadow/rounded transition does not provide a uniquely grounded corner or correspondence. No point or displacement is accepted."
+      },
+      "draft": {
+        "status": "unverified",
+        "point": null,
+        "region": [
+          612,
+          125,
+          672,
+          172
+        ],
+        "reason": "Broad shadow/rounded transition does not provide a uniquely grounded corner or correspondence. No point or displacement is accepted."
+      },
+      "displacement": null
+    }
+  ],
+  "controlCreation": {
+    "translation": {
+      "dx": 24,
+      "dy": 18
+    },
+    "border": "neutral gray 128",
+    "wrapping": false,
+    "hash": "e6c0c95b13e2c6c89cbd9fbd115f155aa50e351ed96dc51b8cdea532b349be9d"
+  },
+  "controls": [
+    {
+      "id": "F",
+      "sourcePoint": [
+        580,
+        129
+      ],
+      "unchanged": {
+        "status": "unique-exact-pixel-match",
+        "recoveredDxPx": 0,
+        "recoveredDyPx": 0,
+        "squaredError": 0,
+        "exactMatchCount": 1,
+        "patchSizePx": 21,
+        "sampleStridePx": 2,
+        "sourcePatchVariance": 2692.668,
+        "searchRadiusPx": 40
+      },
+      "shifted": {
+        "status": "unique-exact-pixel-match",
+        "recoveredDxPx": 24,
+        "recoveredDyPx": 18,
+        "squaredError": 0,
+        "exactMatchCount": 1,
+        "patchSizePx": 21,
+        "sampleStridePx": 2,
+        "sourcePatchVariance": 2692.668,
+        "searchRadiusPx": 40
+      }
+    },
+    {
+      "id": "V1",
+      "sourcePoint": [
+        317,
+        286.5
+      ],
+      "unchanged": {
+        "status": "unique-exact-pixel-match",
+        "recoveredDxPx": 0,
+        "recoveredDyPx": 0,
+        "squaredError": 0,
+        "exactMatchCount": 1,
+        "patchSizePx": 21,
+        "sampleStridePx": 2,
+        "sourcePatchVariance": 3321.137,
+        "searchRadiusPx": 40
+      },
+      "shifted": {
+        "status": "unique-exact-pixel-match",
+        "recoveredDxPx": 24,
+        "recoveredDyPx": 18,
+        "squaredError": 0,
+        "exactMatchCount": 1,
+        "patchSizePx": 21,
+        "sampleStridePx": 2,
+        "sourcePatchVariance": 3321.137,
+        "searchRadiusPx": 40
+      }
+    },
+    {
+      "id": "V2",
+      "sourcePoint": [
+        553.5,
+        295.5
+      ],
+      "unchanged": {
+        "status": "unique-exact-pixel-match",
+        "recoveredDxPx": 0,
+        "recoveredDyPx": 0,
+        "squaredError": 0,
+        "exactMatchCount": 1,
+        "patchSizePx": 21,
+        "sampleStridePx": 2,
+        "sourcePatchVariance": 2402.803,
+        "searchRadiusPx": 40
+      },
+      "shifted": {
+        "status": "unique-exact-pixel-match",
+        "recoveredDxPx": 24,
+        "recoveredDyPx": 18,
+        "squaredError": 0,
+        "exactMatchCount": 1,
+        "patchSizePx": 21,
+        "sampleStridePx": 2,
+        "sourcePatchVariance": 2402.803,
+        "searchRadiusPx": 40
+      }
+    },
+    {
+      "id": "A",
+      "sourcePoint": [
+        142,
+        341
+      ],
+      "unchanged": {
+        "status": "unique-exact-pixel-match",
+        "recoveredDxPx": 0,
+        "recoveredDyPx": 0,
+        "squaredError": 0,
+        "exactMatchCount": 1,
+        "patchSizePx": 21,
+        "sampleStridePx": 2,
+        "sourcePatchVariance": 847.519,
+        "searchRadiusPx": 40
+      },
+      "shifted": {
+        "status": "unique-exact-pixel-match",
+        "recoveredDxPx": 24,
+        "recoveredDyPx": 18,
+        "squaredError": 0,
+        "exactMatchCount": 1,
+        "patchSizePx": 21,
+        "sampleStridePx": 2,
+        "sourcePatchVariance": 847.519,
+        "searchRadiusPx": 40
+      }
+    },
+    {
+      "id": "J1",
+      "sourcePoint": [
+        217,
+        157
+      ],
+      "unchanged": {
+        "status": "unique-exact-pixel-match",
+        "recoveredDxPx": 0,
+        "recoveredDyPx": 0,
+        "squaredError": 0,
+        "exactMatchCount": 1,
+        "patchSizePx": 21,
+        "sampleStridePx": 2,
+        "sourcePatchVariance": 473.42,
+        "searchRadiusPx": 40
+      },
+      "shifted": {
+        "status": "unique-exact-pixel-match",
+        "recoveredDxPx": 24,
+        "recoveredDyPx": 18,
+        "squaredError": 0,
+        "exactMatchCount": 1,
+        "patchSizePx": 21,
+        "sampleStridePx": 2,
+        "sourcePatchVariance": 473.42,
+        "searchRadiusPx": 40
+      }
+    },
+    {
+      "id": "J2",
+      "sourcePoint": [
+        221,
+        165
+      ],
+      "unchanged": {
+        "status": "unique-exact-pixel-match",
+        "recoveredDxPx": 0,
+        "recoveredDyPx": 0,
+        "squaredError": 0,
+        "exactMatchCount": 1,
+        "patchSizePx": 21,
+        "sampleStridePx": 2,
+        "sourcePatchVariance": 605.054,
+        "searchRadiusPx": 40
+      },
+      "shifted": {
+        "status": "unique-exact-pixel-match",
+        "recoveredDxPx": 24,
+        "recoveredDyPx": 18,
+        "squaredError": 0,
+        "exactMatchCount": 1,
+        "patchSizePx": 21,
+        "sampleStridePx": 2,
+        "sourcePatchVariance": 605.054,
+        "searchRadiusPx": 40
+      }
+    },
+    {
+      "id": "J3",
+      "sourcePoint": [
+        976,
+        176
+      ],
+      "unchanged": {
+        "status": "unique-exact-pixel-match",
+        "recoveredDxPx": 0,
+        "recoveredDyPx": 0,
+        "squaredError": 0,
+        "exactMatchCount": 1,
+        "patchSizePx": 21,
+        "sampleStridePx": 2,
+        "sourcePatchVariance": 236.468,
+        "searchRadiusPx": 40
+      },
+      "shifted": {
+        "status": "unique-exact-pixel-match",
+        "recoveredDxPx": 24,
+        "recoveredDyPx": 18,
+        "squaredError": 0,
+        "exactMatchCount": 1,
+        "patchSizePx": 21,
+        "sampleStridePx": 2,
+        "sourcePatchVariance": 236.468,
+        "searchRadiusPx": 40
+      }
+    }
+  ],
+  "otherUnverified": [
+    "Source window outer frame is partly hidden by curtains; no complete opening-extent measurement.",
+    "Right-side obstruction hides part of the exterior-door/room boundary; no hidden endpoint is invented.",
+    "Fan rotation/blade blur is excluded from rigid landmark geometry.",
+    "The full arch profile, opening dimensions, wall proportions and 3D camera pose are outside this point demonstration."
+  ],
+  "limitations": [
+    "Manual selections and points are authored by Replit Agent, not an independent human annotator or certified geometry detector.",
+    "Pixel-assisted refinement is constrained by manually chosen ROIs; edge criteria and annotation radii are illustrative, not calibrated. Vent gradients can follow inner grille/frame transitions, so exact outer dimensions are not verified.",
+    "Controls use exact source pixels; they test translation recovery, not lighting/exposure/style/scale robustness.",
+    "Sparse 2D image landmarks cannot establish complete architecture preservation, physical room dimensions or true camera pose.",
+    "No production acceptance or application policy is changed; a reproduction script copied into the bundle is reference code, not an installed verifier."
+  ],
+  "earlierFanScan": {
+    "directory": "attached_assets/geometry-demonstration-20261002-offline",
+    "finding": "Strongest-edge draft canopy scan had 12px spread and was unverified. Preserved rather than relaxed.",
+    "correction": "Use first supported light-to-dark local peak for the canopy top boundary; same 9px consistency limit. New evidence is not an edit of the earlier receipt."
+  },
+  "smallestNextImplementation": "A reviewer-confirmed manual landmark receipt plus a deterministic measurement/overlay module, bound to exact image hashes and full-frame preprocessing; explicit unverified results and controls. Keep automatic approval disabled until review and calibration."
+}

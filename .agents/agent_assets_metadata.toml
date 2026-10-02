@@ -1071,3 +1071,59 @@ mtime_ms = 1790966528012
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/adfe3627-021f-4b8e-b989-0b2d6dc5e31c/5e17962e-1a2b-4696-a4dc-6805fc877c15"
 storage_version_token = "1790966601930719"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "9AUDvJBlcV8rruSOzAieZ"
+uri = "file://attached_assets/geometry-demonstration-20261002-reviewed-overlays/report.html"
+type = "html"
+title = "Offline geometry demonstration"
+description = "Self-contained report with labeled overlays, independent manual/pixel-assisted positions, displacement estimates, raw detail crops, unchanged/shifted controls, and limitations. Draft remains unapproved."
+logical_id = "4ad3f43c-9b16-4f15-bdf7-9371424aa0dc"
+content_hash = "sha256:a137363fe231ff736bad44eaa54a75783f4f9b576c7201bc5529755e9fcfc411"
+size = 6365278
+mtime_ms = 1790969078689
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/4ad3f43c-9b16-4f15-bdf7-9371424aa0dc/fd483952-1b30-4e73-974c-378711ad2b72"
+storage_version_token = "1790969120989717"
+content_type = "text/html"
+
+[[outputs]]
+id = "gZxG2sSFxh_3MkxsSi-6F"
+uri = "file://attached_assets/geometry-demonstration-20261002-reviewed-overlays/source-overlay.png"
+type = "image"
+title = "Source — labeled landmark overlay"
+description = "Full-frame source positions. Cyan: pixel-assisted estimates from manually chosen regions. Yellow: manual junction annotations. Pink: unverified zone."
+logical_id = "277e603f-3a7c-413b-b2b3-860baa35758a"
+content_hash = "sha256:72638c1540737fb95c8f451082f79ec21aa5b55385de2e3d25fa43d4ca86c95f"
+size = 1220741
+mtime_ms = 1790969077777
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/277e603f-3a7c-413b-b2b3-860baa35758a/7b901bd3-7301-4692-8cfe-554db2c6c891"
+storage_version_token = "1790969122375333"
+content_type = "image/png"
+
+[[outputs]]
+id = "Y9cUv6ZDo8u43ucIxuJKx"
+uri = "file://attached_assets/geometry-demonstration-20261002-reviewed-overlays/draft-overlay.png"
+type = "image"
+title = "Draft — labeled landmark overlay"
+description = "Positions established separately in the saved draft. No grader coordinates reused; no architecture approval."
+logical_id = "28e254a7-e078-42f3-a850-1690b353190b"
+content_hash = "sha256:ceb1659498921bfe4bd9d4f7fa17501e07a394d112b7c7757be86ddbd37dd52a"
+size = 1776539
+mtime_ms = 1790969078009
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/28e254a7-e078-42f3-a850-1690b353190b/a47778ac-b293-442e-a7cc-8ef2da3df889"
+storage_version_token = "1790969123389288"
+content_type = "image/png"
+
+[[outputs]]
+id = "cTGeytTuUjgBO3cIdP001"
+uri = "file://attached_assets/geometry-demonstration-20261002-reviewed-overlays/controls-overlay.png"
+type = "image"
+title = "Unchanged and shifted-image controls"
+description = "Seven pixel patches recover (0,0) for unchanged source and (+24,+18) for an independently searched translated copy."
+logical_id = "62d9d41a-84d6-444e-8104-65e5b47fb890"
+content_hash = "sha256:1905ca2b570e9f96deed0b82c3500ee207eada377fa85b593ee09db1aa2cc896"
+size = 1088077
+mtime_ms = 1790969078557
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/62d9d41a-84d6-444e-8104-65e5b47fb890/53ca3693-a223-4042-850b-a6eb03115c3f"
+storage_version_token = "1790969124273869"
+content_type = "image/png"

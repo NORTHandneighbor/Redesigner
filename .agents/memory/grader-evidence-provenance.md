@@ -87,3 +87,16 @@ not verifier receipts. Identical coordinates alone are neither a failure nor
 a pass; an unchanged-image positive control should legitimately match.
 Until a calibrated geometry verifier is available, distinguish unverified
 architecture from a proven architecture change and keep approval blocked.
+
+Manual-assisted geometry demonstrations must disclose who chose each region,
+which coordinates remain manual, and whether an external reviewer confirmed
+them. Local edge refinement is not independent validation of the annotation.
+
+**Why:** Exact source-image and translated-copy controls can recover perfect
+pixel matches while saying nothing about detection under changed finishes,
+lighting, reflected edges or an AI-redesigned image.
+
+**How to apply:** Separate correspondence/arithmetic control success from
+cross-redesign localization accuracy. Preserve raw crops, manual inputs,
+uncertain features and preprocessing hashes. Require review and calibration
+before turning a demonstration into production architecture approval.
