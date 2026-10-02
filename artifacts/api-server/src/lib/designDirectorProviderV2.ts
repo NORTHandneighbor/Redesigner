@@ -5,6 +5,11 @@ import {
 import { inferProductVisualAttributes } from "./catalogCasting.js";
 import type { RoomAnalysis } from "./roomAnalysis.js";
 import {
+  architectureOnlyRoomAnalysis,
+  type FreshFitAssessment,
+} from "./freshRoomPlanning.js";
+import type { RoomProgram } from "./roomProgram.js";
+import {
   buildDesignDirectorPlanJsonSchema,
   validateDesignDirectorPlan,
   type DesignDirectorPlan,
@@ -23,6 +28,8 @@ export interface DesignDirectorV2Input {
   eligibleCatalogCandidates: CatalogPromptItem[];
   /** New-job-only policy: start from an empty room and use verified catalog products only. */
   freshCatalogFurnishing?: boolean;
+  furnishingBrief?: RoomProgram;
+  fitAssessment?: FreshFitAssessment;
 }
 
 export interface DesignDirectorV2Result {
@@ -79,6 +86,13 @@ export function designDirectorCatalogFacts(candidate: CatalogPromptItem) {
       depth: candidate.depthIn ?? null,
       height: candidate.heightIn ?? null,
     },
+    dimensionProvenance: {
+      measurementSource: candidate.measurementSource ?? null,
+      verifiedAt: candidate.dimensionsVerifiedAt ?? null,
+      note: candidate.dimensionsNote ?? null,
+      status: candidate.measurementSource && candidate.dimensionsVerifiedAt
+        ? "catalog-verification-recorded" : "recorded-not-verified",
+    },
     materialFinishAttributes:
       candidate.visualAttributes ?? inferProductVisualAttributes(candidate),
     notes: candidate.notes ?? null,
@@ -103,6 +117,13 @@ export function buildDesignDirectorV2Prompt(input: DesignDirectorV2Input): strin
       "- Remove every photographed movable furnishing and decor item. Never preserve, match, reuse, restyle, or anchor the new palette to any photographed movable item.",
       "- Furnish only with the exact eligible catalog products that have verified usable reference-image bytes. Do not invent products, substitute alternatives, add non-catalog supportingDesign, or add decorative fillers.",
       "- Set exactExistingObjectsToKeep, redesignExisting, and supportingDesign to empty arrays. Every furnishing or decor item in the result must be a selected catalog product.",
+      "- Reconsider the available catalog sofa/sectional as primary seating and the catalog chair as conditional secondary seating; do not reject them because the photograph already contains seating.",
+      "- Catalog product references outrank generic style negatives: cream upholstery is allowed when it is the exact catalog product. Never recolor a product or infer chrome hardware from a color name.",
+      "- Missing optional pillows, artwork, plants, and accessories are not design failures. Omit them; never invent or substitute products to satisfy a styling signal.",
+      "- Name the exact selected catalog product in placement/composition instructions. An 'existing sectional', photographed chair, old media console, or other removed movable item is not an authorized placement anchor.",
+      "- Recorded catalog dimensions and photo estimates are not independently verified measurements. Preserve actual product proportions/configuration; move or rotate the whole product, never shrink, stretch, dismantle, or reconfigure it to fit.",
+      "- Keep practical circulation to every opening and allow the full recliner/swivel operating envelope. Treat 36-inch primary-route clearance as a planning recommendation, not a measured fact or a universal code requirement.",
+      "- If placement remains uncertain, say which clear room spans, opening offsets/swing areas, exact sectional configuration measurements, or chair operating clearances must be confirmed. Never declare uncertain fit verified.",
     ] : [
       "- Existing function may remain without preserving the exact visible movable object, but replace it only when replacement is materially beneficial.",
       "- Separate functional requirements from exact object preservation. Keep a movable object exactly only when its scale, material, condition, and position intentionally support the design.",
@@ -122,7 +143,9 @@ export function buildDesignDirectorV2Prompt(input: DesignDirectorV2Input): strin
       "- Record those generated, non-catalog additions only in supportingDesign. Choose them through design judgment, never a required checklist or category quota. Do not add an item merely because its category is available.",
       V2_SUPPORTING_DESIGN_GUIDANCE,
     ]),
-    V2_PRINCIPLE_FIRST_RECALIBRATION_GUIDANCE,
+    freshCatalogPolicy
+      ? "Transfer exemplar compositional relationships only. Recalibrate placement, whole-product orientation, spacing, and selection—not exact catalog product scale, silhouette, material, configuration, or identity."
+      : V2_PRINCIPLE_FIRST_RECALIBRATION_GUIDANCE,
     ...(freshCatalogPolicy
       ? [
           "Keep the source camera, geometry, openings, fixed architecture, floor, and all fixed finishes unchanged. Use the requested mood/style and verified product references—not photographed movable furniture—as the furnishing palette authority.",
@@ -144,7 +167,7 @@ export function buildDesignDirectorV2Prompt(input: DesignDirectorV2Input): strin
     `Quality: ${rules.visualQuality}`,
     "EARTHY MODERN",
     `Design thesis: ${rules.designThesis}`,
-    `Required signals: ${rules.requiredSignals.join("; ")}`,
+    `${freshCatalogPolicy ? "Design preferences, only when achievable with actual catalog products; never mandatory accessory quotas" : "Required signals"}: ${rules.requiredSignals.join("; ")}`,
     `Palette and materials: ${rules.paletteMaterials.join("; ")}`,
     `Forms: ${rules.forms.join("; ")}`,
     `Avoid: ${rules.styleAvoid.join("; ")}`,
@@ -156,7 +179,14 @@ export function buildDesignDirectorV2Prompt(input: DesignDirectorV2Input): strin
       ...(freshCatalogPolicy ? { furnishingPolicy: "new-job-fresh-catalog-only" } : {}),
     }),
     "STRUCTURED ROOM ANALYSIS — objective source facts",
-    JSON.stringify(input.roomAnalysis),
+    JSON.stringify(freshCatalogPolicy
+      ? architectureOnlyRoomAnalysis(input.roomAnalysis) : input.roomAnalysis),
+    ...(freshCatalogPolicy ? [
+      "CATALOG-BACKED FURNISHING BRIEF — opportunities, not mandatory accessory quotas",
+      JSON.stringify(input.furnishingBrief ?? null),
+      "FIT UNCERTAINTY AND SPECIFIC MEASUREMENT REQUESTS",
+      JSON.stringify(input.fitAssessment ?? null),
+    ] : []),
     "ELIGIBLE CATALOG CANDIDATES — these are the only shoppable product identities",
     JSON.stringify(input.eligibleCatalogCandidates.map(designDirectorCatalogFacts)),
     "OUTPUT",

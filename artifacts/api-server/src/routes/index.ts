@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
+import freshPlanningDiagnosticsRouter from "./freshPlanningDiagnostics";
 import authRouter from "./auth";
 import passwordResetRouter from "./passwordReset";
 import storageRouter from "./storage";
@@ -14,6 +15,7 @@ import designDirectorV2Router from "./designDirectorV2";
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(freshPlanningDiagnosticsRouter);
 router.use(authRouter);
 router.use(passwordResetRouter);
 router.use(storageRouter);

@@ -1022,8 +1022,13 @@ export function evaluateV2DesignDirectorPlan(
     const roomLengthIn = input.roomDimensions?.lengthFt
       ? input.roomDimensions.lengthFt * 12
       : null;
-    if ((roomWidthIn && candidate.widthIn && candidate.widthIn > roomWidthIn) ||
-      (roomLengthIn && candidate.depthIn && candidate.depthIn > roomLengthIn)) {
+    const originalAxesConflict =
+      Boolean(roomWidthIn && candidate.widthIn && candidate.widthIn > roomWidthIn) ||
+      Boolean(roomLengthIn && candidate.depthIn && candidate.depthIn > roomLengthIn);
+    const rotatedAxesConflict =
+      Boolean(roomWidthIn && candidate.depthIn && candidate.depthIn > roomWidthIn) ||
+      Boolean(roomLengthIn && candidate.widthIn && candidate.widthIn > roomLengthIn);
+    if (originalAxesConflict && (!input.freshCatalogFurnishing || rotatedAxesConflict)) {
       add(conflicts, "V2_PHYSICAL_FIT_CONFLICT",
         `Selected product ${id} cannot fit within the known room dimensions.`,
         { productId: id, affectedInstruction: selection.placementIntent });

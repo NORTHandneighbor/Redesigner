@@ -111,6 +111,14 @@ function candidateText(item: CatalogPromptItem): string {
 
 export const CATALOG_ROLE_MATCH_POLICY = "strict-product-types-v1" as const;
 
+export interface CatalogCastingPolicy {
+  freshCatalogFurnishing?: boolean;
+}
+
+export const CATALOG_FRESH_CASTING_POLICY = {
+  freshCatalogFurnishing: true,
+} as const satisfies CatalogCastingPolicy;
+
 type ProductRoleFamily =
   | "easel"
   | "pillow"
@@ -238,6 +246,7 @@ function requirementRoleFamily(requirement: CatalogRequirementSpec): ProductRole
 function productRoleIsCompatible(
   item: CatalogPromptItem,
   requirement: CatalogRequirementSpec,
+  policy: CatalogCastingPolicy = {},
 ): boolean {
   const candidate = productRoleFamily(item);
   const requested = requirementRoleFamily(requirement);
@@ -255,7 +264,11 @@ function productRoleIsCompatible(
   if (requested === "lighting") {
     return ["floor-light", "ceiling-light", "table-light", "sconce-light", "lighting"].includes(candidate);
   }
-  if (requested === "coffee-table") return ["coffee-table", "console-table", "table"].includes(candidate);
+  if (requested === "coffee-table") {
+    return policy.freshCatalogFurnishing
+      ? candidate === "coffee-table"
+      : ["coffee-table", "console-table", "table"].includes(candidate);
+  }
   if (requested === "console-table") return ["console-table", "table"].includes(candidate);
   if (requested === "storage" && candidate === "console-table") return true;
   if (requested === "table") return ["table", "coffee-table", "console-table"].includes(candidate);
@@ -408,8 +421,9 @@ function matchesCanonicalRole(text: string, requirement: CatalogRequirementSpec)
 export function requirementMatches(
   item: CatalogPromptItem,
   requirement: CatalogRequirementSpec,
+  policy: CatalogCastingPolicy = {},
 ): boolean {
-  if (!productRoleIsCompatible(item, requirement)) return false;
+  if (!productRoleIsCompatible(item, requirement, policy)) return false;
   const text = candidateText(item);
   const requirementText = `${requirement.id} ${requirement.label} ${requirement.matchTerms.join(" ")}`
     .toLowerCase();
@@ -474,12 +488,16 @@ export function inferProductVisualAttributes(item: CatalogPromptItem): ProductVi
 }
 
 /** Hard eligibility for new Earthy Modern casts, not merely a ranking bonus. */
-export function isEarthyModernEligible(item: CatalogPromptItem): boolean {
+export function isEarthyModernEligible(
+  item: CatalogPromptItem,
+  policy: CatalogCastingPolicy = {},
+): boolean {
   const attributes = item.visualAttributes ?? inferProductVisualAttributes(item);
   const text = candidateText(item);
   // Explicit brief avoids and high-gloss/cool office products cannot be made
   // coherent by ranking. Missing metadata receives deterministic text inference.
   if (/white lacquer|green wall panel|designer.office|generic office/.test(text)) return false;
+  if (policy.freshCatalogFurnishing) return true;
   if (attributes.finish === "glossy") return false;
   if (attributes.undertone === "cool" && !/(walnut|oak|linen|wool|stone|ceramic)/.test(text)) return false;
   return ["warm", "neutral"].includes(attributes.undertone) &&
@@ -527,7 +545,10 @@ function setCoherenceScore(
 function dimensionalScore(
   item: CatalogPromptItem,
   requirement: CatalogRequirementSpec,
+  policy: CatalogCastingPolicy = {},
 ): number {
+  // Role envelopes in fresh catalog jobs are estimates, not verified room bounds.
+  if (policy.freshCatalogFurnishing) return 0;
   const target = requirement.targetFootprintIn;
   if (!target) return 0;
   if (!hasVerifiedFootprintDimensions(item)) return -8;
@@ -547,16 +568,17 @@ function dimensionalScore(
 export function catalogCandidateRejectionReasons(
   item: CatalogPromptItem,
   requirement: CatalogRequirementSpec,
+  policy: CatalogCastingPolicy = {},
 ): string[] {
   const reasons: string[] = [];
   if (item.isPlaceholder) reasons.push("placeholder_not_shoppable");
-  if (!requirementMatches(item, requirement)) reasons.push("role_or_qualifier_mismatch");
-  if (!isEarthyModernEligible(item)) reasons.push("earthy_modern_style_ineligible");
+  if (!requirementMatches(item, requirement, policy)) reasons.push("role_or_qualifier_mismatch");
+  if (!isEarthyModernEligible(item, policy)) reasons.push("earthy_modern_style_ineligible");
   const target = requirement.targetFootprintIn;
-  if (target && !hasVerifiedFootprintDimensions(item)) {
+  if (!policy.freshCatalogFurnishing && target && !hasVerifiedFootprintDimensions(item)) {
     reasons.push("missing_dimensions_for_target_footprint");
   }
-  if (target && hasVerifiedFootprintDimensions(item) &&
+  if (!policy.freshCatalogFurnishing && target && hasVerifiedFootprintDimensions(item) &&
     !targetFootprintFitOrientation(item, requirement)) {
     reasons.push(
       `exceeds_target_footprint:${item.widthIn}x${item.depthIn}in>${target.maxWidth}x${target.maxDepth}in`,
@@ -570,8 +592,9 @@ export function scoreCatalogCandidate(
   requirement: CatalogRequirementSpec,
   cast: CatalogPromptItem[],
   program: RoomProgram,
+  policy: CatalogCastingPolicy = {},
 ): number {
-  return scoreCatalogCandidateBreakdown(item, requirement, cast, program).totalScore;
+  return scoreCatalogCandidateBreakdown(item, requirement, cast, program, policy).totalScore;
 }
 
 export interface CatalogCandidateScoreBreakdown {
@@ -589,8 +612,9 @@ export function scoreCatalogCandidateBreakdown(
   requirement: CatalogRequirementSpec,
   cast: CatalogPromptItem[],
   program: RoomProgram,
+  policy: CatalogCastingPolicy = {},
 ): CatalogCandidateScoreBreakdown {
-  if (!requirementMatches(item, requirement)) {
+  if (!requirementMatches(item, requirement, policy)) {
     return {
       totalScore: Number.NEGATIVE_INFINITY,
       coherenceScore: 0,
@@ -604,7 +628,7 @@ export function scoreCatalogCandidateBreakdown(
   const attributes = item.visualAttributes ?? inferProductVisualAttributes(item);
   const palette = paletteScore(attributes, program);
   const coherence = setCoherenceScore(attributes, cast);
-  const dimensions = dimensionalScore(item, requirement);
+  const dimensions = dimensionalScore(item, requirement, policy);
   const readiness = catalogReadiness(item, requirement);
   // Legacy metadata stays available for display but never directs new casts.
   const style = 0;
@@ -625,12 +649,13 @@ export function rankCatalogCandidatesForRole(
   candidates: CatalogPromptItem[],
   cast: CatalogPromptItem[],
   program: RoomProgram,
+  policy: CatalogCastingPolicy = {},
 ): CatalogPromptItem[] {
   return candidates
-    .filter((item) => catalogCandidateRejectionReasons(item, requirement).length === 0)
+    .filter((item) => catalogCandidateRejectionReasons(item, requirement, policy).length === 0)
     .map((item) => ({
       item,
-      score: scoreCatalogCandidate(item, requirement, cast, program),
+      score: scoreCatalogCandidate(item, requirement, cast, program, policy),
       readiness: catalogReadiness(item, requirement),
     }))
     .sort((a, b) =>

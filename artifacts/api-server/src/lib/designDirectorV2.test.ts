@@ -12,6 +12,10 @@ const mockSql = vi.hoisted(() => vi.fn((strings: TemplateStringsArray, ...values
 })));
 const mockCreatePlan = vi.hoisted(() => vi.fn());
 const mockCorrectPlan = vi.hoisted(() => vi.fn());
+const mockGenerateRoomProgram = vi.hoisted(() => vi.fn());
+const mockEnrichCatalogCandidatesForProgram = vi.hoisted(() => vi.fn());
+const mockValidateAndCorrectV2Plan = vi.hoisted(() => vi.fn());
+const mockBuildFurnishingCandidateSnapshot = vi.hoisted(() => vi.fn());
 const mockAnalyzeSourceRoom = vi.hoisted(() => vi.fn());
 const mockGetRoomAnalysisFailure = vi.hoisted(() => vi.fn());
 const mockMatchCatalogItems = vi.hoisted(() => vi.fn());
@@ -72,6 +76,30 @@ vi.mock("./designDirectorCorrectionV2.js", async (importOriginal) => ({
   }),
 }));
 
+vi.mock("./roomProgram.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./roomProgram.js")>();
+  mockGenerateRoomProgram.mockResolvedValue(null);
+  return { ...actual, generateRoomProgram: mockGenerateRoomProgram };
+});
+
+vi.mock("./catalogCasting.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./catalogCasting.js")>();
+  mockEnrichCatalogCandidatesForProgram.mockImplementation((
+    ...args: Parameters<typeof actual.enrichCatalogCandidatesForProgram>
+  ) =>
+    actual.enrichCatalogCandidatesForProgram(...args));
+  return { ...actual, enrichCatalogCandidatesForProgram: mockEnrichCatalogCandidatesForProgram };
+});
+
+vi.mock("./designDirectorGuardrailV2.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./designDirectorGuardrailV2.js")>();
+  mockValidateAndCorrectV2Plan.mockImplementation((
+    ...args: Parameters<typeof actual.validateAndCorrectV2Plan>
+  ) =>
+    actual.validateAndCorrectV2Plan(...args));
+  return { ...actual, validateAndCorrectV2Plan: mockValidateAndCorrectV2Plan };
+});
+
 vi.mock("./catalogMatch.js", async (importOriginal) => ({
   ...await importOriginal<typeof import("./catalogMatch.js")>(),
   matchCatalogItems: mockMatchCatalogItems,
@@ -81,11 +109,19 @@ vi.mock("./catalogReferenceVerification.js", () => ({
   hydrateAndVerifyCatalogReferences: mockHydrateAndVerifyCatalogReferences,
 }));
 
-vi.mock("./interiorRestyle.js", async (importOriginal) => ({
-  ...await importOriginal<typeof import("./interiorRestyle.js")>(),
-  callInteriorDesign: mockCallInteriorDesign,
-  gradePostRenderQuality: mockGradePostRenderQuality,
-}));
+vi.mock("./interiorRestyle.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./interiorRestyle.js")>();
+  mockBuildFurnishingCandidateSnapshot.mockImplementation((
+    ...args: Parameters<typeof actual.buildFurnishingCandidateSnapshot>
+  ) =>
+    actual.buildFurnishingCandidateSnapshot(...args));
+  return {
+    ...actual,
+    buildFurnishingCandidateSnapshot: mockBuildFurnishingCandidateSnapshot,
+    callInteriorDesign: mockCallInteriorDesign,
+    gradePostRenderQuality: mockGradePostRenderQuality,
+  };
+});
 
 vi.mock("./generatedImageProducts.js", async (importOriginal) => ({
   ...await importOriginal<typeof import("./generatedImageProducts.js")>(),
@@ -115,6 +151,14 @@ import {
   isValidatedRendererRetry,
   startDesignDirectorV2Job,
 } from "./designDirectorV2.js";
+import {
+  buildFurnishingCandidateSnapshot,
+  type CatalogPromptItem,
+} from "./interiorRestyle.js";
+import {
+  buildFreshCatalogRoomProgram,
+  buildFreshFitAssessment,
+} from "./freshRoomPlanning.js";
 
 const plan = {
   roomType: "home-office",
@@ -167,6 +211,80 @@ describe("V2 catalog candidate pool", () => {
       .toEqual(["chair-a", "chair-b", "rug-a"]);
     expect(candidatesForCatalogSnapshot(snapshot, false).map((item) => item.id))
       .toEqual(["chair-a"]);
+  });
+
+  it("builds a fresh deterministic program and snapshot with unchanged catalog dimensions", () => {
+    const candidates: CatalogPromptItem[] = [
+      {
+        id: "radley-current",
+        name: "Radley 148 x 113 Sectional",
+        category: "sofa",
+        productSubcategory: "sectional",
+        widthIn: 148,
+        depthIn: 113,
+        heightIn: 38,
+        imageUrls: ["https://catalog.example/radley.jpg"],
+        primaryReferenceImage: {
+          url: "https://catalog.example/radley.jpg",
+          score: 1,
+          reasons: [],
+        },
+      },
+      {
+        id: "arlo-current",
+        name: "Arlo 29 x 38 Area Rug",
+        category: "area-rug",
+        widthIn: 29,
+        depthIn: 38,
+        heightIn: 0.5,
+        imageUrls: ["https://catalog.example/arlo.jpg"],
+        primaryReferenceImage: {
+          url: "https://catalog.example/arlo.jpg",
+          score: 1,
+          reasons: [],
+        },
+      },
+    ];
+    const analysis = {
+      version: 1,
+      observedRoomType: "living-room",
+      fixedElements: {
+        flooring: { material: "oak", tone: "warm", value: "mid", description: "oak floor" },
+        wallFinish: { color: "white", value: "light", undertone: "warm" },
+        trimAndMillwork: "painted trim",
+        builtIns: [],
+        permanentFeatures: [],
+      },
+      openings: { windows: [], doors: [] },
+    } as never;
+    const freshProgram = buildFreshCatalogRoomProgram(
+      analysis, candidates, "living-room", "earthy-modern", "warm-collected",
+    );
+    const snapshot = buildFurnishingCandidateSnapshot(
+      "living-room",
+      candidates,
+      { widthFt: 12, lengthFt: 14, ceilingHeightFt: 9 },
+      freshProgram,
+      { preserveProgramRoles: true, freshCatalogFurnishing: true },
+    );
+    const fit = buildFreshFitAssessment(candidates, { widthFt: 12, lengthFt: 14 });
+
+    expect(freshProgram.roles.map(({ id }) => id)).toContain("primary-sofa");
+    expect(freshProgram.roles.map(({ id }) => id)).toContain("rug");
+    expect(freshProgram.roles.map(({ id }) => id)).not.toContain("pillow");
+    expect(snapshot.initialProductIds).toEqual(expect.arrayContaining([
+      "radley-current", "arlo-current",
+    ]));
+    expect(snapshot.requirements.flatMap(({ alternatives }) => alternatives)
+      .map(({ id, widthIn, depthIn }) => ({ id, widthIn, depthIn })))
+      .toEqual(expect.arrayContaining([
+        { id: "radley-current", widthIn: 148, depthIn: 113 },
+        { id: "arlo-current", widthIn: 29, depthIn: 38 },
+      ]));
+    expect(fit.catalogDimensionsRecorded).toEqual(expect.arrayContaining([
+      expect.objectContaining({ sku: "radley-current", widthIn: 148, depthIn: 113 }),
+      expect.objectContaining({ sku: "arlo-current", widthIn: 29, depthIn: 38 }),
+    ]));
   });
 });
 
@@ -253,6 +371,9 @@ describe("Design Director V2 orchestration", () => {
     mockAnalyzeSourceRoom.mockResolvedValue(null);
     mockGetRoomAnalysisFailure.mockReturnValue(undefined);
     mockMatchCatalogItems.mockResolvedValue([]);
+    mockSelect.mockReturnValue({
+      from: () => ({ where: () => Promise.resolve([]) }),
+    });
     mockHydrateAndVerifyCatalogReferences.mockResolvedValue({ candidates: [], warnings: [] });
     mockValidateGeneratedImage.mockResolvedValue({
       width: 1024,
@@ -313,6 +434,448 @@ describe("Design Director V2 orchestration", () => {
     for (const [fields] of info.mock.calls) {
       expect(fields).toMatchObject({ pipelineVersion: "v2", jobId: "v2-job" });
     }
+  });
+
+  it("builds a new fresh plan from current catalog and architecture, not a source job's stored programme", async () => {
+    const candidates = [
+      {
+        id: "radley-current",
+        name: "Radley 148 x 113 Sectional",
+        category: "sofa",
+        productSubcategory: "sectional",
+        widthIn: 148,
+        depthIn: 113,
+        heightIn: 38,
+        imageUrls: ["https://catalog.example/radley-current.jpg"],
+        primaryReferenceImage: { url: "https://catalog.example/radley-current.jpg" },
+      },
+      {
+        id: "arlo-current",
+        name: "Arlo 29 x 38 Area Rug",
+        category: "area-rug",
+        widthIn: 29,
+        depthIn: 38,
+        heightIn: 0.5,
+        imageUrls: ["https://catalog.example/arlo-current.jpg"],
+        primaryReferenceImage: { url: "https://catalog.example/arlo-current.jpg" },
+      },
+    ];
+    const oldRoomAnalysis = {
+      version: 1,
+      observedRoomType: "living-room",
+      shape: "rectangular",
+      proportions: "balanced",
+      estimatedFloorAreaSqFt: 252,
+      estimatedCeilingHeightFt: 9,
+      confidence: "high",
+      fixedElements: {
+        flooring: {
+          material: "white oak",
+          tone: "warm",
+          value: "mid",
+          description: "white oak flooring with a rug covering the focal area",
+        },
+        wallFinish: { color: "white", value: "light", undertone: "warm" },
+        trimAndMillwork: "painted trim",
+        builtIns: [],
+        permanentFeatures: [],
+      },
+      naturalLight: { direction: "left", strength: "moderate", quality: "neutral" },
+      openings: { windows: [], doors: [] },
+      focalWall: {
+        wallId: "back-wall",
+        rationale: "The television is centered above the complete existing sectional.",
+      },
+      circulationPaths: [],
+      existingFurnishings: ["complete existing sectional facing the focal TV wall"],
+      observedObjects: [{
+        canonicalType: "sectional",
+        displayLabel: "complete existing sectional",
+        fixed: false,
+        visuallyObserved: true,
+        confidence: "high",
+      }],
+      functionCriticalItems: ["complete existing sectional", "focal TV"],
+      constraints: [
+        "Keep the complete existing sectional and retain its established TV-facing layout.",
+      ],
+      capacity: {
+        recommendedPieceCount: { min: 1, max: 6 },
+        rationale: "The existing sectional already fills the room's main seating capacity.",
+      },
+    };
+    const staleProgram = {
+      version: 1,
+      styleId: "legacy-style",
+      moodId: "legacy-mood",
+      paletteAnchors: {},
+      materialStory: ["legacy six-role source plan"],
+      roles: ["sofa", "chair", "table", "rug", "lamp", "art"].map((id, index) => ({
+        id: `legacy-${id}`,
+        label: id,
+        priority: index < 2 ? 1 : 2,
+        matchTerms: [id],
+        rationale: "Stored on the original source job.",
+        materialBrief: "Never reuse this source-job role.",
+        placementIntent: "Never reuse this source-job placement.",
+      })),
+      maxPieces: 6,
+      compositionNotes: "Legacy source-job programme sentinel.",
+      excluded: [],
+    };
+    const staleCandidateSnapshot = {
+      legacySourceJobSnapshot: true,
+      initialProductIds: ["old-sofa", "old-chair", "old-table"],
+      requirements: [],
+    };
+    const currentCatalogRows = [
+      {
+        id: "radley-current",
+        name: candidates[0]!.name,
+        category: candidates[0]!.category,
+        widthIn: 148,
+        depthIn: 113,
+        heightIn: 38,
+        externalImageUrl: "https://catalog.example/radley-current.jpg",
+      },
+      {
+        id: "arlo-current",
+        name: candidates[1]!.name,
+        category: candidates[1]!.category,
+        widthIn: 29,
+        depthIn: 38,
+        heightIn: 0.5,
+        externalImageUrl: "https://catalog.example/arlo-current.jpg",
+      },
+    ];
+    const job = {
+      id: "fresh-child-job",
+      sourceId: "legacy-source-job",
+      status: "queued",
+      pipelineVersion: "v2-fresh",
+      sourceStorageKey: "/objects/source",
+      roomType: "living-room",
+      styleId: "earthy-modern",
+      moodId: "warm-collected",
+      roomDimensions: { widthFt: 14, lengthFt: 18, ceilingHeightFt: 9 },
+      roomAnalysis: oldRoomAnalysis,
+      roomProgram: staleProgram,
+      candidateSnapshot: staleCandidateSnapshot,
+      products: [{ id: "old-sofa", name: "Legacy source sofa" }],
+    };
+    let updateCall = 0;
+    mockUpdate.mockImplementation(() => ({
+      set: (values: unknown) => {
+        mockSet(values);
+        updateCall += 1;
+        return {
+          where: () => updateCall === 1
+            ? { returning: () => Promise.resolve([job]) }
+            : Promise.resolve([]),
+        };
+      },
+    }));
+    mockSelect.mockReturnValue({
+      from: () => ({ where: () => Promise.resolve(currentCatalogRows) }),
+    });
+    mockMatchCatalogItems.mockResolvedValue(candidates);
+    mockHydrateAndVerifyCatalogReferences.mockResolvedValue({
+      candidates,
+      warnings: [],
+    });
+
+    startDesignDirectorV2Job("fresh-child-job", { info: vi.fn() });
+    await vi.waitFor(() => expect(mockCreatePlan).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(mockValidateAndCorrectV2Plan).toHaveBeenCalledOnce());
+
+    const providerInput = mockCreatePlan.mock.calls[0]![0] as {
+      roomAnalysis: Record<string, unknown>;
+      eligibleCatalogCandidates: Array<Record<string, unknown>>;
+      furnishingBrief: { roles: Array<{ id: string; materialBrief: string }> };
+      fitAssessment: { catalogDimensionsRecorded: Array<Record<string, unknown>> };
+      freshCatalogFurnishing: boolean;
+    };
+    const [guardrailInput, guardrailProviderInput] =
+      mockValidateAndCorrectV2Plan.mock.calls[0] as [
+        { roomAnalysis: Record<string, unknown>; freshCatalogFurnishing: boolean },
+        Record<string, unknown>,
+      ];
+    const providerJson = JSON.stringify(providerInput);
+    const updatesJson = JSON.stringify(mockSet.mock.calls);
+    const persistedProgram = mockSet.mock.calls
+      .map(([fields]) => fields)
+      .find((fields) => fields && typeof fields === "object" && "roomProgram" in fields) as {
+        roomProgram: { roles: Array<{ id: string }> };
+      } | undefined;
+    const persistedSnapshot = mockSet.mock.calls
+      .map(([fields]) => fields)
+      .find((fields) => fields && typeof fields === "object" &&
+        "candidateSnapshot" in fields &&
+        fields.candidateSnapshot && typeof fields.candidateSnapshot === "object" &&
+        "initialProductIds" in fields.candidateSnapshot) as {
+        candidateSnapshot: { initialProductIds: string[] };
+      } | undefined;
+
+    expect(providerInput.freshCatalogFurnishing).toBe(true);
+    expect(providerInput.roomAnalysis).toMatchObject({
+      existingFurnishings: [],
+      functionCriticalItems: [],
+      constraints: [],
+      capacity: {
+        recommendedPieceCount: { min: 1, max: 8 },
+      },
+      fixedElements: {
+        flooring: { material: "white oak", description: "mid warm white oak flooring" },
+      },
+    });
+    expect(JSON.stringify(providerInput.roomAnalysis)).not.toMatch(
+      /complete existing sectional|existing sectional|focal TV|television|covering the focal area/i,
+    );
+    expect(providerJson).toContain("Radley 148 x 113 Sectional");
+    expect(providerJson).toContain("Arlo 29 x 38 Area Rug");
+    expect(providerJson).not.toMatch(
+      /complete existing sectional facing the focal TV wall|established TV-facing layout|fills the room's main seating capacity|legacy six-role source plan|legacySourceJobSnapshot/i,
+    );
+    expect(providerInput.eligibleCatalogCandidates.map(({ id }) => id)).toEqual(
+      expect.arrayContaining(["radley-current", "arlo-current"]),
+    );
+    expect(providerInput.eligibleCatalogCandidates.map(({ id, widthIn, depthIn, imageUrls }) => ({
+      id, widthIn, depthIn, imageUrls,
+    }))).toEqual(expect.arrayContaining([
+      {
+        id: "radley-current",
+        widthIn: 148,
+        depthIn: 113,
+        imageUrls: ["https://catalog.example/radley-current.jpg"],
+      },
+      {
+        id: "arlo-current",
+        widthIn: 29,
+        depthIn: 38,
+        imageUrls: ["https://catalog.example/arlo-current.jpg"],
+      },
+    ]));
+    expect(persistedSnapshot?.candidateSnapshot.initialProductIds).toEqual(
+      expect.arrayContaining(["radley-current", "arlo-current"]),
+    );
+    expect(mockBuildFurnishingCandidateSnapshot).toHaveBeenCalledWith(
+      "living-room",
+      candidates,
+      job.roomDimensions,
+      expect.objectContaining({ roles: expect.any(Array) }),
+      { preserveProgramRoles: true, freshCatalogFurnishing: true },
+    );
+    expect(providerInput.furnishingBrief.roles.map(({ id }) => id)).toContain("primary-sofa");
+    expect(providerInput.furnishingBrief.roles.map(({ id }) => id)).toContain("rug");
+    expect(providerInput.furnishingBrief.roles.map(({ id }) => id)).not.toContain("pillow");
+    expect(providerInput.fitAssessment.catalogDimensionsRecorded).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          sku: "radley-current",
+          widthIn: 148,
+          depthIn: 113,
+          heightIn: 38,
+        }),
+        expect.objectContaining({
+          sku: "arlo-current",
+          widthIn: 29,
+          depthIn: 38,
+          heightIn: 0.5,
+        }),
+      ]),
+    );
+    expect(guardrailInput.freshCatalogFurnishing).toBe(true);
+    expect(guardrailProviderInput).toBe(providerInput);
+    expect(JSON.stringify(guardrailInput.roomAnalysis)).not.toMatch(
+      /complete existing sectional|existing sectional|focal TV|television/i,
+    );
+    expect(persistedProgram?.roomProgram.roles.map(({ id }) => id)).toContain("primary-sofa");
+    expect(mockGenerateRoomProgram).not.toHaveBeenCalled();
+    expect(mockEnrichCatalogCandidatesForProgram).not.toHaveBeenCalled();
+    expect(mockMatchCatalogItems).toHaveBeenCalledWith(
+      "living-room",
+      "earthy-modern",
+      24,
+      expect.objectContaining({ info: expect.any(Function) }),
+      { includeMissingReferenceMetadata: true },
+    );
+    expect(mockRunV2Stage.mock.calls.every(([jobId]) => jobId === "fresh-child-job")).toBe(true);
+    const updatedJobIds = mockEq.mock.calls
+      .filter(([column]) => column === "id")
+      .map(([, value]) => value);
+    expect(updatedJobIds.length).toBeGreaterThan(0);
+    expect(new Set(updatedJobIds)).toEqual(new Set(["fresh-child-job"]));
+    expect(updatesJson).not.toContain("legacy-source-job");
+    expect(updatesJson).not.toContain("legacy six-role source plan");
+  });
+
+  it("keeps a fresh home-office desk programme while sanitizing its analysis and retaining fresh validation", async () => {
+    const executiveDesk = {
+      id: "executive-desk-current",
+      name: "Executive Desk",
+      category: "desk",
+      widthIn: 72,
+      depthIn: 30,
+      heightIn: 30,
+      imageUrls: ["https://catalog.example/executive-desk.jpg"],
+      primaryReferenceImage: {
+        url: "https://catalog.example/executive-desk.jpg",
+        score: 1,
+        reasons: [],
+      },
+    };
+    const currentOfficeProgram = {
+      version: 1,
+      styleId: "earthy-modern",
+      moodId: "warm-collected",
+      paletteAnchors: {},
+      materialStory: ["Warm oak workstation"],
+      roles: [{
+        id: "workstation",
+        label: "Executive desk",
+        priority: 1 as const,
+        rationale: "Provide the room's primary work surface.",
+        matchTerms: ["desk", "executive desk"],
+        materialBrief: "Use the verified catalog desk without changing its dimensions.",
+        placementIntent: "Place the desk while preserving measured circulation.",
+        roleIntent: "catalog_opportunity" as const,
+      }],
+      maxPieces: 8,
+      compositionNotes: "Fresh office plan with a real catalog workstation.",
+      excluded: [],
+    };
+    const sourceAnalysis = {
+      version: 1,
+      observedRoomType: "home-office",
+      shape: "rectangular",
+      proportions: "balanced",
+      estimatedFloorAreaSqFt: 180,
+      estimatedCeilingHeightFt: 9,
+      confidence: "high",
+      fixedElements: {
+        flooring: {
+          material: "oak",
+          tone: "warm",
+          value: "mid",
+          description: "oak floor behind photographed desk",
+        },
+        wallFinish: { color: "white", value: "light", undertone: "warm" },
+        trimAndMillwork: "painted trim",
+        builtIns: [],
+        permanentFeatures: [],
+      },
+      naturalLight: { direction: "left", strength: "moderate", quality: "neutral" },
+      openings: { windows: [], doors: [] },
+      focalWall: { wallId: "back-wall", rationale: "A photographed monitor sits here." },
+      circulationPaths: [],
+      existingFurnishings: ["photographed desk", "office chair"],
+      observedObjects: [],
+      functionCriticalItems: ["photographed desk"],
+      constraints: ["Keep the photographed desk and monitor in place."],
+      capacity: {
+        recommendedPieceCount: { min: 1, max: 3 },
+        rationale: "The photographed desk currently fills the workstation area.",
+      },
+    };
+    const job = {
+      id: "fresh-office-job",
+      status: "queued",
+      pipelineVersion: "v2-fresh",
+      sourceStorageKey: "/objects/fresh-office-source",
+      roomType: "home-office",
+      styleId: "earthy-modern",
+      moodId: "warm-collected",
+      roomDimensions: { widthFt: 12, lengthFt: 15, ceilingHeightFt: 9 },
+      roomAnalysis: sourceAnalysis,
+      roomProgram: null,
+      candidateSnapshot: null,
+      products: [],
+    };
+    let updateCall = 0;
+    mockUpdate.mockImplementation(() => ({
+      set: (values: unknown) => {
+        mockSet(values);
+        updateCall += 1;
+        return {
+          where: () => updateCall === 1
+            ? { returning: () => Promise.resolve([job]) }
+            : Promise.resolve([]),
+        };
+      },
+    }));
+    mockSelect.mockReturnValue({
+      from: () => ({
+        where: () => Promise.resolve([{
+          id: executiveDesk.id,
+          name: executiveDesk.name,
+          category: executiveDesk.category,
+          widthIn: executiveDesk.widthIn,
+          depthIn: executiveDesk.depthIn,
+          heightIn: executiveDesk.heightIn,
+          externalImageUrl: executiveDesk.imageUrls[0],
+        }]),
+      }),
+    });
+    mockMatchCatalogItems.mockResolvedValue([executiveDesk]);
+    mockHydrateAndVerifyCatalogReferences.mockResolvedValue({
+      candidates: [executiveDesk],
+      warnings: [],
+    });
+    mockGenerateRoomProgram.mockResolvedValue(currentOfficeProgram);
+
+    startDesignDirectorV2Job("fresh-office-job", { info: vi.fn() });
+    await vi.waitFor(() => expect(mockGenerateRoomProgram).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(mockCreatePlan).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(mockValidateAndCorrectV2Plan).toHaveBeenCalledOnce());
+
+    const generatedAnalysis = mockGenerateRoomProgram.mock.calls[0]![0] as
+      Record<string, unknown>;
+    const providerInput = mockCreatePlan.mock.calls[0]![0] as {
+      roomAnalysis: Record<string, unknown>;
+      eligibleCatalogCandidates: Array<{ id?: string; widthIn?: number; depthIn?: number }>;
+      furnishingBrief: { roles: Array<{ id: string }> };
+      freshCatalogFurnishing: boolean;
+    };
+    const [guardrailInput, guardrailProviderInput] =
+      mockValidateAndCorrectV2Plan.mock.calls[0] as [
+        { roomAnalysis: Record<string, unknown>; freshCatalogFurnishing: boolean },
+        Record<string, unknown>,
+      ];
+
+    expect(generatedAnalysis).toMatchObject({
+      existingFurnishings: [],
+      functionCriticalItems: [],
+      constraints: [],
+      capacity: { recommendedPieceCount: { min: 1, max: 8 } },
+    });
+    expect(JSON.stringify(generatedAnalysis)).not.toMatch(
+      /photographed desk|office chair|monitor|Keep the photographed desk/i,
+    );
+    expect(mockGenerateRoomProgram.mock.calls[0]?.[1]).toBe("home-office");
+    await expect(mockGenerateRoomProgram.mock.results[0]!.value)
+      .resolves.toBe(currentOfficeProgram);
+    expect(providerInput.freshCatalogFurnishing).toBe(true);
+    expect(providerInput.roomAnalysis).toEqual(generatedAnalysis);
+    expect(providerInput.eligibleCatalogCandidates).toContainEqual(
+      expect.objectContaining({
+        id: "executive-desk-current",
+        widthIn: 72,
+        depthIn: 30,
+      }),
+    );
+    expect(providerInput.furnishingBrief.roles.map(({ id }) => id)).toEqual(["workstation"]);
+    expect(JSON.stringify(providerInput.furnishingBrief)).not.toContain("primary-sofa");
+    expect(guardrailInput.freshCatalogFurnishing).toBe(true);
+    expect(guardrailInput.roomAnalysis).toEqual(generatedAnalysis);
+    expect(guardrailProviderInput).toBe(providerInput);
+    expect(mockBuildFurnishingCandidateSnapshot).toHaveBeenCalledWith(
+      "home-office",
+      [executiveDesk],
+      job.roomDimensions,
+      currentOfficeProgram,
+      { preserveProgramRoles: true, freshCatalogFurnishing: true },
+    );
+    expect(mockEnrichCatalogCandidatesForProgram).not.toHaveBeenCalled();
   });
 
   it("persists planning omissions and fails a fresh job before creative planning when no references verify", async () => {

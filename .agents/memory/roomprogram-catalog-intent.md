@@ -22,3 +22,13 @@ Its targets were then mistaken for evidence that catalog furniture could not fit
 anchors. Distinguish estimated role envelopes from measured room bounds and
 product measurement provenance. Preserve historical job evidence; a corrected
 future brief must explicitly address the catalog-first objective.
+
+Keep broader catalog category work deferred unless separately authorized.
+
+**Why:** The user explicitly separated the fresh-start correction from wider
+category work. A living-room furnishing correction must not replace other room
+programs with living-room seating roles or silently change catalog room tags.
+
+**How to apply:** Limit furnishing-role changes to the requested room scope,
+retain existing paths for other room types, and keep source-architecture
+sanitization distinct from taxonomy or catalog curation changes.

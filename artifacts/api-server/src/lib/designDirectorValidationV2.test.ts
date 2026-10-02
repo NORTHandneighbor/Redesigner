@@ -136,6 +136,12 @@ function validate(
   });
 }
 
+function conflictsFrom(
+  evaluation: ReturnType<typeof validateV2DesignDirectorPlan>,
+) {
+  return evaluation.status === "objective_conflict" ? evaluation.conflicts : [];
+}
+
 describe("V2 deterministic truth validation", () => {
   it("does not require preserving current movable furniture in a fresh-catalog plan", () => {
     const evaluation = validateV2DesignDirectorPlan({
@@ -147,6 +153,328 @@ describe("V2 deterministic truth validation", () => {
       freshCatalogFurnishing: true,
     });
     expect(evaluation).toMatchObject({ status: "valid" });
+  });
+
+  describe("fresh catalog product identity and fit", () => {
+    const photographedSectionalAnalysis: RoomAnalysis = {
+      ...analysis,
+      observedRoomType: "living room",
+      existingFurnishings: ["photographed gray sectional sofa"],
+      observedObjects: [{
+        canonicalType: "sectionalSofa",
+        displayLabel: "photographed gray sectional sofa",
+        fixed: false,
+        approximateLocation: "center of the seating area",
+        visuallyObserved: true,
+        confidence: "high",
+        functionCritical: false,
+      }],
+      functionCriticalItems: [],
+      constraints: [],
+      circulationPaths: [],
+    };
+    const emptyLivingRoomAnalysis: RoomAnalysis = {
+      ...photographedSectionalAnalysis,
+      existingFurnishings: [],
+      observedObjects: [],
+    };
+    const radleySofaId = "radley-sofa";
+    const arloChairId = "arlo-chair";
+    const radleySofa: CatalogPromptItem = {
+      ...candidate,
+      id: radleySofaId,
+      name: "Radley Sofa",
+      category: "sofa",
+      widthIn: 86,
+      depthIn: 38,
+      heightIn: 34,
+    };
+    const arloChair: CatalogPromptItem = {
+      ...candidate,
+      id: arloChairId,
+      name: "Arlo Chair",
+      category: "chair",
+      widthIn: 34,
+      depthIn: 36,
+      heightIn: 32,
+    };
+    const radleyRecord: V2CatalogRecord = {
+      ...record,
+      id: radleySofaId,
+      name: radleySofa.name,
+      category: radleySofa.category,
+      widthIn: radleySofa.widthIn,
+      depthIn: radleySofa.depthIn,
+      heightIn: radleySofa.heightIn,
+      available: true,
+    };
+    const arloRecord: V2CatalogRecord = {
+      ...record,
+      id: arloChairId,
+      name: arloChair.name,
+      category: arloChair.category,
+      widthIn: arloChair.widthIn,
+      depthIn: arloChair.depthIn,
+      heightIn: arloChair.heightIn,
+      available: true,
+    };
+    const seatingCandidates = [radleySofa, arloChair];
+    const seatingRecords = [radleyRecord, arloRecord];
+
+    it("rejects selected catalog seating placed beside or around a photographed sectional as an identity conflict", () => {
+      const evaluation = validateV2DesignDirectorPlan({
+        plan: planFor(true, {
+          designIntent: "Furnish the living room with the selected catalog seating.",
+          catalogSelections: [
+            {
+              productId: radleySofaId,
+              role: "sofa",
+              placementIntent: "Place the Radley Sofa beside the existing photographed sectional.",
+              designPurpose: "Provide the Radley Sofa.",
+            },
+            {
+              productId: arloChairId,
+              role: "accent chair",
+              placementIntent: "Place the Arlo Chair around the existing photographed sectional.",
+              designPurpose: "Provide the Arlo Chair.",
+            },
+          ],
+          catalogDecisions: [
+            {
+              productId: radleySofaId,
+              decision: "selected",
+              rationale: "The exact available catalog product is suitable.",
+            },
+            {
+              productId: arloChairId,
+              decision: "selected",
+              rationale: "The exact available catalog product is suitable.",
+            },
+          ],
+        }),
+        roomAnalysis: photographedSectionalAnalysis,
+        eligibleCatalogCandidates: seatingCandidates,
+        catalogRecords: seatingRecords,
+        roomDimensions: { widthFt: 10, lengthFt: 12, ceilingHeightFt: 10 },
+        freshCatalogFurnishing: true,
+      });
+
+      const conflicts = conflictsFrom(evaluation);
+      expect(evaluation.status).toBe("objective_conflict");
+      expect(conflicts).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          code: "V2_INVALID_CATALOG_ID",
+          issueType: "identity",
+          affectedInstruction: "Place the Radley Sofa beside the existing photographed sectional.",
+        }),
+        expect.objectContaining({
+          code: "V2_INVALID_CATALOG_ID",
+          issueType: "identity",
+          affectedInstruction: "Place the Arlo Chair around the existing photographed sectional.",
+        }),
+      ]));
+      expect(conflicts).not.toEqual(expect.arrayContaining([
+        expect.objectContaining({ code: "V2_PHYSICAL_FIT_CONFLICT" }),
+      ]));
+    });
+
+    it("does not fresh-fail when the photographed sectional is explicitly removed before selected seating is placed", () => {
+      const evaluation = validateV2DesignDirectorPlan({
+        plan: planFor(true, {
+          designIntent:
+            "Remove the existing photographed sectional; furnish the room with the Radley Sofa and Arlo Chair.",
+          catalogSelections: [
+            {
+              productId: radleySofaId,
+              role: "sofa",
+              placementIntent: "Place the Radley Sofa against the back wall.",
+              designPurpose: "Provide the Radley Sofa.",
+            },
+            {
+              productId: arloChairId,
+              role: "accent chair",
+              placementIntent: "Place the Arlo Chair in the seating area.",
+              designPurpose: "Provide the Arlo Chair.",
+            },
+          ],
+          catalogDecisions: [
+            {
+              productId: radleySofaId,
+              decision: "selected",
+              rationale: "The exact available catalog product is suitable.",
+            },
+            {
+              productId: arloChairId,
+              decision: "selected",
+              rationale: "The exact available catalog product is suitable.",
+            },
+          ],
+        }),
+        roomAnalysis: photographedSectionalAnalysis,
+        eligibleCatalogCandidates: seatingCandidates,
+        catalogRecords: seatingRecords,
+        roomDimensions: { widthFt: 10, lengthFt: 12, ceilingHeightFt: 10 },
+        freshCatalogFurnishing: true,
+      });
+
+      expect(conflictsFrom(evaluation)).not.toEqual(expect.arrayContaining([
+        expect.objectContaining({ code: "V2_INVALID_CATALOG_ID" }),
+      ]));
+      expect(evaluation.status).toBe("valid");
+    });
+
+    it("allows the selected Radley Sofa itself with realistic product proportions", () => {
+      const evaluation = validateV2DesignDirectorPlan({
+        plan: planFor(true, {
+          designIntent: "Furnish the empty living room with the selected Radley Sofa.",
+          catalogSelections: [{
+            productId: radleySofaId,
+            role: "sofa",
+            placementIntent: "Place the Radley Sofa against the back wall.",
+            designPurpose: "Provide the room's seating.",
+          }],
+          catalogDecisions: [{
+          productId: radleySofaId,
+            decision: "selected",
+            rationale: "The exact available catalog product is suitable.",
+          }],
+        }),
+        roomAnalysis: emptyLivingRoomAnalysis,
+        eligibleCatalogCandidates: [radleySofa],
+        catalogRecords: [radleyRecord],
+        roomDimensions: { widthFt: 10, lengthFt: 12, ceilingHeightFt: 10 },
+        freshCatalogFurnishing: true,
+      });
+
+      expect(evaluation).toMatchObject({ status: "valid" });
+    });
+
+    it("allows a fresh product whose whole footprint fits after a 90-degree rotation, while leaving non-fresh fit unchanged", () => {
+      const rotatingSofa: CatalogPromptItem = {
+        ...radleySofa,
+        widthIn: 148,
+        depthIn: 113,
+      };
+      const rotatingRecord: V2CatalogRecord = {
+        ...radleyRecord,
+        widthIn: rotatingSofa.widthIn,
+        depthIn: rotatingSofa.depthIn,
+      };
+      const plan = planFor(true, {
+        designIntent: "Furnish the empty living room with the selected Radley Sofa.",
+        catalogSelections: [{
+          productId: radleySofaId,
+          role: "sofa",
+          placementIntent: "Place the Radley Sofa in the seating area.",
+          designPurpose: "Provide the room's seating.",
+        }],
+        catalogDecisions: [{
+          productId: radleySofaId,
+          decision: "selected",
+          rationale: "The exact available catalog product is suitable.",
+        }],
+      });
+      const roomDimensions = { widthFt: 12, lengthFt: 13, ceilingHeightFt: 10 };
+      const freshEvaluation = validateV2DesignDirectorPlan({
+        plan,
+        roomAnalysis: emptyLivingRoomAnalysis,
+        eligibleCatalogCandidates: [rotatingSofa],
+        catalogRecords: [rotatingRecord],
+        roomDimensions,
+        freshCatalogFurnishing: true,
+      });
+      const ordinaryEvaluation = validateV2DesignDirectorPlan({
+        plan,
+        roomAnalysis: emptyLivingRoomAnalysis,
+        eligibleCatalogCandidates: [rotatingSofa],
+        catalogRecords: [rotatingRecord],
+        roomDimensions,
+      });
+
+      expect(freshEvaluation).toMatchObject({ status: "valid" });
+      expect(conflictsFrom(freshEvaluation)).not.toEqual(expect.arrayContaining([
+        expect.objectContaining({ code: "V2_PHYSICAL_FIT_CONFLICT" }),
+      ]));
+      expect(conflictsFrom(ordinaryEvaluation)).toEqual(expect.arrayContaining([
+        expect.objectContaining({ code: "V2_PHYSICAL_FIT_CONFLICT" }),
+      ]));
+    });
+
+    it("rejects a fresh product larger than both measured room axes even after rotation", () => {
+      const oversizedSofa: CatalogPromptItem = {
+        ...radleySofa,
+        widthIn: 160,
+        depthIn: 170,
+      };
+      const oversizedRecord: V2CatalogRecord = {
+        ...radleyRecord,
+        widthIn: oversizedSofa.widthIn,
+        depthIn: oversizedSofa.depthIn,
+      };
+      const evaluation = validateV2DesignDirectorPlan({
+        plan: planFor(true, {
+          designIntent: "Furnish the empty living room with the selected Radley Sofa.",
+          catalogSelections: [{
+            productId: radleySofaId,
+            role: "sofa",
+            placementIntent: "Place the Radley Sofa in the seating area.",
+            designPurpose: "Provide the room's seating.",
+          }],
+          catalogDecisions: [{
+            productId: radleySofaId,
+            decision: "selected",
+            rationale: "The exact available catalog product is suitable.",
+          }],
+        }),
+        roomAnalysis: emptyLivingRoomAnalysis,
+        eligibleCatalogCandidates: [oversizedSofa],
+        catalogRecords: [oversizedRecord],
+        roomDimensions: { widthFt: 12, lengthFt: 13, ceilingHeightFt: 10 },
+        freshCatalogFurnishing: true,
+      });
+
+      expect(conflictsFrom(evaluation)).toEqual(expect.arrayContaining([
+        expect.objectContaining({ code: "V2_PHYSICAL_FIT_CONFLICT" }),
+      ]));
+    });
+
+    it("does not infer 34-by-36-inch room limits when dimensions are absent", () => {
+      const largerThanHeuristic: CatalogPromptItem = {
+        ...radleySofa,
+        widthIn: 40,
+        depthIn: 38,
+      };
+      const largerThanHeuristicRecord: V2CatalogRecord = {
+        ...radleyRecord,
+        widthIn: largerThanHeuristic.widthIn,
+        depthIn: largerThanHeuristic.depthIn,
+      };
+      const evaluation = validateV2DesignDirectorPlan({
+        plan: planFor(true, {
+          designIntent: "Furnish the empty living room with the selected Radley Sofa.",
+          catalogSelections: [{
+            productId: radleySofaId,
+            role: "sofa",
+            placementIntent: "Place the Radley Sofa in the seating area.",
+            designPurpose: "Provide the room's seating.",
+          }],
+          catalogDecisions: [{
+            productId: radleySofaId,
+            decision: "selected",
+            rationale: "The exact available catalog product is suitable.",
+          }],
+        }),
+        roomAnalysis: emptyLivingRoomAnalysis,
+        eligibleCatalogCandidates: [largerThanHeuristic],
+        catalogRecords: [largerThanHeuristicRecord],
+        freshCatalogFurnishing: true,
+      });
+
+      expect(evaluation).toMatchObject({ status: "valid" });
+      expect(conflictsFrom(evaluation)).not.toEqual(expect.arrayContaining([
+        expect.objectContaining({ code: "V2_PHYSICAL_FIT_CONFLICT" }),
+      ]));
+    });
   });
 
   it("rejects photographed keeps and non-catalog additions in fresh-catalog plans", () => {

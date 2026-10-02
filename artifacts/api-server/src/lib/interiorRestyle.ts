@@ -81,11 +81,13 @@ export {
   type RequiredVisibleInterventionExpectation,
 } from "./designImageQuality.js";
 import {
+  CATALOG_FRESH_CASTING_POLICY,
   rankCatalogCandidatesForRole,
   catalogCandidateRejectionReasons,
   catalogReadiness,
   requirementMatches,
   scoreCatalogCandidateBreakdown,
+  type CatalogCastingPolicy,
   type ProductVisualAttributes,
 } from "./catalogCasting.js";
 
@@ -963,6 +965,9 @@ export interface CatalogPromptItem {
   widthIn?: number | null;
   depthIn?: number | null;
   heightIn?: number | null;
+  measurementSource?: string | null;
+  dimensionsVerifiedAt?: string | null;
+  dimensionsNote?: string | null;
   notes?: string | null;
   /** Signed URLs of product photos (primary + extra angles) fed to the model as visual reference. */
   imageUrls?: string[];
@@ -1017,6 +1022,14 @@ export interface RoomFurnishingPlan {
 export interface RoomFurnishingPlanOptions {
   /** Fresh catalog jobs must not replace immutable RoomProgram roles with generic fallbacks. */
   preserveProgramRoles?: boolean;
+  /** Fresh catalog casts do not treat estimated role footprints or style heuristics as hard bounds. */
+  freshCatalogFurnishing?: boolean;
+}
+
+function catalogCastingPolicyFor(
+  options: RoomFurnishingPlanOptions,
+): CatalogCastingPolicy | undefined {
+  return options.freshCatalogFurnishing ? CATALOG_FRESH_CASTING_POLICY : undefined;
 }
 
 /** Immutable, job-time catalog choices for each required furnishing role. */
@@ -1208,6 +1221,7 @@ export function planRoomFurnishings(
   roomProgram?: RoomProgram | null,
   options: RoomFurnishingPlanOptions = {},
 ): RoomFurnishingPlan {
+  const castingPolicy = catalogCastingPolicyFor(options);
   const skippedFunctionRoles = roomProgram?.roles
     .filter((role) => role.roleIntent === "preserve_existing_function")
     .map((role) => ({
@@ -1232,7 +1246,7 @@ export function planRoomFurnishings(
     : null;
   let requirementPool = programRequirements ?? FURNISHING_PLANS[roomType] ?? DEFAULT_FURNISHING_PLAN;
   if (roomProgram && !options.preserveProgramRoles && requirementPool.every((requirement) =>
-    rankCatalogCandidatesForRole(requirement, candidates, [], roomProgram).length === 0)) {
+    rankCatalogCandidatesForRole(requirement, candidates, [], roomProgram, castingPolicy).length === 0)) {
     const preservedText = roomProgram.roles
       .filter((role) => role.roleIntent === "preserve_existing_function")
       .map((role) => `${role.id} ${role.label} ${role.matchTerms.join(" ")}`.toLowerCase())
@@ -1259,12 +1273,12 @@ export function planRoomFurnishings(
 
   for (const requirement of requirements) {
     const ranked = roomProgram
-      ? rankCatalogCandidatesForRole(requirement, candidates, items, roomProgram)
+      ? rankCatalogCandidatesForRole(requirement, candidates, items, roomProgram, castingPolicy)
       : candidates;
     const match = ranked.find((candidate) => {
       if (candidate.isPlaceholder) return false;
       const identity = candidate.id ?? `${candidate.category}:${candidate.name}`;
-      return !usedIds.has(identity) && requirementMatches(candidate, requirement);
+      return !usedIds.has(identity) && requirementMatches(candidate, requirement, castingPolicy);
     });
     if (match) {
       const identity = match.id ?? `${match.category}:${match.name}`;
@@ -1315,6 +1329,7 @@ export function buildFurnishingCandidateSnapshot(
   roomProgram?: RoomProgram | null,
   options: RoomFurnishingPlanOptions = {},
 ): FurnishingCandidateSnapshot {
+  const castingPolicy = catalogCastingPolicyFor(options);
   const plan = planRoomFurnishings(roomType, candidates, dimensions, roomProgram, options);
   const requirements: FurnishingCandidateSnapshot["requirements"] = [];
   const castingDiagnostics: NonNullable<FurnishingCandidateSnapshot["castingDiagnostics"]> = [];
@@ -1322,12 +1337,15 @@ export function buildFurnishingCandidateSnapshot(
   const rankingUsedIds = new Set<string>();
   for (const requirement of plan.requirements) {
     const ranked = roomProgram
-      ? rankCatalogCandidatesForRole(requirement, candidates, castForCoherence, roomProgram)
+      ? rankCatalogCandidatesForRole(requirement, candidates, castForCoherence, roomProgram, castingPolicy)
       : rankRequirementCandidates(
-          candidates.filter((candidate) => !candidate.isPlaceholder && requirementMatches(candidate, requirement)),
+          candidates.filter((candidate) => options.freshCatalogFurnishing
+            ? catalogCandidateRejectionReasons(candidate, requirement, castingPolicy).length === 0
+            : !candidate.isPlaceholder && requirementMatches(candidate, requirement)),
           dimensions,
           requirement.targetFootprintIn,
           requirement,
+          castingPolicy,
         );
     const alternatives = ranked.map((candidate) => ({
       ...candidate,
@@ -1338,11 +1356,15 @@ export function buildFurnishingCandidateSnapshot(
     const choice = alternatives.find((candidate) =>
       candidate.id && !rankingUsedIds.has(candidate.id));
     const scoreFor = (candidate: CatalogPromptItem) => roomProgram
-      ? scoreCatalogCandidateBreakdown(candidate, requirement, castForCoherence, roomProgram)
+      ? scoreCatalogCandidateBreakdown(
+          candidate, requirement, castForCoherence, roomProgram, castingPolicy,
+        )
       : null;
     const selectedScore = choice ? scoreFor(choice) : null;
     const candidateDiagnostics = candidates.map((candidate) => {
-      const rejectionReasons = catalogCandidateRejectionReasons(candidate, requirement);
+      const rejectionReasons = catalogCandidateRejectionReasons(
+        candidate, requirement, castingPolicy,
+      );
       if (candidate.id && rankingUsedIds.has(candidate.id)) {
         rejectionReasons.push("already_selected_for_another_role");
       }
@@ -1438,6 +1460,7 @@ function rankRequirementCandidates(
   dimensions?: RoomDimensions,
   targetFootprintIn?: { maxWidth: number; maxDepth: number },
   requirement?: CatalogRequirementSpec,
+  policy: CatalogCastingPolicy = {},
 ): CatalogPromptItem[] {
   const roomWidth = dimensions?.widthFt ? dimensions.widthFt * 12 : null;
   const roomDepth = dimensions?.lengthFt ? dimensions.lengthFt * 12 : null;
@@ -1461,7 +1484,7 @@ function rankRequirementCandidates(
         (requiredWidth <= roomWidth && requiredDepth <= roomDepth) ||
         (requiredWidth <= roomDepth && requiredDepth <= roomWidth);
       const heightFits = !ceiling || item.heightIn <= ceiling;
-      const roleFits = !targetFootprintIn ||
+      const roleFits = policy.freshCatalogFurnishing || !targetFootprintIn ||
         (item.widthIn <= targetFootprintIn.maxWidth && item.depthIn <= targetFootprintIn.maxDepth);
       const fit = floorFits && heightFits && roleFits ? 0 : 1;
       const roomArea = roomWidth && roomDepth ? roomWidth * roomDepth : null;

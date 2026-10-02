@@ -15,6 +15,11 @@ import {
   type RoomAnalysis,
 } from "./roomAnalysis.js";
 import { generateRoomProgram, type RoomProgram } from "./roomProgram.js";
+import {
+  architectureOnlyRoomAnalysis,
+  buildFreshCatalogRoomProgram,
+  buildFreshFitAssessment,
+} from "./freshRoomPlanning.js";
 import { enrichCatalogCandidatesForProgram } from "./catalogCasting.js";
 import { buildFurnishingCandidateSnapshot } from "./interiorRestyle.js";
 import { matchCatalogItems } from "./catalogMatch.js";
@@ -175,15 +180,6 @@ function hasCatalogReference(row: typeof catalogItems.$inferSelect): boolean {
   } catch {
     return false;
   }
-}
-
-function architectureOnlyRoomAnalysis(analysis: RoomAnalysis): RoomAnalysis {
-  return {
-    ...analysis,
-    existingFurnishings: [],
-    functionCriticalItems: [],
-    observedObjects: analysis.observedObjects?.filter((object) => object.fixed),
-  };
 }
 
 async function currentReferenceRows(candidates: CatalogPromptItem[]) {
@@ -568,17 +564,27 @@ async function runDesignDirectorV2Job(
   }
   // Public V2 jobs intentionally enqueue before paid planning. Perform the
   // same durable preparation stages as V1 at the worker boundary.
+  const planningRoomAnalysis = freshCatalogFurnishing
+    ? architectureOnlyRoomAnalysis(roomAnalysis)
+    : roomAnalysis;
   let roomProgram = !freshCatalogFurnishing && job.roomProgram && typeof job.roomProgram === "object"
     ? job.roomProgram as RoomProgram
     : null;
   if (!roomProgram) {
     activeStage = "room_program";
     activeV2Stages.set(jobId, activeStage);
-    roomProgram = await runV2Stage(jobId, "room_program", () => generateRoomProgram(
-      freshCatalogFurnishing ? architectureOnlyRoomAnalysis(roomAnalysis) : roomAnalysis,
-      job.roomType, job.styleId ?? "earthy-modern", job.moodId ?? "warm-collected",
-      job.roomDimensions as never, log, undefined, freshCatalogFurnishing,
-    ));
+    roomProgram = await runV2Stage(jobId, "room_program", async () =>
+      freshCatalogFurnishing && job.roomType === "living-room"
+        ? buildFreshCatalogRoomProgram(
+            planningRoomAnalysis, candidates, job.roomType,
+            job.styleId ?? "earthy-modern", job.moodId ?? "warm-collected",
+            job.roomDimensions as never,
+          )
+        : generateRoomProgram(
+            planningRoomAnalysis, job.roomType, job.styleId ?? "earthy-modern",
+            job.moodId ?? "warm-collected", job.roomDimensions as never, log,
+            undefined, freshCatalogFurnishing,
+          ));
     await db.update(restyleJobsTable).set({ roomProgram, updatedAt: new Date() })
       .where(and(eq(restyleJobsTable.id, jobId), inArray(
         restyleJobsTable.pipelineVersion, [...V2_PIPELINE_VERSIONS],
@@ -591,18 +597,28 @@ async function runDesignDirectorV2Job(
       if (candidates.length === 0 && !freshCatalogFurnishing) {
         candidates = await matchCatalogItems(job.roomType, job.styleId ?? "earthy-modern", 24, log);
       }
-      candidates = await enrichCatalogCandidatesForProgram(roomProgram!, candidates, log);
+      // Fresh candidates already have byte-verified catalog references. Do not
+      // infer replacement products or mutate catalog attributes during planning.
+      if (!freshCatalogFurnishing) {
+        candidates = await enrichCatalogCandidatesForProgram(roomProgram!, candidates, log);
+      }
       const candidateSnapshot = {
         ...buildFurnishingCandidateSnapshot(
           job.roomType,
           candidates,
           job.roomDimensions as never,
           roomProgram!,
-          { preserveProgramRoles: freshCatalogFurnishing },
+          {
+            preserveProgramRoles: freshCatalogFurnishing,
+            freshCatalogFurnishing,
+          },
         ),
-        roomAnalysis, roomProgram,
+        roomAnalysis: planningRoomAnalysis, roomProgram,
         ...(freshCatalogFurnishing
-          ? { catalogReferenceWarnings: priorCatalogWarnings(job) }
+          ? {
+              catalogReferenceWarnings: priorCatalogWarnings(job),
+              fitAssessment: buildFreshFitAssessment(candidates, job.roomDimensions as never),
+            }
           : {}),
       };
       if (candidateSnapshot.initialProductIds.length === 0) {
@@ -630,13 +646,15 @@ async function runDesignDirectorV2Job(
   }
   const providerInput = {
     sourceImageUrl,
-    roomAnalysis: freshCatalogFurnishing
-      ? architectureOnlyRoomAnalysis(roomAnalysis)
-      : roomAnalysis,
+    roomAnalysis: planningRoomAnalysis,
     roomType: job.roomType,
     moodId: job.moodId,
     eligibleCatalogCandidates: candidates,
     freshCatalogFurnishing,
+    ...(freshCatalogFurnishing ? {
+      furnishingBrief: roomProgram!,
+      fitAssessment: buildFreshFitAssessment(candidates, job.roomDimensions as never),
+    } : {}),
   };
   activeStage = "design_director";
   activeV2Stages.set(jobId, activeStage);
@@ -674,7 +692,7 @@ async function runDesignDirectorV2Job(
     activeV2Stages.set(jobId, activeStage);
     guardrail = await validateAndCorrectV2Plan({
       plan: result.plan,
-      roomAnalysis,
+      roomAnalysis: planningRoomAnalysis,
       eligibleCatalogCandidates: candidates,
       catalogRecords,
       roomDimensions: job.roomDimensions && typeof job.roomDimensions === "object"
