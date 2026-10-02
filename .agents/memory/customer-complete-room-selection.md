@@ -8,6 +8,13 @@ can furnish a complete room. Placement preferences are optional; the flow
 should provide automatic layout suggestions rather than require manual notes
 for every item.
 
+Photo analysis is a required step before customer placement recommendations.
+The user explicitly rejected generic role-based suggestions as the finished
+North + Neighbor workflow. Recommendations must use observations from the
+actual uploaded photograph, with uncertainty marked unknown and user-entered
+measurements overriding visual estimates. Preserve architecture and camera
+by default; architectural changes require an explicit, scoped user request.
+
 With missing measurements, fit must remain estimated: do not invent room
 dimensions or claim a particular rug size is verified. Product-specific
 guidance belongs only with relevant selections. Keep technical prompt counts
