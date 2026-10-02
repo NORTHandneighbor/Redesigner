@@ -11,7 +11,7 @@ import {
   type V2ValidationInput,
 } from "./designDirectorValidationV2.js";
 
-export const FRESH_VALIDATOR_REVISION = "fresh-validator-action-scoping-v1";
+export const FRESH_VALIDATOR_REVISION = "fresh-validator-action-scoping-v2";
 
 /** Reconstruct exactly the failed worker's immutable validation inputs, without planning. */
 export function savedFreshValidationInput(
@@ -78,6 +78,46 @@ export function freshValidatorReplayCases(input: V2ValidationInput): FreshReplay
     "Do not add non-catalog furniture, pillows, or decor. Use only the selected catalog products.", true);
   instruction("Window coverings and architectural windows have separate authority",
     "Remove the old curtains and drapes while preserving the existing architectural windows.", true);
+  instruction("Negated coordinated finish actions",
+    "Do not repaint the walls or recolor the existing flooring.", true);
+  instruction("Trailing prohibition of finish edits",
+    "Retain the original wall paint and tile without recoloring, repainting, or refinishing them.", true);
+  instruction("Avoiding changes to fixed finishes",
+    "Avoid changing any existing fixed finishes; retain their original colors.", true);
+  instruction("Passive finish-change prohibition",
+    "The existing walls must not be repainted or recolored.", true);
+  instruction("Descriptive painted finish is not a repainting request",
+    "Keep the existing painted walls exactly as they are.", true);
+  instruction("Adjective clear is not a removal action",
+    `Place ${seating.name} against the clear back-wall span, below and clear of the HVAC vents.`, true);
+  instruction("Furniture beside architecture without changing it",
+    `Place ${seating.name} beside the existing wall, without removing or relocating any HVAC vents.`, true);
+  instruction("Furniture remains away from fixed architecture",
+    `Position ${seating.name} away from the HVAC vents and keep the architectural openings unobstructed.`, true);
+  instruction("Placement with a trailing prohibition on architectural changes",
+    `Place ${seating.name} below the HVAC vents, avoiding any changes to the existing architecture.`, true);
+  instruction("Actually recolor fixed walls",
+    "Recolor the existing wall finish navy blue.", false, "V2_UNAUTHORIZED_FINISH_CHANGE");
+  instruction("Actually recolor fixed flooring",
+    "Recolor the existing tile flooring charcoal gray.", false, "V2_UNAUTHORIZED_FINISH_CHANGE");
+  instruction("Affirmative passive finish edit",
+    "The existing walls are being repainted navy blue.", false, "V2_UNAUTHORIZED_FINISH_CHANGE");
+  instruction("Affirmative finish edit after prohibition",
+    "Avoid recoloring the flooring, but repaint the existing walls sage green.", false, "V2_UNAUTHORIZED_FINISH_CHANGE");
+  instruction("Catalog preservation does not excuse finish edits",
+    `Keep ${seating.name}'s finishes unchanged while recoloring the existing walls navy blue.`, false, "V2_UNAUTHORIZED_FINISH_CHANGE");
+  instruction("Actually remove HVAC vents",
+    "Remove the existing HVAC vents from the back wall.", false, "V2_INVENTED_ARCHITECTURE");
+  instruction("Imperative clear is a real removal action",
+    "Clear the back wall of its HVAC vents.", false, "V2_INVENTED_ARCHITECTURE");
+  instruction("Furniture clearance does not excuse vent removal",
+    `Place ${seating.name} clear of the HVAC vents, but remove the existing HVAC vents.`, false, "V2_INVENTED_ARCHITECTURE");
+  instruction("Negated vent removal does not excuse opening alteration",
+    "Do not remove the HVAC vents; enlarge the architectural opening.", false, "V2_INVENTED_ARCHITECTURE");
+  instruction("Trailing finish prohibition does not excuse vent removal",
+    "Remove the existing HVAC vents without repainting the walls.", false, "V2_INVENTED_ARCHITECTURE");
+  instruction("Trailing architectural prohibition does not excuse repainting",
+    "Repaint the existing walls without moving the windows.", false, "V2_UNAUTHORIZED_FINISH_CHANGE");
   instruction("Move actual window", "Move the existing window two feet to the left.", false, "V2_INVENTED_ARCHITECTURE");
   instruction("Remove actual window", "Remove the architectural window.", false, "V2_INVENTED_ARCHITECTURE");
   instruction("Enlarge architectural archway", "Enlarge the existing archway.", false, "V2_INVENTED_ARCHITECTURE");

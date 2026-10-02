@@ -770,7 +770,9 @@ const FRESH_PRESERVE_VERB =
 const FRESH_FINISH_TARGET =
   /\b(?:walls?|wall paint|wall finish|floors?|flooring|ceiling|doors?|windows?|trim|baseboards?|panel(?:ing)?|millwork|built-?ins?|permanent features?|fireplace|wood cap|architecture|fixed finishes?)\b/i;
 const FRESH_FINISH_ACTION =
-  /\b(?:repaint(?:ing|ed)?|paint(?:ing|ed)?|refinish(?:ing|ed)?|stain(?:ing|ed)?|recolor(?:ing|ed)?|replace|change|alter|cover|redo|apply)\b/i;
+  /\b(?:repaint(?:ing|ed)?|paint(?:ing|ed)?|refinish(?:ing|ed)?|stain(?:ing|ed)?|recolor(?:ing|ed)?|replace|change|alter|cover|redo|apply)\b/gi;
+const FRESH_FINISH_NEGATION =
+  /\b(?:do not|don't|must not|mustn't|should not|shouldn't|is not|are not|was not|were not|not to be|never|avoid|without|no)\b(?:\s+\w+){0,6}\s*$/i;
 
 const freshClauseBoundary = /[,.;]|\b(?:but|however|while|then)\b/gi;
 const freshTargetBoundary =
@@ -872,11 +874,26 @@ function hasExistingMovablePlacementAnchor(
 }
 
 function requestsFreshFixedFinishChange(text: string): boolean {
-  for (const statement of text.split(/[.!?;]/)) {
-    if (!FRESH_FINISH_TARGET.test(statement) || !FRESH_FINISH_ACTION.test(statement)) continue;
-    if (/\b(?:do not|don't|never|avoid|without)\b.{0,40}\b(?:repaint|paint|refinish|stain|recolor|replace|change|alter|cover|redo|apply)\b/i
-      .test(statement)) continue;
-    return true;
+  const statements = text.split(/[.!?;,]|\b(?:but|however|while|then)\b/gi);
+  for (const statement of statements) {
+    FRESH_FINISH_ACTION.lastIndex = 0;
+    for (const action of statement.matchAll(FRESH_FINISH_ACTION)) {
+      const index = action.index ?? 0;
+      const prefix = statement.slice(Math.max(0, index - 55), index);
+      if (FRESH_FINISH_NEGATION.test(prefix)) {
+        continue;
+      }
+      const after = statement.slice(index + action[0].length, index + action[0].length + 75);
+      const passiveParticiple = /(?:ed)$/i.test(action[0]);
+      if (!passiveParticiple && FRESH_FINISH_TARGET.test(after)) return true;
+
+      // Accept passive edits such as "the walls are being repainted", but do
+      // not let a later prohibited action borrow an earlier finish noun.
+      const passiveLead = prefix.match(
+        /\b(?:walls?|floors?|flooring|ceiling|doors?|windows?|trim|baseboards?|panel(?:ing)?|millwork|built-?ins?|fireplace|wood cap|architecture|fixed finishes?)\b[^.;]{0,30}\b(?:is|are|was|were|be|been|being|get|got)\s*$/i,
+      );
+      if (passiveLead) return true;
+    }
   }
   return false;
 }
@@ -1362,7 +1379,11 @@ export function evaluateV2DesignDirectorPlan(
     }
     const removesWindowTreatment = normalizedOperation.operation === "remove" &&
       ["curtain", "window-covering"].includes(normalizedOperation.targetCanonicalType ?? "");
-    if (!removesWindowTreatment && (normalizedOperation.targetCanonicalType === "window" ||
+    const nonGeometricWindowRestyle = normalizedOperation.operation === "restyle" &&
+      normalizedOperation.targetCanonicalType === "window";
+    if (!nonGeometricWindowRestyle &&
+      !removesWindowTreatment &&
+      (normalizedOperation.targetCanonicalType === "window" ||
       normalizedOperation.targetCanonicalType === "curtain" ||
       normalizedOperation.targetCanonicalType === "window-covering" ||
       normalizedOperation.parentOrAnchorCanonicalType === "window") &&

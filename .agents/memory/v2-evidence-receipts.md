@@ -9,11 +9,11 @@ Validate existing-object operations against action-scoped targets, not every nou
 
 **How to apply:** Canonicalize each coordinated target independently. Test schema camel-case values and likely plan-language variants as pairs. Treat destination/context phrases after “from” or “off” as outside the action target, and do not interpret decorative compounds such as “window-frame decor” as architecture. Fail closed when a structured source registry exists, but preserve explicit negation (including plain “no”) and distinguish movable objects from fixed architecture.
 
-Scope construction negation to the specific work being described, not the whole instruction or every architectural noun mentioned.
+Scope negation to the matched action and target, including passive prohibitions, not the whole instruction or every architectural noun mentioned. Distinguish descriptive adjectives and placement anchors from commands.
 
-**Why:** A freestanding furniture plan explicitly excluding built-in millwork was rejected as construction. Conversely, a whole-field negation exemption can hide a separate affirmative wiring or plumbing request.
+**Why:** Freestanding furniture exclusions, finish-change prohibitions, and clear placement spans were falsely read as construction or modification. Conversely, an unrelated trailing prohibition can hide affirmative vent removal, painting, wiring, or plumbing when negation is applied to the whole field.
 
-**How to apply:** Replay the persisted corrected plan unchanged against its remaining eligible candidates before considering another provider call. Pair non-construction descriptions with mixed affirmative/prohibited clauses in regressions; ambiguous negation must not grant construction permission.
+**How to apply:** Replay persisted plans unchanged against their eligible candidates before another provider call. Pair prohibited and descriptive wording with affirmative counterparts, including real actions followed by unrelated prohibitions. Use grammatical action/target binding, not sentence whitelists or whole-field exemptions.
 
 The single correction pass must choose exact-preserve objects from an enum of authoritative source labels, while code restores approved high-level direction fields after parsing the response.
 

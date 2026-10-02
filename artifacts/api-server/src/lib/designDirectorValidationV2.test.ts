@@ -155,6 +155,35 @@ describe("V2 deterministic truth validation", () => {
     expect(evaluation).toMatchObject({ status: "valid" });
   });
 
+  it("scopes fresh fixed-finish conflicts to affirmative finish-edit targets", () => {
+    const evaluate = (materialDirection: string) =>
+      validateV2DesignDirectorPlan({
+        plan: planFor(true, { materialDirection }),
+        roomAnalysis: analysis,
+        eligibleCatalogCandidates: [candidate],
+        catalogRecords: [record],
+        roomDimensions: { widthFt: 10, lengthFt: 12, ceilingHeightFt: 10 },
+        freshCatalogFurnishing: true,
+      });
+    for (const instruction of [
+      "Retain each selected product exactly as referenced: neutral tailored upholstery, softly distressed warm-beige textile pattern, and matte natural wood. Together they create tactile contrast against the warm tile and taupe-beige walls without recoloring or embellishment.",
+      "Do not repaint walls or recolor flooring; retain the original wall paint and tile without recoloring, repainting, or refinishing them.",
+      "Avoid changing fixed finishes.",
+    ]) {
+      expect(evaluate(instruction)).toMatchObject({ status: "valid" });
+    }
+    for (const instruction of [
+      "Recolor the taupe walls.",
+      "Recolor the tile flooring.",
+      "Do not repaint the walls, but repaint the fixed trim.",
+      "Keep the selected catalog finishes, while recoloring the walls.",
+    ]) {
+      expect(conflictsFrom(evaluate(instruction))).toEqual(expect.arrayContaining([
+        expect.objectContaining({ code: "V2_UNAUTHORIZED_FINISH_CHANGE" }),
+      ]));
+    }
+  });
+
   describe("fresh catalog product identity and fit", () => {
     const photographedSectionalAnalysis: RoomAnalysis = {
       ...analysis,
@@ -774,6 +803,35 @@ describe("V2 deterministic truth validation", () => {
     });
     expect(curtains.targetObjectId).toMatch(/^observed:curtain-/);
     expect(curtains.parentOrAnchorId).toBe("architecture:window-1");
+  });
+
+  it("keeps clearance adjectives and placement relations separate from removal actions", () => {
+    const instruction =
+      "Place the Everett Long Wood Foyer Table against the clear back-wall span, visually centered with Macy's Radley Couch while remaining below and clear of the HVAC vents.";
+    const operation = normalizeSemanticOperation(
+      instruction,
+      buildSemanticSourceRegistry(analysis),
+    );
+    expect(operation).toMatchObject({
+      operation: "add",
+      targetText: "the Everett Long Wood Foyer Table",
+    });
+    expect(operation.targetText).not.toMatch(/vent|window|wall/i);
+    expect(operation.anchorText).toBe("the clear back-wall span");
+
+    for (const placement of [
+      "Place the selected table below and clear of the HVAC vents.",
+      "Place the selected table beside the wall without removing or relocating vents.",
+      "Position the selected table away from vents while keeping openings unobstructed.",
+    ]) {
+      expect(normalizeSemanticOperation(
+        placement, buildSemanticSourceRegistry(analysis),
+      ).operation).toBe("add");
+    }
+    expect(normalizeSemanticOperation(
+      "Clear the back wall of its HVAC vents.",
+      buildSemanticSourceRegistry(analysis),
+    )).toMatchObject({ operation: "remove", targetText: "HVAC vents" });
   });
 
   it("normalizes parent-child bedding operations without promoting the bed to target", () => {

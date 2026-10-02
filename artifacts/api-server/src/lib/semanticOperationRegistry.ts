@@ -502,12 +502,12 @@ export function buildSemanticSourceRegistry(analysis: RoomAnalysis): SemanticSou
   return registry;
 }
 
-function operationFor(instruction: string): SemanticOperation {
+function operationForSingleClause(instruction: string): SemanticOperation {
   const value = instruction.toLowerCase();
   if (/\b(?:but|however|while)\b.{0,100}\b(?:add|install|hang|mount)\b.{0,45}\b(?:hardwired|junction|electrical|sconce|ceiling fixture|built[- ]?in)\b/i.test(value)) {
     return "install_fixed";
   }
-  if (/\b(?:but|however|while)\b.{0,100}\b(?:refinish|repaint|paint|stain|seal|tone)\b/i.test(value)) {
+  if (/\b(?:but|however|while)\b.{0,100}\b(?:recolor|refinish|repaint|paint|stain|seal|tone)\b/i.test(value)) {
     return "refinish";
   }
   if (/\b(?:but|however|while)\b.{0,100}\b(?:remove|delete|replace|swap|relocat|reposition|move|restyl|redress)\b/i.test(value)) {
@@ -516,24 +516,38 @@ function operationFor(instruction: string): SemanticOperation {
     if (/\b(?:relocat|reposition|move)\b/i.test(value)) return "relocate";
     return "remove";
   }
-  if (/\b(do not|don't|never|avoid|without)\b.{0,35}\b(remove\w*|replace\w*|mov\w*|relocat\w*|refram\w*|rebuild\w*|reconstruct\w*|restyl\w*|refinish\w*|repaint\w*|install\w*|add\w*)\b/i.test(value)) {
+  const negatedOperation = /\b(do not|don't|never|avoid|without)\b.{0,35}\b(remove\w*|delete\w*|discard\w*|destroy\w*|demolish\w*|tear\s+out|gut|rip\s+out|knock\s+down|tear\s+down|replace\w*|mov\w*|relocat\w*|refram\w*|rebuild\w*|reconstruct\w*|restyl\w*|recolor\w*|refinish\w*|repaint\w*|alter\w*|modify\w*|change\w*|install\w*|add\w*)\b/i.exec(value);
+  if (negatedOperation) {
+    const prefix = value.slice(0, negatedOperation.index);
+    const priorActions = [...prefix.matchAll(/\b(?:add|install|hang|mount|introduce|place|style|move|relocate|remove|replace|swap|restyle|reframe|refinish|repaint|paint|stain|alter|modify|change)\w*\b/gi)];
+    const hasPriorAffirmativeAction = priorActions.some((action) => {
+      const beforeAction = prefix.slice(0, action.index ?? 0);
+      return !/\b(?:do not|don't|never|avoid|without|no)\b[^,.;]{0,35}$/i.test(beforeAction);
+    });
+    if (hasPriorAffirmativeAction) {
+      const priorOperation = operationForSingleClause(prefix);
+      if (priorOperation !== "unknown" && priorOperation !== "preserve") return priorOperation;
+    }
     return "preserve";
   }
+  if (/\b(do not|don't|never|avoid|without)\b.{0,35}\bclear\b/i.test(value) &&
+    hasClearFurnitureAction(value)) return "preserve";
   if (/\b(?:add|install|hang|mount|introduce)\s+no\b/i.test(value)) {
     return "preserve";
   }
   if (/\b(preserve|retain|keep|leave)\b/i.test(value)) return "preserve";
-  if (/\b(destroy\w*|demolish\w*|tear\s+out|gut|rip\s+out|knock\s+down|tear\s+down|dismantle|raze)\b/i.test(value)) return "remove";
-  if (/\b(remove\w*|delete\w*|discard\w*|clear(?!\s+of\b)\w*|take\s+out)\b/i.test(value)) return "remove";
+  if (/\b(destroy\w*|demolish\w*|rebuild\w*|tear\s+out|gut|rip\s+out|knock\s+down|tear\s+down|dismantle|raze)\b/i.test(value)) return "remove";
+  if (/\b(remove\w*|delete\w*|discard\w*|take\s+out)\b/i.test(value) ||
+    hasClearFurnitureAction(value)) return "remove";
   if (/\b(replace\w*|swap\w*|substitut\w*)\b/i.test(value)) return "replace";
   if (/\b(redress|restyle|reframe|update|refresh|edit|layer|dress|aim|retarget|frame)\b/i.test(value)) return "restyle";
-  if (/\b(refinish|repaint|paint|stain|seal|tone)\b/i.test(value)) return "refinish";
+  if (/\b(recolor|refinish|repaint|paint|stain|seal|tone)\b/i.test(value)) return "refinish";
   if (/\b(relocat\w*|reposition\w*|mov\w*|shift\w*)\b/i.test(value)) return "relocate";
   if (/\b(install|hang|mount)\b/i.test(value)) {
      return /\b(hardwired|built[- ]?in|fixed|architectural|electrical|plumbed|ceiling fixture|ceiling light|pendant|chandelier|sconce|recessed lights?|recessed lighting)\b/i.test(value)
       ? "install_fixed" : "install_removable";
   }
-  if (/\b(add|introduce|place|style)\b/i.test(value)) {
+  if (/\b(add|introduce|place|position|style)\b/i.test(value)) {
     if (/\b(pendant|chandelier|sconce|hardwired|ceiling fixture)\b/i.test(value)) return "install_fixed";
     if (/\b(curtains?|drapes?|window treatment|blind|shade)\b/i.test(value)) return "install_removable";
     return "add";
@@ -541,19 +555,42 @@ function operationFor(instruction: string): SemanticOperation {
   return "unknown";
 }
 
+function operationFor(instruction: string): SemanticOperation {
+  const parts = splitIndependentActions(instruction);
+  const operations = parts.map(operationForSingleClause);
+  const affirmative = operations.filter((operation) => operation !== "preserve");
+  return affirmative.at(-1) ?? operations.find((operation) => operation === "preserve") ?? "unknown";
+}
+
+function hasClearFurnitureAction(instruction: string): boolean {
+  return /\bclear\s+(?:(?:out|away)\b|(?:(?:the|a|an|all|any|every|this|that|these|those|existing|photographed|visible)\s+)?(?:furniture|furnishings|clutter|objects?|items?|decor|accessories|pillows?|cushions?|rugs?|curtains?|drapes?|lamps?|chairs?|sofas?|couches?|sectionals?|tables?|consoles?|cabinets?|shelves|plants?|artwork|prints?|books?|trays?|vases?)|(?:(?:the|a|an|all|any|every|existing|photographed|visible)\s+)?(?:room|(?:back|front|side|rear|left|right)\s+wall|walls?|floor|flooring|opening|path|space|area|surface|counter|countertop)\s+of\b)/i
+    .test(instruction);
+}
+
 function textParts(instruction: string, operation: SemanticOperation): { target: string; anchor?: string } {
   const actionPattern =
     operation === "preserve" ? /\b(preserve|retain|keep|leave)\b/i :
-      operation === "remove" ? /\b(remove\w*|delete\w*|discard\w*|clear(?!\s+of\b)\w*|take\s+out)\b/i :
+      operation === "remove" ? (hasClearFurnitureAction(instruction)
+        ? /\b(destroy\w*|demolish\w*|tear\s+out|gut|rip\s+out|knock\s+down|tear\s+down|dismantle|raze|remove\w*|delete\w*|discard\w*|clear|take\s+out)\b/i
+        : /\b(destroy\w*|demolish\w*|tear\s+out|gut|rip\s+out|knock\s+down|tear\s+down|dismantle|raze|remove\w*|delete\w*|discard\w*|take\s+out)\b/i) :
         operation === "replace" ? /\b(replace\w*|swap\w*|substitut\w*)\b/i :
           operation === "restyle" ? /\b(redress|restyle|reframe|update|refresh|edit|layer|dress|aim|retarget|frame)\b/i :
-            operation === "refinish" ? /\b(refinish|repaint|paint|stain|seal|tone)\b/i :
+              operation === "refinish" ? /\b(recolor|refinish|repaint|paint|stain|seal|tone)\b/i :
               operation === "relocate" ? /\b(relocat\w*|reposition|mov\w*|shift\w*)\b/i :
-                /\b(install|hang|mount|add|introduce|place|style|frame|enlarge|expand|resize|shrink|widen|narrow|create|build|alter|modify|change|reconstruct|demolish|destroy|move|relocate|remove|replace|swap|raise|lower|heighten|shorten|lengthen)\b/i;
+                /\b(install|hang|mount|add|introduce|place|position|style|frame|enlarge|expand|resize|shrink|widen|narrow|create|build|rebuild|alter|modify|change|reconstruct|demolish|destroy|move|relocate|remove|replace|swap|raise|lower|heighten|shorten|lengthen)\b/i;
   const action = actionPattern.exec(instruction);
   if (!action) return { target: operation === "unknown" ? "" : instruction.trim() };
   const after = instruction.slice((action.index ?? 0) + action[0].length).trim();
-  const relation = /\s+\b(?:at|on|above|over|beneath|under|below|onto|against|near|beside|next to|from|off|with|toward|into|in|around|behind|across|in front of|while|so(?:\s+that)?|to make room for)\b\s+/i;
+  if (action[0].toLowerCase() === "clear") {
+    const clearCommand = /^(.+?)\s+of\s+(?:(?:its|the|a|an)\s+)?(.+)$/i.exec(after);
+    if (clearCommand) {
+      return {
+        target: (clearCommand[2] ?? "").replace(/[.;].*$/, "").trim(),
+        anchor: (clearCommand[1] ?? "").trim(),
+      };
+    }
+  }
+   const relation = /\s+\b(?:away from|clear of|without|at|on|above|over|beneath|under|below|onto|against|near|beside|next to|from|off|with|toward|into|in|around|behind|across|in front of|while|so(?:\s+that)?|to make room for)\b\s+/i;
   const leadingRelation = /^(?:at|on|above|over|beneath|under|below|onto|against|near|beside|next to)\s+/i.exec(after);
   if (leadingRelation) {
     return {
@@ -563,10 +600,82 @@ function textParts(instruction: string, operation: SemanticOperation): { target:
   }
   const match = relation.exec(after);
   if (!match) return { target: after.replace(/[.;].*$/, "").trim() };
+  const relationWord = match[0].trim().split(/\s+/)[0]?.toLowerCase();
   return {
     target: after.slice(0, match.index).trim(),
-    anchor: after.slice((match.index ?? 0) + match[0].length).replace(/[.;].*$/, "").trim(),
+    ...(relationWord === "without" ? {} : { anchor: after.slice((match.index ?? 0) + match[0].length)
+      .replace(/[;,].*$/, "")
+      .replace(/\b(?:while|however|but|without)\b.*$/i, "")
+      .trim() }),
   };
+}
+
+function operationActionIsNegated(instruction: string, operation: SemanticOperation): boolean {
+  const pattern = operation === "preserve" ?
+    /\b(preserve|retain|keep|leave)\b/i :
+    operation === "remove" ?
+      hasClearFurnitureAction(instruction)
+        ? /\b(destroy\w*|demolish\w*|tear\s+out|gut|rip\s+out|knock\s+down|tear\s+down|dismantle|raze|remove\w*|delete\w*|discard\w*|clear|take\s+out)\b/i
+        : /\b(destroy\w*|demolish\w*|tear\s+out|gut|rip\s+out|knock\s+down|tear\s+down|dismantle|raze|remove\w*|delete\w*|discard\w*|take\s+out)\b/i :
+    operation === "replace" ? /\b(replace\w*|swap\w*|substitut\w*)\b/i :
+    operation === "restyle" ? /\b(redress|restyle|reframe|update|refresh|edit|layer|dress|aim|retarget|frame)\b/i :
+    operation === "refinish" ? /\b(recolor\w*|refinish\w*|repaint\w*|paint\w*|stain\w*|seal\w*|tone\w*)\b/i :
+    operation === "relocate" ? /\b(relocat\w*|reposition|position|mov\w*|shift\w*)\b/i :
+    operation === "install_removable" || operation === "install_fixed"
+      ? /\b(install\w*|hang|mount)\b/i :
+    operation === "add" ? /\b(add|introduce|place|position|style)\b/i :
+      /\b(remove\w*|delete\w*|discard\w*|replace\w*|swap\w*|move\w*|relocat\w*|rebuild\w*|alter\w*|modify\w*|change\w*|install\w*|add\w*|paint\w*|recolor\w*|repaint\w*|refinish\w*|clear)\b/i;
+  const matches = [...instruction.matchAll(new RegExp(pattern.source, "gi"))];
+  let action = matches.at(-1);
+  if (operation === "preserve" && !action) {
+    action = [...instruction.matchAll(
+      /\b(remove\w*|delete\w*|discard\w*|destroy\w*|demolish\w*|replace\w*|swap\w*|move\w*|relocat\w*|alter\w*|modify\w*|change\w*|install\w*|add\w*|paint\w*|recolor\w*|repaint\w*|refinish\w*|clear)\b/gi,
+    )].find((candidate) => {
+      const prefix = instruction.slice(0, candidate.index ?? 0);
+      return /\b(?:do not|don't|never|avoid|without|no)\b(?:\s+\w+){0,5}\s*$/i.test(prefix);
+    });
+  }
+  if (!action) return false;
+  const index = action.index ?? 0;
+  const prefix = instruction.slice(0, index);
+  const localPrefix = prefix.replace(
+    /^.*(?:[,.;]|\b(?:but|however|while|then)\b)\s*/i, "",
+  );
+  if (/\b(?:do not|don't|never|avoid|without|no|not)\b(?:\s+\w+){0,5}\s*$/i
+    .test(localPrefix)) return true;
+  const afterAction = instruction.slice(index + action[0].length, index + action[0].length + 35);
+  return /^\s+(?:no|not)\b/i.test(afterAction);
+}
+
+function hasAffirmativeAction(instruction: string, actions: RegExp): boolean {
+  return [...instruction.matchAll(new RegExp(actions.source, "gi"))].some((action) => {
+    const prefix = instruction.slice(0, action.index ?? 0);
+    const localPrefix = prefix.replace(
+      /^.*(?:[,.;]|\b(?:but|however|while|then)\b)\s*/i, "",
+    );
+    return !/\b(?:do not|don't|never|avoid|without|no|not)\b(?:\s+\w+){0,5}\s*$/i
+      .test(localPrefix);
+  });
+}
+
+function hasAffirmativeActionTarget(
+  instruction: string,
+  actions: RegExp,
+  targets: RegExp,
+): boolean {
+  const clauses = instruction.split(/[,.;]|\b(?:but|however|while|then)\b/gi);
+  return clauses.some((clause) => {
+    for (const action of clause.matchAll(new RegExp(actions.source, "gi"))) {
+      const index = action.index ?? 0;
+      const prefix = clause.slice(0, index);
+      if (/\b(?:do not|don't|must not|should not|never|avoid|without|no|not)\b(?:\s+\w+){0,6}\s*$/i
+        .test(prefix)) continue;
+      if (targets.test(clause.slice(index + action[0].length, index + action[0].length + 60))) {
+        return true;
+      }
+    }
+    return false;
+  });
 }
 
 function unsupportedWallDecorLocation(
@@ -601,7 +710,7 @@ function unsupportedWallDecorLocation(
 }
 
 function splitIndependentActions(instruction: string): string[] {
-  const boundary = /(?:\b(?:and|but|then|while)\s+|[,.;]\s*)(?=(?:also\s+)?(?:do\s+not\s+|don't\s+)?(?:remove\w*|delete\w*|discard\w*|take\s+out|replace\w*|swap\w*|substitut\w*|restyl\w*|redress|reframe|refinish\w*|repaint\w*|paint|stain|seal|tone|relocat\w*|reposition|mov\w*|shift\w*|install\w*|hang|mount|add|introduce|place|style|create|build|enlarge|expand|resize|shrink\w*|widen\w*|narrow\w*|raise\w*|lower\w*|heighten\w*|shorten\w*|lengthen\w*|alter|modify|change|reconstruct|demolish\w*|destroy\w*|tear\s+down)\b)/gi;
+  const boundary = /(?:\b(?:and|but|then|while)\s+|[,.;]\s*)(?=(?:also\s+)?(?:do\s+not\s+|don't\s+)?(?:remove\w*|delete\w*|discard\w*|take\s+out|clear\s+(?:out|away|(?:the|a|an|all|any|every|existing|photographed|visible)\s+)?(?:furniture|furnishings|clutter|objects?|items?|decor|accessories|pillows?|cushions?|rugs?|curtains?|drapes?|lamps?|chairs?|sofas?|couches?|sectionals?|tables?|consoles?|cabinets?|shelves|plants?|artwork|prints?|books?|trays?|vases?)|replace\w*|swap\w*|substitut\w*|restyl\w*|redress|reframe|refinish\w*|repaint\w*|paint|stain|seal|tone|relocat\w*|reposition|mov\w*|shift\w*|install\w*|hang|mount|add|introduce|place|style|create|build|rebuild\w*|enlarge|expand|resize|shrink\w*|widen\w*|narrow\w*|raise\w*|lower\w*|heighten\w*|shorten\w*|lengthen\w*|alter|modify|change|reconstruct|demolish\w*|destroy\w*|tear\s+down)\b)/gi;
   const parts: string[] = [];
   let start = 0;
   for (const match of instruction.matchAll(boundary)) {
@@ -657,7 +766,7 @@ export function normalizeSemanticOperation(
   registry: SemanticSourceRegistry,
 ): NormalizedDesignOperation {
   const operation = operationFor(instruction);
-  const action = /\b(preserve|retain|keep|leave|remove\w*|delete\w*|replace\w*|swap|redress|restyle|reframe|refinish\w*|repaint\w*|relocat\w*|reposition|mov\w*|shift\w*|install\w*|hang|mount|add|introduce|place|style|frame)\b/i
+  const action = /\b(preserve|retain|keep|leave|remove\w*|delete\w*|replace\w*|swap|redress|restyle|reframe|recolor\w*|refinish\w*|repaint\w*|relocat\w*|reposition|position|mov\w*|shift\w*|install\w*|hang|mount|add|introduce|place|style|frame)\b/i
     .exec(instruction);
   const actionlessTarget = action
     ? instruction.slice((action.index ?? 0) + action[0].length)
@@ -740,29 +849,24 @@ export function normalizeSemanticOperation(
     (operation === "install_fixed" ||
       Boolean(targetObject && targetObject.fixed) ||
       Boolean(targetCanonicalType && fixedTypes.has(targetCanonicalType)));
-  const negated = /\b(no|not|do not|don't|never|avoid|without)\b/i.test(instruction);
-  const compoundAffirmative = (/\b(?:but|however|while)\b/i.test(instruction) &&
-    /\b(add|install|hang|mount|replace|remove|move|relocat|repaint|paint|refinish|rebuild|reconstruct)\w*\b/i.test(instruction)) ||
-    /\b(leave|retain|preserve|keep)\b.{0,40}[,;]\s*(repaint|paint|refinish|stain|tone|seal)\b/i.test(instruction) ||
-    /\b(?:do not|don't|no|avoid)\b[^,;]{0,40}[,;]\s*(rebuild|reconstruct|replace|remove|alter)\b/i.test(instruction);
-  const objectivePolarity = !negated || compoundAffirmative;
-  // Window treatments are movable furnishings, not the window architecture
-  // they cover. Remove that compound before looking for an action/geometry
-  // pair so "remove ... window treatment" cannot be read as removing windows.
-  const architectureOperationText = instruction.replace(
-    /\bwindow[-\s]?treatments?\b/gi,
-    "treatment",
-  );
-  const geometryPhrase = /\b(move|relocat|reposition|reconstruct|demolish|destroy|tear\s+out|alter|remove|replace|swap)\w*\b.{0,50}\b(wall|door\w*|window|opening|arch(?:way)?s?|ceiling|floor|built[- ]?in|millwork|cabinetry|trim)\b/i.test(architectureOperationText) &&
-    !/\b(hardware|handles?|pulls?|knobs?)\b/i.test(instruction);
+  const negated = operationActionIsNegated(instruction, operation);
+  const compoundAffirmative = false;
+  const objectivePolarity = !negated;
+  const finishReplacementTarget = ["replace", "add"].includes(operation) &&
+    /\b(counter|countertop|hardware|handles?|pulls?|knobs?)\b/i.test(parts.target);
   const hardwareOnlyTarget = targetCanonicalType === "hardware" ||
     /\b(?:cabinet|cabinetry|built[- ]?in|millwork)\s+(?:hardware|handles?|pulls?|knobs?)\b/i
       .test(parts.target);
-  const directGeometryTarget = !hardwareOnlyTarget &&
+  const directGeometryTarget = !hardwareOnlyTarget && !finishReplacementTarget &&
     /^(?:(?:the|a|an|new|existing|larger|smaller|different|another)\s+)*(?:wall|walls|window|windows|door|doors|doorway|doorways|opening|openings|arch|archway|archways|ceiling|floor|floors|built[- ]?in|millwork|cabinetry|cabinet)\b/i
       .test(parts.target.replace(/\bwindow[-\s]?treatments?\b/gi, "treatment"));
-  const geometryAction = /\b(?:move|relocat\w*|reposition\w*|reconstruct\w*|demolish\w*|destroy\w*|tear\s+out|alter\w*|remove\w*|replace\w*|swap\w*|add|create|build|enlarge|expand|resize|shrink\w*|widen\w*|narrow\w*|modify|change|raise\w*|lower\w*|heighten\w*|shorten\w*|lengthen\w*)\b/i
-    .test(instruction);
+  const geometryAction = ["remove", "replace", "relocate", "add"].includes(operation) ||
+    (operation === "unknown" && /\b(?:move|relocat\w*|reposition\w*|rebuild\w*|reconstruct\w*|demolish\w*|destroy\w*|tear\s+out|alter\w*|remove\w*|replace\w*|swap\w*|add|create|build|enlarge|expand|resize|shrink\w*|widen\w*|narrow\w*|modify|change|raise\w*|heighten\w*|shorten\w*|lengthen\w*)\b/i
+      .test(instruction));
+  const geometryPhrase = geometryAction && !finishReplacementTarget &&
+    /\b(wall|door\w*|window|opening|arch(?:way)?s?|ceiling|floor|built[- ]?in|millwork|cabinetry|trim)\b/i
+      .test(parts.target.replace(/\bwindow[-\s]?treatments?\b/gi, "treatment")) &&
+    !/\b(hardware|handles?|pulls?|knobs?)\b/i.test(parts.target);
   const windowTreatmentTarget = ["curtain", "window-covering"].includes(targetCanonicalType ?? "");
   const treatmentDestination = (parts.anchor ?? "").split(
     /\b(?:at|on|above|over|near|beside|behind|in front of)\b/i,
@@ -776,10 +880,11 @@ export function normalizeSemanticOperation(
     /\b(?:sliding\s+glass\s+door|(?:new|large|larger|different|replacement|glass|sliding)\s+(?:window|door|opening|wall)|(?:window|doorway?|opening|wall)\b(?!\s+(?:treatment|covering|curtains?|drapes?|panels?|shades?|blinds?)))\b/i
       .test(treatmentDestination);
   const treatmentReplacementDestination = windowTreatmentTarget &&
+    targetObject?.fixed !== false &&
     (!recognizedTreatmentDestination || architecturalTreatmentDestination);
   const invalidTreatmentDestination = windowTreatmentTarget &&
     operation === "replace" && treatmentReplacementDestination;
-  const mixedTreatmentGeometry = /(?:\b(?:and|but|however|while)\s+|[,;]\s*)(?:add|create|build|enlarge|expand|resize|move|relocate|reconstruct|demolish|destroy|tear\s+out|alter|modify|change|remove|replace)\w*\b.{0,55}\b(wall|window|door|opening|ceiling|built[- ]?in|millwork|cabinetry)\b/i.test(instruction);
+  const mixedTreatmentGeometry = false;
   const movableTargetGeometryContext = targetObject?.fixed === false &&
     !directGeometryTarget &&
     !treatmentReplacementDestination &&
@@ -788,8 +893,7 @@ export function normalizeSemanticOperation(
     targetObject?.fixed !== true &&
     !treatmentReplacementDestination &&
     !mixedTreatmentGeometry;
-  const preservedGeometry = /\b(preserv|retain|keep|leave)\w*\b.{0,50}\b(wall|door\w*|window|opening|built[- ]?in|millwork|cabinetry|trim)\b/i.test(instruction) &&
-    !/\b(?:but|however|while)\b.{0,50}\b(add|install|move|replace|remove|alter)\w*\b/i.test(instruction);
+  const preservedGeometry = operation === "preserve";
   return {
     operation,
     targetObjectId: targetObject?.id ?? proposedTargetId,
@@ -817,21 +921,33 @@ export function normalizeSemanticOperation(
     fixedConstructionRequest: hasAffirmativeInstallation(instruction,
       /\b(built[- ]?in|floor[- ]to[- ]ceiling|wall[- ]to[- ]wall)\b.{0,50}?\b(shelving|shelves|cabinets?|cabinetry|storage|bookcases?|millwork)\b/i),
     sourceFact: target.fact,
-    openingObstruction: objectivePolarity && /\b(block|obstruct|cover|across|in front of)\w*\b.{0,45}\b(window|door|opening)\b/i.test(instruction),
+    openingObstruction: hasAffirmativeActionTarget(
+      instruction,
+      /\b(block|obstruct|cover|across|in front of)\w*\b/i,
+      /\b(window|door|opening)\b/i,
+    ),
     openingPreservation: /\b(clear|open|preserv|retain|keep|without|avoid)\w*\b.{0,45}\b(window|door|opening)\b/i.test(instruction),
-    circulationObstruction: objectivePolarity && /\b(block|obstruct|occupy|narrow|reduce)\w*\b.{0,45}\b(circulation|walkway|path|aisle|access)\b/i.test(instruction),
+    circulationObstruction: hasAffirmativeActionTarget(
+      instruction,
+      /\b(block|obstruct|occupy|narrow|reduce)\w*\b/i,
+      /\b(circulation|walkway|path|aisle|access)\b/i,
+    ),
     circulationPreservation: /\b(clear|open|preserv|retain|keep|without|avoid)\w*\b.{0,45}\b(circulation|walkway|path|aisle|access)\b/i.test(instruction),
     ceilingInstallationRequest: hasAffirmativeInstallation(instruction,
       /\b(install|hang|mount|add|place|introduce|replace|remove|destroy|demolish|tear\s+out)\w*\b.{0,70}?\b(ceiling|pendant|chandelier|sconce|hardwired|junction|electrical|recessed lights?|recessed lighting)\b/i),
-    finishMutation: /\b(repaint|paint|refinish|stain|seal|tone|finish|color|counter(?:top)?|hardware|handles?|pulls?|knobs?)\w*\b/i.test(instruction),
-    finishPreservation: /\b(preserv|retain|keep|leave|unchanged|intact|without|avoid)\w*\b.{0,60}\b(finish|paint|color|stain|trim|millwork)\b/i.test(instruction),
+    finishMutation: operation === "refinish" && hasAffirmativeAction(instruction,
+      /\b(?:repaint|paint|recolor|stain|seal|tone)\b/i) ||
+      finishReplacementTarget ||
+      (operation === "replace" && ["counter", "hardware"].includes(targetCanonicalType ?? "")),
+    finishPreservation: operation !== "refinish" &&
+      /\b(preserv|retain|keep|leave|unchanged|intact|without|avoid)\w*\b.{0,60}\b(finish|paint|color|stain|trim|millwork)\b/i.test(instruction),
     finishTarget: /\b(counter(?:top)?|counter surface)\b/i.test(instruction) ? "counter" :
       /\b(hardware|handles?|pulls?|knobs?)\b/i.test(instruction) ? "hardware" :
       /\b(trim|millwork)\b/i.test(instruction) ? "trim" :
       /\b(panel|paneling)\b/i.test(instruction) ? "panel" :
       /\b(wood|cap|cabinet|cabinetry|built-?in)\b/i.test(instruction) ? "wood" :
       /\bwall\b/i.test(instruction) ? "wall" : undefined,
-    finishReplacement: /\b(replace|swap|introduce|add)\b.{0,25}\b(counter|countertop|hardware|handle|pull|knob)\b/i.test(instruction),
+    finishReplacement: finishReplacementTarget,
     infrastructureMutation: hasAffirmativeInstallation(instruction,
       /\b(move|relocat|rewire|install|add|create|run|alter|replace|remove|destroy|demolish|tear\s+out)\w*\b.{0,45}?\b(outlets?|junction|electrical|plumbing|pipes?|wiring|infrastructure|recessed lights?|recessed lighting)\b/i),
     geometryMutation: objectivePolarity && (invalidTreatmentDestination || geometryPhrase ||
@@ -840,19 +956,20 @@ export function normalizeSemanticOperation(
       /\b(rebuild|reconstruct|demolish|destroy|remove)\w*\b.{0,80}\b(cabinet|cabinetry|millwork|built[- ]?in)\b/i.test(instruction)) &&
       !preservedGeometry && !windowTreatmentGeometryException &&
       !movableTargetGeometryContext,
-    geometryTargetFamily: /\b(built[- ]?in|cabinet(?:ry)?|millwork|cabinet doors?)\b/i.test(instruction) &&
-      (!/\b(hardware|handles?|pulls?|knobs?)\b/i.test(instruction) ||
-        /\b(rebuild|reconstruct|demolish|destroy|remove)\w*\b.{0,80}\b(cabinet|cabinetry|millwork|built[- ]?in)\b/i.test(instruction)) ||
-      /\b(rebuild|reconstruct|demolish|destroy|remove)\w*\b.{0,80}\b(cabinet|cabinetry|millwork|built[- ]?in)\b/i.test(instruction),
-    requiredFunctionMutation: /\b(remove|block|obstruct|disable|eliminate|replace)\w*\b.{0,40}\b(workstation|desk|task chair|monitor|task light|task lighting)\b/i.test(instruction),
+    geometryTargetFamily: objectivePolarity &&
+      !["refinish", "restyle"].includes(operation) &&
+      !finishReplacementTarget &&
+      /\b(built[- ]?in|cabinet(?:ry)?|millwork|cabinet doors?)\b/i.test(parts.target) &&
+      !/\b(hardware|handles?|pulls?|knobs?)\b/i.test(parts.target),
+    requiredFunctionMutation: /\b(remove|block|obstruct|disable|eliminate|replace)\w*\b.{0,40}\b(workstation|desk|task chair|monitor|task light|task lighting)\b/i.test(`${instruction.slice(0, instruction.indexOf(parts.target))} ${parts.target}`),
     negated,
     compoundAffirmative,
-    destructiveAction: objectivePolarity &&
-      /\b(destroy\w*|demolish\w*|tear\s+out|gut|rip\s+out|knock\s+down|tear\s+down|dismantle|raze)\b/i.test(instruction),
+    destructiveAction: operation === "remove" && hasAffirmativeAction(instruction,
+      /\b(destroy\w*|demolish\w*|tear\s+out|gut|rip\s+out|knock\s+down|tear\s+down|dismantle|raze)\b/i),
     unknownRiskAction: (objectivePolarity &&
-      (operation === "unknown" &&
-        /\b(move|alter|change|remove|replace|reconstruct|modify|cut|break|open|close|enlarge|resize)\w*\b.{0,55}\b(wall|window|door|doorway|opening|arch(?:way)?s?|ceiling|built[- ]?in|cabinetry|millwork|trim|junction|electrical|plumbing|fixed)\b/i.test(instruction) ||
-        /\b(destroy|demolish|tear\s+out|gut|rip\s+out|knock\s+down|tear\s+down|dismantle|raze)\b/i.test(instruction))) ||
+      (operation === "unknown" && geometryAction && geometryPhrase ||
+        hasAffirmativeAction(instruction,
+          /\b(destroy|demolish|tear\s+out|gut|rip\s+out|knock\s+down|tear\s+down|dismantle|raze)\b/i))) ||
       absentPendantShade,
   };
 }

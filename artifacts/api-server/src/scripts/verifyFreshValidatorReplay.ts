@@ -36,7 +36,12 @@ if (process.argv.includes("--export-fixture")) {
   const sanitized = JSON.parse(JSON.stringify({ input, historical }, (_key, value) =>
     typeof value === "string" && /^https?:\/\//i.test(value)
       ? "https://catalog.invalid/verified-reference.png" : value));
-  const fixture = "artifacts/api-server/src/lib/__fixtures__/fresh-validator-failed-plan.json";
+  const fixtureIndex = process.argv.indexOf("--fixture-path");
+  const fixture = fixtureIndex >= 0 ? process.argv[fixtureIndex + 1] :
+    "artifacts/api-server/src/lib/__fixtures__/fresh-validator-failed-plan.json";
+  if (!fixture || !/^artifacts\/api-server\/src\/lib\/__fixtures__\/[a-z0-9-]+\.json$/.test(fixture)) {
+    throw new Error("Fixture exports must use a named JSON file in the validator fixture directory.");
+  }
   await mkdir(dirname(fixture), { recursive: true });
   await writeFile(fixture, JSON.stringify(sanitized, null, 2));
   console.log(JSON.stringify({ fixture, historicalConflicts: historical.length }));

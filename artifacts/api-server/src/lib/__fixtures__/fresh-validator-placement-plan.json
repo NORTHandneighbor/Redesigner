@@ -1,0 +1,794 @@
+{
+  "input": {
+    "plan": {
+      "roomType": "living room",
+      "designMoves": [
+        {
+          "priority": "primary",
+          "instruction": "Remove all photographed movable furnishings, electronics, window treatments, art, lighting, accessories, and decor before installing the new composition."
+        },
+        {
+          "priority": "primary",
+          "instruction": "Establish the Macy's Radley Couch as a floating room-defining volume rather than pushing it against the window or exterior door; verify its full configuration and opening clearances before final orientation."
+        },
+        {
+          "priority": "primary",
+          "instruction": "Use the Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet to unify the sectional footprint while retaining visible warm tile around the composition and along circulation paths."
+        },
+        {
+          "priority": "supporting",
+          "instruction": "Align the Everett Long Wood Foyer Table with the open face of the Macy's Radley Couch to create a quiet back-wall focal plane without adding any unlisted objects to its surfaces."
+        },
+        {
+          "priority": "supporting",
+          "instruction": "Keep the center of the rug and the routes beside the seating intentionally open rather than filling them with unavailable tables or accessories."
+        }
+      ],
+      "designIntent": "Create a warm, collected earthy-modern living room with one generous seating volume, a softly patterned grounding rug, and a restrained natural-wood focal surface while preserving the photographed architecture, daylight, and open circulation.",
+      "catalogDecisions": [
+        {
+          "decision": "selected",
+          "productId": "78195134-5e0b-415c-bd1e-162e22838420",
+          "rationale": "Its generous, low configuration can establish the room as a comfortable living space and balance the broad wall and window, subject to confirming exact configuration and clearances."
+        },
+        {
+          "decision": "rejected",
+          "productId": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+          "rationale": "The Carter's by DaVinci Arlo Recliner, Cozy Cream would add another substantial pale upholstered mass beside an already large sectional and its operating envelope could constrict the exterior-door or archway approach."
+        },
+        {
+          "decision": "selected",
+          "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+          "rationale": "Its long, shallow natural-wood form gives the back wall purpose and warmth without consuming the center of the room."
+        },
+        {
+          "decision": "rejected",
+          "productId": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+          "rationale": "The Loloi Chris Loves Julia Polly Cream/Sand Area Rug would create too much cream-on-cream repetition with the selected sectional and offer insufficient tonal grounding against the warm tile."
+        },
+        {
+          "decision": "selected",
+          "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+          "rationale": "Its restrained vintage pattern provides more collected depth and definition beneath the neutral sectional while remaining compatible with the warm fixed finishes."
+        },
+        {
+          "decision": "rejected",
+          "productId": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+          "rationale": "The Washable Bedroom Rug Non Slip Soft Large Carpet is too pale and low-contrast for this room, weakening separation among the tile, upholstery, and floor plane."
+        },
+        {
+          "decision": "rejected",
+          "productId": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+          "rationale": "The DISTRESSED VINTAGE KENDRA ASH IN GREY-BROWN RUG introduces a cooler, more formal gray cast that would mute the room's warm taupe architecture and natural-wood focal piece."
+        },
+        {
+          "decision": "rejected",
+          "productId": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+          "rationale": "The Performance Mini Stripe Rug lacks a confirmed size and its crisp navy striping would impose a cooler graphic direction unrelated to the grounded, tonal composition."
+        },
+        {
+          "decision": "rejected",
+          "productId": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+          "rationale": "The Classic Voile Sheer Curtain, Set of 2 lacks confirmed dimensions and would require mounting hardware not available in the eligible catalog; the bright window is stronger left architecturally clear."
+        }
+      ],
+      "redesignExisting": [],
+      "stylingDirection": "Keep the room edited and architectural: one dominant sectional, one grounded rug, and one warm-wood focal table. Leave the table and seating free of invented accessories so texture, proportion, daylight, and deliberate negative space carry the composition.",
+      "supportingDesign": [],
+      "catalogSelections": [
+        {
+          "role": "Primary seating and dominant soft volume",
+          "productId": "78195134-5e0b-415c-bd1e-162e22838420",
+          "designPurpose": "Provides a low, tailored gathering form whose neutral upholstery brightens the warm architecture without altering the product.",
+          "placementIntent": "Float the Macy's Radley Couch in the main seating zone with its open side facing the Everett Long Wood Foyer Table on the back wall. Choose its whole-product orientation only after confirming the exact handed configuration and clear approaches to both openings."
+        },
+        {
+          "role": "Restrained focal console",
+          "productId": "d7629033-3501-4209-8935-01aea122b8f0",
+          "designPurpose": "Introduces warm, tactile wood and a slim architectural counterpoint to the broad upholstered sectional.",
+          "placementIntent": "Place the Everett Long Wood Foyer Table against the clear back-wall span, visually centered with the Macy's Radley Couch while remaining below and clear of the HVAC vents."
+        },
+        {
+          "role": "Seating-zone foundation",
+          "productId": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+          "designPurpose": "Softens the tile, gives the large sectional a coherent footprint, and adds subdued collected pattern and earthy contrast.",
+          "placementIntent": "Center the Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet beneath the Macy's Radley Couch, aligned with its long body and extending into the open center of the seating composition without entering either circulation route."
+        }
+      ],
+      "lightingDirection": "Use the existing window and glazed exterior door as the sole daylight sources, balancing exposure so the interior remains warm and legible with soft natural shadows and restrained contrast. Add no lamps, fixtures, or architectural lighting.",
+      "materialDirection": "Retain each selected product exactly as referenced: neutral tailored upholstery, softly distressed warm-beige textile pattern, and matte natural wood. Together they create tactile contrast against the warm tile and taupe-beige walls without recoloring or embellishment.",
+      "negativeDirection": "Do not add the recliner, because its substantial volume and operating envelope would compete with circulation and make the pale seating composition repetitive. Do not add major artwork, storage cabinetry, coffee tables, decorative lighting, curtains, or accessories because no suitable verified catalog products and required hardware are available; invented fillers would weaken the disciplined room. The open center and clear wall areas are intentional breathing space, not omissions.",
+      "transformationLevel": "substantial",
+      "wholeRoomAssessment": {
+        "status": "resolved",
+        "rationale": "The selected sectional, patterned rug, and wood console address seating, floor softness, and the principal wall with three materially distinct but coordinated elements. Final buildability remains conditional on field-confirming the room spans, opening clearances, and exact sectional configuration.",
+        "compositionAssessment": "The visible room reads as intentionally composed rather than merely empty: the broad sectional supplies the primary visual weight, the rug consolidates the middle ground, and the console gives the back wall a measured horizontal response. Open floor around the grouping preserves access to both openings, while unfilled vertical surfaces and the clear center prevent the large seating form from overwhelming the architecture."
+      },
+      "functionalRequirements": [
+        "Remove every photographed movable furnishing and decor item.",
+        "Preserve the camera framing, warm tile floor, taupe-beige walls, arched opening, window, exterior door, ceiling fan, vents, trim, and all other fixed architecture.",
+        "Maintain practical access to the left arched opening and right exterior door without placing furniture in their approach areas.",
+        "Confirm the usable room spans, opening offsets and swings, and the Macy's Radley Couch configuration before installation.",
+        "Preserve the full proportions and fixed configuration of every selected product; rotate or relocate whole products only."
+      ],
+      "exactExistingObjectsToKeep": []
+    },
+    "roomAnalysis": {
+      "shape": "rectangular",
+      "version": 1,
+      "capacity": {
+        "rationale": "This is an empty-room planning cap only; usable capacity and clearances require field measurements.",
+        "recommendedPieceCount": {
+          "max": 8,
+          "min": 1
+        }
+      },
+      "openings": {
+        "doors": [
+          {
+            "wallId": "right-wall",
+            "swingsInto": false,
+            "normalizedX": 0.92,
+            "normalizedWidth": 0.08
+          },
+          {
+            "wallId": "left-wall",
+            "swingsInto": true,
+            "normalizedX": 0.12,
+            "normalizedWidth": 0.12
+          }
+        ],
+        "windows": [
+          {
+            "wallId": "right-wall",
+            "normalizedX": 0.58,
+            "normalizedWidth": 0.28
+          }
+        ]
+      },
+      "focalWall": {
+        "wallId": "back-wall",
+        "rationale": "Nonbinding architectural hypothesis only: this safe source wall identifier is retained, but focal suitability is uncertain and was not inferred from movable objects."
+      },
+      "confidence": "high",
+      "constraints": [
+        "Preserve fixed architectural feature: arched wall niche/opening on left wall.",
+        "Preserve fixed architectural feature: large rear window.",
+        "Preserve fixed architectural feature: glass exterior door at right wall.",
+        "Preserve fixed architectural feature: ceiling fan centered in room.",
+        "Preserve fixed architectural feature: HVAC supply/return vents on back wall."
+      ],
+      "proportions": "balanced",
+      "naturalLight": {
+        "quality": "warm",
+        "strength": "bright",
+        "direction": "windows on right-wall"
+      },
+      "fixedElements": {
+        "builtIns": [],
+        "flooring": {
+          "tone": "warm",
+          "value": "mid",
+          "material": "tile",
+          "description": "mid warm tile flooring"
+        },
+        "wallFinish": {
+          "color": "taupe beige",
+          "value": "mid",
+          "undertone": "warm"
+        },
+        "trimAndMillwork": "White baseboards and white ceiling trim; simple painted trim around openings and windows.",
+        "permanentFeatures": [
+          "arched wall niche/opening on left wall",
+          "large rear window",
+          "glass exterior door at right wall",
+          "ceiling fan centered in room",
+          "HVAC supply/return vents on back wall"
+        ]
+      },
+      "observedObjects": [
+        {
+          "fixed": true,
+          "confidence": "high",
+          "displayLabel": "ceiling fan",
+          "canonicalType": "ceiling-fan",
+          "functionCritical": false,
+          "visuallyObserved": true,
+          "approximateLocation": "ceiling center"
+        },
+        {
+          "fixed": true,
+          "confidence": "high",
+          "displayLabel": "window",
+          "canonicalType": "window",
+          "functionCritical": false,
+          "visuallyObserved": true,
+          "approximateLocation": "right wall"
+        },
+        {
+          "fixed": true,
+          "confidence": "high",
+          "displayLabel": "door",
+          "canonicalType": "door",
+          "functionCritical": false,
+          "visuallyObserved": true,
+          "approximateLocation": "right wall far right"
+        },
+        {
+          "fixed": true,
+          "confidence": "high",
+          "displayLabel": "archway",
+          "canonicalType": "archway",
+          "functionCritical": false,
+          "visuallyObserved": true,
+          "approximateLocation": "left wall"
+        },
+        {
+          "fixed": true,
+          "confidence": "high",
+          "displayLabel": "hvac vent",
+          "canonicalType": "hvac-vent",
+          "functionCritical": false,
+          "visuallyObserved": true,
+          "approximateLocation": "back wall upper left"
+        },
+        {
+          "fixed": true,
+          "confidence": "high",
+          "displayLabel": "hvac vent",
+          "canonicalType": "hvac-vent",
+          "functionCritical": false,
+          "visuallyObserved": true,
+          "approximateLocation": "back wall upper right"
+        }
+      ],
+      "circulationPaths": [
+        "Keep a clear route to the documented right-wall door opening; verify its swing and clearances on site.",
+        "Keep a clear route to the documented left-wall door opening; verify its swing and clearances on site."
+      ],
+      "observedRoomType": "living room",
+      "freshRoomPlanning": {
+        "source": "architecture-only-projection",
+        "geometryStatus": "photo-estimated-uncertain"
+      },
+      "existingFurnishings": [],
+      "functionCriticalItems": [],
+      "estimatedFloorAreaSqFt": 260,
+      "estimatedCeilingHeightFt": 10
+    },
+    "eligibleCatalogCandidates": [
+      {
+        "id": "78195134-5e0b-415c-bd1e-162e22838420",
+        "name": "Macy's Radley Couch",
+        "notes": "Heavenly Chrome Beige, hardwood and pine frame, polyester, minimalistic",
+        "styles": [
+          "organic",
+          "warm-minimal",
+          "transitional",
+          "coastal",
+          "classic"
+        ],
+        "depthIn": 113,
+        "shopUrl": "https://catalog.invalid/verified-reference.png",
+        "widthIn": 148,
+        "category": "sofa",
+        "heightIn": 30,
+        "imageUrls": [
+          "https://catalog.invalid/verified-reference.png",
+          "https://catalog.invalid/verified-reference.png"
+        ],
+        "shoppable": true,
+        "styleTags": [],
+        "dimensionsNote": null,
+        "requiredCategory": "primary-sofa",
+        "measurementSource": null,
+        "productSubcategory": "sofa",
+        "dimensionsVerifiedAt": null,
+        "primaryReferenceImage": {
+          "url": "https://catalog.invalid/verified-reference.png",
+          "score": 51,
+          "reasons": [
+            "three-quarter view",
+            "high-resolution source"
+          ]
+        },
+        "referenceImagePreference": "auto",
+        "referenceMetadataAvailable": true
+      },
+      {
+        "id": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+        "name": "Carter's by DaVinci Arlo Recliner, Cozy Cream",
+        "notes": "Soft smooth texture, cozy cream, linen",
+        "styles": [
+          "transitional",
+          "warm-minimal",
+          "organic",
+          "coastal"
+        ],
+        "depthIn": 38,
+        "shopUrl": "https://catalog.invalid/verified-reference.png",
+        "widthIn": 29,
+        "category": "chair",
+        "heightIn": 41.5,
+        "imageUrls": [
+          "https://catalog.invalid/verified-reference.png",
+          "https://catalog.invalid/verified-reference.png"
+        ],
+        "shoppable": true,
+        "styleTags": [],
+        "dimensionsNote": null,
+        "requiredCategory": "supporting-chair",
+        "visualAttributes": {
+          "finish": "matte",
+          "version": 1,
+          "formality": "casual",
+          "undertone": "neutral",
+          "colorValue": "light",
+          "metalFinish": "black",
+          "visualWeight": "substantial",
+          "dominantColor": "off-white",
+          "primaryMaterial": "fabric upholstery"
+        },
+        "measurementSource": null,
+        "productSubcategory": "chair",
+        "dimensionsVerifiedAt": null,
+        "primaryReferenceImage": {
+          "url": "https://catalog.invalid/verified-reference.png",
+          "score": 24,
+          "reasons": [
+            "designated primary"
+          ]
+        },
+        "referenceImagePreference": "auto",
+        "referenceMetadataAvailable": true
+      },
+      {
+        "id": "d7629033-3501-4209-8935-01aea122b8f0",
+        "name": "Everett Long Wood Foyer Table",
+        "notes": "Acacia, white pine, wood",
+        "styles": [
+          "transitional",
+          "warm-minimal",
+          "organic",
+          "coastal",
+          "modern",
+          "classic"
+        ],
+        "depthIn": 16,
+        "shopUrl": "https://catalog.invalid/verified-reference.png",
+        "widthIn": 71,
+        "category": "table",
+        "heightIn": 32,
+        "imageUrls": [
+          "https://catalog.invalid/verified-reference.png",
+          "https://catalog.invalid/verified-reference.png"
+        ],
+        "shoppable": true,
+        "styleTags": [],
+        "dimensionsNote": null,
+        "requiredCategory": "console",
+        "visualAttributes": {
+          "finish": "matte",
+          "version": 1,
+          "woodTone": "natural light oak",
+          "formality": "tailored",
+          "undertone": "warm",
+          "colorValue": "light",
+          "visualWeight": "medium",
+          "dominantColor": "light beige",
+          "primaryMaterial": "wood"
+        },
+        "measurementSource": null,
+        "productSubcategory": "table",
+        "dimensionsVerifiedAt": null,
+        "primaryReferenceImage": {
+          "url": "https://catalog.invalid/verified-reference.png",
+          "score": 51,
+          "reasons": [
+            "three-quarter view",
+            "high-resolution source"
+          ]
+        },
+        "referenceImagePreference": "auto",
+        "referenceMetadataAvailable": true
+      },
+      {
+        "id": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+        "name": "Loloi Chris Loves Julia Polly Cream/Sand Area Rug",
+        "notes": "Hand tuffed",
+        "styles": [
+          "transitional",
+          "warm-minimal",
+          "organic"
+        ],
+        "depthIn": 117,
+        "shopUrl": "https://catalog.invalid/verified-reference.png",
+        "widthIn": 95,
+        "category": "rug",
+        "heightIn": null,
+        "imageUrls": [
+          "https://catalog.invalid/verified-reference.png",
+          "https://catalog.invalid/verified-reference.png"
+        ],
+        "shoppable": true,
+        "styleTags": [],
+        "dimensionsNote": null,
+        "requiredCategory": "rug",
+        "visualAttributes": {
+          "finish": "matte",
+          "version": 1,
+          "formality": "casual",
+          "undertone": "warm",
+          "colorValue": "light",
+          "visualWeight": "medium",
+          "dominantColor": "beige",
+          "primaryMaterial": "textile"
+        },
+        "measurementSource": null,
+        "productSubcategory": "rug",
+        "dimensionsVerifiedAt": null,
+        "primaryReferenceImage": {
+          "url": "https://catalog.invalid/verified-reference.png",
+          "score": 24,
+          "reasons": [
+            "designated primary"
+          ]
+        },
+        "referenceImagePreference": "auto",
+        "referenceMetadataAvailable": true
+      },
+      {
+        "id": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+        "name": "Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet",
+        "notes": "rug, vintage, washable",
+        "styles": [],
+        "depthIn": 144,
+        "shopUrl": "https://catalog.invalid/verified-reference.png",
+        "widthIn": 108,
+        "category": "rug",
+        "heightIn": null,
+        "imageUrls": [
+          "https://catalog.invalid/verified-reference.png"
+        ],
+        "shoppable": true,
+        "styleTags": [],
+        "dimensionsNote": null,
+        "requiredCategory": "rug",
+        "visualAttributes": {
+          "finish": "matte",
+          "version": 1,
+          "woodTone": "light oak",
+          "formality": "tailored",
+          "undertone": "warm",
+          "colorValue": "light",
+          "metalFinish": "black",
+          "visualWeight": "medium",
+          "dominantColor": "beige",
+          "primaryMaterial": "textile"
+        },
+        "measurementSource": null,
+        "productSubcategory": "rug",
+        "dimensionsVerifiedAt": null,
+        "primaryReferenceImage": {
+          "url": "https://catalog.invalid/verified-reference.png",
+          "score": 42,
+          "reasons": [
+            "designated primary",
+            "high-resolution source"
+          ]
+        },
+        "referenceImagePreference": "auto",
+        "referenceMetadataAvailable": true
+      },
+      {
+        "id": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+        "name": "Washable Bedroom Rug Non Slip Soft Large Carpet",
+        "notes": "rug, vintage, washable",
+        "styles": [],
+        "depthIn": 144,
+        "shopUrl": "https://catalog.invalid/verified-reference.png",
+        "widthIn": 108,
+        "category": "rug",
+        "heightIn": null,
+        "imageUrls": [
+          "https://catalog.invalid/verified-reference.png"
+        ],
+        "shoppable": true,
+        "styleTags": [],
+        "dimensionsNote": null,
+        "requiredCategory": "rug",
+        "visualAttributes": {
+          "finish": "matte",
+          "version": 1,
+          "formality": "casual",
+          "undertone": "warm",
+          "colorValue": "light",
+          "visualWeight": "medium",
+          "dominantColor": "ivory",
+          "primaryMaterial": "textile rug"
+        },
+        "measurementSource": null,
+        "productSubcategory": "rug",
+        "dimensionsVerifiedAt": null,
+        "primaryReferenceImage": {
+          "url": "https://catalog.invalid/verified-reference.png",
+          "score": 66,
+          "reasons": [
+            "designated primary",
+            "three-quarter view",
+            "high-resolution source"
+          ]
+        },
+        "referenceImagePreference": "auto",
+        "referenceMetadataAvailable": true
+      },
+      {
+        "id": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+        "name": "DISTRESSED VINTAGE KENDRA ASH IN GREY-BROWN RUG",
+        "notes": "Rug, vintage, gray",
+        "styles": [],
+        "depthIn": 120,
+        "shopUrl": "https://catalog.invalid/verified-reference.png",
+        "widthIn": 96,
+        "category": "rug",
+        "heightIn": null,
+        "imageUrls": [
+          "https://catalog.invalid/verified-reference.png"
+        ],
+        "shoppable": true,
+        "styleTags": [],
+        "dimensionsNote": null,
+        "requiredCategory": "rug",
+        "visualAttributes": {
+          "finish": "matte",
+          "version": 1,
+          "formality": "formal",
+          "undertone": "cool",
+          "colorValue": "light",
+          "visualWeight": "medium",
+          "dominantColor": "gray",
+          "primaryMaterial": "textile rug"
+        },
+        "measurementSource": null,
+        "productSubcategory": "rug",
+        "dimensionsVerifiedAt": null,
+        "primaryReferenceImage": {
+          "url": "https://catalog.invalid/verified-reference.png",
+          "score": 24,
+          "reasons": [
+            "designated primary"
+          ]
+        },
+        "referenceImagePreference": "auto",
+        "referenceMetadataAvailable": true
+      },
+      {
+        "id": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+        "name": "Performance Mini Stripe Rug",
+        "notes": "Performance rug designed for high-traffic spaces with a subtle striped pattern. Neutral and versatile for bedrooms, playrooms and living spaces. Dimensions vary by selected rug size.",
+        "styles": [],
+        "depthIn": null,
+        "shopUrl": "https://catalog.invalid/verified-reference.png",
+        "widthIn": null,
+        "category": "rug",
+        "heightIn": null,
+        "imageUrls": [
+          "https://catalog.invalid/verified-reference.png"
+        ],
+        "shoppable": true,
+        "styleTags": [],
+        "dimensionsNote": null,
+        "requiredCategory": "rug",
+        "visualAttributes": {
+          "finish": "matte",
+          "version": 1,
+          "formality": "casual",
+          "undertone": "cool",
+          "colorValue": "light",
+          "visualWeight": "light",
+          "dominantColor": "off-white with navy stripes",
+          "primaryMaterial": "textile"
+        },
+        "measurementSource": null,
+        "productSubcategory": "rug",
+        "dimensionsVerifiedAt": null,
+        "primaryReferenceImage": {
+          "url": "https://catalog.invalid/verified-reference.png",
+          "score": 66,
+          "reasons": [
+            "designated primary",
+            "three-quarter view",
+            "high-resolution source"
+          ]
+        },
+        "referenceImagePreference": "auto",
+        "referenceMetadataAvailable": true
+      },
+      {
+        "id": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+        "name": "Classic Voile Sheer Curtain, Set of 2",
+        "notes": "Set of two lightweight sheer curtain panels that soften natural light while keeping the room bright. Price varies by selected length.",
+        "styles": [],
+        "depthIn": null,
+        "shopUrl": "https://catalog.invalid/verified-reference.png",
+        "widthIn": null,
+        "category": "decor",
+        "heightIn": null,
+        "imageUrls": [
+          "https://catalog.invalid/verified-reference.png"
+        ],
+        "shoppable": true,
+        "styleTags": [],
+        "dimensionsNote": null,
+        "requiredCategory": "curtain",
+        "visualAttributes": {
+          "finish": "matte",
+          "version": 1,
+          "formality": "casual",
+          "undertone": "neutral",
+          "colorValue": "light",
+          "metalFinish": "black",
+          "visualWeight": "light",
+          "dominantColor": "white",
+          "primaryMaterial": "sheer fabric"
+        },
+        "measurementSource": null,
+        "productSubcategory": "decor",
+        "dimensionsVerifiedAt": null,
+        "primaryReferenceImage": {
+          "url": "https://catalog.invalid/verified-reference.png",
+          "score": 42,
+          "reasons": [
+            "designated primary",
+            "high-resolution source"
+          ]
+        },
+        "referenceImagePreference": "auto",
+        "referenceMetadataAvailable": true
+      }
+    ],
+    "catalogRecords": [
+      {
+        "id": "640b85d7-dd2a-46cd-930d-3c1fe3f8f6f8",
+        "name": "DISTRESSED VINTAGE KENDRA ASH IN GREY-BROWN RUG",
+        "category": "rug",
+        "widthIn": 96,
+        "depthIn": 120,
+        "heightIn": null,
+        "referenceImageAvailable": true,
+        "available": true
+      },
+      {
+        "id": "e18d5e4c-f23b-4724-b5f1-36ede6697fc6",
+        "name": "Carter's by DaVinci Arlo Recliner, Cozy Cream",
+        "category": "chair",
+        "widthIn": 29,
+        "depthIn": 38,
+        "heightIn": 41.5,
+        "referenceImageAvailable": true,
+        "available": true
+      },
+      {
+        "id": "78195134-5e0b-415c-bd1e-162e22838420",
+        "name": "Macy's Radley Couch",
+        "category": "sofa",
+        "widthIn": 148,
+        "depthIn": 113,
+        "heightIn": 30,
+        "referenceImageAvailable": true,
+        "available": true
+      },
+      {
+        "id": "4e93a86c-17da-48a2-b5df-b4bf49dff849",
+        "name": "Loloi Chris Loves Julia Polly Cream/Sand Area Rug",
+        "category": "rug",
+        "widthIn": 95,
+        "depthIn": 117,
+        "heightIn": null,
+        "referenceImageAvailable": true,
+        "available": true
+      },
+      {
+        "id": "e2af53a8-d133-4f2b-9f88-78cbb85c35b7",
+        "name": "Washable Bedroom Rug Non Slip Soft Large Carpet",
+        "category": "rug",
+        "widthIn": 108,
+        "depthIn": 144,
+        "heightIn": null,
+        "referenceImageAvailable": true,
+        "available": true
+      },
+      {
+        "id": "26d80d21-eef6-46f0-b920-4357fb3cd55f",
+        "name": "Performance Mini Stripe Rug",
+        "category": "rug",
+        "widthIn": null,
+        "depthIn": null,
+        "heightIn": null,
+        "referenceImageAvailable": true,
+        "available": true
+      },
+      {
+        "id": "15bc0b58-98c1-4fc1-a56b-f9000cb88461",
+        "name": "Classic Voile Sheer Curtain, Set of 2",
+        "category": "decor",
+        "widthIn": null,
+        "depthIn": null,
+        "heightIn": null,
+        "referenceImageAvailable": true,
+        "available": true
+      },
+      {
+        "id": "d7629033-3501-4209-8935-01aea122b8f0",
+        "name": "Everett Long Wood Foyer Table",
+        "category": "table",
+        "widthIn": 71,
+        "depthIn": 16,
+        "heightIn": 32,
+        "referenceImageAvailable": true,
+        "available": true
+      },
+      {
+        "id": "b8e64e31-8bc5-4890-9564-029d330a98c3",
+        "name": "Area Rugs for Living Room: Washable Bedroom Rug Non Slip Boho Carpet",
+        "category": "rug",
+        "widthIn": 108,
+        "depthIn": 144,
+        "heightIn": null,
+        "referenceImageAvailable": true,
+        "available": true
+      }
+    ],
+    "permissions": {
+      "architectureGeometryLocked": true,
+      "editableFixedFinishes": {
+        "wallPaint": false,
+        "panelFinish": false,
+        "trimFinish": false,
+        "woodFinish": false
+      },
+      "construction": {
+        "electrical": false,
+        "plumbing": false,
+        "millwork": false
+      }
+    },
+    "freshCatalogFurnishing": true
+  },
+  "historical": [
+    {
+      "code": "V2_UNAUTHORIZED_FINISH_CHANGE",
+      "message": "Fresh-catalog plans must preserve all observed fixed finishes unchanged.",
+      "issueType": "finish authorization",
+      "operation": "finish edit",
+      "canonicalTarget": "fixed finish",
+      "allowedOperations": [
+        "use an explicitly authorized finish edit"
+      ],
+      "affectedInstruction": "Retain each selected product exactly as referenced: neutral tailored upholstery, softly distressed warm-beige textile pattern, and matte natural wood. Together they create tactile contrast against the warm tile and taupe-beige walls without recoloring or embellishment.",
+      "disallowedOperations": [
+        "unauthorized finish, hardware, counter, or geometry replacement"
+      ],
+      "authoritativeSourceFact": "Fixed finish edits are limited by redesign permissions."
+    },
+    {
+      "code": "V2_INVENTED_ARCHITECTURE",
+      "message": "The plan attempts to alter locked architecture geometry.",
+      "issueType": "geometry",
+      "operation": "geometry/construction",
+      "sourceObjectId": "architecture:permanent-feature-5",
+      "canonicalTarget": "locked architecture",
+      "parentOrAnchorId": "observed:hvac-vent-hvac-vent-4hlanp",
+      "allowedOperations": [
+        "preserve observed architecture"
+      ],
+      "parentOrAnchorType": "hvac-vent",
+      "affectedInstruction": "Place the Everett Long Wood Foyer Table against the clear back-wall span, visually centered with the Macy's Radley Couch while remaining below and clear of the HVAC vents.",
+      "normalizedOperation": "remove",
+      "disallowedOperations": [
+        "invent, move, remove, or reconstruct locked architecture"
+      ],
+      "authoritativeSourceFact": "Source architecture and geometry are locked."
+    }
+  ]
+}

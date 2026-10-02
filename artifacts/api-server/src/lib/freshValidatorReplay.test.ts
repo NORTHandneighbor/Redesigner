@@ -6,19 +6,26 @@ import {
 } from "./freshValidatorReplay.js";
 import { evaluateV2DesignDirectorPlan, type V2ObjectiveConflict, type V2ValidationInput } from "./designDirectorValidationV2.js";
 
-const fixture = JSON.parse(readFileSync(
-  new URL("./__fixtures__/fresh-validator-failed-plan.json", import.meta.url), "utf8",
-)) as { input: V2ValidationInput; historical: V2ObjectiveConflict[] };
+const fixtures = [
+  { file: "fresh-validator-failed-plan.json", conflicts: 18, catalogConflicts: 11 },
+  { file: "fresh-validator-placement-plan.json", conflicts: 2, catalogConflicts: 0 },
+].map(spec => ({
+  ...spec,
+  ...JSON.parse(readFileSync(
+    new URL(`./__fixtures__/${spec.file}`, import.meta.url), "utf8",
+  )) as { input: V2ValidationInput; historical: V2ObjectiveConflict[] },
+}));
 
-describe("Immutable saved fresh-plan validator replay", () => {
+for (const fixture of fixtures) {
+describe(`Immutable saved fresh-plan validator replay: ${fixture.file}`, () => {
   const networkGuard = vi.fn(() => { throw new Error("Offline validation must not call providers or fetch images."); });
   beforeAll(() => vi.stubGlobal("fetch", networkGuard));
   afterEach(() => expect(networkGuard).not.toHaveBeenCalled());
   afterAll(() => vi.unstubAllGlobals());
-  it("resolves all 18 recorded conflicts, including all 11 catalog-reference conflicts", () => {
+  it("resolves every recorded conflict while preserving the exact saved input", () => {
     const result = replayFreshValidator(fixture.input, fixture.historical);
-    expect(result.historicalConflictCount).toBe(18);
-    expect(result.historicalCatalogConflictCount).toBe(11);
+    expect(result.historicalConflictCount).toBe(fixture.conflicts);
+    expect(result.historicalCatalogConflictCount).toBe(fixture.catalogConflicts);
     expect(result.baseline).toMatchObject({ status: "valid", conflicts: [] });
     expect(result.conflictReview.every(conflict => conflict.resolved)).toBe(true);
     expect(result.inputUnchanged).toBe(true);
@@ -34,3 +41,4 @@ describe("Immutable saved fresh-plan validator replay", () => {
     });
   }
 });
+}
