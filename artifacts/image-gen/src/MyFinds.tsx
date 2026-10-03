@@ -171,9 +171,9 @@ function FindEditor({ api, existing, onDone }: { api: FindsApi; existing: Custom
       )}
       {!existing && (
         <div className="mf-seg" role="group" aria-label="How to add a find">
-          <button type="button" aria-pressed={method === 'link'} onClick={() => setMethod('link')} data-testid="button-find-method-link">From a product link</button>
-          <button type="button" aria-pressed={method === 'upload'} onClick={() => setMethod('upload')} data-testid="button-find-method-upload">From a screenshot or photo</button>
-          <button type="button" aria-pressed={method === 'manual'} onClick={() => setMethod('manual')} data-testid="button-find-method-manual">Enter it myself</button>
+          <button type="button" aria-pressed={method === 'link'} onClick={() => setMethod('link')} data-testid="button-find-method-link">Product link</button>
+          <button type="button" aria-pressed={method === 'upload'} onClick={() => setMethod('upload')} data-testid="button-find-method-upload">Screenshot / photo</button>
+          <button type="button" aria-pressed={method === 'manual'} onClick={() => setMethod('manual')} data-testid="button-find-method-manual">Add product details</button>
         </div>
       )}
       {!existing && method === 'link' && (
@@ -181,7 +181,7 @@ function FindEditor({ api, existing, onDone }: { api: FindsApi; existing: Custom
           <label>Product page link
             <input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" data-testid="input-find-import-url" />
           </label>
-          <button type="button" style={{ ...btn }} disabled={!url || fetching} onClick={() => void doImport()} data-testid="button-find-import">{fetching ? 'Reading the page...' : 'Fetch details'}</button>
+          <button type="button" style={{ ...btn }} disabled={!url || fetching} onClick={() => void doImport()} data-testid="button-find-import">{fetching ? 'Reading the page...' : 'Continue'}</button>
           {importErr && <p role="alert" className="mf-err">We couldn't read that page: {importErr}</p>}
           {!fetched && importErr && (
             <button type="button" style={ghost} onClick={() => { setF({ ...EMPTY, sourceUrl: url }); setFetched(true); }} data-testid="button-find-continue-manual">Continue and fill in details myself</button>
@@ -267,9 +267,9 @@ export function MyFinds({ api, pickedIds, maxPick, onToggle, locked = false }: P
     <section className="cs-card" aria-labelledby="mf-h" data-testid="my-finds">
       <span className="mf-badge">Customer Find</span>
       <h2 id="mf-h" style={{ marginTop: 6 }}>My Finds</h2>
-      <p className="mf-note">Products you found elsewhere. They are yours, not part of the North + Neighbor catalog. They count toward your {maxPick}-product limit.</p>
+      <p className="mf-note">Products you’ve found and want to try in your room.</p>
       {locked && <p className="mf-warn" role="note" data-testid="text-finds-locked">Your selection is saved. Editing a find only changes future selections. Start a new project to use an updated version.</p>}
-      <button type="button" style={btn} onClick={() => setDlg({ find: null })} data-testid="button-add-find">Add a find</button>
+      <button type="button" style={btn} onClick={() => setDlg({ find: null })} data-testid="button-add-find">Add to My Finds</button>
       {api.error && <p role="alert" className="mf-err">We couldn't load your finds: {api.error} <button type="button" style={ghost} onClick={api.reload} data-testid="button-retry-finds">Try again</button></p>}
       {api.access && !api.finds && !api.error && <p role="status">Loading your finds...</p>}
       {!api.error && api.finds && finds.length === 0 && <p className="mf-note" data-testid="finds-empty">No finds yet. Add a product link, a screenshot, or enter one by hand.</p>}
