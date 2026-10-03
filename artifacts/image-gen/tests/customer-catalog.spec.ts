@@ -123,9 +123,42 @@ test("customer catalog filters, room ordering and selections work without any ge
   await expect(cards).toHaveCount(24);
   await page.getByTestId("button-load-more").click(); await expect(cards).toHaveCount(products.length);
   if (testInfo.project.name === "mobile-chromium") {
-    for (const width of [375, 430]) {
+    for (const width of [375, 390, 430]) {
       await page.setViewportSize({ width, height: 844 });
       await expect(category("all")).toHaveText("All", { useInnerText: true });
+      const chipRow = page.getByTestId("catalog-categories");
+      const rightGutter = await chipRow.evaluate(el => ({
+        padding: parseFloat(getComputedStyle(el).paddingRight),
+        border: parseFloat(getComputedStyle(el).borderRightWidth),
+      }));
+      expect(rightGutter.padding).toBeGreaterThanOrEqual(14);
+      expect(rightGutter.border).toBeGreaterThanOrEqual(12);
+      await chipRow.evaluate(el => { el.scrollLeft = el.scrollWidth; });
+      const rowBounds = await chipRow.boundingBox();
+      const lastChip = await chipRow.locator("button").last().boundingBox();
+      expect(rowBounds!.x + rowBounds!.width - lastChip!.x - lastChip!.width).toBeGreaterThanOrEqual(24);
+      await chipRow.evaluate(el => { el.scrollLeft = 0; });
+      await catalog.evaluate(el => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 16));
+      const initialSpacing = await catalog.evaluate(el => {
+        const pill = el.querySelector(".cc-counter")!.getBoundingClientRect();
+        const firstCard = el.querySelector(".cs-prod")!.getBoundingClientRect();
+        return firstCard.top - pill.bottom;
+      });
+      expect(initialSpacing).toBeGreaterThanOrEqual(16);
+      await cards.nth(7).scrollIntoViewIfNeeded();
+      const safeSticky = await catalog.evaluate(el => {
+        const bar = el.querySelector(".cc-sticky")!;
+        const pill = el.querySelector(".cc-counter")!.getBoundingClientRect();
+        const bounds = bar.getBoundingClientRect();
+        const hit = document.elementFromPoint(pill.x + pill.width / 2, pill.y + pill.height / 2);
+        return { top: pill.top, bottom: pill.bottom, background: getComputedStyle(bar).backgroundColor,
+          gap: bounds.bottom - pill.bottom, productUnderCounter: !!hit?.closest(".cs-prod") };
+      });
+      expect(safeSticky.top).toBeGreaterThanOrEqual(0);
+      expect(safeSticky.bottom).toBeLessThanOrEqual(844);
+      expect(safeSticky.gap).toBeGreaterThanOrEqual(16);
+      expect(safeSticky.background).toBe("rgb(251, 248, 239)");
+      expect(safeSticky.productUnderCounter).toBe(false);
       await openFilters();
       await expect(dialog).toBeVisible();
       const bounds = await dialog.boundingBox();

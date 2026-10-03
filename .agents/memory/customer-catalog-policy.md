@@ -26,3 +26,11 @@ customer to browse everything.
 **How to apply:** Preserve selected products when search, categories, facets or
 room context change. Use recorded metadata for optional facets and dimensions;
 do not infer missing traits through a vision call when browsing.
+
+The mobile catalog interaction pattern has been accepted on an actual iPhone.
+
+**Why:** On 2026-10-03 the user confirmed the Filters button, horizontal
+category chips and sticky selection counter were working on iPhone.
+
+**How to apply:** Preserve these established interactions during spacing
+refinements rather than replacing the browsing controls.
