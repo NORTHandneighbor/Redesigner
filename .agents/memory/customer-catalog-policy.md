@@ -1,0 +1,25 @@
+---
+name: Customer catalog policy
+description: Customer browsing and future imports organize existing products without changing catalog identity or restricting rooms.
+---
+
+Catalog organization is non-destructive: keep every product, ID, image,
+affiliate link, variant and existing metadata when adding browsing categories.
+Unknown products must remain accessible through “All products.”
+
+**Why:** On 2026-10-03 the user explicitly requested category-based browsing
+ahead of more products and future bulk import, without removing any catalog data.
+
+**How to apply:** Treat customer category groups as an additive presentation
+taxonomy, not replacements for renderer-owned product types. Broad groups such
+as sofas/sectionals must not turn an ordinary sofa into a sectional.
+
+Room awareness prioritizes relevant categories and products; it does not make
+other-room products unavailable.
+
+**Why:** The user requested relevant products first while still allowing the
+customer to browse everything.
+
+**How to apply:** Preserve selected products when search, categories, facets or
+room context change. Use recorded metadata for optional facets and dimensions;
+do not infer missing traits through a vision call when browsing.

@@ -1391,6 +1391,23 @@ export const CatalogImportDraftReviewStatus = {
   needs_review: 'needs_review',
 } as const;
 
+/**
+ * Version-one customer browsing taxonomy shared with catalog-import previews.
+ */
+export type CatalogBrowseCategory = typeof CatalogBrowseCategory[keyof typeof CatalogBrowseCategory];
+
+
+export const CatalogBrowseCategory = {
+  furniture: 'furniture',
+  rugs: 'rugs',
+  lighting: 'lighting',
+  'storage-built-ins': 'storage-built-ins',
+  'window-treatments': 'window-treatments',
+  decor: 'decor',
+  'kitchen-bath': 'kitchen-bath',
+  'architectural-remodel': 'architectural-remodel',
+} as const;
+
 export interface CatalogImportDraft {
   reviewStatus: CatalogImportDraftReviewStatus;
   /** @nullable */
@@ -1406,6 +1423,9 @@ export interface CatalogImportDraft {
   /** @nullable */
   currency: string | null;
   category: string;
+  browseCategory?: CatalogBrowseCategory;
+  /** Stable display taxonomy subtype, derived without changing the renderer's product category. */
+  browseSubcategory?: string;
   /** @nullable */
   widthIn: number | null;
   /** @nullable */
@@ -1449,6 +1469,9 @@ export interface CatalogImageVerification {
 
 export type CatalogItem = CatalogItemInput & ({
   id: string;
+  readonly browseCategory?: CatalogBrowseCategory;
+  /** Derived customer browse grouping; never replaces category or productSubcategory. */
+  readonly browseSubcategory?: string;
   /** Signed URL for the product image */
   imageUrl?: string | null;
   /** Verified URLs aligned with extra image keys; null retains an unreadable photo identity. */

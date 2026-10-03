@@ -3992,6 +3992,8 @@ export const ListCatalogItemsResponseItem = zod.object({
   "price": zod.number().nullish().describe('Price in USD')
 }).and(zod.object({
   "id": zod.string(),
+  "browseCategory": zod.enum(['furniture', 'rugs', 'lighting', 'storage-built-ins', 'window-treatments', 'decor', 'kitchen-bath', 'architectural-remodel']).optional().describe('Version-one customer browsing taxonomy shared with catalog-import previews.'),
+  "browseSubcategory": zod.string().optional().describe('Derived customer browse grouping; never replaces category or productSubcategory.'),
   "imageUrl": zod.string().nullish().describe('Signed URL for the product image'),
   "extraImageUrls": zod.array(zod.string().nullable()).optional().describe('Verified URLs aligned with extra image keys; null retains an unreadable photo identity.'),
   "imageVerification": zod.object({
@@ -4093,6 +4095,8 @@ export const CreateCatalogItemResponse = zod.object({
   "price": zod.number().nullish().describe('Price in USD')
 }).and(zod.object({
   "id": zod.string(),
+  "browseCategory": zod.enum(['furniture', 'rugs', 'lighting', 'storage-built-ins', 'window-treatments', 'decor', 'kitchen-bath', 'architectural-remodel']).optional().describe('Version-one customer browsing taxonomy shared with catalog-import previews.'),
+  "browseSubcategory": zod.string().optional().describe('Derived customer browse grouping; never replaces category or productSubcategory.'),
   "imageUrl": zod.string().nullish().describe('Signed URL for the product image'),
   "extraImageUrls": zod.array(zod.string().nullable()).optional().describe('Verified URLs aligned with extra image keys; null retains an unreadable photo identity.'),
   "imageVerification": zod.object({
@@ -4121,6 +4125,8 @@ export const PreviewCatalogProductImportResponse = zod.object({
   "price": zod.number().nullable(),
   "currency": zod.string().nullable(),
   "category": zod.string(),
+  "browseCategory": zod.enum(['furniture', 'rugs', 'lighting', 'storage-built-ins', 'window-treatments', 'decor', 'kitchen-bath', 'architectural-remodel']).optional().describe('Version-one customer browsing taxonomy shared with catalog-import previews.'),
+  "browseSubcategory": zod.string().optional().describe('Stable display taxonomy subtype, derived without changing the renderer\'s product category.'),
   "widthIn": zod.number().nullable(),
   "depthIn": zod.number().nullable(),
   "heightIn": zod.number().nullable(),
@@ -4156,6 +4162,8 @@ export const PreviewBulkCatalogProductImportResponseItem = zod.object({
   "price": zod.number().nullable(),
   "currency": zod.string().nullable(),
   "category": zod.string(),
+  "browseCategory": zod.enum(['furniture', 'rugs', 'lighting', 'storage-built-ins', 'window-treatments', 'decor', 'kitchen-bath', 'architectural-remodel']).optional().describe('Version-one customer browsing taxonomy shared with catalog-import previews.'),
+  "browseSubcategory": zod.string().optional().describe('Stable display taxonomy subtype, derived without changing the renderer\'s product category.'),
   "widthIn": zod.number().nullable(),
   "depthIn": zod.number().nullable(),
   "heightIn": zod.number().nullable(),
@@ -4264,6 +4272,8 @@ export const UpdateCatalogItemResponse = zod.object({
   "price": zod.number().nullish().describe('Price in USD')
 }).and(zod.object({
   "id": zod.string(),
+  "browseCategory": zod.enum(['furniture', 'rugs', 'lighting', 'storage-built-ins', 'window-treatments', 'decor', 'kitchen-bath', 'architectural-remodel']).optional().describe('Version-one customer browsing taxonomy shared with catalog-import previews.'),
+  "browseSubcategory": zod.string().optional().describe('Derived customer browse grouping; never replaces category or productSubcategory.'),
   "imageUrl": zod.string().nullish().describe('Signed URL for the product image'),
   "extraImageUrls": zod.array(zod.string().nullable()).optional().describe('Verified URLs aligned with extra image keys; null retains an unreadable photo identity.'),
   "imageVerification": zod.object({
@@ -4822,6 +4832,8 @@ export const GetDesignerRoomResponse = zod.object({
   "price": zod.number().nullish().describe('Price in USD')
 }).and(zod.object({
   "id": zod.string(),
+  "browseCategory": zod.enum(['furniture', 'rugs', 'lighting', 'storage-built-ins', 'window-treatments', 'decor', 'kitchen-bath', 'architectural-remodel']).optional().describe('Version-one customer browsing taxonomy shared with catalog-import previews.'),
+  "browseSubcategory": zod.string().optional().describe('Derived customer browse grouping; never replaces category or productSubcategory.'),
   "imageUrl": zod.string().nullish().describe('Signed URL for the product image'),
   "extraImageUrls": zod.array(zod.string().nullable()).optional().describe('Verified URLs aligned with extra image keys; null retains an unreadable photo identity.'),
   "imageVerification": zod.object({

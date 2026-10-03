@@ -10,6 +10,9 @@
   "include": ["src"],
   "references": [
     {
+      "path": "../../lib/catalog-browser"
+    },
+    {
       "path": "../../lib/db"
     },
     {

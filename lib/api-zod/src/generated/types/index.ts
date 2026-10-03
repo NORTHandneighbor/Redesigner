@@ -13,6 +13,7 @@ export * from './appDraftStateProductsItem';
 export * from './appDraftStateStatus';
 export * from './approveRenderedDraft';
 export * from './authResponse';
+export * from './catalogBrowseCategory';
 export * from './catalogBulkImportPreviewInput';
 export * from './catalogImageVerification';
 export * from './catalogImageVerificationStatus';

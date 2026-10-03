@@ -4,6 +4,9 @@
   "files": [],
   "references": [
     {
+      "path": "./lib/catalog-browser"
+    },
+    {
       "path": "./lib/db"
     },
     {

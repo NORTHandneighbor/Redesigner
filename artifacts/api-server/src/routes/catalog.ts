@@ -11,6 +11,7 @@ import {
 } from "@workspace/api-zod";
 // Shared admin allowlist (also gates render review) — see lib/adminAccess.ts.
 import { requireAdmin as requireCatalogAdmin } from "../lib/adminAccess.js";
+import { classifyProduct } from "@workspace/catalog-browser";
 import { backfillCatalogVisualAttributes } from "../lib/catalogCasting.js";
 import multer from "multer";
 import { parseCatalogImageStrings } from "../lib/catalogImageMetadata.js";
@@ -55,6 +56,7 @@ async function toApi(row: CatalogRow) {
     externalImageUrls: parseStringArray(row.externalImageUrls),
     category: row.category,
     productSubcategory: row.productSubcategory,
+    ...classifyProduct(row),
     styleTags: parseStringArray(row.styleTags),
     referenceImagePreference: row.referenceImagePreference,
     designDirections: parseStringArray(row.designDirections),

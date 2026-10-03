@@ -1,0 +1,179 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  CATALOG_TAXONOMY, categoriesForRoom, catalogFacets, classifyProduct, filterCatalog,
+  type BrowseProduct, type CatalogFilters,
+} from '@workspace/catalog-browser';
+import { btn, ghost, img } from './draftUi';
+import './customerCatalog.css';
+
+const PAGE = 24;
+const ROOMS = ['living-room', 'bedroom', 'dining-room', 'kitchen', 'bathroom', 'home-office', 'entryway', 'outdoor'];
+const label = (s: string) => s.replace(/-/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+const NUMS = [
+  ['minPrice', 'Min price'], ['maxPrice', 'Max price'],
+  ['minWidthIn', 'Min width (in)'], ['maxWidthIn', 'Max width (in)'],
+  ['minDepthIn', 'Min depth (in)'], ['maxDepthIn', 'Max depth (in)'],
+  ['minHeightIn', 'Min height (in)'], ['maxHeightIn', 'Max height (in)'],
+] as const;
+type NumKey = (typeof NUMS)[number][0];
+const EMPTY_NUMS = Object.fromEntries(NUMS.map(([k]) => [k, ''])) as Record<NumKey, string>;
+
+type Props = {
+  products: readonly BrowseProduct[]; pickedIds: readonly string[]; maxPick: number;
+  onToggle: (id: string) => void; roomType: string; onRoomTypeChange: (value: string) => void;
+};
+
+export function CustomerCatalog({ products, pickedIds, maxPick, onToggle, roomType, onRoomTypeChange }: Props) {
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('all');
+  const [subcategory, setSubcategory] = useState('all');
+  const [facet, setFacet] = useState({ color: 'all', style: 'all', brand: 'all', material: 'all' });
+  const [nums, setNums] = useState(EMPTY_NUMS);
+  const [shown, setShown] = useState(PAGE);
+
+  const errors = useMemo(() => {
+    const e: Partial<Record<NumKey, string>> = {};
+    const val: Partial<Record<NumKey, number>> = {};
+    for (const [k] of NUMS) {
+      const raw = nums[k].trim();
+      if (!raw) continue;
+      const n = Number(raw);
+      if (!Number.isFinite(n) || n < 0) e[k] = 'Enter a number of 0 or more.';
+      else val[k] = n;
+    }
+    for (const base of ['Price', 'WidthIn', 'DepthIn', 'HeightIn']) {
+      const lo = `min${base}` as NumKey, hi = `max${base}` as NumKey;
+      if (val[lo] !== undefined && val[hi] !== undefined && val[lo]! > val[hi]!) {
+        e[hi] = 'Maximum must be at least the minimum.'; delete val[lo]; delete val[hi];
+      }
+    }
+    for (const k of Object.keys(e) as NumKey[]) delete val[k];
+    return { e, val };
+  }, [nums]);
+
+  const filters: CatalogFilters = useMemo(() => ({
+    query, category: category as CatalogFilters['category'], subcategory,
+    ...Object.fromEntries(Object.entries(facet).filter(([, v]) => v !== 'all')), ...errors.val,
+  }), [query, category, subcategory, facet, errors.val]);
+
+  const facets = useMemo(() => catalogFacets(products), [products]);
+  const matches = useMemo(() => filterCatalog(products, filters, roomType), [products, filters, roomType]);
+  const cats = useMemo(() => categoriesForRoom(roomType), [roomType]);
+  const counts = useMemo(() => {
+    const m: Record<string, number> = {};
+    for (const p of products) { const c = classifyProduct(p).browseCategory; m[c] = (m[c] ?? 0) + 1; }
+    return m;
+  }, [products]);
+  const subs = CATALOG_TAXONOMY.find((c) => c.id === category)?.subcategories ?? [];
+  const filterKey = JSON.stringify(filters);
+  useEffect(() => { setShown(PAGE); }, [filterKey]);
+
+  const active = query || category !== 'all' || Object.values(facet).some((v) => v !== 'all') || Object.values(nums).some((v) => v.trim());
+  const reset = () => { setQuery(''); setCategory('all'); setSubcategory('all'); setFacet({ color: 'all', style: 'all', brand: 'all', material: 'all' }); setNums(EMPTY_NUMS); };
+  const pickedProducts = pickedIds.map((id) => products.find((p) => p.id === id)).filter((p): p is BrowseProduct => !!p);
+  const visible = matches.slice(0, shown);
+
+  return (
+    <div className="cc-root" data-testid="customer-catalog">
+      <div className="cc-row">
+        <label>Room you are furnishing
+          <select value={roomType} onChange={(e) => onRoomTypeChange(e.target.value)} data-testid="select-browse-room-type">
+            {ROOMS.includes(roomType) ? null : <option value={roomType}>{label(roomType)}</option>}
+            {ROOMS.map((r) => <option key={r} value={r}>{label(r)}</option>)}
+          </select>
+        </label>
+        <label>Search products
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, brand, color" data-testid="input-catalog-search" />
+        </label>
+      </div>
+
+      <div role="group" aria-label="Product categories" className="cc-chips" data-testid="catalog-categories">
+        <button type="button" className="cc-chip" aria-pressed={category === 'all'} onClick={() => { setCategory('all'); setSubcategory('all'); }} data-testid="chip-category-all">All products ({products.length})</button>
+        {cats.map((c) => (
+          <button key={c.id} type="button" className="cc-chip" aria-pressed={category === c.id} onClick={() => { setCategory(c.id); setSubcategory('all'); }} data-testid={`chip-category-${c.id}`}>{c.label} ({counts[c.id] ?? 0})</button>
+        ))}
+      </div>
+
+      {subs.length > 0 && (
+        <div role="group" aria-label="Subcategories" className="cc-chips" data-testid="catalog-subcategories">
+          <button type="button" className="cc-chip cc-sub" aria-pressed={subcategory === 'all'} onClick={() => setSubcategory('all')} data-testid="chip-subcategory-all">All</button>
+          {subs.map((s) => (
+            <button key={s.id} type="button" className="cc-chip cc-sub" aria-pressed={subcategory === s.id} onClick={() => setSubcategory(s.id)} data-testid={`chip-subcategory-${s.id}`}>{s.label}</button>
+          ))}
+        </div>
+      )}
+
+      <details className="cc-more" data-testid="details-more-filters">
+        <summary>More filters: color, style, brand, material, size, price</summary>
+        <div className="cc-grid3">
+          {(['color', 'style', 'brand', 'material'] as const).map((k) => (
+            <label key={k} className="cc-row" style={{ display: 'grid', gap: 4, fontSize: 13 }}>{label(k)}
+              <select value={facet[k]} onChange={(e) => setFacet((f) => ({ ...f, [k]: e.target.value }))} data-testid={`select-filter-${k}`}>
+                <option value="all">Any {k}</option>
+                {facets[k].map((v) => <option key={v} value={v}>{v}</option>)}
+              </select>
+              {facets[k].length === 0 && <span className="cc-card-meta">No {k} data recorded yet.</span>}
+            </label>
+          ))}
+        </div>
+        <div className="cc-grid3">
+          {NUMS.map(([k, text]) => (
+            <label key={k} style={{ display: 'grid', gap: 4, fontSize: 13 }}>{text}
+              <input type="number" inputMode="decimal" min={0} value={nums[k]} onChange={(e) => setNums((n) => ({ ...n, [k]: e.target.value }))} aria-invalid={!!errors.e[k]} aria-describedby={errors.e[k] ? `cc-err-${k}` : undefined} data-testid={`input-filter-${k}`} />
+              {errors.e[k] && <span id={`cc-err-${k}`} role="alert" className="cc-err" data-testid={`error-filter-${k}`}>{errors.e[k]}</span>}
+            </label>
+          ))}
+        </div>
+        <p className="cc-card-meta">Size and price filters only match products with that value recorded.</p>
+      </details>
+
+      <div className="cc-row" style={{ alignItems: 'center' }}>
+        <p className="cc-count" role="status" aria-live="polite" data-testid="text-catalog-count">Showing {visible.length} of {matches.length} matching ({products.length} total)</p>
+        <button type="button" className="cc-btn" onClick={reset} disabled={!active} style={{ opacity: active ? 1 : 0.5 }} data-testid="button-reset-filters">Reset all filters</button>
+      </div>
+
+      <section aria-label="Selected products" data-testid="catalog-selected-summary">
+        <p className="cc-count">Selected: {pickedIds.length} of {maxPick}</p>
+        {pickedProducts.length > 0 && (
+          <ul className="cc-picked">
+            {pickedProducts.map((p) => (
+              <li key={p.id} data-testid={`selected-product-${p.id}`}>{p.name}
+                <button type="button" onClick={() => onToggle(p.id)} aria-label={`Remove ${p.name} from selection`} data-testid={`button-remove-selected-${p.id}`}>Remove</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {matches.length === 0 ? (
+        <div className="cc-empty" data-testid="catalog-empty">
+          <p style={{ margin: '0 0 8px' }}>{products.length === 0 ? 'No products are available right now.' : 'No products match these filters. Size and price filters skip items without recorded values, so try loosening them.'}</p>
+          {active && <button type="button" className="cc-btn" onClick={reset} data-testid="button-empty-reset">Reset all filters</button>}
+        </div>
+      ) : (
+        <ul className="cs-grid">
+          {visible.map((c) => {
+            const on = pickedIds.includes(c.id);
+            const eligible = c.imageVerification?.eligibleForRedesign === true;
+            const disabled = !eligible || (!on && pickedIds.length >= maxPick);
+            const pair = classifyProduct(c);
+            const sub = CATALOG_TAXONOMY.find((x) => x.id === pair.browseCategory)?.subcategories.find((s) => s.id === pair.browseSubcategory);
+            return (
+              <li key={c.id} className={`cs-prod${on ? ' on' : ''}`} style={{ opacity: eligible ? 1 : 0.55 }} data-testid={`card-product-${c.id}`}>
+                <img src={c.imageUrl} alt={c.name} loading="lazy" style={{ ...img, aspectRatio: '1', objectFit: 'contain' }} />
+                <div style={{ fontSize: 14, margin: '6px 0' }}>{c.name}<br />
+                  <small className="cc-card-meta">{sub?.label ?? c.category}{c.brand ? ` - ${c.brand}` : ''}{typeof c.price === 'number' ? ` - $${c.price}` : ''}{eligible ? '' : ' - unavailable'}</small>
+                </div>
+                <button style={{ ...(on ? btn : ghost), width: '100%', opacity: disabled ? 0.5 : 1 }} disabled={disabled} aria-pressed={on} onClick={() => onToggle(c.id)} data-testid={`button-product-${c.id}`}>{on ? 'Selected' : 'Select'}</button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {matches.length > shown && (
+        <button type="button" className="cc-btn" onClick={() => setShown((s) => s + PAGE)} data-testid="button-load-more">Show {Math.min(PAGE, matches.length - shown)} more</button>
+      )}
+    </div>
+  );
+}

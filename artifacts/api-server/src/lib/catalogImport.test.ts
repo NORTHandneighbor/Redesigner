@@ -48,6 +48,9 @@ describe("parseCatalogImportHtml", () => {
       "https://www.example-retailer.com/images/chair-side.jpg",
     ]);
     expect(draft.notes).toContain("Solid oak frame");
+    expect(draft.browseCategory).toBe("furniture");
+    expect(draft.browseSubcategory).toBe("chairs");
+    expect(draft.category).toBe("chair");
   });
 
   it("does not collapse varying configurations into one measurement", () => {

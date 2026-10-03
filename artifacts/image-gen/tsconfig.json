@@ -16,6 +16,9 @@
   },
   "references": [
     {
+      "path": "../../lib/catalog-browser"
+    },
+    {
       "path": "../../lib/api-client-react"
     }
   ]

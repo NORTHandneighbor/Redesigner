@@ -5,11 +5,15 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CatalogBrowseCategory } from './catalogBrowseCategory';
 import type { CatalogImageVerification } from './catalogImageVerification';
 import type { CatalogItemInput } from './catalogItemInput';
 
 export type CatalogItem = CatalogItemInput & ({
   id: string;
+  readonly browseCategory?: CatalogBrowseCategory;
+  /** Derived customer browse grouping; never replaces category or productSubcategory. */
+  readonly browseSubcategory?: string;
   /** Signed URL for the product image */
   imageUrl?: string | null;
   /** Verified URLs aligned with extra image keys; null retains an unreadable photo identity. */

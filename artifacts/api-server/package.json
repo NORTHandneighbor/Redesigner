@@ -24,6 +24,7 @@
     "@types/multer": "^2.2.0",
     "@types/sharp": "^0.32.0",
     "@workspace/api-zod": "workspace:*",
+    "@workspace/catalog-browser": "workspace:*",
     "@workspace/db": "workspace:*",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",

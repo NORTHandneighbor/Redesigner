@@ -1,3 +1,4 @@
+import { classifyProduct, type CategoryId } from "@workspace/catalog-browser";
 import { lookup } from "node:dns/promises";
 import net from "node:net";
 
@@ -17,6 +18,8 @@ export interface CatalogImportDraft {
   price: number | null;
   currency: string | null;
   category: string;
+  browseCategory?: CategoryId;
+  browseSubcategory?: string;
   widthIn: number | null;
   depthIn: number | null;
   heightIn: number | null;
@@ -438,6 +441,7 @@ export function parseCatalogImportHtml(
     price,
     currency,
     category: normalizeCategory(categorySource),
+    ...classifyProduct({ name: name ?? "", category: normalizeCategory(categorySource) }),
     widthIn: dimensionsVary ? null : (dimensionsByField.widthIn[0] ?? null),
     depthIn: dimensionsVary ? null : (dimensionsByField.depthIn[0] ?? null),
     heightIn: dimensionsVary ? null : (dimensionsByField.heightIn[0] ?? null),

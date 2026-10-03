@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { BrowseProduct } from '@workspace/catalog-browser';
+import { CustomerCatalog } from './CustomerCatalog';
 import { ProposedLayout } from './ProposedLayout';
 import { PostRenderReview } from './PostRenderReview';
 import { RoomAnalysisReview } from './RoomAnalysisReview';
@@ -11,7 +13,7 @@ const BASE = import.meta.env.BASE_URL;
 const MAX_PICK = 12;
 const GENERIC = 'Something went wrong. Please try again in a moment.';
 type Ref = DraftRef;
-type CatalogItem = { id: string; name: string; category: string; imageUrl: string; imageVerification?: { eligibleForRedesign?: boolean } };
+type CatalogItem = BrowseProduct;
 type Upload = { storageKey: string; previewUrl: string; generateToken: string };
 type Assets = { id?: string; original?: string; draft?: string; products: Array<string | undefined>; request?: string; receipt?: string };
 
@@ -306,22 +308,7 @@ export function DraftStudio({ customer = false, freshStart = false }: { customer
               {catalogErr && <p role="alert" style={{ color: danger }}>We couldn't load the products. <button style={btn} onClick={loadCatalog} data-testid="button-retry-catalog">Try again</button></p>}
               {!catalog && !catalogErr && <p role="status">Loading products...</p>}
               {catalog && catalog.length === 0 && <p>No products are available right now.</p>}
-              {catalog && (
-                <ul className="cs-grid">
-                  {catalog.map((c) => {
-                    const on = picked.some((p) => p.id === c.id);
-                    const eligible = c.imageVerification?.eligibleForRedesign === true;
-                    const disabled = !eligible || (!on && picked.length >= MAX_PICK);
-                    return (
-                      <li key={c.id} className={`cs-prod${on ? ' on' : ''}`} style={{ opacity: eligible ? 1 : 0.55 }}>
-                        <img src={c.imageUrl} alt={c.name} style={{ ...img, aspectRatio: '1', objectFit: 'contain' }} />
-                        <div style={{ fontSize: 14, margin: '6px 0' }}>{c.name}<br /><small>{c.category}{eligible ? '' : ' - unavailable'}</small></div>
-                        <button style={{ ...(on ? btn : ghost), width: '100%', opacity: disabled ? 0.5 : 1 }} disabled={disabled} aria-pressed={on} onClick={() => toggle(c.id)} data-testid={`button-product-${c.id}`}>{on ? 'Selected' : 'Select'}</button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
+              {catalog && catalog.length > 0 && <CustomerCatalog products={catalog} pickedIds={picked.map((p) => p.id)} maxPick={MAX_PICK} onToggle={toggle} roomType={roomType} onRoomTypeChange={setRoomType} />}
               {picked.length >= MAX_PICK && <p style={{ fontSize: 14 }}>You've reached the {MAX_PICK}-product limit.</p>}
             </section>
 
@@ -361,7 +348,7 @@ export function DraftStudio({ customer = false, freshStart = false }: { customer
               <span className="cs-step">Step 4</span><h2 id="c4">Room and style</h2>
               <label style={{ display: 'block', marginBottom: 12 }}>Room type
                 <select style={field} value={roomType} onChange={(e) => setRoomType(e.target.value)} data-testid="select-room-type">
-                  {ROOMS.map((r) => <option key={r} value={r}>{roomName(r)}</option>)}
+                  {[...ROOMS, 'bathroom', 'outdoor'].map((r) => <option key={r} value={r}>{roomName(r)}</option>)}
                 </select>
               </label>
               <fieldset style={{ border: `1px solid ${line}`, borderRadius: 8, margin: '0 0 12px', padding: 10 }}>

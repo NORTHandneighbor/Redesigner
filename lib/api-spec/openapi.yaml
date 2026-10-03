@@ -2966,6 +2966,11 @@ components:
         price: { type: ["number", "null"] }
         currency: { type: ["string", "null"] }
         category: { type: string }
+        browseCategory:
+          $ref: "#/components/schemas/CatalogBrowseCategory"
+        browseSubcategory:
+          type: string
+          description: Stable display taxonomy subtype, derived without changing the renderer's product category.
         widthIn: { type: ["number", "null"] }
         depthIn: { type: ["number", "null"] }
         heightIn: { type: ["number", "null"] }
@@ -3011,6 +3016,10 @@ components:
           type: array
           items:
             type: string
+    CatalogBrowseCategory:
+      type: string
+      enum: [furniture, rugs, lighting, storage-built-ins, window-treatments, decor, kitchen-bath, architectural-remodel]
+      description: Version-one customer browsing taxonomy shared with catalog-import previews.
     CatalogItem:
       allOf:
         - $ref: "#/components/schemas/CatalogItemInput"
@@ -3018,6 +3027,13 @@ components:
           properties:
             id:
               type: string
+            browseCategory:
+              $ref: "#/components/schemas/CatalogBrowseCategory"
+              readOnly: true
+            browseSubcategory:
+              type: string
+              readOnly: true
+              description: Derived customer browse grouping; never replaces category or productSubcategory.
             imageUrl:
               type: string
               nullable: true

@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CatalogBrowseCategory } from './catalogBrowseCategory';
 import type { CatalogImportDraftReviewStatus } from './catalogImportDraftReviewStatus';
 
 export interface CatalogImportDraft {
@@ -22,6 +23,9 @@ export interface CatalogImportDraft {
   /** @nullable */
   currency: string | null;
   category: string;
+  browseCategory?: CatalogBrowseCategory;
+  /** Stable display taxonomy subtype, derived without changing the renderer's product category. */
+  browseSubcategory?: string;
   /** @nullable */
   widthIn: number | null;
   /** @nullable */
