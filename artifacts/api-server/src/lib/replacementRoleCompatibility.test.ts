@@ -138,3 +138,144 @@ describe("explicit role compatibility, not text proximity", () => {
     expect(decideReplacement(products[0], replacementCandidates(a.observations), a.observations).candidate).toBeUndefined();
   });
 });
+
+describe("ceiling observation sources and subordinate replacement contents — offline only", () => {
+  it.each(["ceilingFixtures", "permanentFeatures"] as const)(
+    "Lucca replaces a track-style ceiling light in %s without ordinary furniture classification", source => {
+      const a = room(), fixture = a.observations.ceilingFixtures[0];
+      a.observations.ceilingFixtures = [];
+      a.observations[source] = [fixture];
+      const before = structuredClone(a);
+      validatePhotoObservations(a.observations);
+      const result = plan(a, [products[2]]);
+      expect(result.items[0]).toMatchObject({ action: "replace", replacementCandidateId: "fixture-track-light",
+        zoneId: fixture.id, fit: { status: "unverified" } });
+      expect(result.items[0].orientation).toContain("existing connection");
+      expect(result.items[0].orientation).toContain("Preserve ceiling geometry");
+      expect(result.conflicts.filter(c => c.blocking)).toEqual([]);
+      expect(a).toEqual(before);
+    });
+  it.each([
+    "Existing chandelier", "Existing pendant light", "Existing ceiling fixture",
+    "Central track-style ceiling light fixture", "Existing flush ceiling light",
+    "Existing semi-flush ceiling light", "Ceiling-mounted track lighting",
+  ])("accepts the observed %s as a target for selected ceiling lighting", description => {
+    const a = room();
+    a.observations.ceilingFixtures = [];
+    a.observations.permanentFeatures = [{ ...room().observations.ceilingFixtures[0], description }];
+    const p = { id: "new-light", name: "Selected Track Light", category: "ceiling light" };
+    expect(plan(a, [p]).items[0].action).toBe("replace");
+  });
+  it.each(["Ceiling fan", "Ceiling vent", "Ceiling sprinkler", "Smoke detector", "Fixed architectural beam",
+    "Throw blanket on sectional beneath a ceiling light", "Floor lamp"])("does not turn %s into a replaceable permanent light", description => {
+    const a = room();
+    a.observations.ceilingFixtures = [];
+    a.observations.permanentFeatures = [{ ...room().observations.ceilingFixtures[0], description }];
+    expect(plan(a, [products[2]]).items[0].action).toBe("review");
+  });
+  it.each([
+    { provenance: "visually-estimated" as const, confidence: "medium" as const },
+    { provenance: "visually-observed" as const, confidence: "low" as const },
+    { provenance: "unknown" as const, confidence: "unknown" as const },
+  ])("keeps $provenance/$confidence light evidence under review", evidence => {
+    const a = room();
+    Object.assign(a.observations.ceilingFixtures[0], evidence);
+    expect(plan(a, [products[2]]).items[0].action).toBe("review");
+  });
+  it.each(["Relocate chandelier to a different ceiling position.", "Move the track light.", "Use a new connection."])(
+    "does not infer relocation authorization from '%s'", placementPreference => {
+      expect(plan(room(), [{ ...products[2], placementPreference }]).items[0].action).toBe("review");
+    });
+  it("preserves the existing connection when relocation is explicitly forbidden", () => {
+    expect(plan(room(), [{ ...products[2], placementPreference: "Replace the track light; do not move its connection." }])
+      .items[0].action).toBe("replace");
+  });
+  const accessories = [
+    { id: "blanket", productType: "throw blanket", description: "Throw blanket draped over the front-right chaise/seat of the sectional" },
+    { id: "pillows", productType: "pillows", description: "Throw pillows on the sectional" },
+  ];
+  function withAccessories() {
+    const a = room(), o = a.observations;
+    o.existingFurniture = [o.existingFurniture[0], o.existingFurniture[1],
+      ...accessories.map(f => ({ ...o.existingFurniture[2], ...f, functionalRole: "unknown" as const }))];
+    o.usableFurnitureZones = [o.usableFurnitureZones[0]];
+    o.usableFurnitureZones[0].blockedBy.push(...accessories.map(f => f.id));
+    return a;
+  }
+  it("Radley clears its sectional's blanket and pillows but remains fit-unverified", () => {
+    const a = withAccessories(), before = structuredClone(a);
+    validatePhotoObservations(a.observations);
+    for (const selected of [[products[0]], [products[0], products[1]], [products[1], products[0]]]) {
+      const result = plan(a, selected);
+      expect(result.items.find(i => i.productId === "radley")).toMatchObject({
+        action: "replace", replacementCandidateId: "replacement-sectional", fit: { status: "unverified" },
+      });
+      expect(result.conflicts.filter(c => c.blocking)).toEqual([]);
+      expect(result.verifiedFit).toBe(false);
+      expect(result.replacementCandidates.some(c => c.existingObjectIds.includes("blanket") ||
+        c.existingObjectIds.includes("pillows"))).toBe(false);
+    }
+    expect(a).toEqual(before);
+  });
+  it("removable decor on a table leaves with that table, not as a furnishing replacement", () => {
+    const a = room(), o = a.observations, template = o.existingFurniture[0];
+    o.existingFurniture = [
+      { ...template, id: "table", productType: "coffee table", functionalRole: "table", description: "Existing coffee table" },
+      { ...template, id: "vase", productType: "vase", functionalRole: "unknown", description: "Removable vase on the coffee table" },
+    ];
+    o.usableFurnitureZones[0].blockedBy = ["table", "vase"];
+    expect(plan(a, [{ id: "new-table", category: "table", name: "Selected coffee table" }]).items[0].action).toBe("replace");
+  });
+  it.each(["back-wall", "entry-1", "path-1", "fixed-built-in", "other-furniture"])(
+    "still blocks Radley for true obstruction %s, even alongside its accessories", id => {
+      const a = withAccessories(), o = a.observations;
+      if (id === "fixed-built-in") o.permanentFeatures.push({ ...o.ceilingFixtures[0], id, description: "Built-in wall shelf" });
+      if (id === "other-furniture") o.existingFurniture.push({
+        ...o.existingFurniture[0], id, productType: "desk", functionalRole: "work", description: "Overlapping desk",
+      });
+      o.usableFurnitureZones[0].blockedBy.push(id);
+      validatePhotoObservations(o);
+      const result = plan(a, [products[0]]);
+      expect(result.items[0].action).toBe("review");
+      expect(result.conflicts.some(c => c.blocking && c.productIds.includes("radley"))).toBe(true);
+    });
+  it.each([
+    "Throw blanket beside the sectional", "Throw blanket", "Fixed blanket attached to the sectional",
+    "Throw blanket on another chair", "Throw blanket on the floor beside the sectional",
+    "Artwork on the wall above the sectional", "Artwork hanging over the sectional",
+  ])("does not clear unsupported/fixed accessory association '%s'", description => {
+    const a = withAccessories();
+    a.observations.existingFurniture.find(f => f.id === "blanket")!.description = description;
+    expect(plan(a, [products[0]]).items[0].action).toBe("review");
+  });
+  it("does not treat an accessory with permanent-feature evidence as removable", () => {
+    const a = withAccessories(), o = a.observations, blanket = o.existingFurniture.find(f => f.id === "blanket")!;
+    o.existingFurniture = o.existingFurniture.filter(f => f.id !== blanket.id);
+    o.permanentFeatures.push(blanket);
+    expect(plan(a, [products[0]]).items[0].action).toBe("review");
+  });
+  it("does not clear uncertain accessories merely because they share the footprint", () => {
+    const a = withAccessories(), blanket = a.observations.existingFurniture.find(f => f.id === "blanket")!;
+    blanket.provenance = "visually-estimated";
+    expect(plan(a, [products[0]]).items[0].action).toBe("review");
+  });
+  it("does not infer accessory ownership between two same-kind furniture objects", () => {
+    const a = withAccessories();
+    a.observations.existingFurniture.push({ ...a.observations.existingFurniture[0], id: "second-sectional", zoneId: null });
+    const p = { ...products[0], placementPreference: "Replace sectional in seating-zone." };
+    expect(plan(a, [p]).items[0].action).toBe("review");
+  });
+  it("a rejected sofa replacement cannot clear its accessories for another product", () => {
+    const a = withAccessories(), o = a.observations;
+    o.usableFurnitureZones[0].blockedBy.push("entry-1");
+    o.existingFurniture.push({ ...o.existingFurniture[0], id: "table", productType: "table",
+      functionalRole: "table", description: "Existing coffee table", zoneId: "table-zone" });
+    o.usableFurnitureZones.push({ ...o.usableFurnitureZones[0], id: "table-zone", suitableFor: ["table"],
+      blockedBy: ["table", "blanket"] });
+    const table = { id: "new-table", category: "table", name: "Selected coffee table" };
+    for (const selected of [[products[0], table], [table, products[0]]]) {
+      const result = plan(a, selected);
+      expect(result.items.every(i => i.action === "review")).toBe(true);
+    }
+  });
+});

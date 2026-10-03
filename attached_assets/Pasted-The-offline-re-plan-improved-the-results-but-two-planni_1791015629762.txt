@@ -1,0 +1,44 @@
+The offline re-plan improved the results, but two planning gaps remain.
+Current results:
+* Performance Mini Stripe Rug correctly replaces the existing rug.
+* Cameron cabinetry correctly remains customer-review-required.
+* Lucca Iron Chandelier incorrectly says no semantically compatible replacement exists even though Room Analysis detected a central track-style ceiling light fixture.
+* Macy’s Radley Couch correctly targets the existing sectional but reports an unresolved obstruction in the replacement area.
+Please inspect and fix these two issues without another vision call.
+1. Lighting replacement candidates
+Replacement matching must consider detected ceilingFixtures / permanent fixture observations as valid targets for selected lighting products.
+A chandelier, pendant, or ceiling light should be able to replace:
+* chandelier
+* pendant
+* ceiling fixture
+* track-style ceiling light
+* flush/semi-flush ceiling light
+provided the fixture is visually observed and the replacement does not imply architectural relocation.
+For this saved room: Lucca Iron Chandelier → central track-style ceiling light fixture
+should be the expected replacement candidate.
+Do not require the existing lighting fixture to be classified as ordinary furniture.
+2. Replacement-area obstructions
+When replacing an existing furniture object, removable/subordinate items located on that object should not automatically block its replacement footprint.
+Examples:
+* throw blanket on sectional
+* pillows on sofa
+* removable decor on a table
+These should be classified as removable contents/accessories belonging to the object being replaced, unless there is evidence they are permanent architectural obstructions.
+A sofa replacement must still be blocked by true conflicts such as:
+* wall
+* built-in
+* doorway/opening
+* fixed architectural feature
+* incompatible overlapping furniture not part of the replacement target
+But not by pillows, blankets, or decor sitting on the sofa being removed.
+For this saved room: Macy's Radley Couch → existing sectional footprint
+should proceed to fit-unverified/customer-measurement review rather than fail because of the blanket or sofa accessories.
+Preserve all existing compatibility-matrix rules and safeguards. Do not weaken cross-category matching.
+Add regression tests for:
+* chandelier → detected ceiling fixture
+* track light → compatible selected ceiling light
+* sofa replacement with blanket/pillows on existing sofa
+* true fixed obstruction still blocking a replacement
+1. Do not make a live vision request or image-generation request.
+2. Re-run planning only from the existing saved Room Analysis in mocked/offline testing.
+3. After implementation, report test results and tell me exactly how to manually re-run planning on the saved room without re-analyzing the photo.

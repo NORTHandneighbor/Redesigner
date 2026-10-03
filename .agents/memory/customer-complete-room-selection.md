@@ -64,6 +64,26 @@ contradictory role evidence, enforce explicit compatibility for targets and
 zones, and block incompatible saved proposals before preparation/execution.
 Replan only on explicit customer action using the saved room analysis.
 
+Detected ceiling lights are valid same-role replacement targets even when
+reported as permanent fixture observations rather than ordinary furniture.
+Replacement uses the observed existing connection; it never authorizes
+relocating lighting or changing ceiling structure.
+
+Removable accessories on replaced furniture leave with their parent object.
+Blankets on a sectional, pillows on a sofa, and removable decor on a table
+must not themselves prevent replacement. Association must be supported by
+observed ownership/location, not merely shared zone membership. Fixed features,
+unrelated furniture, and ambiguous accessory ownership still block.
+
+**Why:** The user confirmed rug/cabinet planning improved but reported that a
+detected central track light was missed and a sectional's blanket blocked its
+replacement. They explicitly require fit-unverified measurement review instead
+of accessory-based obstruction failures.
+
+**How to apply:** Keep raw analysis immutable and compatibility strict. Clear
+accessories only with an accepted parent replacement, including when evaluating
+dependent products; a rejected parent must not clear its contents for others.
+
 **How to apply:** Selection-storage capacity is not image-submission capacity.
 Increasing saved selections does not authorize widening the renderer's budget.
 Keep the full selection and optional

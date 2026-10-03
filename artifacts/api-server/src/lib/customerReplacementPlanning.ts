@@ -20,7 +20,7 @@ function classifyRoleEvidence(text: string): RoleEvidence {
   if (/\b(blankets?|throw(?:s)?|pillows?|cushions?|baskets?|art(?:work)?|prints?|paintings?|vases?|sculptures?|decor|decorations?)\b/i.test(text))
     return "decor";
   if (/\b(curtain|curtains|drapes?|drapery|window treatment|blinds?|shades?)\b/i.test(text)) return "window-treatment";
-  if (/\b(pendant|chandelier|ceiling (?:light|fixture)|track(?:[ -]style)? (?:light|lighting)|light fixture)\b/i.test(text)) return "ceiling";
+  if (/\b(pendants?|chandeliers?|ceiling[ -](?:lights?|lighting|fixtures?)|track(?:[ -]style)? (?:lights?|lighting|fixtures?)|(?:semi[ -]?)?flush[ -](?:mount|mounted)[ -](?:ceiling[ -])?(?:lights?|lighting|fixtures?)|light fixture)\b/i.test(text)) return "ceiling";
   if (/\b(rug|carpet|floor covering)\b/i.test(text)) return "rug";
   if (/\b(tv|television|media|entertainment)\b/i.test(text)) return "media-storage";
   if (/\b(desk|workstation)\b/i.test(text)) return "work";
@@ -81,6 +81,48 @@ function suitableCeilingLight(description: string): boolean {
     !/\b(fan|vent|sprinkler|detector|floor lamp|table lamp|desk lamp)\b/i.test(identity);
 }
 
+/** Only accessories visibly belonging to the replaced object can leave with it.
+ * Sharing a zone, being decor, or being near furniture is not association evidence.
+ */
+export function isRemovableReplacementContent(
+  o: RoomPhotoObservations, candidate: ReplacementCandidate, blockerId: string,
+): boolean {
+  const protectedObjects = [...o.visibleWalls, ...o.windows, ...o.permanentFeatures,
+    ...o.doorsAndOpenings, ...o.ceilingFixtures, ...o.circulationPaths];
+  if (protectedObjects.some(f => f.id === blockerId)) return false;
+  const child = o.existingFurniture.find(f => f.id === blockerId);
+  if (!child || child.provenance !== "visually-observed" || ["low", "unknown"].includes(child.confidence)) return false;
+  const typed = classifyRoleEvidence(child.productType ?? "");
+  const identity = classifyRoleEvidence(objectIdentity(child.description ?? ""));
+  if (![typed, identity].includes("decor") ||
+    [typed, identity].some(r => r !== "decor" && r !== "unknown") ||
+    /\b(built[ -]in|fixed|permanent|mounted|bolted|attached|secured)\b/i.test(`${child.description} ${child.position}`))
+    return false;
+  const relations = [child.description, child.position].flatMap(text => {
+    if (!text || /\b(?:not|never|no)\b/i.test(text)) return [];
+    const relation = text.match(/\b(?:on|onto|atop|belonging to)\b\s+(.+)/i) ??
+      (/\b(blanket|throw)\b/i.test(text) ? text.match(/\bover\b\s+(.+)/i) : null);
+    // "On the floor beside a sofa" and "on the wall above a table" do not
+    // establish ownership by that sofa/table.
+    return relation ? [relation[1].split(/\b(?:beside|near|above|below|behind|beneath|under|next to|in front of|with)\b/i)[0].toLowerCase()] : [];
+  });
+  return relations.some(relation => {
+    const parents = o.existingFurniture.filter(f => {
+      if (f.id === child.id || existingFunctionalRole(f) === "unknown") return false;
+      if (relation.includes(f.id.toLowerCase())) return true;
+      const role = existingFunctionalRole(f);
+      if (role === "seating")
+        return seatingKind(`${f.productType ?? ""} ${f.description}`) === seatingKind(relation) &&
+          seatingKind(relation) !== null;
+      return role === "table" && /\b(table|ottoman)\b/i.test(relation) ||
+        role === "work" && /\b(desk|workstation)\b/i.test(relation) ||
+        role === "storage" && /\b(cabinet|shelf|shelving|bookcase|dresser)\b/i.test(relation);
+    });
+    // Ambiguous ownership never clears an obstruction.
+    return parents.length === 1 && candidate.existingObjectIds.includes(parents[0].id);
+  });
+}
+
 export function replacementCandidates(o: RoomPhotoObservations): ReplacementCandidate[] {
   const result: ReplacementCandidate[] = [];
   for (const f of o.existingFurniture) {
@@ -103,7 +145,10 @@ export function replacementCandidates(o: RoomPhotoObservations): ReplacementCand
       confidence: w.confidence, provenance: w.provenance, replacesObject: false,
       requiresReview: w.provenance !== "visually-observed" || ["unknown", "low"].includes(w.confidence) || !w.position });
   }
-  for (const f of o.ceilingFixtures) {
+  const permanentLights = o.permanentFeatures.filter(f =>
+    classifyFunctionalRole(objectIdentity(f.description ?? "")) === "ceiling" &&
+    suitableCeilingLight(f.description ?? ""));
+  for (const f of [...o.ceilingFixtures, ...permanentLights]) {
     // Membership in ceilingFixtures alone is not proof this is a light.
     if (classifyRoleEvidence(objectIdentity(f.description ?? "")) === "decor") continue;
     result.push({ id: `fixture-${f.id}`, role: "ceiling", source: "ceiling-fixture", existingObjectIds: [f.id],
@@ -147,9 +192,14 @@ export function decideReplacement(
   if (eligible.length !== 1) return { action: "review", reason: "Several same-role replacement locations are visible; customer review required." };
   const candidate = eligible[0];
   if (candidate.requiresReview) return { action: "review", candidate, reason: "Replacement intent or mounting suitability is uncertain; customer review required." };
+  if (role === "ceiling" && preference.split(/[.;\n]/).some(clause =>
+    !/\b(?:do not|don't|never|without|avoid)\b/i.test(clause) &&
+    /\b(?:move|relocate|reposition)\b|\b(?:new|different|another)\s+(?:ceiling\s+)?(?:location|position|connection|spot)\b/i.test(clause)))
+    return { action: "review", candidate, reason: "A lighting replacement must use the observed existing connection; relocation requires architectural review." };
   const zone = o.usableFurnitureZones.find(z => z.id === candidate.zoneId);
   const otherBlockers = zone?.blockedBy.filter(id => !candidate.existingObjectIds.includes(id)) ?? [];
-  const protectedIds = new Set([...o.permanentFeatures, ...o.doorsAndOpenings, ...o.circulationPaths].map(f => f.id));
+  const protectedIds = new Set([...o.visibleWalls, ...o.windows, ...o.permanentFeatures,
+    ...o.doorsAndOpenings, ...o.circulationPaths].map(f => f.id));
   if (otherBlockers.some(id => protectedIds.has(id)))
     return { action: "review", candidate, reason: "Replacement footprint intersects protected architecture or circulation; customer review required." };
   return { action: candidate.replacesObject ? "replace" : "add", candidate,

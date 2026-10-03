@@ -7,7 +7,7 @@ import type { RoomAnalysis } from "./roomAnalysis.js";
 import type { PhotoRoomAnalysis, EffectiveMeasurements, FunctionalRole } from "./roomAnalysisPhoto.js";
 import { FUNCTIONAL_ROLES } from "./roomAnalysisPhoto.js";
 import { productFunctionalRole, existingFunctionalRole, replacementCandidates, decideReplacement, observedFocalWall,
-  isReplacementRoleCompatible, classifyFunctionalRole,
+  isReplacementRoleCompatible, classifyFunctionalRole, isRemovableReplacementContent,
   type ReplacementCandidate } from "./customerReplacementPlanning.js";
 import {
   annotateScoutPrediction,
@@ -669,14 +669,18 @@ export function proposePhotoAwareRoomLayout(
   let changed = true;
   while (changed) {
     changed = false;
-    const replacedIds = new Set([...decisions.values()].filter(d => d.action === "replace")
-      .flatMap(d => d.candidate?.existingObjectIds ?? []));
+    const activeReplacements = [...decisions.values()].filter(d => d.action === "replace")
+      .flatMap(d => d.candidate ? [d.candidate] : []);
+    const replacedIds = new Set(activeReplacements.flatMap(c => c.existingObjectIds));
+    for (const f of o.existingFurniture)
+      if (activeReplacements.some(c => isRemovableReplacementContent(o, c, f.id))) replacedIds.add(f.id);
     for (const decision of decisions.values()) {
       const replacement = decision.candidate;
       if (!replacement || decision.action === "review" || ["window-treatment", "ceiling"].includes(replacement.role)) continue;
       const occupied = o.usableFurnitureZones.find(z => z.id === replacement.zoneId);
       if (occupied?.blockedBy.some(id =>
-        !replacedIds.has(id) && !(replacement.role === "rug" && o.existingFurniture.some(f => f.id === id &&
+        !replacedIds.has(id) &&
+        !(replacement.role === "rug" && o.existingFurniture.some(f => f.id === id &&
           existingFunctionalRole(f) === "seating")) &&
         !(replacement.role === "seating" && o.existingFurniture.some(f => f.id === id &&
           existingFunctionalRole(f) === "rug")))) {
@@ -736,6 +740,11 @@ export function proposePhotoAwareRoomLayout(
       : zone ? `Use the observed ${role} zone (${zone.id}). Keep exact catalog configuration.`
       : "Placement conflict — customer review required: no reliable usable zone for this product was identified in the photograph.";
     const warnings = ["Circulation, delivery access and the complete combined arrangement remain unverified."];
+    if (replacement && decision.action === "replace") {
+      const contents = o.existingFurniture.filter(f => isRemovableReplacementContent(o, replacement, f.id));
+      if (contents.length) warnings.push(
+        `Remove observed removable contents (${contents.map(f => f.id).join(", ")}) with their replaced furnishing; this does not authorize removing fixed architecture.`);
+    }
     let fit: PhotoAwareLayoutProposal["items"][number]["fit"] = {
       status: "unverified", explanation: "No measured usable-zone footprint and complete catalog footprint are available.",
     };
@@ -790,6 +799,7 @@ export function proposePhotoAwareRoomLayout(
       if (width) warnings.push(`${w.description ?? "Detected window"}: customer-measured width ${width} in; sill height and furniture clearance are not verified.`);
     }
     for (const feature of o.permanentFeatures.filter(f => f.wallId === zone?.wallId)) {
+      if (role === "ceiling" && decision.action === "replace" && replacement?.existingObjectIds.includes(feature.id)) continue;
       warnings.push(`Preserve and keep clear of ${feature.description ?? "the detected permanent feature"}.`);
       if ((role === "wall" || role === "storage" || role === "media-storage" || role === "console") && feature.position && feature.position === zone?.position)
         conflicts.push({ code: "permanent-feature-overlap", productIds: [p.id], blocking: true,

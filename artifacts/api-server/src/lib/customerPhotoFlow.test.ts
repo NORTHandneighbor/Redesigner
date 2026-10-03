@@ -139,6 +139,65 @@ describe("saved customer photo analysis and measurement workflow — no image ge
     expect(d.execute).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
   });
+  it("replans saved ceiling/permanent light and sofa accessories without any analysis or rendering call", async () => {
+    const selected = [
+      { name: "Macy's Radley Couch", category: "sectional" },
+      { name: "Performance Mini Stripe Rug", category: "rug" },
+      { name: "Lucca Iron Chandelier", category: "chandelier" },
+      { name: "Cameron 3 x 3 Cubby & Cabinet Wall Storage System", category: "storage" },
+    ];
+    const data = input();
+    data.products = selected.map((_, i) => ({
+      productId: `10000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`, placementIntent: "",
+    }));
+    data.measurements = {};
+    d.selection = vi.fn(async productId => ({
+      candidate: { id: productId, ...selected[data.products.findIndex(p => p.productId === productId)] },
+      references: [{ bytes: image }],
+    }));
+    const saved = await service.prepare(data), a = offlinePhotoAnalysis(sha256(image)), o = a.observations;
+    const e = { confidence: "high" as const, provenance: "visually-observed" as const };
+    o.existingFurniture = [
+      { ...e, id: "sectional", productType: "sectional", functionalRole: "seating", zoneId: "main-zone",
+        wallId: null, position: "foreground", description: "Existing sectional" },
+      { ...e, id: "rug", productType: "rug", functionalRole: "rug", zoneId: "main-zone",
+        wallId: null, position: "foreground", description: "Existing area rug" },
+      { ...e, id: "blanket", productType: "throw blanket", functionalRole: "ceiling", zoneId: null,
+        wallId: null, position: "front-right chaise", description: "Throw blanket draped over the front-right chaise/seat of the sectional" },
+      { ...e, id: "pillows", productType: "pillows", functionalRole: "unknown", zoneId: null,
+        wallId: null, position: "on sectional", description: "Pillows on the sectional" },
+    ];
+    o.ceilingFixtures = [];
+    o.permanentFeatures = [{ ...e, id: "central-track", wallId: null, position: "ceiling center",
+      description: "Central track-style ceiling light fixture" }];
+    o.usableFurnitureZones[0].blockedBy = ["sectional", "rug", "blanket", "pillows"];
+    validatePhotoObservations(o);
+    const effectiveMeasurements = applyCustomerMeasurements(a, saved.measurements ?? {});
+    await d.write(saved.id, "state.json", Buffer.from(JSON.stringify({
+      ...saved, status: "layout-review", roomAnalysis: a, effectiveMeasurements,
+    })), false);
+    const selection = Buffer.from(await d.read(saved.id, "customer-selection.json"));
+    const source = Buffer.from(await d.read(saved.id, "original-room.png"));
+    const updated = await service.updateMeasurements(saved.id, saved.measurements ?? {});
+    expect(updated.proposal!.items).toHaveLength(4);
+    expect(updated.proposal!.items[0]).toMatchObject({
+      action: "replace", replacementCandidateId: "replacement-sectional", fit: { status: "unverified" },
+    });
+    expect(updated.proposal!.items[1]).toMatchObject({ action: "replace", replacementCandidateId: "replacement-rug" });
+    expect(updated.proposal!.items[2]).toMatchObject({ action: "replace", replacementCandidateId: "fixture-central-track" });
+    expect(updated.proposal!.items[3]).toMatchObject({ action: "review" });
+    expect(updated.proposal!.conflicts.filter(c => c.blocking).flatMap(c => c.productIds))
+      .toEqual([data.products[3].productId]);
+    expect(updated.roomAnalysis).toEqual(a);
+    expect(updated.measurements).toEqual(saved.measurements);
+    expect(updated.products.map(p => p.productId)).toEqual(saved.products.map(p => p.productId));
+    expect(await d.read(saved.id, "customer-selection.json")).toEqual(selection);
+    expect(await d.read(saved.id, "original-room.png")).toEqual(source);
+    expect(d.analyzeRoom).not.toHaveBeenCalled();
+    expect(d.proposeLayout).not.toHaveBeenCalled();
+    expect(d.execute).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
   it("allows explicit re-analysis of the same saved photo when its successful analysis uses an older policy", async () => {
     const saved = await service.prepare(input());
     const old = offlinePhotoAnalysis(sha256(image));
