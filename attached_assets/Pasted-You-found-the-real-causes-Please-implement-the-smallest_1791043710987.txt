@@ -1,0 +1,37 @@
+You found the real causes. Please implement the smallest safe fixes for both, without another vision or image-generation call.
+1. Product-role classification
+The real saved Lucca Iron Chandelier has: category = "lamp" but its product identity/name clearly indicates a chandelier.
+Do not allow a broad retailer/category label such as lamp to override a more specific, high-confidence product identity such as chandelier, pendant, ceiling light, flush mount, etc.
+Introduce normalized product subtypes / role resolution with specificity precedence.
+Example:
+* broad category: lamp
+* specific detected subtype from product title/metadata: chandelier
+* resolved role: ceiling
+The resolver should favor the most specific compatible evidence, while rejecting contradictory evidence rather than guessing.
+Add tests using the actual case: name = "Lucca Iron Chandelier" category = "lamp" expected role = ceiling
+Also test:
+* table lamp stays supporting
+* floor lamp stays supporting
+* pendant light → ceiling
+* chandelier → ceiling
+* wall sconce does not become ceiling
+2. Deduplicate the same physical fixture across Room Analysis collections
+The existing track light appears under both ceilingFixtures and permanentFeatures, creating two replacement candidates for one real fixture.
+Before replacement selection, merge/deduplicate observations that represent the same physical object when their location, description, role and visual evidence indicate the same fixture.
+Do not simply drop one collection globally.
+The result for this saved room should be one canonical replacement target: central track-style ceiling light
+Preserve provenance to both source observations if useful.
+Add a regression using the actual duplicated saved-analysis shape so: Lucca Iron Chandelier → one central track-style ceiling light replacement candidate
+3. Preserve what is already working
+Do not change Radley behavior:
+* existing sectional is the replacement target
+* blanket/removable accessories leave with the sectional
+* fit remains unverified
+Preserve rug replacement, cabinetry customer-review behavior, architecture locks, measurements, wall-reference validation, provenance/confidence validation, and product retention.
+Do not call vision or generate an image.
+After implementation:
+* report files changed
+* report test results
+* show the resolved role for the actual saved Lucca product
+* show the deduplicated ceiling candidate count for this saved Room Analysis
+* tell me how to re-run planning from the saved analysis without re-analyzing the photo.

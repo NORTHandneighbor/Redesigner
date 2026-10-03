@@ -1,11 +1,14 @@
 import type { RoomPhotoObservations, FunctionalRole, Confidence, ObservationProvenance } from "./roomAnalysisPhoto.js";
 import type { CustomerLayoutProduct, CustomerLayoutProposal } from "./roomLayoutPlan.js";
+import { resolveProductLightingRole } from "./productLightingRole.js";
+import { deduplicateCeilingFixtures, type FixtureSourceObservation } from "./ceilingFixtureIdentity.js";
 
 export interface ReplacementCandidate {
   id: string; role: FunctionalRole; source: "existing-furniture" | "window" | "ceiling-fixture" | "media-area";
   existingObjectIds: string[]; zoneId: string; wallId: string | null; position: string | null;
   description: string; confidence: Confidence; provenance: ObservationProvenance;
   replacesObject: boolean; requiresReview: boolean;
+  sourceObservations?: FixtureSourceObservation[];
 }
 export interface ReplacementDecision {
   action: "replace" | "add" | "review"; candidate?: ReplacementCandidate; reason: string;
@@ -44,6 +47,10 @@ export function productFunctionalRole(p: Pick<CustomerLayoutProduct, "category" 
   if (classifyRoleEvidence(p.name) === "decor" ||
     classifyRoleEvidence(p.category) === "decor" && !/^\s*decor(?:ation)?s?\s*$/i.test(p.category)) return "unknown";
   const category = classifyFunctionalRole(p.category), name = classifyFunctionalRole(p.name);
+  const lighting = resolveProductLightingRole(p, category, name);
+  if (lighting) return lighting.role;
+  if (category !== "unknown" && name !== "unknown" && category !== name &&
+    !(category === "storage" && name === "media-storage")) return "unknown";
   return category === "unknown" || category === "storage" && name === "media-storage" ? name : category;
 }
 export function existingFunctionalRole(f: RoomPhotoObservations["existingFurniture"][number]): FunctionalRole {
@@ -155,7 +162,10 @@ export function replacementCandidates(o: RoomPhotoObservations): ReplacementCand
       zoneId: f.id, wallId: f.wallId, position: f.position, description: f.description ?? "Existing ceiling fixture",
       confidence: f.confidence, provenance: f.provenance, replacesObject: true,
       requiresReview: f.provenance !== "visually-observed" || ["unknown", "low"].includes(f.confidence) ||
-        !f.position || !suitableCeilingLight(f.description ?? "") });
+        !f.position || !suitableCeilingLight(f.description ?? ""),
+      sourceObservations: [{ collection: o.ceilingFixtures.includes(f) ? "ceilingFixtures" : "permanentFeatures",
+        observationId: f.id, description: f.description, position: f.position, wallId: f.wallId,
+        confidence: f.confidence, provenance: f.provenance }] });
   }
   // A media wall is a placement area, never permission to replace a built-in or TV.
   for (const f of o.permanentFeatures) if (/\b(tv|television|media|entertainment)\b/i.test(f.description ?? "") &&
@@ -164,7 +174,7 @@ export function replacementCandidates(o: RoomPhotoObservations): ReplacementCand
       zoneId: f.id, wallId: f.wallId, position: f.position, description: `Media wall area: ${f.description}`,
       confidence: f.confidence, provenance: f.provenance, replacesObject: false, requiresReview: true });
   }
-  return result;
+  return deduplicateCeilingFixtures(result);
 }
 
 function seatingKind(text: string) {

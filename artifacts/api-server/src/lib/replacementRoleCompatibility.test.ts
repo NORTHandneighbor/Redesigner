@@ -3,6 +3,7 @@ import { offlinePhotoAnalysis } from "./roomAnalysisPhoto.fixture.js";
 import { FUNCTIONAL_ROLES, applyCustomerMeasurements, validatePhotoObservations, type FunctionalRole } from "./roomAnalysisPhoto.js";
 import { decideReplacement, existingFunctionalRole, isReplacementRoleCompatible, productFunctionalRole, replacementCandidates } from "./customerReplacementPlanning.js";
 import { proposePhotoAwareRoomLayout, type CustomerLayoutProduct } from "./roomLayoutPlan.js";
+import { resolveProductLightingRole } from "./productLightingRole.js";
 
 const products: CustomerLayoutProduct[] = [
   { id: "radley", name: "Macy's Radley Couch", category: "sectional", widthIn: 100, depthIn: 60 },
@@ -277,5 +278,91 @@ describe("ceiling observation sources and subordinate replacement contents — o
       const result = plan(a, selected);
       expect(result.items.every(i => i.action === "review")).toBe(true);
     }
+  });
+});
+
+describe("actual saved Lucca metadata and duplicate fixture shape", () => {
+  const lucca = { ...products[2], category: "lamp" };
+  function duplicatedRoom() {
+    const a = room(), e = { confidence: "high" as const, provenance: "visually-observed" as const };
+    a.observations.ceilingFixtures = [{ ...e, id: "fixture_1", wallId: null, position: "ceiling center",
+      description: "Central track light fixture with multiple spot heads." }];
+    a.observations.permanentFeatures = [{ ...e, id: "feature_2", wallId: null, position: "ceiling center",
+      description: "Track-style ceiling light fixture centered near the room." }];
+    return a;
+  }
+  it("resolves the actual lamp-category Lucca as chandelier/ceiling", () => {
+    expect(productFunctionalRole(lucca)).toBe("ceiling");
+    expect(resolveProductLightingRole(lucca, "supporting", "ceiling"))
+      .toEqual({ role: "ceiling", subtype: "chandelier" });
+  });
+  it.each([
+    ["Table Lamp", "lamp", "supporting"], ["Floor Lamp", "lamp", "supporting"],
+    ["Desk Lamp", "lamp", "supporting"], ["Pendant Light", "lamp", "ceiling"],
+    ["Chandelier", "lamp", "ceiling"], ["Ceiling Light", "lighting", "ceiling"],
+    ["Ronan Flush Mount", "lamp", "ceiling"], ["Ronan Semi-Flush Mount", "lamp", "ceiling"],
+    ["Wall Sconce", "lamp", "wall"], ["Wall Sconce", "sconce", "wall"],
+    ["Floor Lamp", "floor lamp", "supporting"], ["Classic Lamp", "floor lamp", "supporting"],
+    ["Classic Lamp", "table lamp", "supporting"], ["Task Lamp", "desk lamp", "supporting"],
+  ])("%s in %s resolves as %s", (name, category, expected) => {
+    expect(productFunctionalRole({ name, category })).toBe(expected);
+  });
+  it.each([
+    ["Chandelier", "floor lamp"], ["Table Lamp", "chandelier"], ["Wall Sconce", "ceiling light"],
+    ["Chandelier", "rug"], ["Chandelier Table Lamp", "lamp"], ["Floor Lamp", "table lamp"],
+    ["Flush Mount Cabinet", "lamp"], ["Chandelier Throw Blanket", "lamp"],
+  ])("rejects contradictory identity %s / %s", (name, category) => {
+    expect(productFunctionalRole({ name, category })).toBe("unknown");
+  });
+  it("merges the actual duplicated shape into one target with both source IDs", () => {
+    const a = duplicatedRoom(), before = structuredClone(a);
+    validatePhotoObservations(a.observations);
+    const result = plan(a, [lucca, products[0], products[1], products[3]]);
+    const ceiling = result.replacementCandidates.filter(c => c.role === "ceiling");
+    expect(ceiling).toHaveLength(1);
+    expect(ceiling[0]).toMatchObject({
+      id: "fixture-fixture_1", zoneId: "fixture_1", existingObjectIds: ["fixture_1", "feature_2"],
+      confidence: "high", provenance: "visually-observed", requiresReview: false,
+    });
+    expect(ceiling[0].sourceObservations?.map(s => [s.collection, s.observationId])).toEqual([
+      ["ceilingFixtures", "fixture_1"], ["permanentFeatures", "feature_2"],
+    ]);
+    expect(result.items[0]).toMatchObject({ role: "ceiling", action: "replace", replacementCandidateId: "fixture-fixture_1" });
+    expect(result.items[1]).toMatchObject({ action: "replace", replacementCandidateId: "replacement-sectional", fit: { status: "unverified" } });
+    expect(result.items[2].action).toBe("replace");
+    expect(result.items[3].action).toBe("review");
+    expect(result.items).toHaveLength(4);
+    expect(result.conflicts.filter(c => c.blocking).flatMap(c => c.productIds)).toEqual(["cameron"]);
+    expect(result.items[0].warnings.join(" ")).not.toContain("Preserve and keep clear of Track-style ceiling light");
+    expect(a).toEqual(before);
+  });
+  it.each(["position", "wallId", "description", "confidence", "provenance"] as const)(
+    "does not merge conflicting or uncertain %s evidence", field => {
+      const a = duplicatedRoom(), f = a.observations.permanentFeatures[0];
+      if (field === "position") f.position = "ceiling left";
+      if (field === "wallId") f.wallId = "back-wall";
+      if (field === "description") f.description = "Ceiling pendant light centered near the room.";
+      if (field === "confidence") f.confidence = "low";
+      if (field === "provenance") f.provenance = "visually-estimated";
+      expect(replacementCandidates(a.observations).filter(c => c.role === "ceiling")).toHaveLength(2);
+      expect(plan(a, [lucca]).items[0].action).toBe("review");
+    });
+  it("retains different lights from both collections", () => {
+    const a = duplicatedRoom();
+    a.observations.permanentFeatures[0].position = "ceiling left";
+    a.observations.ceilingFixtures.push({ ...a.observations.ceilingFixtures[0], id: "fixture_2", position: "ceiling right" });
+    expect(replacementCandidates(a.observations).filter(c => c.role === "ceiling")).toHaveLength(3);
+  });
+  it("does not arbitrarily merge many-to-one fixture matches", () => {
+    const a = duplicatedRoom();
+    a.observations.ceilingFixtures.push({ ...a.observations.ceilingFixtures[0], id: "fixture_2" });
+    expect(replacementCandidates(a.observations).filter(c => c.role === "ceiling")).toHaveLength(3);
+    expect(plan(a, [lucca]).items[0].action).toBe("review");
+  });
+  it("does not merge lights without a specific connection location", () => {
+    const a = duplicatedRoom();
+    a.observations.ceilingFixtures[0].position = "ceiling";
+    a.observations.permanentFeatures[0].position = "ceiling";
+    expect(replacementCandidates(a.observations).filter(c => c.role === "ceiling")).toHaveLength(2);
   });
 });

@@ -139,11 +139,11 @@ describe("saved customer photo analysis and measurement workflow — no image ge
     expect(d.execute).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
   });
-  it("replans saved ceiling/permanent light and sofa accessories without any analysis or rendering call", async () => {
+  it("replans the saved lamp-category chandelier with duplicated lighting observations and sofa accessories without provider calls", async () => {
     const selected = [
       { name: "Macy's Radley Couch", category: "sectional" },
       { name: "Performance Mini Stripe Rug", category: "rug" },
-      { name: "Lucca Iron Chandelier", category: "chandelier" },
+      { name: "Lucca Iron Chandelier", category: "lamp" },
       { name: "Cameron 3 x 3 Cubby & Cabinet Wall Storage System", category: "storage" },
     ];
     const data = input();
@@ -167,9 +167,10 @@ describe("saved customer photo analysis and measurement workflow — no image ge
       { ...e, id: "pillows", productType: "pillows", functionalRole: "unknown", zoneId: null,
         wallId: null, position: "on sectional", description: "Pillows on the sectional" },
     ];
-    o.ceilingFixtures = [];
-    o.permanentFeatures = [{ ...e, id: "central-track", wallId: null, position: "ceiling center",
-      description: "Central track-style ceiling light fixture" }];
+    o.ceilingFixtures = [{ ...e, id: "fixture_1", wallId: null, position: "ceiling center",
+      description: "Central track light fixture with multiple spot heads." }];
+    o.permanentFeatures = [{ ...e, id: "feature_2", wallId: null, position: "ceiling center",
+      description: "Track-style ceiling light fixture centered near the room." }];
     o.usableFurnitureZones[0].blockedBy = ["sectional", "rug", "blanket", "pillows"];
     validatePhotoObservations(o);
     const effectiveMeasurements = applyCustomerMeasurements(a, saved.measurements ?? {});
@@ -184,7 +185,11 @@ describe("saved customer photo analysis and measurement workflow — no image ge
       action: "replace", replacementCandidateId: "replacement-sectional", fit: { status: "unverified" },
     });
     expect(updated.proposal!.items[1]).toMatchObject({ action: "replace", replacementCandidateId: "replacement-rug" });
-    expect(updated.proposal!.items[2]).toMatchObject({ action: "replace", replacementCandidateId: "fixture-central-track" });
+    expect(updated.proposal!.items[2]).toMatchObject({ role: "ceiling", action: "replace", replacementCandidateId: "fixture-fixture_1" });
+    if (updated.proposal?.mode !== "photo-aware") throw new Error("Photo-aware proposal required");
+    expect(updated.proposal.replacementCandidates.filter(c => c.role === "ceiling")).toHaveLength(1);
+    expect(updated.proposal.replacementCandidates.find(c => c.id === "fixture-fixture_1")?.existingObjectIds)
+      .toEqual(["fixture_1", "feature_2"]);
     expect(updated.proposal!.items[3]).toMatchObject({ action: "review" });
     expect(updated.proposal!.conflicts.filter(c => c.blocking).flatMap(c => c.productIds))
       .toEqual([data.products[3].productId]);

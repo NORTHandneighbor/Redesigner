@@ -84,6 +84,21 @@ of accessory-based obstruction failures.
 accessories only with an accepted parent replacement, including when evaluating
 dependent products; a rejected parent must not clear its contents for others.
 
+Saved-room planning regressions must reproduce the actual saved product metadata
+and every relevant observation collection, not substitute cleaner categories
+or a single-source inventory.
+
+**Why:** A passing chandelier fixture used a specific category while the real
+saved product had a broad retailer lamp label. The real track light also
+appeared in two inventories. Both differences hid failures in mocked tests.
+The user confirmed this diagnosis and requires specific compatible identity
+to refine broad labels, with contradictory evidence remaining fail-closed.
+
+**How to apply:** Verify the real saved evidence through an offline replan with
+writes confined to memory before claiming its result is corrected. Keep raw
+provider records immutable; deduplicate only confidently identified physical
+objects and retain their source provenance.
+
 **How to apply:** Selection-storage capacity is not image-submission capacity.
 Increasing saved selections does not authorize widening the renderer's budget.
 Keep the full selection and optional
