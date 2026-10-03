@@ -13,6 +13,8 @@ import { prepareDraftOnlyRender, sha256, type FrozenDraftInput } from "./draftOn
 import { buildAppDraftPlan } from "./appDraftPlan.js";
 import { savedPlanHash } from "./savedPlanExecution.js";
 import { validateSavedReplacementRoles } from "./customerReplacementPlanning.js";
+import { correctedRoomAnalysis } from "./homeownerObjectCorrections.js";
+import { selectionWithCurrentNotes } from "./savedArrangementPreferences.js";
 
 const json = (x: unknown) => Buffer.from(JSON.stringify(x, null, 2) + "\n");
 export interface SavedSelection {
@@ -105,9 +107,9 @@ export async function prepareSavedCustomerSelection(d: AppDraftDependencies, sta
   if (state.status === "prepared") return state; // safe idempotent repeat
   if (state.status !== "layout-review") throw new Error("This selection is already prepared or no longer editable.");
   if (!state.executeBefore || Date.now() > state.executeBefore) throw new Error("Photo authorization expired. The selection remains saved; upload the room again before preparing an image.");
-  const saved = JSON.parse((await d.read(state.id, "customer-selection.json")).toString()) as SavedSelection;
+  const saved = selectionWithCurrentNotes(JSON.parse((await d.read(state.id, "customer-selection.json")).toString()) as SavedSelection, state);
   validateProposal(state.proposal!, saved);
-  validateSavedReplacementRoles(state.roomAnalysis.observations, saved.products.map(p => ({
+  validateSavedReplacementRoles(correctedRoomAnalysis(state.roomAnalysis, state.objectCorrections).observations, saved.products.map(p => ({
     ...p.candidate, placementPreference: p.preference,
   })), state.proposal);
   const capacity = checkReferenceCapacity(saved.products.map(p => ({
@@ -137,7 +139,7 @@ export async function prepareSavedCustomerSelection(d: AppDraftDependencies, sta
       customerRoomContext: {
         roomAnalysis: state.roomAnalysis, measurements: state.measurements ?? {},
         effectiveMeasurements: state.effectiveMeasurements, architectureRequest: state.architectureRequest ?? "",
-        proposal: state.proposal,
+        proposal: state.proposal, objectCorrections: state.objectCorrections,
       },
       source: { bytes: sourceBytes, sha256: saved.sourceSha256 }, products,
     };

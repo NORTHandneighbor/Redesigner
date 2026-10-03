@@ -1,0 +1,46 @@
+Yes, add the saved-arrangement placement-note editor, but I want to address the larger workflow issue this exposed at the same time.
+The vision analysis must remain conservative about architecture, but the homeowner needs a safe way to correct something the photograph cannot determine.
+In this actual room, the existing gray media/storage cabinetry on the left TV wall is removable furniture/cabinetry, not permanent architecture, and I want the Cameron 3 x 3 Cubby & Cabinet Wall Storage System to replace it.
+Please implement the smallest safe workflow that supports this without weakening architectural protections globally.
+1. Add per-product placement intent editing
+On a saved Proposed Arrangement, let the user edit each selected product’s placement instruction.
+For Cameron, I should be able to enter:
+Replace the existing removable gray media/storage cabinetry on the left TV wall. Use that existing furniture footprint. Preserve the wall, TV, openings, architecture, camera viewpoint and room proportions.
+Save this to the existing placementIntent / preference data and re-run planning only from the existing saved Room Analysis.
+Do not make another vision request.
+2. Add a narrow homeowner correction for existing-object classification
+When planning is blocked because an observed object was classified as built-in/permanent, provide a customer-review control that clearly identifies that specific object and asks something equivalent to:
+Is this item permanently built in, or can it be removed/replaced?
+Choices should be:
+* Keep as permanent / built-in
+* This item is removable and may be replaced
+* I’m not sure
+A user override must apply only to that exact observed object, not to the wall, surrounding architecture, or other permanent features.
+Record the provenance as a user-supplied correction/override while preserving the original visual observation for traceability.
+User knowledge should override visual uncertainty for that individual object, but it must never silently convert walls, windows, doors, structural elements, fixed millwork, or unrelated permanent features into removable objects.
+3. Apply the explicit correction to this saved room
+For this saved room only:
+* Existing gray media/storage cabinetry on the left TV wall = removable/replacement-eligible
+* Cameron 3 x 3 Cubby & Cabinet Wall Storage System = replace that cabinetry
+* Macy’s Radley Couch = replace existing sectional
+* Performance Mini Stripe Rug = replace existing rug
+* Lucca Iron Chandelier = replace existing central track-style ceiling fixture
+Preserve all other architecture and safeguards.
+4. Re-plan only
+After implementing the workflow, test this exact saved selection using the existing saved Room Analysis.
+Do NOT:
+* run vision again
+* generate an image
+* weaken the permanent-feature validator
+* invent a new wall
+* remove any unselected object automatically
+* alter camera angle or room geometry
+5. Report before I continue
+Tell me:
+* whether Cameron now resolves to replace
+* the exact observed object it replaces
+* whether that object is recorded as user-confirmed removable
+* whether all four selected products now have valid actions
+* * whether Prepare image from this arrangement is enabled
+* whether any blockers remain
+* Stop before image generation.

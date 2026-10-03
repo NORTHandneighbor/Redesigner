@@ -1,4 +1,4 @@
-import type { CustomerLayoutProposal, PhotoRoomAnalysis } from '@workspace/api-client-react';
+import type { CustomerLayoutProposal, PhotoRoomAnalysis, HomeownerObjectCorrection, HomeownerCorrectionOption } from '@workspace/api-client-react';
 
 export const ink = '#292923', line = '#d9d2bf', panel = '#fbf8ef', danger = '#9b2c1f';
 export const card = { background: panel, border: `1px solid ${line}`, borderRadius: 8, padding: 16, marginTop: 16 } as const;
@@ -32,6 +32,9 @@ export type Status = {
   roomType?: string; direction?: string; error?: string; analysisError?: string; architectureRequest?: string;
   proposal?: Proposal; referenceCapacity?: Capacity;
   roomAnalysis?: Analysis; measurements?: Measurements; effectiveMeasurements?: Effective;
+  arrangementRevision?: number;
+  objectCorrections?: HomeownerObjectCorrection[];
+  correctionOptions?: HomeownerCorrectionOption[];
   products: Array<{ name: string; productId?: string; placementIntent?: string; preference?: string; referenceAvailable?: boolean }>;
 };
 /** Parse an optional positive number string. Blank is valid and omitted. */

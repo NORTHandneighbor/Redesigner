@@ -1,6 +1,6 @@
 import { Router } from "express";
 import type { AppDraftService } from "../lib/appDraftService.js";
-import { PrepareAppDraftBody, UpdateCustomerMeasurementsBody } from "@workspace/api-zod";
+import { PrepareAppDraftBody, UpdateCustomerMeasurementsBody, UpdateSavedArrangementBody } from "@workspace/api-zod";
 
 export function createAppDraftRouter(deps: {
   service: AppDraftService;
@@ -102,6 +102,23 @@ export function createAppDraftRouter(deps: {
       res.json({ ...state, token: deps.token(state.id) });
     } catch {
       res.status(422).json({ error: "Measurements could not be updated while this selection has an active attempt or is unavailable. No image was requested." });
+    }
+  });
+  router.post("/image-gen/drafts/:id/arrangement", async (req, res) => {
+    const parsed = UpdateSavedArrangementBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Use valid product notes up to 500 characters and a correction choice. Nothing was changed." }); return;
+    }
+    if (deps.limit && !await deps.limit("prepare", req.ip ?? "anonymous")) {
+      res.status(429).json({ error: "Update limit reached. Your saved arrangement is unchanged." }); return;
+    }
+    try {
+      const state = await deps.service.updateArrangement(String(req.params.id), parsed.data);
+      res.json({ ...state, token: deps.token(state.id) });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Arrangement could not be updated.";
+      res.status(/changed|layout review/i.test(message) ? 409 : 422)
+        .json({ error: message, detail: "Saved analysis and previous arrangement are unchanged. No vision or image request was made." });
     }
   });
   router.get("/image-gen/drafts/:id", async (req, res) => {

@@ -3,6 +3,8 @@
  * No DB/queue/planner/grader/QC/recovery imports. Normal approval is untouched.
  */
 import assert from "node:assert/strict";
+import { correctedRoomAnalysis } from "./homeownerObjectCorrections.js";
+import { validateSavedReplacementRoles } from "./customerReplacementPlanning.js";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -43,6 +45,7 @@ export interface FrozenDraftInput {
   customerRoomContext?: {
     roomAnalysis: PhotoRoomAnalysis; measurements: CustomerMeasurements;
     effectiveMeasurements: EffectiveMeasurements; proposal: CustomerLayoutProposal; architectureRequest: string;
+    objectCorrections?: import("./homeownerObjectCorrections.js").HomeownerObjectCorrection[];
   };
   source: { bytes: Buffer; sha256: string };
   products: Array<{
@@ -131,6 +134,9 @@ export async function prepareDraftOnlyRender(input: FrozenDraftInput): Promise<P
     assert.deepEqual(c.effectiveMeasurements, applyCustomerMeasurements(c.roomAnalysis, c.measurements),
       "Authoritative measurements changed or were replaced by visual estimates");
     assert.equal(c.proposal.mode, "photo-aware", "Generic planning cannot reach customer rendering");
+    validateSavedReplacementRoles(correctedRoomAnalysis(c.roomAnalysis, c.objectCorrections).observations,
+      input.products.map(p => ({ ...p.candidate, placementPreference: c.proposal.items.find(i => i.productId === p.candidate.id)?.preference })),
+      c.proposal);
     assert.deepEqual(c.proposal.items.map(p => p.productId), input.products.map(p => p.candidate.id),
       "Room-aware placement plan omitted or substituted selected products");
     const context = JSON.stringify(c);
@@ -142,6 +148,9 @@ export async function prepareDraftOnlyRender(input: FrozenDraftInput): Promise<P
       "Follow the recorded placement action and replacementCandidateId. Replace only the named movable furnishing, rug, window treatment or suitable light fixture; " +
       "a replacement footprint does not authorize removing a wall, window, door, ceiling, built-in or circulation path. " +
       "Window treatments attach at the existing window without replacing it. Ceiling-light replacement uses the existing suitable connection without changing ceiling geometry. " +
+      (c.objectCorrections?.some(x => x.classification === "removable")
+        ? "A user-supplied removable-cabinet correction supersedes ONLY that named object's original visual built-in classification, not its wall or surrounding architecture. Replace it only if the accepted proposal explicitly assigns that exact object as a replacement target. Preserve the TV at its observed location and every unassigned object. All other fixed built-ins remain protected. "
+        : "") +
       (c.architectureRequest.trim()
         ? `The ONLY authorized architectural exception to the default preservation rules is: ${JSON.stringify(c.architectureRequest)}. No other feature or camera change is authorized.`
         : "No architectural modification is authorized. Preserve walls, windows, doors, ceiling, floor boundaries and built-ins exactly.");

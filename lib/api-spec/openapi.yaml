@@ -115,6 +115,32 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AppDraftState' }
+  /image-gen/drafts/{id}/arrangement:
+    post:
+      operationId: updateSavedArrangement
+      tags: [imageGen]
+      summary: Save placement notes and scoped homeowner corrections; replan without provider calls
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: X-Draft-Token, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SavedArrangementUpdate' }
+      responses:
+        '200':
+          description: Updated saved arrangement
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppDraftState' }
+        '400':
+          description: Invalid input
+        '409':
+          description: Stale revision or selection not editable
+        '422':
+          description: Unsafe correction or planning failed; saved evidence unchanged
+
   /image-gen/drafts/{id}/assets/{name}:
     get:
       operationId: getAppDraftAsset
@@ -1687,6 +1713,13 @@ components:
         effectiveMeasurements: { $ref: '#/components/schemas/EffectiveCustomerMeasurements' }
         analysisError: { type: string }
         architectureRequest: { type: string }
+        arrangementRevision: { type: integer }
+        objectCorrections:
+          type: array
+          items: { $ref: '#/components/schemas/HomeownerObjectCorrection' }
+        correctionOptions:
+          type: array
+          items: { $ref: '#/components/schemas/HomeownerCorrectionOption' }
         products:
           type: array
           items:
@@ -1698,6 +1731,50 @@ components:
               placementIntent: { type: string }
               preference: { type: string }
               referenceAvailable: { type: boolean }
+    SavedArrangementUpdate:
+      type: object
+      additionalProperties: false
+      required: [expectedRevision]
+      properties:
+        expectedRevision: { type: integer, minimum: 0 }
+        placements:
+          type: array
+          maxItems: 12
+          items:
+            type: object
+            additionalProperties: false
+            required: [productId, placementIntent]
+            properties:
+              productId: { type: string, minLength: 1, maxLength: 80 }
+              placementIntent: { type: string, maxLength: 500 }
+        objectCorrections:
+          type: array
+          maxItems: 24
+          items:
+            type: object
+            additionalProperties: false
+            required: [observationId, classification]
+            properties:
+              observationId: { type: string, minLength: 1, maxLength: 80 }
+              classification: { type: string, enum: [permanent, removable, unknown] }
+    HomeownerCorrectionOption:
+      allOf:
+        - { $ref: '#/components/schemas/PhotoObservation' }
+        - type: object
+          required: [observationId, wallId, position]
+          properties:
+            observationId: { type: string }
+            wallId: { type: [string, 'null'] }
+            position: { type: [string, 'null'] }
+    HomeownerObjectCorrection:
+      type: object
+      required: [observationId, classification, provenance, updatedAt, originalObservation]
+      properties:
+        observationId: { type: string }
+        classification: { type: string, enum: [permanent, removable, unknown] }
+        provenance: { type: string, enum: [user-supplied] }
+        updatedAt: { type: string }
+        originalObservation: { $ref: '#/components/schemas/LocatedPhotoObservation' }
     CustomerLayoutProposal:
       type: object
       required: [version, mode, label, verifiedFit, roomDimensions, items, conflicts, notes]
@@ -1772,6 +1849,7 @@ components:
         provenance: { type: string, enum: [visually-observed, visually-estimated, unknown] }
         replacesObject: { type: boolean }
         requiresReview: { type: boolean }
+        classificationCorrection: { $ref: '#/components/schemas/HomeownerObjectCorrection' }
     CustomerReferenceCapacity:
       type: object
       required: [required, supported, withinCapacity, missingProductIds, message]

@@ -2,6 +2,7 @@ import type { RoomPhotoObservations, FunctionalRole, Confidence, ObservationProv
 import type { CustomerLayoutProduct, CustomerLayoutProposal } from "./roomLayoutPlan.js";
 import { resolveProductLightingRole } from "./productLightingRole.js";
 import { deduplicateCeilingFixtures, type FixtureSourceObservation } from "./ceilingFixtureIdentity.js";
+import type { HomeownerObjectCorrection } from "./homeownerObjectCorrections.js";
 
 export interface ReplacementCandidate {
   id: string; role: FunctionalRole; source: "existing-furniture" | "window" | "ceiling-fixture" | "media-area";
@@ -9,6 +10,7 @@ export interface ReplacementCandidate {
   description: string; confidence: Confidence; provenance: ObservationProvenance;
   replacesObject: boolean; requiresReview: boolean;
   sourceObservations?: FixtureSourceObservation[];
+  classificationCorrection?: HomeownerObjectCorrection;
 }
 export interface ReplacementDecision {
   action: "replace" | "add" | "review"; candidate?: ReplacementCandidate; reason: string;
@@ -191,6 +193,9 @@ export function decideReplacement(
   if (/\b(add|additional)\b|(?:keep|retain|do not replace|don't replace)\s+(?:the\s+)?existing/i.test(preference))
     return { action: "add", reason: "Customer requested an addition rather than replacement." };
   const compatible = candidates.filter(c => isReplacementRoleCompatible(p, c.role) &&
+    // A TV/media area is not movable cabinetry. Explicit storage intent cannot
+    // turn that area into an accepted cabinet replacement.
+    !(role === "storage" && c.source === "media-area") &&
     classifyRoleEvidence(objectIdentity(c.description)) !== "decor" &&
     (role !== "ceiling" || suitableCeilingLight(c.description)) && (role !== "seating" ||
     !seatingKind(c.description) || !seatingKind(`${p.category} ${p.name}`) ||

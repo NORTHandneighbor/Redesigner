@@ -700,8 +700,17 @@ export function proposePhotoAwareRoomLayout(
     const seating = role === "seating";
     const decision = decisions.get(p.id)!;
     const replacement = decision.candidate;
+    const requestedStorageWalls = ["storage", "media-storage"].includes(role)
+      ? o.visibleWalls.filter(w => w.position !== "unknown" &&
+        new RegExp(`\\b${w.position}(?:\\s+[\\w/-]+){0,3}\\s+wall\\b`, "i").test(preference)).map(w => w.id) : [];
+    if (replacement && requestedStorageWalls.length &&
+      (!replacement.wallId || !requestedStorageWalls.includes(replacement.wallId))) {
+      decision.action = "review";
+      decision.reason = "The named storage wall differs from the observed replacement footprint; customer review required.";
+    }
     const candidates = o.usableFurnitureZones.filter(z =>
       z.provenance !== "unknown" && z.description && !z.blockedBy.length &&
+      (!requestedStorageWalls.length || z.wallId !== null && requestedStorageWalls.includes(z.wallId)) &&
       z.suitableFor.some(target => isReplacementRoleCompatible(p,
         FUNCTIONAL_ROLES.find(r => r === target) ?? classifyFunctionalRole(target))) &&
       (!z.wallId || walls.get(z.wallId)?.usableForFurniture !== false) &&

@@ -16,7 +16,9 @@ import type { UnmeasuredLayoutProposal, LayoutProduct, CustomerLayoutProposal, C
 import type { PhotoRoomAnalysis, CustomerMeasurements, EffectiveMeasurements } from "./roomAnalysisPhoto.js";
 import type { ReferenceCapacity } from "./referenceCapacity.js";
 import { saveCustomerSelection, prepareSavedCustomerSelection } from "./appCustomerSelection.js";
-import { beginCustomerRoomAnalysis, finishCustomerRoomAnalysis, updateSavedMeasurements } from "./customerRoomAnalysisFlow.js";
+import { beginCustomerRoomAnalysis, finishCustomerRoomAnalysis, updateSavedMeasurements, updateSavedArrangement } from "./customerRoomAnalysisFlow.js";
+import { correctedRoomAnalysis, eligibleCabinetry, type HomeownerObjectCorrection } from "./homeownerObjectCorrections.js";
+import type { SavedArrangementUpdate } from "@workspace/api-zod";
 import { validateSavedReplacementRoles } from "./customerReplacementPlanning.js";
 
 export interface DraftPrepareInput {
@@ -33,6 +35,9 @@ export interface DraftState {
   compilerWordCount?: number;
   proposal?: CustomerLayoutProposal;
   roomAnalysis?: PhotoRoomAnalysis;
+  arrangementRevision?: number;
+  objectCorrections?: HomeownerObjectCorrection[];
+  correctionOptions?: Array<Omit<HomeownerObjectCorrection["originalObservation"], "id"> & { observationId: string }>;
   measurements?: CustomerMeasurements;
   effectiveMeasurements?: EffectiveMeasurements;
   architectureRequest?: string;
@@ -95,6 +100,10 @@ export class AppDraftService {
       return { ...state, status: "interrupted", error: "Server restarted during this attempt. No retry or recovery is permitted." };
     if (state.status === "analyzing" && state.instance !== this.instance)
       return { ...state, status: "analysis-failed", analysisError: "Room analysis needs to be retried. The server restarted; nothing will resume automatically." };
+    if (state.roomAnalysis && state.proposal?.items.some(i => "role" in i &&
+      (i.role === "storage" || i.role === "media-storage"))) {
+      state.correctionOptions = eligibleCabinetry(state.roomAnalysis.observations).map(({ id, ...f }) => ({ ...f, observationId: id }));
+    }
     return state;
   }
   private async frozen(id: string, outputDir: string): Promise<FrozenDraftInput> {
@@ -164,6 +173,9 @@ export class AppDraftService {
   async updateMeasurements(id: string, measurements: CustomerMeasurements): Promise<DraftState> {
     return this.edit(id, async () => updateSavedMeasurements(this.d, await this.status(id), measurements));
   }
+  async updateArrangement(id: string, input: SavedArrangementUpdate): Promise<DraftState> {
+    return this.edit(id, async () => updateSavedArrangement(this.d, await this.status(id), input));
+  }
   async claim(id: string): Promise<DraftState> {
     const state = await this.status(id);
     if (state.status !== "prepared") throw new Error("This draft attempt cannot be resubmitted.");
@@ -174,7 +186,7 @@ export class AppDraftService {
       throw new Error("This customer selection needs photo analysis before image generation. Its saved preparation remains unchanged.");
     if (manifest.customerRoomContext) {
       const context = manifest.customerRoomContext;
-      validateSavedReplacementRoles(context.roomAnalysis.observations, manifest.products.map(p => ({
+      validateSavedReplacementRoles(correctedRoomAnalysis(context.roomAnalysis, context.objectCorrections).observations, manifest.products.map(p => ({
         ...p.candidate, placementPreference: context.proposal.items.find(i => i.productId === p.candidate.id)?.preference,
       })), context.proposal);
     }

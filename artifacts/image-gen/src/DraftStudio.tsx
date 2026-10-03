@@ -228,6 +228,17 @@ export function DraftStudio() {
       if (currentRef.current?.id === r0.id) setPrepErr(String((e as Error).message || e));
     } finally { setPrepping(false); }
   };
+  const saveArrangement = async (input: import('@workspace/api-client-react').SavedArrangementUpdate) => {
+    if (!ref || status?.status !== 'layout-review') throw new Error('Reopen an editable saved arrangement.');
+    const r0 = ref;
+    const r = await fetch(`/api/image-gen/drafts/${encodeURIComponent(r0.id)}/arrangement`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Draft-Token': r0.token },
+      body: JSON.stringify(input),
+    });
+    if (!r.ok) throw new Error(await errText(r));
+    if (currentRef.current?.id !== r0.id) throw new Error('The open selection changed. Reopen it to view the saved notes.');
+    await adopt(await r.json(), r0);
+  };
 
   const execute = async () => {
     if (!ref || !valid || status?.status !== 'prepared' || !status.roomAnalysis || status.id !== ref.id || ambiguous || !frozenReviewReady) return;
@@ -416,7 +427,7 @@ export function DraftStudio() {
         </>
       )}
       {ref && valid && status && st === 'layout-review' && (
-        <ProposedLayout status={status} thumbs={thumbs} preparing={prepping} error={prepErr} onPrepare={() => void prepareImage()} />
+        <ProposedLayout status={status} thumbs={thumbs} preparing={prepping} error={prepErr} onPrepare={() => void prepareImage()} onSaveArrangement={saveArrangement} />
       )}
 
       {ref && valid && status && pre && (

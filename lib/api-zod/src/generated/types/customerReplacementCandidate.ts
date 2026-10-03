@@ -9,6 +9,7 @@ import type { CustomerReplacementCandidateConfidence } from './customerReplaceme
 import type { CustomerReplacementCandidateProvenance } from './customerReplacementCandidateProvenance';
 import type { CustomerReplacementCandidateSource } from './customerReplacementCandidateSource';
 import type { FunctionalFurnitureRole } from './functionalFurnitureRole';
+import type { HomeownerObjectCorrection } from './homeownerObjectCorrection';
 
 export interface CustomerReplacementCandidate {
   id: string;
@@ -25,4 +26,5 @@ export interface CustomerReplacementCandidate {
   provenance: CustomerReplacementCandidateProvenance;
   replacesObject: boolean;
   requiresReview: boolean;
+  classificationCorrection?: HomeownerObjectCorrection;
 }

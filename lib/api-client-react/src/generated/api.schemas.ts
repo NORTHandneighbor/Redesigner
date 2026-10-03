@@ -161,6 +161,74 @@ export const CustomerReplacementCandidateProvenance = {
   unknown: 'unknown',
 } as const;
 
+export type HomeownerObjectCorrectionClassification = typeof HomeownerObjectCorrectionClassification[keyof typeof HomeownerObjectCorrectionClassification];
+
+
+export const HomeownerObjectCorrectionClassification = {
+  permanent: 'permanent',
+  removable: 'removable',
+  unknown: 'unknown',
+} as const;
+
+export type HomeownerObjectCorrectionProvenance = typeof HomeownerObjectCorrectionProvenance[keyof typeof HomeownerObjectCorrectionProvenance];
+
+
+export const HomeownerObjectCorrectionProvenance = {
+  'user-supplied': 'user-supplied',
+} as const;
+
+export type PhotoObservationConfidence = typeof PhotoObservationConfidence[keyof typeof PhotoObservationConfidence];
+
+
+export const PhotoObservationConfidence = {
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+  unknown: 'unknown',
+} as const;
+
+export type PhotoObservationProvenance = typeof PhotoObservationProvenance[keyof typeof PhotoObservationProvenance];
+
+
+export const PhotoObservationProvenance = {
+  'visually-observed': 'visually-observed',
+  'visually-estimated': 'visually-estimated',
+  unknown: 'unknown',
+} as const;
+
+export interface PhotoObservation {
+  /**
+     * @maxLength 350
+     * @nullable
+     */
+  description: string | null;
+  confidence: PhotoObservationConfidence;
+  provenance: PhotoObservationProvenance;
+}
+
+export type LocatedPhotoObservation = PhotoObservation & ({
+  /** @maxLength 80 */
+  id: string;
+  /**
+     * @maxLength 80
+     * @nullable
+     */
+  wallId: string | null;
+  /**
+     * @maxLength 350
+     * @nullable
+     */
+  position: string | null;
+});
+
+export interface HomeownerObjectCorrection {
+  observationId: string;
+  classification: HomeownerObjectCorrectionClassification;
+  provenance: HomeownerObjectCorrectionProvenance;
+  updatedAt: string;
+  originalObservation: LocatedPhotoObservation;
+}
+
 export interface CustomerReplacementCandidate {
   id: string;
   role: FunctionalFurnitureRole;
@@ -176,6 +244,7 @@ export interface CustomerReplacementCandidate {
   provenance: CustomerReplacementCandidateProvenance;
   replacesObject: boolean;
   requiresReview: boolean;
+  classificationCorrection?: HomeownerObjectCorrection;
 }
 
 export type CustomerLayoutProposalItemsItemSource = typeof CustomerLayoutProposalItemsItemSource[keyof typeof CustomerLayoutProposalItemsItemSource];
@@ -279,35 +348,6 @@ export const PhotoRoomAnalysisPolicy = {
   'replacement-aware-v1': 'replacement-aware-v1',
 } as const;
 
-export type PhotoObservationConfidence = typeof PhotoObservationConfidence[keyof typeof PhotoObservationConfidence];
-
-
-export const PhotoObservationConfidence = {
-  low: 'low',
-  medium: 'medium',
-  high: 'high',
-  unknown: 'unknown',
-} as const;
-
-export type PhotoObservationProvenance = typeof PhotoObservationProvenance[keyof typeof PhotoObservationProvenance];
-
-
-export const PhotoObservationProvenance = {
-  'visually-observed': 'visually-observed',
-  'visually-estimated': 'visually-estimated',
-  unknown: 'unknown',
-} as const;
-
-export interface PhotoObservation {
-  /**
-     * @maxLength 350
-     * @nullable
-     */
-  description: string | null;
-  confidence: PhotoObservationConfidence;
-  provenance: PhotoObservationProvenance;
-}
-
 export type PhotoRoomWallPosition = typeof PhotoRoomWallPosition[keyof typeof PhotoRoomWallPosition];
 
 
@@ -332,21 +372,6 @@ export type PhotoRoomWall = PhotoObservation & ({
   widthIn: null;
   /** @nullable */
   heightIn: null;
-});
-
-export type LocatedPhotoObservation = PhotoObservation & ({
-  /** @maxLength 80 */
-  id: string;
-  /**
-     * @maxLength 80
-     * @nullable
-     */
-  wallId: string | null;
-  /**
-     * @maxLength 350
-     * @nullable
-     */
-  position: string | null;
 });
 
 export type RoomPhotoObservationsDoorsAndOpeningsItemKind = typeof RoomPhotoObservationsDoorsAndOpeningsItemKind[keyof typeof RoomPhotoObservationsDoorsAndOpeningsItemKind];
@@ -487,6 +512,14 @@ export interface EffectiveCustomerMeasurements {
   zoneDimensionsIn: EffectiveCustomerMeasurementsZoneDimensionsIn;
 }
 
+export type HomeownerCorrectionOption = PhotoObservation & ({
+  observationId: string;
+  /** @nullable */
+  wallId: string | null;
+  /** @nullable */
+  position: string | null;
+});
+
 export interface AppDraftState {
   id: string;
   token?: string;
@@ -505,7 +538,47 @@ export interface AppDraftState {
   effectiveMeasurements?: EffectiveCustomerMeasurements;
   analysisError?: string;
   architectureRequest?: string;
+  arrangementRevision?: number;
+  objectCorrections?: HomeownerObjectCorrection[];
+  correctionOptions?: HomeownerCorrectionOption[];
   products: AppDraftStateProductsItem[];
+}
+
+export type SavedArrangementUpdatePlacementsItem = {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  productId: string;
+  /** @maxLength 500 */
+  placementIntent: string;
+};
+
+export type SavedArrangementUpdateObjectCorrectionsItemClassification = typeof SavedArrangementUpdateObjectCorrectionsItemClassification[keyof typeof SavedArrangementUpdateObjectCorrectionsItemClassification];
+
+
+export const SavedArrangementUpdateObjectCorrectionsItemClassification = {
+  permanent: 'permanent',
+  removable: 'removable',
+  unknown: 'unknown',
+} as const;
+
+export type SavedArrangementUpdateObjectCorrectionsItem = {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  observationId: string;
+  classification: SavedArrangementUpdateObjectCorrectionsItemClassification;
+};
+
+export interface SavedArrangementUpdate {
+  /** @minimum 0 */
+  expectedRevision: number;
+  /** @maxItems 12 */
+  placements?: SavedArrangementUpdatePlacementsItem[];
+  /** @maxItems 24 */
+  objectCorrections?: SavedArrangementUpdateObjectCorrectionsItem[];
 }
 
 export interface HealthStatus {

@@ -65,6 +65,7 @@ import type {
   RoomMeasurementInput,
   RoomMeasurementResponse,
   RoomMeasurementSubmitResult,
+  SavedArrangementUpdate,
   SavedDesignLibraryInput,
   SavedDesignList,
   SetProfilePhotoRequest,
@@ -521,6 +522,77 @@ export const useUpdateCustomerMeasurements = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getUpdateCustomerMeasurementsMutationOptions(options));
+    }
+
+export const getUpdateSavedArrangementUrl = (id: string,) => {
+
+
+
+
+  return `/api/image-gen/drafts/${id}/arrangement`
+}
+
+/**
+ * @summary Save placement notes and scoped homeowner corrections; replan without provider calls
+ */
+export const updateSavedArrangement = async (id: string,
+    savedArrangementUpdate: SavedArrangementUpdate, options?: RequestInit): Promise<AppDraftState> => {
+
+  return customFetch<AppDraftState>(getUpdateSavedArrangementUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(savedArrangementUpdate)
+  }
+);}
+
+
+
+
+export const getUpdateSavedArrangementMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSavedArrangement>>, TError,{id: string;data: BodyType<SavedArrangementUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSavedArrangement>>, TError,{id: string;data: BodyType<SavedArrangementUpdate>}, TContext> => {
+
+const mutationKey = ['updateSavedArrangement'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSavedArrangement>>, {id: string;data: BodyType<SavedArrangementUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateSavedArrangement(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateSavedArrangementMutationResult = NonNullable<Awaited<ReturnType<typeof updateSavedArrangement>>>
+    export type UpdateSavedArrangementMutationBody = BodyType<SavedArrangementUpdate>
+    export type UpdateSavedArrangementMutationError = ErrorType<void>
+
+    /**
+ * @summary Save placement notes and scoped homeowner corrections; replan without provider calls
+ */
+export const useUpdateSavedArrangement = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSavedArrangement>>, TError,{id: string;data: BodyType<SavedArrangementUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateSavedArrangement>>,
+        TError,
+        {id: string;data: BodyType<SavedArrangementUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateSavedArrangementMutationOptions(options));
     }
 
 export const getGetAppDraftAssetUrl = (id: string,

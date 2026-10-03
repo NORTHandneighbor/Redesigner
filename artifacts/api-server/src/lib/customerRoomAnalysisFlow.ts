@@ -6,6 +6,9 @@ import { proposePhotoAwareRoomLayout } from "./roomLayoutPlan.js";
 import { CUSTOMER_PHOTO_POLICY, applyCustomerMeasurements, validateCustomerMeasurements, validatePhotoObservations, type CustomerMeasurements } from "./roomAnalysisPhoto.js";
 import { catalogConfigurationGuidance } from "./draftSectionalConfiguration.js";
 import { sha256 } from "./draftOnlyRender.js";
+import { correctedRoomAnalysis, eligibleCabinetry } from "./homeownerObjectCorrections.js";
+import { selectionWithCurrentNotes } from "./savedArrangementPreferences.js";
+import type { SavedArrangementUpdate } from "@workspace/api-zod";
 const json = (x: unknown) => Buffer.from(JSON.stringify(x, null, 2) + "\n");
 const savedSelection = async (d: AppDraftDependencies, id: string): Promise<SavedSelection> =>
   JSON.parse((await d.read(id, "customer-selection.json")).toString());
@@ -25,6 +28,7 @@ async function editable(d: AppDraftDependencies, state: DraftState): Promise<Dra
   return next;
 }
 async function replan(d: AppDraftDependencies, state: DraftState, saved: SavedSelection): Promise<DraftState> {
+  saved = selectionWithCurrentNotes(saved, state);
   const analysis = state.roomAnalysis!;
   assert.equal(analysis.version, 2, "Customer analysis must use the photo-grounded contract");
   assert.equal(analysis.sourceSha256, saved.sourceSha256, "Room Analysis belongs to a different photograph");
@@ -32,10 +36,21 @@ async function replan(d: AppDraftDependencies, state: DraftState, saved: SavedSe
   const effectiveMeasurements = applyCustomerMeasurements(analysis, state.measurements ?? {});
   const products = saved.products.map(p => ({ ...p.candidate, ...p.dimensions,
     placementPreference: p.preference, configurationGuidance: catalogConfigurationGuidance(p.candidate) }));
-  const proposal = d.planRoom ? await d.planRoom(analysis, effectiveMeasurements, products, state.architectureRequest ?? "")
-    : proposePhotoAwareRoomLayout(analysis, effectiveMeasurements, products, state.architectureRequest ?? "");
+  const planningAnalysis = correctedRoomAnalysis(analysis, state.objectCorrections);
+  const proposal = d.planRoom ? await d.planRoom(planningAnalysis, effectiveMeasurements, products, state.architectureRequest ?? "")
+    : proposePhotoAwareRoomLayout(planningAnalysis, effectiveMeasurements, products, state.architectureRequest ?? "");
   validateProposal(proposal, saved);
   if (proposal.mode !== "photo-aware") throw new Error("Photo-informed planning is required; generic fallback is forbidden");
+  for (const candidate of proposal.replacementCandidates) {
+    const correction = state.objectCorrections?.find(c => c.classification === "removable" &&
+      candidate.existingObjectIds.includes(c.observationId));
+    if (correction) {
+      candidate.classificationCorrection = correction;
+      for (const item of proposal.items.filter(i => i.replacementCandidateId === candidate.id)) {
+        item.warnings.push(`Only ${correction.observationId} is user-confirmed removable; the original photo observation is retained. Preserve the TV at its observed location, wall, openings, fixed architecture and camera. TV support and installation remain unverified.`);
+      }
+    }
+  }
   for (const id of state.referenceCapacity?.missingProductIds ?? []) proposal.conflicts.push({
     code: "missing-reference", productIds: [id], blocking: true,
     message: `${saved.products.find(p => p.candidate.id === id)!.candidate.name}: a required product photo is missing. The item remains selected.`,
@@ -44,6 +59,46 @@ async function replan(d: AppDraftDependencies, state: DraftState, saved: SavedSe
     products: saved.products.map(p => ({ productId: p.candidate.id, name: p.candidate.name, preference: p.preference,
       placementIntent: proposal.items.find(i => i.productId === p.candidate.id)!.placementIntent,
       referenceAvailable: Boolean(p.references[0]?.sha256) })) };
+}
+export async function updateSavedArrangement(
+  d: AppDraftDependencies, state: DraftState, input: SavedArrangementUpdate,
+): Promise<DraftState> {
+  // Edits cannot touch frozen evidence, active attempts or an unanalyzed room.
+  assert.equal(state.status, "layout-review", "Only a saved arrangement in layout review can be edited");
+  assert(state.roomAnalysis, "Saved Room Analysis is required; no automatic analysis");
+  assert.equal(input.expectedRevision, state.arrangementRevision ?? 0, "Arrangement changed; reload before saving");
+  assert((input.placements?.length ?? 0) + (input.objectCorrections?.length ?? 0) > 0, "No changes supplied");
+  const saved = await savedSelection(d, state.id), next = structuredClone(state);
+  const placements = input.placements ?? [], updates = input.objectCorrections ?? [];
+  assert.equal(new Set(placements.map(p => p.productId)).size, placements.length, "Duplicate product notes");
+  assert.equal(new Set(updates.map(c => c.observationId)).size, updates.length, "Duplicate object corrections");
+  for (const edit of placements) {
+    assert(saved.products.some(p => p.candidate.id === edit.productId), "Product is not selected");
+    assert(typeof edit.placementIntent === "string" && edit.placementIntent.length <= 500, "Placement notes cannot exceed 500 characters");
+    const p = next.products.find(p => p.productId === edit.productId);
+    assert(p, "Saved product metadata is missing");
+    p.preference = edit.placementIntent;
+  }
+  next.objectCorrections ??= [];
+  for (const edit of updates) {
+    const original = eligibleCabinetry(state.roomAnalysis.observations).find(f => f.id === edit.observationId);
+    assert(original, "Only the specifically identified media/storage cabinetry can be corrected");
+    assert(["removable", "permanent", "unknown"].includes(edit.classification), "Invalid correction choice");
+    next.objectCorrections = next.objectCorrections.filter(c => c.observationId !== edit.observationId);
+    next.objectCorrections.push({ ...edit, provenance: "user-supplied", updatedAt: new Date().toISOString(),
+      originalObservation: structuredClone(original) });
+  }
+  // Validate and compute everything before committing. A failed plan never
+  // destroys analysis, measurements, notes or the previous accepted proposal.
+  const planned = await replan(d, next, saved);
+  planned.arrangementRevision = (state.arrangementRevision ?? 0) + 1;
+  await d.write(state.id, `arrangement-review-${randomUUID()}.json`, json({
+    sourceSha256: saved.sourceSha256, revision: planned.arrangementRevision,
+    products: planned.products.map(p => ({ productId: p.productId, preference: p.preference })),
+    objectCorrections: planned.objectCorrections,
+  }));
+  await d.write(state.id, "state.json", json(planned), false);
+  return planned;
 }
 export async function beginCustomerRoomAnalysis(d: AppDraftDependencies, state: DraftState, instance: string): Promise<DraftState> {
   if (state.roomAnalysis?.policy === CUSTOMER_PHOTO_POLICY && state.proposal?.mode === "photo-aware")

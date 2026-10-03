@@ -11,6 +11,8 @@ import type { CustomerLayoutProposal } from './customerLayoutProposal';
 import type { CustomerMeasurements } from './customerMeasurements';
 import type { CustomerReferenceCapacity } from './customerReferenceCapacity';
 import type { EffectiveCustomerMeasurements } from './effectiveCustomerMeasurements';
+import type { HomeownerCorrectionOption } from './homeownerCorrectionOption';
+import type { HomeownerObjectCorrection } from './homeownerObjectCorrection';
 import type { PhotoRoomAnalysis } from './photoRoomAnalysis';
 
 export interface AppDraftState {
@@ -31,5 +33,8 @@ export interface AppDraftState {
   effectiveMeasurements?: EffectiveCustomerMeasurements;
   analysisError?: string;
   architectureRequest?: string;
+  arrangementRevision?: number;
+  objectCorrections?: HomeownerObjectCorrection[];
+  correctionOptions?: HomeownerCorrectionOption[];
   products: AppDraftStateProductsItem[];
 }

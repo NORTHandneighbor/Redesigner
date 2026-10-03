@@ -1,15 +1,20 @@
 import { btn, card, danger, line, notice, type Status } from './draftUi';
+import { useState } from 'react';
+import type { SavedArrangementUpdate } from '@workspace/api-client-react';
+import { SavedArrangementEditor } from './SavedArrangementEditor';
 
 type Props = {
   status: Status; thumbs: Record<string, string>;
   preparing: boolean; error: string | null; onPrepare: () => void;
+  onSaveArrangement: (input: SavedArrangementUpdate) => Promise<void>;
 };
 
-export function ProposedLayout({ status, thumbs, preparing, error, onPrepare }: Props) {
+export function ProposedLayout({ status, thumbs, preparing, error, onPrepare, onSaveArrangement }: Props) {
+  const [editing, setEditing] = useState(false);
   const p = status.proposal, cap = status.referenceCapacity;
   const blocking = (p?.conflicts ?? []).filter((c) => c.blocking);
   const capOk = cap?.withinCapacity === true;
-  const can = !!status.roomAnalysis && !!p && !!cap && capOk && blocking.length === 0 && !preparing;
+  const can = status.status === 'layout-review' && !!status.roomAnalysis && !!p && !!cap && capOk && blocking.length === 0 && !preparing && !editing;
   return (
     <section style={card} aria-labelledby="pl" data-testid="panel-proposed-layout">
       <h2 id="pl" style={{ fontSize: 22, marginTop: 0 }}>Proposed arrangement</h2>
@@ -65,6 +70,7 @@ export function ProposedLayout({ status, thumbs, preparing, error, onPrepare }: 
         </p>
       )}
       {error && <p role="alert" style={{ color: danger }}>Could not prepare image: {error}</p>}
+      <SavedArrangementEditor status={status} onSave={onSaveArrangement} onBusyChange={setEditing} />
       <button style={{ ...btn, opacity: can ? 1 : 0.5 }} disabled={!can} onClick={onPrepare} data-testid="button-prepare-selection">
         {preparing ? 'Preparing image...' : 'Prepare image from this arrangement'}
       </button>
