@@ -14,6 +14,8 @@ const wallFields = [
   "existingFurniture[0].wallId", "focalArea.wallId", "ceilingFixtures[0].wallId",
   "circulationPaths[0].wallId", "usableFurnitureZones[0].wallId",
 ];
+const missingReferences = wallFields.flatMap(field =>
+  ["unseen-wall", "wall_foreground"].map(wallId => ({ field, wallId })));
 function setReference(value: RoomPhotoObservations, field: string, wallId: string | null) {
   const parts = field.replace(/\[(\d+)\]/g, ".$1").split(".");
   let parent: any = value;
@@ -49,20 +51,26 @@ describe("all photo-analysis wall references — fail closed without coercion", 
     expect(validatePhotoObservations(value)).toBe(value);
     expect(value).toEqual(before);
   });
-  it.each(wallFields)("rejects and identifies an unobserved wall at %s", field => {
+  it.each(missingReferences)("rejects undeclared $wallId at $field without changing evidence", ({ field, wallId }) => {
     const value = observations();
-    setReference(value, field, "unseen-wall");
+    setReference(value, field, wallId);
     const before = structuredClone(value);
-    expect(() => validatePhotoObservations(value)).toThrow(RoomAnalysisWallReferenceError);
-    expect(() => validatePhotoObservations(value)).toThrow(`at ${field}: unseen-wall`);
-    expect(value).toEqual(before); // No deletion, null coercion, or invented wall.
+    for (const allowLegacy of [false, true]) {
+      expect(() => validatePhotoObservations(value, { allowLegacy })).toThrow(RoomAnalysisWallReferenceError);
+      expect(() => validatePhotoObservations(value, { allowLegacy })).toThrow(`at ${field}: ${wallId}`);
+      expect(value).toEqual(before); // No deletion, null coercion, remapping, or invented wall.
+    }
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
 
 describe("mocked provider diagnostics and pre-response reference instructions", () => {
-  it.each(wallFields)("keeps HTTP 200 and logs the rejected field/ID at %s", async field => {
+  it.each([
+    ...missingReferences,
+    { field: "visibleWalls[1].oppositeWallId", wallId: "wall_foreground" },
+  ])("keeps HTTP 200 and exact rejection of $wallId at $field", async ({ field, wallId }) => {
     const value = observations();
-    setReference(value, field, "unseen-wall");
+    setReference(value, field, wallId);
     const before = structuredClone(value);
     const transport = vi.fn(async () => new Response(JSON.stringify({
       choices: [{ message: { content: JSON.stringify(value) } }],
@@ -74,8 +82,8 @@ describe("mocked provider diagnostics and pre-response reference instructions", 
       err: expect.objectContaining({
         provider: "openai/gpt-5.4-mini", httpStatus: 200,
         providerErrorType: "RoomAnalysisWallReferenceError",
-        offendingField: field, offendingWallId: "unseen-wall",
-        providerMessage: expect.stringContaining(`at ${field}: unseen-wall`),
+        offendingField: field, offendingWallId: wallId,
+        providerMessage: `Room Analysis references an unobserved wall at ${field}: ${wallId}`,
       }),
     }), "Customer room photo analysis failed; no placement fallback or rendering permitted");
     // Rejection cannot automatically spend another provider request.
@@ -95,6 +103,17 @@ describe("mocked provider diagnostics and pre-response reference instructions", 
     const body = JSON.parse(transport.mock.calls[0][1].body as string);
     expect(body.model).toBe("gpt-5.4-mini");
     expect(body.messages[0].content).toContain(PHOTO_WALL_REFERENCE_RULE);
+    const requiredInstructions = [
+      "Determine visibleWalls first, including only walls visibly represented in the photograph.",
+      "exactly match an existing visibleWalls[].id already declared in that inventory",
+      "If an opposite wall is not visibly represented and declared in visibleWalls, use null for oppositeWallId",
+      "For every other wall-reference field, use null if the wall is undeclared or its association is uncertain.",
+      "Never create an ID only inside a reference field.",
+      "Never invent or append a missing wall object to satisfy a reference",
+      "never substitute a different wall ID",
+      "check every non-null wall reference against the declared visibleWalls IDs",
+    ];
+    for (const instruction of requiredInstructions) expect(body.messages[0].content).toContain(instruction);
     expect(body.messages[0].content).toContain("OCCUPIED replacement footprints");
     expect(body.messages[0].content).toContain("seating alone does not establish one");
     expect(body.messages[0].content).toContain("otherwise report shape unknown");
@@ -105,6 +124,7 @@ describe("mocked provider diagnostics and pre-response reference instructions", 
       for (const [key, child] of Object.entries(schema.properties ?? {})) {
         if (/wallId$/i.test(key)) {
           expect((child as any).description).toBe(PHOTO_WALL_REFERENCE_RULE);
+          for (const instruction of requiredInstructions) expect((child as any).description).toContain(instruction);
           expect((child as any).anyOf).toContainEqual({ type: "null" });
           references++;
         }

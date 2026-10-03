@@ -48,9 +48,14 @@ export interface EffectiveMeasurements {
 const string = { type: "string", minLength: 1, maxLength: 350 };
 const nullableText = { anyOf: [string, { type: "null" }] };
 export const PHOTO_WALL_REFERENCE_RULE =
-  "Every wall reference (wallId, oppositeWallId, focalArea.wallId, and any other wall-reference field) MUST be null " +
-  "or exactly match an id already present in visibleWalls. Determine visibleWalls first. " +
-  "If a wall is unseen or its association is uncertain, use null. Never invent or append a missing wall to satisfy a reference.";
+  "Determine visibleWalls first, including only walls visibly represented in the photograph. " +
+  "Every cross-object wall reference (wallId, oppositeWallId, focalArea.wallId, and any other wall-reference field) MUST be null " +
+  "or exactly match an existing visibleWalls[].id already declared in that inventory. " +
+  "If an opposite wall is not visibly represented and declared in visibleWalls, use null for oppositeWallId, even if its existence is implied. " +
+  "For every other wall-reference field, use null if the wall is undeclared or its association is uncertain. " +
+  "Never create an ID only inside a reference field. Never invent or append a missing wall object to satisfy a reference, " +
+  "and never substitute a different wall ID. Before responding, check every non-null wall reference against the declared visibleWalls IDs; " +
+  "missing references will be rejected, never repaired or coerced.";
 export const PHOTO_OBSERVATION_EVIDENCE_RULE =
   'For every observation, provenance and confidence must agree. If provenance is "unknown", confidence MUST be exactly "unknown": ' +
   'never pair unknown provenance with "high", "medium", or "low" confidence. If confidence is "unknown", do NOT use "visually-observed" ' +

@@ -26,9 +26,13 @@ diagnose rejected data; do not retry or coerce it under a no-retry authorization
 Wall-reference failures must stay fail-closed: never invent a missing wall,
 delete a rejected reference, or silently convert it to null after a response.
 Unknown associations must be expressed as null by the provider itself.
+An implied opposite wall is not a declared visible wall: require its ID to
+exist in the visible-wall inventory or have the provider use null. Apply this
+to every cross-object wall reference, not only opposite-wall links.
 
 **Why:** The customer explicitly requires preservation of rejected evidence
 and forbids silent wall/reference repairs, even when repairing would let planning continue.
+They reiterated that physically implied walls must not acquire IDs solely in reference fields.
 
 **How to apply:** State cross-object membership rules before requesting observations.
 Keep semantic rejection distinct from provider HTTP failure, and retain the
