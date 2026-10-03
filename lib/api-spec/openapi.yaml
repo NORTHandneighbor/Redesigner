@@ -21,6 +21,93 @@ tags:
   - name: imageGen
     description: GPT Image 2 generation operations
 paths:
+  /customer-projects:
+    post:
+      operationId: createCustomerProject
+      responses:
+        "201":
+          description: Private customer project capability
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerProjectAccess' }
+  /customer-projects/{projectId}/finds:
+    parameters:
+      - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: X-Customer-Project-Token, in: header, required: true, schema: { type: string } }
+    get:
+      operationId: listCustomerFinds
+      responses:
+        "200":
+          description: Project-owned finds, never catalog products
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/CustomerFind' } }
+    post:
+      operationId: createCustomerFind
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerFindInput' }
+      responses:
+        "201":
+          description: Saved customer find
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerFind' }
+  /customer-projects/{projectId}/finds/{findId}:
+    parameters:
+      - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: findId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: X-Customer-Project-Token, in: header, required: true, schema: { type: string } }
+    put:
+      operationId: updateCustomerFind
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerFindInput' }
+      responses:
+        "200":
+          description: New current find version; frozen selections unchanged
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerFind' }
+  /customer-projects/{projectId}/finds/import:
+    parameters:
+      - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: X-Customer-Project-Token, in: header, required: true, schema: { type: string } }
+    post:
+      operationId: previewCustomerFindImport
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerFindUrlInput' }
+      responses:
+        "200":
+          description: Editable extracted information, not a saved product
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerFindImportDraft' }
+  /customer-projects/{projectId}/finds/{findId}/image:
+    parameters:
+      - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: findId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: X-Customer-Project-Token, in: header, required: true, schema: { type: string } }
+    post:
+      operationId: uploadCustomerFindImage
+      description: Multipart image, validated as a decoded PNG, JPEG or WebP without vision.
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/CustomerFindImageInput' }
+      responses:
+        "200":
+          description: Find with retained private reference image
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerFind' }
   /image-gen/drafts/{id}/review:
     get:
       operationId: getDraftReview
@@ -1735,6 +1822,64 @@ components:
       bearerFormat: JWT
 
   schemas:
+    CustomerFindImportDraft:
+      allOf:
+        - { $ref: '#/components/schemas/CatalogImportDraft' }
+        - type: object
+          properties:
+            color: { type: [string, 'null'] }
+            material: { type: [string, 'null'] }
+    CustomerProjectAccess:
+      type: object
+      required: [id, token]
+      properties:
+        id: { type: string, format: uuid }
+        token: { type: string }
+    CustomerFindUrlInput:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string, minLength: 1, maxLength: 4096 }
+    CustomerFindImageInput:
+      type: object
+      required: [image]
+      properties:
+        image: { type: string, format: binary }
+    CustomerFindInput:
+      type: object
+      required: [name, category, productSubcategory]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        category: { type: string, minLength: 1, maxLength: 80 }
+        productSubcategory: { type: string, minLength: 1, maxLength: 80 }
+        sourceUrl: { type: [string, 'null'], maxLength: 4096 }
+        brand: { type: [string, 'null'], maxLength: 200 }
+        store: { type: [string, 'null'], maxLength: 200 }
+        widthIn: { type: [number, 'null'], exclusiveMinimum: 0, maximum: 1200 }
+        depthIn: { type: [number, 'null'], exclusiveMinimum: 0, maximum: 1200 }
+        heightIn: { type: [number, 'null'], exclusiveMinimum: 0, maximum: 1200 }
+        dimensionProvenance: { type: string, enum: [customer-supplied, product-page, unknown] }
+        color: { type: [string, 'null'], maxLength: 200 }
+        material: { type: [string, 'null'], maxLength: 200 }
+        price: { type: [number, 'null'], minimum: 0 }
+        currency: { type: string, minLength: 3, maxLength: 3 }
+        configurationVariant: { type: [string, 'null'], maxLength: 500 }
+        notes: { type: [string, 'null'], maxLength: 1000 }
+        importImageUrl: { type: [string, 'null'], maxLength: 4096 }
+    CustomerFind:
+      allOf:
+        - { $ref: '#/components/schemas/CustomerFindInput' }
+        - type: object
+          required: [id, origin, version, imageUrl, createdAt, updatedAt]
+          properties:
+            id: { type: string, format: uuid }
+            origin: { type: string, enum: [customer_find] }
+            version: { type: integer }
+            imageUrl: { type: [string, 'null'] }
+            browseCategory: { $ref: '#/components/schemas/CatalogBrowseCategory' }
+            browseSubcategory: { type: string }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
     DraftEditRegion:
       type: object
       required: [x, y, width, height]
@@ -1818,6 +1963,7 @@ components:
       type: object
       required: [storageKey, sourceToken, roomType, products]
       properties:
+        customerProjectId: { type: string, format: uuid }
         storageKey: { type: string }
         sourceToken: { type: string }
         roomType: { type: string, minLength: 1, maxLength: 60 }
@@ -1834,11 +1980,13 @@ components:
             required: [productId]
             properties:
               productId: { type: string, format: uuid }
+              productSource: { type: string, enum: [catalog, customer_find] }
               placementIntent: { type: string, maxLength: 500 }
     AppDraftState:
       type: object
       required: [id, status, approved, estimatedFit, products, createdAt]
       properties:
+        customerProjectId: { type: string, format: uuid }
         id: { type: string }
         token: { type: string }
         status: { type: string, enum: [analysis-required, analyzing, analysis-failed, layout-review, prepared, rendering, draft-review-required, stopped, interrupted] }
@@ -1871,6 +2019,7 @@ components:
             properties:
               name: { type: string }
               productId: { type: string }
+              productSource: { type: string, enum: [catalog, customer_find] }
               placementIntent: { type: string }
               preference: { type: string }
               referenceAvailable: { type: boolean }

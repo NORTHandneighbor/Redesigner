@@ -58,6 +58,7 @@ async function replan(d: AppDraftDependencies, state: DraftState, saved: SavedSe
   });
   return { ...state, status: "layout-review", proposal, effectiveMeasurements, analysisError: undefined,
     products: saved.products.map(p => ({ productId: p.candidate.id, name: p.candidate.name, preference: p.preference,
+      ...(p.productSource ? { productSource: p.productSource } : {}),
       placementIntent: proposal.items.find(i => i.productId === p.candidate.id)!.placementIntent,
       referenceAvailable: Boolean(p.references[0]?.sha256) })) };
 }

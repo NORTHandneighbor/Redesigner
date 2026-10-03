@@ -22,6 +22,7 @@ export * from "./password-reset-tokens";
 export * from "./home-images";
 export * from "./home-image-variants";
 export * from "./catalog-items";
+export * from "./customer-finds";
 export * from "./rate-limit-hits";
 export * from "./generated-image-products";
 export * from "./render-reviews";

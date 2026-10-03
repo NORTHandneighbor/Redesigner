@@ -8,6 +8,7 @@ import { createAppDraftRouter } from "../routes/appDrafts.js";
 import { isValidGenerateToken, statusTokenFor, isValidStatusToken } from "./shopToken.js";
 import { previewDiagnosticsOnly, previewBackgroundTasksPaused } from "./previewDiagnostics.js";
 import { createRateLimiter } from "./rateLimit.js";
+import { customerFindService } from "./customerFindDependencies.js";
 import { analyzeSourceRoom } from "./roomAnalysis.js";
 import { logger } from "./logger.js";
 
@@ -28,6 +29,7 @@ const service = new AppDraftService({
     id, name, bytes, name.endsWith(".png") ? "image/png" : name.endsWith(".json") ? "application/json" : "application/octet-stream", exclusive,
   ),
   source: async key => (await (await storage.getObjectEntityFile(key)).download())[0],
+  findSelection: (projectId, id) => customerFindService.selection(projectId, id),
   analyzeRoom: async ({ id, sourceSha256, roomType, attempt }) => {
     const url = await storage.getSignedDownloadUrl(`/objects/drafts/${id}/original-room.png`);
     return analyzeSourceRoom(url, `customer-photo:${sourceSha256}`, roomType, logger, undefined,
@@ -62,6 +64,7 @@ const service = new AppDraftService({
   },
 });
 export default createAppDraftRouter({
+  authorizeFinds: (projectId, token, ids) => customerFindService.authorizedSelections(projectId, token, ids),
   service, read,
   enabled: () => previewDiagnosticsOnly() && previewBackgroundTasksPaused(),
   validSource: isValidGenerateToken,

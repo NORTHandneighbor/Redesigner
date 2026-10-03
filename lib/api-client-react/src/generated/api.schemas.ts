@@ -5,6 +5,206 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type CatalogImportDraftReviewStatus = typeof CatalogImportDraftReviewStatus[keyof typeof CatalogImportDraftReviewStatus];
+
+
+export const CatalogImportDraftReviewStatus = {
+  ready: 'ready',
+  needs_review: 'needs_review',
+} as const;
+
+/**
+ * Version-one customer browsing taxonomy shared with catalog-import previews.
+ */
+export type CatalogBrowseCategory = typeof CatalogBrowseCategory[keyof typeof CatalogBrowseCategory];
+
+
+export const CatalogBrowseCategory = {
+  furniture: 'furniture',
+  rugs: 'rugs',
+  lighting: 'lighting',
+  'storage-built-ins': 'storage-built-ins',
+  'window-treatments': 'window-treatments',
+  decor: 'decor',
+  'kitchen-bath': 'kitchen-bath',
+  'architectural-remodel': 'architectural-remodel',
+} as const;
+
+export interface CatalogImportDraft {
+  reviewStatus: CatalogImportDraftReviewStatus;
+  /** @nullable */
+  reviewMessage: string | null;
+  sourceUrl: string;
+  name: string;
+  /** @nullable */
+  retailer: string | null;
+  /** @nullable */
+  brand: string | null;
+  /** @nullable */
+  price: number | null;
+  /** @nullable */
+  currency: string | null;
+  category: string;
+  browseCategory?: CatalogBrowseCategory;
+  /** Stable display taxonomy subtype, derived without changing the renderer's product category. */
+  browseSubcategory?: string;
+  /** @nullable */
+  widthIn: number | null;
+  /** @nullable */
+  depthIn: number | null;
+  /** @nullable */
+  heightIn: number | null;
+  /** @nullable */
+  diameterIn: number | null;
+  /** @nullable */
+  dimensionsNote: string | null;
+  availableVariants: string[];
+  imageUrls: string[];
+  /** @nullable */
+  description: string | null;
+  /** @nullable */
+  notes: string | null;
+}
+
+export type CustomerFindImportDraft = CatalogImportDraft & ({
+  /** @nullable */
+  color?: string | null;
+  /** @nullable */
+  material?: string | null;
+});
+
+export interface CustomerProjectAccess {
+  id: string;
+  token: string;
+}
+
+export interface CustomerFindUrlInput {
+  /**
+     * @minLength 1
+     * @maxLength 4096
+     */
+  url: string;
+}
+
+export interface CustomerFindImageInput {
+  image: Blob;
+}
+
+export type CustomerFindInputDimensionProvenance = typeof CustomerFindInputDimensionProvenance[keyof typeof CustomerFindInputDimensionProvenance];
+
+
+export const CustomerFindInputDimensionProvenance = {
+  'customer-supplied': 'customer-supplied',
+  'product-page': 'product-page',
+  unknown: 'unknown',
+} as const;
+
+export interface CustomerFindInput {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  name: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  category: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  productSubcategory: string;
+  /**
+     * @maxLength 4096
+     * @nullable
+     */
+  sourceUrl?: string | null;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  brand?: string | null;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  store?: string | null;
+  /**
+     * @maximum 1200
+     * @exclusiveMinimum 0
+     * @nullable
+     */
+  widthIn?: number | null;
+  /**
+     * @maximum 1200
+     * @exclusiveMinimum 0
+     * @nullable
+     */
+  depthIn?: number | null;
+  /**
+     * @maximum 1200
+     * @exclusiveMinimum 0
+     * @nullable
+     */
+  heightIn?: number | null;
+  dimensionProvenance?: CustomerFindInputDimensionProvenance;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  color?: string | null;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  material?: string | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  price?: number | null;
+  /**
+     * @minLength 3
+     * @maxLength 3
+     */
+  currency?: string;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  configurationVariant?: string | null;
+  /**
+     * @maxLength 1000
+     * @nullable
+     */
+  notes?: string | null;
+  /**
+     * @maxLength 4096
+     * @nullable
+     */
+  importImageUrl?: string | null;
+}
+
+export type CustomerFindOrigin = typeof CustomerFindOrigin[keyof typeof CustomerFindOrigin];
+
+
+export const CustomerFindOrigin = {
+  customer_find: 'customer_find',
+} as const;
+
+export type CustomerFind = CustomerFindInput & ({
+  id: string;
+  origin: CustomerFindOrigin;
+  version: number;
+  /** @nullable */
+  imageUrl: string | null;
+  browseCategory?: CatalogBrowseCategory;
+  browseSubcategory?: string;
+  createdAt: string;
+  updatedAt: string;
+});
+
 export interface DraftEditRegion {
   /**
      * @minimum 0
@@ -117,8 +317,17 @@ export interface CreateDraftRevision {
   correctionSetId: string;
 }
 
+export type AppDraftPreparationInputProductsItemProductSource = typeof AppDraftPreparationInputProductsItemProductSource[keyof typeof AppDraftPreparationInputProductsItemProductSource];
+
+
+export const AppDraftPreparationInputProductsItemProductSource = {
+  catalog: 'catalog',
+  customer_find: 'customer_find',
+} as const;
+
 export type AppDraftPreparationInputProductsItem = {
   productId: string;
+  productSource?: AppDraftPreparationInputProductsItemProductSource;
   /** @maxLength 500 */
   placementIntent?: string;
 };
@@ -188,6 +397,7 @@ export interface CustomerMeasurements {
 }
 
 export interface AppDraftPreparationInput {
+  customerProjectId?: string;
   storageKey: string;
   sourceToken: string;
   /**
@@ -223,9 +433,18 @@ export const AppDraftStateStatus = {
   interrupted: 'interrupted',
 } as const;
 
+export type AppDraftStateProductsItemProductSource = typeof AppDraftStateProductsItemProductSource[keyof typeof AppDraftStateProductsItemProductSource];
+
+
+export const AppDraftStateProductsItemProductSource = {
+  catalog: 'catalog',
+  customer_find: 'customer_find',
+} as const;
+
 export type AppDraftStateProductsItem = {
   name: string;
   productId?: string;
+  productSource?: AppDraftStateProductsItemProductSource;
   placementIntent?: string;
   preference?: string;
   referenceAvailable?: boolean;
@@ -656,6 +875,7 @@ export type HomeownerCorrectionOption = PhotoObservation & ({
 });
 
 export interface AppDraftState {
+  customerProjectId?: string;
   id: string;
   token?: string;
   status: AppDraftStateStatus;
@@ -1381,67 +1601,6 @@ export interface CatalogBulkImportPreviewInput {
      * @maxItems 20
      */
   urls: string[];
-}
-
-export type CatalogImportDraftReviewStatus = typeof CatalogImportDraftReviewStatus[keyof typeof CatalogImportDraftReviewStatus];
-
-
-export const CatalogImportDraftReviewStatus = {
-  ready: 'ready',
-  needs_review: 'needs_review',
-} as const;
-
-/**
- * Version-one customer browsing taxonomy shared with catalog-import previews.
- */
-export type CatalogBrowseCategory = typeof CatalogBrowseCategory[keyof typeof CatalogBrowseCategory];
-
-
-export const CatalogBrowseCategory = {
-  furniture: 'furniture',
-  rugs: 'rugs',
-  lighting: 'lighting',
-  'storage-built-ins': 'storage-built-ins',
-  'window-treatments': 'window-treatments',
-  decor: 'decor',
-  'kitchen-bath': 'kitchen-bath',
-  'architectural-remodel': 'architectural-remodel',
-} as const;
-
-export interface CatalogImportDraft {
-  reviewStatus: CatalogImportDraftReviewStatus;
-  /** @nullable */
-  reviewMessage: string | null;
-  sourceUrl: string;
-  name: string;
-  /** @nullable */
-  retailer: string | null;
-  /** @nullable */
-  brand: string | null;
-  /** @nullable */
-  price: number | null;
-  /** @nullable */
-  currency: string | null;
-  category: string;
-  browseCategory?: CatalogBrowseCategory;
-  /** Stable display taxonomy subtype, derived without changing the renderer's product category. */
-  browseSubcategory?: string;
-  /** @nullable */
-  widthIn: number | null;
-  /** @nullable */
-  depthIn: number | null;
-  /** @nullable */
-  heightIn: number | null;
-  /** @nullable */
-  diameterIn: number | null;
-  /** @nullable */
-  dimensionsNote: string | null;
-  availableVariants: string[];
-  imageUrls: string[];
-  /** @nullable */
-  description: string | null;
-  /** @nullable */
-  notes: string | null;
 }
 
 export interface CatalogImportPreviewResult {

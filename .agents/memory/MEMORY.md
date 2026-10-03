@@ -5,7 +5,7 @@
 - [Guest flow & restyle token](guest-flow.md) — public /image-gen/restyle now requires the upload-issued sourceToken; guest mobile flow runs restyles serially, RN uploads use FormData descriptors.
 - [Guest object lifecycle](guest-object-lifecycle.md) — anonymous uploads rate-limited per IP and TTL-swept after 48h; account attachment = DB row referencing the storage key.
 - [Typecheck contract](stale-dist-declarations.md) — always build referenced composite packages (tsc -b) before typechecking a dependent package, or stale dist .d.ts cause phantom errors.
-- [Product catalog](product-catalog.md) — redesigns are catalog-ONLY by product decision: tiered matching, fail closed (409 empty / 503 unavailable), never invent furniture; mutations restricted to a 3-email allowlist.
+- [Product catalog](product-catalog.md) — automatic matching stays catalog-only and fails closed; explicit Customer Finds are scoped exceptions, never permanent catalog additions.
 - [Room_Rules extraction](restyle-prompt-rules.md) — Room_Rules.md sections get renumbered; extract prompt guidance by named template sections, never by section number, and keep fallbacks.
 - [Automated render completion](review-gating.md) — completed redesigns need no human approval; download, save, share, and shopping unlock after automated quality checks.
 - [GPT Image 2 multi-reference](gpt-image-multi-reference.md) — render Image 1 plus up to seven numbered hero-product references in one pass; architecture retries reuse the same set.
@@ -55,3 +55,5 @@
 - [Post-render customer review](post-render-review.md) — working initial pipeline stays separate; revisions require explicit paid consent and preserve saved inputs and prior images.
 - [Customer entry boundary](customer-entry-boundary.md) — fresh customer sessions stay separate from developer drafts; hide internal evidence and provider details at every stage.
 - [Customer catalog policy](customer-catalog-policy.md) — browsing and bulk-import grouping preserve all products; room relevance prioritizes, never restricts availability.
+- [Customer Find boundary](customer-finds-boundary.md) — private outside products are explicit selection exceptions, never affiliate-catalog additions; source URLs and historical snapshots stay unchanged.
+- [Focused UI evidence](focused-ui-evidence.md) — capture native dialogs and review panels directly; full-page captures bury fixed overlays and become unreadable when scaled.

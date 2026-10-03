@@ -8,6 +8,401 @@
 import * as zod from 'zod';
 
 
+export const CreateCustomerProjectResponse = zod.object({
+  "id": zod.string().uuid(),
+  "token": zod.string()
+})
+
+
+export const ListCustomerFindsParams = zod.object({
+  "projectId": zod.coerce.string().uuid()
+})
+
+export const ListCustomerFindsHeader = zod.object({
+  "X-Customer-Project-Token": zod.string()
+})
+
+export const listCustomerFindsResponseOneNameMax = 200;
+
+export const listCustomerFindsResponseOneCategoryMax = 80;
+
+export const listCustomerFindsResponseOneProductSubcategoryMax = 80;
+
+export const listCustomerFindsResponseOneSourceUrlMax = 4096;
+
+export const listCustomerFindsResponseOneBrandMax = 200;
+
+export const listCustomerFindsResponseOneStoreMax = 200;
+
+export const listCustomerFindsResponseOneWidthInExclusiveMin = 0;
+export const listCustomerFindsResponseOneWidthInMax = 1200;
+
+export const listCustomerFindsResponseOneDepthInExclusiveMin = 0;
+export const listCustomerFindsResponseOneDepthInMax = 1200;
+
+export const listCustomerFindsResponseOneHeightInExclusiveMin = 0;
+export const listCustomerFindsResponseOneHeightInMax = 1200;
+
+export const listCustomerFindsResponseOneColorMax = 200;
+
+export const listCustomerFindsResponseOneMaterialMax = 200;
+
+export const listCustomerFindsResponseOnePriceMin = 0;
+
+export const listCustomerFindsResponseOneCurrencyMin = 3;
+export const listCustomerFindsResponseOneCurrencyMax = 3;
+
+export const listCustomerFindsResponseOneConfigurationVariantMax = 500;
+
+export const listCustomerFindsResponseOneNotesMax = 1000;
+
+export const listCustomerFindsResponseOneImportImageUrlMax = 4096;
+
+
+
+export const ListCustomerFindsResponseItem = zod.object({
+  "name": zod.string().min(1).max(listCustomerFindsResponseOneNameMax),
+  "category": zod.string().min(1).max(listCustomerFindsResponseOneCategoryMax),
+  "productSubcategory": zod.string().min(1).max(listCustomerFindsResponseOneProductSubcategoryMax),
+  "sourceUrl": zod.string().max(listCustomerFindsResponseOneSourceUrlMax).nullish(),
+  "brand": zod.string().max(listCustomerFindsResponseOneBrandMax).nullish(),
+  "store": zod.string().max(listCustomerFindsResponseOneStoreMax).nullish(),
+  "widthIn": zod.number().gt(listCustomerFindsResponseOneWidthInExclusiveMin).max(listCustomerFindsResponseOneWidthInMax).nullish(),
+  "depthIn": zod.number().gt(listCustomerFindsResponseOneDepthInExclusiveMin).max(listCustomerFindsResponseOneDepthInMax).nullish(),
+  "heightIn": zod.number().gt(listCustomerFindsResponseOneHeightInExclusiveMin).max(listCustomerFindsResponseOneHeightInMax).nullish(),
+  "dimensionProvenance": zod.enum(['customer-supplied', 'product-page', 'unknown']).optional(),
+  "color": zod.string().max(listCustomerFindsResponseOneColorMax).nullish(),
+  "material": zod.string().max(listCustomerFindsResponseOneMaterialMax).nullish(),
+  "price": zod.number().min(listCustomerFindsResponseOnePriceMin).nullish(),
+  "currency": zod.string().min(listCustomerFindsResponseOneCurrencyMin).max(listCustomerFindsResponseOneCurrencyMax).optional(),
+  "configurationVariant": zod.string().max(listCustomerFindsResponseOneConfigurationVariantMax).nullish(),
+  "notes": zod.string().max(listCustomerFindsResponseOneNotesMax).nullish(),
+  "importImageUrl": zod.string().max(listCustomerFindsResponseOneImportImageUrlMax).nullish()
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "origin": zod.enum(['customer_find']),
+  "version": zod.number(),
+  "imageUrl": zod.string().nullable(),
+  "browseCategory": zod.enum(['furniture', 'rugs', 'lighting', 'storage-built-ins', 'window-treatments', 'decor', 'kitchen-bath', 'architectural-remodel']).optional().describe('Version-one customer browsing taxonomy shared with catalog-import previews.'),
+  "browseSubcategory": zod.string().optional(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+export const ListCustomerFindsResponse = zod.array(ListCustomerFindsResponseItem)
+
+
+export const CreateCustomerFindParams = zod.object({
+  "projectId": zod.coerce.string().uuid()
+})
+
+export const CreateCustomerFindHeader = zod.object({
+  "X-Customer-Project-Token": zod.string()
+})
+
+export const createCustomerFindBodyNameMax = 200;
+
+export const createCustomerFindBodyCategoryMax = 80;
+
+export const createCustomerFindBodyProductSubcategoryMax = 80;
+
+export const createCustomerFindBodySourceUrlMax = 4096;
+
+export const createCustomerFindBodyBrandMax = 200;
+
+export const createCustomerFindBodyStoreMax = 200;
+
+export const createCustomerFindBodyWidthInExclusiveMin = 0;
+export const createCustomerFindBodyWidthInMax = 1200;
+
+export const createCustomerFindBodyDepthInExclusiveMin = 0;
+export const createCustomerFindBodyDepthInMax = 1200;
+
+export const createCustomerFindBodyHeightInExclusiveMin = 0;
+export const createCustomerFindBodyHeightInMax = 1200;
+
+export const createCustomerFindBodyColorMax = 200;
+
+export const createCustomerFindBodyMaterialMax = 200;
+
+export const createCustomerFindBodyPriceMin = 0;
+
+export const createCustomerFindBodyCurrencyMin = 3;
+export const createCustomerFindBodyCurrencyMax = 3;
+
+export const createCustomerFindBodyConfigurationVariantMax = 500;
+
+export const createCustomerFindBodyNotesMax = 1000;
+
+export const createCustomerFindBodyImportImageUrlMax = 4096;
+
+
+
+export const CreateCustomerFindBody = zod.object({
+  "name": zod.string().min(1).max(createCustomerFindBodyNameMax),
+  "category": zod.string().min(1).max(createCustomerFindBodyCategoryMax),
+  "productSubcategory": zod.string().min(1).max(createCustomerFindBodyProductSubcategoryMax),
+  "sourceUrl": zod.string().max(createCustomerFindBodySourceUrlMax).nullish(),
+  "brand": zod.string().max(createCustomerFindBodyBrandMax).nullish(),
+  "store": zod.string().max(createCustomerFindBodyStoreMax).nullish(),
+  "widthIn": zod.number().gt(createCustomerFindBodyWidthInExclusiveMin).max(createCustomerFindBodyWidthInMax).nullish(),
+  "depthIn": zod.number().gt(createCustomerFindBodyDepthInExclusiveMin).max(createCustomerFindBodyDepthInMax).nullish(),
+  "heightIn": zod.number().gt(createCustomerFindBodyHeightInExclusiveMin).max(createCustomerFindBodyHeightInMax).nullish(),
+  "dimensionProvenance": zod.enum(['customer-supplied', 'product-page', 'unknown']).optional(),
+  "color": zod.string().max(createCustomerFindBodyColorMax).nullish(),
+  "material": zod.string().max(createCustomerFindBodyMaterialMax).nullish(),
+  "price": zod.number().min(createCustomerFindBodyPriceMin).nullish(),
+  "currency": zod.string().min(createCustomerFindBodyCurrencyMin).max(createCustomerFindBodyCurrencyMax).optional(),
+  "configurationVariant": zod.string().max(createCustomerFindBodyConfigurationVariantMax).nullish(),
+  "notes": zod.string().max(createCustomerFindBodyNotesMax).nullish(),
+  "importImageUrl": zod.string().max(createCustomerFindBodyImportImageUrlMax).nullish()
+})
+
+export const createCustomerFindResponseOneNameMax = 200;
+
+export const createCustomerFindResponseOneCategoryMax = 80;
+
+export const createCustomerFindResponseOneProductSubcategoryMax = 80;
+
+export const createCustomerFindResponseOneSourceUrlMax = 4096;
+
+export const createCustomerFindResponseOneBrandMax = 200;
+
+export const createCustomerFindResponseOneStoreMax = 200;
+
+export const createCustomerFindResponseOneWidthInExclusiveMin = 0;
+export const createCustomerFindResponseOneWidthInMax = 1200;
+
+export const createCustomerFindResponseOneDepthInExclusiveMin = 0;
+export const createCustomerFindResponseOneDepthInMax = 1200;
+
+export const createCustomerFindResponseOneHeightInExclusiveMin = 0;
+export const createCustomerFindResponseOneHeightInMax = 1200;
+
+export const createCustomerFindResponseOneColorMax = 200;
+
+export const createCustomerFindResponseOneMaterialMax = 200;
+
+export const createCustomerFindResponseOnePriceMin = 0;
+
+export const createCustomerFindResponseOneCurrencyMin = 3;
+export const createCustomerFindResponseOneCurrencyMax = 3;
+
+export const createCustomerFindResponseOneConfigurationVariantMax = 500;
+
+export const createCustomerFindResponseOneNotesMax = 1000;
+
+export const createCustomerFindResponseOneImportImageUrlMax = 4096;
+
+
+
+export const CreateCustomerFindResponse = zod.object({
+  "name": zod.string().min(1).max(createCustomerFindResponseOneNameMax),
+  "category": zod.string().min(1).max(createCustomerFindResponseOneCategoryMax),
+  "productSubcategory": zod.string().min(1).max(createCustomerFindResponseOneProductSubcategoryMax),
+  "sourceUrl": zod.string().max(createCustomerFindResponseOneSourceUrlMax).nullish(),
+  "brand": zod.string().max(createCustomerFindResponseOneBrandMax).nullish(),
+  "store": zod.string().max(createCustomerFindResponseOneStoreMax).nullish(),
+  "widthIn": zod.number().gt(createCustomerFindResponseOneWidthInExclusiveMin).max(createCustomerFindResponseOneWidthInMax).nullish(),
+  "depthIn": zod.number().gt(createCustomerFindResponseOneDepthInExclusiveMin).max(createCustomerFindResponseOneDepthInMax).nullish(),
+  "heightIn": zod.number().gt(createCustomerFindResponseOneHeightInExclusiveMin).max(createCustomerFindResponseOneHeightInMax).nullish(),
+  "dimensionProvenance": zod.enum(['customer-supplied', 'product-page', 'unknown']).optional(),
+  "color": zod.string().max(createCustomerFindResponseOneColorMax).nullish(),
+  "material": zod.string().max(createCustomerFindResponseOneMaterialMax).nullish(),
+  "price": zod.number().min(createCustomerFindResponseOnePriceMin).nullish(),
+  "currency": zod.string().min(createCustomerFindResponseOneCurrencyMin).max(createCustomerFindResponseOneCurrencyMax).optional(),
+  "configurationVariant": zod.string().max(createCustomerFindResponseOneConfigurationVariantMax).nullish(),
+  "notes": zod.string().max(createCustomerFindResponseOneNotesMax).nullish(),
+  "importImageUrl": zod.string().max(createCustomerFindResponseOneImportImageUrlMax).nullish()
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "origin": zod.enum(['customer_find']),
+  "version": zod.number(),
+  "imageUrl": zod.string().nullable(),
+  "browseCategory": zod.enum(['furniture', 'rugs', 'lighting', 'storage-built-ins', 'window-treatments', 'decor', 'kitchen-bath', 'architectural-remodel']).optional().describe('Version-one customer browsing taxonomy shared with catalog-import previews.'),
+  "browseSubcategory": zod.string().optional(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+
+
+export const UpdateCustomerFindParams = zod.object({
+  "projectId": zod.coerce.string().uuid(),
+  "findId": zod.coerce.string().uuid()
+})
+
+export const UpdateCustomerFindHeader = zod.object({
+  "X-Customer-Project-Token": zod.string()
+})
+
+export const updateCustomerFindBodyNameMax = 200;
+
+export const updateCustomerFindBodyCategoryMax = 80;
+
+export const updateCustomerFindBodyProductSubcategoryMax = 80;
+
+export const updateCustomerFindBodySourceUrlMax = 4096;
+
+export const updateCustomerFindBodyBrandMax = 200;
+
+export const updateCustomerFindBodyStoreMax = 200;
+
+export const updateCustomerFindBodyWidthInExclusiveMin = 0;
+export const updateCustomerFindBodyWidthInMax = 1200;
+
+export const updateCustomerFindBodyDepthInExclusiveMin = 0;
+export const updateCustomerFindBodyDepthInMax = 1200;
+
+export const updateCustomerFindBodyHeightInExclusiveMin = 0;
+export const updateCustomerFindBodyHeightInMax = 1200;
+
+export const updateCustomerFindBodyColorMax = 200;
+
+export const updateCustomerFindBodyMaterialMax = 200;
+
+export const updateCustomerFindBodyPriceMin = 0;
+
+export const updateCustomerFindBodyCurrencyMin = 3;
+export const updateCustomerFindBodyCurrencyMax = 3;
+
+export const updateCustomerFindBodyConfigurationVariantMax = 500;
+
+export const updateCustomerFindBodyNotesMax = 1000;
+
+export const updateCustomerFindBodyImportImageUrlMax = 4096;
+
+
+
+export const UpdateCustomerFindBody = zod.object({
+  "name": zod.string().min(1).max(updateCustomerFindBodyNameMax),
+  "category": zod.string().min(1).max(updateCustomerFindBodyCategoryMax),
+  "productSubcategory": zod.string().min(1).max(updateCustomerFindBodyProductSubcategoryMax),
+  "sourceUrl": zod.string().max(updateCustomerFindBodySourceUrlMax).nullish(),
+  "brand": zod.string().max(updateCustomerFindBodyBrandMax).nullish(),
+  "store": zod.string().max(updateCustomerFindBodyStoreMax).nullish(),
+  "widthIn": zod.number().gt(updateCustomerFindBodyWidthInExclusiveMin).max(updateCustomerFindBodyWidthInMax).nullish(),
+  "depthIn": zod.number().gt(updateCustomerFindBodyDepthInExclusiveMin).max(updateCustomerFindBodyDepthInMax).nullish(),
+  "heightIn": zod.number().gt(updateCustomerFindBodyHeightInExclusiveMin).max(updateCustomerFindBodyHeightInMax).nullish(),
+  "dimensionProvenance": zod.enum(['customer-supplied', 'product-page', 'unknown']).optional(),
+  "color": zod.string().max(updateCustomerFindBodyColorMax).nullish(),
+  "material": zod.string().max(updateCustomerFindBodyMaterialMax).nullish(),
+  "price": zod.number().min(updateCustomerFindBodyPriceMin).nullish(),
+  "currency": zod.string().min(updateCustomerFindBodyCurrencyMin).max(updateCustomerFindBodyCurrencyMax).optional(),
+  "configurationVariant": zod.string().max(updateCustomerFindBodyConfigurationVariantMax).nullish(),
+  "notes": zod.string().max(updateCustomerFindBodyNotesMax).nullish(),
+  "importImageUrl": zod.string().max(updateCustomerFindBodyImportImageUrlMax).nullish()
+})
+
+export const updateCustomerFindResponseOneNameMax = 200;
+
+export const updateCustomerFindResponseOneCategoryMax = 80;
+
+export const updateCustomerFindResponseOneProductSubcategoryMax = 80;
+
+export const updateCustomerFindResponseOneSourceUrlMax = 4096;
+
+export const updateCustomerFindResponseOneBrandMax = 200;
+
+export const updateCustomerFindResponseOneStoreMax = 200;
+
+export const updateCustomerFindResponseOneWidthInExclusiveMin = 0;
+export const updateCustomerFindResponseOneWidthInMax = 1200;
+
+export const updateCustomerFindResponseOneDepthInExclusiveMin = 0;
+export const updateCustomerFindResponseOneDepthInMax = 1200;
+
+export const updateCustomerFindResponseOneHeightInExclusiveMin = 0;
+export const updateCustomerFindResponseOneHeightInMax = 1200;
+
+export const updateCustomerFindResponseOneColorMax = 200;
+
+export const updateCustomerFindResponseOneMaterialMax = 200;
+
+export const updateCustomerFindResponseOnePriceMin = 0;
+
+export const updateCustomerFindResponseOneCurrencyMin = 3;
+export const updateCustomerFindResponseOneCurrencyMax = 3;
+
+export const updateCustomerFindResponseOneConfigurationVariantMax = 500;
+
+export const updateCustomerFindResponseOneNotesMax = 1000;
+
+export const updateCustomerFindResponseOneImportImageUrlMax = 4096;
+
+
+
+export const UpdateCustomerFindResponse = zod.object({
+  "name": zod.string().min(1).max(updateCustomerFindResponseOneNameMax),
+  "category": zod.string().min(1).max(updateCustomerFindResponseOneCategoryMax),
+  "productSubcategory": zod.string().min(1).max(updateCustomerFindResponseOneProductSubcategoryMax),
+  "sourceUrl": zod.string().max(updateCustomerFindResponseOneSourceUrlMax).nullish(),
+  "brand": zod.string().max(updateCustomerFindResponseOneBrandMax).nullish(),
+  "store": zod.string().max(updateCustomerFindResponseOneStoreMax).nullish(),
+  "widthIn": zod.number().gt(updateCustomerFindResponseOneWidthInExclusiveMin).max(updateCustomerFindResponseOneWidthInMax).nullish(),
+  "depthIn": zod.number().gt(updateCustomerFindResponseOneDepthInExclusiveMin).max(updateCustomerFindResponseOneDepthInMax).nullish(),
+  "heightIn": zod.number().gt(updateCustomerFindResponseOneHeightInExclusiveMin).max(updateCustomerFindResponseOneHeightInMax).nullish(),
+  "dimensionProvenance": zod.enum(['customer-supplied', 'product-page', 'unknown']).optional(),
+  "color": zod.string().max(updateCustomerFindResponseOneColorMax).nullish(),
+  "material": zod.string().max(updateCustomerFindResponseOneMaterialMax).nullish(),
+  "price": zod.number().min(updateCustomerFindResponseOnePriceMin).nullish(),
+  "currency": zod.string().min(updateCustomerFindResponseOneCurrencyMin).max(updateCustomerFindResponseOneCurrencyMax).optional(),
+  "configurationVariant": zod.string().max(updateCustomerFindResponseOneConfigurationVariantMax).nullish(),
+  "notes": zod.string().max(updateCustomerFindResponseOneNotesMax).nullish(),
+  "importImageUrl": zod.string().max(updateCustomerFindResponseOneImportImageUrlMax).nullish()
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "origin": zod.enum(['customer_find']),
+  "version": zod.number(),
+  "imageUrl": zod.string().nullable(),
+  "browseCategory": zod.enum(['furniture', 'rugs', 'lighting', 'storage-built-ins', 'window-treatments', 'decor', 'kitchen-bath', 'architectural-remodel']).optional().describe('Version-one customer browsing taxonomy shared with catalog-import previews.'),
+  "browseSubcategory": zod.string().optional(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+
+
+export const PreviewCustomerFindImportParams = zod.object({
+  "projectId": zod.coerce.string().uuid()
+})
+
+export const PreviewCustomerFindImportHeader = zod.object({
+  "X-Customer-Project-Token": zod.string()
+})
+
+export const previewCustomerFindImportBodyUrlMax = 4096;
+
+
+
+export const PreviewCustomerFindImportBody = zod.object({
+  "url": zod.string().min(1).max(previewCustomerFindImportBodyUrlMax)
+})
+
+export const PreviewCustomerFindImportResponse = zod.object({
+  "reviewStatus": zod.enum(['ready', 'needs_review']),
+  "reviewMessage": zod.string().nullable(),
+  "sourceUrl": zod.string().url(),
+  "name": zod.string(),
+  "retailer": zod.string().nullable(),
+  "brand": zod.string().nullable(),
+  "price": zod.number().nullable(),
+  "currency": zod.string().nullable(),
+  "category": zod.string(),
+  "browseCategory": zod.enum(['furniture', 'rugs', 'lighting', 'storage-built-ins', 'window-treatments', 'decor', 'kitchen-bath', 'architectural-remodel']).optional().describe('Version-one customer browsing taxonomy shared with catalog-import previews.'),
+  "browseSubcategory": zod.string().optional().describe('Stable display taxonomy subtype, derived without changing the renderer\'s product category.'),
+  "widthIn": zod.number().nullable(),
+  "depthIn": zod.number().nullable(),
+  "heightIn": zod.number().nullable(),
+  "diameterIn": zod.number().nullable(),
+  "dimensionsNote": zod.string().nullable(),
+  "availableVariants": zod.array(zod.string()),
+  "imageUrls": zod.array(zod.string().url()),
+  "description": zod.string().nullable(),
+  "notes": zod.string().nullable()
+}).and(zod.object({
+  "color": zod.string().nullish(),
+  "material": zod.string().nullish()
+}))
+
+
 export const GetDraftReviewParams = zod.object({
   "id": zod.coerce.string()
 })
@@ -360,6 +755,7 @@ export const prepareAppDraftBodyProductsMax = 12;
 
 
 export const PrepareAppDraftBody = zod.object({
+  "customerProjectId": zod.string().uuid().optional(),
   "storageKey": zod.string(),
   "sourceToken": zod.string(),
   "roomType": zod.string().min(1).max(prepareAppDraftBodyRoomTypeMax),
@@ -385,6 +781,7 @@ export const PrepareAppDraftBody = zod.object({
   "architectureRequest": zod.string().max(prepareAppDraftBodyArchitectureRequestMax).optional(),
   "products": zod.array(zod.object({
   "productId": zod.string().uuid(),
+  "productSource": zod.enum(['catalog', 'customer_find']).optional(),
   "placementIntent": zod.string().max(prepareAppDraftBodyProductsItemPlacementIntentMax).optional()
 })).min(1).max(prepareAppDraftBodyProductsMax)
 })
@@ -511,6 +908,7 @@ export const prepareAppDraftResponseCorrectionOptionsItemOneDescriptionMax = 350
 
 
 export const PrepareAppDraftResponse = zod.object({
+  "customerProjectId": zod.string().uuid().optional(),
   "id": zod.string(),
   "token": zod.string().optional(),
   "status": zod.enum(['analysis-required', 'analyzing', 'analysis-failed', 'layout-review', 'prepared', 'rendering', 'draft-review-required', 'stopped', 'interrupted']),
@@ -808,6 +1206,7 @@ export const PrepareAppDraftResponse = zod.object({
   "products": zod.array(zod.object({
   "name": zod.string(),
   "productId": zod.string().optional(),
+  "productSource": zod.enum(['catalog', 'customer_find']).optional(),
   "placementIntent": zod.string().optional(),
   "preference": zod.string().optional(),
   "referenceAvailable": zod.boolean().optional()
@@ -945,6 +1344,7 @@ export const getAppDraftResponseCorrectionOptionsItemOneDescriptionMax = 350;
 
 
 export const GetAppDraftResponse = zod.object({
+  "customerProjectId": zod.string().uuid().optional(),
   "id": zod.string(),
   "token": zod.string().optional(),
   "status": zod.enum(['analysis-required', 'analyzing', 'analysis-failed', 'layout-review', 'prepared', 'rendering', 'draft-review-required', 'stopped', 'interrupted']),
@@ -1242,6 +1642,7 @@ export const GetAppDraftResponse = zod.object({
   "products": zod.array(zod.object({
   "name": zod.string(),
   "productId": zod.string().optional(),
+  "productSource": zod.enum(['catalog', 'customer_find']).optional(),
   "placementIntent": zod.string().optional(),
   "preference": zod.string().optional(),
   "referenceAvailable": zod.boolean().optional()
@@ -1380,6 +1781,7 @@ export const executeAppDraftResponseCorrectionOptionsItemOneDescriptionMax = 350
 
 
 export const ExecuteAppDraftResponse = zod.object({
+  "customerProjectId": zod.string().uuid().optional(),
   "id": zod.string(),
   "token": zod.string().optional(),
   "status": zod.enum(['analysis-required', 'analyzing', 'analysis-failed', 'layout-review', 'prepared', 'rendering', 'draft-review-required', 'stopped', 'interrupted']),
@@ -1677,6 +2079,7 @@ export const ExecuteAppDraftResponse = zod.object({
   "products": zod.array(zod.object({
   "name": zod.string(),
   "productId": zod.string().optional(),
+  "productSource": zod.enum(['catalog', 'customer_find']).optional(),
   "placementIntent": zod.string().optional(),
   "preference": zod.string().optional(),
   "referenceAvailable": zod.boolean().optional()
@@ -1817,6 +2220,7 @@ export const prepareCustomerSelectionResponseCorrectionOptionsItemOneDescription
 
 
 export const PrepareCustomerSelectionResponse = zod.object({
+  "customerProjectId": zod.string().uuid().optional(),
   "id": zod.string(),
   "token": zod.string().optional(),
   "status": zod.enum(['analysis-required', 'analyzing', 'analysis-failed', 'layout-review', 'prepared', 'rendering', 'draft-review-required', 'stopped', 'interrupted']),
@@ -2114,6 +2518,7 @@ export const PrepareCustomerSelectionResponse = zod.object({
   "products": zod.array(zod.object({
   "name": zod.string(),
   "productId": zod.string().optional(),
+  "productSource": zod.enum(['catalog', 'customer_find']).optional(),
   "placementIntent": zod.string().optional(),
   "preference": zod.string().optional(),
   "referenceAvailable": zod.boolean().optional()
@@ -2254,6 +2659,7 @@ export const analyzeCustomerRoomResponseCorrectionOptionsItemOneDescriptionMax =
 
 
 export const AnalyzeCustomerRoomResponse = zod.object({
+  "customerProjectId": zod.string().uuid().optional(),
   "id": zod.string(),
   "token": zod.string().optional(),
   "status": zod.enum(['analysis-required', 'analyzing', 'analysis-failed', 'layout-review', 'prepared', 'rendering', 'draft-review-required', 'stopped', 'interrupted']),
@@ -2551,6 +2957,7 @@ export const AnalyzeCustomerRoomResponse = zod.object({
   "products": zod.array(zod.object({
   "name": zod.string(),
   "productId": zod.string().optional(),
+  "productSource": zod.enum(['catalog', 'customer_find']).optional(),
   "placementIntent": zod.string().optional(),
   "preference": zod.string().optional(),
   "referenceAvailable": zod.boolean().optional()
@@ -2744,6 +3151,7 @@ export const updateCustomerMeasurementsResponseCorrectionOptionsItemOneDescripti
 
 
 export const UpdateCustomerMeasurementsResponse = zod.object({
+  "customerProjectId": zod.string().uuid().optional(),
   "id": zod.string(),
   "token": zod.string().optional(),
   "status": zod.enum(['analysis-required', 'analyzing', 'analysis-failed', 'layout-review', 'prepared', 'rendering', 'draft-review-required', 'stopped', 'interrupted']),
@@ -3041,6 +3449,7 @@ export const UpdateCustomerMeasurementsResponse = zod.object({
   "products": zod.array(zod.object({
   "name": zod.string(),
   "productId": zod.string().optional(),
+  "productSource": zod.enum(['catalog', 'customer_find']).optional(),
   "placementIntent": zod.string().optional(),
   "preference": zod.string().optional(),
   "referenceAvailable": zod.boolean().optional()
@@ -3207,6 +3616,7 @@ export const updateSavedArrangementResponseCorrectionOptionsItemOneDescriptionMa
 
 
 export const UpdateSavedArrangementResponse = zod.object({
+  "customerProjectId": zod.string().uuid().optional(),
   "id": zod.string(),
   "token": zod.string().optional(),
   "status": zod.enum(['analysis-required', 'analyzing', 'analysis-failed', 'layout-review', 'prepared', 'rendering', 'draft-review-required', 'stopped', 'interrupted']),
@@ -3504,6 +3914,7 @@ export const UpdateSavedArrangementResponse = zod.object({
   "products": zod.array(zod.object({
   "name": zod.string(),
   "productId": zod.string().optional(),
+  "productSource": zod.enum(['catalog', 'customer_find']).optional(),
   "placementIntent": zod.string().optional(),
   "preference": zod.string().optional(),
   "referenceAvailable": zod.boolean().optional()

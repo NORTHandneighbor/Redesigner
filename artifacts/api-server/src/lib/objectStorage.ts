@@ -244,6 +244,18 @@ export class ObjectStorageService {
   }
 
   /** Catalog files are product-scoped and are never anonymous guest uploads. */
+  async uploadCustomerFindBuffer(buffer: Buffer, findId: string): Promise<string> {
+    if (!/^[0-9a-f-]{36}$/i.test(findId)) throw new Error("Invalid Customer Find identity");
+    const objectName = `customer-finds/${findId}/${randomUUID()}.png`;
+    const fullPath = `${this.getPrivateObjectDir().replace(/\/$/, "")}/${objectName}`;
+    const parsed = parseObjectPath(fullPath);
+    await objectStorageClient.bucket(parsed.bucketName).file(parsed.objectName).save(buffer, {
+      contentType: "image/png", resumable: false, validation: "crc32c",
+      preconditionOpts: { ifGenerationMatch: 0 },
+    });
+    return `/objects/${objectName}`;
+  }
+
   async uploadCatalogBuffer(
     buffer: Buffer, contentType: string, productId: string, imageId: string = randomUUID(),
   ): Promise<string> {

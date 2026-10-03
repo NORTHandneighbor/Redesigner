@@ -34,7 +34,13 @@ import type {
   CreateDraftRevision,
   CreateHomeImageRequest,
   CreateHomeImageVariantRequest,
+  CustomerFind,
+  CustomerFindImageInput,
+  CustomerFindImportDraft,
+  CustomerFindInput,
+  CustomerFindUrlInput,
   CustomerMeasurements,
+  CustomerProjectAccess,
   DeleteCatalogItem200,
   DesignerRoomDetail,
   DesignerRoomSummary,
@@ -111,6 +117,412 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getCreateCustomerProjectUrl = () => {
+
+
+
+
+  return `/api/customer-projects`
+}
+
+export const createCustomerProject = async ( options?: RequestInit): Promise<CustomerProjectAccess> => {
+
+  return customFetch<CustomerProjectAccess>(getCreateCustomerProjectUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getCreateCustomerProjectMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCustomerProject>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCustomerProject>>, TError,void, TContext> => {
+
+const mutationKey = ['createCustomerProject'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCustomerProject>>, void> = () => {
+
+
+          return  createCustomerProject(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCustomerProjectMutationResult = NonNullable<Awaited<ReturnType<typeof createCustomerProject>>>
+
+    export type CreateCustomerProjectMutationError = ErrorType<unknown>
+
+    export const useCreateCustomerProject = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCustomerProject>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createCustomerProject>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getCreateCustomerProjectMutationOptions(options));
+    }
+
+export const getListCustomerFindsUrl = (projectId: string,) => {
+
+
+
+
+  return `/api/customer-projects/${projectId}/finds`
+}
+
+export const listCustomerFinds = async (projectId: string, options?: RequestInit): Promise<CustomerFind[]> => {
+
+  return customFetch<CustomerFind[]>(getListCustomerFindsUrl(projectId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCustomerFindsQueryKey = (projectId: string,) => {
+    return [
+    `/api/customer-projects/${projectId}/finds`
+    ] as const;
+    }
+
+
+export const getListCustomerFindsQueryOptions = <TData = Awaited<ReturnType<typeof listCustomerFinds>>, TError = ErrorType<unknown>>(projectId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCustomerFinds>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCustomerFindsQueryKey(projectId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCustomerFinds>>> = ({ signal }) => listCustomerFinds(projectId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: projectId !== null && projectId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCustomerFinds>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListCustomerFindsQueryResult = NonNullable<Awaited<ReturnType<typeof listCustomerFinds>>>
+export type ListCustomerFindsQueryError = ErrorType<unknown>
+
+
+
+export function useListCustomerFinds<TData = Awaited<ReturnType<typeof listCustomerFinds>>, TError = ErrorType<unknown>>(
+ projectId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCustomerFinds>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListCustomerFindsQueryOptions(projectId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateCustomerFindUrl = (projectId: string,) => {
+
+
+
+
+  return `/api/customer-projects/${projectId}/finds`
+}
+
+export const createCustomerFind = async (projectId: string,
+    customerFindInput: CustomerFindInput, options?: RequestInit): Promise<CustomerFind> => {
+
+  return customFetch<CustomerFind>(getCreateCustomerFindUrl(projectId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(customerFindInput)
+  }
+);}
+
+
+
+
+export const getCreateCustomerFindMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCustomerFind>>, TError,{projectId: string;data: BodyType<CustomerFindInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCustomerFind>>, TError,{projectId: string;data: BodyType<CustomerFindInput>}, TContext> => {
+
+const mutationKey = ['createCustomerFind'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCustomerFind>>, {projectId: string;data: BodyType<CustomerFindInput>}> = (props) => {
+          const {projectId,data} = props ?? {};
+
+          return  createCustomerFind(projectId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCustomerFindMutationResult = NonNullable<Awaited<ReturnType<typeof createCustomerFind>>>
+    export type CreateCustomerFindMutationBody = BodyType<CustomerFindInput>
+    export type CreateCustomerFindMutationError = ErrorType<unknown>
+
+    export const useCreateCustomerFind = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCustomerFind>>, TError,{projectId: string;data: BodyType<CustomerFindInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createCustomerFind>>,
+        TError,
+        {projectId: string;data: BodyType<CustomerFindInput>},
+        TContext
+      > => {
+      return useMutation(getCreateCustomerFindMutationOptions(options));
+    }
+
+export const getUpdateCustomerFindUrl = (projectId: string,
+    findId: string,) => {
+
+
+
+
+  return `/api/customer-projects/${projectId}/finds/${findId}`
+}
+
+export const updateCustomerFind = async (projectId: string,
+    findId: string,
+    customerFindInput: CustomerFindInput, options?: RequestInit): Promise<CustomerFind> => {
+
+  return customFetch<CustomerFind>(getUpdateCustomerFindUrl(projectId,findId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(customerFindInput)
+  }
+);}
+
+
+
+
+export const getUpdateCustomerFindMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCustomerFind>>, TError,{projectId: string;findId: string;data: BodyType<CustomerFindInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCustomerFind>>, TError,{projectId: string;findId: string;data: BodyType<CustomerFindInput>}, TContext> => {
+
+const mutationKey = ['updateCustomerFind'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCustomerFind>>, {projectId: string;findId: string;data: BodyType<CustomerFindInput>}> = (props) => {
+          const {projectId,findId,data} = props ?? {};
+
+          return  updateCustomerFind(projectId,findId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCustomerFindMutationResult = NonNullable<Awaited<ReturnType<typeof updateCustomerFind>>>
+    export type UpdateCustomerFindMutationBody = BodyType<CustomerFindInput>
+    export type UpdateCustomerFindMutationError = ErrorType<unknown>
+
+    export const useUpdateCustomerFind = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCustomerFind>>, TError,{projectId: string;findId: string;data: BodyType<CustomerFindInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCustomerFind>>,
+        TError,
+        {projectId: string;findId: string;data: BodyType<CustomerFindInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateCustomerFindMutationOptions(options));
+    }
+
+export const getPreviewCustomerFindImportUrl = (projectId: string,) => {
+
+
+
+
+  return `/api/customer-projects/${projectId}/finds/import`
+}
+
+export const previewCustomerFindImport = async (projectId: string,
+    customerFindUrlInput: CustomerFindUrlInput, options?: RequestInit): Promise<CustomerFindImportDraft> => {
+
+  return customFetch<CustomerFindImportDraft>(getPreviewCustomerFindImportUrl(projectId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(customerFindUrlInput)
+  }
+);}
+
+
+
+
+export const getPreviewCustomerFindImportMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewCustomerFindImport>>, TError,{projectId: string;data: BodyType<CustomerFindUrlInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewCustomerFindImport>>, TError,{projectId: string;data: BodyType<CustomerFindUrlInput>}, TContext> => {
+
+const mutationKey = ['previewCustomerFindImport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewCustomerFindImport>>, {projectId: string;data: BodyType<CustomerFindUrlInput>}> = (props) => {
+          const {projectId,data} = props ?? {};
+
+          return  previewCustomerFindImport(projectId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewCustomerFindImportMutationResult = NonNullable<Awaited<ReturnType<typeof previewCustomerFindImport>>>
+    export type PreviewCustomerFindImportMutationBody = BodyType<CustomerFindUrlInput>
+    export type PreviewCustomerFindImportMutationError = ErrorType<unknown>
+
+    export const usePreviewCustomerFindImport = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewCustomerFindImport>>, TError,{projectId: string;data: BodyType<CustomerFindUrlInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof previewCustomerFindImport>>,
+        TError,
+        {projectId: string;data: BodyType<CustomerFindUrlInput>},
+        TContext
+      > => {
+      return useMutation(getPreviewCustomerFindImportMutationOptions(options));
+    }
+
+export const getUploadCustomerFindImageUrl = (projectId: string,
+    findId: string,) => {
+
+
+
+
+  return `/api/customer-projects/${projectId}/finds/${findId}/image`
+}
+
+/**
+ * Multipart image, validated as a decoded PNG, JPEG or WebP without vision.
+ */
+export const uploadCustomerFindImage = async (projectId: string,
+    findId: string,
+    customerFindImageInput?: CustomerFindImageInput, options?: RequestInit): Promise<CustomerFind> => {
+    const formData = new FormData();
+if(customerFindImageInput?.image !== undefined) {
+ formData.append(`image`, customerFindImageInput.image);
+ }
+
+  return customFetch<CustomerFind>(getUploadCustomerFindImageUrl(projectId,findId),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+export const getUploadCustomerFindImageMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadCustomerFindImage>>, TError,{projectId: string;findId: string;data?: BodyType<CustomerFindImageInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadCustomerFindImage>>, TError,{projectId: string;findId: string;data?: BodyType<CustomerFindImageInput>}, TContext> => {
+
+const mutationKey = ['uploadCustomerFindImage'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadCustomerFindImage>>, {projectId: string;findId: string;data?: BodyType<CustomerFindImageInput>}> = (props) => {
+          const {projectId,findId,data} = props ?? {};
+
+          return  uploadCustomerFindImage(projectId,findId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadCustomerFindImageMutationResult = NonNullable<Awaited<ReturnType<typeof uploadCustomerFindImage>>>
+    export type UploadCustomerFindImageMutationBody = BodyType<CustomerFindImageInput> | undefined
+    export type UploadCustomerFindImageMutationError = ErrorType<unknown>
+
+    export const useUploadCustomerFindImage = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadCustomerFindImage>>, TError,{projectId: string;findId: string;data?: BodyType<CustomerFindImageInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof uploadCustomerFindImage>>,
+        TError,
+        {projectId: string;findId: string;data?: BodyType<CustomerFindImageInput>},
+        TContext
+      > => {
+      return useMutation(getUploadCustomerFindImageMutationOptions(options));
+    }
 
 export const getGetDraftReviewUrl = (id: string,) => {
 

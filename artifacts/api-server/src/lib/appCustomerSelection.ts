@@ -20,6 +20,8 @@ const json = (x: unknown) => Buffer.from(JSON.stringify(x, null, 2) + "\n");
 export interface SavedSelection {
   roomType: string; direction: string; sourceSha256: string;
   products: Array<{
+    productSource?: "catalog" | "customer_find";
+    findSnapshot?: Record<string, unknown>;
     candidate: CustomerCatalogSelection["candidate"];
     preference: string;
     dimensions?: { widthIn?: number | null; depthIn?: number | null; heightIn?: number | null };
@@ -60,14 +62,27 @@ export async function saveCustomerSelection(
   for (const [i, selected] of data.products.entries()) {
     let resolved: CustomerCatalogSelection;
     try {
-      const legacy = d.selection ? null : await d.product(selected.productId);
-      resolved = d.selection ? await d.selection(selected.productId)
-        : { candidate: legacy!.candidate, references: [{ bytes: legacy!.bytes }] };
+      if (selected.productSource === "customer_find") {
+        assert(data.customerFlow && data.customerProjectId && d.findSelection, "Authorized Customer Find resolver is required");
+        resolved = await d.findSelection(data.customerProjectId, selected.productId);
+      } else {
+        const legacy = d.selection ? null : await d.product(selected.productId);
+        resolved = d.selection ? await d.selection(selected.productId)
+          : { candidate: legacy!.candidate, references: [{ bytes: legacy!.bytes }] };
+      }
       assert.equal(resolved.candidate.id, selected.productId, "Catalog resolver changed selected product identity");
-    } catch {
+    } catch (error) {
+      if (selected.productSource === "customer_find") throw error;
       // Explicit unavailable entry, not an invented furniture substitute. It blocks image preparation.
       resolved = { candidate: { id: selected.productId, name: "Unavailable catalog product", category: "unknown" },
         references: [{ error: "The selected catalog product or required photo is unavailable." }] };
+    }
+    if (resolved.productSource === "customer_find" && resolved.dimensionProvenance === "customer-supplied") {
+      const dims = { ...data.measurements?.productDimensionsIn?.[selected.productId] };
+      for (const k of ["widthIn", "depthIn", "heightIn"] as const)
+        if (dims[k] === undefined && resolved[k] != null) dims[k] = resolved[k]!;
+      if (Object.keys(dims).length) data.measurements = { ...data.measurements,
+        productDimensionsIn: { ...data.measurements?.productDimensionsIn, [selected.productId]: dims } };
     }
     const preference = selected.placementIntent.trim();
     const references = [];
@@ -82,16 +97,19 @@ export async function saveCustomerSelection(
       }
     }
     saved.products.push({ candidate: resolved.candidate, preference, references,
+      ...(resolved.productSource === "customer_find" ? { productSource: resolved.productSource, findSnapshot: resolved.findSnapshot } : {}),
       dimensions: { widthIn: resolved.widthIn, depthIn: resolved.depthIn, heightIn: resolved.heightIn } });
   }
   const capacity = checkReferenceCapacity(saved.products.map(p => ({
     productId: p.candidate.id, required: p.references.length, available: p.references.filter(r => r.sha256).length,
   })));
   const state: DraftState = {
+    ...(data.customerProjectId ? { customerProjectId: data.customerProjectId } : {}),
     id, status: "analysis-required", approved: false, estimatedFit: true,
     roomType: data.roomType, direction: data.direction,
     createdAt: new Date().toISOString(), executeBefore: Number(data.sourceToken.split(".")[0]) * 1000,
     products: saved.products.map(p => ({ productId: p.candidate.id, name: p.candidate.name,
+      ...(p.productSource ? { productSource: p.productSource } : {}),
       preference: p.preference,
       referenceAvailable: Boolean(p.references[0]?.sha256) })),
     referenceCapacity: capacity, measurements: data.measurements ?? {}, architectureRequest: data.architectureRequest ?? "",

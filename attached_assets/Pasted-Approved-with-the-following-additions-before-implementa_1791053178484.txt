@@ -1,0 +1,97 @@
+Approved with the following additions before implementation.
+
+Please implement the proposed My Finds / Customer Find system as described, while preserving all existing catalog, planning, measurement, product-selection, affiliate, and rendering behavior.
+
+Make these architectural adjustments:
+
+1. Future reusable My Finds library
+
+For this first version, Customer Finds may remain attached to the current project as proposed.
+
+However, structure the data model so that in the future a signed-in customer can reuse a saved Find across multiple room projects without recreating the product.
+
+Do not build the full cross-project library UI yet. Just avoid a data structure that would make this difficult later.
+
+2. Preserve the customer’s original source
+
+Every URL-imported Customer Find must retain its original source URL.
+
+In My Finds, provide a clear “View original product” link when a source URL exists.
+
+Never replace, modify, redirect, or add North + Neighbor affiliate tracking to a customer-provided outside URL.
+
+3. Prepare for future “Find similar in North + Neighbor”
+
+Do not build recommendation matching yet.
+
+However, keep normalized fields such as category, subcategory/product type, dimensions, color, material, brand/store, configuration/variant, and price so a future similarity feature can compare Customer Finds with North + Neighbor catalog products.
+
+4. Customer Find input
+
+Keep the proposed three methods:
+
+* Paste product URL
+* Upload product image or screenshot
+* Enter product manually
+
+A pasted URL may populate only information that can be reliably extracted. Never guess missing dimensions, variants, colors, prices, or configuration.
+
+All imported information must appear in an editable review screen before the Find is saved.
+
+5. Image requirement
+
+A Customer Find may be saved without an image, but it cannot enter image rendering until it has a usable product image.
+
+Make that requirement obvious to the customer rather than silently excluding the product.
+
+6. Dimensions and fit
+
+Missing dimensions must remain null/unknown.
+
+If dimensions needed for fit analysis are missing, show:
+“Fit not verified — add dimensions to check fit.”
+
+Customer-entered dimensions should carry customer-supplied provenance and should feed the same existing measurement/clearance logic used by catalog products.
+
+Do not treat manually entered dimensions as physically verified room fit.
+
+7. Selection behavior
+
+Customer Finds and North + Neighbor catalog items should share the existing 12-product selection limit and counter.
+
+Every selected product must remain visible in the review step. Never silently remove, substitute, or drop a Customer Find.
+
+8. Keep the systems separate
+
+Customer Finds must not:
+
+* become permanent catalog products
+* alter catalog IDs
+* alter affiliate links
+* alter catalog categories or sorting
+* receive affiliate tracking automatically
+* be accessible through another customer’s/project’s authorization
+
+9. Preserve previous results
+
+Editing a Customer Find later must not modify previously prepared arrangements or completed renders. Those should retain snapshots of the exact product data/image used at that time.
+
+10. Build and test safely
+
+Implement this using mocked/offline URL imports, images, planning and rendering during development.
+
+Do not make a live vision request or paid image-generation request.
+
+Test desktop plus 375px, 390px and 430px mobile widths.
+
+After implementation, stop and show me:
+
+* the new customer-facing My Finds flow
+* the Add Customer Find screen
+* URL import review screen
+* screenshot/manual entry flow
+* how a Customer Find appears beside catalog products
+* how selected Customer Finds enter the existing arrangement review
+* confirmation that the permanent affiliate catalog remained unchanged
+
+* Do not add the future “Find similar in North + Neighbor” feature yet.

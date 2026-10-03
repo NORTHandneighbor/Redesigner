@@ -11,6 +11,7 @@ export function createAppDraftRouter(deps: {
   validToken(id: string, token: string): boolean;
   read(id: string, name: string): Promise<Buffer>;
   limit?(scope: "prepare" | "execute" | "analyze", key: string): Promise<boolean>;
+  authorizeFinds?(projectId: string, token: string, ids: string[]): Promise<boolean>;
 }) {
   const router = Router();
   router.use("/image-gen/drafts", (_req, res, next) => {
@@ -24,6 +25,11 @@ export function createAppDraftRouter(deps: {
       detail: parsed.error.issues.map(issue => `${issue.path.join(".")}: ${issue.message}`).join("; ") }); return; }
     const data = { ...parsed.data, direction: parsed.data.direction ?? "",
       products: parsed.data.products.map(p => ({ ...p, placementIntent: p.placementIntent ?? "" })) };
+    const findIds = data.products.filter(p => p.productSource === "customer_find").map(p => p.productId);
+    if (findIds.length && (!data.customerFlow || !data.customerProjectId || !deps.authorizeFinds ||
+      !await deps.authorizeFinds(data.customerProjectId, req.get("X-Customer-Project-Token") ?? "", findIds))) {
+      res.status(403).json({ error: "Customer Finds must belong to your current authorized room project." }); return;
+    }
     if (!data.customerFlow && (data.products.length > 3 || !data.direction.trim() || data.products.some(p => !p.placementIntent.trim()))) {
       res.status(400).json({ error: "For an automatic proposed layout, use the customer selection flow. Legacy drafts require one to three products and explicit placements." }); return;
     }

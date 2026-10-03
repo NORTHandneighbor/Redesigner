@@ -469,3 +469,46 @@ export async function inspectProductUrl(inputUrl: string): Promise<CatalogImport
   const { url, html, blocked } = await fetchRetailerPage(inputUrl.trim());
   return blocked ? createBlockedCatalogImportDraft(url, html) : parseCatalogImportHtml(url, html);
 }
+
+/** Customer-only extraction. The affiliate catalog importer retains its existing behavior. */
+function customerFindDimension(value: unknown): number | null {
+  const scales: Record<string, number> = { inh: 1, in: 1, inch: 1, inches: 1, cmt: 1 / 2.54,
+    cm: 1 / 2.54, mmt: 1 / 25.4, mm: 1 / 25.4, mtr: 39.3700787, m: 39.3700787,
+    fot: 12, ft: 12, foot: 12, feet: 12 };
+  let raw: unknown, unit: string;
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const q = value as Record<string, unknown>;
+    raw = q.value;
+    unit = String(q.unitCode ?? q.unitText ?? "").toLowerCase().split("/").at(-1) ?? "";
+  } else if (typeof value === "string") {
+    const match = value.match(/^\s*(\d+(?:\.\d+)?)\s*(inches?|in|cm|mm|m|ft|feet|foot|["”])\s*$/i);
+    if (!match) return null;
+    raw = Number(match[1]); unit = /["”]/.test(match[2]) ? "in" : match[2].toLowerCase();
+  } else return null; // An unlabelled number is not proof of inches.
+  const n = typeof raw === "number" ? raw : typeof raw === "string" && /^\d+(?:\.\d+)?$/.test(raw) ? Number(raw) : NaN;
+  const inches = n * (scales[unit] ?? NaN);
+  return Number.isFinite(inches) && inches > 0 && inches <= 1200 ? Number(inches.toFixed(2)) : null;
+}
+export function parseCustomerFindImportHtml(pageUrl: URL | string, html: string, blocked = false): CatalogImportDraft & { color: string | null; material: string | null } {
+  const url = typeof pageUrl === "string" ? new URL(pageUrl) : pageUrl;
+  const draft = blocked ? createBlockedCatalogImportDraft(url, html) : parseCatalogImportHtml(url, html);
+  const product = productObject(parseJsonLd(html));
+  const offers = product?.offers && typeof product.offers === "object" && !Array.isArray(product.offers)
+    ? product.offers as Record<string, unknown> : null;
+  // Aggregate lowPrice is a range, not the price of the customer's chosen SKU.
+  const price = numberValue(offers?.price) ?? numberValue(metaValue(html, ["product:price:amount"]));
+  const ambiguous = draft.availableVariants.length > 1;
+  const rawCategory = typeof product?.category === "string" ? product.category : metaValue(html, ["product:category"]);
+  const category = (rawCategory ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return { ...draft, category, ...classifyProduct({ name: draft.name, category }), price: ambiguous ? null : price,
+    widthIn: ambiguous ? null : customerFindDimension(product?.width),
+    depthIn: ambiguous ? null : customerFindDimension(product?.depth),
+    heightIn: ambiguous ? null : customerFindDimension(product?.height),
+    diameterIn: ambiguous ? null : customerFindDimension(product?.diameter),
+    color: ambiguous ? null : (typeof product?.color === "string" ? product.color : null),
+    material: ambiguous ? null : (typeof product?.material === "string" ? product.material : null) };
+}
+export async function inspectCustomerFindUrl(inputUrl: string) {
+  const { url, html, blocked } = await fetchRetailerPage(inputUrl);
+  return parseCustomerFindImportHtml(url, html, blocked);
+}

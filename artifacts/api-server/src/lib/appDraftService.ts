@@ -27,13 +27,15 @@ import type { renderDraftRevision } from "./draftRevisionRenderer.js";
 export interface DraftPrepareInput {
   storageKey: string; sourceToken: string; roomType: string; direction: string;
   customerFlow?: boolean;
+  customerProjectId?: string;
   measurements?: CustomerMeasurements;
   architectureRequest?: string;
-  products: Array<{ productId: string; placementIntent: string }>;
+  products: Array<{ productId: string; placementIntent: string; productSource?: "catalog" | "customer_find" }>;
 }
 export interface DraftState {
   id: string; status: "analysis-required" | "analyzing" | "analysis-failed" | "layout-review" | "prepared" | "rendering" | "draft-review-required" | "stopped" | "interrupted";
-  approved: boolean; estimatedFit: true; products: Array<{ productId?: string; name: string; placementIntent?: string; preference?: string; referenceAvailable?: boolean }>;
+  approved: boolean; estimatedFit: true; products: Array<{ productId?: string; name: string; placementIntent?: string; preference?: string; referenceAvailable?: boolean; productSource?: "catalog" | "customer_find" }>;
+  customerProjectId?: string;
   roomType?: string; direction?: string;
   compilerWordCount?: number;
   proposal?: CustomerLayoutProposal;
@@ -56,6 +58,7 @@ export interface AppDraftDependencies {
   source(key: string): Promise<Buffer>;
   product(id: string): Promise<{ candidate: V2RendererCatalogCandidate & { id: string }; bytes: Buffer }>;
   selection?(id: string): Promise<CustomerCatalogSelection>;
+  findSelection?(projectId: string, id: string): Promise<CustomerCatalogSelection>;
   proposeLayout?(products: Array<LayoutProduct & { id: string; placementPreference?: string; configurationGuidance?: string[] }>): Promise<UnmeasuredLayoutProposal>;
   analyzeRoom?(input: { id: string; sourceSha256: string; roomType: string; attempt: number }): Promise<PhotoRoomAnalysis | null>;
   planRoom?(analysis: PhotoRoomAnalysis, measurements: EffectiveMeasurements, products: CustomerLayoutProduct[], architectureRequest: string): Promise<PhotoAwareLayoutProposal>;
@@ -64,6 +67,9 @@ export interface AppDraftDependencies {
   writeReview?(id: string, expectedVersion: number, bytes: Buffer): Promise<void>;
 }
 export interface CustomerCatalogSelection {
+  productSource?: "catalog" | "customer_find";
+  findSnapshot?: Record<string, unknown>;
+  dimensionProvenance?: "customer-supplied" | "product-page" | "unknown";
   candidate: V2RendererCatalogCandidate & { id: string };
   references: Array<{ bytes?: Buffer; error?: string }>;
   widthIn?: number | null; depthIn?: number | null; heightIn?: number | null;

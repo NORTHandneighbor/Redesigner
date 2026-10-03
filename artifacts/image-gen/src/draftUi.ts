@@ -28,7 +28,7 @@ export type Measurements = {
   productDimensionsIn?: Record<string, { widthIn?: number; depthIn?: number; heightIn?: number }>;
 };
 export type Status = {
-  id: string; token?: string;
+  id: string; token?: string; customerProjectId?: string;
   status: 'analysis-required' | 'analyzing' | 'analysis-failed' | 'layout-review' | 'prepared' | 'rendering' | 'draft-review-required' | 'stopped' | 'interrupted';
   roomType?: string; direction?: string; error?: string; analysisError?: string; architectureRequest?: string;
   proposal?: Proposal; referenceCapacity?: Capacity;
@@ -36,7 +36,7 @@ export type Status = {
   arrangementRevision?: number;
   objectCorrections?: HomeownerObjectCorrection[];
   correctionOptions?: HomeownerCorrectionOption[];
-  products: Array<{ name: string; productId?: string; placementIntent?: string; preference?: string; referenceAvailable?: boolean }>;
+  products: Array<{ name: string; productId?: string; productSource?: 'catalog' | 'customer_find'; placementIntent?: string; preference?: string; referenceAvailable?: boolean }>;
 };
 /** Parse an optional positive number string. Blank is valid and omitted. */
 export function parsePos(s: string, max: number): { v?: number; err?: string } {

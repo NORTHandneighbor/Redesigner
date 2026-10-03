@@ -5,9 +5,11 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { AppDraftPreparationInputProductsItemProductSource } from './appDraftPreparationInputProductsItemProductSource';
 
 export type AppDraftPreparationInputProductsItem = {
   productId: string;
+  productSource?: AppDraftPreparationInputProductsItemProductSource;
   /** @maxLength 500 */
   placementIntent?: string;
 };

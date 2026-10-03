@@ -1,0 +1,17 @@
+.mf-badge { display: inline-block; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; background: #e9e2c6; color: #4a5030; border: 1px solid #b9b27f; border-radius: 999px; padding: 2px 8px; }
+.mf-note { font-size: 13px; color: #55553f; margin: 4px 0; }
+.mf-warn { font-size: 13px; color: #6b4a00; background: #fff6d8; border: 1px solid #d6aa4a; border-radius: 8px; padding: 8px; margin: 6px 0; }
+.mf-err { color: #9b2c1f; font-size: 13px; }
+.mf-card { display: grid; gap: 6px; align-content: start; }
+.mf-ph { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; font-size: 13px; color: #6b6e4d; background: #f3efe4; border: 1px solid #d9d2bf; border-radius: 8px; text-align: center; padding: 8px; }
+.mf-actions { display: grid; gap: 6px; }
+.mf-form { display: grid; gap: 12px; }
+.mf-form label { display: grid; gap: 4px; font-size: 14px; }
+.mf-form input, .mf-form select, .mf-form textarea { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #d9d2bf; border-radius: 6px; font: inherit; }
+.mf-form input[readonly] { background: #f3efe4; }
+.mf-row3 { display: grid; gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mf-row2 { display: grid; gap: 8px; grid-template-columns: 2fr 1fr; }
+.mf-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.mf-seg button { flex: 1 1 140px; min-height: 44px; border: 1px solid #292923; border-radius: 8px; background: transparent; font: inherit; cursor: pointer; }
+.mf-seg button[aria-pressed=true] { background: #4a5030; color: #f6f1e4; border-color: #4a5030; }
+.mf-sheet .cc-sheet-panel { max-width: 640px; }

@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BrowseProduct } from '@workspace/catalog-browser';
 import { CustomerCatalog } from './CustomerCatalog';
+import { MyFinds } from './MyFinds';
+import { bindFindsToDraft, clearFindContext, findHeaders, persistFindSelection, useCustomerFinds } from './customerFinds';
 import { ProposedLayout } from './ProposedLayout';
 import { PostRenderReview } from './PostRenderReview';
 import { RoomAnalysisReview } from './RoomAnalysisReview';
 import { btn, card, danger, field, ghost, img, ink, line, notice, parsePos, type Measurements, type Status } from './draftUi';
 
 import './customerStudio.css';
+import './myFinds.css';
 import { readDraftRef, persistDraftRef, DEV_DRAFT_KEY, type DraftRef } from './draftSession';
 
 const BASE = import.meta.env.BASE_URL;
@@ -37,7 +40,7 @@ export function DraftStudio({ customer = false, freshStart = false }: { customer
   const [upload, setUpload] = useState<Upload | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadErr, setUploadErr] = useState<string | null>(null);
-  const [picked, setPicked] = useState<Array<{ id: string; intent: string }>>([]);
+  const [picked, setPicked] = useState<Array<{ id: string; intent: string; source?: 'customer_find' }>>([]);
   const [roomType, setRoomType] = useState('living-room');
   const [direction, setDirection] = useState('');
   const [mRoom, setMRoom] = useState({ w: '', l: '', c: '' });
@@ -57,6 +60,17 @@ export function DraftStudio({ customer = false, freshStart = false }: { customer
   const latestFormKey = useRef(formKey);
   latestFormKey.current = formKey;
   useEffect(() => { setFormErr(null); }, [formKey]);
+
+  const finds = useCustomerFinds(customer, ref?.id ?? null);
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current || !finds.finds) return;
+    restored.current = true;
+    const ids = finds.initialSelected.filter((id) => finds.finds!.some((x) => x.id === id)).slice(0, MAX_PICK);
+    if (ids.length) setPicked((p) => [...p, ...ids.filter((id) => !p.some((x) => x.id === id)).map((id) => ({ id, intent: '', source: 'customer_find' as const }))].slice(0, MAX_PICK));
+  }, [finds.finds]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pickedFindKey = picked.filter((x) => x.source === 'customer_find').map((x) => x.id).join(',');
+  useEffect(() => { if (customer && !ref && restored.current) persistFindSelection(pickedFindKey ? pickedFindKey.split(',') : []); }, [customer, ref, pickedFindKey]);
 
   const loadCatalog = useCallback(() => {
     setCatalogErr(null); setCatalog(null);
@@ -151,6 +165,7 @@ export function DraftStudio({ customer = false, freshStart = false }: { customer
   };
 
   const toggle = (id: string) => setPicked((p) => p.some((x) => x.id === id) ? p.filter((x) => x.id !== id) : p.length >= MAX_PICK ? p : [...p, { id, intent: '' }]);
+  const toggleFind = (id: string) => setPicked((p) => p.some((x) => x.id === id) ? p.filter((x) => x.id !== id) : p.length >= MAX_PICK ? p : [...p, { id, intent: '', source: 'customer_find' as const }]);
   const intentsOk = picked.length >= 1 && picked.every((p) => p.intent.length <= 500);
   const dirOk = direction.length <= 300;
   const archOk = arch.length <= 300;
@@ -170,7 +185,7 @@ export function DraftStudio({ customer = false, freshStart = false }: { customer
     try {
       const body: Record<string, unknown> = {
         customerFlow: true, storageKey: upload.storageKey, sourceToken: upload.generateToken, roomType: roomType.trim(),
-        products: picked.map((p) => (p.intent.trim() ? { productId: p.id, placementIntent: p.intent.trim() } : { productId: p.id })),
+        products: picked.map((p) => ({ productId: p.id, ...(p.source === 'customer_find' ? { productSource: 'customer_find' } : {}), ...(p.intent.trim() ? { placementIntent: p.intent.trim() } : {}) })),
       };
       if (direction.trim()) body.direction = direction.trim();
       if (arch.trim()) body.architectureRequest = arch.trim();
@@ -188,11 +203,14 @@ export function DraftStudio({ customer = false, freshStart = false }: { customer
       });
       if (Object.keys(pdi).length) meas.productDimensionsIn = pdi;
       if (Object.keys(meas).length) body.measurements = meas;
-      const r = await fetch('/api/image-gen/drafts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const hasFind = picked.some((p) => p.source === 'customer_find') && !!finds.access;
+      if (hasFind && finds.access) body.customerProjectId = finds.access.projectId;
+      const r = await fetch('/api/image-gen/drafts', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(hasFind && finds.access ? findHeaders(finds.access.token) : {}) }, body: JSON.stringify(body) });
       if (!r.ok) throw new Error(await errText(r));
       const d = await r.json();
       if (latestFormKey.current !== submitted) return;
       const nr = { id: String(d.id), token: String(d.token) };
+      if (customer) bindFindsToDraft(nr.id, finds.access);
       persistDraftRef(customer, nr);
       setAmbiguous(null); setAssets({ products: [] }); setStatus(null); setRef(nr);
     } catch (e) {
@@ -204,6 +222,7 @@ export function DraftStudio({ customer = false, freshStart = false }: { customer
     if (currentRef.current?.id !== r0.id) return;
     if (d && d.id && d.id !== r0.id && d.token) {
       const nr = { id: String(d.id), token: String(d.token) };
+      if (customer) bindFindsToDraft(nr.id, finds.access);
       persistDraftRef(customer, nr);
       currentRef.current = nr;
       setAssets({ products: [] }); setStatus(null); setRef(nr);
@@ -283,7 +302,7 @@ export function DraftStudio({ customer = false, freshStart = false }: { customer
   if (customer) {
     const setPd = (id: string, k: 'w' | 'd' | 'h', v: string) => setMProduct((m) => ({ ...m, [id]: { ...(m[id] ?? { w: '', d: '', h: '' }), [k]: v } }));
     const roomName = (s?: string) => (s ?? '').replace(/-/g, ' ');
-    const names = status?.products.map((p) => p.name).join(', ') || 'none';
+
     return (
       <main className="cs-root">
         <header className="cs-header">
@@ -317,12 +336,13 @@ export function DraftStudio({ customer = false, freshStart = false }: { customer
                 <span className="cs-step">Step 3 · optional</span><h2 id="c3">Where should things go?</h2>
                 <p style={{ marginTop: 0, fontSize: 14 }}>Leave a note blank and we'll suggest a spot. Product sizes are optional too; add them only if you know them.</p>
                 {picked.map((p, i) => {
-                  const name = catalog?.find((c) => c.id === p.id)?.name ?? 'Selected product';
+                  const fd = p.source === 'customer_find' ? finds.finds?.find((c) => c.id === p.id) : undefined;
+                  const name = fd ? fd.name : catalog?.find((c) => c.id === p.id)?.name ?? 'Selected product';
                   const pd = pdParsed.find((x) => x.id === p.id);
                   const cur = mProduct[p.id] ?? { w: '', d: '', h: '' };
                   return (
                     <div key={p.id} style={{ marginBottom: 16 }}>
-                      <label style={{ display: 'block' }}>{i + 1}. {name} ({p.intent.length}/500)
+                      <label style={{ display: 'block' }}>{i + 1}. {name}{fd && <> <span className="mf-badge">Customer Find</span></>} ({p.intent.length}/500)
                         <textarea style={field} rows={2} value={p.intent} data-testid={`input-placement-${p.id}`}
                           onChange={(e) => setPicked((x) => x.map((y) => y.id === p.id ? { ...y, intent: e.target.value } : y))} />
                       </label>
@@ -343,6 +363,8 @@ export function DraftStudio({ customer = false, freshStart = false }: { customer
                 })}
               </section>
             )}
+
+            <MyFinds api={finds} pickedIds={picked.map((p) => p.id)} maxPick={MAX_PICK} onToggle={toggleFind} />
 
             <section className="cs-card" aria-labelledby="c4">
               <span className="cs-step">Step 4</span><h2 id="c4">Room and style</h2>
@@ -404,7 +426,7 @@ export function DraftStudio({ customer = false, freshStart = false }: { customer
                   <figcaption style={{ fontSize: 14 }}>Your room, unchanged</figcaption>
                 </figure>}
                 {status.architectureRequest && <p style={{ fontSize: 14 }}>Room change you asked for (only this change is allowed): {status.architectureRequest}</p>}
-                <p style={{ fontSize: 14 }}>Products ({status.products.length}): {names}</p>
+                <p style={{ fontSize: 14 }}>Products ({status.products.length}): {status.products.length ? status.products.map((p, i) => <span key={i}>{i > 0 && ', '}{p.name}{p.productSource === 'customer_find' && <> <span className="mf-badge">Customer Find</span></>}</span>) : 'none'}</p>
                 {(st === 'analysis-required' || st === 'analysis-failed' || (st === 'prepared' && !status.roomAnalysis)) && (
                   <>
                     {st === 'analysis-required' && <p role="note" style={notice}>We'll study your photo to suggest where things could go. This doesn't create a picture.</p>}
@@ -430,7 +452,7 @@ export function DraftStudio({ customer = false, freshStart = false }: { customer
                 {(ambiguous || st !== 'rendering') && <button style={{ ...ghost, marginTop: 8 }} onClick={() => void fetchStatus(ref)} data-testid="button-read-status">Refresh</button>}
               </>
             )}
-            <p style={{ marginTop: 14 }}><a className="cs-link" href={`${BASE}customer/start`} data-testid="link-new-draft">Start a new project</a></p>
+            <p style={{ marginTop: 14 }}><a className="cs-link" href={`${BASE}customer/start`} onClick={() => clearFindContext()} data-testid="link-new-draft">Start a new project</a></p>
           </section>
         )}
 
@@ -446,6 +468,10 @@ export function DraftStudio({ customer = false, freshStart = false }: { customer
         )}
         {ref && valid && status && st === 'layout-review' && (
           <ProposedLayout customer status={status} thumbs={thumbs} preparing={prepping} error={prepErr} onPrepare={() => void prepareImage()} onSaveArrangement={saveArrangement} />
+        )}
+
+        {ref && finds.access && (
+          <MyFinds api={finds} pickedIds={status?.products.map((p) => p.productId ?? '') ?? []} maxPick={MAX_PICK} onToggle={() => undefined} locked />
         )}
 
         {ref && valid && status && pre && (
@@ -468,7 +494,7 @@ export function DraftStudio({ customer = false, freshStart = false }: { customer
                   {status.products.map((p, i) => (
                     <li key={i}>
                       {A.products[i] ? <img src={A.products[i]} alt={p.name} style={img} /> : <div style={{ ...img, padding: 12, fontSize: 13 }}>No product picture available</div>}
-                      <div style={{ fontSize: 14, marginTop: 6 }}><strong>{p.name}</strong><br />Placement: {p.placementIntent ?? 'not specified'}</div>
+                      <div style={{ fontSize: 14, marginTop: 6 }}><strong>{p.name}</strong>{p.productSource === 'customer_find' && <> <span className="mf-badge">Customer Find</span></>}<br />Placement: {p.placementIntent ?? 'not specified'}</div>
                     </li>
                   ))}
                 </ul>
@@ -501,7 +527,7 @@ export function DraftStudio({ customer = false, freshStart = false }: { customer
                   {status?.products.map((p, i) => (
                     <li key={i}>
                       {A.products[i] && <img src={A.products[i]} alt={p.name} style={img} />}
-                      <div style={{ fontSize: 14, marginTop: 6 }}>{p.name}</div>
+                      <div style={{ fontSize: 14, marginTop: 6 }}>{p.name}{p.productSource === 'customer_find' && <> <span className="mf-badge">Customer Find</span></>}</div>
                     </li>
                   ))}
                 </ul>

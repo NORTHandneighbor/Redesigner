@@ -20,8 +20,13 @@ const serverSchemaTransformer: InputTransformerFn = (config) => {
   const titled = titleTransformer(config) as typeof config;
   return {
     ...titled,
+    components: {
+      ...titled.components,
+      schemas: Object.fromEntries(Object.entries(titled.components?.schemas ?? {})
+        .filter(([name]) => name !== "CustomerFindImageInput")),
+    },
     paths: Object.fromEntries(Object.entries(titled.paths ?? {})
-      .filter(([path]) => path !== "/catalog/images/upload")),
+      .filter(([path]) => path !== "/catalog/images/upload" && path !== "/customer-projects/{projectId}/finds/{findId}/image")),
   };
 };
 

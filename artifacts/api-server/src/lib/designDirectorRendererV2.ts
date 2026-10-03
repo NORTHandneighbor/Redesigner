@@ -17,6 +17,7 @@ export interface V2RendererCatalogCandidate {
   id?: string;
   name: string;
   category: string;
+  configurationVariant?: string;
   imageUrls?: string[];
   primaryReferenceImage?: { url: string };
   visualAttributes?: {

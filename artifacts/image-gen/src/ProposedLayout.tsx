@@ -41,7 +41,7 @@ export function ProposedLayout({ status, thumbs, preparing, error, onPrepare, on
               <li key={it.productId} data-testid={`item-proposal-${it.productId}`} style={{ display: 'flex', gap: 12, border: `1px solid ${line}`, borderRadius: 8, padding: 10 }}>
                 {thumbs[it.productId] && <img src={thumbs[it.productId]} alt="" style={{ width: 72, height: 72, objectFit: 'contain', flex: 'none' }} />}
                 <div style={{ minWidth: 0, fontSize: 14 }}>
-                  <strong>{it.productName}</strong>
+                  <strong>{it.productName}</strong>{status.products.some((x) => x.productId === it.productId && x.productSource === 'customer_find') && <> <span className="mf-badge">Customer Find</span></>}
                   {it.action && <div data-testid={`text-action-${it.productId}`}>
                     Intent: <strong>{it.action === 'replace' ? 'Replace existing same-role item' : it.action === 'add' ? 'Add in the observed area' : 'Customer review required'}</strong>
                     {it.replacementCandidateId && p.replacementCandidates?.find(c => c.id === it.replacementCandidateId) && <>

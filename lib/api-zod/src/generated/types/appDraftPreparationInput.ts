@@ -9,6 +9,7 @@ import type { AppDraftPreparationInputProductsItem } from './appDraftPreparation
 import type { CustomerMeasurements } from './customerMeasurements';
 
 export interface AppDraftPreparationInput {
+  customerProjectId?: string;
   storageKey: string;
   sourceToken: string;
   /**

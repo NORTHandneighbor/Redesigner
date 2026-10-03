@@ -1155,3 +1155,87 @@ mtime_ms = 1790980954037
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/ac1d6cae-ee42-4848-940e-d7b54045ee28/07e68f04-c595-4651-9e8e-12358711e55e"
 storage_version_token = "1790981065604609"
 content_type = "text/html"
+
+[[outputs]]
+id = "doE7iUSuNKQ-6RAxSu2Za"
+uri = "file://screenshots/my-finds/1280-add-customer-find-detail.jpg"
+type = "image"
+title = "1. Add a Customer Find"
+description = "Three entry methods: product link, screenshot/photo, or manual entry."
+logical_id = "0bc738f9-1ae4-425d-b91c-ff5e2921b6ce"
+content_hash = "sha256:fc51573adb90b881b84818dd447cf41717da5692a411859443afeae68a31a925"
+size = 68527
+mtime_ms = 1791054965201
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/0bc738f9-1ae4-425d-b91c-ff5e2921b6ce/08122b8b-9822-40fe-aa20-5cae0893b7f9"
+storage_version_token = "1791055057013195"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "Kpevxo-b8SQy4Zz2YRD0y"
+uri = "file://screenshots/my-finds/390-url-import-review-detail.jpg"
+type = "image"
+title = "2. Product-link review"
+description = "Editable imported details; variants and product images require an explicit choice. Original URL stays unchanged."
+logical_id = "d656ef55-dd69-4601-b310-cb1967853b1e"
+content_hash = "sha256:8b012eda87b658d066b595f9eb76d6a36ffed3fa89ba3fe992889768729fcce2"
+size = 46993
+mtime_ms = 1791055001185
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/d656ef55-dd69-4601-b310-cb1967853b1e/72fb90dd-10e0-404e-8108-dd06dcfb54f8"
+storage_version_token = "1791055057841252"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "z17vS2FWmdHLq6uCBuh8R"
+uri = "file://screenshots/my-finds/390-screenshot-review-detail.jpg"
+type = "image"
+title = "3. Screenshot/photo review"
+description = "Enter reliable product details and optional customer-supplied dimensions. Offline example."
+logical_id = "e2af8e63-fd20-4d20-a603-5193aa2328be"
+content_hash = "sha256:c010c53a2f21044c7209ea76b86ee282a1400d1b247ed3c50052144185225f72"
+size = 37626
+mtime_ms = 1791055001241
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/e2af8e63-fd20-4d20-a603-5193aa2328be/44d3b33b-f751-45e6-a69c-bcddff1437a6"
+storage_version_token = "1791055058521972"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "uXZV5wB1Mg1BR7Q5HYNW9"
+uri = "file://screenshots/my-finds/390-manual-review-detail.jpg"
+type = "image"
+title = "4. Manual entry"
+description = "Save without an image or dimensions; visible warnings prevent rendering without a usable product image."
+logical_id = "1cee60ab-96ea-48ef-985e-cf1380f0982d"
+content_hash = "sha256:16798e12665e1643140243cf9534314fbc6ba3671deb1495d10af12229c921b7"
+size = 54243
+mtime_ms = 1791055001293
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/1cee60ab-96ea-48ef-985e-cf1380f0982d/a9389843-246e-4521-9719-5e6d73728911"
+storage_version_token = "1791055059211580"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "Kf9UsUA7XVJInbYnkOj3E"
+uri = "file://screenshots/my-finds/1280-mixed-selection.jpg"
+type = "image"
+title = "5. Mixed catalog and Customer Finds"
+description = "Nine catalog products plus three private Customer Finds share the 12-item cap. Full-page screenshot."
+logical_id = "5933f4e4-d3a5-484f-828d-9c890cc2bced"
+content_hash = "sha256:ba4d047bd4811487acadc1fd0d3c4abb9b607dbe17d74fb5e50237deb71c9756"
+size = 344806
+mtime_ms = 1791054558567
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/5933f4e4-d3a5-484f-828d-9c890cc2bced/a4892a77-a15a-4a05-a633-7d31977446a0"
+storage_version_token = "1791055060102107"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "95eKVjwvQ1plZVTVCsLso"
+uri = "file://screenshots/my-finds/1280-arrangement-review.jpg"
+type = "image"
+title = "6. Proposed arrangement"
+description = "All 12 products remain selected, with Customer Find badges and the missing-image warning. Full-page screenshot; no render ran."
+logical_id = "6c56aa17-2e70-42b0-a9bf-5317fe01f106"
+content_hash = "sha256:03509de345ab755fd2c9f66694387bcb1c668e2dd701c310204e2680c6b1cde6"
+size = 781211
+mtime_ms = 1791054560015
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/6c56aa17-2e70-42b0-a9bf-5317fe01f106/eb2de132-07d8-4946-a656-fdd51fe9a6fe"
+storage_version_token = "1791055061214499"
+content_type = "image/jpeg"

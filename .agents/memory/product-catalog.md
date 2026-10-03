@@ -5,6 +5,8 @@ description: How real-product catalog items feed the restyle pipeline and its kn
 
 # Product catalog (Client Mode, Room_Rules Section 7)
 
+Explicit Customer Finds in customer-selected room drafts are a narrow exception; see [Customer Find boundary](customer-finds-boundary.md). Automatic matching and the permanent affiliate catalog remain catalog-only.
+
 - Catalog items live in Postgres (`catalog_items`); managed only from the Atelier web studio; the mobile shop screen reads the same GET /catalog (bare array).
 - Matching is automatic: room and design direction are hard boundaries; within that subset, style is a preference and lower-ranked compatible products remain alternatives.
 - Catalog reads fail closed: unavailable catalogs return a service error and zero compatible products stop the redesign rather than allowing invented furniture.

@@ -12,12 +12,14 @@ import imageGenRouter from "./imageGen";
 import fitCheckRouter from "./fitCheck";
 import designDirectorV2Router from "./designDirectorV2";
 import appDraftsRouter from "../lib/appDraftDependencies";
+import customerFindsRouter from "./customerFinds";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
 router.use(freshPlanningDiagnosticsRouter);
 router.use(appDraftsRouter);
+router.use(customerFindsRouter);
 router.use(authRouter);
 router.use(passwordResetRouter);
 router.use(storageRouter);

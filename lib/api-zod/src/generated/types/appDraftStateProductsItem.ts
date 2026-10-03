@@ -5,10 +5,12 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { AppDraftStateProductsItemProductSource } from './appDraftStateProductsItemProductSource';
 
 export type AppDraftStateProductsItem = {
   name: string;
   productId?: string;
+  productSource?: AppDraftStateProductsItemProductSource;
   placementIntent?: string;
   preference?: string;
   referenceAvailable?: boolean;

@@ -16,6 +16,7 @@ import type { HomeownerObjectCorrection } from './homeownerObjectCorrection';
 import type { PhotoRoomAnalysis } from './photoRoomAnalysis';
 
 export interface AppDraftState {
+  customerProjectId?: string;
   id: string;
   token?: string;
   status: AppDraftStateStatus;
