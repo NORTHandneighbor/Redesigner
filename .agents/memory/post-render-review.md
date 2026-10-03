@@ -27,3 +27,17 @@ without restarting the successful workflow.
 the original first-render authorization checks, and keep correction regions
 narrow. Pixels outside marked regions must stay exact; changes within regions
 remain customer-review-required, not automatically approved as faithful.
+
+Guided customer requests must prepare an inherited revised arrangement first,
+without another room-analysis or general replanning pass. Rendering is a
+separate, explicit one-attempt action after the customer reviews that arrangement.
+
+**Why:** The user requires catalog-backed changes to an existing successful
+draft, not a freeform room redesign, and prohibited live vision and paid image
+calls during development of this flow.
+
+**How to apply:** Keep the original photo, corrected object classifications,
+measurements, placement notes, private Find snapshots and earlier downloads.
+Expose only actual available catalog variants; do not infer purchasable variants
+from textual finish names. Unknown fit must be disclosed, not described as a
+verified fit. Use isolated storage and intercepted APIs for revision UI tests.

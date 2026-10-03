@@ -205,6 +205,63 @@ export type CustomerFind = CustomerFindInput & ({
   updatedAt: string;
 });
 
+export type GuidedRevisionProductProductSource = typeof GuidedRevisionProductProductSource[keyof typeof GuidedRevisionProductProductSource];
+
+
+export const GuidedRevisionProductProductSource = {
+  catalog: 'catalog',
+  customer_find: 'customer_find',
+} as const;
+
+export type GuidedRevisionProductCandidate = { [key: string]: unknown };
+
+export interface GuidedRevisionProduct {
+  productId: string;
+  name: string;
+  category: string;
+  productSource: GuidedRevisionProductProductSource;
+  variantIds: string[];
+  color?: string;
+  styleTags?: string[];
+  widthIn?: number;
+  depthIn?: number;
+  heightIn?: number;
+  placementIntent: string;
+  /** @nullable */
+  zoneId?: string | null;
+  orientation?: string;
+  referenceName?: string;
+  referenceSha256?: string;
+  candidate?: GuidedRevisionProductCandidate;
+}
+
+export type GuidedRevisionChangeCategory = typeof GuidedRevisionChangeCategory[keyof typeof GuidedRevisionChangeCategory];
+
+
+export const GuidedRevisionChangeCategory = {
+  Furniture: 'Furniture',
+  Rug: 'Rug',
+  Lighting: 'Lighting',
+  'Storage_/_cabinetry': 'Storage / cabinetry',
+  'Placement_/_layout': 'Placement / layout',
+  'Color_/_finish': 'Color / finish',
+  Something_else: 'Something else',
+} as const;
+
+export type GuidedRevisionChangeAction = typeof GuidedRevisionChangeAction[keyof typeof GuidedRevisionChangeAction];
+
+
+export const GuidedRevisionChangeAction = {
+  smaller: 'smaller',
+  larger: 'larger',
+  move: 'move',
+  color: 'color',
+  style: 'style',
+  swap: 'swap',
+  remove: 'remove',
+  other: 'other',
+} as const;
+
 export interface DraftEditRegion {
   /**
      * @minimum 0
@@ -226,6 +283,49 @@ export interface DraftEditRegion {
      * @maximum 1
      */
   height: number;
+}
+
+export interface GuidedRevisionChange {
+  category: GuidedRevisionChangeCategory;
+  action: GuidedRevisionChangeAction;
+  productId: string;
+  replacementProductId?: string;
+  /** @maxLength 1000 */
+  text: string;
+  region: DraftEditRegion;
+  destinationZoneId?: string;
+}
+
+export interface GuidedRevisionInput {
+  /** @minimum 0 */
+  expectedVersion: number;
+  baseRevisionId: string;
+  /**
+     * @minItems 1
+     * @maxItems 20
+     */
+  changes: GuidedRevisionChange[];
+}
+
+export type GuidedRevisionOptionsZonesItem = {
+  id: string;
+  description: string;
+};
+
+export interface GuidedRevisionOptions {
+  products: GuidedRevisionProduct[];
+  catalog: GuidedRevisionProduct[];
+  zones: GuidedRevisionOptionsZonesItem[];
+}
+
+export type GuidedRevisionArrangementInheritedContext = { [key: string]: unknown };
+
+export interface GuidedRevisionArrangement {
+  products: GuidedRevisionProduct[];
+  changes: GuidedRevisionChange[];
+  fitChecks: string[];
+  inheritedContext: GuidedRevisionArrangementInheritedContext;
+  architectureLocked: true;
 }
 
 export type DraftCorrectionKind = typeof DraftCorrectionKind[keyof typeof DraftCorrectionKind];
@@ -261,6 +361,7 @@ export interface DraftCorrectionSet {
   createdAt: string;
   corrections: DraftCorrection[];
   summary: string[];
+  preparedArrangement?: GuidedRevisionArrangement;
 }
 
 export type DraftRevisionStatus = typeof DraftRevisionStatus[keyof typeof DraftRevisionStatus];
@@ -315,6 +416,7 @@ export interface CreateDraftRevision {
   /** @minimum 0 */
   expectedVersion: number;
   correctionSetId: string;
+  arrangementAccepted?: boolean;
 }
 
 export type AppDraftPreparationInputProductsItemProductSource = typeof AppDraftPreparationInputProductsItemProductSource[keyof typeof AppDraftPreparationInputProductsItemProductSource];

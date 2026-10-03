@@ -1,7 +1,7 @@
 import { Router } from "express";
 import type { AppDraftService } from "../lib/appDraftService.js";
 import { PrepareAppDraftBody, UpdateCustomerMeasurementsBody, UpdateSavedArrangementBody,
-  ApproveRenderedDraftBody, SaveDraftCorrectionsBody, CreateDraftRevisionBody } from "@workspace/api-zod";
+   ApproveRenderedDraftBody, SaveDraftCorrectionsBody, CreateDraftRevisionBody, PrepareGuidedRevisionBody } from "@workspace/api-zod";
 
 export function createAppDraftRouter(deps: {
   service: AppDraftService;
@@ -159,6 +159,19 @@ export function createAppDraftRouter(deps: {
     try { res.json(await deps.service.getReview(String(req.params.id))); }
     catch { res.status(422).json({ error: "Rendered draft history is unavailable. Nothing was changed or generated." }); }
   });
+  router.get("/image-gen/drafts/:id/revision-options/:revisionId", async (req, res) => {
+    try { res.json(await deps.service.getRevisionOptions(String(req.params.id), String(req.params.revisionId))); }
+    catch { res.status(422).json({ error: "Could not load the saved draft products and catalog alternatives." }); }
+  });
+  router.post("/image-gen/drafts/:id/prepare-revision", async (req, res) => {
+    const parsed = PrepareGuidedRevisionBody.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: "Choose valid product changes and mark their areas. Nothing was prepared." }); return; }
+    if (deps.limit && !await deps.limit("prepare", req.ip ?? "anonymous")) {
+      res.status(429).json({ error: "Revision preparation limit reached. Your saved draft is unchanged." }); return;
+    }
+    try { res.json(await deps.service.prepareRevision(String(req.params.id), parsed.data)); }
+    catch (e) { res.status(422).json({ error: e instanceof Error ? e.message : "The revised arrangement could not be prepared." }); }
+  });
   router.post("/image-gen/drafts/:id/approve", async (req, res) => {
     const parsed = ApproveRenderedDraftBody.safeParse(req.body);
     if (!parsed.success) { res.status(400).json({ error: "Choose a rendered revision to approve." }); return; }
@@ -177,6 +190,9 @@ export function createAppDraftRouter(deps: {
     }
     const parsed = CreateDraftRevisionBody.safeParse(req.body);
     if (!parsed.success) { res.status(400).json({ error: "Save and review a correction summary first." }); return; }
+    if (deps.limit && !await deps.limit("execute", req.ip ?? "anonymous")) {
+      res.status(429).json({ error: "Render attempt limit reached. No revised image was requested." }); return;
+    }
     if (deps.limit && !await deps.limit("execute", req.ip ?? "anonymous")) {
       res.status(429).json({ error: "Paid revision limit reached. Nothing rendered; do not automatically retry." }); return;
     }

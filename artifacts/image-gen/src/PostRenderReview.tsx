@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DraftReview as ReviewData, DraftCorrection, DraftCorrectionKind, DraftEditRegion as Region } from '@workspace/api-client-react';
 import { btn, card, danger, field, ghost, img, line, notice, type Status } from './draftUi';
 import { DraftEditRegion } from './DraftEditRegion';
+import { GuidedRevisionFlow } from './GuidedRevisionFlow';
 
 type Props = { draftId: string; token: string; products: Status['products']; originalUrl?: string; customer?: boolean };
 type Row = { key: number; kind: DraftCorrectionKind; productId: string | null; text: string; region: Region | null; architectureChange: boolean };
@@ -32,6 +33,8 @@ export function PostRenderReview({ draftId, token, products, originalUrl, custom
   const [busy, setBusy] = useState<string | null>(null);
   const [actErr, setActErr] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState(false);
+  const [guidedDirty, setGuidedDirty] = useState(false);
+  const [signal, setSignal] = useState(0);
   const [openRegion, setOpenRegion] = useState<number | null>(null);
 
   const headers = useCallback((extra?: Record<string, string>) => ({ 'X-Draft-Token': token, ...extra }), [token]);
@@ -40,12 +43,12 @@ export function PostRenderReview({ draftId, token, products, originalUrl, custom
     try { const j = await r.json(); return j.error ?? `Request failed (${r.status})`; } catch { return `Request failed (${r.status})`; }
   };
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (): Promise<boolean> => {
     try {
       const r = await fetch(`${base}/review`, { headers: headers() });
       if (!r.ok) throw new Error(await errOf(r));
-      setReview(await r.json()); setLoadErr(null);
-    } catch (e) { setLoadErr(customer ? "We couldn't load your images. Please try again." : e instanceof Error ? e.message : 'Could not load review.'); }
+      setReview(await r.json()); setLoadErr(null); return true;
+    } catch (e) { setLoadErr(customer ? "We couldn't load your images. Please try again." : e instanceof Error ? e.message : 'Could not load review.'); return false; }
   }, [base, headers, customer]);
 
   useEffect(() => { void refresh(); }, [refresh]);
@@ -77,7 +80,8 @@ export function PostRenderReview({ draftId, token, products, originalUrl, custom
   const selRev = rendered.find((v) => v.id === selId);
   const selUrl = selRev?.assetName ? urls[selRev.assetName] : undefined;
   const opts = products.filter((p) => p.productId && (!selRev || selRev.productIds.length === 0 || selRev.productIds.includes(p.productId)));
-  const nameOf = (id: string | null) => (id ? products.find((p) => p.productId === id)?.name ?? id : 'No product');
+  const arrNames = (v: { correctionSetId?: string }) => review?.requests.find((q) => q.id === v.correctionSetId)?.preparedArrangement?.products;
+  const nameOf = (id: string | null, v?: { correctionSetId?: string }) => (id ? arrNames(v ?? {})?.find((x) => x.productId === id)?.name ?? products.find((p) => p.productId === id)?.name ?? id : 'No product');
   const cur = review?.requests.find((q) => q.id === review.currentRequestId);
   const req = cur && cur.baseRevisionId === selId ? cur : undefined;
   const reqMatches = !!req;
@@ -133,6 +137,7 @@ export function PostRenderReview({ draftId, token, products, originalUrl, custom
       {!review && !loadErr && <div style={{ height: 120, background: '#f3efe4', borderRadius: 8 }} aria-busy="true" data-testid="skeleton-review" />}
       {review && (
         <>
+          <h3 style={{ margin: '0 0 8px' }} data-testid="heading-draft-history">Draft history</h3>
           <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
             {originalUrl && <figure style={{ margin: 0 }}><img src={originalUrl} alt="Original room" style={img} data-testid="img-review-original" /><figcaption style={{ fontSize: 13 }}>Original room</figcaption></figure>}
             {revs.map((v) => (
@@ -146,13 +151,20 @@ export function PostRenderReview({ draftId, token, products, originalUrl, custom
                 )}
                 <figcaption style={{ fontSize: 13, marginTop: 4 }}>
                   <strong>Draft {v.number}</strong>{v.approved ? ' (approved)' : ''}
-                  {v.productIds.length > 0 && <div>{v.productIds.map(nameOf).join(', ')}</div>}
+                  {v.productIds.length > 0 && <div>{v.productIds.map((id) => nameOf(id, v)).join(', ')}</div>}
                   {v.status === 'rendered' && v.assetName && (
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
                       <button type="button" style={{ ...btn, opacity: v.approved || busy ? 0.5 : 1 }} disabled={v.approved || !!busy} onClick={() => approve(v.id)} data-testid={`button-approve-${v.id}`}>{v.approved ? 'Approved' : 'Approve draft'}</button>
                       {urls[v.assetName] ? <a href={urls[v.assetName]} download={`draft-${v.number}.png`} style={{ ...ghost, textDecoration: 'none', display: 'inline-block' }} data-testid={`link-download-${v.id}`}>Download draft PNG</a>
                         : <span style={{ ...ghost, opacity: 0.5, display: 'inline-block' }}>Download draft PNG</span>}
-                      <button type="button" style={ghost} aria-pressed={v.id === selId && editingOpen} onClick={() => { if (v.id !== selId) { if (dirty && !window.confirm('You have unsaved edits. Discard them and switch revisions?')) return; initKey.current = null; setSel(v.id); setRows([]); setDirty(false); setSavedMsg(false); } setEditingOpen(true); }} data-testid={`button-select-${v.id}`}>{v.id === selId && editingOpen ? 'Requesting changes here' : 'Request changes'}</button>
+                      <button type="button" style={ghost} aria-pressed={v.id === selId && editingOpen} onClick={() => {
+                        if (v.id !== selId) {
+                          if ((dirty || (customer && guidedDirty)) && !window.confirm('You have unsaved edits. Discard them and switch revisions?')) return;
+                          setGuidedDirty(false); initKey.current = null; setRows([]); setDirty(false); setSavedMsg(false);
+                        }
+                        setSel(v.id); setEditingOpen(true);
+                        if (customer) setSignal((n) => n + 1);
+                      }} data-testid={`button-select-${v.id}`}>Request changes</button>
                     </div>
                   )}
                 </figcaption>
@@ -160,7 +172,15 @@ export function PostRenderReview({ draftId, token, products, originalUrl, custom
             ))}
           </div>
 
-          {selRev && editingOpen && (
+          {selRev && customer && (editingOpen || !!req?.preparedArrangement) && (
+            <div style={{ marginTop: 20, borderTop: `1px solid ${line}`, paddingTop: 12 }}>
+              <h3 style={{ margin: '0 0 8px' }}>Changes to Draft {selRev.number}</h3>
+              <GuidedRevisionFlow key={selRev.id} base={base} token={token} review={review} baseRevisionId={selRev.id} imageUrl={selUrl}
+                revisionProductIds={selRev.productIds} arrangement={req?.preparedArrangement} requestId={req?.id} consumed={consumed} rendering={rendering}
+                onReview={setReview} refresh={refresh} openSignal={signal} summary={req?.summary ?? []} onDirtyChange={setGuidedDirty} />
+            </div>
+          )}
+          {selRev && editingOpen && !customer && (
             <div style={{ marginTop: 20, borderTop: `1px solid ${line}`, paddingTop: 12 }}>
               <h3 style={{ margin: '0 0 4px' }}>Changes to Draft {selRev.number}</h3>
               <p style={{ fontSize: 13, margin: '0 0 10px' }}>Everything outside the areas you mark is kept exactly as it is. Mark where each change happens.</p>

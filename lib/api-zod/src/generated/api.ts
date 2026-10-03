@@ -425,6 +425,20 @@ export const getDraftReviewResponseRequestsItemCorrectionsItemRegionWidthMax = 1
 export const getDraftReviewResponseRequestsItemCorrectionsItemRegionHeightMin = 0.005;
 export const getDraftReviewResponseRequestsItemCorrectionsItemRegionHeightMax = 1;
 
+export const getDraftReviewResponseRequestsItemPreparedArrangementChangesItemTextMax = 1000;
+
+export const getDraftReviewResponseRequestsItemPreparedArrangementChangesItemRegionXMin = 0;
+export const getDraftReviewResponseRequestsItemPreparedArrangementChangesItemRegionXMax = 1;
+
+export const getDraftReviewResponseRequestsItemPreparedArrangementChangesItemRegionYMin = 0;
+export const getDraftReviewResponseRequestsItemPreparedArrangementChangesItemRegionYMax = 1;
+
+export const getDraftReviewResponseRequestsItemPreparedArrangementChangesItemRegionWidthMin = 0.005;
+export const getDraftReviewResponseRequestsItemPreparedArrangementChangesItemRegionWidthMax = 1;
+
+export const getDraftReviewResponseRequestsItemPreparedArrangementChangesItemRegionHeightMin = 0.005;
+export const getDraftReviewResponseRequestsItemPreparedArrangementChangesItemRegionHeightMax = 1;
+
 
 
 export const GetDraftReviewResponse = zod.object({
@@ -461,7 +475,44 @@ export const GetDraftReviewResponse = zod.object({
 }),
   "architectureChange": zod.boolean()
 })),
-  "summary": zod.array(zod.string())
+  "summary": zod.array(zod.string()),
+  "preparedArrangement": zod.object({
+  "products": zod.array(zod.object({
+  "productId": zod.string(),
+  "name": zod.string(),
+  "category": zod.string(),
+  "productSource": zod.enum(['catalog', 'customer_find']),
+  "variantIds": zod.array(zod.string()),
+  "color": zod.string().optional(),
+  "styleTags": zod.array(zod.string()).optional(),
+  "widthIn": zod.number().optional(),
+  "depthIn": zod.number().optional(),
+  "heightIn": zod.number().optional(),
+  "placementIntent": zod.string(),
+  "zoneId": zod.string().nullish(),
+  "orientation": zod.string().optional(),
+  "referenceName": zod.string().optional(),
+  "referenceSha256": zod.string().optional(),
+  "candidate": zod.record(zod.string(), zod.unknown()).optional()
+})),
+  "changes": zod.array(zod.object({
+  "category": zod.enum(['Furniture', 'Rug', 'Lighting', 'Storage / cabinetry', 'Placement / layout', 'Color / finish', 'Something else']),
+  "action": zod.enum(['smaller', 'larger', 'move', 'color', 'style', 'swap', 'remove', 'other']),
+  "productId": zod.string(),
+  "replacementProductId": zod.string().optional(),
+  "text": zod.string().max(getDraftReviewResponseRequestsItemPreparedArrangementChangesItemTextMax),
+  "region": zod.object({
+  "x": zod.number().min(getDraftReviewResponseRequestsItemPreparedArrangementChangesItemRegionXMin).max(getDraftReviewResponseRequestsItemPreparedArrangementChangesItemRegionXMax),
+  "y": zod.number().min(getDraftReviewResponseRequestsItemPreparedArrangementChangesItemRegionYMin).max(getDraftReviewResponseRequestsItemPreparedArrangementChangesItemRegionYMax),
+  "width": zod.number().min(getDraftReviewResponseRequestsItemPreparedArrangementChangesItemRegionWidthMin).max(getDraftReviewResponseRequestsItemPreparedArrangementChangesItemRegionWidthMax),
+  "height": zod.number().min(getDraftReviewResponseRequestsItemPreparedArrangementChangesItemRegionHeightMin).max(getDraftReviewResponseRequestsItemPreparedArrangementChangesItemRegionHeightMax)
+}),
+  "destinationZoneId": zod.string().optional()
+})),
+  "fitChecks": zod.array(zod.string()),
+  "inheritedContext": zod.record(zod.string(), zod.unknown()),
+  "architectureLocked": zod.literal(true)
+}).optional()
 }))
 })
 
@@ -491,6 +542,20 @@ export const approveRenderedDraftResponseRequestsItemCorrectionsItemRegionWidthM
 
 export const approveRenderedDraftResponseRequestsItemCorrectionsItemRegionHeightMin = 0.005;
 export const approveRenderedDraftResponseRequestsItemCorrectionsItemRegionHeightMax = 1;
+
+export const approveRenderedDraftResponseRequestsItemPreparedArrangementChangesItemTextMax = 1000;
+
+export const approveRenderedDraftResponseRequestsItemPreparedArrangementChangesItemRegionXMin = 0;
+export const approveRenderedDraftResponseRequestsItemPreparedArrangementChangesItemRegionXMax = 1;
+
+export const approveRenderedDraftResponseRequestsItemPreparedArrangementChangesItemRegionYMin = 0;
+export const approveRenderedDraftResponseRequestsItemPreparedArrangementChangesItemRegionYMax = 1;
+
+export const approveRenderedDraftResponseRequestsItemPreparedArrangementChangesItemRegionWidthMin = 0.005;
+export const approveRenderedDraftResponseRequestsItemPreparedArrangementChangesItemRegionWidthMax = 1;
+
+export const approveRenderedDraftResponseRequestsItemPreparedArrangementChangesItemRegionHeightMin = 0.005;
+export const approveRenderedDraftResponseRequestsItemPreparedArrangementChangesItemRegionHeightMax = 1;
 
 
 
@@ -528,7 +593,250 @@ export const ApproveRenderedDraftResponse = zod.object({
 }),
   "architectureChange": zod.boolean()
 })),
-  "summary": zod.array(zod.string())
+  "summary": zod.array(zod.string()),
+  "preparedArrangement": zod.object({
+  "products": zod.array(zod.object({
+  "productId": zod.string(),
+  "name": zod.string(),
+  "category": zod.string(),
+  "productSource": zod.enum(['catalog', 'customer_find']),
+  "variantIds": zod.array(zod.string()),
+  "color": zod.string().optional(),
+  "styleTags": zod.array(zod.string()).optional(),
+  "widthIn": zod.number().optional(),
+  "depthIn": zod.number().optional(),
+  "heightIn": zod.number().optional(),
+  "placementIntent": zod.string(),
+  "zoneId": zod.string().nullish(),
+  "orientation": zod.string().optional(),
+  "referenceName": zod.string().optional(),
+  "referenceSha256": zod.string().optional(),
+  "candidate": zod.record(zod.string(), zod.unknown()).optional()
+})),
+  "changes": zod.array(zod.object({
+  "category": zod.enum(['Furniture', 'Rug', 'Lighting', 'Storage / cabinetry', 'Placement / layout', 'Color / finish', 'Something else']),
+  "action": zod.enum(['smaller', 'larger', 'move', 'color', 'style', 'swap', 'remove', 'other']),
+  "productId": zod.string(),
+  "replacementProductId": zod.string().optional(),
+  "text": zod.string().max(approveRenderedDraftResponseRequestsItemPreparedArrangementChangesItemTextMax),
+  "region": zod.object({
+  "x": zod.number().min(approveRenderedDraftResponseRequestsItemPreparedArrangementChangesItemRegionXMin).max(approveRenderedDraftResponseRequestsItemPreparedArrangementChangesItemRegionXMax),
+  "y": zod.number().min(approveRenderedDraftResponseRequestsItemPreparedArrangementChangesItemRegionYMin).max(approveRenderedDraftResponseRequestsItemPreparedArrangementChangesItemRegionYMax),
+  "width": zod.number().min(approveRenderedDraftResponseRequestsItemPreparedArrangementChangesItemRegionWidthMin).max(approveRenderedDraftResponseRequestsItemPreparedArrangementChangesItemRegionWidthMax),
+  "height": zod.number().min(approveRenderedDraftResponseRequestsItemPreparedArrangementChangesItemRegionHeightMin).max(approveRenderedDraftResponseRequestsItemPreparedArrangementChangesItemRegionHeightMax)
+}),
+  "destinationZoneId": zod.string().optional()
+})),
+  "fitChecks": zod.array(zod.string()),
+  "inheritedContext": zod.record(zod.string(), zod.unknown()),
+  "architectureLocked": zod.literal(true)
+}).optional()
+}))
+})
+
+
+export const GetGuidedRevisionOptionsParams = zod.object({
+  "id": zod.coerce.string(),
+  "revisionId": zod.coerce.string()
+})
+
+export const GetGuidedRevisionOptionsHeader = zod.object({
+  "X-Draft-Token": zod.string()
+})
+
+export const GetGuidedRevisionOptionsResponse = zod.object({
+  "products": zod.array(zod.object({
+  "productId": zod.string(),
+  "name": zod.string(),
+  "category": zod.string(),
+  "productSource": zod.enum(['catalog', 'customer_find']),
+  "variantIds": zod.array(zod.string()),
+  "color": zod.string().optional(),
+  "styleTags": zod.array(zod.string()).optional(),
+  "widthIn": zod.number().optional(),
+  "depthIn": zod.number().optional(),
+  "heightIn": zod.number().optional(),
+  "placementIntent": zod.string(),
+  "zoneId": zod.string().nullish(),
+  "orientation": zod.string().optional(),
+  "referenceName": zod.string().optional(),
+  "referenceSha256": zod.string().optional(),
+  "candidate": zod.record(zod.string(), zod.unknown()).optional()
+})),
+  "catalog": zod.array(zod.object({
+  "productId": zod.string(),
+  "name": zod.string(),
+  "category": zod.string(),
+  "productSource": zod.enum(['catalog', 'customer_find']),
+  "variantIds": zod.array(zod.string()),
+  "color": zod.string().optional(),
+  "styleTags": zod.array(zod.string()).optional(),
+  "widthIn": zod.number().optional(),
+  "depthIn": zod.number().optional(),
+  "heightIn": zod.number().optional(),
+  "placementIntent": zod.string(),
+  "zoneId": zod.string().nullish(),
+  "orientation": zod.string().optional(),
+  "referenceName": zod.string().optional(),
+  "referenceSha256": zod.string().optional(),
+  "candidate": zod.record(zod.string(), zod.unknown()).optional()
+})),
+  "zones": zod.array(zod.object({
+  "id": zod.string(),
+  "description": zod.string()
+}))
+})
+
+
+export const PrepareGuidedRevisionParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const PrepareGuidedRevisionHeader = zod.object({
+  "X-Draft-Token": zod.string()
+})
+
+export const prepareGuidedRevisionBodyExpectedVersionMin = 0;
+
+export const prepareGuidedRevisionBodyChangesItemTextMax = 1000;
+
+export const prepareGuidedRevisionBodyChangesItemRegionXMin = 0;
+export const prepareGuidedRevisionBodyChangesItemRegionXMax = 1;
+
+export const prepareGuidedRevisionBodyChangesItemRegionYMin = 0;
+export const prepareGuidedRevisionBodyChangesItemRegionYMax = 1;
+
+export const prepareGuidedRevisionBodyChangesItemRegionWidthMin = 0.005;
+export const prepareGuidedRevisionBodyChangesItemRegionWidthMax = 1;
+
+export const prepareGuidedRevisionBodyChangesItemRegionHeightMin = 0.005;
+export const prepareGuidedRevisionBodyChangesItemRegionHeightMax = 1;
+
+export const prepareGuidedRevisionBodyChangesMax = 20;
+
+
+
+export const PrepareGuidedRevisionBody = zod.object({
+  "expectedVersion": zod.number().min(prepareGuidedRevisionBodyExpectedVersionMin),
+  "baseRevisionId": zod.string(),
+  "changes": zod.array(zod.object({
+  "category": zod.enum(['Furniture', 'Rug', 'Lighting', 'Storage / cabinetry', 'Placement / layout', 'Color / finish', 'Something else']),
+  "action": zod.enum(['smaller', 'larger', 'move', 'color', 'style', 'swap', 'remove', 'other']),
+  "productId": zod.string(),
+  "replacementProductId": zod.string().optional(),
+  "text": zod.string().max(prepareGuidedRevisionBodyChangesItemTextMax),
+  "region": zod.object({
+  "x": zod.number().min(prepareGuidedRevisionBodyChangesItemRegionXMin).max(prepareGuidedRevisionBodyChangesItemRegionXMax),
+  "y": zod.number().min(prepareGuidedRevisionBodyChangesItemRegionYMin).max(prepareGuidedRevisionBodyChangesItemRegionYMax),
+  "width": zod.number().min(prepareGuidedRevisionBodyChangesItemRegionWidthMin).max(prepareGuidedRevisionBodyChangesItemRegionWidthMax),
+  "height": zod.number().min(prepareGuidedRevisionBodyChangesItemRegionHeightMin).max(prepareGuidedRevisionBodyChangesItemRegionHeightMax)
+}),
+  "destinationZoneId": zod.string().optional()
+})).min(1).max(prepareGuidedRevisionBodyChangesMax)
+})
+
+export const prepareGuidedRevisionResponseRequestsItemCorrectionsItemTextMax = 1000;
+
+export const prepareGuidedRevisionResponseRequestsItemCorrectionsItemRegionXMin = 0;
+export const prepareGuidedRevisionResponseRequestsItemCorrectionsItemRegionXMax = 1;
+
+export const prepareGuidedRevisionResponseRequestsItemCorrectionsItemRegionYMin = 0;
+export const prepareGuidedRevisionResponseRequestsItemCorrectionsItemRegionYMax = 1;
+
+export const prepareGuidedRevisionResponseRequestsItemCorrectionsItemRegionWidthMin = 0.005;
+export const prepareGuidedRevisionResponseRequestsItemCorrectionsItemRegionWidthMax = 1;
+
+export const prepareGuidedRevisionResponseRequestsItemCorrectionsItemRegionHeightMin = 0.005;
+export const prepareGuidedRevisionResponseRequestsItemCorrectionsItemRegionHeightMax = 1;
+
+export const prepareGuidedRevisionResponseRequestsItemPreparedArrangementChangesItemTextMax = 1000;
+
+export const prepareGuidedRevisionResponseRequestsItemPreparedArrangementChangesItemRegionXMin = 0;
+export const prepareGuidedRevisionResponseRequestsItemPreparedArrangementChangesItemRegionXMax = 1;
+
+export const prepareGuidedRevisionResponseRequestsItemPreparedArrangementChangesItemRegionYMin = 0;
+export const prepareGuidedRevisionResponseRequestsItemPreparedArrangementChangesItemRegionYMax = 1;
+
+export const prepareGuidedRevisionResponseRequestsItemPreparedArrangementChangesItemRegionWidthMin = 0.005;
+export const prepareGuidedRevisionResponseRequestsItemPreparedArrangementChangesItemRegionWidthMax = 1;
+
+export const prepareGuidedRevisionResponseRequestsItemPreparedArrangementChangesItemRegionHeightMin = 0.005;
+export const prepareGuidedRevisionResponseRequestsItemPreparedArrangementChangesItemRegionHeightMax = 1;
+
+
+
+export const PrepareGuidedRevisionResponse = zod.object({
+  "version": zod.number(),
+  "currentRequestId": zod.string().optional(),
+  "revisions": zod.array(zod.object({
+  "id": zod.string(),
+  "number": zod.number(),
+  "status": zod.enum(['rendered', 'rendering', 'stopped', 'interrupted']),
+  "approved": zod.boolean(),
+  "approvedAt": zod.string().optional(),
+  "createdAt": zod.string(),
+  "productIds": zod.array(zod.string()),
+  "assetName": zod.string().optional(),
+  "imageSha256": zod.string().optional(),
+  "baseRevisionId": zod.string().optional(),
+  "correctionSetId": zod.string().optional(),
+  "error": zod.string().optional(),
+  "instance": zod.string().optional()
+})),
+  "requests": zod.array(zod.object({
+  "id": zod.string(),
+  "baseRevisionId": zod.string(),
+  "createdAt": zod.string(),
+  "corrections": zod.array(zod.object({
+  "kind": zod.enum(['move', 'resize-reposition', 'remove', 'restore', 'wrong-product', 'orientation', 'scale', 'other']),
+  "productId": zod.string().nullable(),
+  "text": zod.string().min(1).max(prepareGuidedRevisionResponseRequestsItemCorrectionsItemTextMax),
+  "region": zod.object({
+  "x": zod.number().min(prepareGuidedRevisionResponseRequestsItemCorrectionsItemRegionXMin).max(prepareGuidedRevisionResponseRequestsItemCorrectionsItemRegionXMax),
+  "y": zod.number().min(prepareGuidedRevisionResponseRequestsItemCorrectionsItemRegionYMin).max(prepareGuidedRevisionResponseRequestsItemCorrectionsItemRegionYMax),
+  "width": zod.number().min(prepareGuidedRevisionResponseRequestsItemCorrectionsItemRegionWidthMin).max(prepareGuidedRevisionResponseRequestsItemCorrectionsItemRegionWidthMax),
+  "height": zod.number().min(prepareGuidedRevisionResponseRequestsItemCorrectionsItemRegionHeightMin).max(prepareGuidedRevisionResponseRequestsItemCorrectionsItemRegionHeightMax)
+}),
+  "architectureChange": zod.boolean()
+})),
+  "summary": zod.array(zod.string()),
+  "preparedArrangement": zod.object({
+  "products": zod.array(zod.object({
+  "productId": zod.string(),
+  "name": zod.string(),
+  "category": zod.string(),
+  "productSource": zod.enum(['catalog', 'customer_find']),
+  "variantIds": zod.array(zod.string()),
+  "color": zod.string().optional(),
+  "styleTags": zod.array(zod.string()).optional(),
+  "widthIn": zod.number().optional(),
+  "depthIn": zod.number().optional(),
+  "heightIn": zod.number().optional(),
+  "placementIntent": zod.string(),
+  "zoneId": zod.string().nullish(),
+  "orientation": zod.string().optional(),
+  "referenceName": zod.string().optional(),
+  "referenceSha256": zod.string().optional(),
+  "candidate": zod.record(zod.string(), zod.unknown()).optional()
+})),
+  "changes": zod.array(zod.object({
+  "category": zod.enum(['Furniture', 'Rug', 'Lighting', 'Storage / cabinetry', 'Placement / layout', 'Color / finish', 'Something else']),
+  "action": zod.enum(['smaller', 'larger', 'move', 'color', 'style', 'swap', 'remove', 'other']),
+  "productId": zod.string(),
+  "replacementProductId": zod.string().optional(),
+  "text": zod.string().max(prepareGuidedRevisionResponseRequestsItemPreparedArrangementChangesItemTextMax),
+  "region": zod.object({
+  "x": zod.number().min(prepareGuidedRevisionResponseRequestsItemPreparedArrangementChangesItemRegionXMin).max(prepareGuidedRevisionResponseRequestsItemPreparedArrangementChangesItemRegionXMax),
+  "y": zod.number().min(prepareGuidedRevisionResponseRequestsItemPreparedArrangementChangesItemRegionYMin).max(prepareGuidedRevisionResponseRequestsItemPreparedArrangementChangesItemRegionYMax),
+  "width": zod.number().min(prepareGuidedRevisionResponseRequestsItemPreparedArrangementChangesItemRegionWidthMin).max(prepareGuidedRevisionResponseRequestsItemPreparedArrangementChangesItemRegionWidthMax),
+  "height": zod.number().min(prepareGuidedRevisionResponseRequestsItemPreparedArrangementChangesItemRegionHeightMin).max(prepareGuidedRevisionResponseRequestsItemPreparedArrangementChangesItemRegionHeightMax)
+}),
+  "destinationZoneId": zod.string().optional()
+})),
+  "fitChecks": zod.array(zod.string()),
+  "inheritedContext": zod.record(zod.string(), zod.unknown()),
+  "architectureLocked": zod.literal(true)
+}).optional()
 }))
 })
 
@@ -592,6 +900,20 @@ export const saveDraftCorrectionsResponseRequestsItemCorrectionsItemRegionWidthM
 export const saveDraftCorrectionsResponseRequestsItemCorrectionsItemRegionHeightMin = 0.005;
 export const saveDraftCorrectionsResponseRequestsItemCorrectionsItemRegionHeightMax = 1;
 
+export const saveDraftCorrectionsResponseRequestsItemPreparedArrangementChangesItemTextMax = 1000;
+
+export const saveDraftCorrectionsResponseRequestsItemPreparedArrangementChangesItemRegionXMin = 0;
+export const saveDraftCorrectionsResponseRequestsItemPreparedArrangementChangesItemRegionXMax = 1;
+
+export const saveDraftCorrectionsResponseRequestsItemPreparedArrangementChangesItemRegionYMin = 0;
+export const saveDraftCorrectionsResponseRequestsItemPreparedArrangementChangesItemRegionYMax = 1;
+
+export const saveDraftCorrectionsResponseRequestsItemPreparedArrangementChangesItemRegionWidthMin = 0.005;
+export const saveDraftCorrectionsResponseRequestsItemPreparedArrangementChangesItemRegionWidthMax = 1;
+
+export const saveDraftCorrectionsResponseRequestsItemPreparedArrangementChangesItemRegionHeightMin = 0.005;
+export const saveDraftCorrectionsResponseRequestsItemPreparedArrangementChangesItemRegionHeightMax = 1;
+
 
 
 export const SaveDraftCorrectionsResponse = zod.object({
@@ -628,7 +950,44 @@ export const SaveDraftCorrectionsResponse = zod.object({
 }),
   "architectureChange": zod.boolean()
 })),
-  "summary": zod.array(zod.string())
+  "summary": zod.array(zod.string()),
+  "preparedArrangement": zod.object({
+  "products": zod.array(zod.object({
+  "productId": zod.string(),
+  "name": zod.string(),
+  "category": zod.string(),
+  "productSource": zod.enum(['catalog', 'customer_find']),
+  "variantIds": zod.array(zod.string()),
+  "color": zod.string().optional(),
+  "styleTags": zod.array(zod.string()).optional(),
+  "widthIn": zod.number().optional(),
+  "depthIn": zod.number().optional(),
+  "heightIn": zod.number().optional(),
+  "placementIntent": zod.string(),
+  "zoneId": zod.string().nullish(),
+  "orientation": zod.string().optional(),
+  "referenceName": zod.string().optional(),
+  "referenceSha256": zod.string().optional(),
+  "candidate": zod.record(zod.string(), zod.unknown()).optional()
+})),
+  "changes": zod.array(zod.object({
+  "category": zod.enum(['Furniture', 'Rug', 'Lighting', 'Storage / cabinetry', 'Placement / layout', 'Color / finish', 'Something else']),
+  "action": zod.enum(['smaller', 'larger', 'move', 'color', 'style', 'swap', 'remove', 'other']),
+  "productId": zod.string(),
+  "replacementProductId": zod.string().optional(),
+  "text": zod.string().max(saveDraftCorrectionsResponseRequestsItemPreparedArrangementChangesItemTextMax),
+  "region": zod.object({
+  "x": zod.number().min(saveDraftCorrectionsResponseRequestsItemPreparedArrangementChangesItemRegionXMin).max(saveDraftCorrectionsResponseRequestsItemPreparedArrangementChangesItemRegionXMax),
+  "y": zod.number().min(saveDraftCorrectionsResponseRequestsItemPreparedArrangementChangesItemRegionYMin).max(saveDraftCorrectionsResponseRequestsItemPreparedArrangementChangesItemRegionYMax),
+  "width": zod.number().min(saveDraftCorrectionsResponseRequestsItemPreparedArrangementChangesItemRegionWidthMin).max(saveDraftCorrectionsResponseRequestsItemPreparedArrangementChangesItemRegionWidthMax),
+  "height": zod.number().min(saveDraftCorrectionsResponseRequestsItemPreparedArrangementChangesItemRegionHeightMin).max(saveDraftCorrectionsResponseRequestsItemPreparedArrangementChangesItemRegionHeightMax)
+}),
+  "destinationZoneId": zod.string().optional()
+})),
+  "fitChecks": zod.array(zod.string()),
+  "inheritedContext": zod.record(zod.string(), zod.unknown()),
+  "architectureLocked": zod.literal(true)
+}).optional()
 }))
 })
 
@@ -648,7 +1007,8 @@ export const createDraftRevisionBodyExpectedVersionMin = 0;
 
 export const CreateDraftRevisionBody = zod.object({
   "expectedVersion": zod.number().min(createDraftRevisionBodyExpectedVersionMin),
-  "correctionSetId": zod.string()
+  "correctionSetId": zod.string(),
+  "arrangementAccepted": zod.boolean().optional()
 })
 
 export const createDraftRevisionResponseRequestsItemCorrectionsItemTextMax = 1000;
@@ -664,6 +1024,20 @@ export const createDraftRevisionResponseRequestsItemCorrectionsItemRegionWidthMa
 
 export const createDraftRevisionResponseRequestsItemCorrectionsItemRegionHeightMin = 0.005;
 export const createDraftRevisionResponseRequestsItemCorrectionsItemRegionHeightMax = 1;
+
+export const createDraftRevisionResponseRequestsItemPreparedArrangementChangesItemTextMax = 1000;
+
+export const createDraftRevisionResponseRequestsItemPreparedArrangementChangesItemRegionXMin = 0;
+export const createDraftRevisionResponseRequestsItemPreparedArrangementChangesItemRegionXMax = 1;
+
+export const createDraftRevisionResponseRequestsItemPreparedArrangementChangesItemRegionYMin = 0;
+export const createDraftRevisionResponseRequestsItemPreparedArrangementChangesItemRegionYMax = 1;
+
+export const createDraftRevisionResponseRequestsItemPreparedArrangementChangesItemRegionWidthMin = 0.005;
+export const createDraftRevisionResponseRequestsItemPreparedArrangementChangesItemRegionWidthMax = 1;
+
+export const createDraftRevisionResponseRequestsItemPreparedArrangementChangesItemRegionHeightMin = 0.005;
+export const createDraftRevisionResponseRequestsItemPreparedArrangementChangesItemRegionHeightMax = 1;
 
 
 
@@ -701,7 +1075,44 @@ export const CreateDraftRevisionResponse = zod.object({
 }),
   "architectureChange": zod.boolean()
 })),
-  "summary": zod.array(zod.string())
+  "summary": zod.array(zod.string()),
+  "preparedArrangement": zod.object({
+  "products": zod.array(zod.object({
+  "productId": zod.string(),
+  "name": zod.string(),
+  "category": zod.string(),
+  "productSource": zod.enum(['catalog', 'customer_find']),
+  "variantIds": zod.array(zod.string()),
+  "color": zod.string().optional(),
+  "styleTags": zod.array(zod.string()).optional(),
+  "widthIn": zod.number().optional(),
+  "depthIn": zod.number().optional(),
+  "heightIn": zod.number().optional(),
+  "placementIntent": zod.string(),
+  "zoneId": zod.string().nullish(),
+  "orientation": zod.string().optional(),
+  "referenceName": zod.string().optional(),
+  "referenceSha256": zod.string().optional(),
+  "candidate": zod.record(zod.string(), zod.unknown()).optional()
+})),
+  "changes": zod.array(zod.object({
+  "category": zod.enum(['Furniture', 'Rug', 'Lighting', 'Storage / cabinetry', 'Placement / layout', 'Color / finish', 'Something else']),
+  "action": zod.enum(['smaller', 'larger', 'move', 'color', 'style', 'swap', 'remove', 'other']),
+  "productId": zod.string(),
+  "replacementProductId": zod.string().optional(),
+  "text": zod.string().max(createDraftRevisionResponseRequestsItemPreparedArrangementChangesItemTextMax),
+  "region": zod.object({
+  "x": zod.number().min(createDraftRevisionResponseRequestsItemPreparedArrangementChangesItemRegionXMin).max(createDraftRevisionResponseRequestsItemPreparedArrangementChangesItemRegionXMax),
+  "y": zod.number().min(createDraftRevisionResponseRequestsItemPreparedArrangementChangesItemRegionYMin).max(createDraftRevisionResponseRequestsItemPreparedArrangementChangesItemRegionYMax),
+  "width": zod.number().min(createDraftRevisionResponseRequestsItemPreparedArrangementChangesItemRegionWidthMin).max(createDraftRevisionResponseRequestsItemPreparedArrangementChangesItemRegionWidthMax),
+  "height": zod.number().min(createDraftRevisionResponseRequestsItemPreparedArrangementChangesItemRegionHeightMin).max(createDraftRevisionResponseRequestsItemPreparedArrangementChangesItemRegionHeightMax)
+}),
+  "destinationZoneId": zod.string().optional()
+})),
+  "fitChecks": zod.array(zod.string()),
+  "inheritedContext": zod.record(zod.string(), zod.unknown()),
+  "architectureLocked": zod.literal(true)
+}).optional()
 }))
 })
 

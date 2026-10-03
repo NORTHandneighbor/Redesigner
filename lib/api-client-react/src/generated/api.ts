@@ -50,6 +50,8 @@ import type {
   FitCheckOverride,
   FitCheckOverrideInput,
   FitCheckResult,
+  GuidedRevisionInput,
+  GuidedRevisionOptions,
   HealthStatus,
   HomeImage,
   HomeImageVariant,
@@ -658,6 +660,147 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getApproveRenderedDraftMutationOptions(options));
+    }
+
+export const getGetGuidedRevisionOptionsUrl = (id: string,
+    revisionId: string,) => {
+
+
+
+
+  return `/api/image-gen/drafts/${id}/revision-options/${revisionId}`
+}
+
+export const getGuidedRevisionOptions = async (id: string,
+    revisionId: string, options?: RequestInit): Promise<GuidedRevisionOptions> => {
+
+  return customFetch<GuidedRevisionOptions>(getGetGuidedRevisionOptionsUrl(id,revisionId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetGuidedRevisionOptionsQueryKey = (id: string,
+    revisionId: string,) => {
+    return [
+    `/api/image-gen/drafts/${id}/revision-options/${revisionId}`
+    ] as const;
+    }
+
+
+export const getGetGuidedRevisionOptionsQueryOptions = <TData = Awaited<ReturnType<typeof getGuidedRevisionOptions>>, TError = ErrorType<unknown>>(id: string,
+    revisionId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getGuidedRevisionOptions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetGuidedRevisionOptionsQueryKey(id,revisionId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getGuidedRevisionOptions>>> = ({ signal }) => getGuidedRevisionOptions(id,revisionId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined && revisionId !== null && revisionId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getGuidedRevisionOptions>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetGuidedRevisionOptionsQueryResult = NonNullable<Awaited<ReturnType<typeof getGuidedRevisionOptions>>>
+export type GetGuidedRevisionOptionsQueryError = ErrorType<unknown>
+
+
+
+export function useGetGuidedRevisionOptions<TData = Awaited<ReturnType<typeof getGuidedRevisionOptions>>, TError = ErrorType<unknown>>(
+ id: string,
+    revisionId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getGuidedRevisionOptions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetGuidedRevisionOptionsQueryOptions(id,revisionId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getPrepareGuidedRevisionUrl = (id: string,) => {
+
+
+
+
+  return `/api/image-gen/drafts/${id}/prepare-revision`
+}
+
+export const prepareGuidedRevision = async (id: string,
+    guidedRevisionInput: GuidedRevisionInput, options?: RequestInit): Promise<DraftReview> => {
+
+  return customFetch<DraftReview>(getPrepareGuidedRevisionUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(guidedRevisionInput)
+  }
+);}
+
+
+
+
+export const getPrepareGuidedRevisionMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof prepareGuidedRevision>>, TError,{id: string;data: BodyType<GuidedRevisionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof prepareGuidedRevision>>, TError,{id: string;data: BodyType<GuidedRevisionInput>}, TContext> => {
+
+const mutationKey = ['prepareGuidedRevision'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof prepareGuidedRevision>>, {id: string;data: BodyType<GuidedRevisionInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  prepareGuidedRevision(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PrepareGuidedRevisionMutationResult = NonNullable<Awaited<ReturnType<typeof prepareGuidedRevision>>>
+    export type PrepareGuidedRevisionMutationBody = BodyType<GuidedRevisionInput>
+    export type PrepareGuidedRevisionMutationError = ErrorType<unknown>
+
+    export const usePrepareGuidedRevision = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof prepareGuidedRevision>>, TError,{id: string;data: BodyType<GuidedRevisionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof prepareGuidedRevision>>,
+        TError,
+        {id: string;data: BodyType<GuidedRevisionInput>},
+        TContext
+      > => {
+      return useMutation(getPrepareGuidedRevisionMutationOptions(options));
     }
 
 export const getSaveDraftCorrectionsUrl = (id: string,) => {

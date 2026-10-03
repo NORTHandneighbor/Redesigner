@@ -29,6 +29,23 @@ const service = new AppDraftService({
     id, name, bytes, name.endsWith(".png") ? "image/png" : name.endsWith(".json") ? "application/json" : "application/octet-stream", exclusive,
   ),
   source: async key => (await (await storage.getObjectEntityFile(key)).download())[0],
+  revisionCatalog: async () => {
+    const rows = await db.select().from(catalogItems);
+    // Metadata-only catalog listing; reference verification is done at preparation.
+    return rows.filter(row => row.imageStorageKey || row.externalImageUrl).map(row => {
+      let variantIds: string[] = [];
+      try { const value: unknown = JSON.parse(row.availableVariants); if (Array.isArray(value))
+        variantIds = value.filter((x): x is string => typeof x === "string" && rows.some(r => r.id === x)); } catch { /* no verified variant relationship */ }
+      let styleTags: string[] = [];
+      try { const value: unknown = JSON.parse(row.styles); if (Array.isArray(value))
+        styleTags = value.filter((x): x is string => typeof x === "string"); } catch { /* no verified style */ }
+      return { productId: row.id, name: row.name, category: row.productSubcategory || row.category,
+        productSource: "catalog" as const, variantIds, styleTags, placementIntent: "",
+        ...(row.widthIn ? { widthIn: row.widthIn } : {}), ...(row.depthIn ? { depthIn: row.depthIn } : {}),
+        ...(row.heightIn ? { heightIn: row.heightIn } : {}),
+        color: (row.visualAttributes as { dominantColor?: string } | null)?.dominantColor };
+    });
+  },
   findSelection: (projectId, id) => customerFindService.selection(projectId, id),
   analyzeRoom: async ({ id, sourceSha256, roomType, attempt }) => {
     const url = await storage.getSignedDownloadUrl(`/objects/drafts/${id}/original-room.png`);

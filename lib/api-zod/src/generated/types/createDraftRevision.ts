@@ -10,4 +10,5 @@ export interface CreateDraftRevision {
   /** @minimum 0 */
   expectedVersion: number;
   correctionSetId: string;
+  arrangementAccepted?: boolean;
 }

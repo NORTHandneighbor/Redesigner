@@ -1,0 +1,86 @@
+I want to improve the customer-facing Request changes experience for a rendered draft.
+
+The goal is to let a customer make simple, clear design revisions without restarting the room, changing the saved project, or accidentally triggering multiple paid renders.
+
+Please build a guided change-request flow with these requirements:
+
+3. When the customer taps Request changes, open a clean modal or mobile bottom sheet titled:
+    What would you like to change?
+3. Offer quick-change categories:
+
+* Furniture
+* Rug
+* Lighting
+* Storage / cabinetry
+* Placement / layout
+* Color / finish
+* Something else
+
+4. After choosing a category, let the customer select the specific product already used in the draft when applicable.
+6. Show useful preset requests such as:
+
+* Try a smaller size
+* Try a larger size
+* Move it
+* Try a different color
+* Try a different style
+* Swap for another product
+* Remove this item
+
+Only show options that make sense for that product type. For example, do not show “smaller size” for a fixed chandelier unless the catalog contains another valid size/variant.
+
+6. Include an optional text box:
+    Tell us what you’d like to change
+
+Example placeholder:
+“Try a warmer sofa color and a larger rug.”
+
+7. Let the customer make multiple change requests before continuing.
+9. Show a simple review screen before any new render:
+    Your requested changes
+
+List exactly what will change and what will stay the same.
+
+Example:
+
+* Sofa: try darker beige
+* Rug: try larger size
+* Chandelier: keep unchanged
+* Cabinet: keep unchanged
+
+9. Include two buttons:
+    Back to edit
+    Prepare revised draft
+10. Preparing a revision must NOT immediately trigger a paid render.
+
+It should first:
+
+* validate the requested catalog variant/product
+* check measurements and fit if dimensions are available
+* preserve all unchanged approved products
+* preserve the original room architecture, camera angle, windows, doors, walls, built-ins, and room proportions
+* create a revised proposed arrangement for customer review
+
+11. Only after the revised arrangement is reviewed should there be a separate explicit button:
+    Create revised image — 1 render
+12. Never automatically retry or generate multiple correction images.
+14. Keep revision history attached to the saved project:
+
+* Draft 1
+* Draft 2
+* Draft 3, etc.
+
+Do not overwrite prior drafts.
+
+14. Customers should be able to go back and view/download earlier drafts.
+16. A revision must inherit the exact saved room, measurements, product selections, Customer Finds, placement notes, and corrections from the prior draft unless the customer explicitly changes them.
+18. Do not implement freeform AI redesign that can alter unrelated parts of the room. The revision must be scoped only to the requested changes.
+20. Build and test the UI on desktop and mobile, but do not trigger any live vision calls or paid image renders during development.
+
+Stop after implementation and show me screenshots/examples of:
+
+* the Request changes modal
+* product-specific options
+* the change summary screen
+* the revised arrangement review
+* draft history

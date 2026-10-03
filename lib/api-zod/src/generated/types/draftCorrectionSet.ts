@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { DraftCorrection } from './draftCorrection';
+import type { GuidedRevisionArrangement } from './guidedRevisionArrangement';
 
 export interface DraftCorrectionSet {
   id: string;
@@ -13,4 +14,5 @@ export interface DraftCorrectionSet {
   createdAt: string;
   corrections: DraftCorrection[];
   summary: string[];
+  preparedArrangement?: GuidedRevisionArrangement;
 }

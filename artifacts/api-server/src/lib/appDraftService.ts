@@ -23,6 +23,7 @@ import { validateSavedReplacementRoles } from "./customerReplacementPlanning.js"
 import { DraftReviewService } from "./draftReviewService.js";
 import type { SaveDraftCorrections, CreateDraftRevision } from "@workspace/api-zod";
 import type { renderDraftRevision } from "./draftRevisionRenderer.js";
+import type { GuidedRevisionInput, GuidedRevisionProduct } from "@workspace/api-zod";
 
 export interface DraftPrepareInput {
   storageKey: string; sourceToken: string; roomType: string; direction: string;
@@ -65,6 +66,7 @@ export interface AppDraftDependencies {
   execute?: typeof executeDraftOnlyRender;
   revise?: typeof renderDraftRevision;
   writeReview?(id: string, expectedVersion: number, bytes: Buffer): Promise<void>;
+  revisionCatalog?(): Promise<GuidedRevisionProduct[]>;
 }
 export interface CustomerCatalogSelection {
   productSource?: "catalog" | "customer_find";
@@ -94,6 +96,10 @@ export class AppDraftService {
   private readonly review: DraftReviewService;
   constructor(private readonly d: AppDraftDependencies) { this.review = new DraftReviewService(d); }
   getReview(id: string) { return this.review.get(id); }
+  getRevisionOptions(id: string, revisionId: string) { return this.review.guidedOptions(id, revisionId); }
+  prepareRevision(id: string, input: GuidedRevisionInput) {
+    return this.edit(id, () => this.review.prepareGuided(id, input));
+  }
   approveRevision(id: string, revisionId: string) {
     return this.edit(id, () => this.review.approve(id, revisionId));
   }

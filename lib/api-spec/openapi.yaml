@@ -137,6 +137,36 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DraftReview' }
+  /image-gen/drafts/{id}/revision-options/{revisionId}:
+    get:
+      operationId: getGuidedRevisionOptions
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: X-Draft-Token, in: header, required: true, schema: { type: string } }
+        - { name: revisionId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Saved products and eligible catalog alternatives, without provider calls
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GuidedRevisionOptions' }
+  /image-gen/drafts/{id}/prepare-revision:
+    post:
+      operationId: prepareGuidedRevision
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: X-Draft-Token, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GuidedRevisionInput' }
+      responses:
+        "200":
+          description: Validated proposed revision; no image requested
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DraftReview' }
   /image-gen/drafts/{id}/corrections:
     post:
       operationId: saveDraftCorrections
@@ -1880,6 +1910,71 @@ components:
             browseSubcategory: { type: string }
             createdAt: { type: string, format: date-time }
             updatedAt: { type: string, format: date-time }
+    GuidedRevisionProduct:
+      type: object
+      required: [productId, name, category, productSource, variantIds, placementIntent]
+      properties:
+        productId: { type: string }
+        name: { type: string }
+        category: { type: string }
+        productSource: { type: string, enum: [catalog, customer_find] }
+        variantIds: { type: array, items: { type: string } }
+        color: { type: string }
+        styleTags: { type: array, items: { type: string } }
+        widthIn: { type: number }
+        depthIn: { type: number }
+        heightIn: { type: number }
+        placementIntent: { type: string }
+        zoneId: { type: [string, 'null'] }
+        orientation: { type: string }
+        referenceName: { type: string }
+        referenceSha256: { type: string }
+        candidate: { type: object, additionalProperties: true }
+    GuidedRevisionChange:
+      type: object
+      required: [category, action, productId, text, region]
+      properties:
+        category: { type: string, enum: [Furniture, Rug, Lighting, Storage / cabinetry, Placement / layout, Color / finish, Something else] }
+        action: { type: string, enum: [smaller, larger, move, color, style, swap, remove, other] }
+        productId: { type: string }
+        replacementProductId: { type: string }
+        text: { type: string, maxLength: 1000 }
+        region: { $ref: '#/components/schemas/DraftEditRegion' }
+        destinationZoneId: { type: string }
+    GuidedRevisionInput:
+      type: object
+      required: [expectedVersion, baseRevisionId, changes]
+      properties:
+        expectedVersion: { type: integer, minimum: 0 }
+        baseRevisionId: { type: string }
+        changes:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items: { $ref: '#/components/schemas/GuidedRevisionChange' }
+    GuidedRevisionOptions:
+      type: object
+      required: [products, catalog, zones]
+      properties:
+        products: { type: array, items: { $ref: '#/components/schemas/GuidedRevisionProduct' } }
+        catalog: { type: array, items: { $ref: '#/components/schemas/GuidedRevisionProduct' } }
+        zones:
+          type: array
+          items:
+            type: object
+            required: [id, description]
+            properties:
+              id: { type: string }
+              description: { type: string }
+    GuidedRevisionArrangement:
+      type: object
+      required: [products, changes, fitChecks, inheritedContext, architectureLocked]
+      properties:
+        products: { type: array, items: { $ref: '#/components/schemas/GuidedRevisionProduct' } }
+        changes: { type: array, items: { $ref: '#/components/schemas/GuidedRevisionChange' } }
+        fitChecks: { type: array, items: { type: string } }
+        inheritedContext: { type: object, additionalProperties: true }
+        architectureLocked: { type: boolean, enum: [true] }
     DraftEditRegion:
       type: object
       required: [x, y, width, height]
@@ -1908,6 +2003,7 @@ components:
           type: array
           items: { $ref: '#/components/schemas/DraftCorrection' }
         summary: { type: array, items: { type: string } }
+        preparedArrangement: { $ref: '#/components/schemas/GuidedRevisionArrangement' }
     DraftRevision:
       type: object
       required: [id, number, status, approved, createdAt, productIds]
@@ -1959,6 +2055,7 @@ components:
       properties:
         expectedVersion: { type: integer, minimum: 0 }
         correctionSetId: { type: string }
+        arrangementAccepted: { type: boolean }
     AppDraftPreparationInput:
       type: object
       required: [storageKey, sourceToken, roomType, products]

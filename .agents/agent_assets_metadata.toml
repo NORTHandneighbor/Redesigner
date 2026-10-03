@@ -1239,3 +1239,17 @@ mtime_ms = 1791054560015
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/6c56aa17-2e70-42b0-a9bf-5317fe01f106/eb2de132-07d8-4946-a656-fdd51fe9a6fe"
 storage_version_token = "1791055061214499"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "uUDOldFVGcua5Somag4Tm"
+uri = "file://screenshots/guided-revision/request-changes-examples-2026-10-03-5bf16b6c898d.html"
+type = "html"
+title = "Request changes — desktop and mobile screenshots"
+description = "All five requested stages, including fixed-chandelier and rug options, with 12 full-resolution screenshots. Offline UI examples only; no live vision or paid renders."
+logical_id = "eef6cace-3b73-4cd5-8672-3bca13d3af48"
+content_hash = "sha256:b5b738acad1afeea87696159c7e5d92c3b25a747292ce2475cd1bc5201335db2"
+size = 2208665
+mtime_ms = 1791068937723
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/eef6cace-3b73-4cd5-8672-3bca13d3af48/6c09f75b-a762-4368-bf72-416351caf6b1"
+storage_version_token = "1791069007717676"
+content_type = "text/html"

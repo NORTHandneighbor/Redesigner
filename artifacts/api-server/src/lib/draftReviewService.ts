@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import type { DraftReview, DraftRevision, SaveDraftCorrections, CreateDraftRevision } from "@workspace/api-zod";
+import type { DraftReview, DraftRevision, SaveDraftCorrections, CreateDraftRevision, GuidedRevisionInput } from "@workspace/api-zod";
 import type { AppDraftDependencies, DraftState, Manifest } from "./appDraftService.js";
 import { sha256 } from "./draftOnlyRender.js";
 import { correctedRoomAnalysis } from "./homeownerObjectCorrections.js";
 import { renderDraftRevision, revisionRequestBody, compositeRevision, type RevisionRenderInput } from "./draftRevisionRenderer.js";
+import { prepareGuidedArrangement, revisionOptions } from "./guidedRevision.js";
 
 const json = (value: unknown) => Buffer.from(JSON.stringify(value, null, 2));
 const labels = { move: "Move", "resize-reposition": "Resize/reposition", remove: "Remove", restore: "Restore",
@@ -93,6 +94,23 @@ export class DraftReviewService {
     review.requests.push(request); review.currentRequestId = request.id;
     return this.commit(id, review);
   }
+  async guidedOptions(id: string, baseRevisionId: string) {
+    const root = await this.root(id), review = await this.get(id);
+    const m = JSON.parse((await this.d.read(id, "input-manifest.json")).toString()) as Manifest;
+    return revisionOptions(this.d, id, root, m, review, baseRevisionId);
+  }
+  async prepareGuided(id: string, input: GuidedRevisionInput) {
+    const review = await this.get(id); this.available(review);
+    assert.equal(input.expectedVersion, review.version, "The saved draft changed. Reload before preparing");
+    const root = await this.root(id);
+    const m = JSON.parse((await this.d.read(id, "input-manifest.json")).toString()) as Manifest;
+    const requestId = randomUUID();
+    const result = await prepareGuidedArrangement(this.d, id, requestId, root, m, review, input);
+    const request = { id: requestId, createdAt: new Date().toISOString(), baseRevisionId: input.baseRevisionId, ...result };
+    await this.d.write(id, `review-request-${request.id}.json`, json(request));
+    review.requests.push(request); review.currentRequestId = request.id;
+    return this.commit(id, review);
+  }
   private async renderInput(id: string, review: DraftReview, revision: DraftRevision): Promise<RevisionRenderInput> {
     const request = review.requests.find(r => r.id === revision.correctionSetId);
     const baseRev = review.revisions.find(r => r.id === revision.baseRevisionId && r.status === "rendered");
@@ -106,6 +124,18 @@ export class DraftReviewService {
     assert.equal(sha256(base), baseRev.imageSha256, "Previous draft changed");
     const changedIds = new Set(request.corrections.filter(c => c.kind !== "remove").map(c => c.productId));
     const references = [];
+    if (request.preparedArrangement) {
+      assert.equal(request.preparedArrangement.architectureLocked, true, "Architecture must remain locked");
+      for (const p of request.preparedArrangement.products) {
+        if (!changedIds.has(p.productId)) continue;
+        assert(p.referenceName && p.referenceSha256 && p.candidate, "Prepared product reference missing");
+        const bytes = await this.d.read(id, p.referenceName);
+        assert.equal(sha256(bytes), p.referenceSha256, "Prepared product reference changed");
+        references.push({ productId: p.productId, name: p.name,
+          candidate: p.candidate as unknown as Manifest["products"][number]["candidate"], bytes });
+      }
+      return { base, original, references, request, architectureLocks: request.preparedArrangement.inheritedContext };
+    }
     for (const [i, p] of m.products.entries()) {
       const bytes = await this.d.read(id, `product-${i + 2}.png`);
       assert.equal(sha256(bytes), p.sha256, "Saved product reference changed");
@@ -130,6 +160,7 @@ export class DraftReviewService {
     assert.equal(input.correctionSetId, review.currentRequestId, "Only the current saved correction summary can be rendered");
     const request = review.requests.find(r => r.id === input.correctionSetId);
     assert(request, "Save corrections before creating a revised picture");
+    if (request.preparedArrangement) assert.equal(input.arrangementAccepted, true, "Review the revised arrangement before authorizing one render");
     assert(!review.revisions.some(r => r.correctionSetId === request.id), "This correction request was already attempted; no retry");
     // The authenticated saved-draft capability authorizes a correction to its
     // retained image. Do not force a fresh upload/selection after upload-token expiry.
@@ -138,7 +169,8 @@ export class DraftReviewService {
     const removed = new Set(request.corrections.filter(c => c.kind === "remove").map(c => c.productId));
     const revision: DraftRevision = { id: randomUUID(), number: review.revisions.length + 1, status: "rendering",
       approved: false, createdAt: new Date().toISOString(), instance: this.instance,
-      baseRevisionId: base.id, correctionSetId: request.id, productIds: base.productIds.filter(id => !removed.has(id)) };
+       baseRevisionId: base.id, correctionSetId: request.id,
+       productIds: request.preparedArrangement?.products.map(p => p.productId) ?? base.productIds.filter(id => !removed.has(id)) };
     const inputData = await this.renderInput(id, review, revision);
     const body = await revisionRequestBody(inputData); // provider-free preflight
     // Persistent exclusive claim covers multiple processes, duplicate clicks and reloads.
