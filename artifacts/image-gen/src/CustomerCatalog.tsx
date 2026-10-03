@@ -6,6 +6,8 @@ import {
 import { btn, ghost, img } from './draftUi';
 import { CatalogFilterSheet } from './CatalogFilterSheet';
 import './customerCatalog.css';
+import { RoomBudgetSelector, RoomBudgetEstimate } from './RoomBudgetSelector';
+import { recommendRoomBudget, money, type RoomBudgetSettings } from './roomBudget';
 
 const PAGE = 24;
 const ROOMS = ['living-room', 'bedroom', 'dining-room', 'kitchen', 'bathroom', 'home-office', 'entryway', 'outdoor'];
@@ -22,9 +24,10 @@ const EMPTY_NUMS = Object.fromEntries(NUMS.map(([k]) => [k, ''])) as Record<NumK
 type Props = {
   products: readonly BrowseProduct[]; pickedIds: readonly string[]; maxPick: number;
   onToggle: (id: string) => void; roomType: string; onRoomTypeChange: (value: string) => void;
+  budget?: RoomBudgetSettings; onBudgetChange?: (value: RoomBudgetSettings) => void;
 };
 
-export function CustomerCatalog({ products, pickedIds, maxPick, onToggle, roomType, onRoomTypeChange }: Props) {
+export function CustomerCatalog({ products, pickedIds, maxPick, onToggle, roomType, onRoomTypeChange, budget, onBudgetChange }: Props) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
   const [subcategory, setSubcategory] = useState('all');
@@ -32,6 +35,7 @@ export function CustomerCatalog({ products, pickedIds, maxPick, onToggle, roomTy
   const [nums, setNums] = useState(EMPTY_NUMS);
   const [shown, setShown] = useState(PAGE);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [compareId, setCompareId] = useState<string | null>(null);
 
   const errors = useMemo(() => {
     const e: Partial<Record<NumKey, string>> = {};
@@ -59,7 +63,9 @@ export function CustomerCatalog({ products, pickedIds, maxPick, onToggle, roomTy
   }), [query, category, subcategory, facet, errors.val]);
 
   const facets = useMemo(() => catalogFacets(products), [products]);
-  const matches = useMemo(() => filterCatalog(products, filters, roomType), [products, filters, roomType]);
+  const filtered = useMemo(() => filterCatalog(products, filters, roomType), [products, filters, roomType]);
+  const budgetResult = useMemo(() => budget ? recommendRoomBudget(filtered, products, pickedIds, roomType, budget) : null, [filtered, products, pickedIds, roomType, budget]);
+  const matches = budgetResult?.products ?? filtered;
   const cats = useMemo(() => categoriesForRoom(roomType), [roomType]);
   const counts = useMemo(() => {
     const m: Record<string, number> = {};
@@ -69,6 +75,7 @@ export function CustomerCatalog({ products, pickedIds, maxPick, onToggle, roomTy
   const subs = CATALOG_TAXONOMY.find((c) => c.id === category)?.subcategories ?? [];
   const filterKey = JSON.stringify(filters);
   useEffect(() => { setShown(PAGE); }, [filterKey]);
+  useEffect(() => { if (compareId) document.getElementById(`budget-option-${compareId}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [compareId, shown]);
 
   const active = query || category !== 'all' || Object.values(facet).some((v) => v !== 'all') || Object.values(nums).some((v) => v.trim());
   const filterCount = Object.values(facet).filter((v) => v !== 'all').length + Object.values(nums).filter((v) => v.trim()).length;
@@ -89,6 +96,8 @@ export function CustomerCatalog({ products, pickedIds, maxPick, onToggle, roomTy
           </select>
         </label>
       </div>
+
+      {budget && onBudgetChange && <RoomBudgetSelector value={budget} onChange={onBudgetChange} />}
 
       <div role="group" aria-label="Product categories" className="cc-chips" data-testid="catalog-categories">
         <button type="button" className="cc-chip" aria-pressed={category === 'all'} onClick={() => { setCategory('all'); setSubcategory('all'); }} data-testid="chip-category-all">All<span className="cc-long"> products ({products.length})</span></button>
@@ -149,7 +158,22 @@ export function CustomerCatalog({ products, pickedIds, maxPick, onToggle, roomTy
       </section>
 
       <div className="cc-browse">
-      <div className="cc-sticky"><span className="cc-counter" role="status" data-testid="catalog-selection-counter">{pickedIds.length} of {maxPick} selected</span></div>
+      <div className={`cc-sticky${budgetResult ? ' rb-sticky' : ''}`}><span className="cc-counter" role="status" data-testid="catalog-selection-counter">{pickedIds.length} of {maxPick} selected</span>
+        {budgetResult && <RoomBudgetEstimate total={budgetResult.total} target={budgetResult.target} unknownCount={budgetResult.unknownCount} missingCount={budgetResult.missingCount} />}
+      </div>
+      {budgetResult?.target !== null && budgetResult && <details className="rb-guides" data-testid="room-budget-guides">
+        <summary>How your room budget is shared</summary>
+        <p>Suggested guides, not price limits. Spending more on one piece leaves less for the others. Existing selections stay yours.</p>
+        <ul>{budgetResult.allocations.filter(a => a.share > 0 || a.spent > 0).map(a => <li key={a.group}>{a.label}: {money(Math.round(a.original))} starting guide · {money(Math.round(a.remaining))} remaining guide</li>)}</ul>
+      </details>}
+      {!!budgetResult?.alternatives.length && <details className="rb-guides" data-testid="room-budget-alternatives">
+        <summary>Lower-priced options to consider</summary>
+        <p>These suggestions respect your current filters. Nothing is switched or removed for you.</p>
+        <ul>{budgetResult.alternatives.map(({ selected, alternative, saving }) => <li key={selected.id}>
+          Instead of {selected.name}, consider {alternative.name} at {money(alternative.price!)} — a potential saving of {money(saving)}.
+          <button type="button" className="cc-btn" onClick={() => { setShown(s => Math.max(s, matches.findIndex(p => p.id === alternative.id) + 1)); setCompareId(alternative.id); }} data-testid={`budget-compare-${selected.id}`}>Compare option</button>
+        </li>)}</ul>
+      </details>}
       {matches.length === 0 ? (
         <div className="cc-empty" data-testid="catalog-empty">
           <p style={{ margin: '0 0 8px' }}>{products.length === 0 ? 'No products are available right now.' : 'No products match these filters. Size and price filters skip items without recorded values, so try loosening them.'}</p>
@@ -164,11 +188,15 @@ export function CustomerCatalog({ products, pickedIds, maxPick, onToggle, roomTy
             const pair = classifyProduct(c);
             const sub = CATALOG_TAXONOMY.find((x) => x.id === pair.browseCategory)?.subcategories.find((s) => s.id === pair.browseSubcategory);
             return (
-              <li key={c.id} className={`cs-prod${on ? ' on' : ''}`} style={{ opacity: eligible ? 1 : 0.55 }} data-testid={`card-product-${c.id}`}>
+              <li id={`budget-option-${c.id}`} key={c.id} className={`cs-prod${on ? ' on' : ''}${compareId === c.id ? ' rb-compare' : ''}`} style={{ opacity: eligible ? 1 : 0.55 }} data-testid={`card-product-${c.id}`}>
                 <img src={c.imageUrl} alt={c.name} loading="lazy" style={{ ...img, aspectRatio: '1', objectFit: 'contain' }} />
                 <div className="cc-name" style={{ fontSize: 14, margin: '6px 0' }}>{c.name}<br />
                   <small className="cc-card-meta">{sub?.label ?? c.category}{c.brand ? ` - ${c.brand}` : ''}{typeof c.price === 'number' ? ` - $${c.price}` : ''}{eligible ? '' : ' - unavailable'}</small>
                 </div>
+                {budgetResult?.meta.get(c.id)?.label && <p className={`rb-badge${budgetResult.meta.get(c.id)?.splurge ? ' rb-splurge' : ''}`} data-testid={`budget-badge-${c.id}`}>
+                  {budgetResult.meta.get(c.id)!.label}
+                  <small>Suggested category guide: {money(Math.round(budgetResult.meta.get(c.id)!.guide))}. Not a price cap.</small>
+                </p>}
                 <button style={{ ...(on ? btn : ghost), width: '100%', opacity: disabled ? 0.5 : 1 }} disabled={disabled} aria-pressed={on} onClick={() => onToggle(c.id)} data-testid={`button-product-${c.id}`}>{on ? 'Selected ✓' : 'Select'}</button>
               </li>
             );

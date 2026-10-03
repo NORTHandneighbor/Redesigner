@@ -9,6 +9,7 @@ import { getRestyleErrorState } from './restyleError';
 import { DraftReview } from './DraftReview';
 import { DraftStudio } from './DraftStudio';
 import { CustomerProjects } from './CustomerProjects';
+import { RoomBudgetPreview } from './RoomBudgetPreview';
 
 const queryClient = new QueryClient();
 
@@ -1986,9 +1987,12 @@ function App() {
   const customerPath = window.location.pathname.replace(/\/+$/, '');
   const customerRoot = `${import.meta.env.BASE_URL}customer`.replace(/\/+$/, '');
   const customerRoute = customerPath === customerRoot || customerPath === `${customerRoot}/start`;
+  const budgetPreviewRoute = customerPath === `${customerRoot}/budget-preview`;
   useEffect(() => {
     if (customerRoute) document.title = 'North + Neighbor | Image Studio';
-  }, [customerRoute]);
+    if (budgetPreviewRoute) document.title = 'North + Neighbor | Room Budget Preview';
+  }, [customerRoute, budgetPreviewRoute]);
+  if (budgetPreviewRoute) return <RoomBudgetPreview />;
   if (customerRoute) return <CustomerProjects freshStart={customerPath.endsWith('/start')} />;
   if (window.location.search.includes('draft=1')) return <DraftStudio />;
   if (showDraft) return <DraftReview onOpenStudio={() => setShowDraft(false)} />;

@@ -1,0 +1,14 @@
+.rbp-page { max-width: 1100px; margin: auto; padding: 28px 24px 64px; background: #fbf8ef; color: #292923; min-height: 100dvh; }
+.rbp-header { margin-bottom: 24px; }
+.rbp-brand { text-transform: uppercase; font-size: 12px; letter-spacing: .16em; color: #555b3c; }
+.rbp-header h1 { font-family: var(--app-font-serif); font-weight: 400; font-size: clamp(28px, 4vw, 40px); line-height: 1.2; }
+.rbp-preview { border: 1px solid #d6d2bf; background: #efeedf; border-radius: 10px; padding: 12px 16px; font-size: 13px; line-height: 1.5; }
+.rb-guides { padding: 10px 14px; margin: 10px 0; border: 1px solid #d6d2bf; border-radius: 10px; font-size: 13px; }
+.rb-guides summary { cursor: pointer; font-weight: 600; min-height: 28px; }
+.rb-guides li { margin: 8px 0; }
+.rb-guides button { margin: 8px; }
+.rb-badge { color: #454f2d; background: #eeefdf; border-radius: 6px; padding: 6px 8px; font-size: 12px; }
+.rb-badge small { display: block; font-size: 11px; font-weight: 400; line-height: 1.4; margin-top: 4px; }
+.rb-splurge { color: #775326; background: #f8eddb; }
+.rb-compare { outline: 2px solid #6b754d; outline-offset: 2px; }
+@media (max-width: 639px) { .rbp-page { padding: 20px 14px 48px; } .rbp-header { margin-bottom: 18px; } .rb-estimate { width: 100%; } }

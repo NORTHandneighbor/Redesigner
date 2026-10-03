@@ -1309,3 +1309,17 @@ mtime_ms = 1791070362902
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/808d03e8-42f3-4972-889a-b514a4020194/88991f10-0e32-46ac-9c8b-733e81714904"
 storage_version_token = "1791070700591325"
 content_type = "image/png"
+
+[[outputs]]
+id = "sxXXWCLomzdMdhqeHmKvx"
+uri = "file://screenshots/room-budget/room-budget-review.html"
+type = "html"
+title = "Room Budget — desktop and mobile review"
+description = "18 focused preview screens showing budget selection, $3,850 of $5,000, splurge guidance, over-target message, comparisons, bedroom allocation, and pending prices. Offline fixtures; live projects unchanged."
+logical_id = "4f9eb4cf-c80e-4276-bb3a-95358efd9607"
+content_hash = "sha256:1614bdeeb0082b014ad0aae009aeb9b775e96545e37b36844610926295cc6449"
+size = 803945
+mtime_ms = 1791071962710
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/4f9eb4cf-c80e-4276-bb3a-95358efd9607/e54abddc-eb1c-4b77-a7bc-fb333ef52b32"
+storage_version_token = "1791071963819725"
+content_type = "text/html"
