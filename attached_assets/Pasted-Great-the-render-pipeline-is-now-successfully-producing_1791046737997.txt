@@ -1,0 +1,79 @@
+Great — the render pipeline is now successfully producing a draft, so do not change the working room-analysis, replacement-planning, product-selection, preparation, or render logic unless absolutely required for the review UI.
+
+I now want to add the post-render review and correction step.
+
+Current successful flow:
+
+Upload room photo → select products → analyze room → confirm placements/replacements → prepare arrangement → create picture → draft renders successfully.
+
+What is missing is what happens after the draft is generated.
+
+Please add a customer-facing Review this draft section directly underneath the rendered draft.
+
+It should include:
+
+1. Approve draft
+    * Marks the current rendered image as approved.
+    * Does not create another render.
+2. Request changes
+    * Opens a simple correction interface for the existing draft.
+    * Do NOT make the customer restart the room or product-selection process.
+3. The correction interface should let the customer choose:
+    * Move a product
+    * Resize/reposition a product
+    * Remove a selected product
+    * Restore something from the original room
+    * Replace the wrong product/image
+    * Fix product orientation
+    * Fix product scale
+    * Other correction
+4. For each correction, include a text box labeled something like:
+    “Tell us what you want changed.”
+
+Example:
+“Move the storage cabinet farther left on the TV wall and make it slightly narrower.”
+
+5. Save all requested corrections to the existing saved room/draft record. Do not overwrite the original room photo, product references, room analysis, measurements, architecture locks, or previous rendered draft.
+6. Every generated draft needs a revision history:
+    * Original room
+    * Draft 1
+    * Draft 2
+    * Draft 3, etc.
+7. Before another paid render happens, show a clear summary:
+
+Requested changes
+
+* Move Cameron cabinet left
+* Reduce cabinet width
+* Keep couch unchanged
+* Keep rug unchanged
+* Keep chandelier unchanged
+
+Then show a button:
+Create revised picture — one paid render
+
+Nothing should render automatically.
+
+8. Preserve all products the customer did NOT ask to change. A correction to one item must not cause the system to redesign or reinterpret the rest of the room.
+9. Preserve architecture by default:
+    walls, windows, doors, openings, ceiling, flooring, camera viewpoint, built-ins marked permanent, and room proportions stay locked unless the customer explicitly asks for an architectural change.
+10. Add Download draft PNG and Approve draft underneath every generated revision.
+
+IMPORTANT:
+
+This task is not to improve the existing planner or redo the successful render pipeline.
+
+The current pipeline finally works.
+
+Build the review/correction workflow around the existing successful draft-generation process.
+
+Please use mocked/offline tests while implementing. Do not trigger another live vision request or paid image render during development.
+
+Before I test anything, report back with:
+
+* files changed
+* exact new post-render workflow
+* how revision history is stored
+* confirmation that the existing successful render path was preserved
+* confirmation that no live image-generation request was made
+* confirmation that a revision cannot render until I explicitly click the paid-render button

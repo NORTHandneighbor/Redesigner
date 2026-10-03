@@ -19,7 +19,7 @@ export interface AppDraftState {
   id: string;
   token?: string;
   status: AppDraftStateStatus;
-  approved: false;
+  approved: boolean;
   estimatedFit: true;
   error?: string;
   createdAt: string;

@@ -20,6 +20,9 @@ import { beginCustomerRoomAnalysis, finishCustomerRoomAnalysis, updateSavedMeasu
 import { correctedRoomAnalysis, eligibleCabinetry, type HomeownerObjectCorrection } from "./homeownerObjectCorrections.js";
 import type { SavedArrangementUpdate } from "@workspace/api-zod";
 import { validateSavedReplacementRoles } from "./customerReplacementPlanning.js";
+import { DraftReviewService } from "./draftReviewService.js";
+import type { SaveDraftCorrections, CreateDraftRevision } from "@workspace/api-zod";
+import type { renderDraftRevision } from "./draftRevisionRenderer.js";
 
 export interface DraftPrepareInput {
   storageKey: string; sourceToken: string; roomType: string; direction: string;
@@ -30,7 +33,7 @@ export interface DraftPrepareInput {
 }
 export interface DraftState {
   id: string; status: "analysis-required" | "analyzing" | "analysis-failed" | "layout-review" | "prepared" | "rendering" | "draft-review-required" | "stopped" | "interrupted";
-  approved: false; estimatedFit: true; products: Array<{ productId?: string; name: string; placementIntent?: string; preference?: string; referenceAvailable?: boolean }>;
+  approved: boolean; estimatedFit: true; products: Array<{ productId?: string; name: string; placementIntent?: string; preference?: string; referenceAvailable?: boolean }>;
   roomType?: string; direction?: string;
   compilerWordCount?: number;
   proposal?: CustomerLayoutProposal;
@@ -57,6 +60,8 @@ export interface AppDraftDependencies {
   analyzeRoom?(input: { id: string; sourceSha256: string; roomType: string; attempt: number }): Promise<PhotoRoomAnalysis | null>;
   planRoom?(analysis: PhotoRoomAnalysis, measurements: EffectiveMeasurements, products: CustomerLayoutProduct[], architectureRequest: string): Promise<PhotoAwareLayoutProposal>;
   execute?: typeof executeDraftOnlyRender;
+  revise?: typeof renderDraftRevision;
+  writeReview?(id: string, expectedVersion: number, bytes: Buffer): Promise<void>;
 }
 export interface CustomerCatalogSelection {
   candidate: V2RendererCatalogCandidate & { id: string };
@@ -80,7 +85,19 @@ const png = async (bytes: Buffer) => {
 export class AppDraftService {
   private readonly instance = randomUUID();
   private readonly edits = new Map<string, Promise<void>>();
-  constructor(private readonly d: AppDraftDependencies) {}
+  private readonly review: DraftReviewService;
+  constructor(private readonly d: AppDraftDependencies) { this.review = new DraftReviewService(d); }
+  getReview(id: string) { return this.review.get(id); }
+  approveRevision(id: string, revisionId: string) {
+    return this.edit(id, () => this.review.approve(id, revisionId));
+  }
+  saveCorrections(id: string, input: SaveDraftCorrections) {
+    return this.edit(id, () => this.review.save(id, input));
+  }
+  claimRevision(id: string, input: CreateDraftRevision) {
+    return this.edit(id, () => this.review.claim(id, input));
+  }
+  runRevision(id: string, revisionId: string) { return this.review.run(id, revisionId); }
   private async edit<T>(id: string, work: () => Promise<T>): Promise<T> {
     const previous = this.edits.get(id) ?? Promise.resolve();
     let release!: () => void;

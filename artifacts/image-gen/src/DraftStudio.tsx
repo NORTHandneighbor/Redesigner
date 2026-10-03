@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ProposedLayout } from './ProposedLayout';
+import { PostRenderReview } from './PostRenderReview';
 import { RoomAnalysisReview } from './RoomAnalysisReview';
 import { btn, card, danger, field, ghost, img, ink, line, notice, parsePos, type Measurements, type Status } from './draftUi';
 
@@ -481,10 +482,11 @@ export function DraftStudio() {
                   <figcaption style={{ fontSize: 14, marginTop: 6 }}>Before</figcaption>
                 </figure>
                 <figure style={{ margin: 0, flex: '1 1 320px', minWidth: 0 }}>
-                  <img src={A.draft} alt="Unapproved draft render, shown uncropped" style={img} />
-                  <figcaption style={{ fontSize: 14, marginTop: 6 }}>Draft (unapproved)</figcaption>
+                  <img src={A.draft} alt="Draft 1 render, shown uncropped" style={img} />
+                  <figcaption style={{ fontSize: 14, marginTop: 6 }}>Draft 1 — approval and history below</figcaption>
                 </figure>
               </div>
+              <PostRenderReview key={ref.id} draftId={ref.id} token={ref.token} products={status?.products ?? []} originalUrl={A.original} />
               <h3>Selected products</h3>
               <ul style={{ listStyle: 'none', padding: 0, display: 'flex', gap: 16, flexWrap: 'wrap' }}>
                 {status?.products.map((p, i) => (

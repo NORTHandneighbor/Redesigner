@@ -222,6 +222,26 @@ export class ObjectStorageService {
       ...(exclusive ? { preconditionOpts: { ifGenerationMatch: 0 } } : {}),
     });
   }
+  /** Optimistic journal commit prevents cross-process review/history overwrites. */
+  async writeDraftReview(id: string, expectedVersion: number, bytes: Buffer): Promise<void> {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error("Invalid draft identity");
+    const fullPath = `${this.getPrivateObjectDir().replace(/\/$/, '')}/drafts/${id}/review-state.json`;
+    const { bucketName, objectName } = parseObjectPath(fullPath);
+    const file = objectStorageClient.bucket(bucketName).file(objectName);
+    let generation: string | number = 0;
+    try {
+      const [metadata] = await file.getMetadata();
+      generation = metadata.generation!;
+      const [current] = await file.download();
+      if (JSON.parse(current.toString()).version !== expectedVersion)
+        throw new Error("Review changed; reload before saving");
+    } catch (e) {
+      if ((e as { code?: number }).code !== 404) throw e;
+      if (expectedVersion !== 0) throw new Error("Review history is missing; nothing was overwritten");
+    }
+    await file.save(bytes, { contentType: "application/json", resumable: false, validation: "crc32c",
+      preconditionOpts: { ifGenerationMatch: generation } });
+  }
 
   /** Catalog files are product-scoped and are never anonymous guest uploads. */
   async uploadCatalogBuffer(

@@ -23,6 +23,7 @@ const read = async (id: string, name: string) => {
 };
 const service = new AppDraftService({
   read,
+  writeReview: (id, version, bytes) => storage.writeDraftReview(id, version, bytes),
   write: (id, name, bytes, exclusive = true) => storage.writeDraftEvidence(
     id, name, bytes, name.endsWith(".png") ? "image/png" : name.endsWith(".json") ? "application/json" : "application/octet-stream", exclusive,
   ),

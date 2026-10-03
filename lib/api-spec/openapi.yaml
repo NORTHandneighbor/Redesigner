@@ -21,6 +21,70 @@ tags:
   - name: imageGen
     description: GPT Image 2 generation operations
 paths:
+  /image-gen/drafts/{id}/review:
+    get:
+      operationId: getDraftReview
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: X-Draft-Token, in: header, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Saved revision history and requested corrections
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DraftReview' }
+  /image-gen/drafts/{id}/approve:
+    post:
+      operationId: approveRenderedDraft
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: X-Draft-Token, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApproveRenderedDraft' }
+      responses:
+        "200":
+          description: Approval recorded without generation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DraftReview' }
+  /image-gen/drafts/{id}/corrections:
+    post:
+      operationId: saveDraftCorrections
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: X-Draft-Token, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SaveDraftCorrections' }
+      responses:
+        "200":
+          description: Corrections saved, no render requested
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DraftReview' }
+  /image-gen/drafts/{id}/revise:
+    post:
+      operationId: createDraftRevision
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: X-Draft-Token, in: header, required: true, schema: { type: string } }
+        - { name: X-Draft-Intent, in: header, required: true, schema: { type: string, enum: [one-paid-revision] } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateDraftRevision' }
+      responses:
+        "202":
+          description: Explicit one-attempt revision claimed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DraftReview' }
   /image-gen/drafts:
     post:
       operationId: prepareAppDraft
@@ -1671,6 +1735,85 @@ components:
       bearerFormat: JWT
 
   schemas:
+    DraftEditRegion:
+      type: object
+      required: [x, y, width, height]
+      properties:
+        x: { type: number, minimum: 0, maximum: 1 }
+        y: { type: number, minimum: 0, maximum: 1 }
+        width: { type: number, minimum: 0.005, maximum: 1 }
+        height: { type: number, minimum: 0.005, maximum: 1 }
+    DraftCorrection:
+      type: object
+      required: [kind, productId, text, region, architectureChange]
+      properties:
+        kind: { type: string, enum: [move, resize-reposition, remove, restore, wrong-product, orientation, scale, other] }
+        productId: { type: [string, 'null'] }
+        text: { type: string, minLength: 1, maxLength: 1000 }
+        region: { $ref: '#/components/schemas/DraftEditRegion' }
+        architectureChange: { type: boolean }
+    DraftCorrectionSet:
+      type: object
+      required: [id, baseRevisionId, createdAt, corrections, summary]
+      properties:
+        id: { type: string }
+        baseRevisionId: { type: string }
+        createdAt: { type: string }
+        corrections:
+          type: array
+          items: { $ref: '#/components/schemas/DraftCorrection' }
+        summary: { type: array, items: { type: string } }
+    DraftRevision:
+      type: object
+      required: [id, number, status, approved, createdAt, productIds]
+      properties:
+        id: { type: string }
+        number: { type: integer }
+        status: { type: string, enum: [rendered, rendering, stopped, interrupted] }
+        approved: { type: boolean }
+        approvedAt: { type: string }
+        createdAt: { type: string }
+        productIds: { type: array, items: { type: string } }
+        assetName: { type: string }
+        imageSha256: { type: string }
+        baseRevisionId: { type: string }
+        correctionSetId: { type: string }
+        error: { type: string }
+        instance: { type: string }
+    DraftReview:
+      type: object
+      required: [version, revisions, requests]
+      properties:
+        version: { type: integer }
+        currentRequestId: { type: string }
+        revisions:
+          type: array
+          items: { $ref: '#/components/schemas/DraftRevision' }
+        requests:
+          type: array
+          items: { $ref: '#/components/schemas/DraftCorrectionSet' }
+    ApproveRenderedDraft:
+      type: object
+      required: [revisionId]
+      properties:
+        revisionId: { type: string }
+    SaveDraftCorrections:
+      type: object
+      required: [expectedVersion, baseRevisionId, corrections]
+      properties:
+        expectedVersion: { type: integer, minimum: 0 }
+        baseRevisionId: { type: string }
+        corrections:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items: { $ref: '#/components/schemas/DraftCorrection' }
+    CreateDraftRevision:
+      type: object
+      required: [expectedVersion, correctionSetId]
+      properties:
+        expectedVersion: { type: integer, minimum: 0 }
+        correctionSetId: { type: string }
     AppDraftPreparationInput:
       type: object
       required: [storageKey, sourceToken, roomType, products]
@@ -1699,7 +1842,7 @@ components:
         id: { type: string }
         token: { type: string }
         status: { type: string, enum: [analysis-required, analyzing, analysis-failed, layout-review, prepared, rendering, draft-review-required, stopped, interrupted] }
-        approved: { type: boolean, enum: [false] }
+        approved: { type: boolean }
         estimatedFit: { type: boolean, enum: [true] }
         error: { type: string }
         createdAt: { type: string }

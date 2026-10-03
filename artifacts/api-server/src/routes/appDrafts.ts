@@ -1,6 +1,7 @@
 import { Router } from "express";
 import type { AppDraftService } from "../lib/appDraftService.js";
-import { PrepareAppDraftBody, UpdateCustomerMeasurementsBody, UpdateSavedArrangementBody } from "@workspace/api-zod";
+import { PrepareAppDraftBody, UpdateCustomerMeasurementsBody, UpdateSavedArrangementBody,
+  ApproveRenderedDraftBody, SaveDraftCorrectionsBody, CreateDraftRevisionBody } from "@workspace/api-zod";
 
 export function createAppDraftRouter(deps: {
   service: AppDraftService;
@@ -125,9 +126,42 @@ export function createAppDraftRouter(deps: {
     try { res.json(await deps.service.status(String(req.params.id))); }
     catch { res.status(404).json({ error: "Draft evidence not found." }); }
   });
+  router.get("/image-gen/drafts/:id/review", async (req, res) => {
+    try { res.json(await deps.service.getReview(String(req.params.id))); }
+    catch { res.status(422).json({ error: "Rendered draft history is unavailable. Nothing was changed or generated." }); }
+  });
+  router.post("/image-gen/drafts/:id/approve", async (req, res) => {
+    const parsed = ApproveRenderedDraftBody.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: "Choose a rendered revision to approve." }); return; }
+    try { res.json(await deps.service.approveRevision(String(req.params.id), parsed.data.revisionId)); }
+    catch (e) { res.status(409).json({ error: e instanceof Error ? e.message : "Approval unavailable" }); }
+  });
+  router.post("/image-gen/drafts/:id/corrections", async (req, res) => {
+    const parsed = SaveDraftCorrectionsBody.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: "Supply a correction type, text up to 1000 characters, product and valid marked area. Nothing was truncated." }); return; }
+    try { res.json(await deps.service.saveCorrections(String(req.params.id), parsed.data)); }
+    catch (e) { res.status(409).json({ error: e instanceof Error ? e.message : "Corrections could not be saved" }); }
+  });
+  router.post("/image-gen/drafts/:id/revise", async (req, res) => {
+    if (req.get("X-Draft-Intent") !== "one-paid-revision") {
+      res.status(400).json({ error: "An explicit one-paid-revision button action is required." }); return;
+    }
+    const parsed = CreateDraftRevisionBody.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: "Save and review a correction summary first." }); return; }
+    if (deps.limit && !await deps.limit("execute", req.ip ?? "anonymous")) {
+      res.status(429).json({ error: "Paid revision limit reached. Nothing rendered; do not automatically retry." }); return;
+    }
+    try {
+      const id = String(req.params.id), review = await deps.service.claimRevision(id, parsed.data);
+      res.status(202).json(review);
+      const revision = review.revisions[review.revisions.length - 1];
+      void deps.service.runRevision(id, revision.id).catch(error =>
+        req.log?.error({ err: error }, "Revision continuation stopped; never retry"));
+    } catch (e) { res.status(409).json({ error: e instanceof Error ? e.message : "Paid revision could not be claimed" }); }
+  });
   router.get("/image-gen/drafts/:id/assets/:name", async (req, res) => {
     const name = String(req.params.name);
-    if (!/^(original-room\.png|product-(?:[2-9]|1[0-3])\.png|draft\.png|outbound-request-body\.json|completion-receipt\.json)$/.test(name)) {
+    if (!/^(original-room\.png|product-(?:[2-9]|1[0-3])\.png|draft\.png|revision-[0-9a-f-]{36}\.png|outbound-request-body\.json|completion-receipt\.json)$/.test(name)) {
       res.sendStatus(404); return;
     }
     try {

@@ -5,6 +5,118 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface DraftEditRegion {
+  /**
+     * @minimum 0
+     * @maximum 1
+     */
+  x: number;
+  /**
+     * @minimum 0
+     * @maximum 1
+     */
+  y: number;
+  /**
+     * @minimum 0.005
+     * @maximum 1
+     */
+  width: number;
+  /**
+     * @minimum 0.005
+     * @maximum 1
+     */
+  height: number;
+}
+
+export type DraftCorrectionKind = typeof DraftCorrectionKind[keyof typeof DraftCorrectionKind];
+
+
+export const DraftCorrectionKind = {
+  move: 'move',
+  'resize-reposition': 'resize-reposition',
+  remove: 'remove',
+  restore: 'restore',
+  'wrong-product': 'wrong-product',
+  orientation: 'orientation',
+  scale: 'scale',
+  other: 'other',
+} as const;
+
+export interface DraftCorrection {
+  kind: DraftCorrectionKind;
+  /** @nullable */
+  productId: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 1000
+     */
+  text: string;
+  region: DraftEditRegion;
+  architectureChange: boolean;
+}
+
+export interface DraftCorrectionSet {
+  id: string;
+  baseRevisionId: string;
+  createdAt: string;
+  corrections: DraftCorrection[];
+  summary: string[];
+}
+
+export type DraftRevisionStatus = typeof DraftRevisionStatus[keyof typeof DraftRevisionStatus];
+
+
+export const DraftRevisionStatus = {
+  rendered: 'rendered',
+  rendering: 'rendering',
+  stopped: 'stopped',
+  interrupted: 'interrupted',
+} as const;
+
+export interface DraftRevision {
+  id: string;
+  number: number;
+  status: DraftRevisionStatus;
+  approved: boolean;
+  approvedAt?: string;
+  createdAt: string;
+  productIds: string[];
+  assetName?: string;
+  imageSha256?: string;
+  baseRevisionId?: string;
+  correctionSetId?: string;
+  error?: string;
+  instance?: string;
+}
+
+export interface DraftReview {
+  version: number;
+  currentRequestId?: string;
+  revisions: DraftRevision[];
+  requests: DraftCorrectionSet[];
+}
+
+export interface ApproveRenderedDraft {
+  revisionId: string;
+}
+
+export interface SaveDraftCorrections {
+  /** @minimum 0 */
+  expectedVersion: number;
+  baseRevisionId: string;
+  /**
+     * @minItems 1
+     * @maxItems 20
+     */
+  corrections: DraftCorrection[];
+}
+
+export interface CreateDraftRevision {
+  /** @minimum 0 */
+  expectedVersion: number;
+  correctionSetId: string;
+}
+
 export type AppDraftPreparationInputProductsItem = {
   productId: string;
   /** @maxLength 500 */
@@ -524,7 +636,7 @@ export interface AppDraftState {
   id: string;
   token?: string;
   status: AppDraftStateStatus;
-  approved: false;
+  approved: boolean;
   estimatedFit: true;
   error?: string;
   createdAt: string;

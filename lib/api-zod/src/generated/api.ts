@@ -8,6 +8,309 @@
 import * as zod from 'zod';
 
 
+export const GetDraftReviewParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const GetDraftReviewHeader = zod.object({
+  "X-Draft-Token": zod.string()
+})
+
+export const getDraftReviewResponseRequestsItemCorrectionsItemTextMax = 1000;
+
+export const getDraftReviewResponseRequestsItemCorrectionsItemRegionXMin = 0;
+export const getDraftReviewResponseRequestsItemCorrectionsItemRegionXMax = 1;
+
+export const getDraftReviewResponseRequestsItemCorrectionsItemRegionYMin = 0;
+export const getDraftReviewResponseRequestsItemCorrectionsItemRegionYMax = 1;
+
+export const getDraftReviewResponseRequestsItemCorrectionsItemRegionWidthMin = 0.005;
+export const getDraftReviewResponseRequestsItemCorrectionsItemRegionWidthMax = 1;
+
+export const getDraftReviewResponseRequestsItemCorrectionsItemRegionHeightMin = 0.005;
+export const getDraftReviewResponseRequestsItemCorrectionsItemRegionHeightMax = 1;
+
+
+
+export const GetDraftReviewResponse = zod.object({
+  "version": zod.number(),
+  "currentRequestId": zod.string().optional(),
+  "revisions": zod.array(zod.object({
+  "id": zod.string(),
+  "number": zod.number(),
+  "status": zod.enum(['rendered', 'rendering', 'stopped', 'interrupted']),
+  "approved": zod.boolean(),
+  "approvedAt": zod.string().optional(),
+  "createdAt": zod.string(),
+  "productIds": zod.array(zod.string()),
+  "assetName": zod.string().optional(),
+  "imageSha256": zod.string().optional(),
+  "baseRevisionId": zod.string().optional(),
+  "correctionSetId": zod.string().optional(),
+  "error": zod.string().optional(),
+  "instance": zod.string().optional()
+})),
+  "requests": zod.array(zod.object({
+  "id": zod.string(),
+  "baseRevisionId": zod.string(),
+  "createdAt": zod.string(),
+  "corrections": zod.array(zod.object({
+  "kind": zod.enum(['move', 'resize-reposition', 'remove', 'restore', 'wrong-product', 'orientation', 'scale', 'other']),
+  "productId": zod.string().nullable(),
+  "text": zod.string().min(1).max(getDraftReviewResponseRequestsItemCorrectionsItemTextMax),
+  "region": zod.object({
+  "x": zod.number().min(getDraftReviewResponseRequestsItemCorrectionsItemRegionXMin).max(getDraftReviewResponseRequestsItemCorrectionsItemRegionXMax),
+  "y": zod.number().min(getDraftReviewResponseRequestsItemCorrectionsItemRegionYMin).max(getDraftReviewResponseRequestsItemCorrectionsItemRegionYMax),
+  "width": zod.number().min(getDraftReviewResponseRequestsItemCorrectionsItemRegionWidthMin).max(getDraftReviewResponseRequestsItemCorrectionsItemRegionWidthMax),
+  "height": zod.number().min(getDraftReviewResponseRequestsItemCorrectionsItemRegionHeightMin).max(getDraftReviewResponseRequestsItemCorrectionsItemRegionHeightMax)
+}),
+  "architectureChange": zod.boolean()
+})),
+  "summary": zod.array(zod.string())
+}))
+})
+
+
+export const ApproveRenderedDraftParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const ApproveRenderedDraftHeader = zod.object({
+  "X-Draft-Token": zod.string()
+})
+
+export const ApproveRenderedDraftBody = zod.object({
+  "revisionId": zod.string()
+})
+
+export const approveRenderedDraftResponseRequestsItemCorrectionsItemTextMax = 1000;
+
+export const approveRenderedDraftResponseRequestsItemCorrectionsItemRegionXMin = 0;
+export const approveRenderedDraftResponseRequestsItemCorrectionsItemRegionXMax = 1;
+
+export const approveRenderedDraftResponseRequestsItemCorrectionsItemRegionYMin = 0;
+export const approveRenderedDraftResponseRequestsItemCorrectionsItemRegionYMax = 1;
+
+export const approveRenderedDraftResponseRequestsItemCorrectionsItemRegionWidthMin = 0.005;
+export const approveRenderedDraftResponseRequestsItemCorrectionsItemRegionWidthMax = 1;
+
+export const approveRenderedDraftResponseRequestsItemCorrectionsItemRegionHeightMin = 0.005;
+export const approveRenderedDraftResponseRequestsItemCorrectionsItemRegionHeightMax = 1;
+
+
+
+export const ApproveRenderedDraftResponse = zod.object({
+  "version": zod.number(),
+  "currentRequestId": zod.string().optional(),
+  "revisions": zod.array(zod.object({
+  "id": zod.string(),
+  "number": zod.number(),
+  "status": zod.enum(['rendered', 'rendering', 'stopped', 'interrupted']),
+  "approved": zod.boolean(),
+  "approvedAt": zod.string().optional(),
+  "createdAt": zod.string(),
+  "productIds": zod.array(zod.string()),
+  "assetName": zod.string().optional(),
+  "imageSha256": zod.string().optional(),
+  "baseRevisionId": zod.string().optional(),
+  "correctionSetId": zod.string().optional(),
+  "error": zod.string().optional(),
+  "instance": zod.string().optional()
+})),
+  "requests": zod.array(zod.object({
+  "id": zod.string(),
+  "baseRevisionId": zod.string(),
+  "createdAt": zod.string(),
+  "corrections": zod.array(zod.object({
+  "kind": zod.enum(['move', 'resize-reposition', 'remove', 'restore', 'wrong-product', 'orientation', 'scale', 'other']),
+  "productId": zod.string().nullable(),
+  "text": zod.string().min(1).max(approveRenderedDraftResponseRequestsItemCorrectionsItemTextMax),
+  "region": zod.object({
+  "x": zod.number().min(approveRenderedDraftResponseRequestsItemCorrectionsItemRegionXMin).max(approveRenderedDraftResponseRequestsItemCorrectionsItemRegionXMax),
+  "y": zod.number().min(approveRenderedDraftResponseRequestsItemCorrectionsItemRegionYMin).max(approveRenderedDraftResponseRequestsItemCorrectionsItemRegionYMax),
+  "width": zod.number().min(approveRenderedDraftResponseRequestsItemCorrectionsItemRegionWidthMin).max(approveRenderedDraftResponseRequestsItemCorrectionsItemRegionWidthMax),
+  "height": zod.number().min(approveRenderedDraftResponseRequestsItemCorrectionsItemRegionHeightMin).max(approveRenderedDraftResponseRequestsItemCorrectionsItemRegionHeightMax)
+}),
+  "architectureChange": zod.boolean()
+})),
+  "summary": zod.array(zod.string())
+}))
+})
+
+
+export const SaveDraftCorrectionsParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const SaveDraftCorrectionsHeader = zod.object({
+  "X-Draft-Token": zod.string()
+})
+
+export const saveDraftCorrectionsBodyExpectedVersionMin = 0;
+
+export const saveDraftCorrectionsBodyCorrectionsItemTextMax = 1000;
+
+export const saveDraftCorrectionsBodyCorrectionsItemRegionXMin = 0;
+export const saveDraftCorrectionsBodyCorrectionsItemRegionXMax = 1;
+
+export const saveDraftCorrectionsBodyCorrectionsItemRegionYMin = 0;
+export const saveDraftCorrectionsBodyCorrectionsItemRegionYMax = 1;
+
+export const saveDraftCorrectionsBodyCorrectionsItemRegionWidthMin = 0.005;
+export const saveDraftCorrectionsBodyCorrectionsItemRegionWidthMax = 1;
+
+export const saveDraftCorrectionsBodyCorrectionsItemRegionHeightMin = 0.005;
+export const saveDraftCorrectionsBodyCorrectionsItemRegionHeightMax = 1;
+
+export const saveDraftCorrectionsBodyCorrectionsMax = 20;
+
+
+
+export const SaveDraftCorrectionsBody = zod.object({
+  "expectedVersion": zod.number().min(saveDraftCorrectionsBodyExpectedVersionMin),
+  "baseRevisionId": zod.string(),
+  "corrections": zod.array(zod.object({
+  "kind": zod.enum(['move', 'resize-reposition', 'remove', 'restore', 'wrong-product', 'orientation', 'scale', 'other']),
+  "productId": zod.string().nullable(),
+  "text": zod.string().min(1).max(saveDraftCorrectionsBodyCorrectionsItemTextMax),
+  "region": zod.object({
+  "x": zod.number().min(saveDraftCorrectionsBodyCorrectionsItemRegionXMin).max(saveDraftCorrectionsBodyCorrectionsItemRegionXMax),
+  "y": zod.number().min(saveDraftCorrectionsBodyCorrectionsItemRegionYMin).max(saveDraftCorrectionsBodyCorrectionsItemRegionYMax),
+  "width": zod.number().min(saveDraftCorrectionsBodyCorrectionsItemRegionWidthMin).max(saveDraftCorrectionsBodyCorrectionsItemRegionWidthMax),
+  "height": zod.number().min(saveDraftCorrectionsBodyCorrectionsItemRegionHeightMin).max(saveDraftCorrectionsBodyCorrectionsItemRegionHeightMax)
+}),
+  "architectureChange": zod.boolean()
+})).min(1).max(saveDraftCorrectionsBodyCorrectionsMax)
+})
+
+export const saveDraftCorrectionsResponseRequestsItemCorrectionsItemTextMax = 1000;
+
+export const saveDraftCorrectionsResponseRequestsItemCorrectionsItemRegionXMin = 0;
+export const saveDraftCorrectionsResponseRequestsItemCorrectionsItemRegionXMax = 1;
+
+export const saveDraftCorrectionsResponseRequestsItemCorrectionsItemRegionYMin = 0;
+export const saveDraftCorrectionsResponseRequestsItemCorrectionsItemRegionYMax = 1;
+
+export const saveDraftCorrectionsResponseRequestsItemCorrectionsItemRegionWidthMin = 0.005;
+export const saveDraftCorrectionsResponseRequestsItemCorrectionsItemRegionWidthMax = 1;
+
+export const saveDraftCorrectionsResponseRequestsItemCorrectionsItemRegionHeightMin = 0.005;
+export const saveDraftCorrectionsResponseRequestsItemCorrectionsItemRegionHeightMax = 1;
+
+
+
+export const SaveDraftCorrectionsResponse = zod.object({
+  "version": zod.number(),
+  "currentRequestId": zod.string().optional(),
+  "revisions": zod.array(zod.object({
+  "id": zod.string(),
+  "number": zod.number(),
+  "status": zod.enum(['rendered', 'rendering', 'stopped', 'interrupted']),
+  "approved": zod.boolean(),
+  "approvedAt": zod.string().optional(),
+  "createdAt": zod.string(),
+  "productIds": zod.array(zod.string()),
+  "assetName": zod.string().optional(),
+  "imageSha256": zod.string().optional(),
+  "baseRevisionId": zod.string().optional(),
+  "correctionSetId": zod.string().optional(),
+  "error": zod.string().optional(),
+  "instance": zod.string().optional()
+})),
+  "requests": zod.array(zod.object({
+  "id": zod.string(),
+  "baseRevisionId": zod.string(),
+  "createdAt": zod.string(),
+  "corrections": zod.array(zod.object({
+  "kind": zod.enum(['move', 'resize-reposition', 'remove', 'restore', 'wrong-product', 'orientation', 'scale', 'other']),
+  "productId": zod.string().nullable(),
+  "text": zod.string().min(1).max(saveDraftCorrectionsResponseRequestsItemCorrectionsItemTextMax),
+  "region": zod.object({
+  "x": zod.number().min(saveDraftCorrectionsResponseRequestsItemCorrectionsItemRegionXMin).max(saveDraftCorrectionsResponseRequestsItemCorrectionsItemRegionXMax),
+  "y": zod.number().min(saveDraftCorrectionsResponseRequestsItemCorrectionsItemRegionYMin).max(saveDraftCorrectionsResponseRequestsItemCorrectionsItemRegionYMax),
+  "width": zod.number().min(saveDraftCorrectionsResponseRequestsItemCorrectionsItemRegionWidthMin).max(saveDraftCorrectionsResponseRequestsItemCorrectionsItemRegionWidthMax),
+  "height": zod.number().min(saveDraftCorrectionsResponseRequestsItemCorrectionsItemRegionHeightMin).max(saveDraftCorrectionsResponseRequestsItemCorrectionsItemRegionHeightMax)
+}),
+  "architectureChange": zod.boolean()
+})),
+  "summary": zod.array(zod.string())
+}))
+})
+
+
+export const CreateDraftRevisionParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const CreateDraftRevisionHeader = zod.object({
+  "X-Draft-Token": zod.string(),
+  "X-Draft-Intent": zod.enum(['one-paid-revision'])
+})
+
+export const createDraftRevisionBodyExpectedVersionMin = 0;
+
+
+
+export const CreateDraftRevisionBody = zod.object({
+  "expectedVersion": zod.number().min(createDraftRevisionBodyExpectedVersionMin),
+  "correctionSetId": zod.string()
+})
+
+export const createDraftRevisionResponseRequestsItemCorrectionsItemTextMax = 1000;
+
+export const createDraftRevisionResponseRequestsItemCorrectionsItemRegionXMin = 0;
+export const createDraftRevisionResponseRequestsItemCorrectionsItemRegionXMax = 1;
+
+export const createDraftRevisionResponseRequestsItemCorrectionsItemRegionYMin = 0;
+export const createDraftRevisionResponseRequestsItemCorrectionsItemRegionYMax = 1;
+
+export const createDraftRevisionResponseRequestsItemCorrectionsItemRegionWidthMin = 0.005;
+export const createDraftRevisionResponseRequestsItemCorrectionsItemRegionWidthMax = 1;
+
+export const createDraftRevisionResponseRequestsItemCorrectionsItemRegionHeightMin = 0.005;
+export const createDraftRevisionResponseRequestsItemCorrectionsItemRegionHeightMax = 1;
+
+
+
+export const CreateDraftRevisionResponse = zod.object({
+  "version": zod.number(),
+  "currentRequestId": zod.string().optional(),
+  "revisions": zod.array(zod.object({
+  "id": zod.string(),
+  "number": zod.number(),
+  "status": zod.enum(['rendered', 'rendering', 'stopped', 'interrupted']),
+  "approved": zod.boolean(),
+  "approvedAt": zod.string().optional(),
+  "createdAt": zod.string(),
+  "productIds": zod.array(zod.string()),
+  "assetName": zod.string().optional(),
+  "imageSha256": zod.string().optional(),
+  "baseRevisionId": zod.string().optional(),
+  "correctionSetId": zod.string().optional(),
+  "error": zod.string().optional(),
+  "instance": zod.string().optional()
+})),
+  "requests": zod.array(zod.object({
+  "id": zod.string(),
+  "baseRevisionId": zod.string(),
+  "createdAt": zod.string(),
+  "corrections": zod.array(zod.object({
+  "kind": zod.enum(['move', 'resize-reposition', 'remove', 'restore', 'wrong-product', 'orientation', 'scale', 'other']),
+  "productId": zod.string().nullable(),
+  "text": zod.string().min(1).max(createDraftRevisionResponseRequestsItemCorrectionsItemTextMax),
+  "region": zod.object({
+  "x": zod.number().min(createDraftRevisionResponseRequestsItemCorrectionsItemRegionXMin).max(createDraftRevisionResponseRequestsItemCorrectionsItemRegionXMax),
+  "y": zod.number().min(createDraftRevisionResponseRequestsItemCorrectionsItemRegionYMin).max(createDraftRevisionResponseRequestsItemCorrectionsItemRegionYMax),
+  "width": zod.number().min(createDraftRevisionResponseRequestsItemCorrectionsItemRegionWidthMin).max(createDraftRevisionResponseRequestsItemCorrectionsItemRegionWidthMax),
+  "height": zod.number().min(createDraftRevisionResponseRequestsItemCorrectionsItemRegionHeightMin).max(createDraftRevisionResponseRequestsItemCorrectionsItemRegionHeightMax)
+}),
+  "architectureChange": zod.boolean()
+})),
+  "summary": zod.array(zod.string())
+}))
+})
+
+
 /**
  * @summary Freeze a user-directed draft without provider calls
  */
@@ -188,7 +491,7 @@ export const PrepareAppDraftResponse = zod.object({
   "id": zod.string(),
   "token": zod.string().optional(),
   "status": zod.enum(['analysis-required', 'analyzing', 'analysis-failed', 'layout-review', 'prepared', 'rendering', 'draft-review-required', 'stopped', 'interrupted']),
-  "approved": zod.literal(false),
+  "approved": zod.boolean(),
   "estimatedFit": zod.literal(true),
   "error": zod.string().optional(),
   "createdAt": zod.string(),
@@ -608,7 +911,7 @@ export const GetAppDraftResponse = zod.object({
   "id": zod.string(),
   "token": zod.string().optional(),
   "status": zod.enum(['analysis-required', 'analyzing', 'analysis-failed', 'layout-review', 'prepared', 'rendering', 'draft-review-required', 'stopped', 'interrupted']),
-  "approved": zod.literal(false),
+  "approved": zod.boolean(),
   "estimatedFit": zod.literal(true),
   "error": zod.string().optional(),
   "createdAt": zod.string(),
@@ -1029,7 +1332,7 @@ export const ExecuteAppDraftResponse = zod.object({
   "id": zod.string(),
   "token": zod.string().optional(),
   "status": zod.enum(['analysis-required', 'analyzing', 'analysis-failed', 'layout-review', 'prepared', 'rendering', 'draft-review-required', 'stopped', 'interrupted']),
-  "approved": zod.literal(false),
+  "approved": zod.boolean(),
   "estimatedFit": zod.literal(true),
   "error": zod.string().optional(),
   "createdAt": zod.string(),
@@ -1452,7 +1755,7 @@ export const PrepareCustomerSelectionResponse = zod.object({
   "id": zod.string(),
   "token": zod.string().optional(),
   "status": zod.enum(['analysis-required', 'analyzing', 'analysis-failed', 'layout-review', 'prepared', 'rendering', 'draft-review-required', 'stopped', 'interrupted']),
-  "approved": zod.literal(false),
+  "approved": zod.boolean(),
   "estimatedFit": zod.literal(true),
   "error": zod.string().optional(),
   "createdAt": zod.string(),
@@ -1875,7 +2178,7 @@ export const AnalyzeCustomerRoomResponse = zod.object({
   "id": zod.string(),
   "token": zod.string().optional(),
   "status": zod.enum(['analysis-required', 'analyzing', 'analysis-failed', 'layout-review', 'prepared', 'rendering', 'draft-review-required', 'stopped', 'interrupted']),
-  "approved": zod.literal(false),
+  "approved": zod.boolean(),
   "estimatedFit": zod.literal(true),
   "error": zod.string().optional(),
   "createdAt": zod.string(),
@@ -2337,7 +2640,7 @@ export const UpdateCustomerMeasurementsResponse = zod.object({
   "id": zod.string(),
   "token": zod.string().optional(),
   "status": zod.enum(['analysis-required', 'analyzing', 'analysis-failed', 'layout-review', 'prepared', 'rendering', 'draft-review-required', 'stopped', 'interrupted']),
-  "approved": zod.literal(false),
+  "approved": zod.boolean(),
   "estimatedFit": zod.literal(true),
   "error": zod.string().optional(),
   "createdAt": zod.string(),
@@ -2786,7 +3089,7 @@ export const UpdateSavedArrangementResponse = zod.object({
   "id": zod.string(),
   "token": zod.string().optional(),
   "status": zod.enum(['analysis-required', 'analyzing', 'analysis-failed', 'layout-review', 'prepared', 'rendering', 'draft-review-required', 'stopped', 'interrupted']),
-  "approved": zod.literal(false),
+  "approved": zod.boolean(),
   "estimatedFit": zod.literal(true),
   "error": zod.string().optional(),
   "createdAt": zod.string(),

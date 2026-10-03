@@ -22,6 +22,7 @@ import type {
 import type {
   AppDraftPreparationInput,
   AppDraftState,
+  ApproveRenderedDraft,
   AuthResponse,
   CatalogBulkImportPreviewInput,
   CatalogImportDraft,
@@ -30,12 +31,14 @@ import type {
   CatalogItem,
   CatalogItemInput,
   ConfirmEmailChangeParams,
+  CreateDraftRevision,
   CreateHomeImageRequest,
   CreateHomeImageVariantRequest,
   CustomerMeasurements,
   DeleteCatalogItem200,
   DesignerRoomDetail,
   DesignerRoomSummary,
+  DraftReview,
   ErrorResponse,
   FitCheckInput,
   FitCheckOverride,
@@ -65,6 +68,7 @@ import type {
   RoomMeasurementInput,
   RoomMeasurementResponse,
   RoomMeasurementSubmitResult,
+  SaveDraftCorrections,
   SavedArrangementUpdate,
   SavedDesignLibraryInput,
   SavedDesignList,
@@ -107,6 +111,272 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetDraftReviewUrl = (id: string,) => {
+
+
+
+
+  return `/api/image-gen/drafts/${id}/review`
+}
+
+export const getDraftReview = async (id: string, options?: RequestInit): Promise<DraftReview> => {
+
+  return customFetch<DraftReview>(getGetDraftReviewUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDraftReviewQueryKey = (id: string,) => {
+    return [
+    `/api/image-gen/drafts/${id}/review`
+    ] as const;
+    }
+
+
+export const getGetDraftReviewQueryOptions = <TData = Awaited<ReturnType<typeof getDraftReview>>, TError = ErrorType<unknown>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDraftReview>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDraftReviewQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDraftReview>>> = ({ signal }) => getDraftReview(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDraftReview>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetDraftReviewQueryResult = NonNullable<Awaited<ReturnType<typeof getDraftReview>>>
+export type GetDraftReviewQueryError = ErrorType<unknown>
+
+
+
+export function useGetDraftReview<TData = Awaited<ReturnType<typeof getDraftReview>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDraftReview>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetDraftReviewQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApproveRenderedDraftUrl = (id: string,) => {
+
+
+
+
+  return `/api/image-gen/drafts/${id}/approve`
+}
+
+export const approveRenderedDraft = async (id: string,
+    approveRenderedDraft: ApproveRenderedDraft, options?: RequestInit): Promise<DraftReview> => {
+
+  return customFetch<DraftReview>(getApproveRenderedDraftUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(approveRenderedDraft)
+  }
+);}
+
+
+
+
+export const getApproveRenderedDraftMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveRenderedDraft>>, TError,{id: string;data: BodyType<ApproveRenderedDraft>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveRenderedDraft>>, TError,{id: string;data: BodyType<ApproveRenderedDraft>}, TContext> => {
+
+const mutationKey = ['approveRenderedDraft'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveRenderedDraft>>, {id: string;data: BodyType<ApproveRenderedDraft>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  approveRenderedDraft(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveRenderedDraftMutationResult = NonNullable<Awaited<ReturnType<typeof approveRenderedDraft>>>
+    export type ApproveRenderedDraftMutationBody = BodyType<ApproveRenderedDraft>
+    export type ApproveRenderedDraftMutationError = ErrorType<unknown>
+
+    export const useApproveRenderedDraft = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveRenderedDraft>>, TError,{id: string;data: BodyType<ApproveRenderedDraft>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof approveRenderedDraft>>,
+        TError,
+        {id: string;data: BodyType<ApproveRenderedDraft>},
+        TContext
+      > => {
+      return useMutation(getApproveRenderedDraftMutationOptions(options));
+    }
+
+export const getSaveDraftCorrectionsUrl = (id: string,) => {
+
+
+
+
+  return `/api/image-gen/drafts/${id}/corrections`
+}
+
+export const saveDraftCorrections = async (id: string,
+    saveDraftCorrections: SaveDraftCorrections, options?: RequestInit): Promise<DraftReview> => {
+
+  return customFetch<DraftReview>(getSaveDraftCorrectionsUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(saveDraftCorrections)
+  }
+);}
+
+
+
+
+export const getSaveDraftCorrectionsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveDraftCorrections>>, TError,{id: string;data: BodyType<SaveDraftCorrections>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveDraftCorrections>>, TError,{id: string;data: BodyType<SaveDraftCorrections>}, TContext> => {
+
+const mutationKey = ['saveDraftCorrections'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveDraftCorrections>>, {id: string;data: BodyType<SaveDraftCorrections>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  saveDraftCorrections(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveDraftCorrectionsMutationResult = NonNullable<Awaited<ReturnType<typeof saveDraftCorrections>>>
+    export type SaveDraftCorrectionsMutationBody = BodyType<SaveDraftCorrections>
+    export type SaveDraftCorrectionsMutationError = ErrorType<unknown>
+
+    export const useSaveDraftCorrections = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveDraftCorrections>>, TError,{id: string;data: BodyType<SaveDraftCorrections>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof saveDraftCorrections>>,
+        TError,
+        {id: string;data: BodyType<SaveDraftCorrections>},
+        TContext
+      > => {
+      return useMutation(getSaveDraftCorrectionsMutationOptions(options));
+    }
+
+export const getCreateDraftRevisionUrl = (id: string,) => {
+
+
+
+
+  return `/api/image-gen/drafts/${id}/revise`
+}
+
+export const createDraftRevision = async (id: string,
+    createDraftRevision: CreateDraftRevision, options?: RequestInit): Promise<DraftReview> => {
+
+  return customFetch<DraftReview>(getCreateDraftRevisionUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(createDraftRevision)
+  }
+);}
+
+
+
+
+export const getCreateDraftRevisionMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createDraftRevision>>, TError,{id: string;data: BodyType<CreateDraftRevision>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createDraftRevision>>, TError,{id: string;data: BodyType<CreateDraftRevision>}, TContext> => {
+
+const mutationKey = ['createDraftRevision'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createDraftRevision>>, {id: string;data: BodyType<CreateDraftRevision>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  createDraftRevision(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateDraftRevisionMutationResult = NonNullable<Awaited<ReturnType<typeof createDraftRevision>>>
+    export type CreateDraftRevisionMutationBody = BodyType<CreateDraftRevision>
+    export type CreateDraftRevisionMutationError = ErrorType<unknown>
+
+    export const useCreateDraftRevision = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createDraftRevision>>, TError,{id: string;data: BodyType<CreateDraftRevision>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createDraftRevision>>,
+        TError,
+        {id: string;data: BodyType<CreateDraftRevision>},
+        TContext
+      > => {
+      return useMutation(getCreateDraftRevisionMutationOptions(options));
+    }
 
 export const getPrepareAppDraftUrl = () => {
 
