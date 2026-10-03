@@ -9,6 +9,9 @@ Unknown products must remain accessible through “All products.”
 
 **Why:** On 2026-10-03 the user explicitly requested category-based browsing
 ahead of more products and future bulk import, without removing any catalog data.
+The user confirmed this catalog structure was working well before requesting
+mobile presentation refinements; preserve that separation between presentation
+and catalog organization.
 
 **How to apply:** Treat customer category groups as an additive presentation
 taxonomy, not replacements for renderer-owned product types. Broad groups such

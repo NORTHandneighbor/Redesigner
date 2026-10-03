@@ -18,7 +18,7 @@ const products = [
   p(13, "Other imported item", "unknown"),
   ...Array.from({ length: 15 }, (_, i) => p(14 + i, `Additional chair ${i + 1}`, "chair")),
 ];
-test("customer catalog filters, room ordering and selections work without any generation request", async ({ page }) => {
+test("customer catalog filters, room ordering and selections work without any generation request", async ({ page }, testInfo) => {
   const apiCalls: string[] = [];
   await page.route("**/api/**", async r => {
     apiCalls.push(`${r.request().method()} ${new URL(r.request().url()).pathname}`);
@@ -33,12 +33,30 @@ test("customer catalog filters, room ordering and selections work without any ge
   const catalog = page.getByTestId("customer-catalog");
   const cards = catalog.locator('[data-testid^="card-product-"]');
   const category = (key: string) => page.getByTestId(`chip-category-${key}`);
-  const reset = () => page.getByTestId("button-reset-filters").click();
+  const dialog = page.getByTestId("catalog-filter-dialog");
+  const openFilters = () => page.getByTestId("button-catalog-filters").click();
+  const closeFilters = () => page.getByTestId("button-close-filters").click();
+  const reset = async () => {
+    if (await dialog.isVisible()) await closeFilters();
+    await page.getByTestId("button-reset-filters").click();
+  };
   await expect(cards).toHaveCount(24);
+  await expect(dialog).not.toBeVisible();
+  await expect(page.getByTestId("select-filter-color")).not.toBeVisible();
+  if (testInfo.project.name === "mobile-chromium") await expect(category("all")).toHaveText("All", { useInnerText: true });
+  const searchBox = await page.getByTestId("input-catalog-search").boundingBox();
+  const roomBox = await page.getByTestId("select-browse-room-type").boundingBox();
+  if (testInfo.project.name === "mobile-chromium") expect(searchBox!.y).toBeLessThan(roomBox!.y);
   await expect(cards.first()).toHaveAttribute("data-testid", `card-product-${id(1)}`);
   await page.getByTestId("button-load-more").click();
   await expect(cards).toHaveCount(products.length);
   await page.getByTestId(`button-product-${id(1)}`).click();
+  await expect(page.getByTestId(`button-product-${id(1)}`)).toHaveText("Selected ✓");
+  await expect(page.getByTestId("catalog-selection-counter")).toContainText("1 of 12 selected");
+  await cards.nth(7).scrollIntoViewIfNeeded();
+  const counterBox = await page.getByTestId("catalog-selection-counter").boundingBox();
+  expect(counterBox!.y).toBeGreaterThanOrEqual(0);
+  expect(counterBox!.y + counterBox!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
   await expect(page.getByTestId(`selected-product-${id(1)}`)).toBeVisible();
 
   for (const key of ["furniture", "rugs", "lighting", "storage-built-ins", "window-treatments", "decor", "kitchen-bath", "architectural-remodel"])
@@ -59,7 +77,11 @@ test("customer catalog filters, room ordering and selections work without any ge
   await page.getByTestId("input-catalog-search").fill("Timber");
   await expect(cards).toHaveCount(1); await expect(cards.first()).toHaveAttribute("data-testid", `card-product-${id(2)}`);
   await reset();
-  await page.getByTestId("details-more-filters").locator("summary").click();
+  await openFilters();
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveAttribute("aria-modal", "true");
+  await page.keyboard.press("Tab");
+  expect(await dialog.evaluate(el => el.contains(document.activeElement))).toBe(true);
   for (const [key, value, expected] of [["color", "Ivory", 1], ["material", "Linen", 1], ["brand", "Oak & Loom", 2], ["style", "classic", 2]] as const) {
     await page.getByTestId(`select-filter-${key}`).selectOption(value); await expect(cards).toHaveCount(expected);
     await page.getByTestId(`select-filter-${key}`).selectOption("all");
@@ -67,10 +89,22 @@ test("customer catalog filters, room ordering and selections work without any ge
   await page.getByTestId("input-filter-maxPrice").fill("100");
   await expect(cards).toHaveCount(1); await expect(cards.first()).toHaveAttribute("data-testid", `card-product-${id(3)}`);
   await reset();
+  await openFilters();
   await page.getByTestId("input-filter-minWidthIn").fill("84"); await page.getByTestId("input-filter-maxWidthIn").fill("84");
   await expect(cards).toHaveCount(1); await expect(cards.first()).toHaveAttribute("data-testid", `card-product-${id(1)}`);
   await page.getByTestId("input-filter-maxWidthIn").fill("20");
   await expect(page.getByTestId("error-filter-maxWidthIn")).toBeVisible();
+  await reset();
+
+  await openFilters();
+  await page.getByTestId("select-filter-color").selectOption("Ivory");
+  await page.keyboard.press("Escape");
+  await expect(dialog).not.toBeVisible();
+  await expect(page.getByTestId("button-catalog-filters")).toBeFocused();
+  await expect(cards).toHaveCount(1);
+  await openFilters();
+  await expect(page.getByTestId("select-filter-color")).toHaveValue("Ivory");
+  expect(await dialog.evaluate(el => el.getBoundingClientRect().width)).toBeLessThanOrEqual(page.viewportSize()!.width);
   await reset();
 
   await page.getByTestId("select-browse-room-type").selectOption("bedroom");
@@ -88,6 +122,33 @@ test("customer catalog filters, room ordering and selections work without any ge
   await category("all").click();
   await expect(cards).toHaveCount(24);
   await page.getByTestId("button-load-more").click(); await expect(cards).toHaveCount(products.length);
+  if (testInfo.project.name === "mobile-chromium") {
+    for (const width of [375, 430]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(category("all")).toHaveText("All", { useInnerText: true });
+      await openFilters();
+      await expect(dialog).toBeVisible();
+      const bounds = await dialog.boundingBox();
+      expect(bounds!.width).toBeLessThanOrEqual(width);
+      expect(bounds!.y + bounds!.height).toBeCloseTo(844, 0);
+      expect(await page.evaluate(() => document.body.style.overflow)).toBe("hidden");
+      await page.getByTestId("button-close-filters").focus();
+      await page.keyboard.press("Shift+Tab");
+      await expect(page.getByTestId("button-show-results")).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(page.getByTestId("button-close-filters")).toBeFocused();
+      await page.getByTestId("input-filter-maxHeightIn").scrollIntoViewIfNeeded();
+      const footer = await page.getByTestId("button-show-results").boundingBox();
+      expect(footer!.y + footer!.height).toBeLessThanOrEqual(844);
+      await page.getByTestId("button-show-results").click();
+      await expect(dialog).not.toBeVisible();
+      await expect(page.getByTestId("button-catalog-filters")).toBeFocused();
+      expect(await page.evaluate(() => document.body.style.overflow)).not.toBe("hidden");
+      await openFilters();
+      await page.mouse.click(2, 2);
+      await expect(dialog).not.toBeVisible();
+    }
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2)).toBe(true);
   expect(apiCalls).toEqual(["GET /api/catalog"]);
 });
