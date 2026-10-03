@@ -53,3 +53,4 @@
 - [User-authored drafts](draft-authored-instructions.md) — preserve full Direction and placements under the draft budget; never silently clip pasted notes or reuse obsolete errors.
 - [Complete-room selections](customer-complete-room-selection.md) — keep every selected product; placements require the actual photo, authoritative measurements and no generic fallback on analysis failure.
 - [Post-render customer review](post-render-review.md) — working initial pipeline stays separate; revisions require explicit paid consent and preserve saved inputs and prior images.
+- [Customer entry boundary](customer-entry-boundary.md) — fresh customer sessions stay separate from developer drafts; hide internal evidence and provider details at every stage.

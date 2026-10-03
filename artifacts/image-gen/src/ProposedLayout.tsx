@@ -7,16 +7,17 @@ type Props = {
   status: Status; thumbs: Record<string, string>;
   preparing: boolean; error: string | null; onPrepare: () => void;
   onSaveArrangement: (input: SavedArrangementUpdate) => Promise<void>;
+  customer?: boolean;
 };
 
-export function ProposedLayout({ status, thumbs, preparing, error, onPrepare, onSaveArrangement }: Props) {
+export function ProposedLayout({ status, thumbs, preparing, error, onPrepare, onSaveArrangement, customer = false }: Props) {
   const [editing, setEditing] = useState(false);
   const p = status.proposal, cap = status.referenceCapacity;
   const blocking = (p?.conflicts ?? []).filter((c) => c.blocking);
   const capOk = cap?.withinCapacity === true;
   const can = status.status === 'layout-review' && !!status.roomAnalysis && !!p && !!cap && capOk && blocking.length === 0 && !preparing && !editing;
   return (
-    <section style={card} aria-labelledby="pl" data-testid="panel-proposed-layout">
+    <section style={card} className={customer ? 'cs-card' : undefined} aria-labelledby="pl" data-testid="panel-proposed-layout">
       <h2 id="pl" style={{ fontSize: 22, marginTop: 0 }}>Proposed arrangement</h2>
       <p style={{ margin: '4px 0' }}>Room: <strong>{status.roomType ?? 'not reported'}</strong>{status.direction ? <> &middot; Direction: {status.direction}</> : null}</p>
       {!p && <p role="alert" style={{ color: danger }}>This saved selection has no proposed layout to review.</p>}
@@ -66,15 +67,17 @@ export function ProposedLayout({ status, thumbs, preparing, error, onPrepare, on
       )}
       {cap && (
         <p role={capOk ? 'status' : 'alert'} style={{ color: capOk ? undefined : danger }} data-testid="text-reference-capacity">
-          This arrangement needs {cap.required} product photos; the current image limit is {cap.supported}. {cap.message}
+          {customer
+            ? (capOk ? 'Your products fit within what one image can show.' : `This arrangement uses ${cap.required} products, more than one image can reliably show (${cap.supported}). Remove a product to continue.`)
+            : <>This arrangement needs {cap.required} product photos; the current image limit is {cap.supported}. {cap.message}</>}
         </p>
       )}
-      {error && <p role="alert" style={{ color: danger }}>Could not prepare image: {error}</p>}
-      <SavedArrangementEditor status={status} onSave={onSaveArrangement} onBusyChange={setEditing} />
-      <button style={{ ...btn, opacity: can ? 1 : 0.5 }} disabled={!can} onClick={onPrepare} data-testid="button-prepare-selection">
-        {preparing ? 'Preparing image...' : 'Prepare image from this arrangement'}
+      {error && <p role="alert" style={{ color: danger }}>{customer ? "We couldn't prepare your final review. Please try again in a moment." : `Could not prepare image: ${error}`}</p>}
+      <SavedArrangementEditor customer={customer} status={status} onSave={onSaveArrangement} onBusyChange={setEditing} />
+      <button className={customer ? 'cs-primary' : undefined} style={{ ...btn, opacity: can ? 1 : 0.5 }} disabled={!can} onClick={onPrepare} data-testid="button-prepare-selection">
+        {customer ? (preparing ? 'Preparing...' : 'Review arrangement') : (preparing ? 'Preparing image...' : 'Prepare image from this arrangement')}
       </button>
-      <p style={{ fontSize: 13 }}>Preparing makes no provider call and no render starts. Your saved selection is never trimmed.</p>
+      <p style={{ fontSize: 13 }}>{customer ? 'Nothing is created yet. You approve the final image on the next step.' : 'Preparing makes no provider call and no render starts. Your saved selection is never trimmed.'}</p>
     </section>
   );
 }

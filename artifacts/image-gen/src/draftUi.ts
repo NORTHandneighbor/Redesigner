@@ -25,6 +25,7 @@ export type Measurements = {
   roomWidthFt?: number; roomLengthFt?: number; ceilingHeightFt?: number;
   wallWidthsIn?: Record<string, number>; doorWidthsIn?: Record<string, number>; windowWidthsIn?: Record<string, number>;
   zoneDimensionsIn?: Record<string, { widthIn: number; depthIn: number }>;
+  productDimensionsIn?: Record<string, { widthIn?: number; depthIn?: number; heightIn?: number }>;
 };
 export type Status = {
   id: string; token?: string;

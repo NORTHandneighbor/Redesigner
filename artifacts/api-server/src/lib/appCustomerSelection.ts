@@ -50,7 +50,7 @@ export async function saveCustomerSelection(
 ): Promise<DraftState> {
   assert(data.products.length >= 1 && data.products.length <= 12, "Save one to twelve selected products");
   assert.equal(new Set(data.products.map(p => p.productId)).size, data.products.length, "Duplicate selected product IDs");
-  validateCustomerMeasurements(data.measurements ?? {});
+  validateCustomerMeasurements(data.measurements ?? {}, data.products.map(p => p.productId));
   const id = randomUUID();
   const original = await d.source(data.storageKey);
   const sourceBytes = await png(original);

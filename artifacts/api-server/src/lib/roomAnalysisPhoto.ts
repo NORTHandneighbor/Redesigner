@@ -38,6 +38,7 @@ export interface CustomerMeasurements {
   roomWidthFt?: number; roomLengthFt?: number; ceilingHeightFt?: number;
   wallWidthsIn?: Record<string, number>; doorWidthsIn?: Record<string, number>; windowWidthsIn?: Record<string, number>;
   zoneDimensionsIn?: Record<string, { widthIn: number; depthIn: number }>;
+  productDimensionsIn?: Record<string, { widthIn?: number; depthIn?: number; heightIn?: number }>;
 }
 export interface MeasuredValue { value: number | null; provenance: "user-measured" | "unknown" }
 export interface EffectiveMeasurements {
@@ -195,14 +196,20 @@ export function validatePhotoObservations(value: unknown, options: { allowLegacy
     throw new Error("Room Analysis zone references an unknown obstruction");
   return v;
 }
-export function validateCustomerMeasurements(m: CustomerMeasurements): void {
+export function validateCustomerMeasurements(m: CustomerMeasurements, selectedProductIds?: string[]): void {
   const numbers = [m.roomWidthFt, m.roomLengthFt, m.ceilingHeightFt,
     ...Object.values(m.wallWidthsIn ?? {}), ...Object.values(m.doorWidthsIn ?? {}), ...Object.values(m.windowWidthsIn ?? {}),
-    ...Object.values(m.zoneDimensionsIn ?? {}).flatMap(z => [z.widthIn, z.depthIn])].filter(x => x !== undefined);
+    ...Object.values(m.zoneDimensionsIn ?? {}).flatMap(z => [z.widthIn, z.depthIn]),
+    ...Object.values(m.productDimensionsIn ?? {}).flatMap(p => [p.widthIn, p.depthIn, p.heightIn])].filter(x => x !== undefined);
   if (numbers.some(x => !Number.isFinite(x) || x! <= 0 || x! > 100_000)) throw new Error("Measurements must be positive finite numbers.");
   for (const group of [m.wallWidthsIn, m.doorWidthsIn, m.windowWidthsIn, m.zoneDimensionsIn])
     if (group && (Object.keys(group).length > 24 || Object.keys(group).some(k => !/^[a-zA-Z0-9_-]{1,80}$/.test(k))))
       throw new Error("Measurement labels must match Room Analysis IDs.");
+  if (m.productDimensionsIn && (Object.keys(m.productDimensionsIn).length > 12 ||
+    Object.entries(m.productDimensionsIn).some(([id, dims]) => !/^[a-zA-Z0-9_-]{1,80}$/.test(id) ||
+      ![dims.widthIn, dims.depthIn, dims.heightIn].some(v => v !== undefined) ||
+      (selectedProductIds && !selectedProductIds.includes(id)))))
+    throw new Error("Product measurements must belong to a selected product.");
 }
 export function applyCustomerMeasurements(analysis: PhotoRoomAnalysis, m: CustomerMeasurements): EffectiveMeasurements {
   validateCustomerMeasurements(m);

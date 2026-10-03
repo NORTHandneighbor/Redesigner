@@ -5,7 +5,7 @@ import { proposePhotoAwareRoomLayout } from '../../api-server/src/lib/roomLayout
 import type { AppDraftState } from '@workspace/api-client-react';
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jG3sAAAAASUVORK5CYII=', 'base64');
-async function mockCustomer(page: Page, count: number, blocking = false, failOnce = false, replacements = false, legacy = false) {
+async function mockCustomer(page: Page, count: number, blocking = false, failOnce = false, replacements = false, legacy = false, customerRoute = false) {
   const roles = ['sofa', 'rug', 'curtains', 'chandelier'];
   const products = Array.from({ length: count }, (_, i) => ({
     id: `10000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
@@ -97,19 +97,87 @@ async function mockCustomer(page: Page, count: number, blocking = false, failOnc
       state.status = 'draft-review-required'; return json({ ...state, status: 'rendering' }, 202);
     }
     if (path === `/api/image-gen/drafts/${state.id}`) return json(state);
+    if (path.endsWith('/review')) return json({ version: 0, requests: [], revisions: [{ id: 'draft-1', number: 1,
+      status: 'rendered', approved: false, assetName: 'draft.png', productIds: products.map(p => p.id), createdAt: state.createdAt }] });
     if (path.endsWith('.json') && path.includes('/assets/')) return json({ offline: true });
     if (path.includes('/assets/')) return route.fulfill({ contentType: 'image/png', body: png });
     throw new Error(`Unexpected API call: ${req.method()} ${path}`);
   });
-  await page.goto('?draft=1');
+  await page.goto(customerRoute ? 'customer/start' : '?draft=1');
   await page.getByTestId('input-room-photo').setInputFiles({ name: 'room.png', mimeType: 'image/png', buffer: png });
   for (const p of products) await page.getByTestId(`button-product-${p.id}`).click();
-  return { products, saves, measureSaves, frozen: () => frozen, analysisCalls: () => analysisCalls, prepareCalls: () => prepareCalls, executeCalls: () => executeCalls };
+  return { products, saves, measureSaves, frozen: () => frozen, backendStatus: () => state.status, analysisCalls: () => analysisCalls, prepareCalls: () => prepareCalls, executeCalls: () => executeCalls };
 }
 async function analyzeSaved(page: Page) {
   await page.getByTestId('button-analyze-room').click();
   await expect(page.getByTestId('panel-room-analysis')).toBeVisible();
 }
+
+test('customer fresh-start route isolates old drafts and completes the clean explicit journey', async ({ page }, testInfo) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('image-gen.draft.ref')) localStorage.setItem('image-gen.draft.ref', JSON.stringify({ id: 'old-developer', token: 'dev-only' }));
+    if (!sessionStorage.getItem('north-neighbor.customer.draft')) sessionStorage.setItem('north-neighbor.customer.draft', JSON.stringify({ id: 'old-customer', token: 'customer-only' }));
+  });
+  // Block every off-origin request; all API interactions below are mocked.
+  await page.route('**/*', r => new URL(r.request().url()).hostname === '127.0.0.1' ? r.fallback() : r.abort());
+  const m = await mockCustomer(page, 2, false, false, false, false, true);
+  const clean = async () => expect(await page.locator('main').innerText()).not.toMatch(/evidence|provider|diagnostic|regression|receipt|exact request|compiler|offline-customer|HTTP \d{3}/i);
+  const noOverflow = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2)).toBe(true);
+  await expect(page.getByRole('heading', { name: 'Furnish your room', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Choose products \(2\/12\)/ })).toBeVisible();
+  await noOverflow();
+  if (testInfo.project.name === 'mobile-chromium') {
+    for (const id of ['button-prepare-draft', `button-product-${m.products[0].id}`]) {
+      expect(await page.getByTestId(id).evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+    }
+  }
+  if (testInfo.project.name === 'mobile-chromium') await page.screenshot({ path: '../../screenshots/customer-fresh-start-mobile.png', fullPage: true });
+  await clean(); expect(m.analysisCalls()).toBe(0); expect(m.executeCalls()).toBe(0);
+  const first = m.products[0].id;
+  await page.getByTestId(`input-placement-${first}`).fill('Place by the window.');
+  await page.getByTestId('input-room-width').fill('14');
+  await page.getByText('Product size (inches, optional)').first().click();
+  await page.getByTestId(`input-product-w-${first}`).fill('43');
+  await page.getByTestId('button-prepare-draft').click();
+  await expect(page.getByTestId('button-analyze-room')).toBeVisible();
+  expect(m.analysisCalls()).toBe(0); expect(m.executeCalls()).toBe(0);
+  expect(m.saves[0].products[0].placementIntent).toBe('Place by the window.');
+  expect((m.saves[0] as any).measurements.productDimensionsIn[first].widthIn).toBe(43);
+  expect((m.saves[0] as any).measurements.roomWidthFt).toBe(14);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('image-gen.draft.ref')!).id)).toBe('old-developer');
+  await expect(page).toHaveURL(/\/image-gen\/customer$/);
+  await page.reload(); await expect(page.getByTestId('button-analyze-room')).toBeVisible();
+  expect(m.analysisCalls()).toBe(0); expect(m.executeCalls()).toBe(0);
+  await clean(); await analyzeSaved(page); expect(m.analysisCalls()).toBe(1);
+  await clean(); expect(m.executeCalls()).toBe(0);
+  await expect(page.getByTestId('panel-proposed-layout')).toBeVisible();
+  await noOverflow();
+  if (testInfo.project.name === 'mobile-chromium') await page.screenshot({ path: '../../screenshots/customer-arrangement-mobile.png', fullPage: true });
+  await page.getByTestId('button-prepare-selection').click();
+  await expect(page.getByTestId('button-generate-draft')).toBeEnabled();
+  await expect(page.getByText(/one paid render/i)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Approve arrangement and create image' })).toBeVisible();
+  await noOverflow();
+  if (testInfo.project.name === 'mobile-chromium') {
+    expect(await page.getByTestId('button-generate-draft').evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+  }
+  expect(m.prepareCalls()).toBe(1); expect(m.executeCalls()).toBe(0); await clean();
+  if (testInfo.project.name === 'mobile-chromium') await page.screenshot({ path: '../../screenshots/customer-paid-confirmation-mobile.png', fullPage: true });
+  await page.getByTestId('button-generate-draft').click();
+  await expect(page.getByTestId('panel-draft-result')).toBeVisible();
+  await expect(page.getByTestId('panel-draft-review')).toBeVisible();
+  await expect(page.getByTestId('revision-draft-1')).toBeVisible();
+  await noOverflow();
+  await clean(); expect(m.executeCalls()).toBe(1); expect(m.analysisCalls()).toBe(1);
+  expect(m.backendStatus()).toBe('draft-review-required');
+  await page.getByTestId('link-new-draft').click();
+  await expect(page.getByTestId('input-room-photo')).toBeVisible();
+  await expect(page.getByTestId('panel-draft-result')).toHaveCount(0);
+  expect(m.executeCalls()).toBe(1); expect(m.analysisCalls()).toBe(1); await clean();
+  expect(m.backendStatus()).toBe('draft-review-required');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('image-gen.draft.ref')!).id)).toBe('old-developer');
+  await noOverflow();
+});
 
 test('eight blank-note selections save and survive reload; capacity blocks rendering without losing items', async ({ page }) => {
   const mock = await mockCustomer(page, 8);

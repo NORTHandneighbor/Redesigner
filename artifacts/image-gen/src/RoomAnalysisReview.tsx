@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { btn, card, danger, field, line, parsePos, type Located, type Measurements, type Obs, type Status } from './draftUi';
 
-type Props = { status: Status; onSave: (m: Measurements) => Promise<void> };
+type Props = { status: Status; onSave: (m: Measurements) => Promise<void>; customer?: boolean };
 
-const desc = (o: Obs) => `${o.description ?? 'Not determined'} (${o.provenance.replace('-', ' ')}, ${o.confidence} confidence)`;
+const desc = (o: Obs, customer = false) => customer ? o.description ?? 'Not determined' : `${o.description ?? 'Not determined'} (${o.provenance.replace('-', ' ')}, ${o.confidence} confidence)`;
 
-function Group({ title, items }: { title: string; items: Array<Located & { kind?: string }> }) {
+function Group({ title, items, customer = false }: { title: string; items: Array<Located & { kind?: string }>; customer?: boolean }) {
   return (
     <div style={{ marginBottom: 10 }}>
       <strong>{title}</strong>
       {items.length === 0 ? <div style={{ fontSize: 14 }}>None reported.</div> : (
-        <ul style={{ margin: '4px 0', paddingLeft: 20, fontSize: 14 }}>{items.map((o) => <li key={o.id}>{o.kind ? `${o.kind}: ` : ''}{desc(o)}{o.position ? `, ${o.position}` : ''}</li>)}</ul>
+        <ul style={{ margin: '4px 0', paddingLeft: 20, fontSize: 14 }}>{items.map((o) => <li key={o.id}>{o.kind ? `${o.kind}: ` : ''}{desc(o, customer)}{o.position ? `, ${o.position}` : ''}</li>)}</ul>
       )}
     </div>
   );
@@ -26,7 +26,7 @@ function Num({ id, label, unit, value, onChange, max }: { id: string; label: str
   );
 }
 
-export function RoomAnalysisReview({ status, onSave }: Props) {
+export function RoomAnalysisReview({ status, onSave, customer = false }: Props) {
   const a = status.roomAnalysis;
   const m = status.measurements ?? {};
   const [v, setV] = useState<Record<string, string>>(() => {
@@ -76,6 +76,7 @@ export function RoomAnalysisReview({ status, onSave }: Props) {
     else if ((w === undefined) !== (d === undefined)) { zoneErr[z.id] = 'Enter both width and depth, or leave both blank.'; bad = true; }
   });
   if (Object.keys(zones).length) out.zoneDimensionsIn = zones;
+  if (m.productDimensionsIn && Object.keys(m.productDimensionsIn).length) out.productDimensionsIn = m.productDimensionsIn;
 
   const eff = status.effectiveMeasurements;
   const supplied = !!eff && [eff.roomWidthFt, eff.roomLengthFt, eff.ceilingHeightFt, ...Object.values(eff.wallWidthsIn), ...Object.values(eff.doorWidthsIn), ...Object.values(eff.windowWidthsIn), ...Object.values(eff.zoneDimensionsIn).flatMap((z) => [z.widthIn, z.depthIn])].some((x) => x.provenance === 'user-measured' && x.value !== null);
@@ -83,26 +84,26 @@ export function RoomAnalysisReview({ status, onSave }: Props) {
   const save = async () => {
     if (bad || busy) return;
     setBusy(true); setErr(null); setDone(false);
-    try { await onSave(out); setDone(true); } catch (e) { setErr(String((e as Error).message || e)); }
+    try { await onSave(out); setDone(true); } catch (e) { setErr(customer ? 'Please try again in a moment.' : String((e as Error).message || e)); }
     setBusy(false);
   };
 
   return (
-    <section style={card} aria-labelledby="ra" data-testid="panel-room-analysis">
-      <h2 id="ra" style={{ fontSize: 22, marginTop: 0 }}>Room analyzed</h2>
+    <section style={card} className={customer ? 'cs-card' : undefined} aria-labelledby="ra" data-testid="panel-room-analysis">
+      <h2 id="ra" style={{ fontSize: 22, marginTop: 0 }}>{customer ? 'What we see in your room' : 'Room analyzed'}</h2>
       <p data-testid="text-measurements-state" style={{ margin: '4px 0' }}>
         Measurements: <strong>{supplied ? 'customer supplied' : 'not supplied'}</strong>. Sizes below come only from numbers you enter; nothing is measured from the photo.
       </p>
       <div style={{ margin: '12px 0' }}>
-        <div style={{ marginBottom: 10 }}><strong>Focal wall (separate from seating)</strong><div style={{ fontSize: 14 }}>{status.proposal?.focalWall?.description ?? desc(ob.focalArea)}</div></div>
+        <div style={{ marginBottom: 10 }}><strong>Focal wall (separate from seating)</strong><div style={{ fontSize: 14 }}>{status.proposal?.focalWall?.description ?? desc(ob.focalArea, customer)}</div></div>
         <div style={{ marginBottom: 10 }}><strong>Ceiling geometry</strong><div style={{ fontSize: 14 }}>
           {ob.ceilingGeometry?.shape ?? 'unknown'} — uncertain geometry is not treated as a sloped ceiling.
         </div></div>
-        <Group title="Existing functional furnishings" items={ob.existingFurniture} />
-        <Group title="Windows and openings" items={[...ob.windows, ...ob.doorsAndOpenings]} />
-        <Group title="Circulation" items={ob.circulationPaths} />
-        <Group title="Permanent features" items={ob.permanentFeatures} />
-        <Group title="Ceiling fixtures" items={ob.ceilingFixtures} />
+        <Group customer={customer} title="Existing functional furnishings" items={ob.existingFurniture} />
+        <Group customer={customer} title="Windows and openings" items={[...ob.windows, ...ob.doorsAndOpenings]} />
+        <Group customer={customer} title="Circulation" items={ob.circulationPaths} />
+        <Group customer={customer} title="Permanent features" items={ob.permanentFeatures} />
+        <Group customer={customer} title="Ceiling fixtures" items={ob.ceilingFixtures} />
         <div><strong>Unknowns</strong>
           {ob.unknowns.length === 0 ? <div style={{ fontSize: 14 }}>None reported.</div> : <ul style={{ margin: '4px 0', paddingLeft: 20, fontSize: 14 }}>{ob.unknowns.map((u, i) => <li key={i}>{u}</li>)}</ul>}
         </div>
@@ -123,16 +124,16 @@ export function RoomAnalysisReview({ status, onSave }: Props) {
           </div></>}
         {ob.doorsAndOpenings.length > 0 && <><h4 style={{ margin: '14px 0 6px' }}>Doors and openings</h4>
           <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
-            {ob.doorsAndOpenings.map((d) => <Num key={d.id} id={`input-door-width-${d.id}`} label={`${d.kind} ${d.description ?? d.id} width`} unit="in" value={g(`d:${d.id}`)} onChange={set(`d:${d.id}`)} max={100000} />)}
+            {ob.doorsAndOpenings.map((d) => <Num key={d.id} id={`input-door-width-${d.id}`} label={`${d.kind} ${d.description ?? (customer ? 'opening' : d.id)} width`} unit="in" value={g(`d:${d.id}`)} onChange={set(`d:${d.id}`)} max={100000} />)}
           </div></>}
         {ob.windows.length > 0 && <><h4 style={{ margin: '14px 0 6px' }}>Windows</h4>
           <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
-            {ob.windows.map((d) => <Num key={d.id} id={`input-window-width-${d.id}`} label={`${d.description ?? d.id} width`} unit="in" value={g(`n:${d.id}`)} onChange={set(`n:${d.id}`)} max={100000} />)}
+            {ob.windows.map((d) => <Num key={d.id} id={`input-window-width-${d.id}`} label={`${d.description ?? (customer ? 'Window' : d.id)} width`} unit="in" value={g(`n:${d.id}`)} onChange={set(`n:${d.id}`)} max={100000} />)}
           </div></>}
         {zonesToMeasure.length > 0 && <><h4 style={{ margin: '14px 0 6px' }}>Furniture and replacement areas (footprint checks need width and depth)</h4>
           {zonesToMeasure.map((z) => (
             <div key={z.id} style={{ marginBottom: 10 }}>
-              <div style={{ fontSize: 14 }}>{z.description ?? z.id}</div>
+              <div style={{ fontSize: 14 }}>{z.description ?? (customer ? 'Area' : z.id)}</div>
               <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' }}>
                 <Num id={`input-zone-width-${z.id}`} label="Width" unit="in" value={g(`zw:${z.id}`)} onChange={set(`zw:${z.id}`)} max={100000} />
                 <Num id={`input-zone-depth-${z.id}`} label="Depth" unit="in" value={g(`zd:${z.id}`)} onChange={set(`zd:${z.id}`)} max={100000} />
@@ -140,7 +141,7 @@ export function RoomAnalysisReview({ status, onSave }: Props) {
               {zoneErr[z.id] && <span role="alert" style={{ color: danger }}>{zoneErr[z.id]}</span>}
             </div>
           ))}</>}
-        {err && <p role="alert" style={{ color: danger }}>Could not save measurements: {err}</p>}
+        {err && <p role="alert" style={{ color: danger }}>{customer ? "We couldn't save these measurements. Your inputs are kept; please check them and try again." : `Could not save measurements: ${err}`}</p>}
         {done && <p role="status">Measurements saved and arrangement updated.</p>}
         <button style={{ ...btn, marginTop: 8, opacity: bad || busy ? 0.5 : 1 }} disabled={bad || busy} onClick={() => void save()} data-testid="button-save-measurements">
           {busy ? 'Saving...' : 'Save measurements'}

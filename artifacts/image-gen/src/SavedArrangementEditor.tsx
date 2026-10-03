@@ -14,9 +14,9 @@ const LABELS: Array<[Cls, string]> = [
   ['unknown', 'I\u2019m not sure'],
 ];
 
-type Props = { status: Status; onSave: (input: SavedArrangementUpdate) => Promise<void>; onBusyChange?: (busy: boolean) => void };
+type Props = { status: Status; onSave: (input: SavedArrangementUpdate) => Promise<void>; onBusyChange?: (busy: boolean) => void; customer?: boolean };
 
-export function SavedArrangementEditor({ status, onSave, onBusyChange }: Props) {
+export function SavedArrangementEditor({ status, onSave, onBusyChange, customer = false }: Props) {
   const s = status as Ext;
   const products = useMemo(() => {
     const out: Array<{ id: string; name: string; note: string }> = [];
@@ -96,7 +96,7 @@ export function SavedArrangementEditor({ status, onSave, onBusyChange }: Props) 
       prevCls.current = { ...prevCls.current, ...Object.fromEntries(changedCls.map((o) => [o.observationId, sentC[o.observationId]])) };
       setOk(true);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Could not save. Your text is kept; try again.');
+      setErr(customer ? 'Could not save. Your text is kept; please check your changes and try again.' : e instanceof Error ? e.message : 'Could not save. Your text is kept; try again.');
     } finally {
       setBusy(false);
     }
@@ -139,7 +139,7 @@ export function SavedArrangementEditor({ status, onSave, onBusyChange }: Props) 
                     <fieldset key={o.observationId} disabled={busy} style={{ border: `1px solid ${line}`, borderRadius: 8, padding: 10, margin: 0 }} data-testid={`correction-${o.observationId}`}>
                       <legend style={{ fontSize: 14, padding: '0 4px' }}><strong>{o.description ?? 'Cabinetry item'}</strong></legend>
                       <div style={{ fontSize: 13, marginBottom: 6 }}>
-                        Wall: {o.wallId ?? 'not reported'} &middot; Location: {o.position ?? 'not reported'} &middot; Confidence: {o.confidence}
+                        {customer ? `Location: ${o.position ?? 'not specified'}` : <>Wall: {o.wallId ?? 'not reported'} &middot; Location: {o.position ?? 'not reported'} &middot; Confidence: {o.confidence}</>}
                         <br />Original photo classification: permanent (built-in)
                       </div>
                       {LABELS.map(([val, label]) => (
@@ -155,7 +155,7 @@ export function SavedArrangementEditor({ status, onSave, onBusyChange }: Props) 
                 })}
               </div>
               <p style={{ ...notice, fontSize: 13, marginTop: 10 }}>
-                Only the cabinet items you name here can change. Walls, openings, the TV, the camera position and the room structure are preserved. Saving only replans the arrangement; no vision analysis or render request is made.
+                Only the cabinet items you name here can change. Walls, openings, the TV, the camera position and the room structure are preserved. {customer ? 'Saving updates your arrangement without creating an image.' : 'Saving only replans the arrangement; no vision analysis or render request is made.'}
               </p>
             </div>
           )}

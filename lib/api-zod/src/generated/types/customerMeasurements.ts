@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CustomerMeasurementsDoorWidthsIn } from './customerMeasurementsDoorWidthsIn';
+import type { CustomerMeasurementsProductDimensionsIn } from './customerMeasurementsProductDimensionsIn';
 import type { CustomerMeasurementsWallWidthsIn } from './customerMeasurementsWallWidthsIn';
 import type { CustomerMeasurementsWindowWidthsIn } from './customerMeasurementsWindowWidthsIn';
 import type { CustomerMeasurementsZoneDimensionsIn } from './customerMeasurementsZoneDimensionsIn';
@@ -29,5 +30,7 @@ export interface CustomerMeasurements {
   wallWidthsIn?: CustomerMeasurementsWallWidthsIn;
   doorWidthsIn?: CustomerMeasurementsDoorWidthsIn;
   windowWidthsIn?: CustomerMeasurementsWindowWidthsIn;
+  /** Optional customer-supplied dimensions of selected catalog products, in inches. */
+  productDimensionsIn?: CustomerMeasurementsProductDimensionsIn;
   zoneDimensionsIn?: CustomerMeasurementsZoneDimensionsIn;
 }

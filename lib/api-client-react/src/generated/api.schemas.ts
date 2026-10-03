@@ -129,6 +129,27 @@ export type CustomerMeasurementsDoorWidthsIn = {[key: string]: number};
 
 export type CustomerMeasurementsWindowWidthsIn = {[key: string]: number};
 
+/**
+ * Optional customer-supplied dimensions of selected catalog products, in inches.
+ */
+export type CustomerMeasurementsProductDimensionsIn = {[key: string]: {
+  /**
+     * @maximum 100000
+     * @exclusiveMinimum 0
+     */
+  widthIn?: number;
+  /**
+     * @maximum 100000
+     * @exclusiveMinimum 0
+     */
+  depthIn?: number;
+  /**
+     * @maximum 100000
+     * @exclusiveMinimum 0
+     */
+  heightIn?: number;
+}};
+
 export type CustomerMeasurementsZoneDimensionsIn = {[key: string]: {
   /**
      * @maximum 100000
@@ -161,6 +182,8 @@ export interface CustomerMeasurements {
   wallWidthsIn?: CustomerMeasurementsWallWidthsIn;
   doorWidthsIn?: CustomerMeasurementsDoorWidthsIn;
   windowWidthsIn?: CustomerMeasurementsWindowWidthsIn;
+  /** Optional customer-supplied dimensions of selected catalog products, in inches. */
+  productDimensionsIn?: CustomerMeasurementsProductDimensionsIn;
   zoneDimensionsIn?: CustomerMeasurementsZoneDimensionsIn;
 }
 

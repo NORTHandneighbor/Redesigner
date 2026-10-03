@@ -3,7 +3,7 @@ import type { DraftReview as ReviewData, DraftCorrection, DraftCorrectionKind, D
 import { btn, card, danger, field, ghost, img, line, notice, type Status } from './draftUi';
 import { DraftEditRegion } from './DraftEditRegion';
 
-type Props = { draftId: string; token: string; products: Status['products']; originalUrl?: string };
+type Props = { draftId: string; token: string; products: Status['products']; originalUrl?: string; customer?: boolean };
 type Row = { key: number; kind: DraftCorrectionKind; productId: string | null; text: string; region: Region | null; architectureChange: boolean };
 
 const KINDS: Array<[DraftCorrectionKind, string]> = [
@@ -13,11 +13,11 @@ const KINDS: Array<[DraftCorrectionKind, string]> = [
 const noProduct = (k: DraftCorrectionKind) => k === 'restore' || k === 'other';
 const MAX = 1000;
 const HINT: Partial<Record<DraftCorrectionKind, string>> = {
-  move: 'Draw region around where the item is now (origin) and describe the destination in your text, such as which wall or beside what.',
+  move: 'Draw a region that includes both the item’s current position and its destination. Describe where it should go, such as which wall or beside what.',
   remove: 'Draw region around the original footprint of the item to remove.',
 };
 
-export function PostRenderReview({ draftId, token, products, originalUrl }: Props) {
+export function PostRenderReview({ draftId, token, products, originalUrl, customer = false }: Props) {
   const base = `/api/image-gen/drafts/${encodeURIComponent(draftId)}`;
   const [review, setReview] = useState<ReviewData | null>(null);
   const [loadErr, setLoadErr] = useState<string | null>(null);
@@ -35,15 +35,18 @@ export function PostRenderReview({ draftId, token, products, originalUrl }: Prop
   const [openRegion, setOpenRegion] = useState<number | null>(null);
 
   const headers = useCallback((extra?: Record<string, string>) => ({ 'X-Draft-Token': token, ...extra }), [token]);
-  const errOf = async (r: Response) => { try { const j = await r.json(); return j.error ?? `Request failed (${r.status})`; } catch { return `Request failed (${r.status})`; } };
+  const errOf = async (r: Response) => {
+    if (customer) return "We couldn't complete that action. Your images and entered changes are kept. Please check your inputs and try again.";
+    try { const j = await r.json(); return j.error ?? `Request failed (${r.status})`; } catch { return `Request failed (${r.status})`; }
+  };
 
   const refresh = useCallback(async () => {
     try {
       const r = await fetch(`${base}/review`, { headers: headers() });
       if (!r.ok) throw new Error(await errOf(r));
       setReview(await r.json()); setLoadErr(null);
-    } catch (e) { setLoadErr(e instanceof Error ? e.message : 'Could not load review.'); }
-  }, [base, headers]);
+    } catch (e) { setLoadErr(customer ? "We couldn't load your images. Please try again." : e instanceof Error ? e.message : 'Could not load review.'); }
+  }, [base, headers, customer]);
 
   useEffect(() => { void refresh(); }, [refresh]);
   const rendering = !!review?.revisions.some((v) => v.status === 'rendering');
@@ -99,7 +102,7 @@ export function PostRenderReview({ draftId, token, products, originalUrl }: Prop
   };
   const run = async (name: string, fn: () => Promise<void>) => {
     if (busy) return; setBusy(name); setActErr(null);
-    try { await fn(); } catch (e) { setActErr(e instanceof Error ? e.message : 'Something went wrong. Nothing was retried.'); } finally { setBusy(null); }
+    try { await fn(); } catch (e) { setActErr(customer ? "We couldn't complete that action. Your images and entered changes are kept. Please try again." : e instanceof Error ? e.message : 'Something went wrong. Nothing was retried.'); } finally { setBusy(null); }
   };
   const save = () => run('save', async () => {
     if (!review || !selId || rows.length === 0 || invalid) return;
@@ -138,7 +141,7 @@ export function PostRenderReview({ draftId, token, products, originalUrl }: Prop
                   urls[v.assetName] ? <img src={urls[v.assetName]} alt={`Draft ${v.number}`} style={img} /> : <div style={{ ...img, aspectRatio: '4 / 3' }} aria-busy="true" />
                 ) : (
                   <div style={{ ...img, aspectRatio: '4 / 3', display: 'grid', placeItems: 'center', fontSize: 14, padding: 8, textAlign: 'center' }} role="status">
-                    {v.status === 'rendering' ? 'Rendering this revision...' : `${v.status === 'stopped' ? 'Stopped' : 'Interrupted'}. Nothing was retried.${v.error ? ` ${v.error}` : ''}`}
+                    {v.status === 'rendering' ? 'Creating this revision...' : customer ? "This revision couldn't finish. Earlier images are kept. Another attempt needs your approval." : `${v.status === 'stopped' ? 'Stopped' : 'Interrupted'}. Nothing was retried.${v.error ? ` ${v.error}` : ''}`}
                   </div>
                 )}
                 <figcaption style={{ fontSize: 13, marginTop: 4 }}>

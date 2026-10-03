@@ -2011,6 +2011,17 @@ components:
         wallWidthsIn: { type: object, maxProperties: 24, additionalProperties: { type: number, exclusiveMinimum: 0, maximum: 100000 } }
         doorWidthsIn: { type: object, maxProperties: 24, additionalProperties: { type: number, exclusiveMinimum: 0, maximum: 100000 } }
         windowWidthsIn: { type: object, maxProperties: 24, additionalProperties: { type: number, exclusiveMinimum: 0, maximum: 100000 } }
+        productDimensionsIn:
+          type: object
+          maxProperties: 12
+          description: Optional customer-supplied dimensions of selected catalog products, in inches.
+          additionalProperties:
+            type: object
+            minProperties: 1
+            properties:
+              widthIn: { type: number, exclusiveMinimum: 0, maximum: 100000 }
+              depthIn: { type: number, exclusiveMinimum: 0, maximum: 100000 }
+              heightIn: { type: number, exclusiveMinimum: 0, maximum: 100000 }
         zoneDimensionsIn:
           type: object
           maxProperties: 24

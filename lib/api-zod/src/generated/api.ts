@@ -336,6 +336,15 @@ export const prepareAppDraftBodyMeasurementsDoorWidthsInMaxOne = 100000;
 export const prepareAppDraftBodyMeasurementsWindowWidthsInExclusiveMinOne = 0;
 export const prepareAppDraftBodyMeasurementsWindowWidthsInMaxOne = 100000;
 
+export const prepareAppDraftBodyMeasurementsProductDimensionsInWidthInExclusiveMin = 0;
+export const prepareAppDraftBodyMeasurementsProductDimensionsInWidthInMax = 100000;
+
+export const prepareAppDraftBodyMeasurementsProductDimensionsInDepthInExclusiveMin = 0;
+export const prepareAppDraftBodyMeasurementsProductDimensionsInDepthInMax = 100000;
+
+export const prepareAppDraftBodyMeasurementsProductDimensionsInHeightInExclusiveMin = 0;
+export const prepareAppDraftBodyMeasurementsProductDimensionsInHeightInMax = 100000;
+
 export const prepareAppDraftBodyMeasurementsZoneDimensionsInWidthInExclusiveMin = 0;
 export const prepareAppDraftBodyMeasurementsZoneDimensionsInWidthInMax = 100000;
 
@@ -363,6 +372,11 @@ export const PrepareAppDraftBody = zod.object({
   "wallWidthsIn": zod.record(zod.string(), zod.number().gt(prepareAppDraftBodyMeasurementsWallWidthsInExclusiveMinOne).max(prepareAppDraftBodyMeasurementsWallWidthsInMaxOne)).optional(),
   "doorWidthsIn": zod.record(zod.string(), zod.number().gt(prepareAppDraftBodyMeasurementsDoorWidthsInExclusiveMinOne).max(prepareAppDraftBodyMeasurementsDoorWidthsInMaxOne)).optional(),
   "windowWidthsIn": zod.record(zod.string(), zod.number().gt(prepareAppDraftBodyMeasurementsWindowWidthsInExclusiveMinOne).max(prepareAppDraftBodyMeasurementsWindowWidthsInMaxOne)).optional(),
+  "productDimensionsIn": zod.record(zod.string(), zod.object({
+  "widthIn": zod.number().gt(prepareAppDraftBodyMeasurementsProductDimensionsInWidthInExclusiveMin).max(prepareAppDraftBodyMeasurementsProductDimensionsInWidthInMax).optional(),
+  "depthIn": zod.number().gt(prepareAppDraftBodyMeasurementsProductDimensionsInDepthInExclusiveMin).max(prepareAppDraftBodyMeasurementsProductDimensionsInDepthInMax).optional(),
+  "heightIn": zod.number().gt(prepareAppDraftBodyMeasurementsProductDimensionsInHeightInExclusiveMin).max(prepareAppDraftBodyMeasurementsProductDimensionsInHeightInMax).optional()
+})).optional().describe('Optional customer-supplied dimensions of selected catalog products, in inches.'),
   "zoneDimensionsIn": zod.record(zod.string(), zod.object({
   "widthIn": zod.number().gt(prepareAppDraftBodyMeasurementsZoneDimensionsInWidthInExclusiveMin).max(prepareAppDraftBodyMeasurementsZoneDimensionsInWidthInMax),
   "depthIn": zod.number().gt(prepareAppDraftBodyMeasurementsZoneDimensionsInDepthInExclusiveMin).max(prepareAppDraftBodyMeasurementsZoneDimensionsInDepthInMax)
@@ -468,6 +482,15 @@ export const prepareAppDraftResponseMeasurementsDoorWidthsInMaxOne = 100000;
 
 export const prepareAppDraftResponseMeasurementsWindowWidthsInExclusiveMinOne = 0;
 export const prepareAppDraftResponseMeasurementsWindowWidthsInMaxOne = 100000;
+
+export const prepareAppDraftResponseMeasurementsProductDimensionsInWidthInExclusiveMin = 0;
+export const prepareAppDraftResponseMeasurementsProductDimensionsInWidthInMax = 100000;
+
+export const prepareAppDraftResponseMeasurementsProductDimensionsInDepthInExclusiveMin = 0;
+export const prepareAppDraftResponseMeasurementsProductDimensionsInDepthInMax = 100000;
+
+export const prepareAppDraftResponseMeasurementsProductDimensionsInHeightInExclusiveMin = 0;
+export const prepareAppDraftResponseMeasurementsProductDimensionsInHeightInMax = 100000;
 
 export const prepareAppDraftResponseMeasurementsZoneDimensionsInWidthInExclusiveMin = 0;
 export const prepareAppDraftResponseMeasurementsZoneDimensionsInWidthInMax = 100000;
@@ -709,6 +732,11 @@ export const PrepareAppDraftResponse = zod.object({
   "wallWidthsIn": zod.record(zod.string(), zod.number().gt(prepareAppDraftResponseMeasurementsWallWidthsInExclusiveMinOne).max(prepareAppDraftResponseMeasurementsWallWidthsInMaxOne)).optional(),
   "doorWidthsIn": zod.record(zod.string(), zod.number().gt(prepareAppDraftResponseMeasurementsDoorWidthsInExclusiveMinOne).max(prepareAppDraftResponseMeasurementsDoorWidthsInMaxOne)).optional(),
   "windowWidthsIn": zod.record(zod.string(), zod.number().gt(prepareAppDraftResponseMeasurementsWindowWidthsInExclusiveMinOne).max(prepareAppDraftResponseMeasurementsWindowWidthsInMaxOne)).optional(),
+  "productDimensionsIn": zod.record(zod.string(), zod.object({
+  "widthIn": zod.number().gt(prepareAppDraftResponseMeasurementsProductDimensionsInWidthInExclusiveMin).max(prepareAppDraftResponseMeasurementsProductDimensionsInWidthInMax).optional(),
+  "depthIn": zod.number().gt(prepareAppDraftResponseMeasurementsProductDimensionsInDepthInExclusiveMin).max(prepareAppDraftResponseMeasurementsProductDimensionsInDepthInMax).optional(),
+  "heightIn": zod.number().gt(prepareAppDraftResponseMeasurementsProductDimensionsInHeightInExclusiveMin).max(prepareAppDraftResponseMeasurementsProductDimensionsInHeightInMax).optional()
+})).optional().describe('Optional customer-supplied dimensions of selected catalog products, in inches.'),
   "zoneDimensionsIn": zod.record(zod.string(), zod.object({
   "widthIn": zod.number().gt(prepareAppDraftResponseMeasurementsZoneDimensionsInWidthInExclusiveMin).max(prepareAppDraftResponseMeasurementsZoneDimensionsInWidthInMax),
   "depthIn": zod.number().gt(prepareAppDraftResponseMeasurementsZoneDimensionsInDepthInExclusiveMin).max(prepareAppDraftResponseMeasurementsZoneDimensionsInDepthInMax)
@@ -888,6 +916,15 @@ export const getAppDraftResponseMeasurementsDoorWidthsInMaxOne = 100000;
 
 export const getAppDraftResponseMeasurementsWindowWidthsInExclusiveMinOne = 0;
 export const getAppDraftResponseMeasurementsWindowWidthsInMaxOne = 100000;
+
+export const getAppDraftResponseMeasurementsProductDimensionsInWidthInExclusiveMin = 0;
+export const getAppDraftResponseMeasurementsProductDimensionsInWidthInMax = 100000;
+
+export const getAppDraftResponseMeasurementsProductDimensionsInDepthInExclusiveMin = 0;
+export const getAppDraftResponseMeasurementsProductDimensionsInDepthInMax = 100000;
+
+export const getAppDraftResponseMeasurementsProductDimensionsInHeightInExclusiveMin = 0;
+export const getAppDraftResponseMeasurementsProductDimensionsInHeightInMax = 100000;
 
 export const getAppDraftResponseMeasurementsZoneDimensionsInWidthInExclusiveMin = 0;
 export const getAppDraftResponseMeasurementsZoneDimensionsInWidthInMax = 100000;
@@ -1129,6 +1166,11 @@ export const GetAppDraftResponse = zod.object({
   "wallWidthsIn": zod.record(zod.string(), zod.number().gt(getAppDraftResponseMeasurementsWallWidthsInExclusiveMinOne).max(getAppDraftResponseMeasurementsWallWidthsInMaxOne)).optional(),
   "doorWidthsIn": zod.record(zod.string(), zod.number().gt(getAppDraftResponseMeasurementsDoorWidthsInExclusiveMinOne).max(getAppDraftResponseMeasurementsDoorWidthsInMaxOne)).optional(),
   "windowWidthsIn": zod.record(zod.string(), zod.number().gt(getAppDraftResponseMeasurementsWindowWidthsInExclusiveMinOne).max(getAppDraftResponseMeasurementsWindowWidthsInMaxOne)).optional(),
+  "productDimensionsIn": zod.record(zod.string(), zod.object({
+  "widthIn": zod.number().gt(getAppDraftResponseMeasurementsProductDimensionsInWidthInExclusiveMin).max(getAppDraftResponseMeasurementsProductDimensionsInWidthInMax).optional(),
+  "depthIn": zod.number().gt(getAppDraftResponseMeasurementsProductDimensionsInDepthInExclusiveMin).max(getAppDraftResponseMeasurementsProductDimensionsInDepthInMax).optional(),
+  "heightIn": zod.number().gt(getAppDraftResponseMeasurementsProductDimensionsInHeightInExclusiveMin).max(getAppDraftResponseMeasurementsProductDimensionsInHeightInMax).optional()
+})).optional().describe('Optional customer-supplied dimensions of selected catalog products, in inches.'),
   "zoneDimensionsIn": zod.record(zod.string(), zod.object({
   "widthIn": zod.number().gt(getAppDraftResponseMeasurementsZoneDimensionsInWidthInExclusiveMin).max(getAppDraftResponseMeasurementsZoneDimensionsInWidthInMax),
   "depthIn": zod.number().gt(getAppDraftResponseMeasurementsZoneDimensionsInDepthInExclusiveMin).max(getAppDraftResponseMeasurementsZoneDimensionsInDepthInMax)
@@ -1309,6 +1351,15 @@ export const executeAppDraftResponseMeasurementsDoorWidthsInMaxOne = 100000;
 
 export const executeAppDraftResponseMeasurementsWindowWidthsInExclusiveMinOne = 0;
 export const executeAppDraftResponseMeasurementsWindowWidthsInMaxOne = 100000;
+
+export const executeAppDraftResponseMeasurementsProductDimensionsInWidthInExclusiveMin = 0;
+export const executeAppDraftResponseMeasurementsProductDimensionsInWidthInMax = 100000;
+
+export const executeAppDraftResponseMeasurementsProductDimensionsInDepthInExclusiveMin = 0;
+export const executeAppDraftResponseMeasurementsProductDimensionsInDepthInMax = 100000;
+
+export const executeAppDraftResponseMeasurementsProductDimensionsInHeightInExclusiveMin = 0;
+export const executeAppDraftResponseMeasurementsProductDimensionsInHeightInMax = 100000;
 
 export const executeAppDraftResponseMeasurementsZoneDimensionsInWidthInExclusiveMin = 0;
 export const executeAppDraftResponseMeasurementsZoneDimensionsInWidthInMax = 100000;
@@ -1550,6 +1601,11 @@ export const ExecuteAppDraftResponse = zod.object({
   "wallWidthsIn": zod.record(zod.string(), zod.number().gt(executeAppDraftResponseMeasurementsWallWidthsInExclusiveMinOne).max(executeAppDraftResponseMeasurementsWallWidthsInMaxOne)).optional(),
   "doorWidthsIn": zod.record(zod.string(), zod.number().gt(executeAppDraftResponseMeasurementsDoorWidthsInExclusiveMinOne).max(executeAppDraftResponseMeasurementsDoorWidthsInMaxOne)).optional(),
   "windowWidthsIn": zod.record(zod.string(), zod.number().gt(executeAppDraftResponseMeasurementsWindowWidthsInExclusiveMinOne).max(executeAppDraftResponseMeasurementsWindowWidthsInMaxOne)).optional(),
+  "productDimensionsIn": zod.record(zod.string(), zod.object({
+  "widthIn": zod.number().gt(executeAppDraftResponseMeasurementsProductDimensionsInWidthInExclusiveMin).max(executeAppDraftResponseMeasurementsProductDimensionsInWidthInMax).optional(),
+  "depthIn": zod.number().gt(executeAppDraftResponseMeasurementsProductDimensionsInDepthInExclusiveMin).max(executeAppDraftResponseMeasurementsProductDimensionsInDepthInMax).optional(),
+  "heightIn": zod.number().gt(executeAppDraftResponseMeasurementsProductDimensionsInHeightInExclusiveMin).max(executeAppDraftResponseMeasurementsProductDimensionsInHeightInMax).optional()
+})).optional().describe('Optional customer-supplied dimensions of selected catalog products, in inches.'),
   "zoneDimensionsIn": zod.record(zod.string(), zod.object({
   "widthIn": zod.number().gt(executeAppDraftResponseMeasurementsZoneDimensionsInWidthInExclusiveMin).max(executeAppDraftResponseMeasurementsZoneDimensionsInWidthInMax),
   "depthIn": zod.number().gt(executeAppDraftResponseMeasurementsZoneDimensionsInDepthInExclusiveMin).max(executeAppDraftResponseMeasurementsZoneDimensionsInDepthInMax)
@@ -1732,6 +1788,15 @@ export const prepareCustomerSelectionResponseMeasurementsDoorWidthsInMaxOne = 10
 
 export const prepareCustomerSelectionResponseMeasurementsWindowWidthsInExclusiveMinOne = 0;
 export const prepareCustomerSelectionResponseMeasurementsWindowWidthsInMaxOne = 100000;
+
+export const prepareCustomerSelectionResponseMeasurementsProductDimensionsInWidthInExclusiveMin = 0;
+export const prepareCustomerSelectionResponseMeasurementsProductDimensionsInWidthInMax = 100000;
+
+export const prepareCustomerSelectionResponseMeasurementsProductDimensionsInDepthInExclusiveMin = 0;
+export const prepareCustomerSelectionResponseMeasurementsProductDimensionsInDepthInMax = 100000;
+
+export const prepareCustomerSelectionResponseMeasurementsProductDimensionsInHeightInExclusiveMin = 0;
+export const prepareCustomerSelectionResponseMeasurementsProductDimensionsInHeightInMax = 100000;
 
 export const prepareCustomerSelectionResponseMeasurementsZoneDimensionsInWidthInExclusiveMin = 0;
 export const prepareCustomerSelectionResponseMeasurementsZoneDimensionsInWidthInMax = 100000;
@@ -1973,6 +2038,11 @@ export const PrepareCustomerSelectionResponse = zod.object({
   "wallWidthsIn": zod.record(zod.string(), zod.number().gt(prepareCustomerSelectionResponseMeasurementsWallWidthsInExclusiveMinOne).max(prepareCustomerSelectionResponseMeasurementsWallWidthsInMaxOne)).optional(),
   "doorWidthsIn": zod.record(zod.string(), zod.number().gt(prepareCustomerSelectionResponseMeasurementsDoorWidthsInExclusiveMinOne).max(prepareCustomerSelectionResponseMeasurementsDoorWidthsInMaxOne)).optional(),
   "windowWidthsIn": zod.record(zod.string(), zod.number().gt(prepareCustomerSelectionResponseMeasurementsWindowWidthsInExclusiveMinOne).max(prepareCustomerSelectionResponseMeasurementsWindowWidthsInMaxOne)).optional(),
+  "productDimensionsIn": zod.record(zod.string(), zod.object({
+  "widthIn": zod.number().gt(prepareCustomerSelectionResponseMeasurementsProductDimensionsInWidthInExclusiveMin).max(prepareCustomerSelectionResponseMeasurementsProductDimensionsInWidthInMax).optional(),
+  "depthIn": zod.number().gt(prepareCustomerSelectionResponseMeasurementsProductDimensionsInDepthInExclusiveMin).max(prepareCustomerSelectionResponseMeasurementsProductDimensionsInDepthInMax).optional(),
+  "heightIn": zod.number().gt(prepareCustomerSelectionResponseMeasurementsProductDimensionsInHeightInExclusiveMin).max(prepareCustomerSelectionResponseMeasurementsProductDimensionsInHeightInMax).optional()
+})).optional().describe('Optional customer-supplied dimensions of selected catalog products, in inches.'),
   "zoneDimensionsIn": zod.record(zod.string(), zod.object({
   "widthIn": zod.number().gt(prepareCustomerSelectionResponseMeasurementsZoneDimensionsInWidthInExclusiveMin).max(prepareCustomerSelectionResponseMeasurementsZoneDimensionsInWidthInMax),
   "depthIn": zod.number().gt(prepareCustomerSelectionResponseMeasurementsZoneDimensionsInDepthInExclusiveMin).max(prepareCustomerSelectionResponseMeasurementsZoneDimensionsInDepthInMax)
@@ -2155,6 +2225,15 @@ export const analyzeCustomerRoomResponseMeasurementsDoorWidthsInMaxOne = 100000;
 
 export const analyzeCustomerRoomResponseMeasurementsWindowWidthsInExclusiveMinOne = 0;
 export const analyzeCustomerRoomResponseMeasurementsWindowWidthsInMaxOne = 100000;
+
+export const analyzeCustomerRoomResponseMeasurementsProductDimensionsInWidthInExclusiveMin = 0;
+export const analyzeCustomerRoomResponseMeasurementsProductDimensionsInWidthInMax = 100000;
+
+export const analyzeCustomerRoomResponseMeasurementsProductDimensionsInDepthInExclusiveMin = 0;
+export const analyzeCustomerRoomResponseMeasurementsProductDimensionsInDepthInMax = 100000;
+
+export const analyzeCustomerRoomResponseMeasurementsProductDimensionsInHeightInExclusiveMin = 0;
+export const analyzeCustomerRoomResponseMeasurementsProductDimensionsInHeightInMax = 100000;
 
 export const analyzeCustomerRoomResponseMeasurementsZoneDimensionsInWidthInExclusiveMin = 0;
 export const analyzeCustomerRoomResponseMeasurementsZoneDimensionsInWidthInMax = 100000;
@@ -2396,6 +2475,11 @@ export const AnalyzeCustomerRoomResponse = zod.object({
   "wallWidthsIn": zod.record(zod.string(), zod.number().gt(analyzeCustomerRoomResponseMeasurementsWallWidthsInExclusiveMinOne).max(analyzeCustomerRoomResponseMeasurementsWallWidthsInMaxOne)).optional(),
   "doorWidthsIn": zod.record(zod.string(), zod.number().gt(analyzeCustomerRoomResponseMeasurementsDoorWidthsInExclusiveMinOne).max(analyzeCustomerRoomResponseMeasurementsDoorWidthsInMaxOne)).optional(),
   "windowWidthsIn": zod.record(zod.string(), zod.number().gt(analyzeCustomerRoomResponseMeasurementsWindowWidthsInExclusiveMinOne).max(analyzeCustomerRoomResponseMeasurementsWindowWidthsInMaxOne)).optional(),
+  "productDimensionsIn": zod.record(zod.string(), zod.object({
+  "widthIn": zod.number().gt(analyzeCustomerRoomResponseMeasurementsProductDimensionsInWidthInExclusiveMin).max(analyzeCustomerRoomResponseMeasurementsProductDimensionsInWidthInMax).optional(),
+  "depthIn": zod.number().gt(analyzeCustomerRoomResponseMeasurementsProductDimensionsInDepthInExclusiveMin).max(analyzeCustomerRoomResponseMeasurementsProductDimensionsInDepthInMax).optional(),
+  "heightIn": zod.number().gt(analyzeCustomerRoomResponseMeasurementsProductDimensionsInHeightInExclusiveMin).max(analyzeCustomerRoomResponseMeasurementsProductDimensionsInHeightInMax).optional()
+})).optional().describe('Optional customer-supplied dimensions of selected catalog products, in inches.'),
   "zoneDimensionsIn": zod.record(zod.string(), zod.object({
   "widthIn": zod.number().gt(analyzeCustomerRoomResponseMeasurementsZoneDimensionsInWidthInExclusiveMin).max(analyzeCustomerRoomResponseMeasurementsZoneDimensionsInWidthInMax),
   "depthIn": zod.number().gt(analyzeCustomerRoomResponseMeasurementsZoneDimensionsInDepthInExclusiveMin).max(analyzeCustomerRoomResponseMeasurementsZoneDimensionsInDepthInMax)
@@ -2503,6 +2587,15 @@ export const updateCustomerMeasurementsBodyDoorWidthsInMaxOne = 100000;
 export const updateCustomerMeasurementsBodyWindowWidthsInExclusiveMinOne = 0;
 export const updateCustomerMeasurementsBodyWindowWidthsInMaxOne = 100000;
 
+export const updateCustomerMeasurementsBodyProductDimensionsInWidthInExclusiveMin = 0;
+export const updateCustomerMeasurementsBodyProductDimensionsInWidthInMax = 100000;
+
+export const updateCustomerMeasurementsBodyProductDimensionsInDepthInExclusiveMin = 0;
+export const updateCustomerMeasurementsBodyProductDimensionsInDepthInMax = 100000;
+
+export const updateCustomerMeasurementsBodyProductDimensionsInHeightInExclusiveMin = 0;
+export const updateCustomerMeasurementsBodyProductDimensionsInHeightInMax = 100000;
+
 export const updateCustomerMeasurementsBodyZoneDimensionsInWidthInExclusiveMin = 0;
 export const updateCustomerMeasurementsBodyZoneDimensionsInWidthInMax = 100000;
 
@@ -2518,6 +2611,11 @@ export const UpdateCustomerMeasurementsBody = zod.object({
   "wallWidthsIn": zod.record(zod.string(), zod.number().gt(updateCustomerMeasurementsBodyWallWidthsInExclusiveMinOne).max(updateCustomerMeasurementsBodyWallWidthsInMaxOne)).optional(),
   "doorWidthsIn": zod.record(zod.string(), zod.number().gt(updateCustomerMeasurementsBodyDoorWidthsInExclusiveMinOne).max(updateCustomerMeasurementsBodyDoorWidthsInMaxOne)).optional(),
   "windowWidthsIn": zod.record(zod.string(), zod.number().gt(updateCustomerMeasurementsBodyWindowWidthsInExclusiveMinOne).max(updateCustomerMeasurementsBodyWindowWidthsInMaxOne)).optional(),
+  "productDimensionsIn": zod.record(zod.string(), zod.object({
+  "widthIn": zod.number().gt(updateCustomerMeasurementsBodyProductDimensionsInWidthInExclusiveMin).max(updateCustomerMeasurementsBodyProductDimensionsInWidthInMax).optional(),
+  "depthIn": zod.number().gt(updateCustomerMeasurementsBodyProductDimensionsInDepthInExclusiveMin).max(updateCustomerMeasurementsBodyProductDimensionsInDepthInMax).optional(),
+  "heightIn": zod.number().gt(updateCustomerMeasurementsBodyProductDimensionsInHeightInExclusiveMin).max(updateCustomerMeasurementsBodyProductDimensionsInHeightInMax).optional()
+})).optional().describe('Optional customer-supplied dimensions of selected catalog products, in inches.'),
   "zoneDimensionsIn": zod.record(zod.string(), zod.object({
   "widthIn": zod.number().gt(updateCustomerMeasurementsBodyZoneDimensionsInWidthInExclusiveMin).max(updateCustomerMeasurementsBodyZoneDimensionsInWidthInMax),
   "depthIn": zod.number().gt(updateCustomerMeasurementsBodyZoneDimensionsInDepthInExclusiveMin).max(updateCustomerMeasurementsBodyZoneDimensionsInDepthInMax)
@@ -2617,6 +2715,15 @@ export const updateCustomerMeasurementsResponseMeasurementsDoorWidthsInMaxOne = 
 
 export const updateCustomerMeasurementsResponseMeasurementsWindowWidthsInExclusiveMinOne = 0;
 export const updateCustomerMeasurementsResponseMeasurementsWindowWidthsInMaxOne = 100000;
+
+export const updateCustomerMeasurementsResponseMeasurementsProductDimensionsInWidthInExclusiveMin = 0;
+export const updateCustomerMeasurementsResponseMeasurementsProductDimensionsInWidthInMax = 100000;
+
+export const updateCustomerMeasurementsResponseMeasurementsProductDimensionsInDepthInExclusiveMin = 0;
+export const updateCustomerMeasurementsResponseMeasurementsProductDimensionsInDepthInMax = 100000;
+
+export const updateCustomerMeasurementsResponseMeasurementsProductDimensionsInHeightInExclusiveMin = 0;
+export const updateCustomerMeasurementsResponseMeasurementsProductDimensionsInHeightInMax = 100000;
 
 export const updateCustomerMeasurementsResponseMeasurementsZoneDimensionsInWidthInExclusiveMin = 0;
 export const updateCustomerMeasurementsResponseMeasurementsZoneDimensionsInWidthInMax = 100000;
@@ -2858,6 +2965,11 @@ export const UpdateCustomerMeasurementsResponse = zod.object({
   "wallWidthsIn": zod.record(zod.string(), zod.number().gt(updateCustomerMeasurementsResponseMeasurementsWallWidthsInExclusiveMinOne).max(updateCustomerMeasurementsResponseMeasurementsWallWidthsInMaxOne)).optional(),
   "doorWidthsIn": zod.record(zod.string(), zod.number().gt(updateCustomerMeasurementsResponseMeasurementsDoorWidthsInExclusiveMinOne).max(updateCustomerMeasurementsResponseMeasurementsDoorWidthsInMaxOne)).optional(),
   "windowWidthsIn": zod.record(zod.string(), zod.number().gt(updateCustomerMeasurementsResponseMeasurementsWindowWidthsInExclusiveMinOne).max(updateCustomerMeasurementsResponseMeasurementsWindowWidthsInMaxOne)).optional(),
+  "productDimensionsIn": zod.record(zod.string(), zod.object({
+  "widthIn": zod.number().gt(updateCustomerMeasurementsResponseMeasurementsProductDimensionsInWidthInExclusiveMin).max(updateCustomerMeasurementsResponseMeasurementsProductDimensionsInWidthInMax).optional(),
+  "depthIn": zod.number().gt(updateCustomerMeasurementsResponseMeasurementsProductDimensionsInDepthInExclusiveMin).max(updateCustomerMeasurementsResponseMeasurementsProductDimensionsInDepthInMax).optional(),
+  "heightIn": zod.number().gt(updateCustomerMeasurementsResponseMeasurementsProductDimensionsInHeightInExclusiveMin).max(updateCustomerMeasurementsResponseMeasurementsProductDimensionsInHeightInMax).optional()
+})).optional().describe('Optional customer-supplied dimensions of selected catalog products, in inches.'),
   "zoneDimensionsIn": zod.record(zod.string(), zod.object({
   "widthIn": zod.number().gt(updateCustomerMeasurementsResponseMeasurementsZoneDimensionsInWidthInExclusiveMin).max(updateCustomerMeasurementsResponseMeasurementsZoneDimensionsInWidthInMax),
   "depthIn": zod.number().gt(updateCustomerMeasurementsResponseMeasurementsZoneDimensionsInDepthInExclusiveMin).max(updateCustomerMeasurementsResponseMeasurementsZoneDimensionsInDepthInMax)
@@ -3066,6 +3178,15 @@ export const updateSavedArrangementResponseMeasurementsDoorWidthsInMaxOne = 1000
 
 export const updateSavedArrangementResponseMeasurementsWindowWidthsInExclusiveMinOne = 0;
 export const updateSavedArrangementResponseMeasurementsWindowWidthsInMaxOne = 100000;
+
+export const updateSavedArrangementResponseMeasurementsProductDimensionsInWidthInExclusiveMin = 0;
+export const updateSavedArrangementResponseMeasurementsProductDimensionsInWidthInMax = 100000;
+
+export const updateSavedArrangementResponseMeasurementsProductDimensionsInDepthInExclusiveMin = 0;
+export const updateSavedArrangementResponseMeasurementsProductDimensionsInDepthInMax = 100000;
+
+export const updateSavedArrangementResponseMeasurementsProductDimensionsInHeightInExclusiveMin = 0;
+export const updateSavedArrangementResponseMeasurementsProductDimensionsInHeightInMax = 100000;
 
 export const updateSavedArrangementResponseMeasurementsZoneDimensionsInWidthInExclusiveMin = 0;
 export const updateSavedArrangementResponseMeasurementsZoneDimensionsInWidthInMax = 100000;
@@ -3307,6 +3428,11 @@ export const UpdateSavedArrangementResponse = zod.object({
   "wallWidthsIn": zod.record(zod.string(), zod.number().gt(updateSavedArrangementResponseMeasurementsWallWidthsInExclusiveMinOne).max(updateSavedArrangementResponseMeasurementsWallWidthsInMaxOne)).optional(),
   "doorWidthsIn": zod.record(zod.string(), zod.number().gt(updateSavedArrangementResponseMeasurementsDoorWidthsInExclusiveMinOne).max(updateSavedArrangementResponseMeasurementsDoorWidthsInMaxOne)).optional(),
   "windowWidthsIn": zod.record(zod.string(), zod.number().gt(updateSavedArrangementResponseMeasurementsWindowWidthsInExclusiveMinOne).max(updateSavedArrangementResponseMeasurementsWindowWidthsInMaxOne)).optional(),
+  "productDimensionsIn": zod.record(zod.string(), zod.object({
+  "widthIn": zod.number().gt(updateSavedArrangementResponseMeasurementsProductDimensionsInWidthInExclusiveMin).max(updateSavedArrangementResponseMeasurementsProductDimensionsInWidthInMax).optional(),
+  "depthIn": zod.number().gt(updateSavedArrangementResponseMeasurementsProductDimensionsInDepthInExclusiveMin).max(updateSavedArrangementResponseMeasurementsProductDimensionsInDepthInMax).optional(),
+  "heightIn": zod.number().gt(updateSavedArrangementResponseMeasurementsProductDimensionsInHeightInExclusiveMin).max(updateSavedArrangementResponseMeasurementsProductDimensionsInHeightInMax).optional()
+})).optional().describe('Optional customer-supplied dimensions of selected catalog products, in inches.'),
   "zoneDimensionsIn": zod.record(zod.string(), zod.object({
   "widthIn": zod.number().gt(updateSavedArrangementResponseMeasurementsZoneDimensionsInWidthInExclusiveMin).max(updateSavedArrangementResponseMeasurementsZoneDimensionsInWidthInMax),
   "depthIn": zod.number().gt(updateSavedArrangementResponseMeasurementsZoneDimensionsInDepthInExclusiveMin).max(updateSavedArrangementResponseMeasurementsZoneDimensionsInDepthInMax)

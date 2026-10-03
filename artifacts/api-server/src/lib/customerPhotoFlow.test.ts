@@ -2,7 +2,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import sharp from "sharp";
 import { AppDraftService, type AppDraftDependencies, type DraftPrepareInput, type DraftState } from "./appDraftService.js";
 import { offlinePhotoAnalysis } from "./roomAnalysisPhoto.fixture.js";
-import { validatePhotoObservations, applyCustomerMeasurements, PHOTO_ROOM_OBSERVATIONS_SCHEMA } from "./roomAnalysisPhoto.js";
+import { validatePhotoObservations, applyCustomerMeasurements, PHOTO_ROOM_OBSERVATIONS_SCHEMA, validateCustomerMeasurements } from "./roomAnalysisPhoto.js";
 import { proposePhotoAwareRoomLayout } from "./roomLayoutPlan.js";
 import { analyzeSourceRoom, clearRoomAnalysisCache } from "./roomAnalysis.js";
 import { sha256 } from "./draftOnlyRender.js";
@@ -14,6 +14,33 @@ const input = (): DraftPrepareInput => ({
   sourceToken: "4102444800.offline", roomType: "living-room", direction: "Use my selected chair.",
   products: [{ productId: id, placementIntent: "Keep the chair facing the back wall." }],
   measurements: { roomWidthFt: 12, wallWidthsIn: { "back-wall": 80 } },
+});
+describe("optional customer product measurements — offline", () => {
+  it("saves measured product sizes and uses them only for that selected product's placement", async () => {
+    d.planRoom = vi.fn(async (a, m, products, request) => proposePhotoAwareRoomLayout(a, m, products, request));
+    const data = input();
+    data.measurements!.productDimensionsIn = { [id]: { widthIn: 42 } };
+    const state = await service.prepare(data), planned = await analyze(state);
+    expect(planned.measurements?.productDimensionsIn).toEqual({ [id]: { widthIn: 42 } });
+    const product = (d.planRoom as ReturnType<typeof vi.fn>).mock.calls[0][2][0];
+    expect(product.id).toBe(id); expect(product.widthIn).toBe(42); expect(product.depthIn).toBe(20);
+    expect(planned.products[0].productId).toBe(id);
+  });
+  it("rejects dimensions of an unselected product before saving a selection", async () => {
+    const data = input(); data.measurements!.productDimensionsIn = { unselected: { widthIn: 42 } };
+    await expect(service.prepare(data)).rejects.toThrow("selected product");
+    expect(files.size).toBe(0);
+  });
+  it("rejects invalid or empty product dimensions", () => {
+    expect(() => validateCustomerMeasurements({ productDimensionsIn: { [id]: { widthIn: -1 } } }, [id])).toThrow();
+    expect(() => validateCustomerMeasurements({ productDimensionsIn: { [id]: {} } }, [id])).toThrow();
+  });
+  it("retains the saved record when measurement updates target another product", async () => {
+    const state = await analyze(await service.prepare(input()));
+    const before = JSON.stringify(await service.status(state.id));
+    await expect(service.updateMeasurements(state.id, { productDimensionsIn: { unselected: { widthIn: 42 } } })).rejects.toThrow("selected product");
+    expect(JSON.stringify(await service.status(state.id))).toBe(before);
+  });
 });
 async function analyze(state: DraftState) {
   const claim = await service.claimAnalysis(state.id); await service.runAnalysis(claim);

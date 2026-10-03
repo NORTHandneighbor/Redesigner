@@ -35,6 +35,7 @@ async function replan(d: AppDraftDependencies, state: DraftState, saved: SavedSe
   validatePhotoObservations(analysis.observations, { allowLegacy: analysis.policy !== CUSTOMER_PHOTO_POLICY });
   const effectiveMeasurements = applyCustomerMeasurements(analysis, state.measurements ?? {});
   const products = saved.products.map(p => ({ ...p.candidate, ...p.dimensions,
+    ...state.measurements?.productDimensionsIn?.[p.candidate.id],
     placementPreference: p.preference, configurationGuidance: catalogConfigurationGuidance(p.candidate) }));
   const planningAnalysis = correctedRoomAnalysis(analysis, state.objectCorrections);
   const proposal = d.planRoom ? await d.planRoom(planningAnalysis, effectiveMeasurements, products, state.architectureRequest ?? "")
@@ -142,7 +143,7 @@ export async function finishCustomerRoomAnalysis(d: AppDraftDependencies, claim:
   }
 }
 export async function updateSavedMeasurements(d: AppDraftDependencies, state: DraftState, measurements: CustomerMeasurements): Promise<DraftState> {
-  validateCustomerMeasurements(measurements);
+  validateCustomerMeasurements(measurements, state.products.flatMap(p => p.productId ? [p.productId] : []));
   const current = await editable(d, state);
   const updated = { ...current, measurements: structuredClone(measurements) };
   // Save input first, even if downstream layout validation later fails.

@@ -43,6 +43,7 @@ export * from './customerLayoutProposalMode';
 export * from './customerLayoutProposalVersion';
 export * from './customerMeasurements';
 export * from './customerMeasurementsDoorWidthsIn';
+export * from './customerMeasurementsProductDimensionsIn';
 export * from './customerMeasurementsWallWidthsIn';
 export * from './customerMeasurementsWindowWidthsIn';
 export * from './customerMeasurementsZoneDimensionsIn';

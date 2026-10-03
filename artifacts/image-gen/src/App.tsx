@@ -1982,6 +1982,13 @@ function App() {
   const [showDraft, setShowDraft] = useState(
     () => !window.location.search.includes('studio=1') && window.location.hash !== '#catalog',
   );
+  const customerPath = window.location.pathname.replace(/\/+$/, '');
+  const customerRoot = `${import.meta.env.BASE_URL}customer`.replace(/\/+$/, '');
+  const customerRoute = customerPath === customerRoot || customerPath === `${customerRoot}/start`;
+  useEffect(() => {
+    if (customerRoute) document.title = 'North + Neighbor | Image Studio';
+  }, [customerRoute]);
+  if (customerRoute) return <DraftStudio customer freshStart={customerPath.endsWith('/start')} />;
   if (window.location.search.includes('draft=1')) return <DraftStudio />;
   if (showDraft) return <DraftReview onOpenStudio={() => setShowDraft(false)} />;
   return (
