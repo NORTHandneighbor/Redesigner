@@ -99,6 +99,21 @@ writes confined to memory before claiming its result is corrected. Keep raw
 provider records immutable; deduplicate only confidently identified physical
 objects and retain their source provenance.
 
+For Cameron storage, the user intends the existing media/TV wall only. Replace
+its cabinetry only when the saved evidence establishes that it is movable,
+not built-in or permanent. Otherwise keep customer review and require a
+separate explicit decision; never substitute another wall. Preserve fixed
+architecture, camera, circulation and the TV location by default.
+
+**Why:** The user confirmed the corrected live rug, Lucca and Radley arrangement
+and supplied a conditional Cameron placement intent, not authorization to
+remove architectural cabinetry. A preferred location alone is not evidence
+that the existing cabinetry can safely be removed.
+
+**How to apply:** Distinguish requested target location from an accepted
+replacement assignment. Do not use customer intent to rewrite observation
+provenance, confidence or fixed-feature classification.
+
 **How to apply:** Selection-storage capacity is not image-submission capacity.
 Increasing saved selections does not authorize widening the renderer's budget.
 Keep the full selection and optional

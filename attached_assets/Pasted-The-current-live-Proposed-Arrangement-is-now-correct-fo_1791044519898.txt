@@ -1,0 +1,38 @@
+The current live Proposed Arrangement is now correct for:
+* Performance Mini Stripe Rug → replaces the existing rug
+* Lucca Iron Chandelier → replaces the existing central track-style ceiling light at the existing connection
+* Macy’s Radley Couch → replaces the existing sectional, with removable blanket/accessories leaving with the old sectional
+The remaining unresolved product is:
+Cameron 3 x 3 Cubby & Cabinet Wall Storage System
+It is still marked:
+customer review required — no semantically compatible replacement or usable zone identified
+I want to give the planner an explicit placement intent for this product.
+Placement intent for Cameron storage cubby
+Use the existing media / TV wall as the intended location.
+The Cameron 3 x 3 Cubby & Cabinet Wall Storage System may replace the existing movable media/storage cabinetry only if that existing cabinetry is not a fixed built-in or permanent architectural feature.
+Preserve:
+* the wall itself
+* TV location unless the product physically requires a small non-architectural adjustment
+* windows, doors and openings
+* room proportions
+* circulation paths
+* camera viewpoint
+* fixed architecture
+If the existing media cabinetry is confirmed to be a fixed built-in or permanent feature, do not remove it automatically. Keep the Cameron product in customer review and require an explicit user decision.
+Do not invent another wall or silently place the product somewhere else.
+Please inspect the exact workflow for unresolved customer-review products and the disabled Prepare image from this arrangement button.
+I need you to:
+1. determine whether this explicit placement intent is enough to resolve the Cameron product safely
+2. if yes, re-run planning from the existing saved Room Analysis only
+3. do not run another vision request
+4. do not generate an image
+5. do not remove any selected product automatically
+6. preserve all existing architecture, product-retention, provenance/confidence, measurement, and compatibility safeguards
+If the planner currently has no UI/data field for explicit per-product customer placement intent, identify the smallest safe change needed to support it.
+Afterward, report:
+* Cameron’s resolved action
+* Cameron’s target location
+* whether the existing media cabinetry was classified as movable or fixed/built-in
+* * whether Prepare image from this arrangement should now become enabled
+* any remaining blockers
+* Stop before any image render.
