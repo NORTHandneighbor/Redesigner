@@ -43,7 +43,7 @@ export function bindFindsToDraft(draftId: string, access: FindAccess | null) {
 export type FindsApi = ReturnType<typeof useCustomerFinds>;
 
 /** Customer Finds for one project. Never touches the network until a project exists. */
-export function useCustomerFinds(customer: boolean, draftId: string | null) {
+export function useCustomerFinds(customer: boolean, draftId: string | null, draftToken?: string) {
   const [init] = useState(() => {
     if (!customer) return { access: null as FindAccess | null, selected: [] as string[] };
     if (draftId) { const a = readDrafts()[draftId]; return { access: a ?? null, selected: [] as string[] }; }
@@ -68,7 +68,17 @@ export function useCustomerFinds(customer: boolean, draftId: string | null) {
       if (accessRef.current?.projectId === a.projectId) { setFinds(null); setError(String((e as Error).message || 'Could not load your finds.')); }
     }
   }, []);
-  useEffect(() => { if (access) void load(access); }, [access?.projectId, access?.token, load]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (access && !draftId) void load(access); }, [access?.projectId, access?.token, load, draftId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!customer || !draftId || !draftToken) return;
+    let disposed = false;
+    setFinds(null); setError(null);
+    fetch(`/api/image-gen/drafts/${encodeURIComponent(draftId)}/finds`, { cache: 'no-store', headers: { 'X-Draft-Token': draftToken } })
+      .then(async r => { if (!r.ok) throw new Error('Could not load this project’s Finds.'); return r.json(); })
+      .then(list => { if (!disposed) setFinds(Array.isArray(list) ? list : []); })
+      .catch(() => { if (!disposed) setError('Could not load this project’s Finds.'); });
+    return () => { disposed = true; };
+  }, [customer, draftId, draftToken]);
 
   const ensureProject = useCallback(async (): Promise<FindAccess> => {
     if (accessRef.current) return accessRef.current;
@@ -104,5 +114,5 @@ export function useCustomerFinds(customer: boolean, draftId: string | null) {
     return { find: f, imageError };
   }, [ensureProject]);
 
-  return { access, finds, error, reload: () => { if (accessRef.current) void load(accessRef.current); }, preview, save, initialSelected: init.selected };
+  return { access, finds, error, reload: () => { if (!draftId && accessRef.current) void load(accessRef.current); }, preview, save, initialSelected: init.selected };
 }

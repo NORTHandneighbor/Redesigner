@@ -28,7 +28,7 @@ export type Measurements = {
   productDimensionsIn?: Record<string, { widthIn?: number; depthIn?: number; heightIn?: number }>;
 };
 export type Status = {
-  id: string; token?: string; customerProjectId?: string;
+  id: string; token?: string; customerProjectId?: string; createdAt?: string;
   status: 'analysis-required' | 'analyzing' | 'analysis-failed' | 'layout-review' | 'prepared' | 'rendering' | 'draft-review-required' | 'stopped' | 'interrupted';
   roomType?: string; direction?: string; error?: string; analysisError?: string; architectureRequest?: string;
   proposal?: Proposal; referenceCapacity?: Capacity;

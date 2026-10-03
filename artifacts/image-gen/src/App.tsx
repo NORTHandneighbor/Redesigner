@@ -8,6 +8,7 @@ import { CatalogPage } from './CatalogPage';
 import { getRestyleErrorState } from './restyleError';
 import { DraftReview } from './DraftReview';
 import { DraftStudio } from './DraftStudio';
+import { CustomerProjects } from './CustomerProjects';
 
 const queryClient = new QueryClient();
 
@@ -1988,7 +1989,7 @@ function App() {
   useEffect(() => {
     if (customerRoute) document.title = 'North + Neighbor | Image Studio';
   }, [customerRoute]);
-  if (customerRoute) return <DraftStudio customer freshStart={customerPath.endsWith('/start')} />;
+  if (customerRoute) return <CustomerProjects freshStart={customerPath.endsWith('/start')} />;
   if (window.location.search.includes('draft=1')) return <DraftStudio />;
   if (showDraft) return <DraftReview onOpenStudio={() => setShowDraft(false)} />;
   return (

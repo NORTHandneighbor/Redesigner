@@ -9,6 +9,9 @@ export function createAppDraftRouter(deps: {
   validSource(key: string, token: string): boolean;
   token(id: string): string;
   validToken(id: string, token: string): boolean;
+  resumeToken?(id: string): string;
+  validResumeToken?(id: string, token: string): boolean;
+  savedFinds?(id: string): Promise<unknown>;
   read(id: string, name: string): Promise<Buffer>;
   limit?(scope: "prepare" | "execute" | "analyze", key: string): Promise<boolean>;
   authorizeFinds?(projectId: string, token: string, ids: string[]): Promise<boolean>;
@@ -51,6 +54,19 @@ export function createAppDraftRouter(deps: {
       res.status(422).json({ error: "Draft preflight failed; no image was requested.",
         detail: error instanceof Error ? error.message : "Input could not be prepared." });
     }
+  });
+  // Read-only opening of an explicitly authorized selection. An ID alone never grants access.
+  router.get("/image-gen/drafts/:id/resume", async (req, res) => {
+    const id = String(req.params.id);
+    if (!/^[0-9a-f-]{36}$/i.test(id) ||
+      !(deps.validToken(id, req.get("X-Draft-Token") ?? "") ||
+        deps.validResumeToken?.(id, req.get("X-Draft-Resume-Token") ?? ""))) {
+      res.status(403).json({ error: "Use a valid private saved-project link." }); return;
+    }
+    try {
+      const state = await deps.service.status(id);
+      res.json({ state, token: deps.token(id), resumeToken: deps.resumeToken?.(id) });
+    } catch { res.status(404).json({ error: "Saved selection not found. No other selection was opened." }); }
   });
   router.use("/image-gen/drafts/:id", (req, res, next) => {
     const id = String(req.params.id);
@@ -131,6 +147,13 @@ export function createAppDraftRouter(deps: {
   router.get("/image-gen/drafts/:id", async (req, res) => {
     try { res.json(await deps.service.status(String(req.params.id))); }
     catch { res.status(404).json({ error: "Draft evidence not found." }); }
+  });
+  router.get("/image-gen/drafts/:id/finds", async (req, res) => {
+    try {
+      const state = await deps.service.status(String(req.params.id));
+      res.json(state.products.some(p => p.productSource === "customer_find") && deps.savedFinds
+        ? await deps.savedFinds(state.id) : []);
+    } catch { res.status(404).json({ error: "This project's saved Finds could not be opened." }); }
   });
   router.get("/image-gen/drafts/:id/review", async (req, res) => {
     try { res.json(await deps.service.getReview(String(req.params.id))); }

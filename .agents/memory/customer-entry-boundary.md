@@ -32,3 +32,17 @@ catalog fidelity and the working initial render path must remain intact.
 
 **How to apply:** Blank dimensions retain catalog defaults; supplied dimensions
 belong only to selected products and remain room-specific saved inputs.
+
+Saved-project resumption must be an explicit, authorized choice of one selection,
+not an automatic switch to whichever room was saved most recently.
+
+**Why:** The user identified a customer selection with unresolved conflicts and
+a separate corrected room containing a different source-photo file and rug.
+Shared product names did not mean they were interchangeable saved projects.
+
+**How to apply:** Restore the photo, products, accepted Customer Find snapshots,
+measurements, placement notes, object corrections, proposal and render phase
+together. Opening or refreshing must not re-plan, re-analyze, downgrade prepared
+state or transfer conflicts between selections. Fresh starts still ignore saved
+references. Explicitly opening an already-authorized developer selection is a
+development-only exception, never automatic customer inheritance.

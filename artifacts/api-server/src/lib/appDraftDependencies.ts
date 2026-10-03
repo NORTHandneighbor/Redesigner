@@ -70,5 +70,18 @@ export default createAppDraftRouter({
   validSource: isValidGenerateToken,
   token: id => statusTokenFor(`draft:${id}`),
   validToken: (id, token) => isValidStatusToken(`draft:${id}`, token),
+  // Long-lived, selection-scoped recovery capability, issued only after existing authorization.
+  resumeToken: id => statusTokenFor(`saved-selection:${id}`, 10 * 365 * 24 * 60 * 60),
+  validResumeToken: (id, token) => isValidStatusToken(`saved-selection:${id}`, token),
+  savedFinds: async id => {
+    const selection = JSON.parse((await read(id, "customer-selection.json")).toString());
+    return Promise.all(selection.products.filter((p: { productSource?: string }) => p.productSource === "customer_find")
+      .map(async (p: { findSnapshot?: Record<string, unknown> }) => {
+        if (!p.findSnapshot) throw new Error("Saved Find snapshot is unavailable");
+        const { imageStorageKey, ...snapshot } = p.findSnapshot;
+        return { ...snapshot, origin: "customer_find", createdAt: selection.createdAt, updatedAt: selection.createdAt,
+          imageUrl: typeof imageStorageKey === "string" ? await storage.getSignedDownloadUrl(imageStorageKey) : null };
+      }));
+  },
   limit: async (scope, key) => (await limits[scope].check(key)).ok,
 });

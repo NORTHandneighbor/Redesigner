@@ -8,9 +8,10 @@ type Props = {
   preparing: boolean; error: string | null; onPrepare: () => void;
   onSaveArrangement: (input: SavedArrangementUpdate) => Promise<void>;
   customer?: boolean;
+  readOnly?: boolean;
 };
 
-export function ProposedLayout({ status, thumbs, preparing, error, onPrepare, onSaveArrangement, customer = false }: Props) {
+export function ProposedLayout({ status, thumbs, preparing, error, onPrepare, onSaveArrangement, customer = false, readOnly = false }: Props) {
   const [editing, setEditing] = useState(false);
   const p = status.proposal, cap = status.referenceCapacity;
   const blocking = (p?.conflicts ?? []).filter((c) => c.blocking);
@@ -18,7 +19,16 @@ export function ProposedLayout({ status, thumbs, preparing, error, onPrepare, on
   const can = status.status === 'layout-review' && !!status.roomAnalysis && !!p && !!cap && capOk && blocking.length === 0 && !preparing && !editing;
   return (
     <section style={card} className={customer ? 'cs-card' : undefined} aria-labelledby="pl" data-testid="panel-proposed-layout">
-      <h2 id="pl" style={{ fontSize: 22, marginTop: 0 }}>Proposed arrangement</h2>
+      <h2 id="pl" style={{ fontSize: 22, marginTop: 0 }}>{readOnly ? 'Saved arrangement' : 'Proposed arrangement'}</h2>
+      {readOnly && <p role="note">This is the arrangement saved with this project. Opening it does not change or regenerate it.</p>}
+      {!!status.objectCorrections?.length && <div data-testid="saved-object-corrections">
+        <strong>Your saved object confirmations</strong>
+        <ul>{status.objectCorrections.map(c => <li key={c.observationId}>
+          {c.originalObservation.description ?? 'Observed item'} — {c.classification === 'removable'
+            ? 'You confirmed this item is removable and may be replaced.' : c.classification === 'permanent'
+              ? 'Keep as permanent / built-in.' : 'Not confirmed as removable.'}
+        </li>)}</ul>
+      </div>}
       <p style={{ margin: '4px 0' }}>Room: <strong>{status.roomType ?? 'not reported'}</strong>{status.direction ? <> &middot; Direction: {status.direction}</> : null}</p>
       {!p && <p role="alert" style={{ color: danger }}>This saved selection has no proposed layout to review.</p>}
       {p && (
@@ -73,11 +83,13 @@ export function ProposedLayout({ status, thumbs, preparing, error, onPrepare, on
         </p>
       )}
       {error && <p role="alert" style={{ color: danger }}>{customer ? "We couldn't prepare your final review. Please try again in a moment." : `Could not prepare image: ${error}`}</p>}
-      <SavedArrangementEditor customer={customer} status={status} onSave={onSaveArrangement} onBusyChange={setEditing} />
+      {!readOnly && <SavedArrangementEditor customer={customer} status={status} onSave={onSaveArrangement} onBusyChange={setEditing} />}
+      {!readOnly && <>
       <button className={customer ? 'cs-primary' : undefined} style={{ ...btn, opacity: can ? 1 : 0.5 }} disabled={!can} onClick={onPrepare} data-testid="button-prepare-selection">
         {customer ? (preparing ? 'Preparing...' : 'Review arrangement') : (preparing ? 'Preparing image...' : 'Prepare image from this arrangement')}
       </button>
       <p style={{ fontSize: 13 }}>{customer ? 'Nothing is created yet. You approve the final image on the next step.' : 'Preparing makes no provider call and no render starts. Your saved selection is never trimmed.'}</p>
+      </>}
     </section>
   );
 }

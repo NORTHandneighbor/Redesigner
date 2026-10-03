@@ -1,0 +1,29 @@
+We found the root cause: /image-gen/customer is resuming a different saved selection than the corrected room.
+Please implement a safe, explicit saved-project / saved-selection resume system.
+Do NOT silently replace one saved selection with another.
+Requirements:
+1. The customer page must have a reliable way to open or resume a specific saved selection by its authorized saved-selection ID.
+2. Add an explicit customer-facing “Resume project” / “Open saved project” flow rather than relying only on the current browser tab/session reference.
+3. When a saved selection is opened, restore the exact:
+* room photo
+* selected products
+* Customer Finds
+* room measurements
+* placement notes/corrections
+* saved planning result
+* prepared arrangement/render state
+4. Never combine data from two different saved selections.
+5. If the selected room already has a corrected or prepared arrangement, display that saved state exactly. Do not move it backward to layout review or regenerate planning.
+6. If an old saved selection still contains unresolved conflicts, keep them attached to that old selection. Do not copy those conflicts into a corrected project.
+7. Add a simple customer-visible identifier such as project name/date or thumbnail so customers can distinguish saved projects without seeing internal UUIDs.
+8. For development/testing, add a safe way for me to explicitly open the corrected saved selection: 14bcdfc5-d4bf-4431-a490-0c0430c96091
+Do not modify the other saved selection.
+9. Do not trigger room analysis, vision, planning, or paid image generation while implementing this.
+10. Test:
+* opening the corrected project on desktop
+* opening the same corrected project on mobile
+* refreshing the page
+* closing and reopening the browser
+* switching between two saved projects
+* The correct project must always reopen with its own photo, products, corrections, measurements, and saved arrangement.
+* After implementation, stop and show me the new saved-project/resume flow and confirm which saved-selection ID the customer page is currently displaying.

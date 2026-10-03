@@ -1,4 +1,4 @@
-export type DraftRef = { id: string; token: string };
+export type DraftRef = { id: string; token: string; resumeToken?: string };
 export const DEV_DRAFT_KEY = 'image-gen.draft.ref';
 export const CUSTOMER_DRAFT_KEY = 'north-neighbor.customer.draft';
 

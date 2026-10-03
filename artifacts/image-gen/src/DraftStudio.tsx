@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { BrowseProduct } from '@workspace/catalog-browser';
 import { CustomerCatalog } from './CustomerCatalog';
 import { MyFinds } from './MyFinds';
@@ -26,8 +26,11 @@ async function errText(r: Response) {
   try { const j = await r.json(); return [j.error || j.message || `HTTP ${r.status}`, j.detail].filter(Boolean).join(' '); } catch { return `HTTP ${r.status}`; }
 }
 
-export function DraftStudio({ customer = false, freshStart = false }: { customer?: boolean; freshStart?: boolean } = {}) {
-  const [ref, setRef] = useState<Ref | null>(() => readDraftRef(customer, freshStart));
+export function DraftStudio({ customer = false, freshStart = false, initialRef, projectPicker, onSavedStatus }: {
+  customer?: boolean; freshStart?: boolean; initialRef?: Ref | null; projectPicker?: ReactNode;
+  onSavedStatus?: (ref: Ref, status: Status) => void;
+} = {}) {
+  const [ref, setRef] = useState<Ref | null>(() => initialRef !== undefined ? initialRef : readDraftRef(customer, freshStart));
   const [mProduct, setMProduct] = useState<Record<string, { w: string; d: string; h: string }>>({});
   const [status, setStatus] = useState<Status | null>(null);
   const [statusErr, setStatusErr] = useState<string | null>(null);
@@ -61,7 +64,7 @@ export function DraftStudio({ customer = false, freshStart = false }: { customer
   latestFormKey.current = formKey;
   useEffect(() => { setFormErr(null); }, [formKey]);
 
-  const finds = useCustomerFinds(customer, ref?.id ?? null);
+  const finds = useCustomerFinds(customer, ref?.id ?? null, ref?.token);
   const restored = useRef(false);
   useEffect(() => {
     if (restored.current || !finds.finds) return;
@@ -108,6 +111,9 @@ export function DraftStudio({ customer = false, freshStart = false }: { customer
   }, [customer]);
 
   const valid = !!ref && status?.id === ref.id;
+  useEffect(() => {
+    if (ref && status?.id === ref.id) onSavedStatus?.(ref, status);
+  }, [ref, status, onSavedStatus]);
   const rendering = valid && (status?.status === 'rendering' || status?.status === 'analyzing');
   useEffect(() => {
     if (!rendering || !ref) return;
@@ -296,7 +302,8 @@ export function DraftStudio({ customer = false, freshStart = false }: { customer
   const startOver = () => { localStorage.removeItem(DEV_DRAFT_KEY); setRef(null); setAmbiguous(null); setAssets({ products: [] }); setPrepErr(null); };
   const st = valid ? status?.status : undefined;
   const thumbs: Record<string, string> = {};
-  (catalog ?? []).forEach((c) => { thumbs[c.id] = c.imageUrl; });
+  if (valid && status) status.products.forEach((p, i) => { if (p.productId && A.products[i]) thumbs[p.productId] = A.products[i]!; });
+  else (catalog ?? []).forEach((c) => { thumbs[c.id] = c.imageUrl; });
   const legacy = !status?.proposal;
 
   if (customer) {
@@ -311,6 +318,7 @@ export function DraftStudio({ customer = false, freshStart = false }: { customer
         </header>
         <h1 className="cs-title">Furnish your room</h1>
         <p className="cs-lede">Share a photo, choose up to {MAX_PICK} pieces, and review a suggested arrangement before anything is created.</p>
+        {projectPicker}
 
         {!ref && (
           <>
@@ -466,13 +474,14 @@ export function DraftStudio({ customer = false, freshStart = false }: { customer
             <RoomAnalysisReview customer key={ref.id} status={status} onSave={saveMeasurements} />
           </>
         )}
-        {ref && valid && status && st === 'layout-review' && (
-          <ProposedLayout customer status={status} thumbs={thumbs} preparing={prepping} error={prepErr} onPrepare={() => void prepareImage()} onSaveArrangement={saveArrangement} />
+        {ref && valid && status && status.proposal && (
+          <ProposedLayout key={ref.id} customer readOnly={st !== 'layout-review'} status={status} thumbs={thumbs} preparing={prepping} error={prepErr} onPrepare={() => void prepareImage()} onSaveArrangement={saveArrangement} />
         )}
 
-        {ref && finds.access && (
-          <MyFinds api={finds} pickedIds={status?.products.map((p) => p.productId ?? '') ?? []} maxPick={MAX_PICK} onToggle={() => undefined} locked />
+        {ref && valid && finds.finds && finds.finds.length > 0 && (
+          <MyFinds key={ref.id} api={finds} pickedIds={status?.products.map((p) => p.productId ?? '') ?? []} maxPick={MAX_PICK} onToggle={() => undefined} locked />
         )}
+        {ref && valid && finds.error && <p role="alert">The saved Customer Finds could not be loaded. Your selected products and arrangement are unchanged.</p>}
 
         {ref && valid && status && pre && (
           <section className="cs-card" aria-labelledby="cfr" data-testid="panel-frozen-review">
