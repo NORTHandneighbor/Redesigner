@@ -82,6 +82,63 @@ describe("saved customer photo analysis and measurement workflow — no image ge
     expect(d.execute).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
   });
+  it("replans a stale lighting-to-blanket match from saved analysis with unchanged measurements and zero vision calls", async () => {
+    d.selection = vi.fn(async productId => ({
+      candidate: { id: productId, name: "Lucca Iron Chandelier", category: "chandelier" },
+      references: [{ bytes: image }],
+    }));
+    const saved = await service.prepare(input());
+    const a = offlinePhotoAnalysis(sha256(image));
+    a.observations.existingFurniture.push({
+      id: "throw-blanket", productType: "blanket", functionalRole: "ceiling", zoneId: null, wallId: null,
+      position: "front-right chaise", description: "Throw blanket draped over the front-right chaise/seat of the sectional",
+      confidence: "high", provenance: "visually-observed",
+    });
+    a.observations.ceilingFixtures[0].description = "Existing central track-style ceiling light fixture";
+    const proposal = proposePhotoAwareRoomLayout(a, applyCustomerMeasurements(a, saved.measurements ?? {}),
+      [{ id, name: "Lucca Iron Chandelier", category: "chandelier", placementPreference: input().products[0].placementIntent }]);
+    proposal.items[0].replacementCandidateId = "replacement-throw-blanket"; // Persisted obsolete proposal.
+    await d.write(saved.id, "state.json", Buffer.from(JSON.stringify({
+      ...saved, status: "layout-review", roomAnalysis: a, proposal,
+      effectiveMeasurements: applyCustomerMeasurements(a, saved.measurements ?? {}),
+    })), false);
+    const selection = Buffer.from(await d.read(saved.id, "customer-selection.json"));
+    const original = Buffer.from(await d.read(saved.id, "original-room.png"));
+    // The old wrong match cannot be prepared before an explicit replan.
+    await expect(service.prepareSelection(saved.id)).rejects.toThrow(/Incompatible saved replacement/);
+    const updated = await service.updateMeasurements(saved.id, saved.measurements ?? {});
+    expect(updated.status).toBe("layout-review");
+    expect(updated.roomAnalysis).toEqual(a); // Never edit or re-request provider observations.
+    expect(updated.measurements).toEqual(saved.measurements);
+    expect(updated.products.map(p => p.productId)).toEqual(saved.products.map(p => p.productId));
+    expect(updated.proposal!.items[0]).toMatchObject({ action: "replace", replacementCandidateId: "fixture-fan-1" });
+    expect(await d.read(saved.id, "customer-selection.json")).toEqual(selection);
+    expect(await d.read(saved.id, "original-room.png")).toEqual(original);
+    expect(d.analyzeRoom).not.toHaveBeenCalled();
+    expect(d.proposeLayout).not.toHaveBeenCalled();
+    expect(d.execute).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it("blocks a previously frozen incompatible replacement before creating an execution claim", async () => {
+    const saved = await service.prepare(input());
+    const a = offlinePhotoAnalysis(sha256(image));
+    const proposal = proposePhotoAwareRoomLayout(a, applyCustomerMeasurements(a, saved.measurements ?? {}),
+      [{ id, name: "Selected exact chair", category: "chair", placementPreference: input().products[0].placementIntent }]);
+    proposal.items[0].action = "replace";
+    proposal.items[0].replacementCandidateId = "replacement-throw-blanket";
+    await d.write(saved.id, "state.json", Buffer.from(JSON.stringify({ ...saved, status: "prepared", roomAnalysis: a, proposal })), false);
+    await d.write(saved.id, "input-manifest.json", Buffer.from(JSON.stringify({
+      customerSelection: true,
+      customerRoomContext: { roomAnalysis: a, proposal },
+      products: [{ candidate: { id, name: "Selected exact chair", category: "chair" } }],
+    })), false);
+    await expect(service.claim(saved.id)).rejects.toThrow(/Incompatible saved replacement/);
+    await expect(d.read(saved.id, "execution-claim.json")).rejects.toThrow("Missing");
+    expect((await service.status(saved.id)).status).toBe("prepared");
+    expect(d.analyzeRoom).not.toHaveBeenCalled();
+    expect(d.execute).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
   it("allows explicit re-analysis of the same saved photo when its successful analysis uses an older policy", async () => {
     const saved = await service.prepare(input());
     const old = offlinePhotoAnalysis(sha256(image));

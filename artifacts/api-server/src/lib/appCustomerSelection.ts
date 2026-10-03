@@ -12,6 +12,7 @@ import { checkReferenceCapacity } from "./referenceCapacity.js";
 import { prepareDraftOnlyRender, sha256, type FrozenDraftInput } from "./draftOnlyRender.js";
 import { buildAppDraftPlan } from "./appDraftPlan.js";
 import { savedPlanHash } from "./savedPlanExecution.js";
+import { validateSavedReplacementRoles } from "./customerReplacementPlanning.js";
 
 const json = (x: unknown) => Buffer.from(JSON.stringify(x, null, 2) + "\n");
 export interface SavedSelection {
@@ -106,6 +107,9 @@ export async function prepareSavedCustomerSelection(d: AppDraftDependencies, sta
   if (!state.executeBefore || Date.now() > state.executeBefore) throw new Error("Photo authorization expired. The selection remains saved; upload the room again before preparing an image.");
   const saved = JSON.parse((await d.read(state.id, "customer-selection.json")).toString()) as SavedSelection;
   validateProposal(state.proposal!, saved);
+  validateSavedReplacementRoles(state.roomAnalysis.observations, saved.products.map(p => ({
+    ...p.candidate, placementPreference: p.preference,
+  })), state.proposal);
   const capacity = checkReferenceCapacity(saved.products.map(p => ({
     productId: p.candidate.id, required: p.references.length, available: p.references.filter(r => r.sha256).length,
   })));

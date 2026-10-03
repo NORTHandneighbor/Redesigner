@@ -48,6 +48,22 @@ must remain unknown when the photograph does not clearly establish it.
 from observed IDs/roles, and preserve windows, ceiling structure, built-ins,
 openings, camera and circulation when replacing functional furnishings.
 
+Replacement roles must agree with object identity, not incidental objects
+mentioned in location text or an unchecked provider role. Blankets, pillows,
+art and baskets must not become targets for lighting, seating, rugs, curtains
+or cabinetry. General cabinetry requires explicit compatible storage intent;
+a media wall is not automatically a general storage assignment.
+
+**Why:** The user reported a chandelier matched to a throw blanket on a
+sectional and requires a semantic compatibility boundary before rendering.
+They confirmed successful live room analysis and want planning corrections
+to reuse that saved evidence, without paying for another analysis.
+
+**How to apply:** Preserve the provider observations and measurements, reject
+contradictory role evidence, enforce explicit compatibility for targets and
+zones, and block incompatible saved proposals before preparation/execution.
+Replan only on explicit customer action using the saved room analysis.
+
 **How to apply:** Selection-storage capacity is not image-submission capacity.
 Increasing saved selections does not authorize widening the renderer's budget.
 Keep the full selection and optional

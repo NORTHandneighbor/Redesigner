@@ -17,6 +17,7 @@ import type { PhotoRoomAnalysis, CustomerMeasurements, EffectiveMeasurements } f
 import type { ReferenceCapacity } from "./referenceCapacity.js";
 import { saveCustomerSelection, prepareSavedCustomerSelection } from "./appCustomerSelection.js";
 import { beginCustomerRoomAnalysis, finishCustomerRoomAnalysis, updateSavedMeasurements } from "./customerRoomAnalysisFlow.js";
+import { validateSavedReplacementRoles } from "./customerReplacementPlanning.js";
 
 export interface DraftPrepareInput {
   storageKey: string; sourceToken: string; roomType: string; direction: string;
@@ -171,6 +172,12 @@ export class AppDraftService {
     const manifest = JSON.parse((await this.d.read(id, "input-manifest.json")).toString()) as Manifest;
     if (manifest.customerSelection && !manifest.customerRoomContext)
       throw new Error("This customer selection needs photo analysis before image generation. Its saved preparation remains unchanged.");
+    if (manifest.customerRoomContext) {
+      const context = manifest.customerRoomContext;
+      validateSavedReplacementRoles(context.roomAnalysis.observations, manifest.products.map(p => ({
+        ...p.candidate, placementPreference: context.proposal.items.find(i => i.productId === p.candidate.id)?.preference,
+      })), context.proposal);
+    }
     if (manifest.sectionalConfigurationPolicy !== DRAFT_SECTIONAL_POLICY)
       throw new Error("This preparation predates sectional configuration locks. Prepare a new draft; the saved evidence is unchanged.");
     // Atomic, persistent object-creation precondition protects double click/multi-process/reload.

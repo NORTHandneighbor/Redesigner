@@ -1,5 +1,5 @@
 import type { RoomPhotoObservations, FunctionalRole, Confidence, ObservationProvenance } from "./roomAnalysisPhoto.js";
-import type { CustomerLayoutProduct } from "./roomLayoutPlan.js";
+import type { CustomerLayoutProduct, CustomerLayoutProposal } from "./roomLayoutPlan.js";
 
 export interface ReplacementCandidate {
   id: string; role: FunctionalRole; source: "existing-furniture" | "window" | "ceiling-fixture" | "media-area";
@@ -11,10 +11,17 @@ export interface ReplacementDecision {
   action: "replace" | "add" | "review"; candidate?: ReplacementCandidate; reason: string;
 }
 
-export function classifyFunctionalRole(text: string): FunctionalRole {
+/** Context describes location, not the identity of the object being replaced. */
+function objectIdentity(text: string): string {
+  return text.split(/\b(?:draped|on|over|under|beneath|beside|near|with|in front of)\b/i)[0];
+}
+type RoleEvidence = FunctionalRole | "decor";
+function classifyRoleEvidence(text: string): RoleEvidence {
+  if (/\b(blankets?|throw(?:s)?|pillows?|cushions?|baskets?|art(?:work)?|prints?|paintings?|vases?|sculptures?|decor|decorations?)\b/i.test(text))
+    return "decor";
   if (/\b(curtain|curtains|drapes?|drapery|window treatment|blinds?|shades?)\b/i.test(text)) return "window-treatment";
-  if (/\b(ceiling|pendant|chandelier)\b/i.test(text)) return "ceiling";
-  if (/\b(rug|carpet)\b/i.test(text)) return "rug";
+  if (/\b(pendant|chandelier|ceiling (?:light|fixture)|track(?:[ -]style)? (?:light|lighting)|light fixture)\b/i.test(text)) return "ceiling";
+  if (/\b(rug|carpet|floor covering)\b/i.test(text)) return "rug";
   if (/\b(tv|television|media|entertainment)\b/i.test(text)) return "media-storage";
   if (/\b(desk|workstation)\b/i.test(text)) return "work";
   if (/\bbed\b/i.test(text)) return "sleep";
@@ -27,21 +34,59 @@ export function classifyFunctionalRole(text: string): FunctionalRole {
   if (/\b(lamp|sideboard|bench|stool)\b/i.test(text)) return "supporting";
   return "unknown";
 }
+export function classifyFunctionalRole(text: string): FunctionalRole {
+  const role = classifyRoleEvidence(text);
+  return role === "decor" ? "unknown" : role;
+}
 export function productFunctionalRole(p: Pick<CustomerLayoutProduct, "category" | "name">): FunctionalRole {
+  // "decor" is also a broad catalog bucket for real curtains/lights; actual
+  // blanket/pillow/art/basket identities still cannot inherit those roles.
+  if (classifyRoleEvidence(p.name) === "decor" ||
+    classifyRoleEvidence(p.category) === "decor" && !/^\s*decor(?:ation)?s?\s*$/i.test(p.category)) return "unknown";
   const category = classifyFunctionalRole(p.category), name = classifyFunctionalRole(p.name);
   return category === "unknown" || category === "storage" && name === "media-storage" ? name : category;
 }
 export function existingFunctionalRole(f: RoomPhotoObservations["existingFurniture"][number]): FunctionalRole {
-  if (f.functionalRole !== undefined) return f.functionalRole;
-  const typed = classifyFunctionalRole(f.productType ?? "");
-  return typed === "unknown" ? classifyFunctionalRole(f.description ?? "") : typed;
+  const typed = classifyRoleEvidence(f.productType ?? "");
+  const identity = classifyRoleEvidence(objectIdentity(f.description ?? ""));
+  if (typed === "decor" || identity === "decor") return "unknown";
+  const evidence = typed === "unknown" || typed === "storage" && identity === "media-storage" ? identity : typed;
+  // A provider-declared role cannot override an incompatible object identity.
+  if (f.functionalRole !== undefined)
+    return evidence === f.functionalRole ? f.functionalRole : "unknown";
+  return evidence;
+}
+
+/** Explicit role membership, never text similarity or incidental location words. */
+export const REPLACEMENT_ROLE_COMPATIBILITY: Readonly<Record<FunctionalRole, readonly FunctionalRole[]>> = {
+  seating: ["seating"], rug: ["rug"], "window-treatment": ["window-treatment"], ceiling: ["ceiling"],
+  "media-storage": ["media-storage"], storage: ["storage", "media-storage"], table: ["table"],
+  work: ["work"], sleep: ["sleep"], dining: ["dining"], wall: ["wall"],
+  console: ["console"], supporting: ["supporting"], unknown: [],
+};
+export function isReplacementRoleCompatible(p: CustomerLayoutProduct, targetRole: FunctionalRole): boolean {
+  const role = productFunctionalRole(p);
+  if (!REPLACEMENT_ROLE_COMPATIBILITY[role].includes(targetRole)) return false;
+  if (role === "storage" && targetRole === "media-storage") {
+    const intent = p.placementPreference ?? "";
+    return !/\b(?:do not|don't|never|avoid|keep|retain)\b/i.test(intent) &&
+      /\b(?:replace|use|place)\b/i.test(intent) && /\b(?:media|tv|television|entertainment)\b/i.test(intent);
+  }
+  return true;
+}
+function suitableCeilingLight(description: string): boolean {
+  const identity = objectIdentity(description);
+  return classifyRoleEvidence(identity) !== "decor" &&
+    /\b(light|lighting|pendant|chandelier|fixture)\b/i.test(identity) &&
+    !/\b(fan|vent|sprinkler|detector|floor lamp|table lamp|desk lamp)\b/i.test(identity);
 }
 
 export function replacementCandidates(o: RoomPhotoObservations): ReplacementCandidate[] {
   const result: ReplacementCandidate[] = [];
   for (const f of o.existingFurniture) {
     const role = existingFunctionalRole(f);
-    if (role === "unknown" || !f.description) continue;
+    if (role === "unknown" || !f.description || role === "ceiling" &&
+      !suitableCeilingLight(`${f.productType ?? ""} ${objectIdentity(f.description)}`)) continue;
     const zone = o.usableFurnitureZones.find(z => z.id === f.zoneId) ??
       o.usableFurnitureZones.find(z => z.blockedBy.includes(f.id));
     const tvOnly = role === "media-storage" && !/\b(storage|console|cabinet|unit|stand|shelving|sideboard)\b/i.test(`${f.productType} ${f.description}`);
@@ -59,11 +104,13 @@ export function replacementCandidates(o: RoomPhotoObservations): ReplacementCand
       requiresReview: w.provenance !== "visually-observed" || ["unknown", "low"].includes(w.confidence) || !w.position });
   }
   for (const f of o.ceilingFixtures) {
+    // Membership in ceilingFixtures alone is not proof this is a light.
+    if (classifyRoleEvidence(objectIdentity(f.description ?? "")) === "decor") continue;
     result.push({ id: `fixture-${f.id}`, role: "ceiling", source: "ceiling-fixture", existingObjectIds: [f.id],
       zoneId: f.id, wallId: f.wallId, position: f.position, description: f.description ?? "Existing ceiling fixture",
       confidence: f.confidence, provenance: f.provenance, replacesObject: true,
       requiresReview: f.provenance !== "visually-observed" || ["unknown", "low"].includes(f.confidence) ||
-        !f.position || /\b(fan|vent|sprinkler|detector)\b/i.test(f.description ?? "") });
+        !f.position || !suitableCeilingLight(f.description ?? "") });
   }
   // A media wall is a placement area, never permission to replace a built-in or TV.
   for (const f of o.permanentFeatures) if (/\b(tv|television|media|entertainment)\b/i.test(f.description ?? "") &&
@@ -76,6 +123,7 @@ export function replacementCandidates(o: RoomPhotoObservations): ReplacementCand
 }
 
 function seatingKind(text: string) {
+  text = objectIdentity(text);
   return /\b(sofa|couch|sectional|loveseat)\b/i.test(text) ? "sofa"
     : /\b(chair|armchair)\b/i.test(text) ? "chair" : null;
 }
@@ -87,7 +135,9 @@ export function decideReplacement(
   if (role === "unknown") return { action: "review", reason: "Product role is ambiguous; customer review required." };
   if (/\b(add|additional)\b|(?:keep|retain|do not replace|don't replace)\s+(?:the\s+)?existing/i.test(preference))
     return { action: "add", reason: "Customer requested an addition rather than replacement." };
-  const compatible = candidates.filter(c => c.role === role && (role !== "seating" ||
+  const compatible = candidates.filter(c => isReplacementRoleCompatible(p, c.role) &&
+    classifyRoleEvidence(objectIdentity(c.description)) !== "decor" &&
+    (role !== "ceiling" || suitableCeilingLight(c.description)) && (role !== "seating" ||
     !seatingKind(c.description) || !seatingKind(`${p.category} ${p.name}`) ||
     seatingKind(c.description) === seatingKind(`${p.category} ${p.name}`)));
   const named = compatible.filter(c => preference.includes(c.zoneId) || c.existingObjectIds.some(id => preference.includes(id)));
@@ -105,6 +155,22 @@ export function decideReplacement(
   return { action: candidate.replacesObject ? "replace" : "add", candidate,
     reason: candidate.replacesObject ? "Use the observed same-role footprint instead of requiring empty space."
       : "Use the observed mounting/media area without replacing its architecture." };
+}
+
+/** Old saved proposals must not bypass the current compatibility boundary. */
+export function validateSavedReplacementRoles(
+  o: RoomPhotoObservations, products: CustomerLayoutProduct[], proposal: CustomerLayoutProposal,
+): void {
+  const candidates = replacementCandidates(o);
+  for (const item of proposal.items) {
+    if (!("action" in item) || item.action !== "replace") continue;
+    const p = products.find(p => p.id === item.productId);
+    const expected = p ? decideReplacement(p, candidates, o) : undefined;
+    if (!expected || expected.action !== "replace" || !expected.candidate ||
+      expected.candidate.id !== item.replacementCandidateId) {
+      throw new Error(`Incompatible saved replacement for ${item.productName}. Save measurements to replan from the saved analysis before preparing an image.`);
+    }
+  }
 }
 
 export function observedFocalWall(o: RoomPhotoObservations) {

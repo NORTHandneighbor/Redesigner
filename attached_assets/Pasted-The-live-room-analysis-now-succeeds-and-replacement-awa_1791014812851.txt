@@ -1,0 +1,29 @@
+The live room analysis now succeeds and replacement-aware planning is mostly working, but there is a critical role-matching error.
+The selected Lucca Iron Chandelier was matched to: Throw blanket draped over the front-right chaise/seat of the sectional
+That is invalid.
+Please inspect the replacement-role matching logic and fix category compatibility before another render.
+Requirements:
+* Replacement candidates must be semantically compatible by product role.
+* A chandelier/pendant/ceiling light may only replace a detected ceiling light / pendant / chandelier / ceiling fixture.
+* A rug may replace a rug/floor covering.
+* A sofa/sectional may replace seating of the same general role.
+* Curtains/drapes may replace window treatments.
+* Storage/media cabinetry may replace or use a compatible media/storage wall zone only when the intended role matches.
+* Decor items like blankets, pillows, art, baskets, etc. must never be considered replacement candidates for lighting, seating, rugs, curtains, or cabinetry.
+Add an explicit compatibility matrix or equivalent typed-role system rather than relying on loose text similarity.
+Keep all existing safeguards:
+* fail-closed validation
+* wall-reference integrity
+* provenance/confidence rules
+* replacement-aware planning
+* measurement precedence
+* architecture/camera locks
+* product retention
+For this exact room, expected role matches should include:
+* Macy’s Radley Couch → existing sectional seating
+* Performance Mini Stripe Rug → existing area rug
+* Lucca Iron Chandelier → existing central track-style ceiling light fixture
+* Cameron 3 x 3 Cubby & Cabinet Wall Storage System → customer review unless it is explicitly determined to replace/use the existing media/storage wall
+1. Do not make a live vision request or image-generation request while implementing/testing.
+2. Add regression tests for cross-category mismatches, especially chandelier → blanket, lighting → decor, rug → seating, sofa → rug, and cabinetry → decor.
+3. After implementation, report files changed, test results, and confirm no live request was made. Then stop so I can re-run planning on this saved analysis without re-analyzing the photo if possible.

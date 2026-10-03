@@ -5,7 +5,9 @@ import type {
 } from "./interiorRestyle.js";
 import type { RoomAnalysis } from "./roomAnalysis.js";
 import type { PhotoRoomAnalysis, EffectiveMeasurements, FunctionalRole } from "./roomAnalysisPhoto.js";
+import { FUNCTIONAL_ROLES } from "./roomAnalysisPhoto.js";
 import { productFunctionalRole, existingFunctionalRole, replacementCandidates, decideReplacement, observedFocalWall,
+  isReplacementRoleCompatible, classifyFunctionalRole,
   type ReplacementCandidate } from "./customerReplacementPlanning.js";
 import {
   annotateScoutPrediction,
@@ -696,6 +698,8 @@ export function proposePhotoAwareRoomLayout(
     const replacement = decision.candidate;
     const candidates = o.usableFurnitureZones.filter(z =>
       z.provenance !== "unknown" && z.description && !z.blockedBy.length &&
+      z.suitableFor.some(target => isReplacementRoleCompatible(p,
+        FUNCTIONAL_ROLES.find(r => r === target) ?? classifyFunctionalRole(target))) &&
       (!z.wallId || walls.get(z.wallId)?.usableForFurniture !== false) &&
       (role !== "wall" && role !== "storage" && role !== "media-storage" || z.wallId !== null));
     const score = (z: typeof candidates[number]) => {
@@ -716,6 +720,10 @@ export function proposePhotoAwareRoomLayout(
       position: replacement.position, description: replacement.description }
       : decision.action === "review" || role === "window-treatment" || role === "ceiling"
         ? undefined : candidates.sort((a, b) => score(b) - score(a))[0];
+    if (!zone && decision.action !== "review") {
+      decision.action = "review";
+      decision.reason = "No semantically compatible replacement or usable zone was identified; customer review required.";
+    }
     const wall = zone?.wallId ? walls.get(zone.wallId) : undefined;
     let orientation = seating && focal
       ? `Face ${focal.label}; rotate the complete catalog assembly, never mirror it.`
