@@ -3,6 +3,7 @@ import type { DraftReview as ReviewData, DraftCorrection, DraftCorrectionKind, D
 import { btn, card, danger, field, ghost, img, line, notice, type Status } from './draftUi';
 import { DraftEditRegion } from './DraftEditRegion';
 import { GuidedRevisionFlow } from './GuidedRevisionFlow';
+import { formatChange } from './guidedRevisionCopy';
 
 type Props = { draftId: string; token: string; products: Status['products']; originalUrl?: string; customer?: boolean };
 type Row = { key: number; kind: DraftCorrectionKind; productId: string | null; text: string; region: Region | null; architectureChange: boolean };
@@ -132,16 +133,16 @@ export function PostRenderReview({ draftId, token, products, originalUrl, custom
 
   return (
     <section style={card} data-testid="panel-draft-review">
-      <h2 style={{ marginTop: 0 }}>Review this draft</h2>
+      <h2 style={{ marginTop: 0 }}>{customer ? 'Your room designs' : 'Review this draft'}</h2>
       {loadErr && <p role="alert" style={{ color: danger }} data-testid="text-review-error">{loadErr} <button type="button" style={ghost} onClick={() => void refresh()} data-testid="button-review-retry">Retry</button></p>}
       {!review && !loadErr && <div style={{ height: 120, background: '#f3efe4', borderRadius: 8 }} aria-busy="true" data-testid="skeleton-review" />}
       {review && (
         <>
           <h3 style={{ margin: '0 0 8px' }} data-testid="heading-draft-history">Draft history</h3>
-          <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
-            {originalUrl && <figure style={{ margin: 0 }}><img src={originalUrl} alt="Original room" style={img} data-testid="img-review-original" /><figcaption style={{ fontSize: 13 }}>Original room</figcaption></figure>}
+          <div className={customer ? 'pr-grid' : undefined} style={customer ? undefined : { display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
+            {originalUrl && <figure className={customer ? 'pr-card' : undefined} style={customer ? undefined : { margin: 0 }}><img src={originalUrl} alt="Original room" style={img} data-testid="img-review-original" /><figcaption style={{ fontSize: 13 }}>Original room</figcaption></figure>}
             {revs.map((v) => (
-              <figure key={v.id} style={{ margin: 0 }} data-testid={`revision-${v.id}`}>
+              <figure key={v.id} className={customer ? 'pr-card' : undefined} style={customer ? undefined : { margin: 0 }} data-testid={`revision-${v.id}`}>
                 {v.status === 'rendered' && v.assetName ? (
                   urls[v.assetName] ? <img src={urls[v.assetName]} alt={`Draft ${v.number}`} style={img} /> : <div style={{ ...img, aspectRatio: '4 / 3' }} aria-busy="true" />
                 ) : (
@@ -151,7 +152,19 @@ export function PostRenderReview({ draftId, token, products, originalUrl, custom
                 )}
                 <figcaption style={{ fontSize: 13, marginTop: 4 }}>
                   <strong>Draft {v.number}</strong>{v.approved ? ' (approved)' : ''}
-                  {v.productIds.length > 0 && <div>{v.productIds.map((id) => nameOf(id, v)).join(', ')}</div>}
+                  {!customer && v.productIds.length > 0 && <div>{v.productIds.map((id) => nameOf(id, v)).join(', ')}</div>}
+                  {customer && (() => {
+                    const pa = review.requests.find((q) => q.id === v.correctionSetId)?.preparedArrangement;
+                    if (!pa || pa.changes.length === 0) return null;
+                    const prior = arrNames(revs.find(r => r.id === v.baseRevisionId) ?? {});
+                    const find = (id: string) => {
+                      const saved = pa.products.find(x => x.productId === id) ?? prior?.find(x => x.productId === id);
+                      if (saved) return saved;
+                      const original = products.find(x => x.productId === id);
+                      return original?.name ? { productId: id, name: original.name, category: 'Other' } : undefined;
+                    };
+                    return <ul data-testid={`list-draft-changes-${v.id}`}>{pa.changes.map((c, i) => <li key={i}>{formatChange(c, find).short}</li>)}</ul>;
+                  })()}
                   {v.status === 'rendered' && v.assetName && (
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
                       <button type="button" style={{ ...btn, opacity: v.approved || busy ? 0.5 : 1 }} disabled={v.approved || !!busy} onClick={() => approve(v.id)} data-testid={`button-approve-${v.id}`}>{v.approved ? 'Approved' : 'Approve draft'}</button>

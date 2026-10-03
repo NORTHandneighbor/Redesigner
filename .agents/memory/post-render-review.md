@@ -41,3 +41,14 @@ measurements, placement notes, private Find snapshots and earlier downloads.
 Expose only actual available catalog variants; do not infer purchasable variants
 from textual finish names. Unknown fit must be disclosed, not described as a
 verified fit. Use isolated storage and intercepted APIs for revision UI tests.
+
+Customer-facing revision summaries are not renderer instructions. Keep default
+views concise and role-based; detailed preservation, placement and measurement
+information belongs behind an optional, initially closed “View details” control.
+
+**Why:** The user requested a design-oriented presentation without weakening or
+rewriting the underlying room protections and stored revision evidence.
+
+**How to apply:** Simplify display copy only. Preserve the canonical instructions
+and validation unchanged, keep customer notes complete, and do not infer that
+layout is unchanged when the request includes moving an item.

@@ -1,0 +1,12 @@
+{
+  "captureSetSha256": "49b9c058811c256119cf3942b4d634bcd7a851834f1a2b6f093fd69c145b4afe",
+  "desktop": "passed",
+  "mobile": "passed",
+  "formattingTests": 8,
+  "backendAndApiSources": "unchanged",
+  "existingDraftObjects": 190,
+  "changedDraftObjects": 0,
+  "visionCalls": 0,
+  "renderCalls": 0,
+  "unexpectedLiveApiRequests": 0
+}

@@ -1,0 +1,175 @@
+Please make one final customer-facing polish pass on the guided revision flow. Keep all backend logic, validation, revision history, fit checks, locked-room safeguards, and render protections exactly as they are. This is primarily a wording and presentation cleanup.
+
+1. Request changes screen
+
+Keep:
+What would you like to change?
+
+Rename the categories:
+
+* Furniture
+* Rug
+* Lighting
+* Storage
+* Layout
+* Color / finish
+* Something else
+
+Replace:
+Something else about this item
+
+with:
+Another change
+
+Replace:
+Add this change
+
+with:
+Add change
+
+Replace the helper text:
+Only changes that make sense for this product are shown.
+
+with:
+We’ll only show options that work for this item.
+
+Keep:
+Review changes
+
+⸻
+
+2. Change summary
+
+Rename:
+Your requested changes
+
+to:
+Your changes
+
+Make the summary easier to scan instead of showing system-style replacement syntax.
+
+Example:
+
+Your changes
+
+Sofa: darker beige
+Keep the existing upholstery texture.
+
+Rug: larger size, 6’ × 9’
+
+Chandelier: no change
+
+Cabinet: no change
+
+Replace the technical room-preservation paragraph with:
+
+Your room stays the same. Only the changes listed above will be updated.
+
+Keep:
+Back to edit
+Prepare revised draft
+
+⸻
+
+3. Revised arrangement review
+
+Simplify the customer-facing view significantly.
+
+The system should continue retaining all detailed placement data, dimensions, locked architecture, fit logic, pixel-preservation instructions, and validation internally, but do not show all of that technical language by default to the customer.
+
+Customer-facing structure:
+
+Revised arrangement for your review
+
+What’s changing
+
+* Sofa: darker beige
+* Rug: larger size, 6’ × 9’
+
+Staying the same
+
+* Chandelier
+* Cabinet
+* Room layout and architecture
+
+Fit check
+
+* Rug size fits the measured area
+* Sofa fit still needs confirmation
+
+Then show:
+
+Nothing has been rendered yet. Review these changes before creating the revised image.
+
+Replace:
+I reviewed this revised arrangement and want one render of it
+
+with:
+I’ve reviewed these changes and I’m ready to create the revised image.
+
+Keep the separate explicit action:
+Create revised image — 1 render
+
+If useful, place the detailed technical information behind a secondary:
+View details
+control instead of displaying it automatically.
+
+⸻
+
+4. Draft history
+
+Rename the customer-facing heading:
+Review this draft
+
+to:
+Your room designs
+
+Keep each version clearly labeled:
+Draft 1
+Draft 2
+Draft 3, etc.
+
+Under each draft, show only a concise summary of what changed.
+
+Example:
+
+Draft 2
+
+* Sofa: darker beige
+* Rug: 6’ × 9’
+
+Keep:
+Approve draft
+Download draft PNG
+Request changes
+
+Earlier drafts must remain viewable and downloadable.
+
+On mobile, make sure the original room and each draft are clearly separated and easy to scroll through.
+
+⸻
+
+5. Tone and visual hierarchy
+
+Keep the existing North + Neighbor visual style.
+
+Customer-facing copy should feel warm, simple, clear, and design-oriented — not technical.
+
+Avoid exposing terms such as:
+
+* replacement target
+* zone IDs
+* pixel preservation
+* catalog assembly
+* unverified footprint
+* internal object names
+
+unless they are inside an optional View details section.
+
+Do not alter the underlying safety logic or stored data.
+
+Do not run vision.
+Do not trigger a paid render.
+Do not modify existing saved drafts or customer projects.
+
+* Test the polished flow on desktop and mobile and stop after showing me the updated screens.

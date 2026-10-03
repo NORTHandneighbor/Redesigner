@@ -57,3 +57,4 @@
 - [Customer catalog policy](customer-catalog-policy.md) — browsing and bulk-import grouping preserve all products; room relevance prioritizes, never restricts availability.
 - [Customer Find boundary](customer-finds-boundary.md) — private outside products are explicit selection exceptions, never affiliate-catalog additions; source URLs and historical snapshots stay unchanged.
 - [Focused UI evidence](focused-ui-evidence.md) — capture native dialogs and review panels directly; full-page captures bury fixed overlays and become unreadable when scaled.
+- [Asset registration after restoration](asset-registration-restoration.md) — successful file generation before a runtime restore does not prove the deliverable still exists.

@@ -13,6 +13,13 @@
 .gr-err { color: #9b2c1f; font-size: 13px; }
 .gr-note { font-size: 13px; color: #55553f; margin: 0; }
 .gr-body label { font-size: 13px; display: block; margin-bottom: 2px; }
+.gr-sec { margin-top: 10px; font-weight: 600; color: #3f4528; }
+.gr-notefull { font-size: 13px; color: #55553f; white-space: pre-wrap; overflow-wrap: anywhere; }
+.gr-details { margin-top: 8px; font-size: 13px; } .gr-details summary { cursor: pointer; color: #4a5030; }
+.pr-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.pr-card { margin: 0; padding: 10px; border: 1px solid #d9d2bf; border-radius: 12px; background: #fffdf6; }
+.pr-card ul { margin: 4px 0 0; padding-left: 18px; }
+@media (max-width: 640px) { .pr-grid { grid-template-columns: 1fr; gap: 20px; } }
 @keyframes gr-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (max-width: 640px) {
   .gr-dialog { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 16px 16px 0 0; max-height: 92dvh; }

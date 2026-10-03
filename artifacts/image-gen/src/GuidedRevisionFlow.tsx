@@ -3,6 +3,7 @@ import type { DraftEditRegion as Region, DraftReview, GuidedRevisionChange, Guid
 import { classifyProduct } from '@workspace/catalog-browser';
 import { btn, danger, field, ghost, notice } from './draftUi';
 import { DraftEditRegion } from './DraftEditRegion';
+import { CATEGORY_LABEL, fitMessages, formatChange, friendlyRole, unchangedRoles } from './guidedRevisionCopy';
 import './guidedRevision.css';
 
 type Cat = GuidedRevisionChange['category'];
@@ -17,8 +18,7 @@ type Draft = { key: number; category: Cat; productId: string; action: Act | ''; 
 
 const CATS: Cat[] = ['Furniture', 'Rug', 'Lighting', 'Storage / cabinetry', 'Placement / layout', 'Color / finish', 'Something else'];
 const MAX = 1000;
-const ACT_LABEL: Record<Act, string> = { smaller: 'Try a smaller size', larger: 'Try a larger size', move: 'Move it', color: 'Try a different color', style: 'Try a different style', swap: 'Swap for another product', remove: 'Remove this item', other: 'Something else about this item' };
-const ACT_SUM: Record<Act, string> = { smaller: 'try smaller size', larger: 'try larger size', move: 'move', color: 'try different color', style: 'try different style', swap: 'swap for another product', remove: 'remove', other: 'other change' };
+const ACT_LABEL: Record<Act, string> = { smaller: 'Try a smaller size', larger: 'Try a larger size', move: 'Move it', color: 'Try a different color', style: 'Try a different style', swap: 'Swap for another product', remove: 'Remove this item', other: 'Another change' };
 const sem = (p: GuidedRevisionProduct): Cat[] => {
   const category = classifyProduct(p).browseCategory;
   if (category === 'rugs') return ['Rug'];
@@ -101,8 +101,6 @@ export function GuidedRevisionFlow(p: Props) {
   const curErr = !cur.productId ? 'Choose a product.' : !cur.action ? 'Choose what to do.' : needsRepl && !cur.replacementProductId ? 'Choose the replacement.'
     : cur.action === 'move' && !cur.destinationZoneId ? 'Choose where it should go.' : needsText && !cur.text.trim() ? 'Describe the change.'
     : cur.text.length > MAX ? `Shorten by ${cur.text.length - MAX}.` : !cur.region ? 'Mark a narrow area on the picture.' : '';
-  const pn = (id: string) => byId(id)?.name ?? p.arrangement?.products.find((x) => x.productId === id)?.name ?? 'Item';
-  const line = (c: Draft) => `${pn(c.productId)}: ${ACT_SUM[c.action as Act]}${c.replacementProductId ? ` (${pn(c.replacementProductId)})` : ''}${c.destinationZoneId ? ` to ${opts?.zones.find((z) => z.id === c.destinationZoneId)?.description ?? c.destinationZoneId}` : ''}${c.text.trim() ? `. Note: ${c.text.trim()}` : ''}`;
   const unchanged = draftProducts.filter((d) => !changes.some((c) => c.productId === d.productId));
 
   const guard = async (fn: () => Promise<void>) => {
@@ -135,6 +133,11 @@ export function GuidedRevisionFlow(p: Props) {
   const recheck = () => guard(async () => { if (await p.refresh()) setAmbiguous(false); else setErr('Still unable to reach the server. Try again shortly.'); });
 
   const arr = p.arrangement;
+  const lookup = (id: string) => arr?.products.find((x) => x.productId === id) ?? byId(id);
+  const fmt = (c: Parameters<typeof formatChange>[0]) => formatChange(c, lookup, (id) => opts?.zones.find((z) => z.id === id)?.description);
+  const changedIds = arr?.changes.map((c) => c.productId) ?? [];
+  const stay = arr ? unchangedRoles(arr.products.filter((x) => !arr.changes.some((c) => c.replacementProductId === x.productId)), changedIds) : [];
+  const changedProducts = arr ? arr.changes.filter((c) => c.action !== 'remove').map((c) => lookup(c.replacementProductId ?? c.productId)).filter((x): x is GuidedRevisionProduct => !!x) : [];
   const canRevise = !!arr && !!p.requestId && !p.consumed && !p.rendering;
   const region = (
     <div>{cur.region ? null : <p className="gr-note">Mark the smallest area that covers the item{cur.action === 'move' ? ', including both where it is now and where it should go' : ''}.</p>}
@@ -143,24 +146,30 @@ export function GuidedRevisionFlow(p: Props) {
 
   return (
     <div data-testid="panel-guided-revision">
-      <p className="gr-note" style={{ marginTop: 6 }}>Your room, measurements, products, and architecture stay locked. Only the changes you list are revised.</p>
+      <p className="gr-note" style={{ marginTop: 6 }}>Your room stays the same. Only your listed changes will be updated.</p>
 
       {arr && (
         <div style={{ ...notice, marginTop: 12 }} data-testid="panel-arrangement-review">
           <strong>Revised arrangement for your review</strong>
-          <p className="gr-note">No image has been created yet. The room architecture, camera angle, windows, doors, walls, built-ins, and room proportions are locked.</p>
-          <div>What is changing</div>
-          <ul className="gr-list" data-testid="list-saved-summary">{p.summary.map((x, i) => <li key={i}>{x}</li>)}</ul>
-          <div style={{ marginTop: 8 }}>Products and placements</div>
-          <ul className="gr-list" data-testid="list-arrangement-products">{arr.products.map((x) => <li key={x.productId}>{x.name}{arr.changes.some((c) => c.productId === x.productId || c.replacementProductId === x.productId) ? ' (requested change)' : ' (unchanged)'}
-            {x.placementIntent ? `. Placement: ${x.placementIntent}` : ''}{x.zoneId ? `. Zone: ${opts?.zones.find((z) => z.id === x.zoneId)?.description ?? x.zoneId}` : ''}{x.orientation ? `. Facing: ${x.orientation}` : ''}{dims(x) ? `. Size: ${dims(x)}` : ''}</li>)}</ul>
-          {arr.fitChecks.length > 0 && <><div style={{ marginTop: 8 }}>Fit checks</div><ul className="gr-list">{arr.fitChecks.map((f, i) => <li key={i}>{f}</li>)}</ul></>}
+          <div className="gr-sec">What’s changing</div>
+          <ul className="gr-list" data-testid="list-saved-summary">{arr.changes.map((c, i) => { const f = fmt(c); return <li key={i}>{f.label}{f.note && <div className="gr-notefull">{f.note}</div>}</li>; })}</ul>
+          <div className="gr-sec">Staying the same</div>
+          <ul className="gr-list" data-testid="list-arrangement-products">{stay.map((x, i) => <li key={i}>{x}</li>)}<li>{arr.changes.some((c) => c.action === 'move') ? 'Room architecture' : 'Room layout and architecture'}</li></ul>
+          <div className="gr-sec">Fit check</div>
+          <ul className="gr-list" data-testid="list-fit-checks">{fitMessages(arr.fitChecks, changedProducts).map((f, i) => <li key={i}>{f}</li>)}</ul>
+          <p className="gr-note" style={{ marginTop: 8 }}>Nothing has been rendered yet. Review these changes before creating the revised image.</p>
+          <details className="gr-details" data-testid="details-arrangement"><summary>View details</summary>
+            <ul className="gr-list">{p.summary.map((x, i) => <li key={i}>{x}</li>)}</ul>
+            <ul className="gr-list">{arr.products.map((x) => <li key={x.productId}>{x.name}{x.placementIntent ? `. Placement: ${x.placementIntent}` : ''}{x.zoneId ? `. Zone: ${opts?.zones.find((z) => z.id === x.zoneId)?.description ?? x.zoneId}` : ''}{x.orientation ? `. Facing: ${x.orientation}` : ''}{dims(x) ? `. Size: ${dims(x)}` : ''}</li>)}</ul>
+            <ul className="gr-list">{arr.fitChecks.map((f, i) => <li key={i}>{f}</li>)}</ul>
+            <p className="gr-note">The room architecture, camera angle, windows, doors, walls, built-ins, and room proportions are locked.</p>
+          </details>
           {!p.consumed && <div style={{ marginTop: 8 }}><button type="button" style={ghost} disabled={busy || ambiguous} onClick={backToEdit} data-testid="button-back-to-edit-prepared">Back to edit</button></div>}
           {p.consumed ? <p className="gr-note" data-testid="text-request-consumed">This arrangement was already used for a render. Prepare a new revised draft to try again.</p> : (
             <div style={{ marginTop: 10, display: 'grid', gap: 8 }}>
               <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 14 }}>
                 <input type="checkbox" checked={reviewed} onChange={(e) => setReviewed(e.target.checked)} disabled={busy || !canRevise} data-testid="check-arrangement-reviewed" />
-                <span>I reviewed this revised arrangement and want one render of it.</span></label>
+                <span>I’ve reviewed these changes and I’m ready to create the revised image.</span></label>
               <div><button type="button" className="cs-primary" style={{ ...btn, opacity: reviewed && canRevise && !busy && !ambiguous ? 1 : 0.5 }} disabled={!reviewed || !canRevise || busy || ambiguous} onClick={revise} data-testid="button-create-revision">Create revised image — 1 render</button></div>
             </div>)}
         </div>
@@ -170,15 +179,15 @@ export function GuidedRevisionFlow(p: Props) {
 
       <dialog ref={dlg} className="gr-dialog" aria-labelledby="gr-title" onCancel={(e) => { e.preventDefault(); close(); }} onClose={() => { if (!busyRef.current) setOpen(false); }} data-testid="dialog-guided-revision">
         {open && <>
-          <div className="gr-head"><h2 id="gr-title">What would you like to change?</h2><span className="cs-step">{step === 'edit' ? 'Step 1 of 2' : 'Step 2 of 2: Your requested changes'}</span></div>
+          <div className="gr-head"><h2 id="gr-title">What would you like to change?</h2><span className="cs-step">{step === 'edit' ? 'Step 1 of 2' : 'Step 2 of 2: Your changes'}</span></div>
           <div className="gr-body">
             {optErr && <p role="alert" className="gr-err">{optErr} <button type="button" style={ghost} onClick={() => void loadOpts()}>Retry</button></p>}
             {!opts && !optErr && <div style={{ height: 80, background: '#f3efe4', borderRadius: 8 }} aria-busy="true" />}
             {opts && step === 'edit' && <>
               {changes.length > 0 && <div className="gr-card" data-testid="list-queued-changes"><strong>Changes so far</strong>
-                <ul className="gr-list">{changes.map((c, i) => <li key={c.key}>{line(c)} <button type="button" style={{ ...ghost, padding: '2px 8px', minHeight: 32 }} onClick={() => { setCur(c); setChanges((x) => x.filter((_, j) => j !== i)); }} data-testid={`button-edit-change-${i}`}>Edit</button> <button type="button" style={{ ...ghost, padding: '2px 8px', minHeight: 32 }} onClick={() => setChanges((x) => x.filter((_, j) => j !== i))} data-testid={`button-remove-change-${i}`}>Remove</button></li>)}</ul></div>}
+                <ul className="gr-list">{changes.map((c, i) => { const f = fmt({ ...c, action: c.action as Act }); return <li key={c.key}>{f.label}{f.note && <div className="gr-notefull">{f.note}</div>} <button type="button" style={{ ...ghost, padding: '2px 8px', minHeight: 32 }} onClick={() => { setCur(c); setChanges((x) => x.filter((_, j) => j !== i)); }} data-testid={`button-edit-change-${i}`}>Edit</button> <button type="button" style={{ ...ghost, padding: '2px 8px', minHeight: 32 }} onClick={() => setChanges((x) => x.filter((_, j) => j !== i))} data-testid={`button-remove-change-${i}`}>Remove</button></li>; })}</ul></div>}
               <div role="group" aria-label="Category" className="gr-chips">
-                {CATS.map((c) => <button key={c} type="button" className="gr-chip" aria-pressed={cur.category === c} onClick={() => setCur({ ...blank(), category: c, text: cur.text })} data-testid={`chip-category-${c.replace(/\W+/g, '-').toLowerCase()}`}>{c}</button>)}
+                {CATS.map((c) => <button key={c} type="button" className="gr-chip" aria-pressed={cur.category === c} onClick={() => setCur({ ...blank(), category: c, text: cur.text })} data-testid={`chip-category-${c.replace(/\W+/g, '-').toLowerCase()}`}>{CATEGORY_LABEL[c]}</button>)}
               </div>
               <div><label htmlFor="gr-prod">Product in this draft</label>
                 <select id="gr-prod" style={field} value={cur.productId} onChange={(e) => setCur((c) => ({ ...c, productId: e.target.value, action: '', replacementProductId: '', destinationZoneId: '', region: null }))} data-testid="select-guided-product">
@@ -186,8 +195,8 @@ export function GuidedRevisionFlow(p: Props) {
                 {prodsInCat.length === 0 && <p className="gr-note">No more products in this draft match this category. Each product can have one change; use Edit above to adjust a queued change.</p>}</div>
               {prod && <div role="group" aria-label="What to do" className="gr-chips">
                 {actions.map((a) => <button key={a} type="button" className="gr-chip" aria-pressed={cur.action === a} onClick={() => setCur((c) => ({ ...c, action: a, replacementProductId: '', destinationZoneId: '', region: null }))} data-testid={`chip-action-${a}`}>{ACT_LABEL[a]}</button>)}
-                <p className="gr-note" style={{ flexBasis: '100%' }}>Only changes that make sense for this product are shown.</p></div>}
-              {needsRepl && <div><label htmlFor="gr-rep">Choose the replacement</label>
+                <p className="gr-note" style={{ flexBasis: '100%' }}>We’ll only show options that work for this item.</p></div>}
+              {needsRepl && <div><label htmlFor="gr-rep">Choose your option</label>
                 <select id="gr-rep" style={field} value={cur.replacementProductId} onChange={(e) => setCur((c) => ({ ...c, replacementProductId: e.target.value }))} data-testid="select-replacement">
                   <option value="">Choose</option>{reps.map((x) => <option key={x.productId} value={x.productId}>{x.name}{x.color ? `, ${x.color}` : ''}{x.widthIn ? `, ${x.widthIn}in wide` : ''}</option>)}</select></div>}
               {cur.action === 'move' && <div><label htmlFor="gr-zone">Where should it go?</label>
@@ -199,20 +208,20 @@ export function GuidedRevisionFlow(p: Props) {
                 <div className="gr-note">{cur.text.length}/{MAX}</div></div>}
               {cur.action && region}
               {cur.action && curErr && <div className="gr-err" role="status" data-testid="text-guided-validation">{curErr}</div>}
-              <div><button type="button" style={ghost} disabled={!!curErr || changes.length >= 20} onClick={addChange} data-testid="button-add-change">Add this change{changes.length ? ' and make another' : ''}</button></div>
+              <div><button type="button" style={ghost} disabled={!!curErr || changes.length >= 20} onClick={addChange} data-testid="button-add-change">Add change</button></div>
             </>}
             {opts && step === 'summary' && <div data-testid="panel-change-summary">
-              <h3 style={{ margin: 0, fontSize: 18 }}>Your requested changes</h3>
-              <ul className="gr-list">{changes.map((c) => <li key={c.key}>{line(c)}</li>)}
-                {unchanged.map((x) => <li key={x.productId}>{x.name}: keep unchanged</li>)}</ul>
-              <p className="gr-note" style={{ marginTop: 8 }}>The room architecture, camera angle, windows, doors, walls, built-ins, and proportions stay the same. Preparing does not create an image.</p>
+              <h3 style={{ margin: 0, fontSize: 18 }}>Your changes</h3>
+              <ul className="gr-list">{changes.map((c) => { const f = formatChange({ ...c, action: c.action as Act }, byId, (id) => opts?.zones.find((z) => z.id === id)?.description); return <li key={c.key}>{f.label}{f.note && <div className="gr-notefull">{f.note}</div>}</li>; })}
+                {unchanged.map((x) => <li key={x.productId}>{friendlyRole(x)}: no change</li>)}</ul>
+              <p className="gr-note" style={{ marginTop: 8 }}>Your room stays the same. Only the changes listed above will be updated.</p>
             </div>}
             {err && <p role="alert" className="gr-err" data-testid="text-guided-dialog-error">{err}</p>}
           </div>
           <div className="gr-foot">
             {step === 'edit' ? <>
               <button type="button" style={ghost} disabled={busy} onClick={() => close()} data-testid="button-guided-cancel">Cancel</button>
-              <button type="button" className="cs-primary" style={btn} disabled={changes.length === 0 || !!cur.action || busy || ambiguous} onClick={() => { setErr(null); setStep('summary'); }} data-testid="button-guided-review">Review {changes.length || ''} change{changes.length === 1 ? '' : 's'}</button>
+              <button type="button" className="cs-primary" style={btn} disabled={changes.length === 0 || !!cur.action || busy || ambiguous} onClick={() => { setErr(null); setStep('summary'); }} data-testid="button-guided-review">Review changes</button>
             </> : <>
               <button type="button" style={ghost} disabled={busy} onClick={() => setStep('edit')} data-testid="button-back-to-edit">Back to edit</button>
               <button type="button" className="cs-primary" style={btn} disabled={busy || ambiguous || changes.length === 0} onClick={prepare} data-testid="button-prepare-revision">{busy ? 'Preparing...' : 'Prepare revised draft'}</button>

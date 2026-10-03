@@ -1253,3 +1253,59 @@ mtime_ms = 1791068937723
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/eef6cace-3b73-4cd5-8672-3bca13d3af48/6c09f75b-a762-4368-bf72-416351caf6b1"
 storage_version_token = "1791069007717676"
 content_type = "text/html"
+
+[[outputs]]
+id = "yqHbXCY2LMjXmHAlxYwlw"
+uri = "file://screenshots/guided-polish/2026-10-03-49b9c058811c/customer-revision-polish.html"
+type = "html"
+title = "Updated desktop and mobile screens"
+description = "All 10 polished screens in a self-contained gallery. Isolated test fixtures; no vision or render calls."
+logical_id = "af0435a9-ed19-4265-94a8-6ca74a1674b1"
+content_hash = "sha256:c248faade779951805c613888d643e9bf6f33ae12de78513a4f9cf99fe7e7a8b"
+size = 591547
+mtime_ms = 1791070697640
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/af0435a9-ed19-4265-94a8-6ca74a1674b1/f35f7ae9-290f-4898-b26f-85829551ff68"
+storage_version_token = "1791070698247223"
+content_type = "text/html"
+
+[[outputs]]
+id = "gmNToElja_8foMbR9PIYw"
+uri = "file://screenshots/guided-polish/desktop/03-your-changes.png"
+type = "image"
+title = "Your changes"
+description = "Concise Sofa and Rug changes, full optional note, and unchanged Chandelier and Cabinet."
+logical_id = "d2d82708-9388-40b5-9fa8-78eabb94b031"
+content_hash = "sha256:210368d938a6a3d26231342b384a4cfc2bda9fb01196260833f4ae3a04b0db9d"
+size = 38577
+mtime_ms = 1791070353626
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/d2d82708-9388-40b5-9fa8-78eabb94b031/046c8231-665b-4bd1-8f8a-d9f54a4074c2"
+storage_version_token = "1791070699079931"
+content_type = "image/png"
+
+[[outputs]]
+id = "kZlrHRx5XS2eyF5lSaZcr"
+uri = "file://screenshots/guided-polish/desktop/04-arrangement-review.png"
+type = "image"
+title = "Revised arrangement review"
+description = "Simple change and fit sections, collapsed View details, and the consent-gated render action."
+logical_id = "a0fcd556-fb79-4c9c-8228-f627ea1015de"
+content_hash = "sha256:7f8e38be8fdc09f00dd4c61159d8ed92da53bc8d15ace606f00e35b2b0922d7c"
+size = 56179
+mtime_ms = 1791070353918
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/a0fcd556-fb79-4c9c-8228-f627ea1015de/355c2bc0-d355-4064-89c8-2dc4828a7a6d"
+storage_version_token = "1791070699758723"
+content_type = "image/png"
+
+[[outputs]]
+id = "BaJ4bCfPN5AF7iBJdEIGd"
+uri = "file://screenshots/guided-polish/mobile/05-your-room-designs.png"
+type = "image"
+title = "Your room designs — mobile"
+description = "Original room and separate draft cards, concise summaries, and preserved downloads. Room images are test fixtures."
+logical_id = "808d03e8-42f3-4972-889a-b514a4020194"
+content_hash = "sha256:dbb7a375fbbcff14451e6dd5965e82cdf44019a7cda486c8eda0e1b3e0474328"
+size = 51965
+mtime_ms = 1791070362902
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/808d03e8-42f3-4972-889a-b514a4020194/88991f10-0e32-46ac-9c8b-733e81714904"
+storage_version_token = "1791070700591325"
+content_type = "image/png"
