@@ -1,6 +1,7 @@
 import type { PipelineLogger } from "./interiorRestyle.js";
 import type { ScoutPredictionContext } from "./scoutPrediction.js";
-import { PHOTO_ROOM_OBSERVATIONS_SCHEMA, PHOTO_WALL_REFERENCE_RULE, CUSTOMER_PHOTO_POLICY, RoomAnalysisWallReferenceError, validatePhotoObservations,
+import { PHOTO_ROOM_OBSERVATIONS_SCHEMA, PHOTO_WALL_REFERENCE_RULE, PHOTO_OBSERVATION_EVIDENCE_RULE,
+  CUSTOMER_PHOTO_POLICY, RoomAnalysisWallReferenceError, RoomAnalysisObservationEvidenceError, validatePhotoObservations,
   type RoomPhotoObservations, type PhotoRoomAnalysis } from "./roomAnalysisPhoto.js";
 
 const CACHE_LIMIT = 256;
@@ -80,6 +81,9 @@ export interface RoomAnalysisFailureDiagnostic {
   providerMessage: string;
   offendingField?: string;
   offendingWallId?: string;
+  offendingObservationPath?: string;
+  offendingProvenance?: string;
+  offendingConfidence?: string;
 }
 
 export class RoomAnalysisUnavailableError extends Error {
@@ -499,6 +503,9 @@ function providerFailure(
     ...(error instanceof RoomAnalysisWallReferenceError
       ? { offendingField: error.field, offendingWallId: error.wallId }
       : {}),
+    ...(error instanceof RoomAnalysisObservationEvidenceError
+      ? { offendingObservationPath: error.observationPath, offendingProvenance: error.provenance, offendingConfidence: error.confidence }
+      : {}),
   };
 }
 
@@ -554,7 +561,8 @@ async function analyzeOnce(
       "Only clear visible structural evidence supports sloped/vaulted, with visually-observed provenance and medium/high confidence; otherwise report shape unknown. " +
       "Zones must reference only observed obstructions; never use an absent obstruction ID. " +
       "Do not recommend moving architecture, fill unseen space or remove existing objects in this analysis. " +
-      "Use empty arrays for categories not observed and list uncertainty in unknowns. Unknown observations have unknown confidence. " +
+      "Use empty arrays for categories not observed and list uncertainty in unknowns. " +
+      PHOTO_OBSERVATION_EVIDENCE_RULE + " " +
       `The selected room type is ${JSON.stringify(selectedRoomType)}; report what is actually visible, not what was selected. ` +
       "Return strict JSON matching this schema: " + JSON.stringify(PHOTO_ROOM_OBSERVATIONS_SCHEMA)
     : analysisPrompt(selectedRoomType);

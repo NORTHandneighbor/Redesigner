@@ -51,6 +51,13 @@ export const PHOTO_WALL_REFERENCE_RULE =
   "Every wall reference (wallId, oppositeWallId, focalArea.wallId, and any other wall-reference field) MUST be null " +
   "or exactly match an id already present in visibleWalls. Determine visibleWalls first. " +
   "If a wall is unseen or its association is uncertain, use null. Never invent or append a missing wall to satisfy a reference.";
+export const PHOTO_OBSERVATION_EVIDENCE_RULE =
+  'For every observation, provenance and confidence must agree. If provenance is "unknown", confidence MUST be exactly "unknown": ' +
+  'never pair unknown provenance with "high", "medium", or "low" confidence. If confidence is "unknown", do NOT use "visually-observed" ' +
+  'provenance or claim visual confirmation. "visually-observed" requires "low", "medium", or "high" confidence. ' +
+  '"visually-estimated" may use any confidence value, but estimates with "unknown" confidence remain unconfirmed. ' +
+  'For unsupported or unknown observations, return provenance "unknown" AND confidence "unknown" together. ' +
+  'Check these pairs before responding; contradictory responses will be rejected, never repaired or coerced.';
 const nullableId = { description: PHOTO_WALL_REFERENCE_RULE,
   anyOf: [{ type: "string", minLength: 1, maxLength: 80 }, { type: "null" }] };
 const id = { type: "string", minLength: 1, maxLength: 80, pattern: "^[a-zA-Z0-9_-]+$" };
@@ -58,8 +65,10 @@ const bool = { anyOf: [{ type: "boolean" }, { type: "null" }] };
 const object = (properties: Record<string, unknown>) => ({ type: "object", additionalProperties: false, properties, required: Object.keys(properties) });
 const array = (items: unknown, maxItems = 24) => ({ type: "array", items, maxItems });
 const observation = {
-  description: nullableText, confidence: { type: "string", enum: ["low", "medium", "high", "unknown"] },
-  provenance: { type: "string", enum: ["visually-observed", "visually-estimated", "unknown"] },
+  description: nullableText, confidence: { type: "string", enum: ["low", "medium", "high", "unknown"],
+    description: PHOTO_OBSERVATION_EVIDENCE_RULE },
+  provenance: { type: "string", enum: ["visually-observed", "visually-estimated", "unknown"],
+    description: PHOTO_OBSERVATION_EVIDENCE_RULE },
 };
 const located = { ...observation, id, wallId: nullableId, position: nullableText };
 export const PHOTO_ROOM_OBSERVATIONS_SCHEMA = object({
@@ -94,6 +103,15 @@ export class RoomAnalysisWallReferenceError extends Error {
   constructor(readonly field: string, readonly wallId: string) {
     super(`Room Analysis references an unobserved wall at ${field}: ${wallId}`);
     this.name = "RoomAnalysisWallReferenceError";
+  }
+}
+export class RoomAnalysisObservationEvidenceError extends Error {
+  constructor(readonly observationPath: string, readonly provenance: ObservationProvenance, readonly confidence: Confidence) {
+    const rule = provenance === "unknown"
+      ? "Unknown observations must have unknown confidence"
+      : "Unknown confidence must not be treated as visually confirmed";
+    super(`${rule} at ${observationPath}: provenance=${JSON.stringify(provenance)}, confidence=${JSON.stringify(confidence)}`);
+    this.name = "RoomAnalysisObservationEvidenceError";
   }
 }
 
@@ -144,6 +162,14 @@ function validate(value: unknown, schema: any, at: string, allowLegacy = false):
     if (!Object.hasOwn(record, k) && optional.includes(k)) continue;
     validate(record[k], s, `${at}.${k}`, allowLegacy);
   }
+  // Cross-field semantics are intentional post-schema checks. The strict
+  // provider schema describes them on both fields; do not repair invalid pairs.
+  if (Object.hasOwn(schema.properties, "provenance") && Object.hasOwn(schema.properties, "confidence") &&
+    (record.provenance === "unknown" && record.confidence !== "unknown" ||
+      record.confidence === "unknown" && record.provenance === "visually-observed")) {
+    throw new RoomAnalysisObservationEvidenceError(at.replace(/^Room Analysis\./, ""),
+      record.provenance as ObservationProvenance, record.confidence as Confidence);
+  }
 }
 export function validatePhotoObservations(value: unknown, options: { allowLegacy?: boolean } = {}): RoomPhotoObservations {
   validate(value, PHOTO_ROOM_OBSERVATIONS_SCHEMA, "Room Analysis", options.allowLegacy);
@@ -162,8 +188,6 @@ export function validatePhotoObservations(value: unknown, options: { allowLegacy
     throw new Error("Sloped/vaulted ceiling geometry requires clear observed structural evidence; uncertain geometry must be unknown");
   if (v.usableFurnitureZones.some(z => z.blockedBy.some(id => !all.some(o => o.id === id))))
     throw new Error("Room Analysis zone references an unknown obstruction");
-  for (const o of [v.roomType, v.focalArea, v.relativeScale, ...all])
-    if (o.provenance === "unknown" && o.confidence !== "unknown") throw new Error("Unknown observations must have unknown confidence");
   return v;
 }
 export function validateCustomerMeasurements(m: CustomerMeasurements): void {

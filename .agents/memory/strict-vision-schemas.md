@@ -33,3 +33,18 @@ and forbids silent wall/reference repairs, even when repairing would let plannin
 **How to apply:** State cross-object membership rules before requesting observations.
 Keep semantic rejection distinct from provider HTTP failure, and retain the
 offending field/ID and original status through error wrapping.
+
+## Actionable rejection diagnostics
+
+Semantic validation failures must identify the exact observation path and
+rejected evidence values, not just name the violated rule. Preserve invalid
+provider evidence rather than silently repairing or coercing it.
+
+**Why:** The user explicitly repeated this requirement after rule-only messages
+required additional debugging passes to discover which observation was invalid.
+Successful HTTP transport is not proof that the evidence meets the contract.
+
+**How to apply:** State cross-field dependencies before the provider responds,
+keep validation fail-closed, and carry path/value diagnostics intact through
+error wrappers. Confirm rejection and unchanged evidence with mocked responses,
+not additional paid calls merely to locate the offending observation.
