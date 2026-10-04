@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BUDGET_RANGES, budgetTarget, money, type RoomBudgetSettings } from './baseline/roomBudget';
-import { DEMO_PHOTO, EMPTY_INTAKE, HELP, KEEP, OTHER_PRODUCTS, SOFA_OPTIONS, type Intake, type MockProduct } from './baseline/design-first/fixtures';
+import { DEMO_PHOTO, EMPTY_INTAKE, FEELS, HELP, KEEP, OTHER_PRODUCTS, SOFA_OPTIONS, STYLES, type Intake, type MockProduct } from './baseline/design-first/fixtures';
 import { MOCK_STYLE_DIRECTIONS, resolveMockedStyleInterpretation } from './baseline/design-first/style-direction-quiz';
+import { Account, EmptyProjects, Loading, SavedProjects, type MockSavedSample } from './SupportScreens';
+import { Welcome } from './Welcome';
 import './flow.css';
 
-export type StudioStage = 'start' | 'space' | 'help' | 'budget' | 'style' | 'plan' | 'pieces';
+export type StudioStage = 'start' | 'space' | 'help' | 'budget' | 'style' | 'plan' | 'pieces' | 'account' | 'saved' | 'empty' | 'loading';
 const STAGES: StudioStage[] = ['start', 'space', 'help', 'budget', 'style', 'plan', 'pieces'];
-const STAGE_COPY: Record<StudioStage, { kicker: string; title: string; sub: string }> = {
-  start: { kicker: 'North + Neighbor', title: 'A little more at home.', sub: 'An interior designer in your pocket — starting with the space you have and the way you want it to feel.' },
+const STAGE_COPY: Record<Exclude<StudioStage, 'account' | 'saved' | 'empty' | 'loading'>, { kicker: string; title: string; sub: string }> = {
+  start: { kicker: '', title: 'Design a space that feels like you.', sub: 'Upload a photo. We’ll help with layout, scale, style, budget and shoppable pieces.' },
   space: { kicker: 'First, your space', title: 'Show us where to begin.', sub: 'A photo helps us understand the light, layout and character already there.' },
   help: { kicker: 'A few thoughtful details', title: 'What would feel better?', sub: 'Choose everything you’d like a hand with. We’ll keep the plan focused on what matters to you.' },
   budget: { kicker: 'Comfortable and considered', title: 'What feels right to spend?', sub: 'This is for the whole space. We’ll balance the plan around your number, not one piece at a time.' },
@@ -53,11 +55,15 @@ export function DesignSpaceFlow({ initialStage }: { initialStage: StudioStage })
   const [directionConfirmed, setDirectionConfirmed] = useState(initialStage === 'plan' || initialStage === 'pieces');
   const [products, setProducts] = useState<MockProduct[]>(BASE_PRODUCTS);
   const [chosen, setChosen] = useState<Record<string, boolean>>({});
-  const [sheet, setSheet] = useState<{ type: 'notice' | 'detail' | 'swap'; product?: MockProduct; copy?: string } | null>(null);
+  const [sheet, setSheet] = useState<{ type: 'notice' | 'detail' | 'swap' | 'sample'; product?: MockProduct; copy?: string; sample?: { title: string; spaceType: string; direction: string; reasoning: string } } | null>(null);
   const [imageNotice, setImageNotice] = useState(false);
+  const [wordFeel, setWordFeel] = useState('');
+  const [showWordChoices, setShowWordChoices] = useState(false);
+  const [directionMethod, setDirectionMethod] = useState<'images' | 'words'>('images');
   const imageUrl = useRef<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const contentRef = useRef<HTMLElement>(null);
+  const returnStage = useRef<StudioStage>(['account', 'saved', 'empty', 'loading'].includes(initialStage) ? 'start' : initialStage);
 
   useEffect(() => () => { if (imageUrl.current) URL.revokeObjectURL(imageUrl.current); }, []);
   useEffect(() => { contentRef.current?.scrollTo?.({ top: 0 }); window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }); }, [stage]);
@@ -70,13 +76,22 @@ export function DesignSpaceFlow({ initialStage }: { initialStage: StudioStage })
 
   const patchIntake = (patch: Partial<Intake>) => setIntake((current) => ({ ...current, ...patch }));
   const cards = useMemo(() => MOCK_STYLE_DIRECTIONS.filter((card) => selectedStyles.includes(card.id)), [selectedStyles]);
-  const interpretation = cards.length >= 3 ? resolveMockedStyleInterpretation(cards, variation) : null;
+  const wordStyleCard = MOCK_STYLE_DIRECTIONS.find((card) => card.label === intake.style)
+    ?? MOCK_STYLE_DIRECTIONS.find((card) => card.id === 'warm-organic');
+  const wordInterpretation = intake.style && wordFeel && wordStyleCard
+    ? { ...resolveMockedStyleInterpretation([wordStyleCard], variation), influences: [intake.style, wordFeel] }
+    : null;
+  const imageInterpretation = cards.length >= 3 && cards.length <= 5 ? resolveMockedStyleInterpretation(cards, variation) : null;
+  const interpretation = directionMethod === 'words' ? wordInterpretation : imageInterpretation;
   const estimateTotal = products.reduce((sum, product) => sum + productPrice(product), 0);
   const chosenTotal = products.reduce((sum, product) => sum + (chosen[product.slot] ? productPrice(product) : 0), 0);
   const target = budgetTarget(budget);
+  const isSupport = ['account', 'saved', 'empty', 'loading'].includes(stage);
   const step = Math.max(1, STAGES.indexOf(stage));
 
   const go = (next: StudioStage) => setStage(next);
+  const openSupport = (next: StudioStage) => { if (!['account', 'saved', 'empty', 'loading'].includes(stage)) returnStage.current = stage; go(next); };
+  const returnToFlow = () => go(returnStage.current);
   const back = () => go(stage === 'space' ? 'start' : stage === 'help' ? 'space' : stage === 'budget' ? 'help' : stage === 'style' ? 'budget' : stage === 'plan' ? 'style' : stage === 'pieces' ? 'plan' : 'start');
   const setPhotoFile = (file?: File) => {
     if (!file) return;
@@ -94,9 +109,12 @@ export function DesignSpaceFlow({ initialStage }: { initialStage: StudioStage })
     help: intake.help.includes(choice) ? intake.help.filter((item) => item !== choice) : [...intake.help, choice],
   });
   const toggleStyle = (id: string) => {
+    setDirectionMethod('images');
     setDirectionConfirmed(false);
     setSelectedStyles((items) => items.includes(id) ? items.filter((item) => item !== id) : items.length < 5 ? [...items, id] : items);
   };
+  const chooseWordStyle = (value: string) => { patchIntake({ style: value }); setDirectionMethod('words'); setDirectionConfirmed(false); };
+  const chooseWordFeel = (value: string) => { setWordFeel(value); setDirectionMethod('words'); setDirectionConfirmed(false); };
   const swapProduct = (product: MockProduct) => {
     const alternate = localAlternate(product);
     if (!alternate) return;
@@ -107,18 +125,26 @@ export function DesignSpaceFlow({ initialStage }: { initialStage: StudioStage })
 
   return (
     <div className="nn-space" data-testid={`stage-${stage}`}>
+      {stage === 'start' ? <Welcome onStart={() => go('space')} onAccount={() => openSupport('account')} onSaved={() => openSupport('saved')} /> : <>
       <div className="nn-frame">
         <header className="nn-topbar">
-          <div className="nn-wordmark">North <b>+</b> Neighbor</div>
+          <div className="nn-brand-lockup"><span className="nn-monogram" aria-hidden="true">N<span>+</span>N</span><span className="nn-wordmark">North <b>+</b> Neighbor</span></div>
           <span className="nn-preview">Local preview</span>
         </header>
+        <nav className="nn-utility-nav" aria-label="Preview pages">
+          <button type="button" onClick={() => openSupport('account')} data-testid="nav-account">Account</button>
+          <button type="button" onClick={() => openSupport('saved')} data-testid="nav-saved">Saved projects</button>
+        </nav>
         <main className="nn-content" ref={contentRef} data-testid="flow-content">
-          {stage !== 'start' && stage !== 'plan' && stage !== 'pieces' && (
+          {stage !== 'plan' && stage !== 'pieces' && !isSupport && (
             <div className="nn-progress" aria-label={`Step ${step} of 4`}>
               <span>0{step} / 04</span><div className="nn-progress-track"><div className="nn-progress-fill" style={{ width: `${Math.min(step * 25, 100)}%` }} /></div>
             </div>
           )}
-          {stage === 'start' && <Start onStart={() => go('space')} onSecondary={() => setSheet({ type: 'notice', copy: 'The existing product-first path remains intact. This local preview does not open the live catalog or change that experience.' })} />}
+          {stage === 'account' && <Account onBack={returnToFlow} onSaved={() => openSupport('saved')} onStart={() => go('space')} />}
+          {stage === 'saved' && <SavedProjects onBack={returnToFlow} onStart={() => go('space')} onOpen={(sample) => setSheet({ type: 'sample', sample })} onEmpty={() => openSupport('empty')} />}
+          {stage === 'empty' && <EmptyProjects onBack={returnToFlow} onStart={() => go('space')} />}
+          {stage === 'loading' && <Loading onBack={() => go('plan')} onContinue={() => go('plan')} />}
           {stage === 'space' && (
             <section aria-labelledby="space-title">
               <Heading stage={stage} />
@@ -138,6 +164,7 @@ export function DesignSpaceFlow({ initialStage }: { initialStage: StudioStage })
                   <button className="nn-btn nn-btn-secondary" type="button" onClick={useExample} data-testid="button-use-example">Use example</button>
                 </div>
                 <p className="nn-note">Your photo stays in this preview. Nothing is uploaded or analyzed.</p>
+                <button className="nn-btn-text nn-space-pieces-link" type="button" onClick={() => setSheet({ type: 'notice', copy: 'Tell us which pieces you already have in the next step. We’ll keep the focus on understanding your space first; recommendations only appear after the plan.' })} data-testid="button-pieces-in-mind-space">Already have pieces in mind?</button>
               </div>
               <div className="nn-card">
                 <div className="nn-card-head"><h2 className="nn-card-title">What kind of space?</h2></div>
@@ -221,13 +248,23 @@ export function DesignSpaceFlow({ initialStage }: { initialStage: StudioStage })
                     </button>
                   ))}
                 </div>
-                <p className="nn-note" role="status" data-testid="text-style-guidance">{selectedStyles.length < 3 ? `Choose ${3 - selectedStyles.length} more to see your direction.` : selectedStyles.length === 5 ? 'Five selected. Unpick one to make room for another.' : 'A lovely start — you can change any of these.'}</p>
+                <p className="nn-note" role="status" data-testid="text-style-guidance">{directionMethod === 'words'
+                  ? wordFeel ? 'Review and confirm your word direction below. Your image picks remain selected.' : 'Choose a feeling to complete your word direction. Your image picks remain selected.'
+                  : selectedStyles.length < 3 ? `Choose ${3 - selectedStyles.length} more to see your direction.` : selectedStyles.length === 5 ? 'Five selected. Unpick one to make room for another.' : 'A lovely start — you can change any of these.'}</p>
               </div>
+              <button className="nn-btn-text nn-word-toggle" type="button" aria-expanded={showWordChoices} aria-controls="style-word-fallback" onClick={() => setShowWordChoices((visible) => !visible)} data-testid="button-prefer-style-words">
+                {showWordChoices ? 'Hide word choices' : 'Prefer to choose by words instead?'}
+              </button>
+              {showWordChoices && <div className="nn-card nn-word-fallback" id="style-word-fallback" data-testid="style-word-fallback">
+                <p className="nn-card-note">An optional alternative to the image quiz. Your image picks stay selected if you switch between approaches.</p>
+                <WordChoices label="Which style feels most like you?" group="style" options={STYLES} value={intake.style} onChange={chooseWordStyle} />
+                <WordChoices label="How would you like the space to feel?" group="feel" options={FEELS} value={wordFeel} onChange={chooseWordFeel} />
+              </div>}
               {interpretation && <div className="nn-card nn-direction" data-testid="style-direction-result">
                 <p className="nn-kicker">A first impression</p>
                 <h2 className="nn-direction-name" data-testid="text-style-direction">{interpretation.name}</h2>
                 <div className="nn-influences">{interpretation.influences.map((influence) => <span className="nn-influence" key={influence}>{influence}</span>)}</div>
-                <p className="nn-card-note">A blended direction, interpreted locally from your image choices.</p>
+                <p className="nn-card-note">{directionMethod === 'words' ? 'A local direction from the style and feeling you chose.' : 'A blended direction, interpreted locally from your image choices.'}</p>
                 <button className="nn-btn nn-btn-secondary" type="button" onClick={() => { setVariation((current) => current + 1); setDirectionConfirmed(false); }} data-testid="button-refresh-direction">Try another interpretation</button>
                 <button className="nn-btn" type="button" onClick={() => { setDirectionConfirmed(true); }} data-testid="button-confirm-direction">{directionConfirmed ? 'Direction confirmed' : 'Yes, that feels like me'}</button>
                 {directionConfirmed && <p className="nn-note" role="status" data-testid="text-direction-confirmed">This blended direction will guide your plan.</p>}
@@ -235,35 +272,47 @@ export function DesignSpaceFlow({ initialStage }: { initialStage: StudioStage })
               <Navigation back={back} next={() => directionConfirmed && interpretation ? go('plan') : undefined} backLabel="Back" nextLabel={directionConfirmed ? 'See my plan' : 'Confirm a direction first'} testId="style" nextDisabled={!directionConfirmed || !interpretation} />
             </section>
           )}
-          {stage === 'plan' && <Plan intake={intake} direction={interpretation} budgetTarget={target} budgetPreference={budget.preference} onEdit={(targetStage) => go(targetStage)} onCreateImage={() => setImageNotice(true)} imageNotice={imageNotice} onShop={() => go('pieces')} onBack={back} />}
+          {stage === 'plan' && <Plan intake={intake} direction={interpretation} directionMethod={directionMethod} budgetTarget={target} budgetPreference={budget.preference} onEdit={(targetStage) => go(targetStage)} onCreateImage={() => setImageNotice(true)} imageNotice={imageNotice} onShop={() => go('pieces')} onPreviewLoading={() => { openSupport('loading'); }} onBack={back} />}
           {stage === 'pieces' && <Pieces products={products} chosen={chosen} chosenTotal={chosenTotal} estimateTotal={estimateTotal} target={target} intake={intake} directionName={interpretation?.name ?? 'A natural welcome'} onToggle={toggleChosen} onDetail={(product) => setSheet({ type: 'detail', product })} onSwap={(product) => setSheet({ type: 'swap', product })} onBack={back} />}
           <p className="nn-footer-note">A local design review · nothing is sent, saved or purchased.</p>
         </main>
       </div>
+      </>}
       {sheet && <Sheet sheet={sheet} intake={intake} directionName={interpretation?.name ?? 'A natural welcome'} onClose={() => setSheet(null)} onSwap={swapProduct} />}
     </div>
   );
 }
 
-function Heading({ stage }: { stage: StudioStage }) {
+function Heading({ stage }: { stage: Exclude<StudioStage, 'account' | 'saved' | 'empty' | 'loading'> }) {
   const item = STAGE_COPY[stage];
   const id = `${stage}-title`;
   return <header><p className="nn-kicker">{item.kicker}</p><h1 className="nn-title" id={id}>{item.title}</h1><p className="nn-subtitle">{item.sub}</p></header>;
 }
 
-function Start({ onStart, onSecondary }: { onStart: () => void; onSecondary: () => void }) {
-  return <section className="nn-start" aria-labelledby="start-title">
-    <p className="nn-kicker">A more thoughtful way to begin</p>
-    <h1 className="nn-title" id="start-title">Your space,<br /><em>seen clearly.</em></h1>
-    <p className="nn-subtitle">An approachable design guide, right in your pocket. Start with one space; get a plan that feels like yours before we talk about what to buy.</p>
-    <button className="nn-btn nn-start-cta" type="button" onClick={onStart} data-testid="button-design-my-space">Design my space</button>
-    <p className="nn-note">A few thoughtful questions. A clear place to begin.</p>
-    <div className="nn-start-foot">
-      <button className="nn-btn-text" type="button" onClick={onSecondary} data-testid="button-already-have-pieces">I already have pieces in mind</button>
-      <p className="nn-note">Prefer to start with products? Your existing path is still here.</p>
+function WordChoices({ label, group, options, value, onChange }: {
+  label: string;
+  group: 'style' | 'feel';
+  options: readonly string[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return <fieldset className="nn-word-question" role="radiogroup" aria-label={label} data-testid={`group-${group}-words`}>
+    <legend>{label}</legend>
+    <div className="nn-chip-grid">
+      {options.map((option) => <button
+        className="nn-chip"
+        key={option}
+        type="button"
+        role="radio"
+        aria-checked={value === option}
+        aria-pressed={value === option}
+        onClick={() => onChange(option)}
+        data-testid={`word-${group}-${slug(option)}`}
+      >{option}</button>)}
     </div>
-  </section>;
+  </fieldset>;
 }
+
 
 function Navigation({ back, next, backLabel, nextLabel, testId, nextDisabled = false }: { back: () => void; next?: () => void; backLabel: string; nextLabel: string; testId: string; nextDisabled?: boolean }) {
   return <nav className="nn-actions" aria-label="Design steps navigation" data-testid={`navigation-${testId}`}>
@@ -272,8 +321,8 @@ function Navigation({ back, next, backLabel, nextLabel, testId, nextDisabled = f
   </nav>;
 }
 
-function Plan({ intake, direction, budgetTarget: target, budgetPreference, onEdit, onCreateImage, imageNotice, onShop, onBack }: {
-  intake: Intake; direction: ReturnType<typeof resolveMockedStyleInterpretation> | null; budgetTarget: number | null; budgetPreference: string; onEdit: (stage: StudioStage) => void; onCreateImage: () => void; imageNotice: boolean; onShop: () => void; onBack: () => void;
+function Plan({ intake, direction, directionMethod, budgetTarget: target, budgetPreference, onEdit, onCreateImage, imageNotice, onShop, onPreviewLoading, onBack }: {
+  intake: Intake; direction: ReturnType<typeof resolveMockedStyleInterpretation> | null; directionMethod: 'images' | 'words'; budgetTarget: number | null; budgetPreference: string; onEdit: (stage: StudioStage) => void; onCreateImage: () => void; imageNotice: boolean; onShop: () => void; onPreviewLoading: () => void; onBack: () => void;
 }) {
   const help = intake.help.length ? intake.help.join(', ').toLowerCase() : 'a thoughtful refresh across the space';
   const type = HOME_SPACES.find(([value]) => value === intake.roomType)?.[1]?.toLowerCase() ?? 'space';
@@ -284,7 +333,7 @@ function Plan({ intake, direction, budgetTarget: target, budgetPreference, onEdi
       ? `A fresh foundation gives us room to rethink ${help}, while still respecting the light and architecture that make this ${type} yours.`
       : `We’ll build around the pieces you want to keep${intake.keepNote ? ` — especially ${intake.keepNote}` : ''} — and focus the changes on ${help}.`;
   const directionName = direction?.name ?? 'A natural welcome';
-  return <section aria-labelledby="plan-title">
+  return <section className="nn-plan-screen" aria-labelledby="plan-title">
     <p className="nn-kicker">Your North + Neighbor plan</p>
     <h1 className="nn-title" id="plan-title">A home that feels <em>more like you.</em></h1>
     <p className="nn-subtitle">A first design point of view for your {type}. The plan comes first; shopping is entirely optional.</p>
@@ -296,7 +345,7 @@ function Plan({ intake, direction, budgetTarget: target, budgetPreference, onEdi
       <p className="nn-kicker">Your blended direction</p>
       <h2 className="nn-direction-name" data-testid="plan-direction-name">{directionName}</h2>
       <div className="nn-influences">{(direction?.influences ?? ['Warm + organic', 'Modern farmhouse', 'Transitional']).map((influence) => <span className="nn-influence" key={influence}>{influence}</span>)}</div>
-      <p className="nn-card-note">A local mock interpretation of the images you chose — {direction?.influences.slice(0, 2).join(' with ') ?? 'natural texture with easy, considered lines'}.</p>
+      <p className="nn-card-note">{directionMethod === 'words' ? `A local mock direction from your chosen words — ${direction?.influences.join(' with ') ?? 'a natural, considered feeling'}.` : `A local mock interpretation of the images you chose — ${direction?.influences.slice(0, 2).join(' with ') ?? 'natural texture with easy, considered lines'}.`}</p>
     </div>
     <div className="nn-card" data-testid="plan-story">
       <div className="nn-story-block"><h3>What we’d change</h3><p>Start by clarifying the main {type} layout, giving the most-used path room to breathe, and layering in the {help}. Keep larger pieces low and grounded so sightlines stay open.</p></div>
@@ -317,6 +366,7 @@ function Plan({ intake, direction, budgetTarget: target, budgetPreference, onEdi
       <button className="nn-btn" type="button" onClick={onCreateImage} data-testid="button-create-room-image">Create room image</button>
       {imageNotice && <p className="nn-notice" role="status" data-testid="notice-room-image">Room image creation is not connected in this preview. No image was generated or sent. This sample photo is not a result for your space.</p>}
       <button className="nn-btn nn-btn-secondary" type="button" style={{ marginTop: 9 }} onClick={() => onEdit('space')} data-testid="button-adjust-plan">Adjust the plan</button>
+      <button className="nn-btn-text" type="button" onClick={onPreviewLoading} data-testid="button-preview-loading">Preview the local transition</button>
       <button className="nn-btn nn-btn-secondary" type="button" style={{ marginTop: 9 }} onClick={onShop} data-testid="button-shop-the-room">Shop the room</button>
     </div>
     <div className="nn-inline-actions"><button className="nn-btn-text" type="button" onClick={onBack} data-testid="button-back-plan">Back to direction</button></div>
@@ -379,7 +429,7 @@ function recommendationReason(slot: string, fallback: string, intake: Intake, di
   return `${fallback} ${direction}`;
 }
 
-function Sheet({ sheet, intake, directionName, onClose, onSwap }: { sheet: { type: 'notice' | 'detail' | 'swap'; product?: MockProduct; copy?: string }; intake: Intake; directionName: string; onClose: () => void; onSwap: (product: MockProduct) => void }) {
+function Sheet({ sheet, intake, directionName, onClose, onSwap }: { sheet: { type: 'notice' | 'detail' | 'swap' | 'sample'; product?: MockProduct; copy?: string; sample?: MockSavedSample }; intake: Intake; directionName: string; onClose: () => void; onSwap: (product: MockProduct) => void }) {
   const product = sheet.product;
   const alternative = product ? localAlternate(product) : undefined;
   const sheetRef = useRef<HTMLElement>(null);
@@ -401,7 +451,17 @@ function Sheet({ sheet, intake, directionName, onClose, onSwap }: { sheet: { typ
   }, []);
   return <div className="nn-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }} data-testid="dialog-backdrop">
     <section ref={sheetRef} className="nn-sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" data-testid={`dialog-${sheet.type}`}>
-      <div className="nn-card-head"><span className="nn-kicker">{sheet.type === 'swap' ? 'Local alternatives' : sheet.type === 'detail' ? 'A little more detail' : 'A note for this preview'}</span><button type="button" className="nn-btn-text" onClick={onClose} aria-label="Close dialog" data-testid="button-close-dialog">Close</button></div>
+      <div className="nn-card-head"><span className="nn-kicker">{sheet.type === 'swap' ? 'Local alternatives' : sheet.type === 'detail' ? 'A little more detail' : sheet.type === 'sample' ? 'Mock sample · not customer work' : 'A note for this preview'}</span><button type="button" className="nn-btn-text" onClick={onClose} aria-label="Close dialog" data-testid="button-close-dialog">Close</button></div>
+      {sheet.type === 'sample' && sheet.sample ? <>
+        <h2 id="sheet-title">{sheet.sample.title}</h2>
+        <p className="nn-badge">Local sample · not customer work</p>
+        <div className="nn-sample-detail" data-testid="saved-sample-details">
+          <div><span className="nn-product-slot">Space type</span><p>{sheet.sample.spaceType}</p></div>
+          <div><span className="nn-product-slot">Style direction</span><p>{sheet.sample.direction}</p></div>
+          <div><span className="nn-product-slot">Layout reasoning</span><p>{sheet.sample.reasoning}</p></div>
+        </div>
+        <p className="nn-note">This sample is separate from your current intake. Nothing was loaded, changed, or saved.</p>
+      </> : null}
       {sheet.type === 'notice' ? <>
         <h2 id="sheet-title">Your existing path stays put.</h2><p className="nn-subtitle">{sheet.copy}</p>
       </> : product ? <>

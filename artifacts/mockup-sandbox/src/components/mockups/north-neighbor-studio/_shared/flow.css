@@ -1,25 +1,30 @@
-@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Outfit:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,500&family=DM+Sans:wght@400;500;600&display=swap');
 
 .nn-space {
-  --nn-paper: #f6f3ed; --nn-card: #fcfbf8; --nn-ink: #302e29; --nn-muted: #6e6b64;
-  --nn-line: #dedbd2; --nn-soft: #ece8de; --nn-olive: #66705b; --nn-olive-dark: #4e5945; --nn-clay: #bd876d;
+  --nn-paper: #f2eee5; --nn-card: #f9f6ef; --nn-ink: #28251f; --nn-muted: #5f5a50;
+  --nn-line: #d4cdbf; --nn-soft: #eae5da; --nn-olive: #64747b; --nn-olive-dark: #52636a; --nn-clay: #968778;
   width: 100%; min-height: 100dvh; overflow-x: hidden; background: var(--nn-paper); color: var(--nn-ink);
-  font-family: 'Outfit', sans-serif; font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased;
+  font-family: 'DM Sans', sans-serif; font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; position: relative; isolation: isolate;
 }
 .nn-space *, .nn-space *::before, .nn-space *::after { box-sizing: border-box; }
 .nn-frame { width: min(100%, 390px); min-height: 100dvh; margin: 0 auto; background: var(--nn-paper); }
-.nn-topbar { height: 58px; padding: 0 22px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--nn-line); }
-.nn-wordmark { font-size: 13px; letter-spacing: .11em; text-transform: uppercase; font-weight: 500; }
+.nn-topbar { height: 84px; padding: 10px 22px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(139,127,108,.3); }
+.nn-wordmark { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 14px; letter-spacing: .05em; font-weight: 500; }
 .nn-wordmark b { color: var(--nn-olive); font-weight: 500; }
 .nn-preview { color: var(--nn-muted); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+.nn-brand-lockup { display:flex; align-items:center; gap:10px; }
+.nn-monogram { font: 500 28px/.9 'Cormorant Garamond', Georgia, serif; letter-spacing:.015em; white-space:nowrap; }
+.nn-monogram span { color:var(--nn-clay); font:300 17px 'DM Sans',sans-serif; vertical-align:4px; padding:0 1px; }
+.nn-utility-nav { display:flex; justify-content:flex-end; gap:4px; padding:0 22px; min-height:38px; }
+.nn-utility-nav button { min-height:44px; padding:7px 9px; border:0; color:#625d53; background:transparent; font:inherit; font-size:11px; text-decoration:underline; text-decoration-color:#b6ad9e; text-underline-offset:3px; cursor:pointer; }
 .nn-content { padding: 24px 22px 40px; }
 .nn-progress { display: flex; align-items: center; gap: 8px; margin: 0 0 25px; color: var(--nn-muted); font-size: 11px; letter-spacing: .04em; }
 .nn-progress-track { flex: 1; height: 2px; background: var(--nn-line); overflow: hidden; }
 .nn-progress-fill { height: 100%; background: var(--nn-olive); transition: width .28s ease; }
 .nn-kicker { margin: 0 0 8px; color: var(--nn-olive); font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .14em; }
-.nn-title { margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 36px; line-height: 1.03; letter-spacing: -.025em; }
+.nn-title { margin: 0; font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 500; font-size: 39px; line-height: .99; letter-spacing: -.035em; }
 .nn-title em { color: var(--nn-olive); font-weight: 400; }
-.nn-subtitle { margin: 12px 0 22px; max-width: 330px; color: var(--nn-muted); font-size: 14px; line-height: 1.55; }
+.nn-subtitle { margin: 14px 0 22px; max-width: 330px; color: #514c43; font-size: 14px; line-height: 1.62; }
 .nn-card { margin-top: 15px; padding: 18px; border: 1px solid var(--nn-line); border-radius: 7px; background: var(--nn-card); }
 .nn-card-tight { padding: 14px; }
 .nn-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 12px; }
@@ -38,7 +43,7 @@
 .nn-input, .nn-select, .nn-textarea { display: block; width: 100%; margin-top: 6px; min-height: 44px; padding: 10px 12px; border: 1px solid var(--nn-line); border-radius: 4px; background: #fffefa; color: var(--nn-ink); font: inherit; font-size: 14px; }
 .nn-textarea { min-height: 70px; resize: vertical; }
 .nn-measurements { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
-.nn-btn { border: 1px solid var(--nn-olive); border-radius: 4px; min-height: 48px; padding: 12px 15px; background: var(--nn-olive); color: #fffdf8; text-align: center; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; transition: background .18s ease, transform .18s ease; }
+.nn-btn { border: 1px solid var(--nn-olive); border-radius: 2px; min-height: 48px; padding: 12px 15px; background: var(--nn-olive); color: #f8f5ee; text-align: center; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: background .18s ease, transform .18s ease; }
 .nn-btn:hover { background: var(--nn-olive-dark); }
 .nn-btn:active { transform: translateY(1px); }
 .nn-btn-secondary { background: transparent; color: var(--nn-olive-dark); }
@@ -48,7 +53,7 @@
 .nn-actions .nn-btn:only-child { grid-column: 1 / -1; }
 .nn-inline-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
 .nn-chip-grid { display: flex; flex-wrap: wrap; gap: 8px; }
-.nn-chip { min-height: 40px; padding: 9px 12px; border: 1px solid var(--nn-line); border-radius: 4px; background: #fffefa; color: var(--nn-ink); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.nn-chip { min-height: 44px; padding: 9px 12px; border: 1px solid var(--nn-line); border-radius: 2px; background: #fbf9f3; color: var(--nn-ink); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
 .nn-chip[aria-pressed="true"] { border-color: var(--nn-olive); background: #e9ece4; color: var(--nn-olive-dark); box-shadow: inset 0 0 0 1px var(--nn-olive); }
 .nn-chip:focus-visible, .nn-btn:focus-visible, .nn-input:focus-visible, .nn-select:focus-visible, .nn-textarea:focus-visible, .nn-style-card:focus-visible { outline: 2px solid var(--nn-clay); outline-offset: 2px; }
 .nn-choice-list { display: grid; gap: 8px; }
@@ -63,7 +68,7 @@
 .nn-style-label { display: block; padding: 8px 9px 9px; min-height: 35px; font-size: 11px; }
 .nn-style-count { color: var(--nn-muted); font-size: 11px; }
 .nn-direction { padding: 15px; background: #efeee7; border-left: 2px solid var(--nn-olive); }
-.nn-direction-name { margin: 5px 0 8px; font-family: 'Instrument Serif', Georgia, serif; font-size: 27px; font-weight: 400; line-height: 1.05; }
+.nn-direction-name { margin: 5px 0 8px; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 29px; font-weight: 500; line-height: 1.05; }
 .nn-influences { display: flex; flex-wrap: wrap; gap: 6px; }
 .nn-influence { padding: 4px 8px; border-radius: 99px; background: #fffefa; color: #625f57; font-size: 10px; }
 .nn-photo-plan { margin: 17px 0 0; padding: 7px; border: 1px solid var(--nn-line); background: #fffefa; }
@@ -90,17 +95,21 @@
 .nn-badge { display: inline-block; padding: 4px 8px; border-radius: 99px; background: #e8e5dd; color: var(--nn-muted); font-size: 10px; }
 .nn-notice { padding: 13px 14px; border: 1px solid #c9c6ba; border-radius: 4px; background: #f2f0e9; color: #625f57; font-size: 12px; }
 .nn-hero-image { display: block; width: 100%; height: 248px; margin: 22px 0 0; object-fit: cover; object-position: center; border-radius: 5px; }
-.nn-start { padding-top: 28px; }
-.nn-start .nn-title { font-size: 43px; }
-.nn-start .nn-subtitle { font-size: 15px; }
+.nn-start { position:relative; display:flex; min-height:calc(100dvh - 175px); flex-direction:column; justify-content:center; padding-top:16px; }
+.nn-start::before { content:"N+N"; position:absolute; z-index:0; right:-28px; top:30%; color:rgba(139,127,108,.075); font:500 108px/.8 'Cormorant Garamond',Georgia,serif; letter-spacing:-.06em; pointer-events:none; }
+.nn-start > * { position:relative; z-index:1; }
+.nn-start .nn-title { max-width:355px; font-size:clamp(44px,12vw,54px); }
+.nn-start .nn-subtitle { font-size:15px; margin-top:18px; max-width:310px; }
 .nn-start-cta { margin-top: 20px; }
+.nn-start-cta span { float:right; color:#e3ddd3; font-size:18px; font-weight:400; }
 .nn-start-cta, .nn-card > .nn-btn { width: 100%; }
 .nn-direction > .nn-btn { width: 100%; margin-top: 8px; }
-.nn-start-foot { margin-top: 23px; padding-top: 19px; border-top: 1px solid var(--nn-line); }
-.nn-start-foot .nn-btn-text { padding-left: 0; }
+.nn-start-links { display:flex; align-items:center; justify-content:center; gap:12px; margin-top:9px; color:#777064; font-size:12px; }
+.nn-start-links button { min-height:44px; padding:7px 4px; border:0; color:#625d53; background:transparent; font:inherit; text-decoration:underline; text-decoration-color:#b6ad9e; text-underline-offset:3px; cursor:pointer; }
+.nn-pieces-link { display:block; margin:25px auto 0; color:#625d53; }
 .nn-dialog-backdrop { position: fixed; inset: 0; z-index: 20; display: grid; align-items: end; justify-items: center; background: #28272070; }
 .nn-sheet { width: min(100%, 390px); max-height: min(82dvh, 680px); overflow: auto; padding: 22px; border-radius: 12px 12px 0 0; background: var(--nn-paper); box-shadow: 0 -12px 40px #29271f24; animation: nn-rise .25s ease-out both; }
-.nn-sheet h2 { margin: 0 0 8px; font-family: 'Instrument Serif', Georgia, serif; font-size: 30px; font-weight: 400; }
+.nn-sheet h2 { margin: 0 0 8px; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 30px; font-weight: 500; }
 .nn-sheet-actions { display: flex; gap: 10px; margin-top: 18px; }
 .nn-sheet-actions > * { flex: 1; }
 .nn-footer-note { margin-top: 17px; color: var(--nn-muted); font-size: 10px; text-align: center; }
@@ -116,3 +125,49 @@
 @media (prefers-reduced-motion: reduce) {
   .nn-space *, .nn-space *::before, .nn-space *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+/* North + Neighbor — light editorial studio system */
+.nn-space::before { content:""; position:fixed; z-index:-1; width:1px; top:0; bottom:0; left:calc(50% - 170px); background:rgba(139,127,108,.07); pointer-events:none; }
+.nn-kicker { color:#64747b; font-weight:600; letter-spacing:.16em; }
+.nn-card { background:#f9f6ef; border-radius:2px; border-color:#d4cdbf; box-shadow:0 4px 18px rgba(62,55,44,.025); }
+.nn-input,.nn-select,.nn-textarea { border-radius:2px; background:#fbf9f3; }
+.nn-btn-text { color:#52636a; min-height:44px; }
+.nn-btn:focus-visible,.nn-btn-text:focus-visible,.nn-chip:focus-visible,.nn-choice:focus-visible,.nn-style-card:focus-visible,.nn-utility-nav button:focus-visible,.nn-start-links button:focus-visible { outline:2px solid #64747b; outline-offset:3px; }
+.nn-chip[aria-pressed="true"],.nn-choice[aria-pressed="true"],.nn-product-actions button[aria-pressed="true"] { border-color:#64747b; background:#e7e9e6; color:#34454c; }
+.nn-photo-well,.nn-product-image { background:#eae5da; }
+.nn-progress-fill { background:#64747b; }
+.nn-product-actions button { min-height:44px; color:#52636a; }
+.nn-plan-screen { position:relative; isolation:isolate; }
+.nn-plan-screen::before { content:"N+N"; position:absolute; z-index:-1; top:12px; right:-25px; color:rgba(139,127,108,.065); font:500 82px/.8 'Cormorant Garamond',Georgia,serif; letter-spacing:-.06em; pointer-events:none; }
+.nn-footer-note { margin-top:25px; padding-top:14px; border-top:1px solid rgba(139,127,108,.28); color:#625d53; font-family:'Cormorant Garamond',Georgia,serif; font-style:italic; font-size:13px; }
+.nn-start + .nn-footer-note { border:0; }
+.nn-support { position:relative; min-height:calc(100dvh - 180px); padding-top:20px; }
+.nn-support::after { content:""; position:absolute; z-index:-1; right:-20px; top:15px; width:160px; height:160px; border:1px solid rgba(139,127,108,.1); border-radius:50%; pointer-events:none; }
+.nn-support .nn-title { max-width:340px; }
+.nn-watermark-mark { color:rgba(139,127,108,.17); font:500 52px/.9 'Cormorant Garamond',Georgia,serif; letter-spacing:-.04em; }
+.nn-account-mark { position:relative; overflow:hidden; min-height:130px; }
+.nn-account-mark .nn-watermark-mark { position:absolute; right:12px; bottom:0; font-size:70px; color:rgba(139,127,108,.09); }
+.nn-account-mark > :not(.nn-watermark-mark) { position:relative; }
+.nn-full-button { width:100%; margin-top:18px; }
+.nn-saved-card { position:relative; overflow:hidden; }
+.nn-saved-rule { display:block; width:42px; height:1px; margin:0 0 14px; background:#968778; }
+.nn-saved-title { margin:2px 0; font:500 25px/1.05 'Cormorant Garamond',Georgia,serif; }
+.nn-saved-card .nn-btn-text { margin:8px 0 0 -8px; }
+.nn-empty-note { background:#f5f1e8; }
+.nn-empty-screen { display:flex; flex-direction:column; justify-content:center; }
+.nn-empty-screen > .nn-watermark-mark { margin-bottom:24px; font-size:65px; }
+.nn-loading-screen { display:flex; flex-direction:column; justify-content:center; }
+.nn-loading-mark { display:flex; align-items:center; gap:4px; margin:22px 0; color:#968778; font:500 40px/.9 'Cormorant Garamond',Georgia,serif; }
+.nn-loading-mark i { font:300 19px 'DM Sans',sans-serif; }
+.nn-loading-lines { display:grid; gap:9px; margin:2px 0 16px; }
+.nn-loading-lines i { display:block; width:100%; height:9px; background:#e7e1d6; border-radius:99px; }
+.nn-loading-lines i:nth-child(2) { width:78%; }.nn-loading-lines i:nth-child(3) { width:56%; }
+.nn-support .nn-start-cta { width:100%; }
+.nn-word-toggle { display:block; margin:8px auto 0; text-align:center; }
+.nn-word-fallback { background:#f5f1e8; }
+.nn-word-question { min-width:0; margin:15px 0 0; padding:0; border:0; }
+.nn-word-question legend { margin-bottom:9px; color:var(--nn-ink); font-size:13px; font-weight:500; }
+.nn-sample-detail { display:grid; gap:12px; margin-top:18px; }
+.nn-sample-detail > div { padding-top:10px; border-top:1px solid var(--nn-line); }
+.nn-sample-detail p { margin:4px 0 0; color:var(--nn-muted); font-size:13px; line-height:1.55; }
+@media (max-width:360px) { .nn-brand-lockup { gap:7px; }.nn-monogram { font-size:24px; }.nn-wordmark { font-size:12px; }.nn-preview { font-size:9px; } }
