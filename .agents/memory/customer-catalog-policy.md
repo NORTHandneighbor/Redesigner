@@ -91,3 +91,14 @@ products by manually editing JSON.”
 **How to apply:** Treat file-driven mock data as a preview implementation,
 not the intended management workflow. Do not confuse the isolated mock
 catalog with the database-backed catalog manager or assume they are connected.
+
+The long-term product source is the existing PostgreSQL catalog and its API,
+with separate internal-admin and customer-facing library screens.
+
+**Why:** On 2026-10-04 the user explicitly requested database-backed products
+instead of real products in catalog.json, while keeping internal management
+separate from the customer-facing library.
+
+**How to apply:** Share canonical saved records, not management controls.
+Reuse the existing importer and admin authorization rather than creating a
+second catalog store or exposing editing tools in the customer library.
