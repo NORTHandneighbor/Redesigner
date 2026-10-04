@@ -54,18 +54,21 @@ Saved Projects is secondary navigation, not a large inline Resume card.
 **How to apply:** Keep the existing saved-project list, Open project, private-link field and Open from link behind a compact panel or separate screen. Navigation changes must not replace project storage, change private-link identity, or introduce automatic analysis or rendering.
 
 North + Neighbor's requested direction is a design guide first and a shopping
-tool second. “Design my space” is the intended dominant entry; “I already have
-pieces in mind” preserves the existing catalog/My Finds flow as the secondary path.
+tool second. The customer entry is photo-first and linear, without an “I already
+have pieces in mind” branch. Existing furniture and decor belong in the later
+“What would you like to keep?” step.
 
-**Why:** The user explicitly said customers should not need to know which sofa,
-rug or light they need before using the app, and requested a change in hierarchy,
-not removal or reconstruction of the existing systems.
+**Why:** On 2026-10-04 the user explicitly removed the secondary product-first
+entry and said customers should always begin by uploading a photo. This changes
+the entry hierarchy, not authorization to remove the existing shopping systems.
 
-**How to apply:** Keep room photo/details, existing whole-room budget and
-flexibility, help priorities, keep intent and style direction as a short intake.
+**How to apply:** Follow Design my space → Upload your space → Tell us about
+your space → What would you like help with? → What would you like to keep? →
+Budget → Style discovery → Your North + Neighbor plan → Recommendations.
+Keep the existing whole-room budget and flexibility within this intake.
 The requested design-first screens are review-only with mocked/test data until
-the user approves connecting them; do not treat approval of the existing
-product-first flow as authorization for live vision, planning or paid rendering
+the user approves connecting them; do not treat approval of shopping features
+as authorization for live vision, planning or paid rendering
 in this new entry path. Preserve saved projects, fit/placement rules, revisions,
 product variants, affiliate links and PWA behavior.
 

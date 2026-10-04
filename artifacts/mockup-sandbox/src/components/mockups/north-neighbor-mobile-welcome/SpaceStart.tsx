@@ -47,26 +47,15 @@ export function SpaceStart() {
         </section>
         ) : (
           <section className="nn-space-start__welcome" aria-labelledby="nn-space-start-next-title">
-            <div className="nn-space-start__index" aria-hidden="true">
-              <span>01</span><i />
-              <span>FIRST, YOUR SPACE</span>
-            </div>
             <h1 id="nn-space-start-next-title">Show us where to begin.</h1>
             <p className="nn-space-start__supporting">
               A room, nook, wall or entry: begin with the part of home you want to feel more like you.
             </p>
             <div className="nn-space-start__actions">
               <label className="nn-space-start__primary nn-space-start__upload">
-                <span>Choose a photo</span>
+                <span>Upload your space</span>
                 <input type="file" accept="image/*" aria-label="Choose a photo of your space" onChange={() => setAnnouncement("Your photo is selected for this local preview.")} />
               </label>
-              <button
-                className="nn-space-start__next-secondary"
-                type="button"
-                onClick={() => setAnnouncement("The product-first path stays separate in this preview.")}
-              >
-                I already have pieces in mind
-              </button>
               <p className="nn-space-start__note">Optional measurements can come later.</p>
               <button className="nn-space-start__back" type="button" onClick={() => { setAnnouncement(""); setScreen("start"); }}>
                 Back
