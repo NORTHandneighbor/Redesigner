@@ -100,3 +100,14 @@ panel, because customers should not need design vocabulary to discover a style.
 **How to apply:** Visual refinements must preserve this behavior. Review approval
 does not authorize live imagery services, vision, scoring, planning or rendering;
 use local realistic reference placeholders until connection is explicitly approved.
+
+The first plan result must show the customer's original space, not an inspiration
+room or completed redesign. Redesign imagery begins only after an explicit
+“Create room image” action.
+
+**Why:** The user wants this stage to feel personalized to the uploaded space and
+to distinguish a proposed direction from an intentionally requested room render.
+
+**How to apply:** Present style influences, change/keep recommendations and layout
+around the original photo. Isolated previews may use an original-room fixture;
+never substitute a finished inspiration photo as the apparent customer result.

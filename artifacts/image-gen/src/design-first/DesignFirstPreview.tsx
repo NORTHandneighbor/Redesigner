@@ -5,6 +5,7 @@ import {
   CONCEPT_PHOTO, DEMO_PHOTO, EMPTY_INTAKE, HELP, KEEP, MOCK_CATALOG, MOCK_LABEL, OTHER_PRODUCTS,
   REASONS, ROOM_TYPES, SOFA_OPTIONS, type Intake,
 } from './fixtures';
+import { RoomPlanDirectionSection } from './RoomPlanDirectionSection';
 import { StyleDirectionSection } from './StyleDirectionSection';
 import './design-first.css';
 
@@ -54,7 +55,7 @@ export function DesignFirstPreview({ screen }: DesignFirstPreviewProps) {
   return (
     <main className="df-root" data-testid={`screen-design-${current}`}>
       <span className="df-brand">North + Neighbor</span>
-      <Banner />
+      {current !== 'plan' && <Banner />}
       {current === 'start' && <Start go={go} />}
       {current === 'intake' && <IntakeScreen intake={intake} patch={patch} feel={feel} setFeel={setFeel} budget={budget} setBudget={setBudget} urlRef={urlRef} go={go} />}
       {current === 'plan' && (
@@ -183,27 +184,10 @@ function Plan({ intake, budget, picked, est, sofaIdx, swap, msg, setMsg, go }: {
   sofaIdx: number; swap: () => void; msg: boolean; setMsg: (b: boolean) => void; go: (s: DesignFirstScreen) => void;
 }) {
   const piecesRef = useRef<HTMLElement>(null);
-  const room = ROOM_TYPES.find(([id]) => id === intake.roomType)?.[1] ?? 'room';
   const target = budgetTarget(budget);
-  const dims = [intake.width, intake.length, intake.height].some(Boolean);
   return (
     <div>
-      <h1 className="df-h1">Your North + Neighbor room plan</h1>
-      <p className="df-lede">Here’s the direction we’d take for your space.</p>
-      <p className="df-note" data-testid="text-plan-choices">
-        Based on: {room.toLowerCase()}, {intake.style}, {intake.keep.toLowerCase()}, help with {intake.help.length ? intake.help.join(', ').toLowerCase() : 'nothing selected'}.
-        {intake.keepNote && <> Keep: {intake.keepNote}.</>}
-      </p>
-      <img className="df-photo" src={intake.photoUrl ?? asset(DEMO_PHOTO)} alt="Room photo used for this sample plan" data-testid="img-plan-room" />
-
-      <section className="df-card" aria-labelledby="df-layout">
-        <h2 className="df-h2" id="df-layout">The layout</h2>
-        <p style={{ margin: 0 }} data-testid="text-layout">
-          In this sample direction, place seating along the longest suitable wall, anchor it with a rug, and balance it with storage opposite. Leave the main walkway open.
-          {dims ? ' Your measurements are noted for fit checks, which are not run in this preview.' : ' Add measurements for more accurate fit checks.'}
-        </p>
-        <p className="df-note" data-testid="text-fit-verification">Fit not verified. This mock does not check sizes, placement or clearances.</p>
-      </section>
+      <RoomPlanDirectionSection intake={intake} asset={asset} />
 
       <section className="df-card" aria-labelledby="df-pieces-h" ref={piecesRef} tabIndex={-1} data-testid="section-pieces">
         <h2 className="df-h2" id="df-pieces-h">The pieces we chose</h2>

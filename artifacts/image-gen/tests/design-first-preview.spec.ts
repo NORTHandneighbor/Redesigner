@@ -74,12 +74,18 @@ test('design-first mobile review stays local and preserves the existing product-
   await page.screenshot({ path: '../../screenshots/design-first-intake-390.png', fullPage: true });
 
   await page.getByTestId('button-see-plan').click();
-  await expect(page.getByRole('heading', { name: 'Your North + Neighbor room plan', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your North + Neighbor plan', exact: true })).toBeVisible();
   await expect(page.getByTestId('img-plan-room')).toHaveAttribute('src', /^blob:/);
   await expect(page.getByTestId('text-plan-choices')).toContainText('Keep the existing walnut cabinet.');
   await expect(page.getByTestId('text-budget-total')).toHaveText('$3,840');
   await expect(page.getByTestId('text-budget-remaining')).toHaveText('$1,160');
-  await expect(page.getByTestId('text-fit-verification')).toContainText('Fit not verified');
+  const direction = page.getByTestId('section-room-plan-direction');
+  await expect(direction).toContainText('Your style direction');
+  await expect(direction).toContainText('What we’d change');
+  await expect(direction).toContainText('What we’re keeping');
+  await expect(direction).not.toContainText(/mocked|sample|Review preview|fit not verified/i);
+  await expect(page.getByTestId('text-mock-banner')).toHaveCount(0);
+  await expect(page.getByTestId('text-image-not-connected')).toHaveCount(0);
   await expect(page.getByTestId('section-pieces').locator('li')).toHaveCount(5);
   await imagesLoaded(); await noOverflow();
   await page.screenshot({ path: '../../screenshots/design-first-plan-390.png', fullPage: true });

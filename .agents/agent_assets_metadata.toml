@@ -1701,3 +1701,17 @@ mtime_ms = 1791089277157
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/4253afb6-c7e5-4ae6-93b7-c778c232067a/c5800ab6-2584-45a4-8576-6da7f95dfe42"
 storage_version_token = "1791089292904407"
 content_type = "image/png"
+
+[[outputs]]
+id = "WUINGGhgCWqSwUzxrCuUu"
+uri = "file://screenshots/mock-room-plan-review/revised-01-direction-and-layout-390.png"
+type = "image"
+title = "Revised Section 1 — Your North + Neighbor plan, 390px"
+description = "Style direction, original room-photo placeholder, what we’d change, what we’re keeping, and layout. Isolated preview only."
+logical_id = "2e50224a-24a3-4d46-854c-298cf76586d6"
+content_hash = "sha256:d7397f7394aecbf4fb4836d5b1e22a1e08c92f540457a1f96d930af627f34bee"
+size = 205643
+mtime_ms = 1791089747937
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/2e50224a-24a3-4d46-854c-298cf76586d6/ff2bd292-9374-42c7-9ad8-4ec4da1d0839"
+storage_version_token = "1791089771159463"
+content_type = "image/png"
