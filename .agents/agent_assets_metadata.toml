@@ -1664,14 +1664,14 @@ content_type = "image/png"
 id = "XOEIMcsp6djds24tBqLdq"
 uri = "file://screenshots/mock-room-plan-review/02-recommended-products-390.png"
 type = "image"
-title = "2. Recommended products — 390px"
-description = "Existing mocked sofa, rug and lighting recommendations with sample prices."
+title = "Section 2 — Sofa, rug and lighting, 390px"
+description = "Existing recommendation cards and product explanations, unchanged, in a readable 390 × 793px screenshot."
 logical_id = "4c3ac9d4-f19d-42ab-b502-8556b75d0765"
 content_hash = "sha256:108de7f16a122cc1353120c017dbdaae162063a1af631609d234c1949ef4ea9f"
 size = 47081
 mtime_ms = 1791089277137
-storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/4c3ac9d4-f19d-42ab-b502-8556b75d0765/cdfff440-1d6c-4469-aeb7-904c48317923"
-storage_version_token = "1791089291663411"
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/4c3ac9d4-f19d-42ab-b502-8556b75d0765/48d4ce61-0dc8-45cd-955e-0f07da35329a"
+storage_version_token = "1791091137550776"
 content_type = "image/png"
 
 [[outputs]]
