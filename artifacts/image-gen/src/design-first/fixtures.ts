@@ -14,7 +14,8 @@ export const HELP = [
   'Use what I already have better', 'Built-ins / millwork', 'Pull the whole space together',
 ] as const;
 export const KEEP = ['Keep most of the room', 'Keep a few pieces', 'Start fresh'] as const;
-export const STYLES = ['Warm + organic', 'Modern', 'Transitional', 'Cozy', 'Traditional', 'Light + airy', 'Moody', 'Not sure — help me decide'] as const;
+export const STYLES = ['Warm + organic', 'Modern', 'Transitional', 'Traditional', 'Not sure — help me decide'] as const;
+export const FEELS = ['Cozy + inviting', 'Light + airy', 'Warm + relaxed', 'Moody + layered', 'Clean + calm'] as const;
 
 export type Intake = {
   photoUrl: string | null; photoName: string; roomType: string;

@@ -39,7 +39,8 @@ test('design-first mobile review stays local and preserves the existing product-
   await page.getByTestId('input-keep-note').fill('Keep the existing walnut cabinet.');
   await expect(page.getByTestId('group-help').getByRole('button')).toHaveCount(11);
   await expect(page.getByTestId('group-keep').getByRole('radio')).toHaveCount(3);
-  await expect(page.getByTestId('group-style').getByRole('radio')).toHaveCount(8);
+  await expect(page.getByTestId('group-style').getByRole('radio')).toHaveCount(5);
+  await expect(page.getByTestId('group-feel').getByRole('radio')).toHaveCount(5);
   await expect(page.getByTestId('room-budget-selector')).toBeVisible();
   await imagesLoaded(); await noOverflow();
   await page.screenshot({ path: '../../screenshots/design-first-intake-390.png', fullPage: true });

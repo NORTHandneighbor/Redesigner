@@ -1603,3 +1603,17 @@ mtime_ms = 1791087261813
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/0a8dfe7d-c557-46b2-849e-e59d1a579ae1/3310e911-a9f3-4731-bab2-c9841a878485"
 storage_version_token = "1791087267228963"
 content_type = "image/png"
+
+[[outputs]]
+id = "CwQJMWXBXuhkx1t7nY3XW"
+uri = "file://screenshots/intake-review-sections/revised-style-direction-390.png"
+type = "image"
+title = "Revised Style Direction — 390px"
+description = "Separate style and space-feel questions with the requested text choices, independent selections, and thumbnail-ready choice structure. Isolated preview only."
+logical_id = "610617ea-1f90-4b3d-b989-0ffc9b1f8eef"
+content_hash = "sha256:7217ab09875130a16ea8c5057b6588f0aee9a639aa0343842c4a4a02edb20bb2"
+size = 29544
+mtime_ms = 1791087489753
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/610617ea-1f90-4b3d-b989-0ffc9b1f8eef/25068f8f-85fe-4b18-8bc4-42ddee671650"
+storage_version_token = "1791087501022395"
+content_type = "image/png"

@@ -3,8 +3,9 @@ import { RoomBudgetSelector, RoomBudgetEstimate } from '../RoomBudgetSelector';
 import { EMPTY_BUDGET, budgetTarget, estimateRoomBudget, money, type RoomBudgetSettings } from '../roomBudget';
 import {
   CONCEPT_PHOTO, DEMO_PHOTO, EMPTY_INTAKE, HELP, KEEP, MOCK_CATALOG, MOCK_LABEL, OTHER_PRODUCTS,
-  REASONS, ROOM_TYPES, SOFA_OPTIONS, STYLES, type Intake,
+  REASONS, ROOM_TYPES, SOFA_OPTIONS, type Intake,
 } from './fixtures';
+import { StyleDirectionSection } from './StyleDirectionSection';
 import './design-first.css';
 
 export type DesignFirstScreen = 'start' | 'intake' | 'plan';
@@ -27,6 +28,7 @@ export function DesignFirstPreview({ screen }: DesignFirstPreviewProps) {
   const [path, setPath] = useState<DesignFirstScreen>(() => fromPath());
   const current = screen ?? path;
   const [intake, setIntake] = useState<Intake>(EMPTY_INTAKE);
+  const [feel, setFeel] = useState<string | null>(null);
   const [budget, setBudget] = useState<RoomBudgetSettings>({ ...EMPTY_BUDGET, range: '3000-5000' });
   const [sofaIdx, setSofaIdx] = useState(0);
   const [msg, setMsg] = useState(false);
@@ -54,7 +56,7 @@ export function DesignFirstPreview({ screen }: DesignFirstPreviewProps) {
       <span className="df-brand">North + Neighbor</span>
       <Banner />
       {current === 'start' && <Start go={go} />}
-      {current === 'intake' && <IntakeScreen intake={intake} patch={patch} budget={budget} setBudget={setBudget} urlRef={urlRef} go={go} />}
+      {current === 'intake' && <IntakeScreen intake={intake} patch={patch} feel={feel} setFeel={setFeel} budget={budget} setBudget={setBudget} urlRef={urlRef} go={go} />}
       {current === 'plan' && (
         <Plan intake={intake} budget={budget} picked={picked} est={est} sofaIdx={sofaIdx}
           swap={() => setSofaIdx((i) => (i + 1) % SOFA_OPTIONS.length)} msg={msg} setMsg={setMsg} go={go} />
@@ -87,8 +89,9 @@ function Toggle({ label, on, onClick, id, role }: { label: string; on: boolean; 
 }
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, '');
 
-function IntakeScreen({ intake, patch, budget, setBudget, urlRef, go }: {
+function IntakeScreen({ intake, patch, feel, setFeel, budget, setBudget, urlRef, go }: {
   intake: Intake; patch: (p: Partial<Intake>) => void; budget: RoomBudgetSettings;
+  feel: string | null; setFeel: (value: string) => void;
   setBudget: (b: RoomBudgetSettings) => void; urlRef: React.MutableRefObject<string | null>; go: (s: DesignFirstScreen) => void;
 }) {
   const onFile = (f: File | undefined) => {
@@ -163,12 +166,8 @@ function IntakeScreen({ intake, patch, budget, setBudget, urlRef, go }: {
         </label>
       </section>
 
-      <section className="df-card" aria-labelledby="df-s6">
-        <span className="df-eyebrow">6</span><h2 className="df-h2" id="df-s6">Style direction</h2>
-        <div className="df-chips" role="radiogroup" aria-labelledby="df-s6" data-testid="group-style">
-          {STYLES.map((s) => <Toggle role="radio" key={s} label={s} on={intake.style === s} onClick={() => patch({ style: s })} id={`style-${slug(s)}`} />)}
-        </div>
-      </section>
+      <StyleDirectionSection style={intake.style} feel={feel}
+        onStyleChange={(style) => patch({ style })} onFeelChange={setFeel} />
 
       <div className="df-actions">
         <button type="submit" className="df-btn" data-testid="button-see-plan">See a sample room plan</button>

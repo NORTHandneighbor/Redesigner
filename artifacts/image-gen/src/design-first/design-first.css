@@ -18,6 +18,10 @@
 .df-chips{display:flex;flex-wrap:wrap;gap:8px;padding:0;margin:0;border:0}
 .df-chip{border:1px solid #c9c1a8;background:#fffdf6;border-radius:999px;padding:8px 14px;font-size:15px;color:#3f4528;cursor:pointer;text-align:left}
 .df-chip[aria-pressed=true],.df-chip[aria-checked=true]{background:#4a5030;color:#f6f1e4;border-color:#4a5030}
+.df-direction-question{margin-top:18px}
+.df-direction-question .df-h2{font-size:22px;line-height:1.2;margin-bottom:12px}
+.df-direction-choice{display:flex;align-items:center;gap:10px}
+.df-direction-thumbnail{width:48px;height:48px;object-fit:cover;border-radius:6px;flex-shrink:0}
 .df-field{display:block;margin:10px 0;font-size:14px;color:#55553f}
 .df-field input,.df-field select,.df-field textarea{display:block;width:100%;margin-top:4px;border:1px solid #c9c1a8;border-radius:8px;padding:8px 10px;background:#fffdf6;color:#292923}
 .df-dims{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
