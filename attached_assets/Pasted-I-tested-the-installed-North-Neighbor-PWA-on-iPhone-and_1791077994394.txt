@@ -1,0 +1,91 @@
+I tested the installed North + Neighbor PWA on iPhone and found two customer-flow issues that need to be fixed before we continue testing.
+
+1. The Room Budget feature is missing from the actual customer flow.
+
+The Room Budget feature was built and previewed, but it is not currently appearing in the live Step 2 customer product-selection experience.
+
+Please integrate the existing Room Budget feature into the real customer flow without rebuilding its logic.
+
+Place it near the top of Step 2, after the room type and before the product catalog.
+
+The customer should see:
+
+What’s your room budget?
+
+Budget choices:
+
+* Under $1,500
+* $1,500–$3,000
+* $3,000–$5,000
+* $5,000–$8,000
+* $8,000–$12,000
+* $12,000+
+* Custom
+
+Then:
+
+How flexible should we be?
+
+* Stay within my budget
+* Aim around my budget
+* Show me a few splurges
+
+Show the existing running total behavior:
+
+Room total: $X of $Y
+$Z left to work with
+
+or the existing over-budget message when applicable.
+
+Preserve all existing room-budget calculations, category allocation, ranking and selection behavior.
+
+⸻
+
+2. Customers should NOT have to scroll through the entire product catalog to reach the next step.
+
+On iPhone, Step 2 currently displays a long grid of all matching products before My Finds and Step 4. This creates excessive scrolling.
+
+Please change the mobile customer flow so the catalog is compact and intentionally browsed.
+
+Requirements:
+
+* Show a limited initial set of products per category, such as 6 items.
+* Keep Search, Categories, Filters and room-aware sorting at the top.
+* Add a clear Load more or See more products action for customers who want to continue browsing.
+* Do not remove access to any existing catalog products.
+* Preserve selected products when changing categories, filtering, loading more or moving to the next step.
+* Keep the existing 12-product selection cap.
+
+Add a clear mobile-friendly next-step action so a customer never has to reach the bottom of the entire catalog to continue.
+
+Preferred wording:
+
+Continue to room details
+
+This button can become available once the room photo is uploaded and the customer is ready to move forward. It should jump/advance to the Room and style section without losing product selections.
+
+On mobile, consider making Continue to room details a sticky bottom action while the customer browses products, as long as it does not cover product controls.
+
+⸻
+
+Desired Step 2 mobile hierarchy
+
+2. Room you are furnishing
+4. What’s your room budget?
+6. How flexible should we be?
+8. Search
+10. Categories
+12. Filters
+14. Running room total
+16. Small product result set
+18. Load more / See more products
+20. My Finds
+22. Continue to room details
+
+Do not make the user scroll through the entire catalog to continue.
+
+Do not alter the product catalog data, My Finds records, saved projects, room analysis, revision logic, render protections, or backend project storage.
+
+Do not trigger vision, planning, or paid rendering during implementation/testing.
+
+Test this specifically at 390px mobile width and show me the updated live Step 2 customer flow before making any further feature changes.

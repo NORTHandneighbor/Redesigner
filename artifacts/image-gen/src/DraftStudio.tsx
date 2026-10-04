@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { BrowseProduct } from '@workspace/catalog-browser';
 import { CustomerCatalog } from './CustomerCatalog';
+import { CustomerContinue } from './CustomerContinue';
+import { EMPTY_BUDGET, type RoomBudgetSettings } from './roomBudget';
 import { MyFinds } from './MyFinds';
 import { bindFindsToDraft, clearFindContext, findHeaders, persistFindSelection, useCustomerFinds } from './customerFinds';
 import { ProposedLayout } from './ProposedLayout';
@@ -45,6 +47,7 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
   const [uploadErr, setUploadErr] = useState<string | null>(null);
   const [picked, setPicked] = useState<Array<{ id: string; intent: string; source?: 'customer_find' }>>([]);
   const [roomType, setRoomType] = useState('living-room');
+  const [roomBudget, setRoomBudget] = useState<RoomBudgetSettings>(() => ({ ...EMPTY_BUDGET }));
   const [direction, setDirection] = useState('');
   const [mRoom, setMRoom] = useState({ w: '', l: '', c: '' });
   const [arch, setArch] = useState('');
@@ -65,6 +68,24 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
   useEffect(() => { setFormErr(null); }, [formKey]);
 
   const finds = useCustomerFinds(customer, ref?.id ?? null, ref?.token);
+  // Price-only browsing inputs, not catalog additions or changes to Find records.
+  // Include selected private Finds in the existing estimate. Foreign-currency
+  // prices remain pending rather than being silently treated as USD.
+  const budgetProducts = useMemo<BrowseProduct[]>(() => [
+    ...(catalog ?? []),
+    ...(finds.finds ?? []).filter(f => picked.some(p => p.source === 'customer_find' && p.id === f.id))
+      .map(f => ({ id: f.id, name: f.name, category: f.category, imageUrl: f.imageUrl ?? '',
+        productSubcategory: f.productSubcategory, browseCategory: f.browseCategory,
+        browseSubcategory: f.browseSubcategory,
+        price: !f.currency || f.currency.toUpperCase() === 'USD' ? f.price : null })),
+  ], [catalog, finds.finds, picked]);
+  const continueToRoomDetails = () => {
+    const heading = document.getElementById('c4');
+    if (!heading || !upload || uploading) return;
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView({ block: 'start',
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
   const restored = useRef(false);
   useEffect(() => {
     if (restored.current || !finds.finds) return;
@@ -330,12 +351,14 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
               {upload && <img src={upload.previewUrl} alt="Your uploaded room" style={{ ...img, maxWidth: 420, marginTop: 12 }} />}
             </section>
 
-            <section className="cs-card" aria-labelledby="c2">
+            <section className="cs-card" id="customer-step2" aria-labelledby="c2">
               <span className="cs-step">Step 2</span><h2 id="c2">Choose products ({picked.length}/{MAX_PICK})</h2>
               {catalogErr && <p role="alert" style={{ color: danger }}>We couldn't load the products. <button style={btn} onClick={loadCatalog} data-testid="button-retry-catalog">Try again</button></p>}
               {!catalog && !catalogErr && <p role="status">Loading products...</p>}
               {catalog && catalog.length === 0 && <p>No products are available right now.</p>}
-              {catalog && catalog.length > 0 && <CustomerCatalog products={catalog} pickedIds={picked.map((p) => p.id)} maxPick={MAX_PICK} onToggle={toggle} roomType={roomType} onRoomTypeChange={setRoomType} />}
+              {catalog && catalog.length > 0 && <CustomerCatalog products={catalog} pickedIds={picked.map((p) => p.id)} maxPick={MAX_PICK} onToggle={toggle} roomType={roomType} onRoomTypeChange={setRoomType}
+                budget={roomBudget} onBudgetChange={setRoomBudget} budgetProducts={budgetProducts} compactMobile
+                onContinueToDetails={continueToRoomDetails} canContinueToDetails={!!upload && !uploading} />}
               {picked.length >= MAX_PICK && <p style={{ fontSize: 14 }}>You've reached the {MAX_PICK}-product limit.</p>}
             </section>
 
@@ -373,9 +396,10 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
             )}
 
             <MyFinds api={finds} pickedIds={picked.map((p) => p.id)} maxPick={MAX_PICK} onToggle={toggleFind} />
+            <CustomerContinue disabled={!upload || uploading} onContinue={continueToRoomDetails} />
 
             <section className="cs-card" aria-labelledby="c4">
-              <span className="cs-step">Step 4</span><h2 id="c4">Room and style</h2>
+              <span className="cs-step">Step 4</span><h2 id="c4" tabIndex={-1}>Room and style</h2>
               <label style={{ display: 'block', marginBottom: 12 }}>Room type
                 <select style={field} value={roomType} onChange={(e) => setRoomType(e.target.value)} data-testid="select-room-type">
                   {[...ROOMS, 'bathroom', 'outdoor'].map((r) => <option key={r} value={r}>{roomName(r)}</option>)}

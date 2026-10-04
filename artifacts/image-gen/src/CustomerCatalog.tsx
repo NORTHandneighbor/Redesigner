@@ -10,6 +10,8 @@ import { RoomBudgetSelector, RoomBudgetEstimate } from './RoomBudgetSelector';
 import { recommendRoomBudget, money, type RoomBudgetSettings } from './roomBudget';
 
 const PAGE = 24;
+const COMPACT_PAGE = 6;
+const isCompact = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches;
 const ROOMS = ['living-room', 'bedroom', 'dining-room', 'kitchen', 'bathroom', 'home-office', 'entryway', 'outdoor'];
 const label = (s: string) => s.replace(/-/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
 const NUMS = [
@@ -25,15 +27,25 @@ type Props = {
   products: readonly BrowseProduct[]; pickedIds: readonly string[]; maxPick: number;
   onToggle: (id: string) => void; roomType: string; onRoomTypeChange: (value: string) => void;
   budget?: RoomBudgetSettings; onBudgetChange?: (value: RoomBudgetSettings) => void;
+  budgetProducts?: readonly BrowseProduct[]; compactMobile?: boolean;
+  onContinueToDetails?: () => void; canContinueToDetails?: boolean;
 };
 
-export function CustomerCatalog({ products, pickedIds, maxPick, onToggle, roomType, onRoomTypeChange, budget, onBudgetChange }: Props) {
+export function CustomerCatalog({ products, pickedIds, maxPick, onToggle, roomType, onRoomTypeChange, budget, onBudgetChange, budgetProducts, compactMobile = false, onContinueToDetails, canContinueToDetails = true }: Props) {
+  const [compact, setCompact] = useState(() => compactMobile && isCompact());
+  useEffect(() => {
+    if (!compactMobile) { setCompact(false); return; }
+    const mq = window.matchMedia('(max-width: 639px)');
+    const f = () => setCompact(mq.matches); f();
+    mq.addEventListener('change', f); return () => mq.removeEventListener('change', f);
+  }, [compactMobile]);
+  const PAGE_SIZE = compact ? COMPACT_PAGE : PAGE;
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
   const [subcategory, setSubcategory] = useState('all');
   const [facet, setFacet] = useState({ color: 'all', style: 'all', brand: 'all', material: 'all' });
   const [nums, setNums] = useState(EMPTY_NUMS);
-  const [shown, setShown] = useState(PAGE);
+  const [shown, setShown] = useState(PAGE_SIZE);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [compareId, setCompareId] = useState<string | null>(null);
 
@@ -64,7 +76,7 @@ export function CustomerCatalog({ products, pickedIds, maxPick, onToggle, roomTy
 
   const facets = useMemo(() => catalogFacets(products), [products]);
   const filtered = useMemo(() => filterCatalog(products, filters, roomType), [products, filters, roomType]);
-  const budgetResult = useMemo(() => budget ? recommendRoomBudget(filtered, products, pickedIds, roomType, budget) : null, [filtered, products, pickedIds, roomType, budget]);
+  const budgetResult = useMemo(() => budget ? recommendRoomBudget(filtered, budgetProducts ?? products, pickedIds, roomType, budget) : null, [filtered, products, budgetProducts, pickedIds, roomType, budget]);
   const matches = budgetResult?.products ?? filtered;
   const cats = useMemo(() => categoriesForRoom(roomType), [roomType]);
   const counts = useMemo(() => {
@@ -74,7 +86,7 @@ export function CustomerCatalog({ products, pickedIds, maxPick, onToggle, roomTy
   }, [products]);
   const subs = CATALOG_TAXONOMY.find((c) => c.id === category)?.subcategories ?? [];
   const filterKey = JSON.stringify(filters);
-  useEffect(() => { setShown(PAGE); }, [filterKey]);
+  useEffect(() => { setShown(PAGE_SIZE); }, [filterKey, roomType, PAGE_SIZE]);
   useEffect(() => { if (compareId) document.getElementById(`budget-option-${compareId}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [compareId, shown]);
 
   const active = query || category !== 'all' || Object.values(facet).some((v) => v !== 'all') || Object.values(nums).some((v) => v.trim());
@@ -86,9 +98,6 @@ export function CustomerCatalog({ products, pickedIds, maxPick, onToggle, roomTy
   return (
     <div className="cc-root" data-testid="customer-catalog">
       <div className="cc-row cc-top">
-        <label className="cc-search">Search products
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, brand, color" data-testid="input-catalog-search" />
-        </label>
         <label className="cc-room">Room you are furnishing
           <select value={roomType} onChange={(e) => onRoomTypeChange(e.target.value)} data-testid="select-browse-room-type">
             {ROOMS.includes(roomType) ? null : <option value={roomType}>{label(roomType)}</option>}
@@ -98,6 +107,12 @@ export function CustomerCatalog({ products, pickedIds, maxPick, onToggle, roomTy
       </div>
 
       {budget && onBudgetChange && <RoomBudgetSelector value={budget} onChange={onBudgetChange} />}
+
+      <div className="cc-row">
+        <label className="cc-search">Search products
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, brand, color" data-testid="input-catalog-search" />
+        </label>
+      </div>
 
       <div role="group" aria-label="Product categories" className="cc-chips" data-testid="catalog-categories">
         <button type="button" className="cc-chip" aria-pressed={category === 'all'} onClick={() => { setCategory('all'); setSubcategory('all'); }} data-testid="chip-category-all">All<span className="cc-long"> products ({products.length})</span></button>
@@ -161,6 +176,9 @@ export function CustomerCatalog({ products, pickedIds, maxPick, onToggle, roomTy
       <div className={`cc-sticky${budgetResult ? ' rb-sticky' : ''}`}><span className="cc-counter" role="status" data-testid="catalog-selection-counter">{pickedIds.length} of {maxPick} selected</span>
         {budgetResult && <RoomBudgetEstimate total={budgetResult.total} target={budgetResult.target} unknownCount={budgetResult.unknownCount} missingCount={budgetResult.missingCount} />}
       </div>
+      {onContinueToDetails && (
+        <button type="button" className="cc-btn cc-continue-short" onClick={onContinueToDetails} disabled={!canContinueToDetails} data-testid="button-continue-room-details-shortcut">Continue to room details</button>
+      )}
       {budgetResult?.target !== null && budgetResult && <details className="rb-guides" data-testid="room-budget-guides">
         <summary>How your room budget is shared</summary>
         <p>Suggested guides, not price limits. Spending more on one piece leaves less for the others. Existing selections stay yours.</p>
@@ -205,7 +223,7 @@ export function CustomerCatalog({ products, pickedIds, maxPick, onToggle, roomTy
       )}
 
       {matches.length > shown && (
-        <button type="button" className="cc-btn" onClick={() => setShown((s) => s + PAGE)} data-testid="button-load-more">Show {Math.min(PAGE, matches.length - shown)} more</button>
+        <button type="button" className="cc-btn" onClick={() => setShown((s) => s + PAGE_SIZE)} data-testid="button-load-more">Load more products ({Math.min(PAGE_SIZE, matches.length - shown)})</button>
       )}
       </div>
     </div>

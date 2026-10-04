@@ -62,3 +62,7 @@
 }
 @media (prefers-reduced-motion: no-preference) { .cc-sheet[open] .cc-sheet-panel { animation: cc-up .22s ease both; } }
 @keyframes cc-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.cc-btn { min-height: 44px; }
+.cc-btn:focus-visible, .cc-chip:focus-visible { outline: 2px solid #6b754d; outline-offset: 2px; }
+.cc-btn:disabled { opacity: .5; cursor: default; }
+.cc-continue-short { justify-self: start; background: #4a5030; color: #f6f1e4; }

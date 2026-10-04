@@ -17,8 +17,8 @@ Budget estimates use known catalog prices only; missing prices make the total pa
 
 **How to apply:** Disclose pending prices and excluded fees. Include every selection when eventually integrating the total into the full customer flow, including any explicit Customer Finds.
 
-Customer budget changes require a reviewable isolated preview before modifying live projects. Implementing and verifying budget guidance must not invoke room vision, spatial planning, or paid rendering.
+The user approved integrating the previously reviewed Room Budget into the actual customer product-selection flow on 2026-10-03. Reuse the reviewed calculations, allocations and ranking rather than rebuilding them. The isolated preview remains separate from live customer selections.
 
-**Why:** The user explicitly required seeing the desktop/mobile budget flow before applying it to live projects, without triggering those services.
+**Why:** After testing the installed iPhone app, the user reported that the reviewed budget controls were missing from live Step 2 and explicitly requested integration, while prohibiting changes to backend project storage and render protections.
 
-**How to apply:** Keep preview state separate from customer project state; obtain approval before enabling the customer integration. Never retroactively alter saved selections to fit a budget.
+**How to apply:** Budget guidance belongs after room type and before catalog browsing. Include selected private Finds in the existing total without adding them to the public catalog. Do not infer currency conversions or treat pending prices as free. Keep guidance frontend-only unless project-storage changes are explicitly authorized; never retroactively alter saved selections to fit a budget. Verification must not invoke room vision, spatial planning, or paid rendering.

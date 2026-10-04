@@ -34,3 +34,9 @@ category chips and sticky selection counter were working on iPhone.
 
 **How to apply:** Preserve these established interactions during spacing
 refinements rather than replacing the browsing controls.
+
+Mobile browsing must remain compact and intentional, with an explicit way to see more products and an early action to continue to Room and style. Customers must not have to traverse the full catalog to continue.
+
+**Why:** On 2026-10-03 the user reported that the installed iPhone flow placed the long product grid before My Finds and the next step, creating excessive scrolling.
+
+**How to apply:** Keep every product accessible through browsing/search and explicit expansion. Category, filter and pagination changes must preserve the customer's global selections and existing selection cap. Continuing to room details is navigation only, not saving, analysis, planning or rendering.
