@@ -1,0 +1,56 @@
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Outfit:wght@400;500;600;700&display=swap');
+
+:root {
+  color-scheme: light;
+  --app-font-serif: 'Instrument Serif', Georgia, serif;
+  --app-font-sans: 'Outfit', 'DM Sans', sans-serif;
+  --review-paper: #f6f1e4;
+  --review-ink: #292923;
+  --review-olive: #4a5030;
+}
+
+* { box-sizing: border-box; }
+html { min-width: 320px; min-height: 100%; background: var(--review-paper); }
+body {
+  min-width: 320px;
+  min-height: 100dvh;
+  margin: 0;
+  color: var(--review-ink);
+  background: var(--review-paper);
+  font-family: var(--app-font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+button, input, select, textarea { font: inherit; }
+button { -webkit-tap-highlight-color: transparent; }
+
+.partner-review-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0 2px;
+  padding: 8px 10px;
+  border-left: 2px solid #6b6e4d;
+  color: #55553f;
+  background: #ede8d9;
+  font-size: 12px;
+}
+.partner-review-label strong { color: #3f4528; font-weight: 600; }
+
+.nn-local-review-badge {
+  position: fixed;
+  z-index: 2;
+  top: 11px;
+  right: max(12px, calc((100vw - 460px) / 2 + 13px));
+  padding: 5px 8px;
+  border: 1px solid rgba(95, 90, 80, .42);
+  border-radius: 2px;
+  color: #514c43;
+  background: rgba(248, 245, 238, .92);
+  font-size: 9px;
+  letter-spacing: .06em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; }
+}

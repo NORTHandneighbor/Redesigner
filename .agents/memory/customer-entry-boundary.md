@@ -111,3 +111,12 @@ to distinguish a proposed direction from an intentionally requested room render.
 **How to apply:** Present style influences, change/keep recommendations and layout
 around the original photo. Isolated previews may use an original-room fixture;
 never substitute a finished inspiration photo as the apparent customer result.
+
+Partner review must be independently published in a separate project, not by
+republishing the shared production project.
+
+**Why:** Replit publishes all artifacts in a project together. The user chose
+separate review hosting to preserve production and existing customer data.
+
+**How to apply:** Prepare a standalone, test-data-only export without adding
+production routes or deployment artifacts; publish it only in its own project.

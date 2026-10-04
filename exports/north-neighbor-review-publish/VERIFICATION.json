@@ -1,0 +1,23 @@
+{
+  "mobile_viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "verified": [
+    "complete clickable journey",
+    "local photo selection",
+    "3\u20135 image style quiz and word fallback",
+    "product Keep/View/Swap preferences",
+    "sofa swap and budget changes",
+    "Adjust retains inputs",
+    "Shop scrolls without purchasing",
+    "Create room image simulation only",
+    "browser back/forward",
+    "fresh memory state after reload",
+    "saved-project storage markers unchanged",
+    "zero API requests",
+    "zero browser page errors",
+    "CSP blocks API connections, workers, and form submissions"
+  ],
+  "hosting": "Independent new project only; current production must not be republished."
+}
