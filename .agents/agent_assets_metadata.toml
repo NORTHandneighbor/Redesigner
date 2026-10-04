@@ -1575,3 +1575,17 @@ mtime_ms = 1791086702877
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/5414961b-2ba2-4416-b693-42a01e85454a/719ebf57-c850-4acd-936c-52cb6f08aeab"
 storage_version_token = "1791086712161526"
 content_type = "image/png"
+
+[[outputs]]
+id = "MnRL0tiM_CA2X3XdNeDbV"
+uri = "file://screenshots/intake-review-sections/revised-keep-390.png"
+type = "image"
+title = "What would you like to keep? — 390px"
+description = "Revised wording only in the isolated intake section. The original single-selection keep values and optional-note behavior are preserved."
+logical_id = "19bd30b9-0fdd-4f2d-8f82-e8a8cfbac963"
+content_hash = "sha256:6e429dcb2548a58f34110f26c8b7bd148a62b3aec667ec7299e0fae365e65427"
+size = 21205
+mtime_ms = 1791087052385
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/19bd30b9-0fdd-4f2d-8f82-e8a8cfbac963/64f0f4c3-574a-42e5-bf2c-71f9cf755918"
+storage_version_token = "1791087062237345"
+content_type = "image/png"

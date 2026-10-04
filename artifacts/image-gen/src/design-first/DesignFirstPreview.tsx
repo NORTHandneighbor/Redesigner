@@ -153,12 +153,13 @@ function IntakeScreen({ intake, patch, budget, setBudget, urlRef, go }: {
       </fieldset>
 
       <section className="df-card" aria-labelledby="df-s5">
-        <span className="df-eyebrow">5</span><h2 className="df-h2" id="df-s5">What should stay?</h2>
-        <div className="df-chips" role="radiogroup" aria-labelledby="df-s5" data-testid="group-keep">
-          {KEEP.map((k) => <Toggle role="radio" key={k} label={k} on={intake.keep === k} onClick={() => patch({ keep: k })} id={`keep-${slug(k)}`} />)}
+        <span className="df-eyebrow">5</span><h2 className="df-h2" id="df-s5">What would you like to keep?</h2>
+        <p className="df-note" id="df-keep-hint">We’ll design around the pieces you want to keep.</p>
+        <div className="df-chips" role="radiogroup" aria-labelledby="df-s5" aria-describedby="df-keep-hint" data-testid="group-keep">
+          {KEEP.map((k) => <Toggle role="radio" key={k} label={k === 'Keep most of the room' ? 'Keep most of the space' : k} on={intake.keep === k} onClick={() => patch({ keep: k })} id={`keep-${slug(k)}`} />)}
         </div>
-        <label className="df-field">Anything specific to keep? (optional)
-          <textarea rows={2} value={intake.keepNote} onChange={(e) => patch({ keepNote: e.target.value })} placeholder="e.g. the walnut desk and my grandmother’s lamp" data-testid="input-keep-note" />
+        <label className="df-field">Tell us what you want to keep (optional)
+          <textarea rows={2} value={intake.keepNote} onChange={(e) => patch({ keepNote: e.target.value })} placeholder="Keep the sofa, TV cabinet and rug." data-testid="input-keep-note" />
         </label>
       </section>
 
