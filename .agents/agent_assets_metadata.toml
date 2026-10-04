@@ -1477,3 +1477,73 @@ mtime_ms = 1791084138090
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/66c5e037-3f57-49ac-a890-1025c07cc2be/dfe03402-4564-4a50-b2b8-a25f217f9dd7"
 storage_version_token = "1791084209812066"
 content_type = "image/png"
+
+[[outputs]]
+id = "oLc797sfJlPS2Okqz0UAf"
+uri = "file://screenshots/intake-review-sections/02-photo-and-room-details.png"
+type = "image"
+title = "2. Photo upload + room type/details"
+description = "390px-wide, unscaled crop of the existing intake review screenshot. Design and app behavior unchanged."
+logical_id = "f1b8d09c-5dd2-409a-8829-bdcd674f0a20"
+content_hash = "sha256:8b20a24973d8d192a459545f963919511aa74c040be7542ba308c1b7cc02b4f5"
+size = 281576
+mtime_ms = 1791085980639
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/f1b8d09c-5dd2-409a-8829-bdcd674f0a20/b7384608-5258-41d7-ad2d-73ae3c0a4cf9"
+storage_version_token = "1791085993033039"
+content_type = "image/png"
+
+[[outputs]]
+id = "FyFfJFhF0uTeXVZl4CNZf"
+uri = "file://screenshots/intake-review-sections/04-measurements-and-budget.png"
+type = "image"
+title = "4. Measurements + room budget"
+description = "390px-wide, unscaled crop of the existing intake review screenshot. Design and app behavior unchanged."
+logical_id = "53e47ca5-56fe-4772-a206-4052928ee9e4"
+content_hash = "sha256:df10fb36cabf7714f3c53abfea52639cc498283d78eaa23c565ba5ebfb2d477e"
+size = 36014
+mtime_ms = 1791085980647
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/53e47ca5-56fe-4772-a206-4052928ee9e4/f63f5ff8-4dfe-4181-90fd-8bc2fd6ba72e"
+storage_version_token = "1791085993665981"
+content_type = "image/png"
+
+[[outputs]]
+id = "-eBHNGqZZtein8ZIcH0Me"
+uri = "file://screenshots/intake-review-sections/06-help-priorities.png"
+type = "image"
+title = "6. What would you like help with?"
+description = "390px-wide, unscaled crop of the existing intake review screenshot. Design and app behavior unchanged."
+logical_id = "e107bbd9-5175-4f60-bbd4-9277d8bd3947"
+content_hash = "sha256:7fac63bb55448dccd0ea4706508afd323d2abadc25ee1d80350f77483c412ebe"
+size = 22640
+mtime_ms = 1791085980655
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/e107bbd9-5175-4f60-bbd4-9277d8bd3947/8cd4275e-f00c-4382-bf76-9f2ebfc11d98"
+storage_version_token = "1791085994275388"
+content_type = "image/png"
+
+[[outputs]]
+id = "-VsINXyYSdN8qqfqXU3Pp"
+uri = "file://screenshots/intake-review-sections/08-what-should-stay.png"
+type = "image"
+title = "8. What should stay?"
+description = "390px-wide, unscaled crop of the existing intake review screenshot. Design and app behavior unchanged."
+logical_id = "45f2b282-9898-4d77-824b-f0162b0ba132"
+content_hash = "sha256:db9d21185e3642e7e9a0a92caf12e073acbed687a1cae2333a45d232eac6fe56"
+size = 18048
+mtime_ms = 1791085980663
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/45f2b282-9898-4d77-824b-f0162b0ba132/9e65c963-a516-47d9-ab61-6ae903f2a4d4"
+storage_version_token = "1791085994906235"
+content_type = "image/png"
+
+[[outputs]]
+id = "B916JJE-eINEeOJagsdnF"
+uri = "file://screenshots/intake-review-sections/10-style-and-continue.png"
+type = "image"
+title = "10. Style direction + continue"
+description = "390px-wide, unscaled crop of the existing intake review screenshot. Design and app behavior unchanged."
+logical_id = "29125676-d3a0-4951-883c-6d5662a7687d"
+content_hash = "sha256:c235435f42aac71049afc152eb32a050bea84a5c5a732717a38d2afd89a648e6"
+size = 25907
+mtime_ms = 1791085980671
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/29125676-d3a0-4951-883c-6d5662a7687d/807e4f60-9290-4e38-a77a-98f2a6f973cf"
+storage_version_token = "1791085995533499"
+content_type = "image/png"
