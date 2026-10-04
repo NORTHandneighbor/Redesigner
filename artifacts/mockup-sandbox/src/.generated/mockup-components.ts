@@ -3,5 +3,13 @@ type ModuleMap = Record<string, () => Promise<Record<string, unknown>>>;
 export const modules: ModuleMap = {
   "./components/mockups/north-neighbor-homepage/HomepageApproval.tsx": () => import("../components/mockups/north-neighbor-homepage/HomepageApproval.tsx"),
   "./components/mockups/north-neighbor-mobile-welcome/MobileWelcomeApproval.tsx": () => import("../components/mockups/north-neighbor-mobile-welcome/MobileWelcomeApproval.tsx"),
-  "./components/mockups/north-neighbor-mobile-welcome/SpaceStart.tsx": () => import("../components/mockups/north-neighbor-mobile-welcome/SpaceStart.tsx")
+  "./components/mockups/north-neighbor-mobile-welcome/SpaceStart.tsx": () => import("../components/mockups/north-neighbor-mobile-welcome/SpaceStart.tsx"),
+  "./components/mockups/north-neighbor-studio/Budget.tsx": () => import("../components/mockups/north-neighbor-studio/Budget.tsx"),
+  "./components/mockups/north-neighbor-studio/Current.tsx": () => import("../components/mockups/north-neighbor-studio/Current.tsx"),
+  "./components/mockups/north-neighbor-studio/HelpKeep.tsx": () => import("../components/mockups/north-neighbor-studio/HelpKeep.tsx"),
+  "./components/mockups/north-neighbor-studio/Pieces.tsx": () => import("../components/mockups/north-neighbor-studio/Pieces.tsx"),
+  "./components/mockups/north-neighbor-studio/Plan.tsx": () => import("../components/mockups/north-neighbor-studio/Plan.tsx"),
+  "./components/mockups/north-neighbor-studio/Start.tsx": () => import("../components/mockups/north-neighbor-studio/Start.tsx"),
+  "./components/mockups/north-neighbor-studio/Style.tsx": () => import("../components/mockups/north-neighbor-studio/Style.tsx"),
+  "./components/mockups/north-neighbor-studio/YourSpace.tsx": () => import("../components/mockups/north-neighbor-studio/YourSpace.tsx")
 };

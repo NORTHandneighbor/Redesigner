@@ -1,0 +1,20 @@
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Outfit:wght@300;400;500;600;700&display=swap');
+
+.nn-studio-current {
+  --background: 40 25% 96%;
+  --foreground: 20 15% 15%;
+  --border: 40 10% 88%;
+  --card: 40 30% 98%;
+  --card-foreground: 20 15% 15%;
+  --primary: 25 20% 30%;
+  --primary-foreground: 40 25% 96%;
+  --secondary: 40 15% 90%;
+  --muted: 40 15% 90%;
+  --muted-foreground: 20 10% 45%;
+  --accent: 30 20% 85%;
+  --app-font-sans: 'Outfit', sans-serif;
+  --app-font-serif: 'Instrument Serif', serif;
+  min-height: 100dvh;
+  background: hsl(var(--background));
+  font-family: var(--app-font-sans);
+}
