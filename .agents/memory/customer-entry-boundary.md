@@ -79,6 +79,19 @@ patios, built-ins, corners and other home areas on 2026-10-03.
 **How to apply:** Keep “Design my space” as the primary opening CTA. Start-screen
 design revisions remain isolated previews until live integration is approved.
 
+The NN watermark is a restrained brand motif for the whole customer journey,
+not a full logo repeated on every card. Keep the experience light and editorial;
+tonal decoration must never compete with content or controls.
+
+**Why:** On 2026-10-04 the user extended the watermark direction beyond the
+start screen to account/saved projects, empty/loading states and plan summaries,
+while explicitly prioritizing usability and readability over monogram repetition.
+
+**How to apply:** Use warm ivory/cream surfaces with muted taupe, stone, charcoal
+and blue-gray accents. Apply faint watermark details selectively in background
+areas, not as a dark overall theme. This brand direction does not by itself
+override the separate requirement for approval before production integration.
+
 When revising a selected canvas start-screen frame, ensure that frame displays
 the isolated revision, rather than only presenting a different off-screen frame.
 An artifact iframe can have its canvas URL pointed at the sandbox preview
