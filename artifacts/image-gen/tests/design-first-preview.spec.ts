@@ -87,6 +87,27 @@ test('design-first mobile review stays local and preserves the existing product-
   await expect(page.getByTestId('text-mock-banner')).toHaveCount(0);
   await expect(page.getByTestId('text-image-not-connected')).toHaveCount(0);
   await expect(page.getByTestId('section-pieces').locator('li')).toHaveCount(5);
+  for (const id of ['mock-sofa-a', 'mock-rug', 'mock-lamp']) {
+    const card = page.getByTestId(`card-product-${id}`);
+    await expect(card).toContainText('Why we chose it');
+    await expect(card).not.toContainText(/mocked|sample price|review mode|unavailable/i);
+    await expect(card.getByRole('button', { name: 'Keep this', exact: true })).toBeVisible();
+    await expect(card.getByRole('button', { name: 'Swap', exact: true })).toBeVisible();
+    await expect(card.getByRole('button', { name: 'View product', exact: true })).toBeVisible();
+  }
+  await page.getByTestId('button-keep-mock-rug').click();
+  await expect(page.getByTestId('button-keep-mock-rug')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('button-keep-mock-rug').click();
+  await page.getByTestId('button-view-product-mock-rug').click();
+  await expect(page.getByTestId('dialog-product-mock-rug')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('dialog-product-mock-rug')).not.toBeVisible();
+  await page.getByTestId('button-swap-mock-lamp').click();
+  await page.getByTestId('select-swap-budget-mock-lamp').selectOption({ label: 'Lower cost' });
+  await page.getByTestId('button-note-preference-mock-lamp').click();
+  await expect(page.getByTestId('dialog-product-mock-lamp')).toContainText('Lower cost');
+  await page.getByTestId('button-close-swap-mock-lamp').click();
+  await expect(page.getByTestId('text-budget-total')).toHaveText('$3,840');
   await imagesLoaded(); await noOverflow();
   await page.screenshot({ path: '../../screenshots/design-first-plan-390.png', fullPage: true });
 

@@ -1715,3 +1715,17 @@ mtime_ms = 1791089747937
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/2e50224a-24a3-4d46-854c-298cf76586d6/ff2bd292-9374-42c7-9ad8-4ec4da1d0839"
 storage_version_token = "1791089771159463"
 content_type = "image/png"
+
+[[outputs]]
+id = "xuxS-pwaIc_pi1OEjlmCi"
+uri = "file://screenshots/mock-room-plan-review/revised-02-recommended-products-390.png"
+type = "image"
+title = "Revised Section 2 — Designer recommendations, 390px"
+description = "Sofa, rug and lighting cards with prices, personalized “Why we chose it” explanations, and Keep this, Swap, View product actions. Isolated preview only."
+logical_id = "ebf462f0-d5a8-4c12-b88b-02b2f1c3ee74"
+content_hash = "sha256:04db62730ebe49fd6af42ab89dcb3b05232749f90c146b7d2b81a94564918465"
+size = 59495
+mtime_ms = 1791091471285
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/ebf462f0-d5a8-4c12-b88b-02b2f1c3ee74/3b92aeca-c3b9-4b47-9d60-39534de0bd0a"
+storage_version_token = "1791091500051067"
+content_type = "image/png"

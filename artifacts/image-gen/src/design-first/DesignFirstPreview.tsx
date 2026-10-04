@@ -7,6 +7,7 @@ import {
 } from './fixtures';
 import { RoomPlanDirectionSection } from './RoomPlanDirectionSection';
 import { StyleDirectionSection } from './StyleDirectionSection';
+import { DesignerRecommendationCard } from './DesignerRecommendationCard';
 import './design-first.css';
 
 export type DesignFirstScreen = 'start' | 'intake' | 'plan';
@@ -191,19 +192,22 @@ function Plan({ intake, budget, picked, est, sofaIdx, swap, msg, setMsg, go }: {
 
       <section className="df-card" aria-labelledby="df-pieces-h" ref={piecesRef} tabIndex={-1} data-testid="section-pieces">
         <h2 className="df-h2" id="df-pieces-h">The pieces we chose</h2>
-        <p className="df-note">{MOCK_LABEL}</p>
-        <ul className="df-list">
+        <ul className="df-list" data-testid="section-recommendations">
           {picked.map((p) => (
-            <li className="df-prod" key={p.id} data-testid={`card-product-${p.id}`}>
-              <img src={p.imageUrl} alt={`Illustration of ${p.name}`} />
-              <div>
-                <span className="df-tag">{p.slot} · mocked</span>
-                <h3>{p.name}</h3>
-                <span className="df-price" data-testid={`text-price-${p.id}`}>{typeof p.price === 'number' ? `${money(p.price)} sample price` : 'Price pending'}</span>
-                <p>{p.why}</p>
-                <p className="df-note">Shop link: unavailable in review mode.</p>
-              </div>
-            </li>
+            p.slot === 'Sofa' || p.slot === 'Rug' || p.slot === 'Lighting'
+              ? <DesignerRecommendationCard key={p.id} product={p} intakeStyle={intake.style} />
+              : (
+                <li className="df-prod" key={p.id} data-testid={`card-product-${p.id}`}>
+                  <img src={p.imageUrl} alt={`Illustration of ${p.name}`} />
+                  <div>
+                    <span className="df-tag">{p.slot} · mocked</span>
+                    <h3>{p.name}</h3>
+                    <span className="df-price" data-testid={`text-price-${p.id}`}>{typeof p.price === 'number' ? `${money(p.price)} sample price` : 'Price pending'}</span>
+                    <p>{p.why}</p>
+                    <p className="df-note">Shop link: unavailable in review mode.</p>
+                  </div>
+                </li>
+              )
           ))}
         </ul>
       </section>
