@@ -1,0 +1,93 @@
+I want to make the existing North + Neighbor Image Studio customer experience installable on iPhone as a Progressive Web App (PWA) so I can test it like a real app from the Home Screen.
+
+Important: Do not rebuild the app. Do not change the current customer workflow, backend logic, saved projects, product catalog, My Finds, Room Budget, measurements, planning, image-generation logic, revision flow, draft history, or render protections.
+
+This should be an app-shell / installation pass only.
+
+Please:
+
+2. Configure the existing customer-facing app as an installable PWA.
+4. Add a proper web app manifest with:
+
+* App name: North + Neighbor
+* Short name: NN
+* Display: standalone
+* Orientation: portrait-friendly, but do not unnecessarily block landscape
+* Start URL: the main customer experience, not Replit/admin/developer screens
+* Scope restricted to the customer app
+* Theme/background colors that match the existing warm North + Neighbor interface
+
+4. Add the iOS-specific metadata needed for the best Home Screen experience in Safari, including:
+
+* Apple mobile web app capable
+* Appropriate status-bar behavior
+* Apple touch icon support
+* Proper viewport and safe-area handling
+
+5. Create temporary North + Neighbor app icons using the current branding only. Do not redesign the logo or brand. We can replace production icon assets later.
+7. When launched from the iPhone Home Screen, the app should:
+
+* open without normal Safari browser chrome
+* feel full-screen / standalone
+* preserve the existing mobile design
+* respect iPhone safe areas
+* handle the bottom home indicator correctly
+* keep modals and bottom sheets usable
+* keep scrolling and keyboard behavior clean
+* keep photo/file uploads working
+
+7. Preserve all existing project behavior exactly:
+
+* Saved projects
+* Private resume links
+* Room photos
+* Measurements
+* Room Budget settings
+* Catalog selections
+* My Finds
+* Placement notes
+* Prepared arrangements
+* Drafts
+* Revision history
+
+8. Do not create a separate second version of customer project storage for the PWA. The installed app must use the same existing project data as the browser experience.
+10. Test reopening the installed app after closing it. It should return the customer to the normal app experience and allow them to reopen saved projects safely.
+12. Make sure internal navigation stays inside the installed app where appropriate.
+
+External retailer/product links may open externally in Safari when needed.
+
+11. Do not expose:
+
+* Replit developer controls
+* internal debug pages
+* test fixture pages
+* screenshot galleries
+* admin/developer routes
+
+through normal customer navigation.
+
+12. Do not add aggressive offline caching that could cause customers to see stale catalog data, stale saved-project state, or an outdated draft. If a service worker is required for installability, keep caching conservative and safe for this dynamic app.
+14. Do not trigger:
+
+* vision
+* room analysis
+* planning
+* image generation
+* paid rendering
+
+during implementation or testing.
+
+14. Test at common iPhone widths, including approximately 375px, 390px and 430px.
+16. Confirm that installation works using:
+    Safari → Share → Add to Home Screen
+
+When finished, stop and give me:
+
+* the exact customer URL to open on my iPhone
+* confirmation that the PWA is installable
+* confirmation that it opens in standalone mode
+* the exact iPhone installation steps
+* confirmation that existing saved-project behavior remains unchanged
+* screenshots of the installed/mobile experience if available
+
+Do not publish to an app store and do not convert this into a native iOS app. This is only to let us test the current North + Neighbor experience like an installed mobile app.

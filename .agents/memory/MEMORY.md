@@ -59,3 +59,4 @@
 - [Focused UI evidence](focused-ui-evidence.md) — capture native dialogs and review panels directly; full-page captures bury fixed overlays and become unreadable when scaled.
 - [Asset registration after restoration](asset-registration-restoration.md) — successful file generation before a runtime restore does not prove the deliverable still exists.
 - [Room Budget policy](room-budget-policy.md) — whole-room guidance, not item caps; preserve selections, disclose pending prices, and review in isolation before live integration.
+- [Customer PWA boundary](customer-pwa-boundary.md) — installation-only; iOS storage may be separate, so reuse private resume links and keep dynamic state uncached.

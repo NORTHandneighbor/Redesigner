@@ -1,0 +1,26 @@
+/* Customer-only shell insets. Business components and their scroll/keyboard
+   handlers are unchanged; env() is zero on screens without a cutout. */
+html[data-nn-customer-app] {
+  background: #fbf8ef;
+  min-height: 100%;
+  scroll-padding-top: env(safe-area-inset-top, 0px);
+  scroll-padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+html[data-nn-customer-app] body { background: #fbf8ef; min-height: 100dvh; }
+html[data-nn-customer-app] .cs-root {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+}
+html[data-nn-customer-app] .cc-sheet-head,
+html[data-nn-customer-app] .cc-sheet-body,
+html[data-nn-customer-app] .cc-sheet-foot {
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+/* A development-only convenience is not customer navigation. This does not
+   remove developer records or alter the separate developer experience. */
+html[data-nn-customer-app] details:has([data-testid="open-developer-project"]),
+html[data-nn-customer-app] vite-error-overlay,
+html[data-nn-customer-app] #replit-dev-banner { display: none !important; }

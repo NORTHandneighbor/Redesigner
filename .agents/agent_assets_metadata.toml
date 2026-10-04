@@ -1337,3 +1337,17 @@ mtime_ms = 1791072923102
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/edf970f0-c045-49ca-9e7d-b97ebe2acbe1/db754113-6aa6-42ec-8bd3-0c4ae087dcd5"
 storage_version_token = "1791072924174859"
 content_type = "text/html"
+
+[[outputs]]
+id = "kpbb1pW_hpA-_hkB2vJ7X"
+uri = "file://screenshots/customer-pwa-shell/mobile-customer-390.jpg"
+type = "image"
+title = "North + Neighbor — mobile browser preview"
+description = "390px customer screen with the installation shell. Browser screenshot, not evidence of a physical iPhone Home Screen installation."
+logical_id = "6b4ecb34-3ea6-45df-9b12-d6fff2fd2960"
+content_hash = "sha256:ad588584a9f4880c33d260788fe20371a538a671807e0c3dec7a0f80bdff9f5e"
+size = 49838
+mtime_ms = 1791074011631
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/6b4ecb34-3ea6-45df-9b12-d6fff2fd2960/9f27bee8-e66b-49f1-b549-786fb4cddf28"
+storage_version_token = "1791074068461870"
+content_type = "image/jpeg"

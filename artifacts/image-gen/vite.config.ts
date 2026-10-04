@@ -41,9 +41,20 @@ export default defineConfig({
               root: path.resolve(import.meta.dirname, '..'),
             }),
           ),
-          await import('@replit/vite-plugin-dev-banner').then((m) =>
-            m.devBanner(),
-          ),
+          await import('@replit/vite-plugin-dev-banner').then((m) => {
+            const plugin = m.devBanner();
+            const hook = plugin.transformIndexHtml;
+            if (typeof hook !== 'function') throw new Error('Unexpected development banner HTML hook');
+            return {
+              ...plugin,
+              transformIndexHtml(html, context) {
+                const customer = `${basePath.replace(/\/+$/, '')}/customer`;
+                const requestPath = (context.originalUrl ?? context.path).split('?')[0].replace(/\/+$/, '');
+                if (requestPath === customer || requestPath === `${customer}/start`) return html;
+                return hook.call(this, html, context);
+              },
+            };
+          }),
         ]
       : []),
   ],
