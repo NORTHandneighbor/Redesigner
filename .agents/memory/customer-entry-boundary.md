@@ -78,3 +78,15 @@ patios, built-ins, corners and other home areas on 2026-10-03.
 
 **How to apply:** Keep “Design my space” as the primary opening CTA. Start-screen
 design revisions remain isolated previews until live integration is approved.
+
+When revising a selected canvas start-screen frame, ensure that frame displays
+the isolated revision, rather than only presenting a different off-screen frame.
+An artifact iframe can have its canvas URL pointed at the sandbox preview
+without changing the live app.
+
+**Why:** Presenting a separate revised frame left the selected mobile artifact
+showing its original photograph, prompting repeated requests to remove it.
+
+**How to apply:** Inspect the selected frame's actual URL, update its canvas
+preview when requested, and verify the resulting frame URL. Do not edit live
+app code to solve an isolated-preview display mismatch.
