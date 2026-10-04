@@ -119,7 +119,7 @@ function IntakeScreen({ intake, patch, budget, setBudget, urlRef, go }: {
       </section>
 
       <section className="df-card" aria-labelledby="df-s2">
-        <span className="df-eyebrow">2</span><h2 className="df-h2" id="df-s2">Room details</h2>
+        <span className="df-eyebrow">2</span><h2 className="df-h2" id="df-s2">Tell us about your space</h2>
         <label className="df-field">Room type
           <select value={intake.roomType} onChange={(e) => patch({ roomType: e.target.value })} data-testid="select-room-type">
             {ROOM_TYPES.map(([id, l]) => <option key={id} value={id}>{l}</option>)}
@@ -132,12 +132,16 @@ function IntakeScreen({ intake, patch, budget, setBudget, urlRef, go }: {
             </label>
           ))}
         </div>
-        <p className="df-note">Measurements are optional, but they help us check fit and spacing more accurately.</p>
+        <p className="df-note">Measurements are optional, but they help us recommend pieces that fit better.</p>
       </section>
 
       <div className="df-card" style={{ padding: 0, border: 0, background: 'none' }}>
         <span className="df-eyebrow" style={{ marginTop: 16 }}>3 · Room budget</span>
-        <RoomBudgetSelector value={budget} onChange={setBudget} />
+        <RoomBudgetSelector value={budget} onChange={setBudget} copy={{
+          heading: 'What would you like to spend?',
+          flexibility: 'How closely should we stick to it?',
+          helper: 'This is your budget for the whole space. We’ll balance your selections across the room.',
+        }} />
       </div>
 
       <fieldset className="df-card" aria-labelledby="df-s4">

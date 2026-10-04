@@ -1547,3 +1547,17 @@ mtime_ms = 1791085980671
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/29125676-d3a0-4951-883c-6d5662a7687d/807e4f60-9290-4e38-a77a-98f2a6f973cf"
 storage_version_token = "1791085995533499"
 content_type = "image/png"
+
+[[outputs]]
+id = "ze0toE8ATkeNEm7Mguw-e"
+uri = "file://screenshots/intake-review-sections/revised-room-details-budget-390.png"
+type = "image"
+title = "Revised Room Details + Budget — 390px"
+description = "Updated wording only in the isolated intake preview. Existing measurements, budget ranges, Custom option, flexibility choices and logic are preserved."
+logical_id = "b042014e-c7d3-4218-bf68-fc1b54380a13"
+content_hash = "sha256:b68eae9d6033dd3952d83702b0c131a60362fad73a550b597afeaa73c543ecb1"
+size = 38963
+mtime_ms = 1791086349589
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/b042014e-c7d3-4218-bf68-fc1b54380a13/d5213695-b231-4bee-8159-6bf6c6d765c9"
+storage_version_token = "1791086359979877"
+content_type = "image/png"

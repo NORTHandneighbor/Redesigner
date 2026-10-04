@@ -10,9 +10,14 @@ const PREFS = [
   ['splurge', 'Show me a few splurges'],
 ] as const;
 
-type SelectorProps = { value: RoomBudgetSettings; onChange: (value: RoomBudgetSettings) => void };
+type SelectorProps = {
+  value: RoomBudgetSettings;
+  onChange: (value: RoomBudgetSettings) => void;
+  copy?: { heading: string; flexibility: string; helper: string };
+};
 
-export function RoomBudgetSelector({ value, onChange }: SelectorProps) {
+export function RoomBudgetSelector({ value, onChange, copy }: SelectorProps) {
+  const heading = copy?.heading ?? 'What’s your room budget?';
   const raw = value.customAmount.trim();
   const custom = value.range === 'custom';
   const invalid = custom && raw !== '' && budgetTarget(value) === null;
@@ -21,12 +26,12 @@ export function RoomBudgetSelector({ value, onChange }: SelectorProps) {
   return (
     <section className="rb-root" aria-label="Room budget" data-testid="room-budget-selector">
       <div className="rb-head">
-        <h3 className="rb-title" id="rb-range-title">What’s your room budget?</h3>
+        <h3 className="rb-title" id="rb-range-title">{heading}</h3>
         {chosen && (
           <button type="button" className="rb-clear" onClick={() => pick('none')} data-testid="button-clear-budget">Clear budget</button>
         )}
       </div>
-      <div className="rb-pills" role="group" aria-labelledby="rb-range-title" aria-label="What’s your room budget?" data-testid="select-room-budget">
+      <div className="rb-pills" role="group" aria-labelledby="rb-range-title" aria-label={heading} data-testid="select-room-budget">
         {BUDGET_RANGES.map((r) => (
           <button key={r.id} type="button" className="rb-pill" aria-pressed={value.range === r.id} onClick={() => pick(r.id)} data-testid={`budget-range-${r.id}`}>{r.label}</button>
         ))}
@@ -40,12 +45,12 @@ export function RoomBudgetSelector({ value, onChange }: SelectorProps) {
           {invalid && <span id="rb-err" role="alert" className="rb-err">Enter a positive dollar amount, up to two decimals.</span>}
         </label>
       )}
-      <label className="rb-field">How flexible should we be?
+      <label className="rb-field">{copy?.flexibility ?? 'How flexible should we be?'}
         <select value={value.preference} onChange={(e) => onChange({ ...value, preference: e.target.value as RoomBudgetSettings['preference'] })} data-testid="select-budget-preference">
           {PREFS.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
         </select>
       </label>
-      <p className="rb-lead">This is your budget for the whole room. We’ll balance your selections across the space.</p>
+      <p className="rb-lead">{copy?.helper ?? 'This is your budget for the whole room. We’ll balance your selections across the space.'}</p>
       <details className="rb-fine">
         <summary>About these numbers</summary>
         <p>Ranges use their upper end as your target ($12,000+ starts at $12,000), and a custom amount lets you set your own. Totals leave out tax and shipping, and pieces without a price are never counted as zero.</p>
