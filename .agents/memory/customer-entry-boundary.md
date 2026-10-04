@@ -47,8 +47,24 @@ state or transfer conflicts between selections. Fresh starts still ignore saved
 references. Explicitly opening an already-authorized developer selection is a
 development-only exception, never automatic customer inheritance.
 
-The main start screen prioritizes Step 1, Your room photo. Saved Projects is secondary navigation, not a large inline Resume card.
+Saved Projects is secondary navigation, not a large inline Resume card.
 
 **Why:** On 2026-10-03 the user explicitly requested a simpler start screen that prioritizes a new room while keeping saved projects easily accessible.
 
 **How to apply:** Keep the existing saved-project list, Open project, private-link field and Open from link behind a compact panel or separate screen. Navigation changes must not replace project storage, change private-link identity, or introduce automatic analysis or rendering.
+
+North + Neighbor's requested direction is a design guide first and a shopping
+tool second. “Design my room” is the intended dominant entry; “I already have
+pieces in mind” preserves the existing catalog/My Finds flow as the secondary path.
+
+**Why:** The user explicitly said customers should not need to know which sofa,
+rug or light they need before using the app, and requested a change in hierarchy,
+not removal or reconstruction of the existing systems.
+
+**How to apply:** Keep room photo/details, existing whole-room budget and
+flexibility, help priorities, keep intent and style direction as a short intake.
+The requested design-first screens are review-only with mocked/test data until
+the user approves connecting them; do not treat approval of the existing
+product-first flow as authorization for live vision, planning or paid rendering
+in this new entry path. Preserve saved projects, fit/placement rules, revisions,
+product variants, affiliate links and PWA behavior.

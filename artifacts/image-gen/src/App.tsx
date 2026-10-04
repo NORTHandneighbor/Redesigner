@@ -10,6 +10,7 @@ import { DraftReview } from './DraftReview';
 import { DraftStudio } from './DraftStudio';
 import { CustomerProjects } from './CustomerProjects';
 import { RoomBudgetPreview } from './RoomBudgetPreview';
+import { DesignFirstPreview } from './design-first/DesignFirstPreview';
 
 const queryClient = new QueryClient();
 
@@ -1988,10 +1989,14 @@ function App() {
   const customerRoot = `${import.meta.env.BASE_URL}customer`.replace(/\/+$/, '');
   const customerRoute = customerPath === customerRoot || customerPath === `${customerRoot}/start`;
   const budgetPreviewRoute = customerPath === `${customerRoot}/budget-preview`;
+  const designPreviewRoute = customerPath === `${customerRoot}/design-preview` ||
+    customerPath === `${customerRoot}/design-preview/intake` || customerPath === `${customerRoot}/design-preview/plan`;
   useEffect(() => {
     if (customerRoute) document.title = 'North + Neighbor | Image Studio';
     if (budgetPreviewRoute) document.title = 'North + Neighbor | Room Budget Preview';
-  }, [customerRoute, budgetPreviewRoute]);
+    if (designPreviewRoute) document.title = 'North + Neighbor | Design My Room Preview';
+  }, [customerRoute, budgetPreviewRoute, designPreviewRoute]);
+  if (designPreviewRoute) return <DesignFirstPreview />;
   if (budgetPreviewRoute) return <RoomBudgetPreview />;
   if (customerRoute) return <CustomerProjects freshStart={customerPath.endsWith('/start')} />;
   if (window.location.search.includes('draft=1')) return <DraftStudio />;
