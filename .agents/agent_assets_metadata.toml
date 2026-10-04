@@ -1729,3 +1729,17 @@ mtime_ms = 1791091471285
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/ebf462f0-d5a8-4c12-b88b-02b2f1c3ee74/3b92aeca-c3b9-4b47-9d60-39534de0bd0a"
 storage_version_token = "1791091500051067"
 content_type = "image/png"
+
+[[outputs]]
+id = "aeaXKY1D8C6kQdinnrMOy"
+uri = "file://screenshots/design-my-space-walkthrough/north-neighbor-design-my-space-390.html"
+type = "html"
+title = "Complete 390px Design My Space walkthrough"
+description = "All ten current isolated stages in one readable, self-contained scrollable flow, with jump links. Screenshots only; no redesign or live connections."
+logical_id = "2c813fd5-f5c7-4c19-88c1-136ca1b97219"
+content_hash = "sha256:171801c08857f5e155f094a97c9f5d6cd5610b34365ce09bd984a7143f9cec30"
+size = 1570320
+mtime_ms = 1791091947799
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/2c813fd5-f5c7-4c19-88c1-136ca1b97219/acc1ba94-4387-40ed-8105-57d70c7c6917"
+storage_version_token = "1791092027779528"
+content_type = "text/html"

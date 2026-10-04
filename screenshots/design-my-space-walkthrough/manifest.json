@@ -1,0 +1,92 @@
+{
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "isolation": "Static screenshots of current local-only preview screens. No live services or API calls.",
+  "example": {
+    "room": "Living room",
+    "width": 16,
+    "length": 14,
+    "ceiling": 9,
+    "budget": 5000,
+    "keep": "Existing walnut cabinet",
+    "influences": [
+      "Warm + organic",
+      "Transitional",
+      "Modern farmhouse"
+    ]
+  },
+  "stages": [
+    {
+      "number": 1,
+      "title": "Start screen",
+      "file": "01-start-390.png",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "number": 2,
+      "title": "Room photo upload",
+      "file": "02-photo-upload-390.png",
+      "width": 390,
+      "height": 540
+    },
+    {
+      "number": 3,
+      "title": "Room details + measurements",
+      "file": "03-room-details-390.png",
+      "width": 390,
+      "height": 342
+    },
+    {
+      "number": 4,
+      "title": "Budget",
+      "file": "04-budget-390.png",
+      "width": 390,
+      "height": 357
+    },
+    {
+      "number": 5,
+      "title": "What would you like help with?",
+      "file": "05-help-390.png",
+      "width": 390,
+      "height": 502
+    },
+    {
+      "number": 6,
+      "title": "What would you like to keep?",
+      "file": "06-keep-390.png",
+      "width": 390,
+      "height": 354
+    },
+    {
+      "number": 7,
+      "title": "Visual style quiz",
+      "file": "07-visual-style-quiz-390.png",
+      "width": 390,
+      "height": 1569
+    },
+    {
+      "number": 8,
+      "title": "Your North + Neighbor plan",
+      "file": "08-your-plan-390.png",
+      "width": 390,
+      "height": 1101
+    },
+    {
+      "number": 9,
+      "title": "Product recommendations",
+      "file": "09-recommendations-390.png",
+      "width": 390,
+      "height": 1906
+    },
+    {
+      "number": 10,
+      "title": "Budget summary + Why this works + next actions",
+      "file": "10-budget-and-actions-390.png",
+      "width": 390,
+      "height": 901
+    }
+  ]
+}
