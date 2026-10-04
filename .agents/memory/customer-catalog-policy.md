@@ -53,3 +53,18 @@ copy, while explicitly preserving the recommendation logic and customer flow.
 Adding metadata must not silently introduce new eligibility filters or change
 the ranking policy. This mock-catalog request does not authorize replacing
 the live catalog, creating affiliate connections or altering production data.
+
+Product imports must treat URL-specified size, material and configuration as
+part of product identity, not accept a default variant's metadata.
+
+**Why:** On 2026-10-04 the user explicitly required variant-specific imports,
+retailer-authored dimensions, separate original affiliate and canonical URLs,
+and unknown values rather than invented data.
+
+**How to apply:** Match the requested variant before accepting its price,
+images, dimensions or availability. Use retailer dimensions rather than
+photo-based size estimates. Preserve the original affiliate URL verbatim,
+including tracking parameters, separately from cleaned product URLs. If
+variant identity or a field cannot be reliably verified, flag it for review
+and leave it unknown. Present the extracted record for approval before
+changing importer behavior when the user requests an inspection first.
