@@ -90,3 +90,13 @@ showing its original photograph, prompting repeated requests to remove it.
 **How to apply:** Inspect the selected frame's actual URL, update its canvas
 preview when requested, and verify the resulting frame URL. Do not edit live
 app code to solve an isolated-preview display mismatch.
+
+The isolated style intake is an image-led discovery quiz, with 3–5 selections,
+a blended interpretation panel and a word-based fallback.
+
+**Why:** The user explicitly approved the selection approach and interpretation
+panel, because customers should not need design vocabulary to discover a style.
+
+**How to apply:** Visual refinements must preserve this behavior. Review approval
+does not authorize live imagery services, vision, scoring, planning or rendering;
+use local realistic reference placeholders until connection is explicitly approved.

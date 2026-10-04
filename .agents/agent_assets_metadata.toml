@@ -1631,3 +1631,17 @@ mtime_ms = 1791088191958
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/d6722e0a-4722-4bfd-9ce9-0d8724d7c173/ef12e7fb-4ef7-4707-9d5b-7a36c10f7bc8"
 storage_version_token = "1791088213286959"
 content_type = "image/png"
+
+[[outputs]]
+id = "wDRVw1x1MAelWD-LLi7Pl"
+uri = "file://screenshots/intake-review-sections/refined-visual-style-quiz-390.png"
+type = "image"
+title = "Refined visual style quiz — 390px"
+description = "Only the isolated quiz: local photorealistic reference placeholders, small secondary labels, and subtle selected borders/checkmarks. Selection behavior and interpretation panel unchanged."
+logical_id = "6f5130af-7d34-492d-ba62-799d2f289987"
+content_hash = "sha256:85fc3f931df5f3a40df54158d6c9f08b8064c824726df69fffdfa88e327c6c7a"
+size = 546951
+mtime_ms = 1791088693017
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/6f5130af-7d34-492d-ba62-799d2f289987/f4c199b1-82df-4460-82e4-e539c3053420"
+storage_version_token = "1791088711494989"
+content_type = "image/png"
