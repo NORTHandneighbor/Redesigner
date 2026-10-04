@@ -120,3 +120,14 @@ separate review hosting to preserve production and existing customer data.
 
 **How to apply:** Prepare a standalone, test-data-only export without adding
 production routes or deployment artifacts; publish it only in its own project.
+
+Design-first mobile previews should use the existing Image Studio visual
+language: clean, airy, editorial, calm, warm-neutral typography, spacing,
+borders and cards, rather than the darker full-screen concepts.
+
+**Why:** On 2026-10-04 the user explicitly selected Image Studio as the visual
+foundation and requested an approachable design guide, with help before shopping.
+
+**How to apply:** Show a complete isolated 390px preview before live integration;
+group intake intelligently instead of presenting a long questionnaire. Keep
+the existing product-selection workflow intact as the secondary path.

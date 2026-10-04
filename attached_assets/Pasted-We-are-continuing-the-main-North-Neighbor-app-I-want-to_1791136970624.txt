@@ -1,0 +1,79 @@
+We are continuing the main North + Neighbor app.
+
+I want to align the customer experience with the direction we established:
+
+North + Neighbor should feel like an approachable interior designer in your pocket — help first, shopping second.
+
+Use the existing Image Studio visual language as the design foundation. I prefer its clean, airy, editorial, elevated, calm feel over the darker/full-screen app concepts we explored.
+
+The primary customer experience should be Design My Space.
+
+Please create an isolated mobile preview of the NEW primary flow using the Image Studio aesthetic:
+
+2. Design My Space / Start
+    * North + Neighbor branding
+    * Simple, elevated introduction
+    * Primary CTA: “Design my space”
+    * Secondary, subtle option: “I already have pieces in mind”
+4. Upload your space
+    * Customer uploads a room, nook, wall, entry, bedroom, living area, etc.
+    * Do not limit the language to “room.”
+6. Tell us about your space
+    * Space type
+    * Optional measurements
+8. What would you like help with?
+    * Better layout
+    * New furniture
+    * Lighting
+    * Rug
+    * Storage
+    * Window treatments
+    * Decor
+    * Color / paint direction
+    * Use what I already have better
+    * Built-ins / millwork
+    * Pull the whole space together
+    * Multi-select
+10. What would you like to keep?
+    * Keep most of the space
+    * Keep a few pieces
+    * Start fresh
+    * Optional text field for specific items
+12. Budget
+    * Keep the current whole-space budget concept
+    * Use approachable language
+    * Allow flexibility preference
+14. Visual Style Discovery
+    * Use the image-based inspiration quiz we developed
+    * Customer chooses 3–5 images they’re drawn to
+    * Do not force them to know a design style name
+    * North + Neighbor interprets the selections into a blended style direction
+16. Your North + Neighbor Plan
+    * Show their uploaded space
+    * Tell them the design direction
+    * Explain what we would change
+    * Explain what we would keep
+    * Give layout/design reasoning in plain language
+    * Make this feel like the payoff for completing the intake
+18. Recommended pieces
+    * Products come AFTER the plan
+    * Each recommendation should explain why it was chosen for this particular space
+    * Actions: Keep this / Swap / View product
+    * Budget tracker updates as pieces are chosen
+20. Next actions
+
+* Create room image
+* Adjust the plan
+* Shop the room
+
+Important:
+
+* Do NOT modify the live production flow yet.
+* Do NOT connect paid rendering, live APIs, saved projects, databases, or affiliate links.
+* Use mocked/test data only.
+* Do NOT remove the existing product-selection workflow. Preserve it as the secondary “I already have pieces in mind” path.
+* Build this as an isolated 390px mobile preview first.
+* Reuse the typography, spacing, warm neutrals, borders, cards, and editorial simplicity of the current Image Studio wherever appropriate.
+* Avoid making this feel like a long questionnaire. Group information intelligently and keep the experience visually calm.
+
+Before changing production code, show me the complete mobile preview so I can review the customer experience.
