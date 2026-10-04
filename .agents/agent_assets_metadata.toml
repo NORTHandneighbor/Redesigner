@@ -1645,3 +1645,59 @@ mtime_ms = 1791088693017
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/6f5130af-7d34-492d-ba62-799d2f289987/f4c199b1-82df-4460-82e4-e539c3053420"
 storage_version_token = "1791088711494989"
 content_type = "image/png"
+
+[[outputs]]
+id = "y3jfLxUcDrdlqvKFG6apu"
+uri = "file://screenshots/mock-room-plan-review/01-direction-and-layout-390.png"
+type = "image"
+title = "1. Current direction and layout — 390px"
+description = "Existing Warm + organic sample direction, room photo and layout recommendation."
+logical_id = "9d787790-d4dd-453d-a9a8-a3064e585678"
+content_hash = "sha256:10462db624b7fbe1f6bca5af02d9329b0890416ac3abc0cd9a093936b8a637f4"
+size = 322031
+mtime_ms = 1791089277129
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/9d787790-d4dd-453d-a9a8-a3064e585678/b9d56d0d-646a-4cf1-817f-d2b5e26d77a0"
+storage_version_token = "1791089290978564"
+content_type = "image/png"
+
+[[outputs]]
+id = "XOEIMcsp6djds24tBqLdq"
+uri = "file://screenshots/mock-room-plan-review/02-recommended-products-390.png"
+type = "image"
+title = "2. Recommended products — 390px"
+description = "Existing mocked sofa, rug and lighting recommendations with sample prices."
+logical_id = "4c3ac9d4-f19d-42ab-b502-8556b75d0765"
+content_hash = "sha256:108de7f16a122cc1353120c017dbdaae162063a1af631609d234c1949ef4ea9f"
+size = 47081
+mtime_ms = 1791089277137
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/4c3ac9d4-f19d-42ab-b502-8556b75d0765/cdfff440-1d6c-4469-aeb7-904c48317923"
+storage_version_token = "1791089291663411"
+content_type = "image/png"
+
+[[outputs]]
+id = "Cvti9bSOSyXwibChufSUk"
+uri = "file://screenshots/mock-room-plan-review/03-more-recommended-products-390.png"
+type = "image"
+title = "3. Remaining products — 390px"
+description = "Existing mocked storage and window-treatment recommendations."
+logical_id = "a407958b-f0f9-4fb4-ad72-1e7baf834a81"
+content_hash = "sha256:1c07e60330e3475082371cc4c266fd0a1b689deae188432c76af11fc10848e83"
+size = 27709
+mtime_ms = 1791089277145
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/a407958b-f0f9-4fb4-ad72-1e7baf834a81/0564a09d-e5c0-466e-a1be-7c00ba617be3"
+storage_version_token = "1791089292287643"
+content_type = "image/png"
+
+[[outputs]]
+id = "Lxe90WEHJx1G0kX4UKYuY"
+uri = "file://screenshots/mock-room-plan-review/04-budget-why-and-actions-390.png"
+type = "image"
+title = "4. Budget, rationale and actions — 390px"
+description = "Existing budget summary, why the design works, and all four customer actions."
+logical_id = "4253afb6-c7e5-4ae6-93b7-c778c232067a"
+content_hash = "sha256:0f824731cad0039c7fc27d7ea943d999f4dc593fbd26e592b2015660e19b9b47"
+size = 50130
+mtime_ms = 1791089277157
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/4253afb6-c7e5-4ae6-93b7-c778c232067a/c5800ab6-2584-45a4-8576-6da7f95dfe42"
+storage_version_token = "1791089292904407"
+content_type = "image/png"
