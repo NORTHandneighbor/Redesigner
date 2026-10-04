@@ -81,3 +81,13 @@ to force an older material name into the imported data.
 
 **How to apply:** Keep the retailer's verified material label rather than
 silently mapping it to an unverified alias.
+
+Product management must be available through a UI, not require manually
+editing JSON.
+
+**Why:** On 2026-10-04 the user explicitly said, “I do not want to manage
+products by manually editing JSON.”
+
+**How to apply:** Treat file-driven mock data as a preview implementation,
+not the intended management workflow. Do not confuse the isolated mock
+catalog with the database-backed catalog manager or assume they are connected.
