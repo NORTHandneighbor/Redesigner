@@ -7,6 +7,7 @@ import "./SpaceStart.css";
  */
 export function SpaceStart() {
   const [announcement, setAnnouncement] = useState("");
+  const [screen, setScreen] = useState<"start" | "space">("start");
 
   return (
     <main className="nn-space-start">
@@ -21,6 +22,7 @@ export function SpaceStart() {
           <div className="nn-space-start__eyebrow">A MORE PERSONAL HOME</div>
         </header>
 
+        {screen === "start" ? (
         <section className="nn-space-start__welcome" aria-labelledby="nn-space-start-title">
           <div className="nn-space-start__index" aria-hidden="true">
             <span>01</span><i />
@@ -35,30 +37,49 @@ export function SpaceStart() {
             <button
               className="nn-space-start__primary"
               type="button"
-              onClick={() => setAnnouncement("Design my space selected. This preview stays right here.")}
+              onClick={() => { setAnnouncement(""); setScreen("space"); }}
             >
               <span>Design my space</span><span className="nn-space-start__arrow" aria-hidden="true">↗</span>
             </button>
-            <button
-              className="nn-space-start__secondary"
-              type="button"
-              onClick={() => setAnnouncement("Start with pieces selected. This preview stays right here.")}
-            >
-              I already have pieces in mind
-            </button>
-            <p className="nn-space-start__catalog">
-              Start with products from our catalog or add your own finds.
-            </p>
+            <nav className="nn-space-start__accounts" aria-label="Account and projects">
+              <button type="button" onClick={() => setAnnouncement("Log in selected. This preview stays right here.")}>Log in</button>
+              <span aria-hidden="true">·</span>
+              <button type="button" onClick={() => setAnnouncement("Saved projects selected. This preview stays right here.")}>Saved projects</button>
+            </nav>
           </div>
         </section>
+        ) : (
+          <section className="nn-space-start__welcome" aria-labelledby="nn-space-start-next-title">
+            <div className="nn-space-start__index" aria-hidden="true">
+              <span>01</span><i />
+              <span>FIRST, YOUR SPACE</span>
+            </div>
+            <h1 id="nn-space-start-next-title">Show us where to begin.</h1>
+            <p className="nn-space-start__supporting">
+              A room, nook, wall or entry: begin with the part of home you want to feel more like you.
+            </p>
+            <div className="nn-space-start__actions">
+              <label className="nn-space-start__primary nn-space-start__upload">
+                <span>Choose a photo</span>
+                <input type="file" accept="image/*" aria-label="Choose a photo of your space" onChange={() => setAnnouncement("Your photo is selected for this local preview.")} />
+              </label>
+              <button
+                className="nn-space-start__next-secondary"
+                type="button"
+                onClick={() => setAnnouncement("The product-first path stays separate in this preview.")}
+              >
+                I already have pieces in mind
+              </button>
+              <p className="nn-space-start__note">Optional measurements can come later.</p>
+              <button className="nn-space-start__back" type="button" onClick={() => { setAnnouncement(""); setScreen("start"); }}>
+                Back
+              </button>
+            </div>
+          </section>
+        )}
 
         <footer className="nn-space-start__footer">
           <span className="nn-space-start__footer-note">Thoughtful design, for every corner of home.</span>
-          <nav aria-label="Account and projects">
-            <button type="button" onClick={() => setAnnouncement("Log in selected. This preview stays right here.")}>Log in</button>
-            <span aria-hidden="true">·</span>
-            <button type="button" onClick={() => setAnnouncement("Saved projects selected. This preview stays right here.")}>Saved projects</button>
-          </nav>
         </footer>
         <p className="nn-space-start__status" role="status" aria-live="polite">{announcement}</p>
       </div>

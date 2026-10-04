@@ -210,32 +210,30 @@
   font-weight: 400;
 }
 
-.nn-space-start__secondary {
-  display: block;
-  width: 100%;
-  min-height: 54px;
+.nn-space-start__accounts {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
   margin-top: 11px;
-  padding: 10px 14px;
-  border: 1px solid #a9a194;
-  border-radius: 2px;
-  color: var(--nn-ink);
-  background: rgba(248, 245, 238, .35);
-  font-size: 13px !important;
-  font-weight: 500 !important;
-  transition: transform .18s ease, background-color .18s ease;
+  color: #777064;
+  font-size: 12px;
 }
 
-.nn-space-start__secondary:hover {
-  background: var(--nn-paper-light);
-}
-
-.nn-space-start__catalog {
-  max-width: 285px;
-  margin: 13px auto 0;
+.nn-space-start__accounts button {
+  min-height: 34px;
+  padding: 5px 3px;
+  border: 0;
   color: #625d53;
-  font-size: 11px;
-  line-height: 1.5;
-  text-align: center;
+  background: transparent;
+  font-size: 12px !important;
+  text-decoration: underline;
+  text-decoration-color: #b6ad9e;
+  text-underline-offset: 3px;
+}
+
+.nn-space-start__accounts button:hover {
+  color: var(--nn-clay);
 }
 
 .nn-space-start__footer {
@@ -255,14 +253,6 @@
   font-style: italic;
 }
 
-.nn-space-start__footer nav {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  color: #777064;
-  font-size: 11px;
-}
-
 .nn-space-start__footer button {
   padding: 4px 2px;
   border: 0;
@@ -271,6 +261,56 @@
   font-size: 11px;
   text-decoration: underline;
   text-decoration-color: #b6ad9e;
+  text-underline-offset: 3px;
+}
+
+.nn-space-start__upload {
+  position: relative;
+  overflow: hidden;
+}
+
+.nn-space-start__upload input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.nn-space-start__upload:focus-within {
+  outline: 3px solid var(--nn-clay);
+  outline-offset: 3px;
+}
+
+.nn-space-start__next-secondary {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid #a9a194;
+  border-radius: 2px;
+  color: var(--nn-ink);
+  background: rgba(248, 245, 238, .35);
+  font-size: 13px !important;
+  font-weight: 500 !important;
+}
+
+.nn-space-start__note,
+.nn-space-start__back {
+  display: block;
+  margin: 13px auto 0;
+  color: #625d53;
+  font-size: 12px;
+  text-align: center;
+}
+
+.nn-space-start__back {
+  min-height: 40px;
+  border: 0;
+  background: transparent;
+  text-decoration: underline;
   text-underline-offset: 3px;
 }
 
