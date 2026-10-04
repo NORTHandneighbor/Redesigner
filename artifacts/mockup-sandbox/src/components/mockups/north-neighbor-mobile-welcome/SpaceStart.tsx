@@ -24,10 +24,7 @@ export function SpaceStart() {
 
         {screen === "start" ? (
         <section className="nn-space-start__welcome" aria-labelledby="nn-space-start-title">
-          <div className="nn-space-start__index" aria-hidden="true">
-            <span>01</span><i />
-            <span>YOUR SPACE</span>
-          </div>
+          <div className="nn-space-start__index-spacer" aria-hidden="true" />
           <h1 id="nn-space-start-title">Design a space that feels like you.</h1>
           <p className="nn-space-start__supporting">
             Upload a photo. We’ll help with layout, scale, style, budget and shoppable pieces.

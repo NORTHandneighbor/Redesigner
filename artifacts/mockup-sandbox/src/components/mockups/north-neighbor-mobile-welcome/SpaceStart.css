@@ -28,21 +28,18 @@
 }
 
 .nn-space-start::before {
-  inset: 0;
-  opacity: .3;
-  background:
-    linear-gradient(90deg, transparent calc(50% - 1px), rgba(139, 127, 108, .12) 50%, transparent calc(50% + 1px)),
-    linear-gradient(0deg, transparent 74%, rgba(139, 127, 108, .1) 74.1%, transparent 74.25%);
+  display: none;
 }
 
 .nn-space-start::after {
-  top: 14%;
-  right: -128px;
-  width: 300px;
-  height: 300px;
-  border: 1px solid rgba(139, 127, 108, .17);
-  border-radius: 50%;
-  box-shadow: 0 0 0 22px var(--nn-paper), 0 0 0 23px rgba(139, 127, 108, .12), 0 0 0 54px var(--nn-paper), 0 0 0 55px rgba(139, 127, 108, .09);
+  top: 19%;
+  right: -178px;
+  width: 360px;
+  height: 520px;
+  opacity: .68;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 420' fill='none' stroke='%238b7f6c' stroke-opacity='.19' stroke-width='1'%3E%3Cpath d='M12 408V146a108 108 0 0 1 216 0v262M23 408V148a97 97 0 0 1 194 0v260M36 408V150a84 84 0 0 1 168 0v258M49 408V152a71 71 0 0 1 142 0v256M6 391h228M17 382h206M29 369h182M6 416h228M21 403h198'/%3E%3Cpath d='M24 58h192M32 69h176M47 81h146M65 94h110'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: contain;
 }
 
 .nn-space-start__frame {
@@ -129,6 +126,11 @@
   font-size: 9px;
   font-weight: 600;
   letter-spacing: .18em;
+}
+
+.nn-space-start__index-spacer {
+  flex: 0 0 21px;
+  height: 21px;
 }
 
 .nn-space-start__index span:first-child {
