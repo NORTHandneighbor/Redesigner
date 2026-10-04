@@ -8,7 +8,11 @@ export const ROOM_TYPES = [
   ['living-room', 'Living room'], ['bedroom', 'Bedroom'], ['dining-room', 'Dining room'],
   ['home-office', 'Home office'], ['entryway', 'Entryway'],
 ] as const;
-export const HELP = ['Better layout', 'New furniture', 'Rug', 'Lighting', 'Storage', 'Window treatments', 'Decor', 'Color / paint direction', 'Make the room feel more finished'] as const;
+export const HELP = [
+  'Better layout', 'New furniture', 'Rug', 'Lighting', 'Storage',
+  'Window treatments', 'Decor', 'Color / paint direction',
+  'Use what I already have better', 'Built-ins / millwork', 'Pull the whole space together',
+] as const;
 export const KEEP = ['Keep most of the room', 'Keep a few pieces', 'Start fresh'] as const;
 export const STYLES = ['Warm + organic', 'Modern', 'Transitional', 'Cozy', 'Traditional', 'Light + airy', 'Moody', 'Not sure — help me decide'] as const;
 

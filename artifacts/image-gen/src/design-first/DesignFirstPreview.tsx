@@ -146,7 +146,8 @@ function IntakeScreen({ intake, patch, budget, setBudget, urlRef, go }: {
 
       <fieldset className="df-card" aria-labelledby="df-s4">
         <span className="df-eyebrow">4</span><h2 className="df-h2" id="df-s4">What would you like help with?</h2>
-        <div className="df-chips" role="group" aria-labelledby="df-s4" data-testid="group-help">
+        <p className="df-note" id="df-help-hint">Choose as many as you’d like.</p>
+        <div className="df-chips" role="group" aria-labelledby="df-s4" aria-describedby="df-help-hint" data-testid="group-help">
           {HELP.map((h) => <Toggle key={h} label={h} on={intake.help.includes(h)} onClick={() => toggleHelp(h)} id={`help-${slug(h)}`} />)}
         </div>
       </fieldset>

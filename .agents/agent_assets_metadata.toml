@@ -1561,3 +1561,17 @@ mtime_ms = 1791086349589
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/b042014e-c7d3-4218-bf68-fc1b54380a13/d5213695-b231-4bee-8159-6bf6c6d765c9"
 storage_version_token = "1791086359979877"
 content_type = "image/png"
+
+[[outputs]]
+id = "se_aqCfMnBjBZyY19hdJZ"
+uri = "file://screenshots/intake-review-sections/revised-help-priorities-390.png"
+type = "image"
+title = "Revised Help Priorities — 390px"
+description = "Only the isolated intake section: helper copy added, two choices added, and “Pull the whole space together” replaces the previous finishing option. Existing multi-select behavior preserved."
+logical_id = "5414961b-2ba2-4416-b693-42a01e85454a"
+content_hash = "sha256:5f208d609b8051e3b1b1a6446f79cccde3fc710296b2f05140bcb2864d285c01"
+size = 30005
+mtime_ms = 1791086702877
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/5414961b-2ba2-4416-b693-42a01e85454a/719ebf57-c850-4acd-936c-52cb6f08aeab"
+storage_version_token = "1791086712161526"
+content_type = "image/png"
