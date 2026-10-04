@@ -5198,7 +5198,8 @@ export const ListCatalogItemsResponseItem = zod.object({
   "eligibleForRedesign": zod.boolean().describe('At least one current reference returned fully decoded image pixels.'),
   "errors": zod.array(zod.string())
 }).optional(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "archivedAt": zod.coerce.date().nullish().describe('Null for active products; archived records remain available to admins and historical references.')
 }))
 export const ListCatalogItemsResponse = zod.array(ListCatalogItemsResponseItem)
 
@@ -5403,7 +5404,8 @@ export const CreateCatalogItemResponse = zod.object({
   "eligibleForRedesign": zod.boolean().describe('At least one current reference returned fully decoded image pixels.'),
   "errors": zod.array(zod.string())
 }).optional(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "archivedAt": zod.coerce.date().nullish().describe('Null for active products; archived records remain available to admins and historical references.')
 }))
 
 
@@ -5582,6 +5584,237 @@ export const PreviewBulkCatalogProductImportResponseItem = zod.object({
   "error": zod.string().nullable()
 })
 export const PreviewBulkCatalogProductImportResponse = zod.array(PreviewBulkCatalogProductImportResponseItem)
+
+
+/**
+ * @summary List all saved products including archived records (admin only)
+ */
+export const listAdminCatalogItemsResponseOneImportMetadataOneOriginalUrlMax = 4096;
+
+export const listAdminCatalogItemsResponseOneImportMetadataOneProductUrlMax = 4096;
+
+export const listAdminCatalogItemsResponseOneImportMetadataOneCanonicalUrlMax = 4096;
+
+export const listAdminCatalogItemsResponseOneImportMetadataOneSelectedOptionsMaxOne = 500;
+
+export const listAdminCatalogItemsResponseOneImportMetadataOneSkuMax = 200;
+
+export const listAdminCatalogItemsResponseOneImportMetadataOneSizeMax = 200;
+
+export const listAdminCatalogItemsResponseOneImportMetadataOneConfigurationVariantMax = 500;
+
+export const listAdminCatalogItemsResponseOneImportMetadataOneMaterialMax = 200;
+
+export const listAdminCatalogItemsResponseOneImportMetadataOneColorMax = 200;
+
+export const listAdminCatalogItemsResponseOneImportMetadataOneFabricCollectionMax = 200;
+
+export const listAdminCatalogItemsResponseOneImportMetadataOneFabricCompositionMax = 500;
+
+export const listAdminCatalogItemsResponseOneImportMetadataOneAvailabilityMax = 200;
+
+export const listAdminCatalogItemsResponseOneImportMetadataOneCurrencyMax = 3;
+
+export const listAdminCatalogItemsResponseOneImportMetadataOneProductTypeMax = 200;
+
+export const listAdminCatalogItemsResponseOneImportMetadataOneDimensionSourceMax = 200;
+
+export const listAdminCatalogItemsResponseOneImportMetadataOneDimensionDetailsMax = 2000;
+
+export const listAdminCatalogItemsResponseOneExternalImageUrlsMax = 6;
+
+export const listAdminCatalogItemsResponseOneExtraImageStorageKeysMax = 6;
+
+export const listAdminCatalogItemsResponseOneStyleTagsMax = 20;
+
+export const listAdminCatalogItemsResponseOneAvailableVariantsMax = 40;
+
+
+
+export const ListAdminCatalogItemsResponseItem = zod.object({
+  "importMetadata": zod.union([zod.object({
+  "originalUrl": zod.string().url().max(listAdminCatalogItemsResponseOneImportMetadataOneOriginalUrlMax),
+  "productUrl": zod.string().url().max(listAdminCatalogItemsResponseOneImportMetadataOneProductUrlMax).nullable(),
+  "canonicalUrl": zod.string().url().max(listAdminCatalogItemsResponseOneImportMetadataOneCanonicalUrlMax).nullable(),
+  "selectedOptions": zod.record(zod.string(), zod.string().max(listAdminCatalogItemsResponseOneImportMetadataOneSelectedOptionsMaxOne)),
+  "variantStatus": zod.enum(['not_requested', 'verified', 'unverified']),
+  "sku": zod.string().max(listAdminCatalogItemsResponseOneImportMetadataOneSkuMax).nullish(),
+  "size": zod.string().max(listAdminCatalogItemsResponseOneImportMetadataOneSizeMax).nullish(),
+  "configurationVariant": zod.string().max(listAdminCatalogItemsResponseOneImportMetadataOneConfigurationVariantMax).nullish(),
+  "material": zod.string().max(listAdminCatalogItemsResponseOneImportMetadataOneMaterialMax).nullish(),
+  "color": zod.string().max(listAdminCatalogItemsResponseOneImportMetadataOneColorMax).nullish(),
+  "fabricCollection": zod.string().max(listAdminCatalogItemsResponseOneImportMetadataOneFabricCollectionMax).nullish(),
+  "fabricComposition": zod.string().max(listAdminCatalogItemsResponseOneImportMetadataOneFabricCompositionMax).nullish(),
+  "availability": zod.string().max(listAdminCatalogItemsResponseOneImportMetadataOneAvailabilityMax).nullish(),
+  "currency": zod.string().max(listAdminCatalogItemsResponseOneImportMetadataOneCurrencyMax).nullish(),
+  "productType": zod.string().max(listAdminCatalogItemsResponseOneImportMetadataOneProductTypeMax).nullish(),
+  "dimensionSource": zod.string().max(listAdminCatalogItemsResponseOneImportMetadataOneDimensionSourceMax).nullish(),
+  "dimensionDetails": zod.string().max(listAdminCatalogItemsResponseOneImportMetadataOneDimensionDetailsMax).nullish()
+}),zod.null()]).optional(),
+  "name": zod.string().describe('Product name'),
+  "retailer": zod.string().nullish().describe('Retailer inferred from the source product URL'),
+  "brand": zod.string().nullish().describe('Product brand or manufacturer'),
+  "shopUrl": zod.string().describe('Link to the purchasable product page'),
+  "imageStorageKey": zod.string().nullish().describe('Storage key of the product image (from \/image-gen\/upload)'),
+  "externalImageUrl": zod.string().url().nullish().describe('External main product image URL'),
+  "externalImageUrls": zod.array(zod.string().url()).max(listAdminCatalogItemsResponseOneExternalImageUrlsMax).optional().describe('Additional external product image URLs'),
+  "extraImageStorageKeys": zod.array(zod.string()).max(listAdminCatalogItemsResponseOneExtraImageStorageKeysMax).optional().describe('Storage keys of additional product photos (other angles \/ details) used as AI reference'),
+  "category": zod.string().describe('Item category (sofa, rug, lamp, art, ...)'),
+  "productSubcategory": zod.string().optional().describe('Normalized product subtype used for furnishing-role matching'),
+  "styleTags": zod.array(zod.string()).max(listAdminCatalogItemsResponseOneStyleTagsMax).optional().describe('Composition-oriented tags such as low-profile, tailored, or organic-form'),
+  "referenceImagePreference": zod.enum(['auto', 'primary', 'three-quarter', 'front', 'side']).optional().describe('Preferred product-photo policy for AI rendering'),
+  "roomTypes": zod.array(zod.string()).optional().describe('Room type ids this item suits; empty = any room'),
+  "styles": zod.array(zod.enum(['classic', 'coastal', 'modern', 'transitional', 'warm-minimal', 'organic'])).optional().describe('Supported legacy app style ids; omit or leave empty when the product is not limited to a historical style label'),
+  "widthIn": zod.number().nullish().describe('Width in inches'),
+  "depthIn": zod.number().nullish().describe('Depth in inches'),
+  "heightIn": zod.number().nullish().describe('Height in inches'),
+  "diameterIn": zod.number().nullish().describe('Diameter in inches when applicable'),
+  "dimensionsNote": zod.string().nullish().describe('Dimension qualification such as varies by size\/configuration'),
+  "availableVariants": zod.array(zod.string()).max(listAdminCatalogItemsResponseOneAvailableVariantsMax).optional().describe('Available product sizes or configuration labels preserved from the retailer'),
+  "packagedWidthIn": zod.number().nullish().describe('Packaged width in inches'),
+  "packagedDepthIn": zod.number().nullish().describe('Packaged depth in inches'),
+  "packagedHeightIn": zod.number().nullish().describe('Packaged height in inches'),
+  "requiredFrontClearanceIn": zod.number().nullish().describe('Required usable space in front of the product, in inches'),
+  "requiredSideClearanceIn": zod.number().nullish().describe('Required usable space at the sides of the product, in inches'),
+  "requiredBackClearanceIn": zod.number().nullish().describe('Required usable space behind the product, in inches'),
+  "measurementSource": zod.string().nullish().describe('Source used to verify the product dimensions'),
+  "dimensionsVerifiedAt": zod.coerce.date().nullish().describe('Date the product dimensions were last verified'),
+  "notes": zod.string().nullish(),
+  "price": zod.number().nullish().describe('Price in USD')
+}).and(zod.object({
+  "id": zod.string(),
+  "browseCategory": zod.enum(['furniture', 'rugs', 'lighting', 'storage-built-ins', 'window-treatments', 'decor', 'kitchen-bath', 'architectural-remodel']).optional().describe('Version-one customer browsing taxonomy shared with catalog-import previews.'),
+  "browseSubcategory": zod.string().optional().describe('Derived customer browse grouping; never replaces category or productSubcategory.'),
+  "imageUrl": zod.string().nullish().describe('Signed URL for the product image'),
+  "extraImageUrls": zod.array(zod.string().nullable()).optional().describe('Verified URLs aligned with extra image keys; null retains an unreadable photo identity.'),
+  "imageVerification": zod.object({
+  "status": zod.enum(['verified', 'failed', 'missing']),
+  "eligibleForRedesign": zod.boolean().describe('At least one current reference returned fully decoded image pixels.'),
+  "errors": zod.array(zod.string())
+}).optional(),
+  "createdAt": zod.string(),
+  "archivedAt": zod.coerce.date().nullish().describe('Null for active products; archived records remain available to admins and historical references.')
+}))
+export const ListAdminCatalogItemsResponse = zod.array(ListAdminCatalogItemsResponseItem)
+
+
+/**
+ * @summary Archive or restore a product without deleting its record or images
+ */
+export const SetCatalogItemArchivedParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const SetCatalogItemArchivedBody = zod.object({
+  "archived": zod.boolean()
+})
+
+export const setCatalogItemArchivedResponseOneImportMetadataOneOriginalUrlMax = 4096;
+
+export const setCatalogItemArchivedResponseOneImportMetadataOneProductUrlMax = 4096;
+
+export const setCatalogItemArchivedResponseOneImportMetadataOneCanonicalUrlMax = 4096;
+
+export const setCatalogItemArchivedResponseOneImportMetadataOneSelectedOptionsMaxOne = 500;
+
+export const setCatalogItemArchivedResponseOneImportMetadataOneSkuMax = 200;
+
+export const setCatalogItemArchivedResponseOneImportMetadataOneSizeMax = 200;
+
+export const setCatalogItemArchivedResponseOneImportMetadataOneConfigurationVariantMax = 500;
+
+export const setCatalogItemArchivedResponseOneImportMetadataOneMaterialMax = 200;
+
+export const setCatalogItemArchivedResponseOneImportMetadataOneColorMax = 200;
+
+export const setCatalogItemArchivedResponseOneImportMetadataOneFabricCollectionMax = 200;
+
+export const setCatalogItemArchivedResponseOneImportMetadataOneFabricCompositionMax = 500;
+
+export const setCatalogItemArchivedResponseOneImportMetadataOneAvailabilityMax = 200;
+
+export const setCatalogItemArchivedResponseOneImportMetadataOneCurrencyMax = 3;
+
+export const setCatalogItemArchivedResponseOneImportMetadataOneProductTypeMax = 200;
+
+export const setCatalogItemArchivedResponseOneImportMetadataOneDimensionSourceMax = 200;
+
+export const setCatalogItemArchivedResponseOneImportMetadataOneDimensionDetailsMax = 2000;
+
+export const setCatalogItemArchivedResponseOneExternalImageUrlsMax = 6;
+
+export const setCatalogItemArchivedResponseOneExtraImageStorageKeysMax = 6;
+
+export const setCatalogItemArchivedResponseOneStyleTagsMax = 20;
+
+export const setCatalogItemArchivedResponseOneAvailableVariantsMax = 40;
+
+
+
+export const SetCatalogItemArchivedResponse = zod.object({
+  "importMetadata": zod.union([zod.object({
+  "originalUrl": zod.string().url().max(setCatalogItemArchivedResponseOneImportMetadataOneOriginalUrlMax),
+  "productUrl": zod.string().url().max(setCatalogItemArchivedResponseOneImportMetadataOneProductUrlMax).nullable(),
+  "canonicalUrl": zod.string().url().max(setCatalogItemArchivedResponseOneImportMetadataOneCanonicalUrlMax).nullable(),
+  "selectedOptions": zod.record(zod.string(), zod.string().max(setCatalogItemArchivedResponseOneImportMetadataOneSelectedOptionsMaxOne)),
+  "variantStatus": zod.enum(['not_requested', 'verified', 'unverified']),
+  "sku": zod.string().max(setCatalogItemArchivedResponseOneImportMetadataOneSkuMax).nullish(),
+  "size": zod.string().max(setCatalogItemArchivedResponseOneImportMetadataOneSizeMax).nullish(),
+  "configurationVariant": zod.string().max(setCatalogItemArchivedResponseOneImportMetadataOneConfigurationVariantMax).nullish(),
+  "material": zod.string().max(setCatalogItemArchivedResponseOneImportMetadataOneMaterialMax).nullish(),
+  "color": zod.string().max(setCatalogItemArchivedResponseOneImportMetadataOneColorMax).nullish(),
+  "fabricCollection": zod.string().max(setCatalogItemArchivedResponseOneImportMetadataOneFabricCollectionMax).nullish(),
+  "fabricComposition": zod.string().max(setCatalogItemArchivedResponseOneImportMetadataOneFabricCompositionMax).nullish(),
+  "availability": zod.string().max(setCatalogItemArchivedResponseOneImportMetadataOneAvailabilityMax).nullish(),
+  "currency": zod.string().max(setCatalogItemArchivedResponseOneImportMetadataOneCurrencyMax).nullish(),
+  "productType": zod.string().max(setCatalogItemArchivedResponseOneImportMetadataOneProductTypeMax).nullish(),
+  "dimensionSource": zod.string().max(setCatalogItemArchivedResponseOneImportMetadataOneDimensionSourceMax).nullish(),
+  "dimensionDetails": zod.string().max(setCatalogItemArchivedResponseOneImportMetadataOneDimensionDetailsMax).nullish()
+}),zod.null()]).optional(),
+  "name": zod.string().describe('Product name'),
+  "retailer": zod.string().nullish().describe('Retailer inferred from the source product URL'),
+  "brand": zod.string().nullish().describe('Product brand or manufacturer'),
+  "shopUrl": zod.string().describe('Link to the purchasable product page'),
+  "imageStorageKey": zod.string().nullish().describe('Storage key of the product image (from \/image-gen\/upload)'),
+  "externalImageUrl": zod.string().url().nullish().describe('External main product image URL'),
+  "externalImageUrls": zod.array(zod.string().url()).max(setCatalogItemArchivedResponseOneExternalImageUrlsMax).optional().describe('Additional external product image URLs'),
+  "extraImageStorageKeys": zod.array(zod.string()).max(setCatalogItemArchivedResponseOneExtraImageStorageKeysMax).optional().describe('Storage keys of additional product photos (other angles \/ details) used as AI reference'),
+  "category": zod.string().describe('Item category (sofa, rug, lamp, art, ...)'),
+  "productSubcategory": zod.string().optional().describe('Normalized product subtype used for furnishing-role matching'),
+  "styleTags": zod.array(zod.string()).max(setCatalogItemArchivedResponseOneStyleTagsMax).optional().describe('Composition-oriented tags such as low-profile, tailored, or organic-form'),
+  "referenceImagePreference": zod.enum(['auto', 'primary', 'three-quarter', 'front', 'side']).optional().describe('Preferred product-photo policy for AI rendering'),
+  "roomTypes": zod.array(zod.string()).optional().describe('Room type ids this item suits; empty = any room'),
+  "styles": zod.array(zod.enum(['classic', 'coastal', 'modern', 'transitional', 'warm-minimal', 'organic'])).optional().describe('Supported legacy app style ids; omit or leave empty when the product is not limited to a historical style label'),
+  "widthIn": zod.number().nullish().describe('Width in inches'),
+  "depthIn": zod.number().nullish().describe('Depth in inches'),
+  "heightIn": zod.number().nullish().describe('Height in inches'),
+  "diameterIn": zod.number().nullish().describe('Diameter in inches when applicable'),
+  "dimensionsNote": zod.string().nullish().describe('Dimension qualification such as varies by size\/configuration'),
+  "availableVariants": zod.array(zod.string()).max(setCatalogItemArchivedResponseOneAvailableVariantsMax).optional().describe('Available product sizes or configuration labels preserved from the retailer'),
+  "packagedWidthIn": zod.number().nullish().describe('Packaged width in inches'),
+  "packagedDepthIn": zod.number().nullish().describe('Packaged depth in inches'),
+  "packagedHeightIn": zod.number().nullish().describe('Packaged height in inches'),
+  "requiredFrontClearanceIn": zod.number().nullish().describe('Required usable space in front of the product, in inches'),
+  "requiredSideClearanceIn": zod.number().nullish().describe('Required usable space at the sides of the product, in inches'),
+  "requiredBackClearanceIn": zod.number().nullish().describe('Required usable space behind the product, in inches'),
+  "measurementSource": zod.string().nullish().describe('Source used to verify the product dimensions'),
+  "dimensionsVerifiedAt": zod.coerce.date().nullish().describe('Date the product dimensions were last verified'),
+  "notes": zod.string().nullish(),
+  "price": zod.number().nullish().describe('Price in USD')
+}).and(zod.object({
+  "id": zod.string(),
+  "browseCategory": zod.enum(['furniture', 'rugs', 'lighting', 'storage-built-ins', 'window-treatments', 'decor', 'kitchen-bath', 'architectural-remodel']).optional().describe('Version-one customer browsing taxonomy shared with catalog-import previews.'),
+  "browseSubcategory": zod.string().optional().describe('Derived customer browse grouping; never replaces category or productSubcategory.'),
+  "imageUrl": zod.string().nullish().describe('Signed URL for the product image'),
+  "extraImageUrls": zod.array(zod.string().nullable()).optional().describe('Verified URLs aligned with extra image keys; null retains an unreadable photo identity.'),
+  "imageVerification": zod.object({
+  "status": zod.enum(['verified', 'failed', 'missing']),
+  "eligibleForRedesign": zod.boolean().describe('At least one current reference returned fully decoded image pixels.'),
+  "errors": zod.array(zod.string())
+}).optional(),
+  "createdAt": zod.string(),
+  "archivedAt": zod.coerce.date().nullish().describe('Null for active products; archived records remain available to admins and historical references.')
+}))
 
 
 /**
@@ -5788,7 +6021,8 @@ export const UpdateCatalogItemResponse = zod.object({
   "eligibleForRedesign": zod.boolean().describe('At least one current reference returned fully decoded image pixels.'),
   "errors": zod.array(zod.string())
 }).optional(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "archivedAt": zod.coerce.date().nullish().describe('Null for active products; archived records remain available to admins and historical references.')
 }))
 
 
@@ -6399,7 +6633,8 @@ export const GetDesignerRoomResponse = zod.object({
   "eligibleForRedesign": zod.boolean().describe('At least one current reference returned fully decoded image pixels.'),
   "errors": zod.array(zod.string())
 }).optional(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "archivedAt": zod.coerce.date().nullish().describe('Null for active products; archived records remain available to admins and historical references.')
 }))),
   "overrides": zod.array(zod.object({
   "productId": zod.string().uuid(),

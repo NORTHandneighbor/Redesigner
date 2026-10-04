@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db, catalogItems } from "@workspace/db";
-import { eq, desc, and, sql } from "drizzle-orm";
+import { eq, desc, and, sql, isNull } from "drizzle-orm";
 import { STYLE_ADDITIONS } from "../lib/interiorRestyle.js";
 import { inspectProductUrl, ProductImportError } from "../lib/catalogImport.js";
 import {
@@ -51,6 +51,7 @@ async function toApi(row: CatalogRow) {
     retailer: row.retailer,
     brand: row.brand,
     shopUrl: row.shopUrl,
+    archivedAt: row.archivedAt?.toISOString() ?? null,
     importMetadata: row.importMetadata ?? null,
     imageStorageKey: row.imageStorageKey,
     externalImageUrl: row.externalImageUrl,
@@ -277,10 +278,31 @@ function parseBody(
   };
 }
 
-/** GET /catalog — all items, newest first. */
+/** GET /catalog — active customer products, newest first. */
 router.get("/catalog", async (_req: Request, res: Response) => {
+  const rows = await db.select().from(catalogItems).where(isNull(catalogItems.archivedAt)).orderBy(desc(catalogItems.createdAt));
+  res.status(200).json(await Promise.all(rows.map(toApi)));
+});
+
+/** Internal listing includes archived products, and never trusts client-side roles. */
+router.get("/catalog/admin", requireCatalogAdmin, async (_req: Request, res: Response) => {
   const rows = await db.select().from(catalogItems).orderBy(desc(catalogItems.createdAt));
   res.status(200).json(await Promise.all(rows.map(toApi)));
+});
+
+router.post("/catalog/:id/archive", requireCatalogAdmin, async (req: Request, res: Response) => {
+  if (typeof req.body?.archived !== "boolean") {
+    res.status(400).json({ error: "Specify whether to archive or restore this product." });
+    return;
+  }
+  const [row] = await db.update(catalogItems)
+    .set({ archivedAt: req.body.archived ? new Date() : null })
+    .where(eq(catalogItems.id, String(req.params.id))).returning();
+  if (!row) {
+    res.status(404).json({ error: "Catalog item not found" });
+    return;
+  }
+  res.status(200).json(await toApi(row));
 });
 
 /** POST /catalog/import-preview — inspect one URL without saving a catalog row. */

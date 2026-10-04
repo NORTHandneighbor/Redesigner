@@ -20,4 +20,9 @@ export type CatalogItem = CatalogItemInput & ({
   extraImageUrls?: (string | null)[];
   imageVerification?: CatalogImageVerification;
   createdAt: string;
+  /**
+     * Null for active products; archived records remain available to admins and historical references.
+     * @nullable
+     */
+  archivedAt?: Date | null;
 });

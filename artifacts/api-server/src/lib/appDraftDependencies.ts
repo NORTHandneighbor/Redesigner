@@ -30,7 +30,7 @@ const service = new AppDraftService({
   ),
   source: async key => (await (await storage.getObjectEntityFile(key)).download())[0],
   revisionCatalog: async () => {
-    const rows = await db.select().from(catalogItems);
+    const rows = (await db.select().from(catalogItems)).filter(row => !row.archivedAt);
     // Metadata-only catalog listing; reference verification is done at preparation.
     return rows.filter(row => row.imageStorageKey || row.externalImageUrl).map(row => {
       let variantIds: string[] = [];
@@ -54,7 +54,7 @@ const service = new AppDraftService({
   },
   product: async id => {
     const [row] = await db.select().from(catalogItems).where(eq(catalogItems.id, id));
-    if (!row) throw new Error("Selected catalog product no longer exists.");
+    if (!row || row.archivedAt) throw new Error("Selected catalog product is unavailable or archived. Choose an active product.");
     const proof = await inspectCatalogImages(row);
     const url = proof.imageUrl ?? proof.extraImageUrls.find(x => x !== null);
     if (!url) throw new Error(`No usable reference for ${row.name}.`);
@@ -65,7 +65,7 @@ const service = new AppDraftService({
   },
   selection: async id => {
     const [row] = await db.select().from(catalogItems).where(eq(catalogItems.id, id));
-    if (!row) throw new Error("Selected catalog product is unavailable.");
+    if (!row || row.archivedAt) throw new Error("Selected catalog product is unavailable or archived.");
     const candidate = { id: row.id, name: row.name, category: row.category, visualAttributes: row.visualAttributes ?? undefined };
     // Catalog asset reads only. Never invoke source analysis, planning, rendering or grading.
     try {

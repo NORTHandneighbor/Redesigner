@@ -149,6 +149,14 @@ async function stubCatalogApi(
     await route.continue();
   });
 
+  await page.route('**/api/catalog/admin', async (route) => {
+    if (route.request().method() === 'GET') {
+      await route.fulfill({ json: catalogItems });
+      return;
+    }
+    await route.continue();
+  });
+
   // These are the generated preview hooks' network responses. Keeping the
   // response fixtures here makes the import-review journey independent of
   // retailer pages and the live importer.
@@ -178,6 +186,9 @@ async function stubCatalogApi(
 }
 
 test('reviews single and bulk imports before creating a catalog product', async ({ page }) => {
+  // This deliberately covers several review drafts and a complete save/edit
+  // cycle in one journey; it needs more than the short single-dialog budget.
+  test.setTimeout(60_000);
   const createRequests: Array<Record<string, unknown>> = [];
   await stubCatalogApi(page, createRequests);
   await page.addInitScript(() => {
@@ -185,8 +196,7 @@ test('reviews single and bulk imports before creating a catalog product', async 
     localStorage.setItem('atelier_admin_email_v1', 'northandneighbor@gmail.com');
   });
 
-  await page.goto('/');
-  await page.getByTitle('Manage the product catalog').click();
+  await page.goto('/image-gen/admin/catalog');
   await expect(page.getByRole('heading', { name: 'Product Catalog' })).toBeVisible();
   await page.getByRole('button', { name: 'Add Product' }).click();
 
@@ -238,7 +248,7 @@ test('reviews single and bulk imports before creating a catalog product', async 
   // Fill Empty Fields preserves the retailer value already supplied by the URL importer.
   await expect(page.locator('input[placeholder="Retailer name"]')).toHaveValue('Retailer');
   await expect(page.locator('input[placeholder="Brand name"]')).toHaveValue('Northwood');
-  await expect(page.getByRole('combobox', { name: 'Category' })).toHaveValue('table');
+  await expect(page.getByRole('combobox', { name: 'Category', exact: true })).toHaveValue('table');
   await expect(page.locator('input[placeholder="swivel-accent-chair"]')).toHaveValue('Console Table');
   await expect(page.getByRole('button', { name: 'Organic Natural' })).toHaveClass(/bg-primary/);
   await expect(page.locator('input[placeholder*="low-profile"]')).toHaveValue('slim-profile, warm-wood');
@@ -319,11 +329,10 @@ test.describe('catalog list on a phone viewport', () => {
       localStorage.setItem('atelier_admin_email_v1', 'northandneighbor@gmail.com');
     });
 
-    await page.goto('/');
-    await page.getByTitle('Manage the product catalog').click();
+    await page.goto('/image-gen/admin/catalog');
     await expect(page.getByRole('heading', { name: 'Product Catalog' })).toBeVisible();
 
-    const card = page.locator('div.group').filter({ has: page.getByRole('heading', { name: catalogListItem.name }) });
+    const card = page.locator('.nn-catalog-card').filter({ has: page.getByRole('heading', { name: catalogListItem.name }) });
     await expect(card).toBeVisible();
 
     const editButton = card.getByRole('button', { name: 'Edit' });
@@ -377,11 +386,10 @@ test('reaches catalog edit and delete controls by keyboard with accessible names
     localStorage.setItem('atelier_admin_email_v1', 'northandneighbor@gmail.com');
   });
 
-  await page.goto('/');
-  await page.getByTitle('Manage the product catalog').click();
+  await page.goto('/image-gen/admin/catalog');
   await expect(page.getByRole('heading', { name: 'Product Catalog' })).toBeVisible();
 
-  const card = page.locator('div.group').filter({ has: page.getByRole('heading', { name: catalogListItem.name }) });
+  const card = page.locator('.nn-catalog-card').filter({ has: page.getByRole('heading', { name: catalogListItem.name }) });
   const editButton = card.getByRole('button', { name: `Edit ${catalogListItem.name}` });
   const deleteButton = card.getByRole('button', { name: `Delete ${catalogListItem.name}` });
   await expect(editButton).toHaveAttribute('aria-label', `Edit ${catalogListItem.name}`);
@@ -441,6 +449,13 @@ async function openCatalogForImageTests(
   await page.route('**/api/**', async (route) => {
     await route.fulfill({ status: 501, json: { error: 'Unexpected API request in catalog image test' } });
   });
+  await page.route('**/api/catalog/admin', async (route) => {
+    if (route.request().method() === 'GET') {
+      await route.fulfill({ json: options.catalogItems ?? [] });
+      return;
+    }
+    await route.fulfill({ status: 405 });
+  });
   await page.route('**/api/catalog', async (route) => {
     if (route.request().method() === 'GET') {
       await route.fulfill({ json: options.catalogItems ?? [] });
@@ -469,8 +484,7 @@ async function openCatalogForImageTests(
     localStorage.setItem('atelier_admin_token_v1', 'browser-test-token');
     localStorage.setItem('atelier_admin_email_v1', 'northandneighbor@gmail.com');
   });
-  await page.goto('/');
-  await page.getByTitle('Manage the product catalog').click();
+  await page.goto('/image-gen/admin/catalog');
   await expect(page.getByRole('heading', { name: 'Product Catalog' })).toBeVisible();
   if (options.openAdd !== false) await page.getByRole('button', { name: 'Add Product' }).click();
 }
@@ -573,7 +587,7 @@ test('catalog cards explain image eligibility and save validation errors remain 
   let updateBody: Record<string, unknown> | null = null;
   let uploadProductId: string | undefined;
   await openCatalogForImageTests(page, { catalogItems: [legacyProduct], openAdd: false });
-  const card = page.locator('div.group').filter({ has: page.getByRole('heading', { name: legacyProduct.name }) });
+  const card = page.locator('.nn-catalog-card').filter({ has: page.getByRole('heading', { name: legacyProduct.name }) });
   await expect(card).toContainText('Failed');
   await expect(card).toContainText('Not eligible for redesign');
   await expect(card).toContainText('The stored primary image could not be decoded.');
@@ -693,8 +707,8 @@ test('a delayed save locks editor switching and keeps the current form on an ima
     await route.fulfill({ status: 404, json: { error: 'Not found' } });
   });
 
-  const firstCard = page.locator('div.group').filter({ has: page.getByRole('heading', { name: first.name }) });
-  const secondCard = page.locator('div.group').filter({ has: page.getByRole('heading', { name: second.name }) });
+  const firstCard = page.locator('.nn-catalog-card').filter({ has: page.getByRole('heading', { name: first.name }) });
+  const secondCard = page.locator('.nn-catalog-card').filter({ has: page.getByRole('heading', { name: second.name }) });
   await firstCard.getByRole('button', { name: `Edit ${first.name}` }).click();
   const nameField = page.locator('input[placeholder="Boucle Accent Sofa"]');
   await nameField.fill('Keep this edit after the conflict');

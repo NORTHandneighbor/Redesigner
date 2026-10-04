@@ -1,4 +1,4 @@
-export const MOCK_LABEL = 'Mocked products and sample prices for layout review. Not catalog availability, live pricing or exact sizing.';
+export const MOCK_LABEL = 'Demonstration room plan; product records come from the saved catalog. Placement, live pricing and fit have not been verified.';
 export const DEMO_PHOTO = 'customer/design-preview/uploaded-space-reference.webp';
 export const CONCEPT_PHOTO = 'customer/design-preview/design-concept.jpg';
 
@@ -25,7 +25,7 @@ export const EMPTY_INTAKE: Intake = {
   help: ['Better layout', 'Rug', 'Lighting'], keep: 'Keep a few pieces', keepNote: '', style: 'Warm + organic',
 };
 
-export { MOCK_CATALOG, SOFA_OPTIONS, OTHER_PRODUCTS, type MockProduct } from '../../catalog';
+export { type MockProduct } from '../../catalog';
 
 export const REASONS = [
   ['Scale', 'Check each selected size against the room before confirming fit.'],

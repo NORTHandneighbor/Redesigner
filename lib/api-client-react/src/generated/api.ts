@@ -24,6 +24,7 @@ import type {
   AppDraftState,
   ApproveRenderedDraft,
   AuthResponse,
+  CatalogArchiveInput,
   CatalogBulkImportPreviewInput,
   CatalogImportDraft,
   CatalogImportPreviewInput,
@@ -3316,6 +3317,154 @@ export const usePreviewBulkCatalogProductImport = <TError = ErrorType<ErrorRespo
         TContext
       > => {
       return useMutation(getPreviewBulkCatalogProductImportMutationOptions(options));
+    }
+
+export const getListAdminCatalogItemsUrl = () => {
+
+
+
+
+  return `/api/catalog/admin`
+}
+
+/**
+ * @summary List all saved products including archived records (admin only)
+ */
+export const listAdminCatalogItems = async ( options?: RequestInit): Promise<CatalogItem[]> => {
+
+  return customFetch<CatalogItem[]>(getListAdminCatalogItemsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAdminCatalogItemsQueryKey = () => {
+    return [
+    `/api/catalog/admin`
+    ] as const;
+    }
+
+
+export const getListAdminCatalogItemsQueryOptions = <TData = Awaited<ReturnType<typeof listAdminCatalogItems>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAdminCatalogItems>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAdminCatalogItemsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAdminCatalogItems>>> = ({ signal }) => listAdminCatalogItems({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAdminCatalogItems>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAdminCatalogItemsQueryResult = NonNullable<Awaited<ReturnType<typeof listAdminCatalogItems>>>
+export type ListAdminCatalogItemsQueryError = ErrorType<void>
+
+
+/**
+ * @summary List all saved products including archived records (admin only)
+ */
+
+export function useListAdminCatalogItems<TData = Awaited<ReturnType<typeof listAdminCatalogItems>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAdminCatalogItems>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAdminCatalogItemsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSetCatalogItemArchivedUrl = (id: string,) => {
+
+
+
+
+  return `/api/catalog/${id}/archive`
+}
+
+/**
+ * @summary Archive or restore a product without deleting its record or images
+ */
+export const setCatalogItemArchived = async (id: string,
+    catalogArchiveInput: CatalogArchiveInput, options?: RequestInit): Promise<CatalogItem> => {
+
+  return customFetch<CatalogItem>(getSetCatalogItemArchivedUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(catalogArchiveInput)
+  }
+);}
+
+
+
+
+export const getSetCatalogItemArchivedMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setCatalogItemArchived>>, TError,{id: string;data: BodyType<CatalogArchiveInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setCatalogItemArchived>>, TError,{id: string;data: BodyType<CatalogArchiveInput>}, TContext> => {
+
+const mutationKey = ['setCatalogItemArchived'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setCatalogItemArchived>>, {id: string;data: BodyType<CatalogArchiveInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  setCatalogItemArchived(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetCatalogItemArchivedMutationResult = NonNullable<Awaited<ReturnType<typeof setCatalogItemArchived>>>
+    export type SetCatalogItemArchivedMutationBody = BodyType<CatalogArchiveInput>
+    export type SetCatalogItemArchivedMutationError = ErrorType<void>
+
+    /**
+ * @summary Archive or restore a product without deleting its record or images
+ */
+export const useSetCatalogItemArchived = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setCatalogItemArchived>>, TError,{id: string;data: BodyType<CatalogArchiveInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setCatalogItemArchived>>,
+        TError,
+        {id: string;data: BodyType<CatalogArchiveInput>},
+        TContext
+      > => {
+      return useMutation(getSetCatalogItemArchivedMutationOptions(options));
     }
 
 export const getUpdateCatalogItemUrl = (id: string,) => {

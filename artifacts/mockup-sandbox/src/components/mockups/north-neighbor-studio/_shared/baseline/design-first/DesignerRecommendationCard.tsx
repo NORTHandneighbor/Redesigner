@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { money } from '../roomBudget';
+import { productPriceLabel } from '../../catalog';
 import type { MockProduct } from './fixtures';
 
 type RecommendationCardProps = {
@@ -20,13 +20,13 @@ export function DesignerRecommendationCard({ product, intakeStyle }: Recommendat
   const [swapPreferences, setSwapPreferences] = useState<string[]>([]);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const displayName = product.name.replace(/^Sample\s+/i, '');
-  const price = typeof product.price === 'number' ? money(product.price) : 'Price pending';
+  const price = productPriceLabel(product);
   const contextualReason = product.slot === 'Sofa'
     ? intakeStyle === 'Warm + organic' || !intakeStyle || intakeStyle === 'Not sure — help me decide'
       ? 'Keeps the room open and supports the warm, relaxed style direction you chose.'
       : `Keeps the room open and supports the ${intakeStyle} style direction you chose.`
     : recommendationReasons[product.slot] ?? '';
-  const reason = `${product.why} ${contextualReason}`.trim();
+  const reason = product.why;
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -42,7 +42,7 @@ export function DesignerRecommendationCard({ product, intakeStyle }: Recommendat
 
   return (
     <li className="df-recommendation" data-testid={`card-product-${product.id}`}>
-      <img className="df-recommendation-image" src={product.imageUrl} alt={displayName} />
+      {product.imageUrl ? <img className="df-recommendation-image" src={product.imageUrl} alt={displayName} /> : <span>Image unavailable</span>}
       <div className="df-recommendation-copy">
         <span className="df-recommendation-slot">{product.slot}</span>
         <h3 className="df-recommendation-name">{displayName}</h3>
@@ -93,7 +93,7 @@ export function DesignerRecommendationCard({ product, intakeStyle }: Recommendat
           <div className="df-recommendation-dialog-content">
             <p className="df-recommendation-slot">{product.slot} · your recommendation</p>
             <h2 id={`recommendation-dialog-title-${product.id}`}>{displayName}</h2>
-            <img className="df-recommendation-detail-image" src={product.imageUrl} alt={displayName} />
+            {product.imageUrl && <img className="df-recommendation-detail-image" src={product.imageUrl} alt={displayName} />}
             <p className="df-recommendation-detail-price">{price}</p>
             <p><strong>Why we chose it</strong><br />{reason}</p>
             <button type="button" className="df-recommendation-dialog-close" onClick={closeDialog} data-testid={`button-close-details-${product.id}`}>Close</button>

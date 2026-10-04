@@ -102,3 +102,13 @@ separate from the customer-facing library.
 **How to apply:** Share canonical saved records, not management controls.
 Reuse the existing importer and admin authorization rather than creating a
 second catalog store or exposing editing tools in the customer library.
+
+Archive is an inventory boundary, not a historical-data removal action.
+
+**Why:** The approved management plan preserves product identities, original
+images and historical snapshots while excluding archived products from fresh
+customer browsing and selection.
+
+**How to apply:** Filter fresh inventory and selection resolution, not every
+catalog read. Historical shopping references, frozen designs and storage-owner
+checks must still retain archived products. Permanent deletion remains separate.

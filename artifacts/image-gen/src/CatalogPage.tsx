@@ -1,9 +1,13 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CatalogImportDetails } from './CatalogImportDetails';
+import { CatalogVisualBrowser } from './CatalogVisualBrowser';
 import { toast } from 'sonner';
-import { ArrowLeft, ExternalLink, Link2, ListPlus, Loader2, LogIn, LogOut, Pencil, Plus, Star, Trash2, Upload, X } from 'lucide-react';
+import { ArrowLeft, Link2, ListPlus, Loader2, LogIn, LogOut, Plus, Star, Upload, X } from 'lucide-react';
 import {
-  useListCatalogItems,
+  useListAdminCatalogItems,
+  useSetCatalogItemArchived,
+  getListAdminCatalogItemsQueryKey,
+  getListCatalogItemsQueryKey,
   useCreateCatalogItem,
   useUpdateCatalogItem,
   useDeleteCatalogItem,
@@ -11,7 +15,6 @@ import {
   usePreviewCatalogProductImport,
   usePreviewBulkCatalogProductImport,
   type CatalogItem,
-  type CatalogImageVerification,
   type CatalogImportDraft,
   type CatalogProductImportMetadata,
 } from '@workspace/api-client-react';
@@ -32,20 +35,12 @@ import {
   REFERENCE_IMAGE_PREFERENCES,
   ROOM_TYPE_OPTIONS,
   STYLE_OPTIONS,
-  matchesRoomFilter,
 } from './catalogOptions';
 import { parseProductDetails, type ParsedProductDetails } from './catalogProductDetails';
+import { useQueryClient } from '@tanstack/react-query';
 
 /** UI-side copy of the catalog admin allowlist (server enforces the real one). */
 const ADMIN_EMAILS = ['jaioee11@gmail.com', 'snludwig@gmail.com', 'northandneighbor@gmail.com'];
-
-function formatDims(item: CatalogItem): string {
-  const parts: string[] = [];
-  if (item.widthIn) parts.push(`${item.widthIn}"W`);
-  if (item.depthIn) parts.push(`${item.depthIn}"D`);
-  if (item.heightIn) parts.push(`${item.heightIn}"H`);
-  return parts.join(' × ');
-}
 
 type UploadResult = { storageKey: string; previewUrl: string; productId: string; verified: true };
 
@@ -100,16 +95,23 @@ async function uploadProductImage(file: File, productId?: string): Promise<Uploa
 }
 
 export function CatalogPage({ onBack }: { onBack: () => void }) {
-  const { data: items, isLoading, refetch } = useListCatalogItems();
+  const queryClient = useQueryClient();
+  const [adminEmail, setAdminEmail] = useState<string | null>(() => getAdminToken() ? getAdminEmail() : null);
+  const [authorizationError, setAuthorizationError] = useState<string | null>(null);
+  const catalogQuery = useListAdminCatalogItems({
+    query: { enabled: Boolean(adminEmail && getAdminToken()), retry: false, queryKey: getListAdminCatalogItemsQueryKey() },
+  });
+  const { data: protectedItems, isLoading, isError, error, refetch } = catalogQuery;
+  const items = adminEmail && !isError ? protectedItems : undefined;
   const createMutation = useCreateCatalogItem();
   const updateMutation = useUpdateCatalogItem();
   const deleteMutation = useDeleteCatalogItem();
+  const archiveMutation = useSetCatalogItemArchived();
   const loginMutation = useLogIn();
   const previewImportMutation = usePreviewCatalogProductImport();
   const previewBulkImportMutation = usePreviewBulkCatalogProductImport();
 
   // Admin session — catalog changes require an allowlisted account.
-  const [adminEmail, setAdminEmail] = useState<string | null>(() => getAdminEmail());
   const [showLogin, setShowLogin] = useState(false);
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
@@ -121,6 +123,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
   const [retailer, setRetailer] = useState('');
   const [brand, setBrand] = useState('');
   const [shopUrl, setShopUrl] = useState('');
+  const [legacySourceUrl, setLegacySourceUrl] = useState('');
   const [importMetadata, setImportMetadata] = useState<CatalogProductImportMetadata | null>(null);
   const [category, setCategory] = useState<string>('sofa');
   const [categoryTouched, setCategoryTouched] = useState(false);
@@ -176,7 +179,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
   const resetForm = () => {
     formSessionRef.current += 1;
     draftOwnerIdRef.current = null;
-    setName(''); setRetailer(''); setBrand(''); setShopUrl(''); setCategory('sofa'); setProductSubcategory('');
+    setName(''); setRetailer(''); setBrand(''); setShopUrl(''); setLegacySourceUrl(''); setCategory('sofa'); setProductSubcategory('');
     setImportMetadata(null);
     setCategoryTouched(false);
     setRoomTypes([]); setStyles([]); setStyleTagsText(''); setReferenceImagePreference('auto');
@@ -200,8 +203,10 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
             toast.error("This account doesn't have permission to manage the catalog.");
             return;
           }
+          queryClient.removeQueries({ queryKey: getListAdminCatalogItemsQueryKey() });
           setAdminSession(res.token, res.user.email);
           setAdminEmail(res.user.email);
+          setAuthorizationError(null);
           setShowLogin(false);
           setLoginEmail('');
           setLoginPassword('');
@@ -213,23 +218,36 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
   };
 
   /** Handle 401 (expired/invalid session) on any catalog mutation. */
-  const handleSessionExpired = () => {
+  const handleSessionExpired = (message = 'Your session expired — please sign in again.') => {
     clearAdminSession();
     setAdminEmail(null);
+    queryClient.removeQueries({ queryKey: getListAdminCatalogItemsQueryKey() });
     setShowForm(false);
     setPendingDelete(null);
     resetForm();
     setShowLogin(true);
-    toast.error('Your session expired — please sign in again.');
+    toast.error(message);
   };
 
   const handleLogout = () => {
     if (hasPendingSave() || uploadBusyRef.current) return;
     clearAdminSession();
     setAdminEmail(null);
+    setAuthorizationError(null);
+    queryClient.removeQueries({ queryKey: getListAdminCatalogItemsQueryKey() });
     setShowForm(false);
     resetForm();
   };
+
+  useEffect(() => {
+    const status = (error as { status?: number } | null)?.status;
+    if (!adminEmail || !isError || (status !== 401 && status !== 403)) return;
+    const message = status === 403
+      ? 'This account cannot manage the catalog. Sign in with an approved team account.'
+      : 'Your session expired — please sign in again.';
+    setAuthorizationError(message);
+    handleSessionExpired(message);
+  }, [adminEmail, isError, error]);
 
   const queueImportDraft = (url: string, draft: CatalogImportDraft | null, error: string | null) => {
     setImportQueue((prev) => [
@@ -439,6 +457,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
     setRetailer(item.retailer ?? '');
     setBrand(item.brand ?? '');
     setShopUrl(item.shopUrl);
+    setLegacySourceUrl(item.shopUrl);
     setImportMetadata(item.importMetadata ?? null);
     setCategory(item.category);
     setCategoryTouched(true);
@@ -617,7 +636,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
         toast.success(editingId ? 'Product updated' : 'Product added to catalog');
         resetForm();
         setShowForm(false);
-        refetch();
+        refreshCatalogCache();
       },
       onError: (err: any) => {
         if (mutationSession !== formSessionRef.current) return;
@@ -662,7 +681,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
         onSuccess: () => {
           setPendingDelete(null);
           toast.success(`Removed "${item.name}"`);
-          refetch();
+          refreshCatalogCache();
         },
         onError: (err: any) => {
           const status = err?.status ?? err?.response?.status;
@@ -674,17 +693,35 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
     );
   };
 
-  // Filter state — null means "show all rooms"
-  const [filterRoomType, setFilterRoomType] = useState<string | null>(null);
+  const refreshCatalogCache = () => {
+    void queryClient.invalidateQueries({ queryKey: getListAdminCatalogItemsQueryKey() });
+    void queryClient.invalidateQueries({ queryKey: getListCatalogItemsQueryKey() });
+  };
+
+  const handleArchive = (item: CatalogItem, archived: boolean) => {
+    archiveMutation.mutate({ id: item.id, data: { archived } }, {
+      onSuccess: () => {
+        toast.success(archived ? `Archived “${item.name}”` : `Restored “${item.name}”`);
+        refreshCatalogCache();
+      },
+      onError: (err: any) => {
+        const status = err?.status ?? err?.response?.status ?? errorData(err)?.status;
+        if (status === 401) handleSessionExpired();
+        else if (status === 403) toast.error("This account doesn't have permission to manage the catalog.");
+        else toast.error(`Could not ${archived ? 'archive' : 'restore'} this product.`);
+      },
+    });
+  };
 
   const inputCls =
     'w-full bg-background border border-border rounded-md px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-primary';
   const labelCls = 'block text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5';
 
   return (
-    <div className="min-h-[100dvh] w-full bg-background text-foreground font-sans">
+    <div className="nn-admin-catalog min-h-[100dvh] w-full bg-background text-foreground font-sans">
       <div className="max-w-5xl mx-auto px-6 py-10">
         {/* Header */}
+        {authorizationError && <p role="alert" className="mb-4 rounded-lg border border-destructive/30 p-4 text-sm text-destructive">{authorizationError}</p>}
         <div className="flex items-center justify-between mb-2">
           <button
             onClick={() => { if (!hasPendingSave()) onBack(); }}
@@ -706,7 +743,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                 >
                   <LogOut className="w-3.5 h-3.5 mr-1.5" /> Sign Out
                 </Button>
-                <Button size="sm" disabled={editorLocked} className="uppercase tracking-widest text-[10px] font-bold" onClick={() => {
+                <Button size="sm" disabled={editorLocked || isError} className="uppercase tracking-widest text-[10px] font-bold" onClick={() => {
                   if (hasPendingSave() || uploadBusyRef.current) return;
                   if (showForm) resetForm();
                   setShowForm((v) => !v);
@@ -722,10 +759,10 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
             )}
           </div>
         </div>
+        <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.2em] text-primary">North + Neighbor · Internal records</p>
         <h1 className="font-serif text-3xl lg:text-4xl tracking-tight">Product Catalog</h1>
         <p className="text-sm text-muted-foreground mt-2 max-w-2xl">
-          Real, purchasable furniture and decor. Products with compatible room roles, dimensions, and reference
-          photography can be selected for redesigns and rendered at true scale.
+          A working archive for considered interiors. Review each product’s recorded source, variant facts, dimensions, and image references. Links are preserved as supplied; shopping and affiliate destinations are not independently verified.
         </p>
 
         {/* Admin sign-in */}
@@ -1021,7 +1058,19 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
               </div>
               {importMetadata && (
                 <div className="md:col-span-2">
+                  {editingId && <p className="mb-2 text-[11px] text-muted-foreground">Variant details are editable catalog notes. Any admin-entered facts remain unverified; imported original source identity is read-only.</p>}
                   <CatalogImportDetails metadata={importMetadata} onChange={setImportMetadata} />
+                </div>
+              )}
+              {editingId && !importMetadata && (
+                <div className="md:col-span-2 rounded-lg border border-border bg-background/60 p-4">
+                  <p className="text-xs text-muted-foreground">This legacy record has no import provenance. You can add explicit admin-entered variant facts; they will be marked unverified and the existing source URL stays the identity anchor.</p>
+                  <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => setImportMetadata({
+                    originalUrl: legacySourceUrl || shopUrl, productUrl: null, canonicalUrl: null, selectedOptions: {},
+                    variantStatus: 'unverified', sku: null, size: null, configurationVariant: null,
+                    material: null, color: null, fabricCollection: null, fabricComposition: null,
+                    availability: null, currency: null, productType: null, dimensionSource: null, dimensionDetails: null,
+                  })}>Add unverified variant facts</Button>
                 </div>
               )}
               <div>
@@ -1349,147 +1398,40 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
           </form>
         )}
 
-        {/* Room filter bar */}
-        {!isLoading && items && items.length > 0 && (
-          <div className="mt-8 flex flex-wrap gap-2">
-            <button
-              onClick={() => setFilterRoomType(null)}
-              className={cn(
-                'border rounded-full px-3 py-1 text-[11px] font-semibold transition-all',
-                filterRoomType === null
-                  ? 'border-primary bg-primary/10 text-foreground'
-                  : 'border-border text-muted-foreground hover:border-foreground/30',
-              )}
-            >
-              All Rooms
-            </button>
-            {ROOM_TYPE_OPTIONS.map((room) => (
-              <button
-                key={room.id}
-                onClick={() => setFilterRoomType((prev) => (prev === room.id ? null : room.id))}
-                className={cn(
-                  'border rounded-full px-3 py-1 text-[11px] font-semibold transition-all',
-                  filterRoomType === room.id
-                    ? 'border-primary bg-primary/10 text-foreground'
-                    : 'border-border text-muted-foreground hover:border-foreground/30',
-                )}
-              >
-                {room.label}
-              </button>
-            ))}
-          </div>
+        {!adminEmail && !showLogin && (
+          <section className="nn-admin-welcome mt-10">
+            <span className="nn-admin-index">INTERNAL CATALOG / 01</span>
+            <h2>A considered record of things worth keeping.</h2>
+            <p>Sign in with an approved North + Neighbor account to browse, review, and maintain the saved product archive.</p>
+            <Button onClick={() => setShowLogin(true)}><LogIn size={15} /> Admin sign in</Button>
+          </section>
         )}
 
-        {/* List */}
-        <div className="mt-4">
-          {isLoading ? (
-            <div className="flex items-center justify-center py-20 text-muted-foreground">
-              <Loader2 className="w-6 h-6 animate-spin" />
+        {adminEmail && isLoading && (
+          <div className="nn-catalog-skeleton-grid" aria-label="Loading product records" aria-busy="true">
+            {[0, 1, 2, 3].map((slot) => <div className="nn-catalog-skeleton" key={slot}><span /><i /><i /></div>)}
+          </div>
+        )}
+        {adminEmail && isError && (
+          <section className="nn-catalog-error" role="alert">
+            <span className="nn-admin-index">PRIVATE RECORDS</span>
+            <h2>{(error as any)?.status === 401 ? 'Your sign-in needs a refresh.' : (error as any)?.status === 403 ? 'This account cannot view the archive.' : 'The archive did not open.'}</h2>
+            <p>{(error as any)?.status === 401 ? 'Sign in again to continue. Cached catalog records are hidden while access is unavailable.' : 'Your saved records remain unchanged. Try again or sign out and use an approved team account.'}</p>
+            <div className="flex gap-2">
+              {(error as any)?.status === 401 && <Button variant="outline" onClick={handleLogout}>Sign out</Button>}
+              <Button onClick={() => void refetch()}>Try again</Button>
             </div>
-          ) : !items || items.length === 0 ? (
-            <div className="text-center py-20 text-muted-foreground text-sm">
-              No products yet. Add your first item to start furnishing redesigns with real products.
-            </div>
-          ) : (() => {
-            const filtered = items.filter((item) => matchesRoomFilter(item.roomTypes, filterRoomType));
-            return filtered.length === 0 ? (
-              <div className="text-center py-20 text-muted-foreground text-sm">
-                No products tagged for this room yet.
-              </div>
-            ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filtered.map((item) => (
-                <div key={item.id} className="border border-border rounded-lg bg-card overflow-hidden group">
-                  <div className="aspect-[4/3] bg-secondary/50 relative">
-                    {item.imageUrl ? (
-                      <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-muted-foreground text-xs">No photo</div>
-                    )}
-                    {adminEmail && (
-                      <div className="absolute top-2 right-2 flex gap-1.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
-                        <button
-                          type="button"
-                          onClick={() => startEdit(item)}
-                          disabled={editorLocked}
-                          className="p-1.5 rounded-md bg-background/80 backdrop-blur text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                          aria-label={`Edit ${item.name}`}
-                          title="Edit"
-                        >
-                          <Pencil className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(item)}
-                          disabled={editorLocked}
-                          className="p-1.5 rounded-md bg-background/80 backdrop-blur text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                          aria-label={`Delete ${item.name}`}
-                          title="Delete"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                  <div className="p-4 space-y-1.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="font-serif text-base leading-tight">{item.name}</h3>
-                      {item.price != null && <span className="text-sm text-muted-foreground shrink-0">${item.price.toLocaleString()}</span>}
-                    </div>
-                    <div className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">
-                      {item.productSubcategory || item.category}
-                    </div>
-                    {formatDims(item) && <div className="text-xs text-muted-foreground">{formatDims(item)}</div>}
-                    {item.roomTypes && item.roomTypes.length > 0 && (
-                      <div className="text-xs text-muted-foreground">
-                        {item.roomTypes.map((r) => ROOM_TYPE_OPTIONS.find((o) => o.id === r)?.label ?? r).join(', ')}
-                      </div>
-                    )}
-                    <div className="text-xs text-muted-foreground">
-                      {item.styles && item.styles.length > 0
-                        ? item.styles.map((s) => STYLE_OPTIONS.find((o) => o.id === s)?.label ?? s).join(', ')
-                        : 'Any style'}
-                    </div>
-                    {item.styleTags && item.styleTags.length > 0 && (
-                      <div className="text-xs text-muted-foreground">
-                        {item.styleTags.join(' · ')}
-                      </div>
-                    )}
-                    {(() => {
-                      const verification = item.imageVerification;
-                      const status = verification?.status ?? 'missing';
-                      const eligible = verification?.eligibleForRedesign ?? false;
-                      return (
-                        <div className={cn(
-                          'rounded-md border px-2.5 py-2 text-[11px]',
-                          eligible ? 'border-emerald-500/30 bg-emerald-500/5 text-emerald-800' : 'border-amber-500/40 bg-amber-500/10 text-amber-900',
-                        )}>
-                          <p className="font-semibold">
-                            Image verification: {status === 'verified' ? 'Verified' : status === 'failed' ? 'Failed' : 'Missing'} · {eligible ? 'Eligible for redesign' : 'Not eligible for redesign'}
-                          </p>
-                          {verification?.errors?.length ? (
-                            <ul className="mt-1 list-disc pl-4">
-                              {verification.errors.map((error, index) => <li key={`${error}-${index}`}>{error}</li>)}
-                            </ul>
-                          ) : null}
-                        </div>
-                      );
-                    })()}
-                    <a
-                      href={item.shopUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline pt-1"
-                    >
-                      View product <ExternalLink className="w-3 h-3" />
-                    </a>
-                  </div>
-                </div>
-              ))}
-            </div>
-            );
-          })()}
-        </div>
+          </section>
+        )}
+        {adminEmail && !isLoading && !isError && items && (
+          <CatalogVisualBrowser
+            items={items}
+            onEdit={(item) => startEdit(item)}
+            onDelete={(item) => handleDelete(item)}
+            onArchive={handleArchive}
+            archivePending={archiveMutation.isPending}
+          />
+        )}
       </div>
 
       <AlertDialog

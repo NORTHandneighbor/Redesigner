@@ -2,11 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RoomBudgetSelector, RoomBudgetEstimate } from '../RoomBudgetSelector';
 import { EMPTY_BUDGET, budgetTarget, estimateRoomBudget, money, type RoomBudgetSettings } from '../roomBudget';
 import {
-  CONCEPT_PHOTO, DEMO_PHOTO, EMPTY_INTAKE, HELP, KEEP, MOCK_CATALOG, MOCK_LABEL, OTHER_PRODUCTS,
-  REASONS, ROOM_TYPES, SOFA_OPTIONS, type Intake,
+  CONCEPT_PHOTO, DEMO_PHOTO, EMPTY_INTAKE, HELP, KEEP, MOCK_LABEL,
+  REASONS, ROOM_TYPES, type Intake,
 } from './fixtures';
 import { RoomPlanDirectionSection } from './RoomPlanDirectionSection';
-import { getRecommendedProducts } from '../../catalog';
+import { getRecommendedProducts, productPriceLabel, type MockProduct } from '../../catalog';
+import { useLiveCatalog } from '../../useLiveCatalog';
 import { StyleDirectionSection } from './StyleDirectionSection';
 import { DesignerRecommendationCard } from './DesignerRecommendationCard';
 import './design-first.css';
@@ -28,6 +29,8 @@ function Banner() {
 }
 
 export function DesignFirstPreview({ screen }: DesignFirstPreviewProps) {
+  const { catalog, loading: catalogLoading, error: catalogError, reload: reloadCatalog } = useLiveCatalog();
+  const sofaOptions = useMemo(() => catalog.filter(p => p.category === 'Sofa'), [catalog]);
   const [path, setPath] = useState<DesignFirstScreen>(() => fromPath());
   const current = screen ?? path;
   const [intake, setIntake] = useState<Intake>(EMPTY_INTAKE);
@@ -51,10 +54,10 @@ export function DesignFirstPreview({ screen }: DesignFirstPreviewProps) {
   }, []);
   const patch = (p: Partial<Intake>) => setIntake((i) => ({ ...i, ...p }));
 
-  const picked = useMemo(() => getRecommendedProducts().map((product) =>
-    product.slot === 'Sofa' ? SOFA_OPTIONS[sofaIdx % Math.max(1, SOFA_OPTIONS.length)] ?? product : product
-  ), [sofaIdx, MOCK_CATALOG]);
-  const est = useMemo(() => estimateRoomBudget(MOCK_CATALOG, picked.map((p) => p.id), intake.roomType, budget), [picked, intake.roomType, budget]);
+  const picked = useMemo(() => getRecommendedProducts(catalog).map((product) =>
+    product.slot === 'Sofa' ? sofaOptions[sofaIdx % Math.max(1, sofaOptions.length)] ?? product : product
+  ), [sofaIdx, catalog, sofaOptions]);
+  const est = useMemo(() => estimateRoomBudget(catalog.map(p => ({ ...p, price: p.currency === 'USD' ? p.price : null })), picked.map((p) => p.id), intake.roomType, budget), [catalog, picked, intake.roomType, budget]);
 
   return (
     <main className="df-root" data-testid={`screen-design-${current}`}>
@@ -63,8 +66,10 @@ export function DesignFirstPreview({ screen }: DesignFirstPreviewProps) {
       {current === 'start' && <Start go={go} />}
       {current === 'intake' && <IntakeScreen intake={intake} patch={patch} feel={feel} setFeel={setFeel} budget={budget} setBudget={setBudget} urlRef={urlRef} go={go} />}
       {current === 'plan' && (
-        <Plan intake={intake} budget={budget} picked={picked} est={est} sofaIdx={sofaIdx}
-          swap={() => setSofaIdx((i) => (i + 1) % Math.max(1, SOFA_OPTIONS.length))} msg={msg} setMsg={setMsg} go={go} />
+        catalogLoading ? <p role="status">Loading saved products…</p>
+          : catalogError ? <div role="alert">{catalogError} <button className="df-btn" onClick={() => void reloadCatalog()}>Retry catalog</button></div>
+          : <Plan intake={intake} budget={budget} picked={picked} est={est} sofaIdx={sofaIdx} sofaCount={sofaOptions.length}
+          swap={() => setSofaIdx((i) => (i + 1) % Math.max(1, sofaOptions.length))} msg={msg} setMsg={setMsg} go={go} />
       )}
     </main>
   );
@@ -183,8 +188,9 @@ function IntakeScreen({ intake, patch, feel, setFeel, budget, setBudget, urlRef,
   );
 }
 
-function Plan({ intake, budget, picked, est, sofaIdx, swap, msg, setMsg, go }: {
-  intake: Intake; budget: RoomBudgetSettings; picked: typeof OTHER_PRODUCTS; est: ReturnType<typeof estimateRoomBudget>;
+function Plan({ intake, budget, picked, est, sofaIdx, sofaCount, swap, msg, setMsg, go }: {
+  intake: Intake; budget: RoomBudgetSettings; picked: MockProduct[]; est: ReturnType<typeof estimateRoomBudget>;
+  sofaCount: number;
   sofaIdx: number; swap: () => void; msg: boolean; setMsg: (b: boolean) => void; go: (s: DesignFirstScreen) => void;
 }) {
   const piecesRef = useRef<HTMLElement>(null);
@@ -201,11 +207,11 @@ function Plan({ intake, budget, picked, est, sofaIdx, swap, msg, setMsg, go }: {
               ? <DesignerRecommendationCard key={p.id} product={p} intakeStyle={intake.style} />
               : (
                 <li className="df-prod" key={p.id} data-testid={`card-product-${p.id}`}>
-                  <img src={p.imageUrl} alt={`Illustration of ${p.name}`} />
+                  {p.imageUrl ? <img src={p.imageUrl} alt={p.name} /> : <span>Image unavailable</span>}
                   <div>
-                    <span className="df-tag">{p.slot} · mocked</span>
+                    <span className="df-tag">{p.slot} · saved product</span>
                     <h3>{p.name}</h3>
-                    <span className="df-price" data-testid={`text-price-${p.id}`}>{typeof p.price === 'number' ? `${money(p.price)} sample price` : 'Price pending'}</span>
+                    <span className="df-price" data-testid={`text-price-${p.id}`}>{productPriceLabel(p)}</span>
                     <p>{p.why}</p>
                     <p className="df-note">Shop link: unavailable in review mode.</p>
                   </div>
@@ -245,7 +251,7 @@ function Plan({ intake, budget, picked, est, sofaIdx, swap, msg, setMsg, go }: {
           </div>
         )}
         <button type="button" className="df-btn ghost" onClick={swap} data-testid="button-swap-product">Swap a product</button>
-        <p className="df-note" style={{ margin: 0 }} data-testid="text-swap-status">Sofa is currently option {sofaIdx + 1} of {SOFA_OPTIONS.length} (fixture choice).</p>
+        <p className="df-note" style={{ margin: 0 }} data-testid="text-swap-status">{sofaCount ? `Sofa option ${sofaIdx % sofaCount + 1} of ${sofaCount} saved products.` : 'No active sofa products have been saved.'}</p>
         <button type="button" className="df-btn ghost" onClick={() => go('intake')} data-testid="button-adjust-plan">Adjust the plan</button>
         <button type="button" className="df-btn ghost" data-testid="button-shop-room"
           onClick={() => { piecesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); piecesRef.current?.focus({ preventScroll: true }); }}>Shop the room</button>

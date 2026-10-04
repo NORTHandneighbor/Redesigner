@@ -1677,6 +1677,10 @@ export interface ShopTheLookResult {
   items: ShopTheLookItem[];
 }
 
+export interface CatalogArchiveInput {
+  archived: boolean;
+}
+
 /**
  * Preferred product-photo policy for AI rendering
  */
@@ -1839,6 +1843,11 @@ export type CatalogItem = CatalogItemInput & ({
   extraImageUrls?: (string | null)[];
   imageVerification?: CatalogImageVerification;
   createdAt: string;
+  /**
+     * Null for active products; archived records remain available to admins and historical references.
+     * @nullable
+     */
+  archivedAt?: string | null;
 });
 
 export type MeasurementIssueSeverity = typeof MeasurementIssueSeverity[keyof typeof MeasurementIssueSeverity];

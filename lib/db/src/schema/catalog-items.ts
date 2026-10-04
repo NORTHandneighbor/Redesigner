@@ -14,6 +14,7 @@ export const catalogItems = pgTable("catalog_items", {
   retailer: text("retailer"),
   brand: text("brand"),
   shopUrl: text("shop_url").notNull(),
+  archivedAt: timestamp("archived_at"),
   importMetadata: jsonb("import_metadata"),
   imageStorageKey: text("image_storage_key"),
   externalImageUrl: text("external_image_url"),

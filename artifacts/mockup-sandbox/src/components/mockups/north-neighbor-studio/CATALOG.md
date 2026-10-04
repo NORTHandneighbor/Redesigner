@@ -1,43 +1,36 @@
-# North + Neighbor mock product catalog
+# North + Neighbor product library
 
-Edit **catalog.json in this folder**. It is the only product-data source for
-this isolated studio preview, including its comparison screen. No production
-catalog, database, affiliate account, or shopping integration is changed.
+Real products are loaded from GET `/api/catalog`, backed by PostgreSQL
+`catalog_items`. This preview no longer imports `catalog.json`; that file is
+retained only as an unused historical mock fixture, not a product-management
+workflow or fallback.
 
-## Structure
+## Product management
 
-- `schemaVersion`: keep `1`.
-- `currency`: keep `USD`; existing budget formatting is USD.
-- `products`: an editable array. Delete an object to remove a product. Copy an
-  object, give it a unique `id`, and edit its fields to add a product.
-- `id`: a stable, unique identifier. Keep it unchanged when updating a product.
-- `name`, `category`, `whyItWorks`: nonempty text.
-- `price`: a nonnegative number in dollars, or `null` for an unknown price.
-- `dimensions`: `width`, `depth`, and `height` are positive numbers or `null`;
-  `unit` is `in` or `cm`. Use depth for a rug's length. These are mock metadata,
-  not verified fit evidence.
-- `material`, `color`, `retailer`: text or `null` when unknown.
-- `styleTags`, `roomTags`: arrays of text tags; empty arrays are allowed.
-- `imageUrl`: a local `/__mockup/images/...` path, an image data URL, or an
-  HTTP(S) image URL. Local illustrations are placeholders, not product photos.
-- `productUrl`, `affiliateUrl`: HTTP(S) URLs or `null`. Metadata only: adding
-  URLs does not enable checkout, affiliate tracking, or live shopping.
+Open `/image-gen/admin/catalog` and sign in with an authorized team account.
+The internal manager lists real saved records and supports search, filters,
+read-only details, URL import/review/save, editing, archiving/restoring and
+confirmed permanent deletion. No JSON editing is required.
 
-## Recommendation behavior
+GET `/api/catalog/admin` is protected and includes archived records. Public
+GET `/api/catalog` includes active products only. Archiving retains product
+identity, metadata and images; original image bytes are not deleted by catalog
+mutations.
 
-The first product in each category is its initial recommendation. Further
-products in that same category are Swap options, in file order. Use identical
-category text for products that should swap with each other. Reorder entries to
-change the initial recommendation; there is no separate ID list to maintain.
-Removing a category removes its recommendation. An empty array shows an empty
-recommendation list without bringing back hard-coded products.
+## Customer preview
 
-The existing budget math, Keep/Swap/View controls, customer intent, style
-interpretation and plan-first navigation are unchanged. Style and room tags
-are available metadata, not new filters or a replacement ranking algorithm.
-Saving the JSON updates recommendations in the open preview; refreshing also
-loads it. Invalid fields or duplicate IDs produce an explicit catalog error.
+Open `/__mockup/preview/north-neighbor-studio/Pieces` to browse the saved product
+library. `_shared/useLiveCatalog.ts` loads the API; `_shared/catalog.ts` adapts
+records without inventing missing metadata. Unknown fields remain unknown.
+Signed image URLs stay in memory and refresh when the preview regains focus.
 
-Only the existing ten mock products (five initial picks plus five swaps) have
-been migrated. Unknown dimensions and retailer/shopping links stay `null`.
-Several alternate illustrations intentionally reuse the original mock art.
+The initial edit still uses one product per category, with alternatives within
+that category. The library below it shows every active saved product, with
+customer search/category filtering and product details. Admin mutation controls
+are not exposed in this customer surface.
+
+Room-plan illustrations, style interpretation and sample project screens remain
+demonstrations. Connecting product records does not run vision, plan a room,
+generate an image, validate fit or guarantee live retailer prices/stock.
+USD subtotals exclude unknown/non-USD prices. Catalog errors are explicit and
+offer retry; there is no mock-product fallback.

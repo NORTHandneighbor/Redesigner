@@ -268,6 +268,13 @@
        "when": 1791140400000,
        "tag": "0037_catalog_import_identity",
        "breakpoints": true
+     },
+     {
+       "idx": 38,
+       "version": "7",
+       "when": 1791140460000,
+       "tag": "0038_catalog_archiving",
+       "breakpoints": true
      }
   ]
 }

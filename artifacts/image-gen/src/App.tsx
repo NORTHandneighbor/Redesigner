@@ -1987,15 +1987,27 @@ function App() {
   );
   const customerPath = window.location.pathname.replace(/\/+$/, '');
   const customerRoot = `${import.meta.env.BASE_URL}customer`.replace(/\/+$/, '');
+  const imageGenBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
+  const adminCatalogPath = `${imageGenBase}/admin/catalog` || '/admin/catalog';
+  const adminCatalogRoute = window.location.pathname.replace(/\/+$/, '') === adminCatalogPath;
   const customerRoute = customerPath === customerRoot || customerPath === `${customerRoot}/start`;
   const budgetPreviewRoute = customerPath === `${customerRoot}/budget-preview`;
   const designPreviewRoute = customerPath === `${customerRoot}/design-preview` ||
     customerPath === `${customerRoot}/design-preview/intake` || customerPath === `${customerRoot}/design-preview/plan`;
   useEffect(() => {
+    if (adminCatalogRoute) document.title = 'North + Neighbor | Internal Product Catalog';
     if (customerRoute) document.title = 'North + Neighbor | Image Studio';
     if (budgetPreviewRoute) document.title = 'North + Neighbor | Room Budget Preview';
     if (designPreviewRoute) document.title = 'North + Neighbor | Design My Room Preview';
   }, [customerRoute, budgetPreviewRoute, designPreviewRoute]);
+  if (adminCatalogRoute) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <CatalogPage onBack={() => { window.location.href = `${imageGenBase}/?studio=1`; }} />
+        <Toaster position="top-center" theme="light" className="font-sans uppercase tracking-widest text-[10px] font-bold" />
+      </QueryClientProvider>
+    );
+  }
   if (designPreviewRoute) return <DesignFirstPreview />;
   if (budgetPreviewRoute) return <RoomBudgetPreview />;
   if (customerRoute) return <CustomerProjects freshStart={customerPath.endsWith('/start')} />;

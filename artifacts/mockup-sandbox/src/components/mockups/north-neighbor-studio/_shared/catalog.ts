@@ -1,92 +1,67 @@
-import catalogFile from '../catalog.json';
-
+/** The preview reads the real catalog API. No JSON or illustrated-product fallback. */
 export type CatalogProduct = {
-  id: string;
-  name: string;
-  category: string;
-  price: number | null;
-  dimensions: { width: number | null; depth: number | null; height: number | null; unit: 'in' | 'cm' };
-  material: string | null;
-  color: string | null;
-  styleTags: string[];
-  roomTags: string[];
-  imageUrl: string;
-  retailer: string | null;
-  productUrl: string | null;
-  affiliateUrl: string | null;
-  whyItWorks: string;
+  id: string; name: string; category: string; price: number | null; currency: string;
+  dimensions: { width: number | null; depth: number | null; height: number | null; unit: 'in' };
+  material: string | null; color: string | null; styleTags: string[]; roomTags: string[];
+  imageUrl: string | null; retailer: string | null; productUrl: string | null;
+  affiliateUrl: string | null; whyItWorks: string;
+  size: string | null; configurationVariant: string | null; sku: string | null;
+  availability: string | null; archivedAt: string | null;
 };
-
-// Compatibility fields keep existing recommendation components unchanged.
+// Retained as a type alias for the established flow, not a mock data source.
 export type MockProduct = CatalogProduct & { slot: string; why: string };
+const text = (value: unknown) => typeof value === 'string' && value.trim() ? value : null;
+const number = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : null;
+const tags = (value: unknown) => Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
+const label = (value: string) => ({ lamp: 'Lighting', art: 'Art', sofa: 'Sofa', rug: 'Rug', bed: 'Bed',
+  chair: 'Chair', table: 'Table', storage: 'Storage', 'window-treatment': 'Window treatments' } as Record<string, string>)[value]
+  ?? value.replace(/-/g, ' ').replace(/^\w/, c => c.toUpperCase());
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-const isText = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
-const isNullableText = (value: unknown) => value === null || isText(value);
-const isTags = (value: unknown) => Array.isArray(value) && value.every(isText);
-const isNullableNumber = (value: unknown, positive = false) =>
-  value === null || (typeof value === 'number' && Number.isFinite(value) && (positive ? value > 0 : value >= 0));
-const isLink = (value: unknown) => {
-  if (value === null) return true;
-  if (!isText(value)) return false;
-  try { return ['https:', 'http:'].includes(new URL(value).protocol); } catch { return false; }
-};
-const isImage = (value: unknown) => isText(value) &&
-  (value.startsWith('/__mockup/images/') || value.startsWith('data:image/') || isLink(value));
-
-export function parseCatalog(value: unknown): MockProduct[] {
-  if (!isRecord(value) || value.schemaVersion !== 1 || value.currency !== 'USD' || !Array.isArray(value.products)) {
-    throw new Error('Mock catalog: expected schemaVersion 1, currency USD and a products array.');
-  }
+export function parseApiCatalog(value: unknown): MockProduct[] {
+  if (!Array.isArray(value)) throw new Error('The catalog API returned an invalid product list.');
   const ids = new Set<string>();
-  return value.products.map((item: unknown, index: number) => {
-    const fail = (field: string): never => { throw new Error(`Mock catalog product ${index + 1}: invalid or missing ${field}.`); };
-    if (!isRecord(item)) return fail('product object');
-    for (const field of ['id', 'name', 'category', 'whyItWorks']) if (!isText(item[field])) fail(field);
-    if (!isNullableNumber(item.price)) fail('price (nonnegative USD number or null)');
-    for (const field of ['material', 'color', 'retailer']) if (!isNullableText(item[field])) fail(field);
-    for (const field of ['styleTags', 'roomTags']) if (!isTags(item[field])) fail(field);
-    if (!isImage(item.imageUrl)) fail('imageUrl');
-    for (const field of ['productUrl', 'affiliateUrl']) if (!isLink(item[field])) fail(field);
-    const dimensions = item.dimensions;
-    if (!isRecord(dimensions) || !['in', 'cm'].includes(String(dimensions.unit))) fail('dimensions');
-    for (const field of ['width', 'depth', 'height']) {
-      if (!isNullableNumber((dimensions as Record<string, unknown>)[field], true)) fail(`dimensions.${field}`);
+  return value.map(item => {
+    if (!item || typeof item !== 'object' || !text(item.id) || !text(item.name) || !text(item.category)) {
+      throw new Error('A saved catalog record is missing its identity.');
     }
-    const product = item as unknown as CatalogProduct;
-    if (ids.has(product.id)) fail('id (must be unique)');
-    ids.add(product.id);
-    return { ...product, slot: product.category, why: product.whyItWorks };
-  });
+    if (ids.has(item.id)) throw new Error('The catalog API returned duplicate product identities.');
+    ids.add(item.id);
+    const meta = item.importMetadata ?? {};
+    const category = label(item.category);
+    const why = 'Saved catalog product. Suitability, placement and fit have not been evaluated for this space.';
+    return { id: item.id, name: item.name, category, slot: category, price: number(item.price),
+      // The historical catalog contract stores prices in USD; imported currency overrides it.
+      currency: text(meta.currency) ?? 'USD',
+      dimensions: { width: number(item.widthIn), depth: number(item.depthIn), height: number(item.heightIn), unit: 'in' as const },
+      material: text(meta.material), color: text(meta.color), styleTags: tags(item.styleTags), roomTags: tags(item.roomTypes),
+      imageUrl: text(item.imageUrl), retailer: text(item.retailer), productUrl: text(meta.productUrl) ?? text(item.shopUrl),
+      affiliateUrl: text(meta.originalUrl), whyItWorks: why, why,
+      size: text(meta.size), configurationVariant: text(meta.configurationVariant), sku: text(meta.sku),
+      availability: text(meta.availability), archivedAt: text(item.archivedAt) };
+  }).filter(item => !item.archivedAt);
 }
 
-export const MOCK_CATALOG = parseCatalog(catalogFile);
+export function productPriceLabel(product: CatalogProduct): string {
+  if (product.price === null) return 'Price not recorded';
+  try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: product.currency }).format(product.price); }
+  catch { return `${product.price} · currency not recorded`; }
+}
 
-// File order preserves the existing one-per-category edit. Tags are metadata,
-// not new eligibility filters; budget and customer intent remain in the flow.
-export function getRecommendedProducts(catalog: MockProduct[] = MOCK_CATALOG): MockProduct[] {
+export function getRecommendedProducts(catalog: MockProduct[]): MockProduct[] {
   const categories = new Set<string>();
-  return catalog.filter((product) => {
+  return catalog.filter(product => {
     if (categories.has(product.category)) return false;
-    categories.add(product.category);
-    return true;
+    categories.add(product.category); return true;
   });
 }
-
-export function getNextAlternative(product: MockProduct, catalog: MockProduct[] = MOCK_CATALOG): MockProduct | undefined {
-  const options = catalog.filter((item) => item.category === product.category);
+export function getNextAlternative(product: MockProduct, catalog: MockProduct[]): MockProduct | undefined {
+  const options = catalog.filter(item => item.category === product.category);
   if (options.length < 2) return undefined;
-  const current = options.findIndex((item) => item.id === product.id);
+  const current = options.findIndex(item => item.id === product.id);
   return options[(current + 1) % options.length];
 }
-
-export function reconcileRecommendations(previous: MockProduct[], catalog = MOCK_CATALOG): MockProduct[] {
-  return getRecommendedProducts(catalog).map((first) =>
-    catalog.find((item) => item.category === first.category &&
-      item.id === previous.find((old) => old.category === first.category)?.id) ?? first);
+export function reconcileRecommendations(previous: MockProduct[], catalog: MockProduct[]): MockProduct[] {
+  return getRecommendedProducts(catalog).map(first =>
+    catalog.find(item => item.category === first.category &&
+      item.id === previous.find(old => old.category === first.category)?.id) ?? first);
 }
-
-// The comparison/baseline screen also reads this same catalog.
-export const SOFA_OPTIONS = MOCK_CATALOG.filter((product) => product.category === 'Sofa');
-export const OTHER_PRODUCTS = getRecommendedProducts().filter((product) => product.category !== 'Sofa');

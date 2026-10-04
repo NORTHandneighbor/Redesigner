@@ -157,7 +157,7 @@ export async function matchCatalogItems(
 ): Promise<CatalogPromptItem[]> {
   let rows;
   try {
-    rows = await db.select().from(catalogItems).orderBy(asc(catalogItems.id));
+    rows = (await db.select().from(catalogItems).orderBy(asc(catalogItems.id))).filter(row => !row.archivedAt);
   } catch {
     throw new CatalogUnavailableError();
   }

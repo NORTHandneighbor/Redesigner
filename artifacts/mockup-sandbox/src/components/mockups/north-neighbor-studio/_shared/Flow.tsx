@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BUDGET_RANGES, budgetTarget, money, type RoomBudgetSettings } from './baseline/roomBudget';
 import { DEMO_PHOTO, EMPTY_INTAKE, FEELS, HELP, KEEP, STYLES, type Intake } from './baseline/design-first/fixtures';
-import { MOCK_CATALOG, getRecommendedProducts, getNextAlternative, reconcileRecommendations, type MockProduct } from './catalog';
+import { getNextAlternative, reconcileRecommendations, productPriceLabel, type MockProduct } from './catalog';
+import { useLiveCatalog } from './useLiveCatalog';
+import { ProductLibrary } from './ProductLibrary';
 import { MOCK_STYLE_DIRECTIONS, resolveMockedStyleInterpretation } from './baseline/design-first/style-direction-quiz';
 import { Account, EmptyProjects, Loading, SavedProjects, type MockSavedSample } from './SupportScreens';
 import { Welcome } from './Welcome';
@@ -16,7 +18,7 @@ const STAGE_COPY: Record<Exclude<StudioStage, 'account' | 'saved' | 'empty' | 'l
   budget: { kicker: 'Comfortable and considered', title: 'What feels right to spend?', sub: 'This is for the whole space. We’ll balance the plan around your number, not one piece at a time.' },
   style: { kicker: 'Find your feeling', title: 'Which spaces draw you in?', sub: 'Pick 3–5 images. No style vocabulary needed — we’ll read the common thread and blend it into one direction.' },
   plan: { kicker: 'Made for your home', title: 'Your North + Neighbor plan', sub: 'A considered first pass, built around your space and the things you told us matter.' },
-  pieces: { kicker: 'Only after the plan', title: 'Pieces that make it real.', sub: 'A short, local sample edit. Each choice is optional, and every price here is for review only.' },
+  pieces: { kicker: 'Only after the plan', title: 'Pieces that make it real.', sub: 'Browse saved products. Each choice is optional; fit and current retailer details need confirmation.' },
 };
 const HOME_SPACES = [
   ['living-area', 'Living area'], ['bedroom', 'Bedroom'], ['dining-area', 'Dining area'], ['home-office', 'Home office'],
@@ -32,17 +34,20 @@ const directIntake = (): Intake => ({
 });
 const STYLE_SEED = ['warm-organic', 'modern-farmhouse', 'transitional'];
 const slug = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, '');
-const productPrice = (product: MockProduct) => typeof product.price === 'number' ? product.price : 0;
+const productPrice = (product: MockProduct) => typeof product.price === 'number' && product.currency === 'USD' ? product.price : 0;
 const localAlternate = getNextAlternative;
 
 export function DesignSpaceFlow({ initialStage }: { initialStage: StudioStage }) {
+  const { catalog, loading: catalogLoading, error: catalogError, reload: reloadCatalog } = useLiveCatalog();
   const [stage, setStage] = useState<StudioStage>(initialStage);
   const [intake, setIntake] = useState<Intake>(() => initialStage === 'start' ? { ...EMPTY_INTAKE, roomType: 'living-area', help: [], keep: '' } : directIntake());
   const [budget, setBudget] = useState<RoomBudgetSettings>(() => ({ range: initialStage === 'start' ? '3000-5000' : '3000-5000', customAmount: '', preference: 'around' }));
   const [selectedStyles, setSelectedStyles] = useState<string[]>(() => initialStage === 'start' || initialStage === 'space' || initialStage === 'help' || initialStage === 'budget' ? [] : STYLE_SEED);
   const [variation, setVariation] = useState(0);
   const [directionConfirmed, setDirectionConfirmed] = useState(initialStage === 'plan' || initialStage === 'pieces');
-  const [products, setProducts] = useState<MockProduct[]>(() => getRecommendedProducts());
+  const [products, setProducts] = useState<MockProduct[]>([]);
+  const productsRef = useRef(products);
+  productsRef.current = products;
   const [chosen, setChosen] = useState<Record<string, boolean>>({});
   const [sheet, setSheet] = useState<{ type: 'notice' | 'detail' | 'swap' | 'sample'; product?: MockProduct; copy?: string; sample?: { title: string; spaceType: string; direction: string; reasoning: string } } | null>(null);
   const [imageNotice, setImageNotice] = useState(false);
@@ -56,11 +61,12 @@ export function DesignSpaceFlow({ initialStage }: { initialStage: StudioStage })
 
   useEffect(() => () => { if (imageUrl.current) URL.revokeObjectURL(imageUrl.current); }, []);
   useEffect(() => {
-    setProducts((previous) => reconcileRecommendations(previous));
+    const previousProducts = productsRef.current;
+    setProducts((previous) => reconcileRecommendations(previous, catalog));
     setChosen((previous) => Object.fromEntries(Object.entries(previous).filter(([category]) =>
-      MOCK_CATALOG.some((product) => product.category === category))));
+      catalog.some(product => product.id === previousProducts.find(p => p.category === category)?.id))));
     setSheet(null);
-  }, [MOCK_CATALOG]);
+  }, [catalog]);
   useEffect(() => { contentRef.current?.scrollTo?.({ top: 0 }); window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }); }, [stage]);
   useEffect(() => {
     if (!sheet) return;
@@ -111,7 +117,7 @@ export function DesignSpaceFlow({ initialStage }: { initialStage: StudioStage })
   const chooseWordStyle = (value: string) => { patchIntake({ style: value }); setDirectionMethod('words'); setDirectionConfirmed(false); };
   const chooseWordFeel = (value: string) => { setWordFeel(value); setDirectionMethod('words'); setDirectionConfirmed(false); };
   const swapProduct = (product: MockProduct) => {
-    const alternate = localAlternate(product);
+    const alternate = localAlternate(product, catalog);
     if (!alternate) return;
     setProducts((current) => current.map((item) => item.slot === product.slot ? alternate : item));
     setSheet(null);
@@ -268,12 +274,14 @@ export function DesignSpaceFlow({ initialStage }: { initialStage: StudioStage })
             </section>
           )}
           {stage === 'plan' && <Plan intake={intake} direction={interpretation} directionMethod={directionMethod} budgetTarget={target} budgetPreference={budget.preference} onEdit={(targetStage) => go(targetStage)} onCreateImage={() => setImageNotice(true)} imageNotice={imageNotice} onShop={() => go('pieces')} onPreviewLoading={() => { openSupport('loading'); }} onBack={back} />}
-          {stage === 'pieces' && <Pieces products={products} chosen={chosen} chosenTotal={chosenTotal} estimateTotal={estimateTotal} target={target} intake={intake} directionName={interpretation?.name ?? 'A natural welcome'} onToggle={toggleChosen} onDetail={(product) => setSheet({ type: 'detail', product })} onSwap={(product) => setSheet({ type: 'swap', product })} onBack={back} />}
+          {stage === 'pieces' && (catalogLoading ? <p role="status" className="nn-notice">Loading saved products…</p>
+            : catalogError ? <div role="alert" className="nn-notice">{catalogError} <button className="nn-btn nn-btn-secondary" onClick={() => void reloadCatalog()}>Retry catalog</button></div>
+            : <Pieces catalog={catalog} products={products} chosen={chosen} chosenTotal={chosenTotal} estimateTotal={estimateTotal} target={target} intake={intake} directionName={interpretation?.name ?? 'A natural welcome'} onToggle={toggleChosen} onDetail={(product) => setSheet({ type: 'detail', product })} onSwap={(product) => setSheet({ type: 'swap', product })} onBack={back} />)}
           <p className="nn-footer-note">A local design review · nothing is sent, saved or purchased.</p>
         </main>
       </div>
       </>}
-      {sheet && <Sheet sheet={sheet} intake={intake} directionName={interpretation?.name ?? 'A natural welcome'} onClose={() => setSheet(null)} onSwap={swapProduct} />}
+      {sheet && <Sheet catalog={catalog} sheet={sheet} intake={intake} directionName={interpretation?.name ?? 'A natural welcome'} onClose={() => setSheet(null)} onSwap={swapProduct} />}
     </div>
   );
 }
@@ -368,31 +376,32 @@ function Plan({ intake, direction, directionMethod, budgetTarget: target, budget
   </section>;
 }
 
-function Pieces({ products, chosen, chosenTotal, estimateTotal, target, intake, directionName, onToggle, onDetail, onSwap, onBack }: {
+function Pieces({ catalog, products, chosen, chosenTotal, estimateTotal, target, intake, directionName, onToggle, onDetail, onSwap, onBack }: {
+  catalog: MockProduct[];
   products: MockProduct[]; chosen: Record<string, boolean>; chosenTotal: number; estimateTotal: number; target: number | null; intake: Intake; directionName: string; onToggle: (slot: string) => void; onDetail: (product: MockProduct) => void; onSwap: (product: MockProduct) => void; onBack: () => void;
 }) {
   const chosenCount = products.filter((product) => chosen[product.slot]).length;
   return <section aria-labelledby="pieces-title">
     <p className="nn-kicker">A considered edit for your space</p>
     <h1 className="nn-title" id="pieces-title">The pieces <em>we’d start with.</em></h1>
-    <p className="nn-subtitle">Local sample recommendations with a reason to be here. Keep the ones that fit; swap any that don’t.</p>
+    <p className="nn-subtitle">An initial category-based edit from saved products—not an AI fit assessment. Browse the full library below, or keep and swap these choices.</p>
     <div className="nn-card nn-tracker" data-testid="budget-tracker">
       <div className="nn-card-head"><h2 className="nn-card-title">Your piece tracker</h2><span className="nn-badge" data-testid="text-chosen-count">{chosenCount} of {products.length} chosen</span></div>
-      <div className="nn-budget-total" data-testid="text-plan-estimate-total"><span>Plan estimate · all {products.length} pieces</span><strong>{money(estimateTotal)}</strong></div>
+      <div className="nn-budget-total" data-testid="text-plan-estimate-total"><span>Recorded USD-price subtotal</span><strong>{money(estimateTotal)}</strong></div>
       <div className="nn-budget-total" data-testid="text-chosen-total"><span>Chosen so far</span><strong>{money(chosenTotal)}</strong></div>
       {target !== null && <div className="nn-budget-total" data-testid="text-budget-target"><span>Whole-space target</span><strong>{money(target)}</strong></div>}
-      <p className="nn-note">Sample prices only; no items have been chosen until you tap “Keep this.” Tax and shipping not included.</p>
+      <p className="nn-note">Unknown and non-USD prices are excluded from subtotals. Tax and shipping are not included. No items are chosen until you tap “Keep this.”</p>
     </div>
-    <div className="nn-notice" style={{ marginTop: 15 }} data-testid="notice-local-products">These are mocked sample products, not a live catalog. View product opens local details only.</div>
-    {products.length === 0 && <p className="nn-notice" role="status" data-testid="empty-catalog">No mock products yet. Add a product to catalog.json to see recommendations.</p>}
+    <div className="nn-notice" style={{ marginTop: 15 }} data-testid="notice-local-products">Products come from the saved catalog. Room plans remain demonstrations; fit, live price and delivery availability have not been verified.</div>
+    {products.length === 0 && <p className="nn-notice" role="status" data-testid="empty-catalog">No active products have been saved yet.</p>}
     {products.map((product) => (
       <article className="nn-card nn-product" key={product.slot} data-testid={`card-product-${slug(product.slot)}`}>
         <div className="nn-product-top">
-          <img className="nn-product-image" src={product.imageUrl} alt={`${product.name.replace(/^Sample /, '')}, sample illustration`} />
+          {product.imageUrl ? <img className="nn-product-image" src={product.imageUrl} alt={product.name} /> : <span className="nn-note">Image unavailable</span>}
           <div>
-            <span className="nn-product-slot">{product.slot} · sample</span>
+            <span className="nn-product-slot">{product.slot} · saved product</span>
             <h2 className="nn-product-name">{product.name.replace(/^Sample /, '')}</h2>
-            <span className="nn-price" data-testid={`text-piece-price-${slug(product.slot)}`}>{typeof product.price === 'number' ? money(product.price) : 'Price pending'}</span>
+            <span className="nn-price" data-testid={`text-piece-price-${slug(product.slot)}`}>{productPriceLabel(product)}</span>
             <p className="nn-reason">{recommendationReason(product.slot, product.why, intake, directionName)}</p>
           </div>
         </div>
@@ -403,6 +412,7 @@ function Pieces({ products, chosen, chosenTotal, estimateTotal, target, intake, 
         </div>
       </article>
     ))}
+    <ProductLibrary catalog={catalog} onDetail={onDetail} />
     <div className="nn-actions">
       <button className="nn-btn nn-btn-secondary" type="button" onClick={onBack} data-testid="button-back-pieces">Back to plan</button>
       <button className="nn-btn" type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} data-testid="button-return-to-tracker">Back to tracker</button>
@@ -410,8 +420,8 @@ function Pieces({ products, chosen, chosenTotal, estimateTotal, target, intake, 
   </section>;
 }
 
-function recommendationReason(slot: string, fallback: string, intake: Intake, directionName: string) {
-  return `${fallback} ${recommendationContext(slot, intake, directionName)}`.trim();
+function recommendationReason(_slot: string, fallback: string, _intake: Intake, _directionName: string) {
+  return fallback;
 }
 
 function recommendationContext(slot: string, intake: Intake, directionName: string) {
@@ -429,9 +439,9 @@ function recommendationContext(slot: string, intake: Intake, directionName: stri
   return direction;
 }
 
-function Sheet({ sheet, intake, directionName, onClose, onSwap }: { sheet: { type: 'notice' | 'detail' | 'swap' | 'sample'; product?: MockProduct; copy?: string; sample?: MockSavedSample }; intake: Intake; directionName: string; onClose: () => void; onSwap: (product: MockProduct) => void }) {
+function Sheet({ catalog, sheet, intake, directionName, onClose, onSwap }: { catalog: MockProduct[]; sheet: { type: 'notice' | 'detail' | 'swap' | 'sample'; product?: MockProduct; copy?: string; sample?: MockSavedSample }; intake: Intake; directionName: string; onClose: () => void; onSwap: (product: MockProduct) => void }) {
   const product = sheet.product;
-  const alternative = product ? localAlternate(product) : undefined;
+  const alternative = product ? localAlternate(product, catalog) : undefined;
   const sheetRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const previousFocus = document.activeElement as HTMLElement | null;
@@ -467,14 +477,21 @@ function Sheet({ sheet, intake, directionName, onClose, onSwap }: { sheet: { typ
       </> : product ? <>
         <h2 id="sheet-title">{sheet.type === 'swap' ? `Another ${product.slot.toLowerCase()} option` : product.name.replace(/^Sample /, '')}</h2>
         {sheet.type === 'detail' ? <>
-          <img className="nn-photo" style={{ maxHeight: 205, objectFit: 'contain', background: '#efede6' }} src={product.imageUrl} alt={`${product.name.replace(/^Sample /, '')}, local sample illustration`} />
-          <p className="nn-price" style={{ marginTop: 12 }}>{typeof product.price === 'number' ? money(product.price) : 'Price pending'} · sample estimate</p>
+          {product.imageUrl && <img className="nn-photo" style={{ maxHeight: 205, objectFit: 'contain', background: '#efede6' }} src={product.imageUrl} alt={product.name} />}
+          <p className="nn-price" style={{ marginTop: 12 }}>{productPriceLabel(product)}</p>
           <p className="nn-card-note">{recommendationReason(product.slot, product.why, intake, directionName)}</p>
-          <p className="nn-note">Local sample only. No product page, retailer or checkout is connected.</p>
+          <dl className="nn-note">
+            {([['Retailer', product.retailer], ['Size', product.size], ['Configuration', product.configurationVariant],
+              ['Material', product.material], ['Color', product.color], ['SKU', product.sku], ['Recorded availability', product.availability]] as const)
+              .map(([key, value]) => <div key={key}><dt style={{ fontWeight: 600 }}>{key}</dt><dd>{value ?? 'Not recorded'}</dd></div>)}
+            <dt style={{ fontWeight: 600 }}>Dimensions (W × D × H)</dt><dd>{[product.dimensions.width, product.dimensions.depth, product.dimensions.height].map(n => n === null ? 'Unknown' : `${n}″`).join(' × ')}</dd>
+          </dl>
+          {(product.affiliateUrl || product.productUrl) && <a className="nn-btn" href={product.affiliateUrl ?? product.productUrl!} target="_blank" rel="noopener noreferrer sponsored">View at retailer</a>}
+          <p className="nn-note">These are saved retailer details, not a live stock or fit guarantee.</p>
         </> : alternative ? <>
           <article className="nn-card nn-product" data-testid="card-local-alternate">
             <div className="nn-product-top">
-              <img className="nn-product-image" src={alternative.imageUrl} alt={`${alternative.name.replace(/^Sample /, '')}, local sample illustration`} />
+              {alternative.imageUrl && <img className="nn-product-image" src={alternative.imageUrl} alt={alternative.name} />}
               <div><span className="nn-product-slot">{alternative.slot} · local alternate</span><h3 className="nn-product-name">{alternative.name.replace(/^Sample /, '')}</h3><span className="nn-price">{typeof alternative.price === 'number' ? money(alternative.price) : 'Price pending'}</span><p className="nn-reason">{alternative.why}</p></div>
             </div>
           </article>

@@ -19,6 +19,7 @@ export function CatalogImportDetails({ metadata, onChange }: {
             : 'No variant specified in the URL.'}
         {metadata.sku ? ` SKU: ${metadata.sku}.` : ''}
       </p>
+      <p className="text-[11px] text-muted-foreground">Recorded source links are preserved as provenance. This catalog does not verify shopping or affiliate links.</p>
       {Object.keys(metadata.selectedOptions).length > 0 && (
         <p className="text-xs break-words">Requested: {Object.entries(metadata.selectedOptions).map(([k, v]) => `${k}=${v}`).join(' · ')}</p>
       )}
@@ -37,7 +38,7 @@ export function CatalogImportDetails({ metadata, onChange }: {
         ))}
       </div>
       {([
-        ['originalUrl', 'Original affiliate / source URL'],
+        ['originalUrl', 'Original source URL (immutable)'],
         ['productUrl', 'Product URL (variant selections retained)'],
         ['canonicalUrl', 'Retailer canonical URL'],
       ] as const).map(([key, label]) => (

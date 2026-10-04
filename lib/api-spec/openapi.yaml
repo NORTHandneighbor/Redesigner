@@ -1074,6 +1074,52 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /catalog/admin:
+    get:
+      operationId: listAdminCatalogItems
+      tags: [catalog]
+      summary: List all saved products including archived records (admin only)
+      responses:
+        "200":
+          description: All saved catalog records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CatalogItem"
+        "401":
+          description: Sign in required
+        "403":
+          description: Catalog administrator permission required
+  /catalog/{id}/archive:
+    post:
+      operationId: setCatalogItemArchived
+      tags: [catalog]
+      summary: Archive or restore a product without deleting its record or images
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatalogArchiveInput"
+      responses:
+        "200":
+          description: Updated saved product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogItem"
+        "400":
+          description: Invalid archive request
+        "404":
+          description: Product not found
   /catalog/{id}:
     put:
       operationId: updateCatalogItem
@@ -3059,6 +3105,12 @@ components:
       required:
         - items
 
+    CatalogArchiveInput:
+      type: object
+      properties:
+        archived:
+          type: boolean
+      required: [archived]
     CatalogItemInput:
       type: object
       properties:
@@ -3338,6 +3390,10 @@ components:
               $ref: "#/components/schemas/CatalogImageVerification"
             createdAt:
               type: string
+            archivedAt:
+              type: ["string", "null"]
+              format: date-time
+              description: Null for active products; archived records remain available to admins and historical references.
           required:
             - id
             - createdAt

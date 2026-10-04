@@ -15,6 +15,7 @@ export * from './appDraftStateProductsItemProductSource';
 export * from './appDraftStateStatus';
 export * from './approveRenderedDraft';
 export * from './authResponse';
+export * from './catalogArchiveInput';
 export * from './catalogBrowseCategory';
 export * from './catalogBulkImportPreviewInput';
 export * from './catalogImageVerification';
