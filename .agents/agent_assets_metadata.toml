@@ -1589,3 +1589,17 @@ mtime_ms = 1791087052385
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/19bd30b9-0fdd-4f2d-8f82-e8a8cfbac963/64f0f4c3-574a-42e5-bf2c-71f9cf755918"
 storage_version_token = "1791087062237345"
 content_type = "image/png"
+
+[[outputs]]
+id = "RMa8bW1I_rhZvtb2t4yxn"
+uri = "file://screenshots/intake-review-sections/style-direction-only-390.png"
+type = "image"
+title = "Style direction — 390px"
+description = "Only the existing Style direction section, cropped at its original 390px mobile width. No design or behavior changes."
+logical_id = "0a8dfe7d-c557-46b2-849e-e59d1a579ae1"
+content_hash = "sha256:c8a9fe4e87b39e7f8d480d133a2a3a2ec546d6ec955f422bd2ad220a4ff4cb60"
+size = 17375
+mtime_ms = 1791087261813
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/0a8dfe7d-c557-46b2-849e-e59d1a579ae1/3310e911-a9f3-4731-bab2-c9841a878485"
+storage_version_token = "1791087267228963"
+content_type = "image/png"
