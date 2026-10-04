@@ -1617,3 +1617,17 @@ mtime_ms = 1791087489753
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/610617ea-1f90-4b3d-b989-0ffc9b1f8eef/25068f8f-85fe-4b18-8bc4-42ddee671650"
 storage_version_token = "1791087501022395"
 content_type = "image/png"
+
+[[outputs]]
+id = "JljPR2ra0ov0PLwbZRthc"
+uri = "file://screenshots/intake-review-sections/visual-style-quiz-390.png"
+type = "image"
+title = "Visual style quiz — 390px"
+description = "Only the revised isolated Style direction section, showing three selected mock inspiration images and the interpretation panel."
+logical_id = "d6722e0a-4722-4bfd-9ce9-0d8724d7c173"
+content_hash = "sha256:ace1defac6c71531a4aaebb71c2cd3b8103757db596c94f55898c89943d0fe14"
+size = 186493
+mtime_ms = 1791088191958
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/d6722e0a-4722-4bfd-9ce9-0d8724d7c173/ef12e7fb-4ef7-4707-9d5b-7a36c10f7bc8"
+storage_version_token = "1791088213286959"
+content_type = "image/png"

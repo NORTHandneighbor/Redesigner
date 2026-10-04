@@ -39,8 +39,36 @@ test('design-first mobile review stays local and preserves the existing product-
   await page.getByTestId('input-keep-note').fill('Keep the existing walnut cabinet.');
   await expect(page.getByTestId('group-help').getByRole('button')).toHaveCount(11);
   await expect(page.getByTestId('group-keep').getByRole('radio')).toHaveCount(3);
+  await expect(page.getByTestId('style-direction-options').getByRole('button')).toHaveCount(10);
+  await expect(page.getByTestId('style-direction-result')).toHaveCount(0);
+  for (const id of ['modern-farmhouse', 'warm-organic']) {
+    await page.getByTestId(`style-card-${id}`).click();
+  }
+  await expect(page.getByTestId('style-direction-result')).toHaveCount(0);
+  await page.getByTestId('style-card-transitional').click();
+  await expect(page.getByTestId('style-direction-result')).toContainText('Your style direction');
+  await expect(page.getByTestId('style-direction-result')).toContainText('Modern farmhouse');
+  await expect(page.getByTestId('style-direction-result')).toContainText('Warm + organic');
+  await expect(page.getByTestId('style-direction-result')).toContainText('Transitional');
+  await page.getByTestId('style-card-modern').click();
+  await page.getByTestId('style-card-traditional').click();
+  await page.getByTestId('style-card-coastal').click({ force: true });
+  await expect(page.getByTestId('style-direction-options').locator('[aria-pressed="true"]')).toHaveCount(5);
+  await expect(page.getByTestId('style-card-coastal')).toHaveAttribute('aria-pressed', 'false');
+  await page.getByTestId('style-card-traditional').click();
+  await expect(page.getByTestId('style-direction-options').locator('[aria-pressed="true"]')).toHaveCount(4);
+  const firstDirection = await page.getByTestId('style-interpretation-name').textContent();
+  await page.getByTestId('button-different-style-direction').click();
+  await expect(page.getByTestId('style-interpretation-name')).not.toHaveText(firstDirection!);
+  await page.getByTestId('button-confirm-style-direction').click();
+  await expect(page.getByTestId('style-direction-confirmation')).toBeVisible();
+  await page.getByTestId('button-prefer-style-words').click();
   await expect(page.getByTestId('group-style').getByRole('radio')).toHaveCount(5);
   await expect(page.getByTestId('group-feel').getByRole('radio')).toHaveCount(5);
+  await expect(page.getByTestId('group-style').getByRole('radio', { name: 'Warm + organic', exact: true })).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('group-style').getByRole('radio', { name: 'Modern', exact: true }).click();
+  await page.getByTestId('group-feel').getByRole('radio', { name: 'Clean + calm', exact: true }).click();
+  await expect(page.getByTestId('group-style').getByRole('radio', { name: 'Modern', exact: true })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByTestId('room-budget-selector')).toBeVisible();
   await imagesLoaded(); await noOverflow();
   await page.screenshot({ path: '../../screenshots/design-first-intake-390.png', fullPage: true });
