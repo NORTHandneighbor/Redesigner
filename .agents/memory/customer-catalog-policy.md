@@ -40,3 +40,16 @@ Mobile browsing must remain compact and intentional, with an explicit way to see
 **Why:** On 2026-10-03 the user reported that the installed iPhone flow placed the long product grid before My Finds and the next step, creating excessive scrolling.
 
 **How to apply:** Keep every product accessible through browsing/search and explicit expansion. Category, filter and pagination changes must preserve the customer's global selections and existing selection cap. Continuing to room details is navigation only, not saving, analysis, planning or rendering.
+
+For isolated North + Neighbor previews, mock product management must be
+file-driven: adding or removing products should not require component edits.
+Review the catalog structure before expanding it into a large inventory.
+
+**Why:** On 2026-10-04 the user requested one central editable mock catalog,
+with product attributes, tags, images, retailer/link metadata and why-it-works
+copy, while explicitly preserving the recommendation logic and customer flow.
+
+**How to apply:** Keep product records separate from recommendation logic.
+Adding metadata must not silently introduce new eligibility filters or change
+the ranking policy. This mock-catalog request does not authorize replacing
+the live catalog, creating affiliate connections or altering production data.

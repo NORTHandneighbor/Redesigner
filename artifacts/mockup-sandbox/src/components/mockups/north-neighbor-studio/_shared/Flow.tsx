@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BUDGET_RANGES, budgetTarget, money, type RoomBudgetSettings } from './baseline/roomBudget';
-import { DEMO_PHOTO, EMPTY_INTAKE, FEELS, HELP, KEEP, OTHER_PRODUCTS, SOFA_OPTIONS, STYLES, type Intake, type MockProduct } from './baseline/design-first/fixtures';
+import { DEMO_PHOTO, EMPTY_INTAKE, FEELS, HELP, KEEP, STYLES, type Intake } from './baseline/design-first/fixtures';
+import { MOCK_CATALOG, getRecommendedProducts, getNextAlternative, reconcileRecommendations, type MockProduct } from './catalog';
 import { MOCK_STYLE_DIRECTIONS, resolveMockedStyleInterpretation } from './baseline/design-first/style-direction-quiz';
 import { Account, EmptyProjects, Loading, SavedProjects, type MockSavedSample } from './SupportScreens';
 import { Welcome } from './Welcome';
@@ -24,27 +25,15 @@ const HOME_SPACES = [
 ];
 const DEMO_URL = `/__mockup/images/north-neighbor-studio/${DEMO_PHOTO.replace(/^customer\/design-preview\//, '')}`;
 const HELP_ALL = [...HELP];
-const BASE_PRODUCTS: MockProduct[] = [SOFA_OPTIONS[0], ...OTHER_PRODUCTS];
 const directIntake = (): Intake => ({
   ...EMPTY_INTAKE, photoUrl: DEMO_URL, photoName: 'Example living space', roomType: 'living-area',
   help: ['Better layout', 'Lighting', 'Storage'], keep: 'Keep a few pieces', keepNote: 'Keep the framed art.',
   width: '14', length: '18', height: '9',
 });
-const MOCK_OPTIONS: Record<string, MockProduct> = {
-  Sofa: SOFA_OPTIONS[1],
-  Rug: { ...OTHER_PRODUCTS[0], id: 'mock-rug-alt', name: 'Sample Handwoven Wool Rug', price: 510, why: 'A softer, more quietly patterned rug in a local sample option.' },
-  Lighting: { ...OTHER_PRODUCTS[1], id: 'mock-lamp-alt', name: 'Sample Linen Shade Floor Lamp', price: 265, why: 'A warmer, more diffused light option for evenings.' },
-  Storage: { ...OTHER_PRODUCTS[2], id: 'mock-console-alt', name: 'Sample Low Oak Storage Cabinet', price: 640, why: 'A lower-profile storage option that keeps the wall feeling open.' },
-  'Window treatments': { ...OTHER_PRODUCTS[3], id: 'mock-curtain-alt', name: 'Sample Cotton Curtain Pair', price: 175, why: 'A lighter, easy-moving fabric option for the window.' },
-};
 const STYLE_SEED = ['warm-organic', 'modern-farmhouse', 'transitional'];
 const slug = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, '');
 const productPrice = (product: MockProduct) => typeof product.price === 'number' ? product.price : 0;
-const localAlternate = (product: MockProduct) => {
-  const original = BASE_PRODUCTS.find((item) => item.slot === product.slot);
-  if (original && product.id !== original.id) return original;
-  return MOCK_OPTIONS[product.slot];
-};
+const localAlternate = getNextAlternative;
 
 export function DesignSpaceFlow({ initialStage }: { initialStage: StudioStage }) {
   const [stage, setStage] = useState<StudioStage>(initialStage);
@@ -53,7 +42,7 @@ export function DesignSpaceFlow({ initialStage }: { initialStage: StudioStage })
   const [selectedStyles, setSelectedStyles] = useState<string[]>(() => initialStage === 'start' || initialStage === 'space' || initialStage === 'help' || initialStage === 'budget' ? [] : STYLE_SEED);
   const [variation, setVariation] = useState(0);
   const [directionConfirmed, setDirectionConfirmed] = useState(initialStage === 'plan' || initialStage === 'pieces');
-  const [products, setProducts] = useState<MockProduct[]>(BASE_PRODUCTS);
+  const [products, setProducts] = useState<MockProduct[]>(() => getRecommendedProducts());
   const [chosen, setChosen] = useState<Record<string, boolean>>({});
   const [sheet, setSheet] = useState<{ type: 'notice' | 'detail' | 'swap' | 'sample'; product?: MockProduct; copy?: string; sample?: { title: string; spaceType: string; direction: string; reasoning: string } } | null>(null);
   const [imageNotice, setImageNotice] = useState(false);
@@ -66,6 +55,12 @@ export function DesignSpaceFlow({ initialStage }: { initialStage: StudioStage })
   const returnStage = useRef<StudioStage>(['account', 'saved', 'empty', 'loading'].includes(initialStage) ? 'start' : initialStage);
 
   useEffect(() => () => { if (imageUrl.current) URL.revokeObjectURL(imageUrl.current); }, []);
+  useEffect(() => {
+    setProducts((previous) => reconcileRecommendations(previous));
+    setChosen((previous) => Object.fromEntries(Object.entries(previous).filter(([category]) =>
+      MOCK_CATALOG.some((product) => product.category === category))));
+    setSheet(null);
+  }, [MOCK_CATALOG]);
   useEffect(() => { contentRef.current?.scrollTo?.({ top: 0 }); window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }); }, [stage]);
   useEffect(() => {
     if (!sheet) return;
@@ -380,15 +375,16 @@ function Pieces({ products, chosen, chosenTotal, estimateTotal, target, intake, 
   return <section aria-labelledby="pieces-title">
     <p className="nn-kicker">A considered edit for your space</p>
     <h1 className="nn-title" id="pieces-title">The pieces <em>we’d start with.</em></h1>
-    <p className="nn-subtitle">Five local sample recommendations with a reason to be here. Keep the ones that fit; swap any that don’t.</p>
+    <p className="nn-subtitle">Local sample recommendations with a reason to be here. Keep the ones that fit; swap any that don’t.</p>
     <div className="nn-card nn-tracker" data-testid="budget-tracker">
       <div className="nn-card-head"><h2 className="nn-card-title">Your piece tracker</h2><span className="nn-badge" data-testid="text-chosen-count">{chosenCount} of {products.length} chosen</span></div>
-      <div className="nn-budget-total" data-testid="text-plan-estimate-total"><span>Plan estimate · all five pieces</span><strong>{money(estimateTotal)}</strong></div>
+      <div className="nn-budget-total" data-testid="text-plan-estimate-total"><span>Plan estimate · all {products.length} pieces</span><strong>{money(estimateTotal)}</strong></div>
       <div className="nn-budget-total" data-testid="text-chosen-total"><span>Chosen so far</span><strong>{money(chosenTotal)}</strong></div>
       {target !== null && <div className="nn-budget-total" data-testid="text-budget-target"><span>Whole-space target</span><strong>{money(target)}</strong></div>}
       <p className="nn-note">Sample prices only; no items have been chosen until you tap “Keep this.” Tax and shipping not included.</p>
     </div>
     <div className="nn-notice" style={{ marginTop: 15 }} data-testid="notice-local-products">These are mocked sample products, not a live catalog. View product opens local details only.</div>
+    {products.length === 0 && <p className="nn-notice" role="status" data-testid="empty-catalog">No mock products yet. Add a product to catalog.json to see recommendations.</p>}
     {products.map((product) => (
       <article className="nn-card nn-product" key={product.slot} data-testid={`card-product-${slug(product.slot)}`}>
         <div className="nn-product-top">
@@ -415,6 +411,10 @@ function Pieces({ products, chosen, chosenTotal, estimateTotal, target, intake, 
 }
 
 function recommendationReason(slot: string, fallback: string, intake: Intake, directionName: string) {
+  return `${fallback} ${recommendationContext(slot, intake, directionName)}`.trim();
+}
+
+function recommendationContext(slot: string, intake: Intake, directionName: string) {
   const helpMatch: Record<string, string> = {
     Sofa: 'Better layout', Rug: 'Rug', Lighting: 'Lighting', Storage: 'Storage', 'Window treatments': 'Window treatments',
   };
@@ -426,7 +426,7 @@ function recommendationReason(slot: string, fallback: string, intake: Intake, di
   if (slot === 'Lighting') return `Adds a gentle second pool of light${intake.help.includes('Lighting') ? ', one of your priorities' : ''}, without crowding the ${space}. ${direction}`;
   if (slot === 'Storage') return `Tucks everyday things away${intake.help.includes('Storage') ? ', addressing your storage priority' : ''} and supports a clearer layout. ${direction}`;
   if (slot === 'Window treatments') return `Softens daylight and adds texture${intake.help.includes('Window treatments') ? ', a detail you called out' : ''} without changing the bones of the ${space}. ${direction}`;
-  return `${fallback} ${direction}`;
+  return direction;
 }
 
 function Sheet({ sheet, intake, directionName, onClose, onSwap }: { sheet: { type: 'notice' | 'detail' | 'swap' | 'sample'; product?: MockProduct; copy?: string; sample?: MockSavedSample }; intake: Intake; directionName: string; onClose: () => void; onSwap: (product: MockProduct) => void }) {

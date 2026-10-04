@@ -21,11 +21,12 @@ export function DesignerRecommendationCard({ product, intakeStyle }: Recommendat
   const dialogRef = useRef<HTMLDialogElement>(null);
   const displayName = product.name.replace(/^Sample\s+/i, '');
   const price = typeof product.price === 'number' ? money(product.price) : 'Price pending';
-  const reason = product.slot === 'Sofa'
+  const contextualReason = product.slot === 'Sofa'
     ? intakeStyle === 'Warm + organic' || !intakeStyle || intakeStyle === 'Not sure — help me decide'
       ? 'Keeps the room open and supports the warm, relaxed style direction you chose.'
       : `Keeps the room open and supports the ${intakeStyle} style direction you chose.`
-    : recommendationReasons[product.slot] ?? product.why;
+    : recommendationReasons[product.slot] ?? '';
+  const reason = `${product.why} ${contextualReason}`.trim();
 
   useEffect(() => {
     const dialog = dialogRef.current;

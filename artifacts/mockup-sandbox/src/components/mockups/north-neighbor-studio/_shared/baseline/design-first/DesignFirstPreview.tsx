@@ -6,6 +6,7 @@ import {
   REASONS, ROOM_TYPES, SOFA_OPTIONS, type Intake,
 } from './fixtures';
 import { RoomPlanDirectionSection } from './RoomPlanDirectionSection';
+import { getRecommendedProducts } from '../../catalog';
 import { StyleDirectionSection } from './StyleDirectionSection';
 import { DesignerRecommendationCard } from './DesignerRecommendationCard';
 import './design-first.css';
@@ -50,7 +51,9 @@ export function DesignFirstPreview({ screen }: DesignFirstPreviewProps) {
   }, []);
   const patch = (p: Partial<Intake>) => setIntake((i) => ({ ...i, ...p }));
 
-  const picked = useMemo(() => [SOFA_OPTIONS[sofaIdx], ...OTHER_PRODUCTS], [sofaIdx]);
+  const picked = useMemo(() => getRecommendedProducts().map((product) =>
+    product.slot === 'Sofa' ? SOFA_OPTIONS[sofaIdx % Math.max(1, SOFA_OPTIONS.length)] ?? product : product
+  ), [sofaIdx, MOCK_CATALOG]);
   const est = useMemo(() => estimateRoomBudget(MOCK_CATALOG, picked.map((p) => p.id), intake.roomType, budget), [picked, intake.roomType, budget]);
 
   return (
@@ -61,7 +64,7 @@ export function DesignFirstPreview({ screen }: DesignFirstPreviewProps) {
       {current === 'intake' && <IntakeScreen intake={intake} patch={patch} feel={feel} setFeel={setFeel} budget={budget} setBudget={setBudget} urlRef={urlRef} go={go} />}
       {current === 'plan' && (
         <Plan intake={intake} budget={budget} picked={picked} est={est} sofaIdx={sofaIdx}
-          swap={() => setSofaIdx((i) => (i + 1) % SOFA_OPTIONS.length)} msg={msg} setMsg={setMsg} go={go} />
+          swap={() => setSofaIdx((i) => (i + 1) % Math.max(1, SOFA_OPTIONS.length))} msg={msg} setMsg={setMsg} go={go} />
       )}
     </main>
   );
