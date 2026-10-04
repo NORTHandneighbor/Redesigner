@@ -1,7 +1,8 @@
 import { btn, card, danger, line, notice, type Status } from './draftUi';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { SavedArrangementUpdate } from '@workspace/api-client-react';
 import { SavedArrangementEditor } from './SavedArrangementEditor';
+import { GuidedPlacementReview } from './GuidedPlacementReview';
 
 type Props = {
   status: Status; thumbs: Record<string, string>;
@@ -13,13 +14,28 @@ type Props = {
 
 export function ProposedLayout({ status, thumbs, preparing, error, onPrepare, onSaveArrangement, customer = false, readOnly = false }: Props) {
   const [editing, setEditing] = useState(false);
+  const [resolving, setResolving] = useState(false);
+  const [savingChoices, setSavingChoices] = useState(false);
+  const saveLock = useRef(false);
+  const saveChoices = async (input: SavedArrangementUpdate) => {
+    if (saveLock.current) throw new Error('A placement update is already being saved.');
+    saveLock.current = true; setSavingChoices(true);
+    try { await onSaveArrangement(input); }
+    finally { saveLock.current = false; setSavingChoices(false); }
+  };
   const p = status.proposal, cap = status.referenceCapacity;
   const blocking = (p?.conflicts ?? []).filter((c) => c.blocking);
   const capOk = cap?.withinCapacity === true;
-  const can = status.status === 'layout-review' && !!status.roomAnalysis && !!p && !!cap && capOk && blocking.length === 0 && !preparing && !editing;
+  const can = status.status === 'layout-review' && !!status.roomAnalysis && !!p && !!cap && capOk && blocking.length === 0 &&
+    p.items.every(it => it.action !== 'review' && it.fit?.status !== 'conflict') && !preparing && !editing && !resolving;
   return (
     <section style={card} className={customer ? 'cs-card' : undefined} aria-labelledby="pl" data-testid="panel-proposed-layout">
-      <h2 id="pl" style={{ fontSize: 22, marginTop: 0 }}>{readOnly ? 'Saved arrangement' : 'Proposed arrangement'}</h2>
+      <h2 id="pl" style={{ fontSize: 22, marginTop: 0 }}>{customer ? 'Suggested arrangement' : readOnly ? 'Saved arrangement' : 'Proposed arrangement'}</h2>
+      {customer && <>
+        <p>We used your room photo, measurements, and selected pieces to plan the space. Review anything that needs your input below.</p>
+        {![status.measurements?.roomWidthFt, status.measurements?.roomLengthFt, status.measurements?.ceilingHeightFt].every(n => typeof n === 'number' && Number.isFinite(n) && n > 0) &&
+          <p style={{ fontSize: 14 }}>Some fit details may still need confirmation.</p>}
+      </>}
       {readOnly && <p role="note">This is the arrangement saved with this project. Opening it does not change or regenerate it.</p>}
       {!!status.objectCorrections?.length && <div data-testid="saved-object-corrections">
         <strong>Your saved object confirmations</strong>
@@ -33,10 +49,28 @@ export function ProposedLayout({ status, thumbs, preparing, error, onPrepare, on
       {!p && <p role="alert" style={{ color: danger }}>This saved selection has no proposed layout to review.</p>}
       {p && (
         <>
+          {!customer && <>
           <p style={{ ...notice, margin: '12px 0' }}><strong>{p.label}</strong></p>
           <ul style={{ fontSize: 14, paddingLeft: 20 }} data-testid="list-proposal-notes">
             {p.notes.map((n, i) => <li key={i}>{n}</li>)}
           </ul>
+          </>}
+          {customer && !readOnly && <GuidedPlacementReview status={status} onSave={saveChoices}
+            onBusyChange={setResolving} disabled={savingChoices || preparing} />}
+          {customer && <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gap: 12 }}>
+            {p.items.filter(it => !blocking.some(c => c.productIds.includes(it.productId)) && it.action !== 'review' && it.fit?.status !== 'conflict').map(it => (
+              <li key={it.productId} data-testid={`item-proposal-${it.productId}`} style={{ display: 'flex', gap: 12, border: `1px solid ${line}`, borderRadius: 8, padding: 12 }}>
+                {thumbs[it.productId] && <img src={thumbs[it.productId]} alt="" style={{ width: 64, height: 64, objectFit: 'contain', flex: 'none' }} />}
+                <div style={{ minWidth: 0 }}>
+                  <strong>{it.productName}</strong>
+                  <p style={{ margin: '4px 0', fontSize: 14 }}>{it.preference.startsWith('Replace the existing furnishing ')
+                    ? 'Replacing the existing item in its current location.' : it.preference || 'Included in your suggested arrangement.'}</p>
+                  {it.fit?.status === 'unverified' && <small>Fit still needs confirmation.</small>}
+                </div>
+              </li>
+            ))}
+          </ul>}
+          {!customer && <>
           {p.conflicts.length > 0 && (
             <ul style={{ listStyle: 'none', padding: 0 }} data-testid="list-proposal-conflicts">
               {p.conflicts.map((c, i) => (
@@ -73,6 +107,7 @@ export function ProposedLayout({ status, thumbs, preparing, error, onPrepare, on
               </li>
             ))}
           </ul>
+          </>}
         </>
       )}
       {cap && (
@@ -83,7 +118,7 @@ export function ProposedLayout({ status, thumbs, preparing, error, onPrepare, on
         </p>
       )}
       {error && <p role="alert" style={{ color: danger }}>{customer ? "We couldn't prepare your final review. Please try again in a moment." : `Could not prepare image: ${error}`}</p>}
-      {!readOnly && <SavedArrangementEditor customer={customer} status={status} onSave={onSaveArrangement} onBusyChange={setEditing} />}
+      {!readOnly && <SavedArrangementEditor customer={customer} status={status} onSave={saveChoices} onBusyChange={setEditing} disabled={savingChoices || preparing} />}
       {!readOnly && <>
       <button className={customer ? 'cs-primary' : undefined} style={{ ...btn, opacity: can ? 1 : 0.5 }} disabled={!can} onClick={onPrepare} data-testid="button-prepare-selection">
         {customer ? (preparing ? 'Preparing...' : 'Review arrangement') : (preparing ? 'Preparing image...' : 'Prepare image from this arrangement')}

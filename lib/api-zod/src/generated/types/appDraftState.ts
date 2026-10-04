@@ -27,6 +27,7 @@ export interface AppDraftState {
   roomType?: string;
   direction?: string;
   compilerWordCount?: number;
+  omittedProductIds?: string[];
   proposal?: CustomerLayoutProposal;
   referenceCapacity?: CustomerReferenceCapacity;
   roomAnalysis?: PhotoRoomAnalysis;

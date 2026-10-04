@@ -2094,6 +2094,9 @@ components:
         roomType: { type: string }
         direction: { type: string }
         compilerWordCount: { type: integer }
+        omittedProductIds:
+          type: array
+          items: { type: string }
         proposal: { $ref: '#/components/schemas/CustomerLayoutProposal' }
         referenceCapacity: { $ref: '#/components/schemas/CustomerReferenceCapacity' }
         roomAnalysis: { $ref: '#/components/schemas/PhotoRoomAnalysis' }
@@ -2126,6 +2129,12 @@ components:
       required: [expectedRevision]
       properties:
         expectedRevision: { type: integer, minimum: 0 }
+        omittedProductIds:
+          type: array
+          maxItems: 12
+          uniqueItems: true
+          description: Explicit customer exclusions for this arrangement; original selections and assets remain saved.
+          items: { type: string, minLength: 1, maxLength: 80 }
         placements:
           type: array
           maxItems: 12
@@ -2202,6 +2211,10 @@ components:
               orientation: { type: string }
               role: { $ref: '#/components/schemas/FunctionalFurnitureRole' }
               action: { type: string, enum: [replace, add, review] }
+              replacementOptions:
+                type: array
+                description: Replacement targets passing the existing photo-grounded planner checks for this product.
+                items: { $ref: '#/components/schemas/CustomerReplacementCandidate' }
               replacementCandidateId: { type: [string, 'null'] }
               fit:
                 type: object

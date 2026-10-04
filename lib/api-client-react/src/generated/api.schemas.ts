@@ -756,6 +756,8 @@ export type CustomerLayoutProposalItemsItem = {
   orientation?: string;
   role?: FunctionalFurnitureRole;
   action?: CustomerLayoutProposalItemsItemAction;
+  /** Replacement targets passing the existing photo-grounded planner checks for this product. */
+  replacementOptions?: CustomerReplacementCandidate[];
   /** @nullable */
   replacementCandidateId?: string | null;
   fit?: CustomerLayoutProposalItemsItemFit;
@@ -988,6 +990,7 @@ export interface AppDraftState {
   roomType?: string;
   direction?: string;
   compilerWordCount?: number;
+  omittedProductIds?: string[];
   proposal?: CustomerLayoutProposal;
   referenceCapacity?: CustomerReferenceCapacity;
   roomAnalysis?: PhotoRoomAnalysis;
@@ -1032,6 +1035,13 @@ export type SavedArrangementUpdateObjectCorrectionsItem = {
 export interface SavedArrangementUpdate {
   /** @minimum 0 */
   expectedRevision: number;
+  /**
+     * Explicit customer exclusions for this arrangement; original selections and assets remain saved.
+     * @maxItems 12
+     * @items.minLength 1
+     * @items.maxLength 80
+     */
+  omittedProductIds?: string[];
   /** @maxItems 12 */
   placements?: SavedArrangementUpdatePlacementsItem[];
   /** @maxItems 24 */

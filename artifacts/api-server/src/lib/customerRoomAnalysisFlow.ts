@@ -8,6 +8,7 @@ import { catalogConfigurationGuidance } from "./draftSectionalConfiguration.js";
 import { sha256 } from "./draftOnlyRender.js";
 import { correctedRoomAnalysis, eligibleCabinetry } from "./homeownerObjectCorrections.js";
 import { selectionWithCurrentNotes } from "./savedArrangementPreferences.js";
+import { withCustomerPlacementOptions } from "./customerPlacementOptions.js";
 import type { SavedArrangementUpdate } from "@workspace/api-zod";
 const json = (x: unknown) => Buffer.from(JSON.stringify(x, null, 2) + "\n");
 const savedSelection = async (d: AppDraftDependencies, id: string): Promise<SavedSelection> =>
@@ -28,6 +29,7 @@ async function editable(d: AppDraftDependencies, state: DraftState): Promise<Dra
   return next;
 }
 async function replan(d: AppDraftDependencies, state: DraftState, saved: SavedSelection): Promise<DraftState> {
+  const originalSelection = saved;
   saved = selectionWithCurrentNotes(saved, state);
   const analysis = state.roomAnalysis!;
   assert.equal(analysis.version, 2, "Customer analysis must use the photo-grounded contract");
@@ -56,11 +58,12 @@ async function replan(d: AppDraftDependencies, state: DraftState, saved: SavedSe
     code: "missing-reference", productIds: [id], blocking: true,
     message: `${saved.products.find(p => p.candidate.id === id)!.candidate.name}: a required product photo is missing. The item remains selected.`,
   });
-  return { ...state, status: "layout-review", proposal, effectiveMeasurements, analysisError: undefined,
-    products: saved.products.map(p => ({ productId: p.candidate.id, name: p.candidate.name, preference: p.preference,
+  const activeProducts = saved.products.map(p => ({ productId: p.candidate.id, name: p.candidate.name, preference: p.preference,
       ...(p.productSource ? { productSource: p.productSource } : {}),
       placementIntent: proposal.items.find(i => i.productId === p.candidate.id)!.placementIntent,
-      referenceAvailable: Boolean(p.references[0]?.sha256) })) };
+      referenceAvailable: Boolean(p.references[0]?.sha256) }));
+  return withCustomerPlacementOptions({ ...state, status: "layout-review", proposal, effectiveMeasurements, analysisError: undefined,
+    products: state.products.map(p => activeProducts.find(a => a.productId === p.productId) ?? p) }, originalSelection);
 }
 export async function updateSavedArrangement(
   d: AppDraftDependencies, state: DraftState, input: SavedArrangementUpdate,
@@ -69,9 +72,15 @@ export async function updateSavedArrangement(
   assert.equal(state.status, "layout-review", "Only a saved arrangement in layout review can be edited");
   assert(state.roomAnalysis, "Saved Room Analysis is required; no automatic analysis");
   assert.equal(input.expectedRevision, state.arrangementRevision ?? 0, "Arrangement changed; reload before saving");
-  assert((input.placements?.length ?? 0) + (input.objectCorrections?.length ?? 0) > 0, "No changes supplied");
+  assert((input.placements?.length ?? 0) + (input.objectCorrections?.length ?? 0) > 0 || input.omittedProductIds !== undefined, "No changes supplied");
   const saved = await savedSelection(d, state.id), next = structuredClone(state);
   const placements = input.placements ?? [], updates = input.objectCorrections ?? [];
+  if (input.omittedProductIds !== undefined) {
+    assert.equal(new Set(input.omittedProductIds).size, input.omittedProductIds.length, "Duplicate excluded products");
+    assert(input.omittedProductIds.every(id => saved.products.some(p => p.candidate.id === id)), "Excluded product is not selected");
+    assert(input.omittedProductIds.length < saved.products.length, "Keep at least one selected product in this arrangement");
+    next.omittedProductIds = [...input.omittedProductIds];
+  }
   assert.equal(new Set(placements.map(p => p.productId)).size, placements.length, "Duplicate product notes");
   assert.equal(new Set(updates.map(c => c.observationId)).size, updates.length, "Duplicate object corrections");
   for (const edit of placements) {
@@ -97,7 +106,7 @@ export async function updateSavedArrangement(
   await d.write(state.id, `arrangement-review-${randomUUID()}.json`, json({
     sourceSha256: saved.sourceSha256, revision: planned.arrangementRevision,
     products: planned.products.map(p => ({ productId: p.productId, preference: p.preference })),
-    objectCorrections: planned.objectCorrections,
+    objectCorrections: planned.objectCorrections, omittedProductIds: planned.omittedProductIds,
   }));
   await d.write(state.id, "state.json", json(planned), false);
   return planned;

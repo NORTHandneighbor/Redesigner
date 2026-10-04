@@ -15,7 +15,8 @@ import type { V2RendererCatalogCandidate } from "./designDirectorRendererV2.js";
 import type { UnmeasuredLayoutProposal, LayoutProduct, CustomerLayoutProposal, CustomerLayoutProduct, PhotoAwareLayoutProposal } from "./roomLayoutPlan.js";
 import type { PhotoRoomAnalysis, CustomerMeasurements, EffectiveMeasurements } from "./roomAnalysisPhoto.js";
 import type { ReferenceCapacity } from "./referenceCapacity.js";
-import { saveCustomerSelection, prepareSavedCustomerSelection } from "./appCustomerSelection.js";
+import { saveCustomerSelection, prepareSavedCustomerSelection, type SavedSelection } from "./appCustomerSelection.js";
+import { withCustomerPlacementOptions } from "./customerPlacementOptions.js";
 import { beginCustomerRoomAnalysis, finishCustomerRoomAnalysis, updateSavedMeasurements, updateSavedArrangement } from "./customerRoomAnalysisFlow.js";
 import { correctedRoomAnalysis, eligibleCabinetry, type HomeownerObjectCorrection } from "./homeownerObjectCorrections.js";
 import type { SavedArrangementUpdate } from "@workspace/api-zod";
@@ -42,6 +43,7 @@ export interface DraftState {
   proposal?: CustomerLayoutProposal;
   roomAnalysis?: PhotoRoomAnalysis;
   arrangementRevision?: number;
+  omittedProductIds?: string[];
   objectCorrections?: HomeownerObjectCorrection[];
   correctionOptions?: Array<Omit<HomeownerObjectCorrection["originalObservation"], "id"> & { observationId: string }>;
   measurements?: CustomerMeasurements;
@@ -78,8 +80,8 @@ export interface CustomerCatalogSelection {
 }
 export type Manifest = Omit<FrozenDraftInput, "outputDir" | "source" | "products" | "additionalReferences"> & {
   source: { sha256: string };
-  products: Array<{ candidate: V2RendererCatalogCandidate & { id: string }; sha256: string }>;
-  additionalReferences?: Array<{ productId: string; sha256: string }>;
+  products: Array<{ candidate: V2RendererCatalogCandidate & { id: string }; sha256: string; file?: string }>;
+  additionalReferences?: Array<{ productId: string; sha256: string; file?: string }>;
 };
 const json = (x: unknown) => Buffer.from(JSON.stringify(x, null, 2) + "\n");
 const png = async (bytes: Buffer) => {
@@ -133,16 +135,20 @@ export class AppDraftService {
       (i.role === "storage" || i.role === "media-storage"))) {
       state.correctionOptions = eligibleCabinetry(state.roomAnalysis.observations).map(({ id, ...f }) => ({ ...f, observationId: id }));
     }
+    if (state.status === "layout-review" && state.roomAnalysis && state.proposal?.mode === "photo-aware") {
+      const saved = JSON.parse((await this.d.read(id, "customer-selection.json")).toString()) as SavedSelection;
+      return withCustomerPlacementOptions(state, saved);
+    }
     return state;
   }
   private async frozen(id: string, outputDir: string): Promise<FrozenDraftInput> {
     const m = JSON.parse((await this.d.read(id, "input-manifest.json")).toString()) as Manifest;
     const source = { ...m.source, bytes: await this.d.read(id, "original-room.png") };
     const products = await Promise.all(m.products.map(async (p, i) => ({
-      ...p, bytes: await this.d.read(id, `product-${i + 2}.png`),
+      ...p, bytes: await this.d.read(id, p.file ?? `product-${i + 2}.png`),
     })));
     const additionalReferences = await Promise.all((m.additionalReferences ?? []).map(async (p, i) => ({
-      ...p, bytes: await this.d.read(id, `reference-${m.products.length + 2 + i}.png`),
+      ...p, bytes: await this.d.read(id, p.file ?? `reference-${m.products.length + 2 + i}.png`),
     })));
     return { ...m, source, products, additionalReferences: m.additionalReferences ? additionalReferences : undefined, outputDir };
   }

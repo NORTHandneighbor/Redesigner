@@ -14,9 +14,9 @@ const LABELS: Array<[Cls, string]> = [
   ['unknown', 'I\u2019m not sure'],
 ];
 
-type Props = { status: Status; onSave: (input: SavedArrangementUpdate) => Promise<void>; onBusyChange?: (busy: boolean) => void; customer?: boolean };
+type Props = { status: Status; onSave: (input: SavedArrangementUpdate) => Promise<void>; onBusyChange?: (busy: boolean) => void; customer?: boolean; disabled?: boolean };
 
-export function SavedArrangementEditor({ status, onSave, onBusyChange, customer = false }: Props) {
+export function SavedArrangementEditor({ status, onSave, onBusyChange, customer = false, disabled = false }: Props) {
   const s = status as Ext;
   const products = useMemo(() => {
     const out: Array<{ id: string; name: string; note: string }> = [];
@@ -78,7 +78,7 @@ export function SavedArrangementEditor({ status, onSave, onBusyChange, customer 
   const dirty = changedNotes.length + changedCls.length > 0;
   useEffect(() => { busyCb.current?.(busy || dirty); }, [busy, dirty]);
   useEffect(() => () => { busyCb.current?.(false); }, []);
-  const canSave = dirty && tooLong.length === 0 && !busy;
+  const canSave = dirty && tooLong.length === 0 && !busy && !disabled;
 
   if (products.length === 0 && options.length === 0) return null;
 
@@ -105,7 +105,7 @@ export function SavedArrangementEditor({ status, onSave, onBusyChange, customer 
   const edited = (a: string, b: string) => a !== b;
   return (
     <div style={{ margin: '12px 0', border: `1px solid ${line}`, borderRadius: 8, padding: 12 }} data-testid="panel-arrangement-editor">
-      <button type="button" style={ghost} aria-expanded={open} onClick={() => setOpen((v) => !v)} data-testid="button-toggle-arrangement-editor">
+      <button type="button" style={ghost} disabled={disabled || busy} aria-expanded={open} onClick={() => setOpen((v) => !v)} data-testid="button-toggle-arrangement-editor">
         {open ? 'Hide notes and cabinet choices' : 'Edit placement notes and cabinet choices'}{dirty ? ' (unsaved changes)' : ''}
       </button>
       {open && (
@@ -116,7 +116,7 @@ export function SavedArrangementEditor({ status, onSave, onBusyChange, customer 
             return (
               <div key={p.id}>
                 <label htmlFor={`note-${p.id}`} style={{ fontSize: 14 }}><strong>{p.name}</strong> placement note</label>
-                <textarea id={`note-${p.id}`} rows={3} style={{ ...field, borderColor: over ? danger : line, marginTop: 4 }} value={v} disabled={busy}
+                <textarea id={`note-${p.id}`} rows={3} style={{ ...field, borderColor: over ? danger : line, marginTop: 4 }} value={v} disabled={busy || disabled}
                   aria-invalid={over} aria-describedby={`note-count-${p.id}`}
                   onChange={(e) => { setNotes((n) => ({ ...n, [p.id]: e.target.value })); setOk(false); }}
                   data-testid={`placement-note-${p.id}`} />
@@ -136,7 +136,7 @@ export function SavedArrangementEditor({ status, onSave, onBusyChange, customer 
                 {options.map((o) => {
                   const cur = cls[o.observationId] ?? 'permanent';
                   return (
-                    <fieldset key={o.observationId} disabled={busy} style={{ border: `1px solid ${line}`, borderRadius: 8, padding: 10, margin: 0 }} data-testid={`correction-${o.observationId}`}>
+                    <fieldset key={o.observationId} disabled={busy || disabled} style={{ border: `1px solid ${line}`, borderRadius: 8, padding: 10, margin: 0 }} data-testid={`correction-${o.observationId}`}>
                       <legend style={{ fontSize: 14, padding: '0 4px' }}><strong>{o.description ?? 'Cabinetry item'}</strong></legend>
                       <div style={{ fontSize: 13, marginBottom: 6 }}>
                         {customer ? `Location: ${o.position ?? 'not specified'}` : <>Wall: {o.wallId ?? 'not reported'} &middot; Location: {o.position ?? 'not reported'} &middot; Confidence: {o.confidence}</>}

@@ -1,0 +1,78 @@
+I am testing the live iPhone customer flow. The arrangement planner is correctly detecting placement ambiguity, but the current customer-facing screen exposes technical conflict language that is not appropriate for customers.
+
+Do not weaken or remove the underlying placement/conflict logic.
+
+Please redesign only the customer-facing conflict-resolution experience.
+
+Instead of displaying red technical messages such as:
+
+* “No semantically compatible replacement or usable zone was identified”
+* “Several same-role replacement locations are visible”
+* “customer review required”
+
+show one simple customer-facing message:
+
+We need your help placing a few items.
+
+Subtext:
+We found more than one possible spot for these pieces. Tell us where you’d like them before we create your room.
+
+Then show one guided card for each unresolved product.
+
+Example for a sofa/sectional:
+
+Macy’s Radley Sectional
+Where should this go?
+
+If the room contains an existing sectional/seating area, offer:
+
+* Replace the existing sectional
+* Choose another area
+* Don’t use this item
+
+Example for lighting:
+
+Lucca Iron Chandelier
+Where should this light go?
+
+When appropriate, offer:
+
+* Replace the existing ceiling fixture
+* Choose another location
+* Don’t use this item
+
+Example for storage/cabinetry:
+
+Cameron Storage System
+Where should this go?
+
+When appropriate, offer:
+
+* Replace the existing TV/media storage
+* Choose another wall
+* Don’t use this item
+
+The available choices must be generated only from valid planner options. Do not offer a replacement target that the room analysis did not identify.
+
+If the customer chooses Choose another area, reuse the existing placement-note / customer-placement workflow rather than inventing a new planning system.
+
+Once every unresolved item has a customer choice, re-run the existing arrangement validation and allow the customer to continue.
+
+Keep all detailed technical conflict information internally and optionally place it behind View details for debugging/admin use. Do not display it by default to customers.
+
+Also simplify the introductory arrangement copy. The customer does not need the full technical paragraph about footprints, zones, locked camera viewpoint, or room proportions on the main screen.
+
+Replace it with:
+
+Suggested arrangement
+
+We used your room photo, measurements, and selected pieces to plan the space. Review anything that needs your input below.
+
+If measurements were not provided, add:
+Some fit details may still need confirmation.
+
+Preserve all locked-room safeguards, placement rules, product configurations, fit checks, saved-project data, and render protections.
+
+Do not run a paid render while implementing or testing this.
+
+Test this specifically on the live 390px iPhone customer flow and show me the updated placement-review screen before making any unrelated changes.

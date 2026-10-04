@@ -8,6 +8,27 @@ can furnish a complete room. Placement preferences are optional; the flow
 should provide automatic layout suggestions rather than require manual notes
 for every item.
 
+Customer conflict review is a guided, customer-only presentation of the existing
+planner, not permission to relax it. Replacement choices require observed,
+planner-accepted targets; other locations use the existing placement-note path.
+Only an explicit “Don’t use this item” choice may exclude a selected product,
+and that exclusion must be reversible without deleting original records or photos.
+
+**Why:** The user requested friendly conflict resolution while explicitly
+preserving saved projects, fit checks, product configurations and render protections.
+
+**How to apply:** Revalidate choices through the existing arrangement workflow
+before continuation. Keep the developer detail view and raw evidence intact;
+verification must not invoke vision or paid rendering.
+
+Product reference identity must survive exclusions without being renumbered.
+
+**Why:** Excluding a middle selection can associate a later product with the
+wrong saved photo if its identity is derived from its new active-list position.
+
+**How to apply:** Carry original reference identity through active subsets,
+frozen plans and previews; do not duplicate, delete or reorder original evidence.
+
 Photo analysis is a required step before customer placement recommendations.
 The user explicitly rejected generic role-based suggestions as the finished
 North + Neighbor workflow. Recommendations must use observations from the

@@ -8,6 +8,7 @@
 import type { CustomerLayoutProposalItemsItemAction } from './customerLayoutProposalItemsItemAction';
 import type { CustomerLayoutProposalItemsItemFit } from './customerLayoutProposalItemsItemFit';
 import type { CustomerLayoutProposalItemsItemSource } from './customerLayoutProposalItemsItemSource';
+import type { CustomerReplacementCandidate } from './customerReplacementCandidate';
 import type { FunctionalFurnitureRole } from './functionalFurnitureRole';
 
 export type CustomerLayoutProposalItemsItem = {
@@ -25,6 +26,8 @@ export type CustomerLayoutProposalItemsItem = {
   orientation?: string;
   role?: FunctionalFurnitureRole;
   action?: CustomerLayoutProposalItemsItemAction;
+  /** Replacement targets passing the existing photo-grounded planner checks for this product. */
+  replacementOptions?: CustomerReplacementCandidate[];
   /** @nullable */
   replacementCandidateId?: string | null;
   fit?: CustomerLayoutProposalItemsItemFit;

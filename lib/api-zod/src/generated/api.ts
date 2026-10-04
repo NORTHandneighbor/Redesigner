@@ -1205,6 +1205,14 @@ export const prepareAppDraftResponseProposalReplacementCandidatesItemClassificat
 
 export const prepareAppDraftResponseProposalReplacementCandidatesItemClassificationCorrectionOriginalObservationTwoPositionMax = 350;
 
+export const prepareAppDraftResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationOneDescriptionMax = 350;
+
+export const prepareAppDraftResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoIdMax = 80;
+
+export const prepareAppDraftResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoWallIdMax = 80;
+
+export const prepareAppDraftResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoPositionMax = 350;
+
 export const prepareAppDraftResponseRoomAnalysisObservationsRoomTypeDescriptionMax = 350;
 
 export const prepareAppDraftResponseRoomAnalysisObservationsVisibleWallsItemOneDescriptionMax = 350;
@@ -1330,6 +1338,7 @@ export const PrepareAppDraftResponse = zod.object({
   "roomType": zod.string().optional(),
   "direction": zod.string().optional(),
   "compilerWordCount": zod.number().optional(),
+  "omittedProductIds": zod.array(zod.string()).optional(),
   "proposal": zod.object({
   "version": zod.union([zod.literal(1),zod.literal(2)]),
   "mode": zod.enum(['unmeasured-concept', 'photo-aware']),
@@ -1384,6 +1393,35 @@ export const PrepareAppDraftResponse = zod.object({
   "orientation": zod.string().optional(),
   "role": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']).optional(),
   "action": zod.enum(['replace', 'add', 'review']).optional(),
+  "replacementOptions": zod.array(zod.object({
+  "id": zod.string(),
+  "role": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']),
+  "source": zod.enum(['existing-furniture', 'window', 'ceiling-fixture', 'media-area']),
+  "existingObjectIds": zod.array(zod.string()),
+  "zoneId": zod.string(),
+  "wallId": zod.string().nullable(),
+  "position": zod.string().nullable(),
+  "description": zod.string(),
+  "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
+  "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown']),
+  "replacesObject": zod.boolean(),
+  "requiresReview": zod.boolean(),
+  "classificationCorrection": zod.object({
+  "observationId": zod.string(),
+  "classification": zod.enum(['permanent', 'removable', 'unknown']),
+  "provenance": zod.enum(['user-supplied']),
+  "updatedAt": zod.string(),
+  "originalObservation": zod.object({
+  "description": zod.string().max(prepareAppDraftResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationOneDescriptionMax).nullable(),
+  "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
+  "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown'])
+}).and(zod.object({
+  "id": zod.string().max(prepareAppDraftResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoIdMax),
+  "wallId": zod.string().max(prepareAppDraftResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoWallIdMax).nullable(),
+  "position": zod.string().max(prepareAppDraftResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoPositionMax).nullable()
+}))
+}).optional()
+})).optional().describe('Replacement targets passing the existing photo-grounded planner checks for this product.'),
   "replacementCandidateId": zod.string().nullish(),
   "fit": zod.object({
   "status": zod.enum(['unverified', 'footprint-verified', 'conflict']),
@@ -1641,6 +1679,14 @@ export const getAppDraftResponseProposalReplacementCandidatesItemClassificationC
 
 export const getAppDraftResponseProposalReplacementCandidatesItemClassificationCorrectionOriginalObservationTwoPositionMax = 350;
 
+export const getAppDraftResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationOneDescriptionMax = 350;
+
+export const getAppDraftResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoIdMax = 80;
+
+export const getAppDraftResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoWallIdMax = 80;
+
+export const getAppDraftResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoPositionMax = 350;
+
 export const getAppDraftResponseRoomAnalysisObservationsRoomTypeDescriptionMax = 350;
 
 export const getAppDraftResponseRoomAnalysisObservationsVisibleWallsItemOneDescriptionMax = 350;
@@ -1766,6 +1812,7 @@ export const GetAppDraftResponse = zod.object({
   "roomType": zod.string().optional(),
   "direction": zod.string().optional(),
   "compilerWordCount": zod.number().optional(),
+  "omittedProductIds": zod.array(zod.string()).optional(),
   "proposal": zod.object({
   "version": zod.union([zod.literal(1),zod.literal(2)]),
   "mode": zod.enum(['unmeasured-concept', 'photo-aware']),
@@ -1820,6 +1867,35 @@ export const GetAppDraftResponse = zod.object({
   "orientation": zod.string().optional(),
   "role": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']).optional(),
   "action": zod.enum(['replace', 'add', 'review']).optional(),
+  "replacementOptions": zod.array(zod.object({
+  "id": zod.string(),
+  "role": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']),
+  "source": zod.enum(['existing-furniture', 'window', 'ceiling-fixture', 'media-area']),
+  "existingObjectIds": zod.array(zod.string()),
+  "zoneId": zod.string(),
+  "wallId": zod.string().nullable(),
+  "position": zod.string().nullable(),
+  "description": zod.string(),
+  "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
+  "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown']),
+  "replacesObject": zod.boolean(),
+  "requiresReview": zod.boolean(),
+  "classificationCorrection": zod.object({
+  "observationId": zod.string(),
+  "classification": zod.enum(['permanent', 'removable', 'unknown']),
+  "provenance": zod.enum(['user-supplied']),
+  "updatedAt": zod.string(),
+  "originalObservation": zod.object({
+  "description": zod.string().max(getAppDraftResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationOneDescriptionMax).nullable(),
+  "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
+  "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown'])
+}).and(zod.object({
+  "id": zod.string().max(getAppDraftResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoIdMax),
+  "wallId": zod.string().max(getAppDraftResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoWallIdMax).nullable(),
+  "position": zod.string().max(getAppDraftResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoPositionMax).nullable()
+}))
+}).optional()
+})).optional().describe('Replacement targets passing the existing photo-grounded planner checks for this product.'),
   "replacementCandidateId": zod.string().nullish(),
   "fit": zod.object({
   "status": zod.enum(['unverified', 'footprint-verified', 'conflict']),
@@ -2078,6 +2154,14 @@ export const executeAppDraftResponseProposalReplacementCandidatesItemClassificat
 
 export const executeAppDraftResponseProposalReplacementCandidatesItemClassificationCorrectionOriginalObservationTwoPositionMax = 350;
 
+export const executeAppDraftResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationOneDescriptionMax = 350;
+
+export const executeAppDraftResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoIdMax = 80;
+
+export const executeAppDraftResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoWallIdMax = 80;
+
+export const executeAppDraftResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoPositionMax = 350;
+
 export const executeAppDraftResponseRoomAnalysisObservationsRoomTypeDescriptionMax = 350;
 
 export const executeAppDraftResponseRoomAnalysisObservationsVisibleWallsItemOneDescriptionMax = 350;
@@ -2203,6 +2287,7 @@ export const ExecuteAppDraftResponse = zod.object({
   "roomType": zod.string().optional(),
   "direction": zod.string().optional(),
   "compilerWordCount": zod.number().optional(),
+  "omittedProductIds": zod.array(zod.string()).optional(),
   "proposal": zod.object({
   "version": zod.union([zod.literal(1),zod.literal(2)]),
   "mode": zod.enum(['unmeasured-concept', 'photo-aware']),
@@ -2257,6 +2342,35 @@ export const ExecuteAppDraftResponse = zod.object({
   "orientation": zod.string().optional(),
   "role": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']).optional(),
   "action": zod.enum(['replace', 'add', 'review']).optional(),
+  "replacementOptions": zod.array(zod.object({
+  "id": zod.string(),
+  "role": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']),
+  "source": zod.enum(['existing-furniture', 'window', 'ceiling-fixture', 'media-area']),
+  "existingObjectIds": zod.array(zod.string()),
+  "zoneId": zod.string(),
+  "wallId": zod.string().nullable(),
+  "position": zod.string().nullable(),
+  "description": zod.string(),
+  "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
+  "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown']),
+  "replacesObject": zod.boolean(),
+  "requiresReview": zod.boolean(),
+  "classificationCorrection": zod.object({
+  "observationId": zod.string(),
+  "classification": zod.enum(['permanent', 'removable', 'unknown']),
+  "provenance": zod.enum(['user-supplied']),
+  "updatedAt": zod.string(),
+  "originalObservation": zod.object({
+  "description": zod.string().max(executeAppDraftResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationOneDescriptionMax).nullable(),
+  "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
+  "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown'])
+}).and(zod.object({
+  "id": zod.string().max(executeAppDraftResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoIdMax),
+  "wallId": zod.string().max(executeAppDraftResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoWallIdMax).nullable(),
+  "position": zod.string().max(executeAppDraftResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoPositionMax).nullable()
+}))
+}).optional()
+})).optional().describe('Replacement targets passing the existing photo-grounded planner checks for this product.'),
   "replacementCandidateId": zod.string().nullish(),
   "fit": zod.object({
   "status": zod.enum(['unverified', 'footprint-verified', 'conflict']),
@@ -2517,6 +2631,14 @@ export const prepareCustomerSelectionResponseProposalReplacementCandidatesItemCl
 
 export const prepareCustomerSelectionResponseProposalReplacementCandidatesItemClassificationCorrectionOriginalObservationTwoPositionMax = 350;
 
+export const prepareCustomerSelectionResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationOneDescriptionMax = 350;
+
+export const prepareCustomerSelectionResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoIdMax = 80;
+
+export const prepareCustomerSelectionResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoWallIdMax = 80;
+
+export const prepareCustomerSelectionResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoPositionMax = 350;
+
 export const prepareCustomerSelectionResponseRoomAnalysisObservationsRoomTypeDescriptionMax = 350;
 
 export const prepareCustomerSelectionResponseRoomAnalysisObservationsVisibleWallsItemOneDescriptionMax = 350;
@@ -2642,6 +2764,7 @@ export const PrepareCustomerSelectionResponse = zod.object({
   "roomType": zod.string().optional(),
   "direction": zod.string().optional(),
   "compilerWordCount": zod.number().optional(),
+  "omittedProductIds": zod.array(zod.string()).optional(),
   "proposal": zod.object({
   "version": zod.union([zod.literal(1),zod.literal(2)]),
   "mode": zod.enum(['unmeasured-concept', 'photo-aware']),
@@ -2696,6 +2819,35 @@ export const PrepareCustomerSelectionResponse = zod.object({
   "orientation": zod.string().optional(),
   "role": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']).optional(),
   "action": zod.enum(['replace', 'add', 'review']).optional(),
+  "replacementOptions": zod.array(zod.object({
+  "id": zod.string(),
+  "role": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']),
+  "source": zod.enum(['existing-furniture', 'window', 'ceiling-fixture', 'media-area']),
+  "existingObjectIds": zod.array(zod.string()),
+  "zoneId": zod.string(),
+  "wallId": zod.string().nullable(),
+  "position": zod.string().nullable(),
+  "description": zod.string(),
+  "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
+  "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown']),
+  "replacesObject": zod.boolean(),
+  "requiresReview": zod.boolean(),
+  "classificationCorrection": zod.object({
+  "observationId": zod.string(),
+  "classification": zod.enum(['permanent', 'removable', 'unknown']),
+  "provenance": zod.enum(['user-supplied']),
+  "updatedAt": zod.string(),
+  "originalObservation": zod.object({
+  "description": zod.string().max(prepareCustomerSelectionResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationOneDescriptionMax).nullable(),
+  "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
+  "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown'])
+}).and(zod.object({
+  "id": zod.string().max(prepareCustomerSelectionResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoIdMax),
+  "wallId": zod.string().max(prepareCustomerSelectionResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoWallIdMax).nullable(),
+  "position": zod.string().max(prepareCustomerSelectionResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoPositionMax).nullable()
+}))
+}).optional()
+})).optional().describe('Replacement targets passing the existing photo-grounded planner checks for this product.'),
   "replacementCandidateId": zod.string().nullish(),
   "fit": zod.object({
   "status": zod.enum(['unverified', 'footprint-verified', 'conflict']),
@@ -2956,6 +3108,14 @@ export const analyzeCustomerRoomResponseProposalReplacementCandidatesItemClassif
 
 export const analyzeCustomerRoomResponseProposalReplacementCandidatesItemClassificationCorrectionOriginalObservationTwoPositionMax = 350;
 
+export const analyzeCustomerRoomResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationOneDescriptionMax = 350;
+
+export const analyzeCustomerRoomResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoIdMax = 80;
+
+export const analyzeCustomerRoomResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoWallIdMax = 80;
+
+export const analyzeCustomerRoomResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoPositionMax = 350;
+
 export const analyzeCustomerRoomResponseRoomAnalysisObservationsRoomTypeDescriptionMax = 350;
 
 export const analyzeCustomerRoomResponseRoomAnalysisObservationsVisibleWallsItemOneDescriptionMax = 350;
@@ -3081,6 +3241,7 @@ export const AnalyzeCustomerRoomResponse = zod.object({
   "roomType": zod.string().optional(),
   "direction": zod.string().optional(),
   "compilerWordCount": zod.number().optional(),
+  "omittedProductIds": zod.array(zod.string()).optional(),
   "proposal": zod.object({
   "version": zod.union([zod.literal(1),zod.literal(2)]),
   "mode": zod.enum(['unmeasured-concept', 'photo-aware']),
@@ -3135,6 +3296,35 @@ export const AnalyzeCustomerRoomResponse = zod.object({
   "orientation": zod.string().optional(),
   "role": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']).optional(),
   "action": zod.enum(['replace', 'add', 'review']).optional(),
+  "replacementOptions": zod.array(zod.object({
+  "id": zod.string(),
+  "role": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']),
+  "source": zod.enum(['existing-furniture', 'window', 'ceiling-fixture', 'media-area']),
+  "existingObjectIds": zod.array(zod.string()),
+  "zoneId": zod.string(),
+  "wallId": zod.string().nullable(),
+  "position": zod.string().nullable(),
+  "description": zod.string(),
+  "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
+  "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown']),
+  "replacesObject": zod.boolean(),
+  "requiresReview": zod.boolean(),
+  "classificationCorrection": zod.object({
+  "observationId": zod.string(),
+  "classification": zod.enum(['permanent', 'removable', 'unknown']),
+  "provenance": zod.enum(['user-supplied']),
+  "updatedAt": zod.string(),
+  "originalObservation": zod.object({
+  "description": zod.string().max(analyzeCustomerRoomResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationOneDescriptionMax).nullable(),
+  "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
+  "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown'])
+}).and(zod.object({
+  "id": zod.string().max(analyzeCustomerRoomResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoIdMax),
+  "wallId": zod.string().max(analyzeCustomerRoomResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoWallIdMax).nullable(),
+  "position": zod.string().max(analyzeCustomerRoomResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoPositionMax).nullable()
+}))
+}).optional()
+})).optional().describe('Replacement targets passing the existing photo-grounded planner checks for this product.'),
   "replacementCandidateId": zod.string().nullish(),
   "fit": zod.object({
   "status": zod.enum(['unverified', 'footprint-verified', 'conflict']),
@@ -3448,6 +3638,14 @@ export const updateCustomerMeasurementsResponseProposalReplacementCandidatesItem
 
 export const updateCustomerMeasurementsResponseProposalReplacementCandidatesItemClassificationCorrectionOriginalObservationTwoPositionMax = 350;
 
+export const updateCustomerMeasurementsResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationOneDescriptionMax = 350;
+
+export const updateCustomerMeasurementsResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoIdMax = 80;
+
+export const updateCustomerMeasurementsResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoWallIdMax = 80;
+
+export const updateCustomerMeasurementsResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoPositionMax = 350;
+
 export const updateCustomerMeasurementsResponseRoomAnalysisObservationsRoomTypeDescriptionMax = 350;
 
 export const updateCustomerMeasurementsResponseRoomAnalysisObservationsVisibleWallsItemOneDescriptionMax = 350;
@@ -3573,6 +3771,7 @@ export const UpdateCustomerMeasurementsResponse = zod.object({
   "roomType": zod.string().optional(),
   "direction": zod.string().optional(),
   "compilerWordCount": zod.number().optional(),
+  "omittedProductIds": zod.array(zod.string()).optional(),
   "proposal": zod.object({
   "version": zod.union([zod.literal(1),zod.literal(2)]),
   "mode": zod.enum(['unmeasured-concept', 'photo-aware']),
@@ -3627,6 +3826,35 @@ export const UpdateCustomerMeasurementsResponse = zod.object({
   "orientation": zod.string().optional(),
   "role": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']).optional(),
   "action": zod.enum(['replace', 'add', 'review']).optional(),
+  "replacementOptions": zod.array(zod.object({
+  "id": zod.string(),
+  "role": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']),
+  "source": zod.enum(['existing-furniture', 'window', 'ceiling-fixture', 'media-area']),
+  "existingObjectIds": zod.array(zod.string()),
+  "zoneId": zod.string(),
+  "wallId": zod.string().nullable(),
+  "position": zod.string().nullable(),
+  "description": zod.string(),
+  "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
+  "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown']),
+  "replacesObject": zod.boolean(),
+  "requiresReview": zod.boolean(),
+  "classificationCorrection": zod.object({
+  "observationId": zod.string(),
+  "classification": zod.enum(['permanent', 'removable', 'unknown']),
+  "provenance": zod.enum(['user-supplied']),
+  "updatedAt": zod.string(),
+  "originalObservation": zod.object({
+  "description": zod.string().max(updateCustomerMeasurementsResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationOneDescriptionMax).nullable(),
+  "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
+  "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown'])
+}).and(zod.object({
+  "id": zod.string().max(updateCustomerMeasurementsResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoIdMax),
+  "wallId": zod.string().max(updateCustomerMeasurementsResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoWallIdMax).nullable(),
+  "position": zod.string().max(updateCustomerMeasurementsResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoPositionMax).nullable()
+}))
+}).optional()
+})).optional().describe('Replacement targets passing the existing photo-grounded planner checks for this product.'),
   "replacementCandidateId": zod.string().nullish(),
   "fit": zod.object({
   "status": zod.enum(['unverified', 'footprint-verified', 'conflict']),
@@ -3881,6 +4109,10 @@ export const UpdateSavedArrangementHeader = zod.object({
 
 export const updateSavedArrangementBodyExpectedRevisionMin = 0;
 
+export const updateSavedArrangementBodyOmittedProductIdsItemMax = 80;
+
+export const updateSavedArrangementBodyOmittedProductIdsMax = 12;
+
 export const updateSavedArrangementBodyPlacementsItemProductIdMax = 80;
 
 export const updateSavedArrangementBodyPlacementsItemPlacementIntentMax = 500;
@@ -3895,6 +4127,7 @@ export const updateSavedArrangementBodyObjectCorrectionsMax = 24;
 
 export const UpdateSavedArrangementBody = zod.object({
   "expectedRevision": zod.number().min(updateSavedArrangementBodyExpectedRevisionMin),
+  "omittedProductIds": zod.array(zod.string().min(1).max(updateSavedArrangementBodyOmittedProductIdsItemMax)).max(updateSavedArrangementBodyOmittedProductIdsMax).optional().describe('Explicit customer exclusions for this arrangement; original selections and assets remain saved.'),
   "placements": zod.array(zod.object({
   "productId": zod.string().min(1).max(updateSavedArrangementBodyPlacementsItemProductIdMax),
   "placementIntent": zod.string().max(updateSavedArrangementBodyPlacementsItemPlacementIntentMax)
@@ -3912,6 +4145,14 @@ export const updateSavedArrangementResponseProposalReplacementCandidatesItemClas
 export const updateSavedArrangementResponseProposalReplacementCandidatesItemClassificationCorrectionOriginalObservationTwoWallIdMax = 80;
 
 export const updateSavedArrangementResponseProposalReplacementCandidatesItemClassificationCorrectionOriginalObservationTwoPositionMax = 350;
+
+export const updateSavedArrangementResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationOneDescriptionMax = 350;
+
+export const updateSavedArrangementResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoIdMax = 80;
+
+export const updateSavedArrangementResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoWallIdMax = 80;
+
+export const updateSavedArrangementResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoPositionMax = 350;
 
 export const updateSavedArrangementResponseRoomAnalysisObservationsRoomTypeDescriptionMax = 350;
 
@@ -4038,6 +4279,7 @@ export const UpdateSavedArrangementResponse = zod.object({
   "roomType": zod.string().optional(),
   "direction": zod.string().optional(),
   "compilerWordCount": zod.number().optional(),
+  "omittedProductIds": zod.array(zod.string()).optional(),
   "proposal": zod.object({
   "version": zod.union([zod.literal(1),zod.literal(2)]),
   "mode": zod.enum(['unmeasured-concept', 'photo-aware']),
@@ -4092,6 +4334,35 @@ export const UpdateSavedArrangementResponse = zod.object({
   "orientation": zod.string().optional(),
   "role": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']).optional(),
   "action": zod.enum(['replace', 'add', 'review']).optional(),
+  "replacementOptions": zod.array(zod.object({
+  "id": zod.string(),
+  "role": zod.enum(['seating', 'rug', 'window-treatment', 'ceiling', 'media-storage', 'table', 'storage', 'work', 'sleep', 'dining', 'wall', 'console', 'supporting', 'unknown']),
+  "source": zod.enum(['existing-furniture', 'window', 'ceiling-fixture', 'media-area']),
+  "existingObjectIds": zod.array(zod.string()),
+  "zoneId": zod.string(),
+  "wallId": zod.string().nullable(),
+  "position": zod.string().nullable(),
+  "description": zod.string(),
+  "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
+  "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown']),
+  "replacesObject": zod.boolean(),
+  "requiresReview": zod.boolean(),
+  "classificationCorrection": zod.object({
+  "observationId": zod.string(),
+  "classification": zod.enum(['permanent', 'removable', 'unknown']),
+  "provenance": zod.enum(['user-supplied']),
+  "updatedAt": zod.string(),
+  "originalObservation": zod.object({
+  "description": zod.string().max(updateSavedArrangementResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationOneDescriptionMax).nullable(),
+  "confidence": zod.enum(['low', 'medium', 'high', 'unknown']),
+  "provenance": zod.enum(['visually-observed', 'visually-estimated', 'unknown'])
+}).and(zod.object({
+  "id": zod.string().max(updateSavedArrangementResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoIdMax),
+  "wallId": zod.string().max(updateSavedArrangementResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoWallIdMax).nullable(),
+  "position": zod.string().max(updateSavedArrangementResponseProposalItemsItemReplacementOptionsItemClassificationCorrectionOriginalObservationTwoPositionMax).nullable()
+}))
+}).optional()
+})).optional().describe('Replacement targets passing the existing photo-grounded planner checks for this product.'),
   "replacementCandidateId": zod.string().nullish(),
   "fit": zod.object({
   "status": zod.enum(['unverified', 'footprint-verified', 'conflict']),

@@ -149,8 +149,10 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
   const pre = valid && (status?.status === 'prepared' || status?.status === 'rendering' || ready);
   const sourceReview = valid && status && ['analysis-required', 'analyzing', 'analysis-failed', 'layout-review'].includes(status.status);
   const stage = ready ? 2 : pre ? 1 : sourceReview ? 3 : 0;
-  const nProducts = valid ? status?.products.length ?? 0 : 0;
-  const refAvail = JSON.stringify(valid ? status?.products.map((p) => p.referenceAvailable !== false) : []);
+  const activeProducts = valid && status ? status.products.filter(p => !status.omittedProductIds?.includes(p.productId ?? '')) : [];
+  const nProducts = activeProducts.length;
+  const refAvail = JSON.stringify(activeProducts.map((p) => p.referenceAvailable !== false));
+  const productAssetFiles = JSON.stringify(activeProducts.map(p => `product-${status!.products.indexOf(p) + 2}.png`));
   useEffect(() => {
     if (stage === 0 || !ref) return;
     let dead = false;
@@ -165,14 +167,15 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
       try {
         const [original, request] = await Promise.all([get('original-room.png'), status?.proposal || sourceReview || customer ? Promise.resolve(undefined) : get('outbound-request-body.json', true)]);
         const [draft, receipt] = stage === 2 ? await Promise.all([get('draft.png'), status?.proposal || customer ? Promise.resolve(undefined) : get('completion-receipt.json', true)]) : [undefined, undefined];
-        const products = await Promise.all(Array.from({ length: nProducts }, (_, i) => get(`product-${i + 2}.png`, avail[i] === false)));
+        const files: string[] = JSON.parse(productAssetFiles);
+        const products = await Promise.all(files.map((file, i) => get(file, avail[i] === false)));
         if (dead) { made.forEach((u) => URL.revokeObjectURL(u)); return; }
         revokeAll(); blobsRef.current = made;
         setAssets({ id: ref.id, original, draft, request, receipt, products }); setAssetErr(null);
       } catch (e) { made.forEach((u) => URL.revokeObjectURL(u)); if (!dead) setAssetErr(String((e as Error).message || e)); }
     })();
     return () => { dead = true; };
-  }, [stage, ref?.id, ref?.token, nProducts, refAvail]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [stage, ref?.id, ref?.token, nProducts, refAvail, productAssetFiles]); // eslint-disable-line react-hooks/exhaustive-deps
   const A: Assets = assets.id === ref?.id ? assets : { products: [] };
   const frozenReviewReady = !!A.original && A.products.length === nProducts && A.products.every(Boolean) && nProducts > 0 && !assetErr;
 
@@ -323,7 +326,7 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
   const startOver = () => { localStorage.removeItem(DEV_DRAFT_KEY); setRef(null); setAmbiguous(null); setAssets({ products: [] }); setPrepErr(null); };
   const st = valid ? status?.status : undefined;
   const thumbs: Record<string, string> = {};
-  if (valid && status) status.products.forEach((p, i) => { if (p.productId && A.products[i]) thumbs[p.productId] = A.products[i]!; });
+  if (valid && status) activeProducts.forEach((p, i) => { if (p.productId && A.products[i]) thumbs[p.productId] = A.products[i]!; });
   else (catalog ?? []).forEach((c) => { thumbs[c.id] = c.imageUrl; });
   const legacy = !status?.proposal;
 
@@ -458,7 +461,7 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
                   <figcaption style={{ fontSize: 14 }}>Your room, unchanged</figcaption>
                 </figure>}
                 {status.architectureRequest && <p style={{ fontSize: 14 }}>Room change you asked for (only this change is allowed): {status.architectureRequest}</p>}
-                <p style={{ fontSize: 14 }}>Products ({status.products.length}): {status.products.length ? status.products.map((p, i) => <span key={i}>{i > 0 && ', '}{p.name}{p.productSource === 'customer_find' && <> <span className="mf-badge">Customer Find</span></>}</span>) : 'none'}</p>
+                <p style={{ fontSize: 14 }}>Products ({activeProducts.length}): {activeProducts.length ? activeProducts.map((p, i) => <span key={i}>{i > 0 && ', '}{p.name}{p.productSource === 'customer_find' && <> <span className="mf-badge">Customer Find</span></>}</span>) : 'none'}</p>
                 {(st === 'analysis-required' || st === 'analysis-failed' || (st === 'prepared' && !status.roomAnalysis)) && (
                   <>
                     {st === 'analysis-required' && <p role="note" style={notice}>We'll study your photo to suggest where things could go. This doesn't create a picture.</p>}
@@ -524,7 +527,7 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
                   <figcaption style={{ fontSize: 14, marginTop: 6 }}>Your room</figcaption>
                 </figure>
                 <ul className="cs-grid" style={{ flex: '2 1 300px' }}>
-                  {status.products.map((p, i) => (
+                  {activeProducts.map((p, i) => (
                     <li key={i}>
                       {A.products[i] ? <img src={A.products[i]} alt={p.name} style={img} /> : <div style={{ ...img, padding: 12, fontSize: 13 }}>No product picture available</div>}
                       <div style={{ fontSize: 14, marginTop: 6 }}><strong>{p.name}</strong>{p.productSource === 'customer_find' && <> <span className="mf-badge">Customer Find</span></>}<br />Placement: {p.placementIntent ?? 'not specified'}</div>
@@ -756,7 +759,7 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
                 <figcaption style={{ fontSize: 14, marginTop: 6 }}>Your room</figcaption>
               </figure>
               <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', gap: 16, flexWrap: 'wrap', flex: '2 1 360px' }}>
-                {status.products.map((p, i) => (
+                {activeProducts.map((p, i) => (
                   <li key={i} style={{ flex: '1 1 160px', maxWidth: 240 }}>
                     {A.products[i] ? <img src={A.products[i]} alt={p.name} style={img} /> : <div style={{ ...img, padding: 12, fontSize: 13 }}>No reference picture available</div>}
                     <div style={{ fontSize: 14, marginTop: 6 }}><strong>{p.name}</strong><br />Placement: {p.placementIntent ?? 'not reported'}</div>

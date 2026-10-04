@@ -1407,3 +1407,31 @@ mtime_ms = 1791080458110
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/a3899874-5aa9-4219-8901-bbeacb9f79b6/23bddf21-94f9-4279-8842-f1b162f8e1ec"
 storage_version_token = "1791080487547909"
 content_type = "image/png"
+
+[[outputs]]
+id = "6lCbamUTOSsqp_I9o__BG"
+uri = "file://screenshots/customer-placement-review-390.png"
+type = "image"
+title = "Mobile placement review — 390px"
+description = "Updated customer route with the requested heading, introduction, and guided sectional choices. Captured using controlled test responses; no vision or render was run."
+logical_id = "e9a6a3b3-ea96-4038-9357-16a881fd9996"
+content_hash = "sha256:9879d6120ec5b1df95f6f2df1efbb0ee8afd4247cf08b8a29951059b7cf0a6b9"
+size = 75740
+mtime_ms = 1791083540288
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/e9a6a3b3-ea96-4038-9357-16a881fd9996/9428ad95-341b-4438-8857-6de29d9a03b4"
+storage_version_token = "1791083589365100"
+content_type = "image/png"
+
+[[outputs]]
+id = "Kx_Q52zf08AtZbB2792Gh"
+uri = "file://screenshots/customer-placement-choices-390.png"
+type = "image"
+title = "Lighting and storage choices — 390px"
+description = "Customer-facing replacement and alternate-location choices on the running mobile layout, using controlled planner-response fixtures."
+logical_id = "f33c2194-760b-47ac-9866-18bec54a165c"
+content_hash = "sha256:1937b1b99951260e50327eac26caf7817b707f692f7e0e9c1d36a2e2922bb32d"
+size = 62947
+mtime_ms = 1791083540866
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/f33c2194-760b-47ac-9866-18bec54a165c/b11c1dfc-a66e-40f6-a693-2d4964ec7fe7"
+storage_version_token = "1791083590009315"
+content_type = "image/png"

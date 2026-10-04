@@ -99,6 +99,9 @@ async function mockCustomer(page: Page, count: number, blocking = false, failOnc
     if (path === `/api/image-gen/drafts/${state.id}`) return json(state);
     if (path.endsWith('/review')) return json({ version: 0, requests: [], revisions: [{ id: 'draft-1', number: 1,
       status: 'rendered', approved: false, assetName: 'draft.png', productIds: products.map(p => p.id), createdAt: state.createdAt }] });
+    if (req.method() === 'GET' && path.endsWith('/finds')) return json([]);
+    if (req.method() === 'GET' && path === `/api/image-gen/drafts/${state.id}/resume`)
+      return json({ state, token: 'offline-token', resumeToken: `1.${'a'.repeat(64)}` });
     if (path.endsWith('.json') && path.includes('/assets/')) return json({ offline: true });
     if (path.includes('/assets/')) return route.fulfill({ contentType: 'image/png', body: png });
     throw new Error(`Unexpected API call: ${req.method()} ${path}`);
@@ -210,8 +213,10 @@ test('furnished room shows replacement intent for sofa, rug, curtains and light 
   await page.getByTestId('button-prepare-draft').click();
   await analyzeSaved(page);
   for (const p of mock.products)
-    await expect(page.getByTestId(`text-action-${p.id}`)).toContainText('Replace existing same-role item');
+     await expect(page.getByTestId(`text-action-${p.id}`)).toContainText('Replace existing same-role item');
   await expect(page.getByTestId('panel-proposed-layout')).not.toContainText('no reliable usable zone');
+  await expect(page.getByTestId('panel-proposed-layout')).toContainText('Intent:');
+  await expect(page.getByTestId('panel-proposed-layout')).not.toContainText('Footprint verified');
   await expect(page.getByTestId('button-prepare-selection')).toBeEnabled();
   await expect(page.getByTestId('input-zone-width-old-rug')).not.toBeVisible(); // Shared seating footprint, not an invented duplicate.
   await page.getByTestId('button-prepare-selection').click();
@@ -290,7 +295,7 @@ test('measurement overrides replan without vision and show footprint-only verifi
   await page.getByTestId('input-zone-width-main-zone').fill('40');
   await page.getByTestId('input-zone-depth-main-zone').fill('30');
   await page.getByTestId('button-save-measurements').click();
-  await expect(page.getByTestId(`text-fit-${mock.products[0].id}`)).toContainText('Footprint verified (measured zone only');
+   await expect(page.getByTestId(`text-fit-${mock.products[0].id}`)).toContainText('Footprint verified (measured zone only');
   expect(mock.measureSaves).toHaveLength(1);
   expect(mock.measureSaves[0]).toMatchObject({ roomWidthFt: 5, zoneDimensionsIn: { 'main-zone': { widthIn: 40, depthIn: 30 } } });
   expect(mock.analysisCalls()).toBe(1);

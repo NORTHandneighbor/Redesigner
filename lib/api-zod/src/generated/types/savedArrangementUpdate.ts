@@ -11,6 +11,13 @@ import type { SavedArrangementUpdatePlacementsItem } from './savedArrangementUpd
 export interface SavedArrangementUpdate {
   /** @minimum 0 */
   expectedRevision: number;
+  /**
+     * Explicit customer exclusions for this arrangement; original selections and assets remain saved.
+     * @maxItems 12
+     * @items.minLength 1
+     * @items.maxLength 80
+     */
+  omittedProductIds?: string[];
   /** @maxItems 12 */
   placements?: SavedArrangementUpdatePlacementsItem[];
   /** @maxItems 24 */

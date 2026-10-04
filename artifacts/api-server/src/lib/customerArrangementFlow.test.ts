@@ -183,4 +183,50 @@ describe("saved arrangement notes and scoped homeowner corrections — provider 
     expect(UpdateSavedArrangementBody.safeParse({ ...input(), placements: [{ productId: "cameron", placementIntent: "x".repeat(501) }] }).success).toBe(false);
     expect(UpdateSavedArrangementBody.safeParse({ ...input(), objectCorrections: [{ observationId: "feature_1", classification: "remove-all" }] }).success).toBe(false);
   });
+  it("projects only observed, planner-accepted choices without changing saved evidence", async () => {
+    const before = Buffer.from(files.get(`${id}/state.json`)!);
+    const snapshot = await service.status(id);
+    if (snapshot.proposal?.mode !== "photo-aware") throw new Error("Expected photo-aware proposal");
+    for (const item of snapshot.proposal!.items) {
+      const options = "replacementOptions" in item ? item.replacementOptions as Array<{ existingObjectIds: string[]; zoneId: string }> : [];
+      for (const option of options) {
+        expect(option.existingObjectIds.every(objectId => JSON.stringify(snapshot.roomAnalysis!.observations).includes(objectId))).toBe(true);
+        expect(snapshot.proposal.replacementCandidates?.some(candidate =>
+          candidate.zoneId === option.zoneId &&
+          option.existingObjectIds.every(objectId => candidate.existingObjectIds.includes(objectId)))).toBe(true);
+      }
+    }
+    expect(files.get(`${id}/state.json`)).toEqual(before);
+  });
+  it("excludes only explicitly chosen products and keeps original records/photos and frozen reference identities", async () => {
+    const original = Buffer.from(files.get(`${id}/customer-selection.json`)!);
+    const photos = [2, 3, 4, 5].map(n => Buffer.from(files.get(`${id}/product-${n}.png`)!));
+    const next = await service.updateArrangement(id, { ...input(), omittedProductIds: ["rug"] });
+    expect(next.products.map(p => p.productId)).toEqual(["radley", "rug", "lucca", "cameron"]);
+    expect(next.proposal!.items.map(p => p.productId)).toEqual(["radley", "lucca", "cameron"]);
+    expect(next.roomAnalysis).toEqual(state.roomAnalysis);
+    expect(next.proposal!.conflicts.filter(c => c.blocking)).toEqual([]);
+    await service.prepareSelection(id);
+    const manifest = JSON.parse(files.get(`${id}/input-manifest.json`)!.toString());
+    expect(manifest.products.map((p: { file: string }) => p.file)).toEqual(["product-2.png", "product-4.png", "product-5.png"]);
+    const read = vi.fn(d.read); d.read = read;
+    await (service as unknown as { frozen(id: string, output: string): Promise<unknown> }).frozen(id, "/tmp/reference-identity-proof");
+    expect(read).not.toHaveBeenCalledWith(id, "product-3.png");
+    expect(read).toHaveBeenCalledWith(id, "product-4.png");
+    expect(files.get(`${id}/customer-selection.json`)).toEqual(original);
+    [2, 3, 4, 5].forEach((n, i) => expect(files.get(`${id}/product-${n}.png`)).toEqual(photos[i]));
+  });
+  it("restores a left-out product through the same validation path", async () => {
+    const next = await service.updateArrangement(id, { ...input(), omittedProductIds: ["rug"] });
+    const restored = await service.updateArrangement(id, { expectedRevision: next.arrangementRevision!, omittedProductIds: [] });
+    expect(restored.proposal!.items.map(p => p.productId)).toEqual(["radley", "rug", "lucca", "cameron"]);
+    expect(restored.omittedProductIds).toEqual([]);
+  });
+  it("rejects unknown exclusions, empty arrangements and stale revisions atomically", async () => {
+    const before = Buffer.from(files.get(`${id}/state.json`)!);
+    for (const omittedProductIds of [["not-selected"], ["radley", "rug", "lucca", "cameron"]])
+      await expect(service.updateArrangement(id, { expectedRevision: 0, omittedProductIds })).rejects.toThrow();
+    await expect(service.updateArrangement(id, { expectedRevision: 8, omittedProductIds: ["rug"] })).rejects.toThrow(/changed/);
+    expect(files.get(`${id}/state.json`)).toEqual(before);
+  });
 });

@@ -144,7 +144,7 @@ export async function prepareSavedCustomerSelection(d: AppDraftDependencies, sta
   })));
   const additionalReferences = [];
   for (const p of saved.products) for (const ref of p.references.slice(1))
-    additionalReferences.push({ productId: p.candidate.id, bytes: await d.read(state.id, ref.file), sha256: ref.sha256! });
+    additionalReferences.push({ productId: p.candidate.id, bytes: await d.read(state.id, ref.file), sha256: ref.sha256!, file: ref.file });
   const plan = buildAppDraftPlan(saved.roomType, saved.direction.trim() ||
     "Arrange every selected catalog product coherently while preserving the original room and camera.", products);
   const temp = await mkdtemp(path.join(tmpdir(), "customer-preparation-"));
@@ -167,8 +167,9 @@ export async function prepareSavedCustomerSelection(d: AppDraftDependencies, sta
       sectionalConfigurationPolicy: input.sectionalConfigurationPolicy, userAuthoredDraftBrief: input.userAuthoredDraftBrief,
       customerSelection: true, source: { sha256: saved.sourceSha256 },
       customerRoomContext: input.customerRoomContext,
-      products: products.map(p => ({ candidate: p.candidate, sha256: p.sha256 })),
-      additionalReferences: additionalReferences.map(({ productId, sha256 }) => ({ productId, sha256 })),
+      products: products.map(p => ({ candidate: p.candidate, sha256: p.sha256,
+        file: saved.products.find(s => s.candidate.id === p.candidate.id)!.references[0].file })),
+      additionalReferences: additionalReferences.map(({ productId, sha256, file }) => ({ productId, sha256, file })),
     };
     // An exclusive preparation claim prevents overlapping requests from freezing divergent bodies.
     await d.write(state.id, "preparation-claim.json", json({ planHash: input.expectedPlanHash }));

@@ -34,6 +34,7 @@ export type Status = {
   proposal?: Proposal; referenceCapacity?: Capacity;
   roomAnalysis?: Analysis; measurements?: Measurements; effectiveMeasurements?: Effective;
   arrangementRevision?: number;
+  omittedProductIds?: string[];
   objectCorrections?: HomeownerObjectCorrection[];
   correctionOptions?: HomeownerCorrectionOption[];
   products: Array<{ name: string; productId?: string; productSource?: 'catalog' | 'customer_find'; placementIntent?: string; preference?: string; referenceAvailable?: boolean }>;
