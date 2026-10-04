@@ -14,3 +14,9 @@ Safari and an iPhone Home Screen app may have separate local browser storage. Do
 **Why:** The project list is browser-specific, while project identity and resume authorization belong to the existing server-side record. iOS installation is not a storage-migration guarantee.
 
 **How to apply:** Explain the private-link bridge for the first Home Screen launch. Distinguish fixture-based close/reopen tests and mobile browser screenshots from physical Safari installation, native keyboard and safe-area verification.
+
+The user confirmed that iPhone Home Screen installation works and opens in standalone mode. Icon launches must enter the customer start/home experience, without automatically opening the last saved draft. Saved Projects and intentionally used private resume links must remain available.
+
+**Why:** Automatically restoring the last project led straight into Draft Review instead of the intended customer home experience.
+
+**How to apply:** Keep launch policy separate from intentional resume behavior. Never achieve a fresh launch by deleting draft references, clearing storage, changing project identity, or redirecting intentional private links. Preserve the installed app identity when updating its launch target.

@@ -3,7 +3,7 @@
   "name": "North + Neighbor",
   "short_name": "NN",
   "description": "Your North + Neighbor Image Studio.",
-  "start_url": ".",
+  "start_url": "start",
   "scope": "../customer",
   "display": "standalone",
   "orientation": "any",
