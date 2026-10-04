@@ -1323,3 +1323,17 @@ mtime_ms = 1791071962710
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/4f9eb4cf-c80e-4276-bb3a-95358efd9607/e54abddc-eb1c-4b77-a7bc-fb333ef52b32"
 storage_version_token = "1791071963819725"
 content_type = "text/html"
+
+[[outputs]]
+id = "YlYap7Ru7Lh2mbMWhfVZG"
+uri = "file://screenshots/room-budget-polish/updated-budget-section.html"
+type = "html"
+title = "Updated Room Budget — desktop and mobile"
+description = "Only the polished budget section and running totals: visual ranges, custom amount, flexibility, amount left, and over-target wording."
+logical_id = "edf970f0-c045-49ca-9e7d-b97ebe2acbe1"
+content_hash = "sha256:db812fc353b5b72b1d92fb727abc5678ac48e5f2659f63539fffbda146aa5fb0"
+size = 209388
+mtime_ms = 1791072923102
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/edf970f0-c045-49ca-9e7d-b97ebe2acbe1/db754113-6aa6-42ec-8bd3-0c4ae087dcd5"
+storage_version_token = "1791072924174859"
+content_type = "text/html"

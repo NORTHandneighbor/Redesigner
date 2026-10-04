@@ -7,7 +7,7 @@ Room Budget is a total estimated furnishing budget for the room, never a per-pro
 Category allocations are flexible guides: a splurge can reduce the remaining guides for other categories.
 Budget changes must preserve every selected product, and existing explicit browsing filters remain independent.
 
-**Why:** The user explicitly requested these distinctions and prohibited automatic removal of selected products.
+**Why:** The user explicitly requested these distinctions and prohibited automatic removal of selected products. On 2026-10-03 they confirmed the budget logic looked good and requested customer-facing polish without changing that behavior.
 
 **How to apply:** Rank and flag products rather than restricting catalog availability. Do not copy the room target into a per-item price filter. Lower-priced comparisons require the customer to make any selection changes.
 

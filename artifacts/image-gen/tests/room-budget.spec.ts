@@ -19,7 +19,7 @@ const products = [
 
 test('room budget preview: total-room ranking, retained selections, filters, rebalancing and no live mutations', async ({ page }, info) => {
   const origin = `http://127.0.0.1:${process.env.PW_PORT ?? 4174}`;
-  const dir = path.resolve(import.meta.dirname, '../../../screenshots/room-budget', info.project.name.includes('mobile') ? 'mobile' : 'desktop');
+  const dir = path.resolve(import.meta.dirname, '../../../screenshots/room-budget-polish/regression', info.project.name.includes('mobile') ? 'mobile' : 'desktop');
   await mkdir(dir, { recursive: true });
   let forbidden = 0;
   await page.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
@@ -38,12 +38,13 @@ test('room budget preview: total-room ranking, retained selections, filters, reb
   await page.goto('customer/budget-preview');
   await expect(page.getByTestId('room-budget-preview-notice')).toBeVisible();
   const budget = page.getByTestId('select-room-budget'), estimate = page.getByTestId('room-budget-estimate');
-  await expect(budget.locator('option')).toHaveText(['Not set', 'Under $1,500', '$1,500–$3,000', '$3,000–$5,000', '$5,000–$8,000', '$8,000–$12,000', '$12,000+', 'Custom amount']);
-  await budget.selectOption('3000-5000');
+  const chooseBudget = (range: string) => page.getByTestId(`budget-range-${range}`).click();
+  await expect(budget.locator('button')).toHaveText(['Under $1,500', '$1,500–$3,000', '$3,000–$5,000', '$5,000–$8,000', '$8,000–$12,000', '$12,000+', 'Custom']);
+  await chooseBudget('3000-5000');
   await page.getByTestId('button-product-sofa-splurge').click();
   await page.getByTestId('button-product-rug').click();
   await page.getByTestId('button-product-cabinet').click();
-  await expect(estimate).toContainText('Estimated room total: $3,850 of $5,000');
+  await expect(estimate).toContainText('Room total: $3,850 of $5,000');
   await expect(page.getByTestId('budget-badge-sofa-splurge')).toContainText('Splurge');
   await page.getByTestId('room-budget-guides').getByText('How your room budget is shared', { exact: true }).click();
   await expect(page.getByTestId('room-budget-guides')).toContainText('Sofas and seating: $2,100');
@@ -57,14 +58,14 @@ test('room budget preview: total-room ranking, retained selections, filters, reb
     await page.getByTestId('select-budget-preference').selectOption(preference);
     await expect(estimate).toContainText('$3,850 of $5,000');
   }
-  await budget.selectOption('under1500');
+  await chooseBudget('under1500');
   await expect(page.getByTestId('button-product-sofa-extra')).toBeEnabled(); // Above TOTAL budget; still selectable.
   await expect(page.getByTestId('button-product-sofa-splurge')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('catalog-selection-counter')).toContainText('3 of 12 selected');
-  await budget.selectOption('custom');
+  await chooseBudget('custom');
   await page.getByTestId('input-custom-budget').fill('3,400');
   await expect(estimate).toContainText('$3,850 of $3,400');
-  await expect(page.getByTestId('room-budget-over-target')).toHaveText('You’re about $450 over your target. We can help you rebalance a few pieces.');
+  await expect(page.getByTestId('room-budget-over-target')).toHaveText('$450 over your target — want us to rebalance a few pieces?');
   await estimate.screenshot({ path: path.join(dir, '05-gentle-over-target.png') });
   const alternatives = page.getByTestId('room-budget-alternatives');
   await alternatives.getByText('Lower-priced options to consider', { exact: true }).click();
@@ -102,8 +103,8 @@ test('room budget preview: total-room ranking, retained selections, filters, reb
   await expect(page.getByTestId('catalog-selection-counter')).toContainText('3 of 12 selected');
   await page.getByTestId('input-custom-budget').fill('5000');
   await page.getByTestId('button-product-pending').click();
-  await expect(estimate).toContainText('Known subtotal so far: $3,850 of $5,000');
-  await expect(estimate).toContainText('Price pending for 1 item');
+  await expect(estimate).toContainText('Room total: $3,850 of $5,000');
+  await expect(estimate).toContainText('Price pending for 1 piece');
   await estimate.screenshot({ path: path.join(dir, '08-pending-price.png') });
   await page.evaluate(() => {
     if (localStorage.getItem('north-neighbor.customer.saved-projects') !== '["protected-project-sentinel"]') throw new Error('Live projects changed');
@@ -114,7 +115,7 @@ test('room budget preview: total-room ranking, retained selections, filters, reb
   expect(stored.budget.customAmount).toBe('5000');
   await page.reload();
   await expect(page.getByTestId('catalog-selection-counter')).toContainText('4 of 12 selected');
-  await expect(estimate).toContainText('Known subtotal so far: $3,850 of $5,000');
+  await expect(estimate).toContainText('Room total: $3,850 of $5,000');
   if (info.project.name.includes('mobile')) expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
   expect(forbidden).toBe(0);
 });
