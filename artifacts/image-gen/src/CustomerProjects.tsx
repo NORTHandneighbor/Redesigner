@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DraftStudio } from './DraftStudio';
 import { SavedProjectPicker } from './SavedProjectPicker';
+import { SavedProjectsNav } from './SavedProjectsNav';
 import { readDraftRef, persistDraftRef, type DraftRef } from './draftSession';
 import { lastProject, openProject, parseResumeLink, readProjects, rememberProject, resumeLink } from './savedProjects';
 import type { Status } from './draftUi';
@@ -83,5 +84,5 @@ export function CustomerProjects({ freshStart = false }: { freshStart?: boolean 
   </div>;
   if (busy || (error && !current)) return <main className="cs-root"><h1 className="cs-title">Open saved project</h1>{picker}{busy && <p role="status">Opening the saved project…</p>}</main>;
   return <DraftStudio key={current?.id ?? 'new'} customer freshStart={freshStart} initialRef={current}
-    projectPicker={picker} onSavedStatus={saved} />;
+    projectPicker={<SavedProjectsNav>{picker}</SavedProjectsNav>} onSavedStatus={saved} />;
 }

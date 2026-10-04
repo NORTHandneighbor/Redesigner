@@ -1379,3 +1379,31 @@ mtime_ms = 1791078881356
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/6cd043e7-92f6-482b-a177-10a5cf50dc8a/5dd3a1f2-2c82-46af-8eba-a2baf5709a61"
 storage_version_token = "1791079043065091"
 content_type = "image/png"
+
+[[outputs]]
+id = "LH7NxDdTfvgQ7oPCEnTQ9"
+uri = "file://screenshots/customer-saved-nav-2026-10-03/live-mobile-start-390.jpg"
+type = "image"
+title = "Updated mobile start screen — 390px"
+description = "Live North + Neighbor customer start screen. The large Resume card is removed; Saved projects is a secondary option, and the flow begins with Step 1: Your room photo."
+logical_id = "b5be454d-98ba-4229-aeb3-b4ac99e078ad"
+content_hash = "sha256:ac538a9179fefe2404575174ee6e849a358e7c06e6fcf2c591df8342335f6e43"
+size = 42198
+mtime_ms = 1791080322539
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/b5be454d-98ba-4229-aeb3-b4ac99e078ad/77a316c8-d96a-409d-b295-908d387acff9"
+storage_version_token = "1791080486927866"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "GNHxJYjqulwAna6K50Nj9"
+uri = "file://screenshots/customer-saved-nav-2026-10-03/saved-projects-panel-390.png"
+type = "image"
+title = "Saved projects — compact panel"
+description = "Mobile panel verification with an isolated example saved project. Existing Open project, private saved-project link, and Open from link controls are preserved."
+logical_id = "a3899874-5aa9-4219-8901-bbeacb9f79b6"
+content_hash = "sha256:5532b9b79dc518ca3acecccd040ffef52acba13261386e6b6895c00eae72fb04"
+size = 60221
+mtime_ms = 1791080458110
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/a3899874-5aa9-4219-8901-bbeacb9f79b6/23bddf21-94f9-4279-8842-f1b162f8e1ec"
+storage_version_token = "1791080487547909"
+content_type = "image/png"

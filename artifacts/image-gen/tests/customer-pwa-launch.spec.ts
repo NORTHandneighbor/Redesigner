@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { mkdir } from 'node:fs/promises';
+import path from 'node:path';
 
 const id = '11111111-1111-4111-8111-111111111111';
 const ref = { id, token: 'offline-test-token', resumeToken: `12345.${'a'.repeat(64)}` };
@@ -9,6 +11,8 @@ const state = { id, status: 'prepared', roomType: 'living-room',
 const savedKey = 'north-neighbor.customer.saved-projects';
 
 test('PWA launch stays home; saved projects and intentional private links still reopen', async ({ page }) => {
+  const screenshots = path.resolve(import.meta.dirname, '../../../screenshots/customer-saved-nav-2026-10-03');
+  await mkdir(screenshots, { recursive: true });
   const apiCalls: { path: string; method: string }[] = [];
   await page.addInitScript(({ ref, project, savedKey }) => {
     localStorage.setItem(savedKey, JSON.stringify([project]));
@@ -40,6 +44,8 @@ test('PWA launch stays home; saved projects and intentional private links still 
 
   await page.goto(launch.href);
   await expect(page.getByRole('heading', { name: 'Furnish your room' })).toBeVisible();
+  await expect(page.getByTestId('saved-project-picker')).toBeHidden();
+  await expect(page.getByTestId('button-saved-projects')).toBeVisible();
   await expect(page.getByTestId(`project-open-${id}`)).toHaveText('Open project');
   await expect(page.getByTestId('input-room-photo')).toBeVisible();
   expect(apiCalls.some(call => call.path.includes('/drafts/'))).toBe(false);
@@ -47,6 +53,14 @@ test('PWA launch stays home; saved projects and intentional private links still 
   expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('north-neighbor.customer.draft')!).id)).toBe(id);
 
   // Saved Projects remains an explicit way to open the same existing selection.
+  await page.getByTestId('button-saved-projects').click();
+  await expect(page.getByTestId('saved-projects-panel')).toBeVisible();
+  await expect(page.getByTestId('project-link-input')).toBeVisible();
+  await page.screenshot({ path: path.join(screenshots, 'saved-projects-panel-390.png') });
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('saved-projects-panel')).toBeHidden();
+  await expect(page.getByTestId('button-saved-projects')).toBeFocused();
+  await page.getByTestId('button-saved-projects').click();
   await page.getByTestId(`project-open-${id}`).click();
   await expect(page.getByTestId(`project-open-${id}`)).toHaveText('Open now');
   await expect(page.getByText('Keep the existing placement note.', { exact: false }).first()).toBeVisible();
@@ -62,5 +76,12 @@ test('PWA launch stays home; saved projects and intentional private links still 
   await page.goto(launch.href);
   await expect(page.getByTestId(`project-open-${id}`)).toHaveText('Open project');
   await expect(page.getByTestId('input-room-photo')).toBeVisible();
+  await expect(page.getByTestId('saved-project-picker')).toBeHidden();
+  await page.getByTestId('button-saved-projects').click();
+  await page.getByTestId('project-link-input').fill(privateLink.href);
+  await page.getByTestId('project-link-open').click();
+  await expect(page).toHaveURL(new RegExp(`customer\\?project=${id}$`));
+  await expect(page.getByText('Keep the existing placement note.', { exact: false }).first()).toBeVisible();
   expect(await page.evaluate(key => localStorage.getItem(key), savedKey)).toBe(savedBefore);
+  expect(apiCalls.some(call => call.method !== 'GET')).toBe(false);
 });

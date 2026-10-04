@@ -1,0 +1,7 @@
+.spn-nav { display: flex; justify-content: flex-end; margin: 0 0 -6px; }
+.spn-trigger, .spn-close { border: 0; background: transparent; color: #4a5030; font: inherit; font-size: 14px; min-height: 44px; padding: 8px 4px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.spn-panel { width: calc(100% - 32px); max-width: 520px; max-height: calc(100dvh - 32px); box-sizing: border-box; margin: auto; padding: 0; border: 1px solid #d9d2bf; border-radius: 12px; background: #fbf8ef; color: #292923; font: inherit; overflow-y: auto; overscroll-behavior: contain; }
+.spn-panel::backdrop { background: rgb(41 41 35 / 35%); }
+.spn-actions { display: flex; justify-content: flex-end; padding: 4px 16px; position: sticky; top: 0; background: #fbf8ef; border-bottom: 1px solid #d9d2bf; z-index: 1; }
+.spn-panel .cs-card { margin-top: 0; border: 0; animation: none; }
+.spn-panel input { max-width: 100%; }

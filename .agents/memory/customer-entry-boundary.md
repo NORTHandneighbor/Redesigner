@@ -46,3 +46,9 @@ together. Opening or refreshing must not re-plan, re-analyze, downgrade prepared
 state or transfer conflicts between selections. Fresh starts still ignore saved
 references. Explicitly opening an already-authorized developer selection is a
 development-only exception, never automatic customer inheritance.
+
+The main start screen prioritizes Step 1, Your room photo. Saved Projects is secondary navigation, not a large inline Resume card.
+
+**Why:** On 2026-10-03 the user explicitly requested a simpler start screen that prioritizes a new room while keeping saved projects easily accessible.
+
+**How to apply:** Keep the existing saved-project list, Open project, private-link field and Open from link behind a compact panel or separate screen. Navigation changes must not replace project storage, change private-link identity, or introduce automatic analysis or rendering.
