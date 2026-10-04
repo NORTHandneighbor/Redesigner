@@ -8,6 +8,7 @@ import {
   PreviewCatalogProductImportResponse,
   PreviewBulkCatalogProductImportBody,
   PreviewBulkCatalogProductImportResponse,
+  CreateCatalogItemBody,
 } from "@workspace/api-zod";
 // Shared admin allowlist (also gates render review) — see lib/adminAccess.ts.
 import { requireAdmin as requireCatalogAdmin } from "../lib/adminAccess.js";
@@ -29,7 +30,7 @@ type CatalogRow = typeof catalogItems.$inferSelect;
 type CatalogMetadata = Pick<
   CatalogRow,
   "designDirections" | "styles" | "styleTags" | "productSubcategory" | "referenceImagePreference" |
-  "imageStorageKey" | "extraImageKeys" | "externalImageUrl" | "externalImageUrls"
+  "imageStorageKey" | "extraImageKeys" | "externalImageUrl" | "externalImageUrls" | "importMetadata"
 >;
 
 /** Parse a JSON text column into a string array; malformed/legacy values become []. */
@@ -50,6 +51,7 @@ async function toApi(row: CatalogRow) {
     retailer: row.retailer,
     brand: row.brand,
     shopUrl: row.shopUrl,
+    importMetadata: row.importMetadata ?? null,
     imageStorageKey: row.imageStorageKey,
     externalImageUrl: row.externalImageUrl,
     ...images,
@@ -221,9 +223,19 @@ function parseBody(
     }
     extraImageKeys = b.extraImageStorageKeys as string[];
   }
+  const metadataResult = CreateCatalogItemBody.shape.importMetadata.safeParse(b.importMetadata);
+  if (!metadataResult.success) return { ok: false, error: "Check the imported variant details and source URLs." };
+  const importMetadata = b.importMetadata === undefined ? existingMetadata?.importMetadata ?? null : metadataResult.data ?? null;
+  const oldOriginal = existingMetadata?.importMetadata && typeof existingMetadata.importMetadata === "object"
+    ? (existingMetadata.importMetadata as Record<string, unknown>).originalUrl : undefined;
+  if (typeof oldOriginal === "string" &&
+      (!importMetadata || (importMetadata as Record<string, unknown>).originalUrl !== oldOriginal)) {
+    return { ok: false, error: "The original affiliate import URL cannot be changed or removed." };
+  }
   return {
     ok: true,
     values: {
+      importMetadata,
       name: (b.name as string).trim(),
       retailer: typeof b.retailer === "string" && b.retailer.trim() ? b.retailer.trim() : null,
       brand: typeof b.brand === "string" && b.brand.trim() ? b.brand.trim() : null,

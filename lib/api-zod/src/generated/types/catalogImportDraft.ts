@@ -7,8 +7,10 @@
  */
 import type { CatalogBrowseCategory } from './catalogBrowseCategory';
 import type { CatalogImportDraftReviewStatus } from './catalogImportDraftReviewStatus';
+import type { CatalogProductImportMetadata } from './catalogProductImportMetadata';
 
 export interface CatalogImportDraft {
+  importMetadata?: CatalogProductImportMetadata;
   reviewStatus: CatalogImportDraftReviewStatus;
   /** @nullable */
   reviewMessage: string | null;

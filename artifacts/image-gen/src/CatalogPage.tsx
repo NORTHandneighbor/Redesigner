@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { CatalogImportDetails } from './CatalogImportDetails';
 import { toast } from 'sonner';
 import { ArrowLeft, ExternalLink, Link2, ListPlus, Loader2, LogIn, LogOut, Pencil, Plus, Star, Trash2, Upload, X } from 'lucide-react';
 import {
@@ -12,6 +13,7 @@ import {
   type CatalogItem,
   type CatalogImageVerification,
   type CatalogImportDraft,
+  type CatalogProductImportMetadata,
 } from '@workspace/api-client-react';
 import { cn, Button } from './components/ui';
 import {
@@ -119,6 +121,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
   const [retailer, setRetailer] = useState('');
   const [brand, setBrand] = useState('');
   const [shopUrl, setShopUrl] = useState('');
+  const [importMetadata, setImportMetadata] = useState<CatalogProductImportMetadata | null>(null);
   const [category, setCategory] = useState<string>('sofa');
   const [categoryTouched, setCategoryTouched] = useState(false);
   const [productSubcategory, setProductSubcategory] = useState('');
@@ -174,6 +177,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
     formSessionRef.current += 1;
     draftOwnerIdRef.current = null;
     setName(''); setRetailer(''); setBrand(''); setShopUrl(''); setCategory('sofa'); setProductSubcategory('');
+    setImportMetadata(null);
     setCategoryTouched(false);
     setRoomTypes([]); setStyles([]); setStyleTagsText(''); setReferenceImagePreference('auto');
     setPrice(''); setWidthIn(''); setDepthIn(''); setHeightIn('');
@@ -323,8 +327,9 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
     setRetailer(choose(draft.retailer ?? '', parsed?.retailer));
     setBrand(choose(draft.brand ?? '', parsed?.brand));
     setShopUrl(choose(draft.sourceUrl, parsed?.shopUrl));
+    setImportMetadata(draft.importMetadata ?? null);
     setCategory(choose(confirmedCategory, parsed?.category) || 'decor');
-    setProductSubcategory(parsed?.productSubcategory ?? '');
+    setProductSubcategory(parsed?.productSubcategory ?? draft.importMetadata?.productType ?? '');
     setCategoryTouched(Boolean(parsed?.category) || Boolean(confirmedCategory));
     setRoomTypes(parsed?.roomTypes?.length ? parsed.roomTypes : []);
     setStyles(parsed?.styles?.length ? parsed.styles : []);
@@ -434,6 +439,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
     setRetailer(item.retailer ?? '');
     setBrand(item.brand ?? '');
     setShopUrl(item.shopUrl);
+    setImportMetadata(item.importMetadata ?? null);
     setCategory(item.category);
     setCategoryTouched(true);
     setProductSubcategory(item.productSubcategory ?? '');
@@ -582,6 +588,8 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
       retailer: retailer.trim() || undefined,
       brand: brand.trim() || undefined,
       shopUrl,
+      importMetadata,
+      measurementSource: importMetadata?.dimensionSource ?? undefined,
       category,
       productSubcategory: productSubcategory.trim() || undefined,
       styleTags: styleTagsText.split(',').map((tag) => tag.trim()).filter(Boolean),
@@ -796,6 +804,11 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                         )}
                         <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-muted-foreground">
                           {item.draft?.brand && <span>Brand: {item.draft.brand}</span>}
+                          {item.draft?.importMetadata?.size && <span>Size: {item.draft.importMetadata.size}</span>}
+                          {item.draft?.importMetadata?.configurationVariant && <span>Cover: {item.draft.importMetadata.configurationVariant}</span>}
+                          {item.draft?.importMetadata?.material && <span>Material: {item.draft.importMetadata.material}</span>}
+                          {item.draft?.importMetadata?.color && <span>Color: {item.draft.importMetadata.color}</span>}
+                          {item.draft?.importMetadata?.availability && <span>Availability: {item.draft.importMetadata.availability}</span>}
                           {item.draft?.retailer && <span>Retailer: {item.draft.retailer}</span>}
                           {item.draft?.price != null && (
                             <span>{item.draft.currency ?? 'USD'} {item.draft.price}</span>
@@ -1006,6 +1019,11 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
                 <label className={labelCls}>Product Link *</label>
                 <input className={inputCls} value={shopUrl} onChange={(e) => setShopUrl(e.target.value)} placeholder="https://..." />
               </div>
+              {importMetadata && (
+                <div className="md:col-span-2">
+                  <CatalogImportDetails metadata={importMetadata} onChange={setImportMetadata} />
+                </div>
+              )}
               <div>
                 <label className={labelCls}>Retailer</label>
                 <input className={inputCls} value={retailer} onChange={(e) => setRetailer(e.target.value)} placeholder="Retailer name" />
@@ -1113,19 +1131,19 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
             <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
               <div>
                 <label className={labelCls}>Width (in)</label>
-                <input className={inputCls} type="number" min="0" step="0.5" value={widthIn} onChange={(e) => setWidthIn(e.target.value)} placeholder="84" />
+                <input className={inputCls} type="number" min="0" step="any" value={widthIn} onChange={(e) => { setWidthIn(e.target.value); setImportMetadata(m => m ? { ...m, dimensionSource: 'admin-entered' } : null); }} placeholder="84" />
               </div>
               <div>
                 <label className={labelCls}>Depth (in)</label>
-                <input className={inputCls} type="number" min="0" step="0.5" value={depthIn} onChange={(e) => setDepthIn(e.target.value)} placeholder="36" />
+                <input className={inputCls} type="number" min="0" step="any" value={depthIn} onChange={(e) => { setDepthIn(e.target.value); setImportMetadata(m => m ? { ...m, dimensionSource: 'admin-entered' } : null); }} placeholder="36" />
               </div>
               <div>
                 <label className={labelCls}>Height (in)</label>
-                <input className={inputCls} type="number" min="0" step="0.5" value={heightIn} onChange={(e) => setHeightIn(e.target.value)} placeholder="32" />
+                <input className={inputCls} type="number" min="0" step="any" value={heightIn} onChange={(e) => { setHeightIn(e.target.value); setImportMetadata(m => m ? { ...m, dimensionSource: 'admin-entered' } : null); }} placeholder="32" />
               </div>
               <div>
                 <label className={labelCls}>Diameter (in)</label>
-                <input className={inputCls} type="number" min="0" step="0.5" value={diameterIn} onChange={(e) => setDiameterIn(e.target.value)} placeholder="48" />
+                <input className={inputCls} type="number" min="0" step="any" value={diameterIn} onChange={(e) => { setDiameterIn(e.target.value); setImportMetadata(m => m ? { ...m, dimensionSource: 'admin-entered' } : null); }} placeholder="48" />
               </div>
               <div>
                 <label className={labelCls}>Price (USD)</label>

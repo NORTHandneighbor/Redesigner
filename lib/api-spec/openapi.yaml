@@ -3062,6 +3062,10 @@ components:
     CatalogItemInput:
       type: object
       properties:
+        importMetadata:
+          anyOf:
+            - $ref: "#/components/schemas/CatalogProductImportMetadata"
+            - type: "null"
         name:
           type: string
           description: Product name
@@ -3211,9 +3215,36 @@ components:
             format: uri
       required: [urls]
 
+    CatalogProductImportMetadata:
+      type: object
+      properties:
+        originalUrl: { type: string, format: uri, maxLength: 4096 }
+        productUrl: { type: ["string", "null"], format: uri, maxLength: 4096 }
+        canonicalUrl: { type: ["string", "null"], format: uri, maxLength: 4096 }
+        selectedOptions:
+          type: object
+          maxProperties: 20
+          additionalProperties: { type: string, maxLength: 500 }
+        variantStatus: { type: string, enum: [not_requested, verified, unverified] }
+        sku: { type: ["string", "null"], maxLength: 200 }
+        size: { type: ["string", "null"], maxLength: 200 }
+        configurationVariant: { type: ["string", "null"], maxLength: 500 }
+        material: { type: ["string", "null"], maxLength: 200 }
+        color: { type: ["string", "null"], maxLength: 200 }
+        fabricCollection: { type: ["string", "null"], maxLength: 200 }
+        fabricComposition: { type: ["string", "null"], maxLength: 500 }
+        availability: { type: ["string", "null"], maxLength: 200 }
+        currency: { type: ["string", "null"], maxLength: 3 }
+        productType: { type: ["string", "null"], maxLength: 200 }
+        dimensionSource: { type: ["string", "null"], maxLength: 200 }
+        dimensionDetails: { type: ["string", "null"], maxLength: 2000 }
+      required: [originalUrl, productUrl, canonicalUrl, selectedOptions, variantStatus]
+
     CatalogImportDraft:
       type: object
       properties:
+        importMetadata:
+          $ref: "#/components/schemas/CatalogProductImportMetadata"
         reviewStatus:
           type: string
           enum: [ready, needs_review]

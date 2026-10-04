@@ -1,6 +1,12 @@
 import { classifyProduct, type CategoryId } from "@workspace/catalog-browser";
 import { lookup } from "node:dns/promises";
 import net from "node:net";
+import type { CatalogProductImportMetadata } from "@workspace/api-zod";
+import {
+  importMetadata, isCastlery, selectCastleryVariant, selectedStructuredProduct,
+  positiveDimension, variantDimensions, castleryVariantMetadata, variantImages,
+  matchingAvailability, structuredProducts,
+} from "./catalogVariantImport.js";
 
 const MAX_HTML_BYTES = 4 * 1024 * 1024;
 const REQUEST_TIMEOUT_MS = 12_000;
@@ -9,6 +15,7 @@ const MAX_IMAGES = 7;
 const MAX_VARIANTS = 40;
 
 export interface CatalogImportDraft {
+  importMetadata?: CatalogProductImportMetadata;
   reviewStatus: "ready" | "needs_review";
   reviewMessage: string | null;
   sourceUrl: string;
@@ -344,7 +351,11 @@ async function fetchRetailerPage(inputUrl: string): Promise<{ url: URL; html: st
     const response = await fetch(url, {
       redirect: "manual",
       headers: {
-        "user-agent": "NorthNeighborCatalogImporter/1.0 (+product metadata preview)",
+        // Castlery serves a default-variant crawler document to custom bot
+        // agents. A normal document request exposes its selected variant data.
+        "user-agent": isCastlery(url)
+          ? "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36"
+          : "NorthNeighborCatalogImporter/1.0 (+product metadata preview)",
         accept: "text/html,application/xhtml+xml",
       },
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -370,7 +381,7 @@ async function fetchRetailerPage(inputUrl: string): Promise<{ url: URL; html: st
   throw new ProductImportError("The retailer URL could not be followed safely.", 502);
 }
 
-export function parseCatalogImportHtml(
+function parseCatalogImportHtmlBase(
   pageUrl: string | URL,
   html: string,
   options: { allowIncomplete?: boolean } = {},
@@ -454,12 +465,94 @@ export function parseCatalogImportHtml(
   };
 }
 
+export function parseCatalogImportHtml(
+  pageUrl: string | URL,
+  html: string,
+  options: { allowIncomplete?: boolean; originalUrl?: string } = {},
+): CatalogImportDraft {
+  const url = typeof pageUrl === "string" ? new URL(pageUrl) : pageUrl;
+  const originalUrl = options.originalUrl ?? (typeof pageUrl === "string" ? pageUrl : pageUrl.toString());
+  const metadata = importMetadata(originalUrl, url, html);
+  const base = parseCatalogImportHtmlBase(url, html, options);
+  const products = structuredProducts(parseJsonLd(html));
+  const product = productObject(parseJsonLd(html));
+  const category = firstString(product?.category);
+  metadata.productType = category;
+  const requested = Object.keys(metadata.selectedOptions).length > 0;
+  if (!requested) {
+    metadata.material = typeof product?.material === "string" ? product.material : null;
+    metadata.color = typeof product?.color === "string" ? product.color : null;
+    metadata.currency = base.currency;
+    metadata.availability = matchingAvailability(product ?? null, null, {});
+    return { ...base, sourceUrl: originalUrl, importMetadata: metadata };
+  }
+
+  if (isCastlery(url)) {
+    const variant = selectCastleryVariant(html, metadata);
+    if (variant) {
+      const selected = castleryVariantMetadata(variant, html, metadata);
+      const dimensions = variantDimensions(variant);
+      const price = numberValue(variant.price);
+      const matchingProduct = products.find((p) => p.sku === selected.sku) ?? null;
+      const offer = matchingProduct?.offers as Record<string, unknown> | undefined;
+      selected.currency = firstString(offer?.priceCurrency);
+      selected.availability = matchingAvailability(matchingProduct, selected.sku ?? null, selected.selectedOptions);
+      selected.dimensionDetails = dimensions.details;
+      selected.dimensionSource = [dimensions.widthIn, dimensions.depthIn, dimensions.heightIn].some((v) => v !== null)
+        ? "retailer-selected-variant" : null;
+      if (/\bstorage\s+beds?\b/i.test(category ?? "") && /\b(?:linen|weave|fabric|velvet)\b/i.test(selected.material ?? "")) {
+        selected.productType = "upholstered storage bed";
+      }
+      const imageUrls = [...new Set(variantImages(variant).map((value) => absoluteUrl(value, url)).filter((v): v is string => v !== null))].slice(0, MAX_IMAGES);
+      const { details, ...measurements } = dimensions;
+      return { ...base, sourceUrl: originalUrl, price, currency: selected.currency ?? null,
+        ...measurements, dimensionsNote: details, imageUrls, importMetadata: selected,
+        notes: [base.description, `Selected variant: ${Object.entries(selected.selectedOptions).map(([k, v]) => `${k}=${v}`).join("; ")}`,
+          selected.material ? `Material: ${selected.material}` : null, selected.color ? `Color: ${selected.color}` : null,
+          selected.availability ? `Availability: ${selected.availability}` : null, details ? `Retailer dimensions: ${details}` : null].filter(Boolean).join("\n") };
+    }
+  } else {
+    const selected = selectedStructuredProduct(products, metadata);
+    if (selected) {
+      // Parse only the matched variant; page-level meta tags and sibling
+      // dimensions must not fill holes in this record.
+      const isolatedHtml = `<script type="application/ld+json">${JSON.stringify({
+        ...selected, name: selected.name ?? base.name, brand: selected.brand ?? product?.brand,
+        category: selected.category ?? category,
+      }).replace(/<\/script/gi, "<\\/script")}</script>`;
+      const exact = parseCatalogImportHtmlBase(url, isolatedHtml, { allowIncomplete: true });
+      metadata.variantStatus = "verified";
+      metadata.sku = firstString(selected.sku);
+      metadata.size = firstString(selected.size) ?? metadata.selectedOptions.size ?? null;
+      metadata.configurationVariant = metadata.selectedOptions.configuration ?? metadata.selectedOptions.config ?? null;
+      metadata.material = typeof selected.material === "string" ? selected.material : null;
+      metadata.color = typeof selected.color === "string" ? selected.color : null;
+      metadata.currency = exact.currency;
+      metadata.availability = matchingAvailability(selected, metadata.sku ?? null, metadata.selectedOptions);
+      const dimensions = { widthIn: positiveDimension(selected.width), depthIn: positiveDimension(selected.depth),
+        heightIn: positiveDimension(selected.height), diameterIn: positiveDimension(selected.diameter) };
+      metadata.dimensionSource = Object.values(dimensions).some((v) => v !== null) ? "retailer-selected-variant" : null;
+      const selectedOffer = selected.offers && typeof selected.offers === "object" && !Array.isArray(selected.offers)
+        ? selected.offers as Record<string, unknown> : null;
+      return { ...base, ...exact, ...dimensions,
+        price: selectedOffer?.["@type"] === "AggregateOffer" ? null : numberValue(selectedOffer?.price), sourceUrl: originalUrl,
+        availableVariants: base.availableVariants, dimensionsNote: null, importMetadata: metadata };
+    }
+  }
+  return { ...base, sourceUrl: originalUrl, reviewStatus: "needs_review",
+    reviewMessage: "The URL specifies a variant, but the retailer did not expose a verifiable match. Default-variant price, images, dimensions, material and availability were withheld. Confirm the exact configuration before saving.",
+    price: null, currency: null, imageUrls: [], widthIn: null, depthIn: null, heightIn: null,
+    diameterIn: null, dimensionsNote: "Selected variant not verified", importMetadata: metadata,
+    notes: base.description };
+}
+
 export function createBlockedCatalogImportDraft(
   pageUrl: string | URL,
   html = "",
+  originalUrl?: string,
 ): CatalogImportDraft {
   return {
-    ...parseCatalogImportHtml(pageUrl, html, { allowIncomplete: true }),
+    ...parseCatalogImportHtml(pageUrl, html, { allowIncomplete: true, originalUrl }),
     reviewStatus: "needs_review",
     reviewMessage: "The retailer blocked automatic page access (HTTP 403). Confirm or paste the missing details before saving.",
   };
@@ -467,10 +560,11 @@ export function createBlockedCatalogImportDraft(
 
 export async function inspectProductUrl(inputUrl: string): Promise<CatalogImportDraft> {
   const { url, html, blocked } = await fetchRetailerPage(inputUrl.trim());
-  return blocked ? createBlockedCatalogImportDraft(url, html) : parseCatalogImportHtml(url, html);
+  return blocked ? createBlockedCatalogImportDraft(url, html, inputUrl.trim())
+    : parseCatalogImportHtml(url, html, { originalUrl: inputUrl.trim() });
 }
 
-/** Customer-only extraction. The affiliate catalog importer retains its existing behavior. */
+/** Customer Finds keep their separate category, unit and privacy contracts. */
 function customerFindDimension(value: unknown): number | null {
   const scales: Record<string, number> = { inh: 1, in: 1, inch: 1, inches: 1, cmt: 1 / 2.54,
     cm: 1 / 2.54, mmt: 1 / 25.4, mm: 1 / 25.4, mtr: 39.3700787, m: 39.3700787,
@@ -489,17 +583,22 @@ function customerFindDimension(value: unknown): number | null {
   const inches = n * (scales[unit] ?? NaN);
   return Number.isFinite(inches) && inches > 0 && inches <= 1200 ? Number(inches.toFixed(2)) : null;
 }
-export function parseCustomerFindImportHtml(pageUrl: URL | string, html: string, blocked = false): CatalogImportDraft & { color: string | null; material: string | null } {
+export function parseCustomerFindImportHtml(pageUrl: URL | string, html: string, blocked = false, originalUrl?: string): CatalogImportDraft & { color: string | null; material: string | null } {
   const url = typeof pageUrl === "string" ? new URL(pageUrl) : pageUrl;
-  const draft = blocked ? createBlockedCatalogImportDraft(url, html) : parseCatalogImportHtml(url, html);
+  const draft = blocked ? createBlockedCatalogImportDraft(url, html, originalUrl) : parseCatalogImportHtml(url, html, { originalUrl });
   const product = productObject(parseJsonLd(html));
   const offers = product?.offers && typeof product.offers === "object" && !Array.isArray(product.offers)
     ? product.offers as Record<string, unknown> : null;
   // Aggregate lowPrice is a range, not the price of the customer's chosen SKU.
   const price = numberValue(offers?.price) ?? numberValue(metaValue(html, ["product:price:amount"]));
-  const ambiguous = draft.availableVariants.length > 1;
+  const ambiguous = draft.availableVariants.length > 1 || draft.importMetadata?.variantStatus === "unverified";
   const rawCategory = typeof product?.category === "string" ? product.category : metaValue(html, ["product:category"]);
   const category = (rawCategory ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  if (draft.importMetadata?.variantStatus === "verified") {
+    return { ...draft, category: category || draft.category,
+      ...classifyProduct({ name: draft.name, category: category || draft.category }),
+      color: draft.importMetadata.color ?? null, material: draft.importMetadata.material ?? null };
+  }
   return { ...draft, category, ...classifyProduct({ name: draft.name, category }), price: ambiguous ? null : price,
     widthIn: ambiguous ? null : customerFindDimension(product?.width),
     depthIn: ambiguous ? null : customerFindDimension(product?.depth),
@@ -510,5 +609,5 @@ export function parseCustomerFindImportHtml(pageUrl: URL | string, html: string,
 }
 export async function inspectCustomerFindUrl(inputUrl: string) {
   const { url, html, blocked } = await fetchRetailerPage(inputUrl);
-  return parseCustomerFindImportHtml(url, html, blocked);
+  return parseCustomerFindImportHtml(url, html, blocked, inputUrl);
 }

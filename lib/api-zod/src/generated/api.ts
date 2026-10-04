@@ -376,7 +376,60 @@ export const PreviewCustomerFindImportBody = zod.object({
   "url": zod.string().min(1).max(previewCustomerFindImportBodyUrlMax)
 })
 
+export const previewCustomerFindImportResponseOneImportMetadataOriginalUrlMax = 4096;
+
+export const previewCustomerFindImportResponseOneImportMetadataProductUrlMax = 4096;
+
+export const previewCustomerFindImportResponseOneImportMetadataCanonicalUrlMax = 4096;
+
+export const previewCustomerFindImportResponseOneImportMetadataSelectedOptionsMaxOne = 500;
+
+export const previewCustomerFindImportResponseOneImportMetadataSkuMax = 200;
+
+export const previewCustomerFindImportResponseOneImportMetadataSizeMax = 200;
+
+export const previewCustomerFindImportResponseOneImportMetadataConfigurationVariantMax = 500;
+
+export const previewCustomerFindImportResponseOneImportMetadataMaterialMax = 200;
+
+export const previewCustomerFindImportResponseOneImportMetadataColorMax = 200;
+
+export const previewCustomerFindImportResponseOneImportMetadataFabricCollectionMax = 200;
+
+export const previewCustomerFindImportResponseOneImportMetadataFabricCompositionMax = 500;
+
+export const previewCustomerFindImportResponseOneImportMetadataAvailabilityMax = 200;
+
+export const previewCustomerFindImportResponseOneImportMetadataCurrencyMax = 3;
+
+export const previewCustomerFindImportResponseOneImportMetadataProductTypeMax = 200;
+
+export const previewCustomerFindImportResponseOneImportMetadataDimensionSourceMax = 200;
+
+export const previewCustomerFindImportResponseOneImportMetadataDimensionDetailsMax = 2000;
+
+
+
 export const PreviewCustomerFindImportResponse = zod.object({
+  "importMetadata": zod.object({
+  "originalUrl": zod.string().url().max(previewCustomerFindImportResponseOneImportMetadataOriginalUrlMax),
+  "productUrl": zod.string().url().max(previewCustomerFindImportResponseOneImportMetadataProductUrlMax).nullable(),
+  "canonicalUrl": zod.string().url().max(previewCustomerFindImportResponseOneImportMetadataCanonicalUrlMax).nullable(),
+  "selectedOptions": zod.record(zod.string(), zod.string().max(previewCustomerFindImportResponseOneImportMetadataSelectedOptionsMaxOne)),
+  "variantStatus": zod.enum(['not_requested', 'verified', 'unverified']),
+  "sku": zod.string().max(previewCustomerFindImportResponseOneImportMetadataSkuMax).nullish(),
+  "size": zod.string().max(previewCustomerFindImportResponseOneImportMetadataSizeMax).nullish(),
+  "configurationVariant": zod.string().max(previewCustomerFindImportResponseOneImportMetadataConfigurationVariantMax).nullish(),
+  "material": zod.string().max(previewCustomerFindImportResponseOneImportMetadataMaterialMax).nullish(),
+  "color": zod.string().max(previewCustomerFindImportResponseOneImportMetadataColorMax).nullish(),
+  "fabricCollection": zod.string().max(previewCustomerFindImportResponseOneImportMetadataFabricCollectionMax).nullish(),
+  "fabricComposition": zod.string().max(previewCustomerFindImportResponseOneImportMetadataFabricCompositionMax).nullish(),
+  "availability": zod.string().max(previewCustomerFindImportResponseOneImportMetadataAvailabilityMax).nullish(),
+  "currency": zod.string().max(previewCustomerFindImportResponseOneImportMetadataCurrencyMax).nullish(),
+  "productType": zod.string().max(previewCustomerFindImportResponseOneImportMetadataProductTypeMax).nullish(),
+  "dimensionSource": zod.string().max(previewCustomerFindImportResponseOneImportMetadataDimensionSourceMax).nullish(),
+  "dimensionDetails": zod.string().max(previewCustomerFindImportResponseOneImportMetadataDimensionDetailsMax).nullish()
+}).optional(),
   "reviewStatus": zod.enum(['ready', 'needs_review']),
   "reviewMessage": zod.string().nullable(),
   "sourceUrl": zod.string().url(),
@@ -5042,6 +5095,38 @@ export const ShopTheLookResponse = zod.object({
 /**
  * @summary List all product catalog items
  */
+export const listCatalogItemsResponseOneImportMetadataOneOriginalUrlMax = 4096;
+
+export const listCatalogItemsResponseOneImportMetadataOneProductUrlMax = 4096;
+
+export const listCatalogItemsResponseOneImportMetadataOneCanonicalUrlMax = 4096;
+
+export const listCatalogItemsResponseOneImportMetadataOneSelectedOptionsMaxOne = 500;
+
+export const listCatalogItemsResponseOneImportMetadataOneSkuMax = 200;
+
+export const listCatalogItemsResponseOneImportMetadataOneSizeMax = 200;
+
+export const listCatalogItemsResponseOneImportMetadataOneConfigurationVariantMax = 500;
+
+export const listCatalogItemsResponseOneImportMetadataOneMaterialMax = 200;
+
+export const listCatalogItemsResponseOneImportMetadataOneColorMax = 200;
+
+export const listCatalogItemsResponseOneImportMetadataOneFabricCollectionMax = 200;
+
+export const listCatalogItemsResponseOneImportMetadataOneFabricCompositionMax = 500;
+
+export const listCatalogItemsResponseOneImportMetadataOneAvailabilityMax = 200;
+
+export const listCatalogItemsResponseOneImportMetadataOneCurrencyMax = 3;
+
+export const listCatalogItemsResponseOneImportMetadataOneProductTypeMax = 200;
+
+export const listCatalogItemsResponseOneImportMetadataOneDimensionSourceMax = 200;
+
+export const listCatalogItemsResponseOneImportMetadataOneDimensionDetailsMax = 2000;
+
 export const listCatalogItemsResponseOneExternalImageUrlsMax = 6;
 
 export const listCatalogItemsResponseOneExtraImageStorageKeysMax = 6;
@@ -5053,6 +5138,25 @@ export const listCatalogItemsResponseOneAvailableVariantsMax = 40;
 
 
 export const ListCatalogItemsResponseItem = zod.object({
+  "importMetadata": zod.union([zod.object({
+  "originalUrl": zod.string().url().max(listCatalogItemsResponseOneImportMetadataOneOriginalUrlMax),
+  "productUrl": zod.string().url().max(listCatalogItemsResponseOneImportMetadataOneProductUrlMax).nullable(),
+  "canonicalUrl": zod.string().url().max(listCatalogItemsResponseOneImportMetadataOneCanonicalUrlMax).nullable(),
+  "selectedOptions": zod.record(zod.string(), zod.string().max(listCatalogItemsResponseOneImportMetadataOneSelectedOptionsMaxOne)),
+  "variantStatus": zod.enum(['not_requested', 'verified', 'unverified']),
+  "sku": zod.string().max(listCatalogItemsResponseOneImportMetadataOneSkuMax).nullish(),
+  "size": zod.string().max(listCatalogItemsResponseOneImportMetadataOneSizeMax).nullish(),
+  "configurationVariant": zod.string().max(listCatalogItemsResponseOneImportMetadataOneConfigurationVariantMax).nullish(),
+  "material": zod.string().max(listCatalogItemsResponseOneImportMetadataOneMaterialMax).nullish(),
+  "color": zod.string().max(listCatalogItemsResponseOneImportMetadataOneColorMax).nullish(),
+  "fabricCollection": zod.string().max(listCatalogItemsResponseOneImportMetadataOneFabricCollectionMax).nullish(),
+  "fabricComposition": zod.string().max(listCatalogItemsResponseOneImportMetadataOneFabricCompositionMax).nullish(),
+  "availability": zod.string().max(listCatalogItemsResponseOneImportMetadataOneAvailabilityMax).nullish(),
+  "currency": zod.string().max(listCatalogItemsResponseOneImportMetadataOneCurrencyMax).nullish(),
+  "productType": zod.string().max(listCatalogItemsResponseOneImportMetadataOneProductTypeMax).nullish(),
+  "dimensionSource": zod.string().max(listCatalogItemsResponseOneImportMetadataOneDimensionSourceMax).nullish(),
+  "dimensionDetails": zod.string().max(listCatalogItemsResponseOneImportMetadataOneDimensionDetailsMax).nullish()
+}),zod.null()]).optional(),
   "name": zod.string().describe('Product name'),
   "retailer": zod.string().nullish().describe('Retailer inferred from the source product URL'),
   "brand": zod.string().nullish().describe('Product brand or manufacturer'),
@@ -5102,6 +5206,38 @@ export const ListCatalogItemsResponse = zod.array(ListCatalogItemsResponseItem)
 /**
  * @summary Add a product to the catalog
  */
+export const createCatalogItemBodyImportMetadataOneOriginalUrlMax = 4096;
+
+export const createCatalogItemBodyImportMetadataOneProductUrlMax = 4096;
+
+export const createCatalogItemBodyImportMetadataOneCanonicalUrlMax = 4096;
+
+export const createCatalogItemBodyImportMetadataOneSelectedOptionsMaxOne = 500;
+
+export const createCatalogItemBodyImportMetadataOneSkuMax = 200;
+
+export const createCatalogItemBodyImportMetadataOneSizeMax = 200;
+
+export const createCatalogItemBodyImportMetadataOneConfigurationVariantMax = 500;
+
+export const createCatalogItemBodyImportMetadataOneMaterialMax = 200;
+
+export const createCatalogItemBodyImportMetadataOneColorMax = 200;
+
+export const createCatalogItemBodyImportMetadataOneFabricCollectionMax = 200;
+
+export const createCatalogItemBodyImportMetadataOneFabricCompositionMax = 500;
+
+export const createCatalogItemBodyImportMetadataOneAvailabilityMax = 200;
+
+export const createCatalogItemBodyImportMetadataOneCurrencyMax = 3;
+
+export const createCatalogItemBodyImportMetadataOneProductTypeMax = 200;
+
+export const createCatalogItemBodyImportMetadataOneDimensionSourceMax = 200;
+
+export const createCatalogItemBodyImportMetadataOneDimensionDetailsMax = 2000;
+
 export const createCatalogItemBodyExternalImageUrlsMax = 6;
 
 export const createCatalogItemBodyExtraImageStorageKeysMax = 6;
@@ -5113,6 +5249,25 @@ export const createCatalogItemBodyAvailableVariantsMax = 40;
 
 
 export const CreateCatalogItemBody = zod.object({
+  "importMetadata": zod.union([zod.object({
+  "originalUrl": zod.string().url().max(createCatalogItemBodyImportMetadataOneOriginalUrlMax),
+  "productUrl": zod.string().url().max(createCatalogItemBodyImportMetadataOneProductUrlMax).nullable(),
+  "canonicalUrl": zod.string().url().max(createCatalogItemBodyImportMetadataOneCanonicalUrlMax).nullable(),
+  "selectedOptions": zod.record(zod.string(), zod.string().max(createCatalogItemBodyImportMetadataOneSelectedOptionsMaxOne)),
+  "variantStatus": zod.enum(['not_requested', 'verified', 'unverified']),
+  "sku": zod.string().max(createCatalogItemBodyImportMetadataOneSkuMax).nullish(),
+  "size": zod.string().max(createCatalogItemBodyImportMetadataOneSizeMax).nullish(),
+  "configurationVariant": zod.string().max(createCatalogItemBodyImportMetadataOneConfigurationVariantMax).nullish(),
+  "material": zod.string().max(createCatalogItemBodyImportMetadataOneMaterialMax).nullish(),
+  "color": zod.string().max(createCatalogItemBodyImportMetadataOneColorMax).nullish(),
+  "fabricCollection": zod.string().max(createCatalogItemBodyImportMetadataOneFabricCollectionMax).nullish(),
+  "fabricComposition": zod.string().max(createCatalogItemBodyImportMetadataOneFabricCompositionMax).nullish(),
+  "availability": zod.string().max(createCatalogItemBodyImportMetadataOneAvailabilityMax).nullish(),
+  "currency": zod.string().max(createCatalogItemBodyImportMetadataOneCurrencyMax).nullish(),
+  "productType": zod.string().max(createCatalogItemBodyImportMetadataOneProductTypeMax).nullish(),
+  "dimensionSource": zod.string().max(createCatalogItemBodyImportMetadataOneDimensionSourceMax).nullish(),
+  "dimensionDetails": zod.string().max(createCatalogItemBodyImportMetadataOneDimensionDetailsMax).nullish()
+}),zod.null()]).optional(),
   "name": zod.string().describe('Product name'),
   "retailer": zod.string().nullish().describe('Retailer inferred from the source product URL'),
   "brand": zod.string().nullish().describe('Product brand or manufacturer'),
@@ -5145,6 +5300,38 @@ export const CreateCatalogItemBody = zod.object({
   "price": zod.number().nullish().describe('Price in USD')
 })
 
+export const createCatalogItemResponseOneImportMetadataOneOriginalUrlMax = 4096;
+
+export const createCatalogItemResponseOneImportMetadataOneProductUrlMax = 4096;
+
+export const createCatalogItemResponseOneImportMetadataOneCanonicalUrlMax = 4096;
+
+export const createCatalogItemResponseOneImportMetadataOneSelectedOptionsMaxOne = 500;
+
+export const createCatalogItemResponseOneImportMetadataOneSkuMax = 200;
+
+export const createCatalogItemResponseOneImportMetadataOneSizeMax = 200;
+
+export const createCatalogItemResponseOneImportMetadataOneConfigurationVariantMax = 500;
+
+export const createCatalogItemResponseOneImportMetadataOneMaterialMax = 200;
+
+export const createCatalogItemResponseOneImportMetadataOneColorMax = 200;
+
+export const createCatalogItemResponseOneImportMetadataOneFabricCollectionMax = 200;
+
+export const createCatalogItemResponseOneImportMetadataOneFabricCompositionMax = 500;
+
+export const createCatalogItemResponseOneImportMetadataOneAvailabilityMax = 200;
+
+export const createCatalogItemResponseOneImportMetadataOneCurrencyMax = 3;
+
+export const createCatalogItemResponseOneImportMetadataOneProductTypeMax = 200;
+
+export const createCatalogItemResponseOneImportMetadataOneDimensionSourceMax = 200;
+
+export const createCatalogItemResponseOneImportMetadataOneDimensionDetailsMax = 2000;
+
 export const createCatalogItemResponseOneExternalImageUrlsMax = 6;
 
 export const createCatalogItemResponseOneExtraImageStorageKeysMax = 6;
@@ -5156,6 +5343,25 @@ export const createCatalogItemResponseOneAvailableVariantsMax = 40;
 
 
 export const CreateCatalogItemResponse = zod.object({
+  "importMetadata": zod.union([zod.object({
+  "originalUrl": zod.string().url().max(createCatalogItemResponseOneImportMetadataOneOriginalUrlMax),
+  "productUrl": zod.string().url().max(createCatalogItemResponseOneImportMetadataOneProductUrlMax).nullable(),
+  "canonicalUrl": zod.string().url().max(createCatalogItemResponseOneImportMetadataOneCanonicalUrlMax).nullable(),
+  "selectedOptions": zod.record(zod.string(), zod.string().max(createCatalogItemResponseOneImportMetadataOneSelectedOptionsMaxOne)),
+  "variantStatus": zod.enum(['not_requested', 'verified', 'unverified']),
+  "sku": zod.string().max(createCatalogItemResponseOneImportMetadataOneSkuMax).nullish(),
+  "size": zod.string().max(createCatalogItemResponseOneImportMetadataOneSizeMax).nullish(),
+  "configurationVariant": zod.string().max(createCatalogItemResponseOneImportMetadataOneConfigurationVariantMax).nullish(),
+  "material": zod.string().max(createCatalogItemResponseOneImportMetadataOneMaterialMax).nullish(),
+  "color": zod.string().max(createCatalogItemResponseOneImportMetadataOneColorMax).nullish(),
+  "fabricCollection": zod.string().max(createCatalogItemResponseOneImportMetadataOneFabricCollectionMax).nullish(),
+  "fabricComposition": zod.string().max(createCatalogItemResponseOneImportMetadataOneFabricCompositionMax).nullish(),
+  "availability": zod.string().max(createCatalogItemResponseOneImportMetadataOneAvailabilityMax).nullish(),
+  "currency": zod.string().max(createCatalogItemResponseOneImportMetadataOneCurrencyMax).nullish(),
+  "productType": zod.string().max(createCatalogItemResponseOneImportMetadataOneProductTypeMax).nullish(),
+  "dimensionSource": zod.string().max(createCatalogItemResponseOneImportMetadataOneDimensionSourceMax).nullish(),
+  "dimensionDetails": zod.string().max(createCatalogItemResponseOneImportMetadataOneDimensionDetailsMax).nullish()
+}),zod.null()]).optional(),
   "name": zod.string().describe('Product name'),
   "retailer": zod.string().nullish().describe('Retailer inferred from the source product URL'),
   "brand": zod.string().nullish().describe('Product brand or manufacturer'),
@@ -5208,7 +5414,60 @@ export const PreviewCatalogProductImportBody = zod.object({
   "url": zod.string().url()
 })
 
+export const previewCatalogProductImportResponseImportMetadataOriginalUrlMax = 4096;
+
+export const previewCatalogProductImportResponseImportMetadataProductUrlMax = 4096;
+
+export const previewCatalogProductImportResponseImportMetadataCanonicalUrlMax = 4096;
+
+export const previewCatalogProductImportResponseImportMetadataSelectedOptionsMaxOne = 500;
+
+export const previewCatalogProductImportResponseImportMetadataSkuMax = 200;
+
+export const previewCatalogProductImportResponseImportMetadataSizeMax = 200;
+
+export const previewCatalogProductImportResponseImportMetadataConfigurationVariantMax = 500;
+
+export const previewCatalogProductImportResponseImportMetadataMaterialMax = 200;
+
+export const previewCatalogProductImportResponseImportMetadataColorMax = 200;
+
+export const previewCatalogProductImportResponseImportMetadataFabricCollectionMax = 200;
+
+export const previewCatalogProductImportResponseImportMetadataFabricCompositionMax = 500;
+
+export const previewCatalogProductImportResponseImportMetadataAvailabilityMax = 200;
+
+export const previewCatalogProductImportResponseImportMetadataCurrencyMax = 3;
+
+export const previewCatalogProductImportResponseImportMetadataProductTypeMax = 200;
+
+export const previewCatalogProductImportResponseImportMetadataDimensionSourceMax = 200;
+
+export const previewCatalogProductImportResponseImportMetadataDimensionDetailsMax = 2000;
+
+
+
 export const PreviewCatalogProductImportResponse = zod.object({
+  "importMetadata": zod.object({
+  "originalUrl": zod.string().url().max(previewCatalogProductImportResponseImportMetadataOriginalUrlMax),
+  "productUrl": zod.string().url().max(previewCatalogProductImportResponseImportMetadataProductUrlMax).nullable(),
+  "canonicalUrl": zod.string().url().max(previewCatalogProductImportResponseImportMetadataCanonicalUrlMax).nullable(),
+  "selectedOptions": zod.record(zod.string(), zod.string().max(previewCatalogProductImportResponseImportMetadataSelectedOptionsMaxOne)),
+  "variantStatus": zod.enum(['not_requested', 'verified', 'unverified']),
+  "sku": zod.string().max(previewCatalogProductImportResponseImportMetadataSkuMax).nullish(),
+  "size": zod.string().max(previewCatalogProductImportResponseImportMetadataSizeMax).nullish(),
+  "configurationVariant": zod.string().max(previewCatalogProductImportResponseImportMetadataConfigurationVariantMax).nullish(),
+  "material": zod.string().max(previewCatalogProductImportResponseImportMetadataMaterialMax).nullish(),
+  "color": zod.string().max(previewCatalogProductImportResponseImportMetadataColorMax).nullish(),
+  "fabricCollection": zod.string().max(previewCatalogProductImportResponseImportMetadataFabricCollectionMax).nullish(),
+  "fabricComposition": zod.string().max(previewCatalogProductImportResponseImportMetadataFabricCompositionMax).nullish(),
+  "availability": zod.string().max(previewCatalogProductImportResponseImportMetadataAvailabilityMax).nullish(),
+  "currency": zod.string().max(previewCatalogProductImportResponseImportMetadataCurrencyMax).nullish(),
+  "productType": zod.string().max(previewCatalogProductImportResponseImportMetadataProductTypeMax).nullish(),
+  "dimensionSource": zod.string().max(previewCatalogProductImportResponseImportMetadataDimensionSourceMax).nullish(),
+  "dimensionDetails": zod.string().max(previewCatalogProductImportResponseImportMetadataDimensionDetailsMax).nullish()
+}).optional(),
   "reviewStatus": zod.enum(['ready', 'needs_review']),
   "reviewMessage": zod.string().nullable(),
   "sourceUrl": zod.string().url(),
@@ -5243,9 +5502,62 @@ export const PreviewBulkCatalogProductImportBody = zod.object({
   "urls": zod.array(zod.string().url()).min(1).max(previewBulkCatalogProductImportBodyUrlsMax)
 })
 
+export const previewBulkCatalogProductImportResponseDraftOneImportMetadataOriginalUrlMax = 4096;
+
+export const previewBulkCatalogProductImportResponseDraftOneImportMetadataProductUrlMax = 4096;
+
+export const previewBulkCatalogProductImportResponseDraftOneImportMetadataCanonicalUrlMax = 4096;
+
+export const previewBulkCatalogProductImportResponseDraftOneImportMetadataSelectedOptionsMaxOne = 500;
+
+export const previewBulkCatalogProductImportResponseDraftOneImportMetadataSkuMax = 200;
+
+export const previewBulkCatalogProductImportResponseDraftOneImportMetadataSizeMax = 200;
+
+export const previewBulkCatalogProductImportResponseDraftOneImportMetadataConfigurationVariantMax = 500;
+
+export const previewBulkCatalogProductImportResponseDraftOneImportMetadataMaterialMax = 200;
+
+export const previewBulkCatalogProductImportResponseDraftOneImportMetadataColorMax = 200;
+
+export const previewBulkCatalogProductImportResponseDraftOneImportMetadataFabricCollectionMax = 200;
+
+export const previewBulkCatalogProductImportResponseDraftOneImportMetadataFabricCompositionMax = 500;
+
+export const previewBulkCatalogProductImportResponseDraftOneImportMetadataAvailabilityMax = 200;
+
+export const previewBulkCatalogProductImportResponseDraftOneImportMetadataCurrencyMax = 3;
+
+export const previewBulkCatalogProductImportResponseDraftOneImportMetadataProductTypeMax = 200;
+
+export const previewBulkCatalogProductImportResponseDraftOneImportMetadataDimensionSourceMax = 200;
+
+export const previewBulkCatalogProductImportResponseDraftOneImportMetadataDimensionDetailsMax = 2000;
+
+
+
 export const PreviewBulkCatalogProductImportResponseItem = zod.object({
   "url": zod.string(),
   "draft": zod.union([zod.object({
+  "importMetadata": zod.object({
+  "originalUrl": zod.string().url().max(previewBulkCatalogProductImportResponseDraftOneImportMetadataOriginalUrlMax),
+  "productUrl": zod.string().url().max(previewBulkCatalogProductImportResponseDraftOneImportMetadataProductUrlMax).nullable(),
+  "canonicalUrl": zod.string().url().max(previewBulkCatalogProductImportResponseDraftOneImportMetadataCanonicalUrlMax).nullable(),
+  "selectedOptions": zod.record(zod.string(), zod.string().max(previewBulkCatalogProductImportResponseDraftOneImportMetadataSelectedOptionsMaxOne)),
+  "variantStatus": zod.enum(['not_requested', 'verified', 'unverified']),
+  "sku": zod.string().max(previewBulkCatalogProductImportResponseDraftOneImportMetadataSkuMax).nullish(),
+  "size": zod.string().max(previewBulkCatalogProductImportResponseDraftOneImportMetadataSizeMax).nullish(),
+  "configurationVariant": zod.string().max(previewBulkCatalogProductImportResponseDraftOneImportMetadataConfigurationVariantMax).nullish(),
+  "material": zod.string().max(previewBulkCatalogProductImportResponseDraftOneImportMetadataMaterialMax).nullish(),
+  "color": zod.string().max(previewBulkCatalogProductImportResponseDraftOneImportMetadataColorMax).nullish(),
+  "fabricCollection": zod.string().max(previewBulkCatalogProductImportResponseDraftOneImportMetadataFabricCollectionMax).nullish(),
+  "fabricComposition": zod.string().max(previewBulkCatalogProductImportResponseDraftOneImportMetadataFabricCompositionMax).nullish(),
+  "availability": zod.string().max(previewBulkCatalogProductImportResponseDraftOneImportMetadataAvailabilityMax).nullish(),
+  "currency": zod.string().max(previewBulkCatalogProductImportResponseDraftOneImportMetadataCurrencyMax).nullish(),
+  "productType": zod.string().max(previewBulkCatalogProductImportResponseDraftOneImportMetadataProductTypeMax).nullish(),
+  "dimensionSource": zod.string().max(previewBulkCatalogProductImportResponseDraftOneImportMetadataDimensionSourceMax).nullish(),
+  "dimensionDetails": zod.string().max(previewBulkCatalogProductImportResponseDraftOneImportMetadataDimensionDetailsMax).nullish()
+}).optional(),
   "reviewStatus": zod.enum(['ready', 'needs_review']),
   "reviewMessage": zod.string().nullable(),
   "sourceUrl": zod.string().url(),
@@ -5279,6 +5591,38 @@ export const UpdateCatalogItemParams = zod.object({
   "id": zod.coerce.string()
 })
 
+export const updateCatalogItemBodyImportMetadataOneOriginalUrlMax = 4096;
+
+export const updateCatalogItemBodyImportMetadataOneProductUrlMax = 4096;
+
+export const updateCatalogItemBodyImportMetadataOneCanonicalUrlMax = 4096;
+
+export const updateCatalogItemBodyImportMetadataOneSelectedOptionsMaxOne = 500;
+
+export const updateCatalogItemBodyImportMetadataOneSkuMax = 200;
+
+export const updateCatalogItemBodyImportMetadataOneSizeMax = 200;
+
+export const updateCatalogItemBodyImportMetadataOneConfigurationVariantMax = 500;
+
+export const updateCatalogItemBodyImportMetadataOneMaterialMax = 200;
+
+export const updateCatalogItemBodyImportMetadataOneColorMax = 200;
+
+export const updateCatalogItemBodyImportMetadataOneFabricCollectionMax = 200;
+
+export const updateCatalogItemBodyImportMetadataOneFabricCompositionMax = 500;
+
+export const updateCatalogItemBodyImportMetadataOneAvailabilityMax = 200;
+
+export const updateCatalogItemBodyImportMetadataOneCurrencyMax = 3;
+
+export const updateCatalogItemBodyImportMetadataOneProductTypeMax = 200;
+
+export const updateCatalogItemBodyImportMetadataOneDimensionSourceMax = 200;
+
+export const updateCatalogItemBodyImportMetadataOneDimensionDetailsMax = 2000;
+
 export const updateCatalogItemBodyExternalImageUrlsMax = 6;
 
 export const updateCatalogItemBodyExtraImageStorageKeysMax = 6;
@@ -5290,6 +5634,25 @@ export const updateCatalogItemBodyAvailableVariantsMax = 40;
 
 
 export const UpdateCatalogItemBody = zod.object({
+  "importMetadata": zod.union([zod.object({
+  "originalUrl": zod.string().url().max(updateCatalogItemBodyImportMetadataOneOriginalUrlMax),
+  "productUrl": zod.string().url().max(updateCatalogItemBodyImportMetadataOneProductUrlMax).nullable(),
+  "canonicalUrl": zod.string().url().max(updateCatalogItemBodyImportMetadataOneCanonicalUrlMax).nullable(),
+  "selectedOptions": zod.record(zod.string(), zod.string().max(updateCatalogItemBodyImportMetadataOneSelectedOptionsMaxOne)),
+  "variantStatus": zod.enum(['not_requested', 'verified', 'unverified']),
+  "sku": zod.string().max(updateCatalogItemBodyImportMetadataOneSkuMax).nullish(),
+  "size": zod.string().max(updateCatalogItemBodyImportMetadataOneSizeMax).nullish(),
+  "configurationVariant": zod.string().max(updateCatalogItemBodyImportMetadataOneConfigurationVariantMax).nullish(),
+  "material": zod.string().max(updateCatalogItemBodyImportMetadataOneMaterialMax).nullish(),
+  "color": zod.string().max(updateCatalogItemBodyImportMetadataOneColorMax).nullish(),
+  "fabricCollection": zod.string().max(updateCatalogItemBodyImportMetadataOneFabricCollectionMax).nullish(),
+  "fabricComposition": zod.string().max(updateCatalogItemBodyImportMetadataOneFabricCompositionMax).nullish(),
+  "availability": zod.string().max(updateCatalogItemBodyImportMetadataOneAvailabilityMax).nullish(),
+  "currency": zod.string().max(updateCatalogItemBodyImportMetadataOneCurrencyMax).nullish(),
+  "productType": zod.string().max(updateCatalogItemBodyImportMetadataOneProductTypeMax).nullish(),
+  "dimensionSource": zod.string().max(updateCatalogItemBodyImportMetadataOneDimensionSourceMax).nullish(),
+  "dimensionDetails": zod.string().max(updateCatalogItemBodyImportMetadataOneDimensionDetailsMax).nullish()
+}),zod.null()]).optional(),
   "name": zod.string().describe('Product name'),
   "retailer": zod.string().nullish().describe('Retailer inferred from the source product URL'),
   "brand": zod.string().nullish().describe('Product brand or manufacturer'),
@@ -5322,6 +5685,38 @@ export const UpdateCatalogItemBody = zod.object({
   "price": zod.number().nullish().describe('Price in USD')
 })
 
+export const updateCatalogItemResponseOneImportMetadataOneOriginalUrlMax = 4096;
+
+export const updateCatalogItemResponseOneImportMetadataOneProductUrlMax = 4096;
+
+export const updateCatalogItemResponseOneImportMetadataOneCanonicalUrlMax = 4096;
+
+export const updateCatalogItemResponseOneImportMetadataOneSelectedOptionsMaxOne = 500;
+
+export const updateCatalogItemResponseOneImportMetadataOneSkuMax = 200;
+
+export const updateCatalogItemResponseOneImportMetadataOneSizeMax = 200;
+
+export const updateCatalogItemResponseOneImportMetadataOneConfigurationVariantMax = 500;
+
+export const updateCatalogItemResponseOneImportMetadataOneMaterialMax = 200;
+
+export const updateCatalogItemResponseOneImportMetadataOneColorMax = 200;
+
+export const updateCatalogItemResponseOneImportMetadataOneFabricCollectionMax = 200;
+
+export const updateCatalogItemResponseOneImportMetadataOneFabricCompositionMax = 500;
+
+export const updateCatalogItemResponseOneImportMetadataOneAvailabilityMax = 200;
+
+export const updateCatalogItemResponseOneImportMetadataOneCurrencyMax = 3;
+
+export const updateCatalogItemResponseOneImportMetadataOneProductTypeMax = 200;
+
+export const updateCatalogItemResponseOneImportMetadataOneDimensionSourceMax = 200;
+
+export const updateCatalogItemResponseOneImportMetadataOneDimensionDetailsMax = 2000;
+
 export const updateCatalogItemResponseOneExternalImageUrlsMax = 6;
 
 export const updateCatalogItemResponseOneExtraImageStorageKeysMax = 6;
@@ -5333,6 +5728,25 @@ export const updateCatalogItemResponseOneAvailableVariantsMax = 40;
 
 
 export const UpdateCatalogItemResponse = zod.object({
+  "importMetadata": zod.union([zod.object({
+  "originalUrl": zod.string().url().max(updateCatalogItemResponseOneImportMetadataOneOriginalUrlMax),
+  "productUrl": zod.string().url().max(updateCatalogItemResponseOneImportMetadataOneProductUrlMax).nullable(),
+  "canonicalUrl": zod.string().url().max(updateCatalogItemResponseOneImportMetadataOneCanonicalUrlMax).nullable(),
+  "selectedOptions": zod.record(zod.string(), zod.string().max(updateCatalogItemResponseOneImportMetadataOneSelectedOptionsMaxOne)),
+  "variantStatus": zod.enum(['not_requested', 'verified', 'unverified']),
+  "sku": zod.string().max(updateCatalogItemResponseOneImportMetadataOneSkuMax).nullish(),
+  "size": zod.string().max(updateCatalogItemResponseOneImportMetadataOneSizeMax).nullish(),
+  "configurationVariant": zod.string().max(updateCatalogItemResponseOneImportMetadataOneConfigurationVariantMax).nullish(),
+  "material": zod.string().max(updateCatalogItemResponseOneImportMetadataOneMaterialMax).nullish(),
+  "color": zod.string().max(updateCatalogItemResponseOneImportMetadataOneColorMax).nullish(),
+  "fabricCollection": zod.string().max(updateCatalogItemResponseOneImportMetadataOneFabricCollectionMax).nullish(),
+  "fabricComposition": zod.string().max(updateCatalogItemResponseOneImportMetadataOneFabricCompositionMax).nullish(),
+  "availability": zod.string().max(updateCatalogItemResponseOneImportMetadataOneAvailabilityMax).nullish(),
+  "currency": zod.string().max(updateCatalogItemResponseOneImportMetadataOneCurrencyMax).nullish(),
+  "productType": zod.string().max(updateCatalogItemResponseOneImportMetadataOneProductTypeMax).nullish(),
+  "dimensionSource": zod.string().max(updateCatalogItemResponseOneImportMetadataOneDimensionSourceMax).nullish(),
+  "dimensionDetails": zod.string().max(updateCatalogItemResponseOneImportMetadataOneDimensionDetailsMax).nullish()
+}),zod.null()]).optional(),
   "name": zod.string().describe('Product name'),
   "retailer": zod.string().nullish().describe('Retailer inferred from the source product URL'),
   "brand": zod.string().nullish().describe('Product brand or manufacturer'),
@@ -5809,6 +6223,38 @@ export const GetDesignerRoomParams = zod.object({
 
 export const getDesignerRoomResponseMeasurementOnePhotoStorageKeysMax = 4;
 
+export const getDesignerRoomResponseProductsItemOneImportMetadataOneOriginalUrlMax = 4096;
+
+export const getDesignerRoomResponseProductsItemOneImportMetadataOneProductUrlMax = 4096;
+
+export const getDesignerRoomResponseProductsItemOneImportMetadataOneCanonicalUrlMax = 4096;
+
+export const getDesignerRoomResponseProductsItemOneImportMetadataOneSelectedOptionsMaxOne = 500;
+
+export const getDesignerRoomResponseProductsItemOneImportMetadataOneSkuMax = 200;
+
+export const getDesignerRoomResponseProductsItemOneImportMetadataOneSizeMax = 200;
+
+export const getDesignerRoomResponseProductsItemOneImportMetadataOneConfigurationVariantMax = 500;
+
+export const getDesignerRoomResponseProductsItemOneImportMetadataOneMaterialMax = 200;
+
+export const getDesignerRoomResponseProductsItemOneImportMetadataOneColorMax = 200;
+
+export const getDesignerRoomResponseProductsItemOneImportMetadataOneFabricCollectionMax = 200;
+
+export const getDesignerRoomResponseProductsItemOneImportMetadataOneFabricCompositionMax = 500;
+
+export const getDesignerRoomResponseProductsItemOneImportMetadataOneAvailabilityMax = 200;
+
+export const getDesignerRoomResponseProductsItemOneImportMetadataOneCurrencyMax = 3;
+
+export const getDesignerRoomResponseProductsItemOneImportMetadataOneProductTypeMax = 200;
+
+export const getDesignerRoomResponseProductsItemOneImportMetadataOneDimensionSourceMax = 200;
+
+export const getDesignerRoomResponseProductsItemOneImportMetadataOneDimensionDetailsMax = 2000;
+
 export const getDesignerRoomResponseProductsItemOneExternalImageUrlsMax = 6;
 
 export const getDesignerRoomResponseProductsItemOneExtraImageStorageKeysMax = 6;
@@ -5893,6 +6339,25 @@ export const GetDesignerRoomResponse = zod.object({
   "updatedAt": zod.coerce.date()
 })),
   "products": zod.array(zod.object({
+  "importMetadata": zod.union([zod.object({
+  "originalUrl": zod.string().url().max(getDesignerRoomResponseProductsItemOneImportMetadataOneOriginalUrlMax),
+  "productUrl": zod.string().url().max(getDesignerRoomResponseProductsItemOneImportMetadataOneProductUrlMax).nullable(),
+  "canonicalUrl": zod.string().url().max(getDesignerRoomResponseProductsItemOneImportMetadataOneCanonicalUrlMax).nullable(),
+  "selectedOptions": zod.record(zod.string(), zod.string().max(getDesignerRoomResponseProductsItemOneImportMetadataOneSelectedOptionsMaxOne)),
+  "variantStatus": zod.enum(['not_requested', 'verified', 'unverified']),
+  "sku": zod.string().max(getDesignerRoomResponseProductsItemOneImportMetadataOneSkuMax).nullish(),
+  "size": zod.string().max(getDesignerRoomResponseProductsItemOneImportMetadataOneSizeMax).nullish(),
+  "configurationVariant": zod.string().max(getDesignerRoomResponseProductsItemOneImportMetadataOneConfigurationVariantMax).nullish(),
+  "material": zod.string().max(getDesignerRoomResponseProductsItemOneImportMetadataOneMaterialMax).nullish(),
+  "color": zod.string().max(getDesignerRoomResponseProductsItemOneImportMetadataOneColorMax).nullish(),
+  "fabricCollection": zod.string().max(getDesignerRoomResponseProductsItemOneImportMetadataOneFabricCollectionMax).nullish(),
+  "fabricComposition": zod.string().max(getDesignerRoomResponseProductsItemOneImportMetadataOneFabricCompositionMax).nullish(),
+  "availability": zod.string().max(getDesignerRoomResponseProductsItemOneImportMetadataOneAvailabilityMax).nullish(),
+  "currency": zod.string().max(getDesignerRoomResponseProductsItemOneImportMetadataOneCurrencyMax).nullish(),
+  "productType": zod.string().max(getDesignerRoomResponseProductsItemOneImportMetadataOneProductTypeMax).nullish(),
+  "dimensionSource": zod.string().max(getDesignerRoomResponseProductsItemOneImportMetadataOneDimensionSourceMax).nullish(),
+  "dimensionDetails": zod.string().max(getDesignerRoomResponseProductsItemOneImportMetadataOneDimensionDetailsMax).nullish()
+}),zod.null()]).optional(),
   "name": zod.string().describe('Product name'),
   "retailer": zod.string().nullish().describe('Retailer inferred from the source product URL'),
   "brand": zod.string().nullish().describe('Product brand or manufacturer'),

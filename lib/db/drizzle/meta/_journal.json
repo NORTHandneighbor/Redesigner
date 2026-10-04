@@ -261,6 +261,13 @@
        "when": 1791054000000,
        "tag": "0036_customer_finds",
        "breakpoints": true
+     },
+     {
+       "idx": 37,
+       "version": "7",
+       "when": 1791140400000,
+       "tag": "0037_catalog_import_identity",
+       "breakpoints": true
      }
   ]
 }

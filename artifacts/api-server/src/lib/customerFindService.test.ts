@@ -46,13 +46,19 @@ const app = (inspect = vi.fn(async (url: string) => parseCatalogImportHtml(new U
 describe("Customer Finds — offline imports/assets; no catalog mutations or provider calls", () => {
   it("uses only explicit color/material/price and never treats an aggregate minimum as the chosen price", () => {
     const preview = parseCustomerFindImportHtml(input.sourceUrl!,
-      '<script type="application/ld+json">{"@type":"Product","name":"Outside chair","color":"Olive","material":"Linen","offers":{"@type":"AggregateOffer","lowPrice":99,"priceCurrency":"USD"}}</script>');
+      `<script type="application/ld+json">${JSON.stringify({ "@type": "Product", url: input.sourceUrl,
+        name: "Outside chair", color: "Olive", material: "Linen",
+        offers: { "@type": "AggregateOffer", lowPrice: 99, priceCurrency: "USD" } })}</script>`);
     expect(preview).toMatchObject({ color: "Olive", material: "Linen", price: null, widthIn: null, depthIn: null, heightIn: null });
     expect(draftSectionalInstructions([{ name: "Outside chair", category: "chair", configurationVariant: "Oak legs, armless" }]).join(" "))
       .toContain("Oak legs, armless");
     const sized = parseCustomerFindImportHtml(input.sourceUrl!,
-      '<script type="application/ld+json">{"@type":"Product","name":"Outside sectional","category":"sectional","width":{"value":220,"unitCode":"CMT"},"depth":90,"height":"35 in"}</script>');
+      `<script type="application/ld+json">${JSON.stringify({ "@type": "Product", url: input.sourceUrl,
+        name: "Outside sectional", category: "sectional", width: { value: 220, unitCode: "CMT" }, depth: 90, height: "35 in" })}</script>`);
     expect(sized).toMatchObject({ category: "sectional", widthIn: 86.61, depthIn: null, heightIn: 35 });
+    const unmatched = parseCustomerFindImportHtml(input.sourceUrl!,
+      '<script type="application/ld+json">{"@type":"Product","name":"Outside chair","color":"Olive","material":"Linen","offers":{"price":99}}</script>');
+    expect(unmatched).toMatchObject({ reviewStatus: "needs_review", color: null, material: null, price: null });
   });
   it("creates independent private identities and rejects another project's token/membership", async () => {
     const p = await service.createProject(), other = await service.createProject();

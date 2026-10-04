@@ -60,6 +60,9 @@ part of product identity, not accept a default variant's metadata.
 **Why:** On 2026-10-04 the user explicitly required variant-specific imports,
 retailer-authored dimensions, separate original affiliate and canonical URLs,
 and unknown values rather than invented data.
+Live Castlery inspection also exposed mixed metadata: a selected SKU/offer
+could coexist with default-variant dimensions and cover details. Matching
+identity alone therefore does not establish that every field is trustworthy.
 
 **How to apply:** Match the requested variant before accepting its price,
 images, dimensions or availability. Use retailer dimensions rather than
@@ -68,3 +71,13 @@ including tracking parameters, separately from cleaned product URLs. If
 variant identity or a field cannot be reliably verified, flag it for review
 and leave it unknown. Present the extracted record for approval before
 changing importer behavior when the user requests an inspection first.
+
+For the Dalton King / removable-cover / Beach Linen import, the user approved
+the current retailer label “Textured Linen Weave” after being told it differs
+from their initially expected “Slub Linen Weave” label.
+
+**Why:** The approval was of the verified current retailer record, not a request
+to force an older material name into the imported data.
+
+**How to apply:** Keep the retailer's verified material label rather than
+silently mapping it to an unverified alias.

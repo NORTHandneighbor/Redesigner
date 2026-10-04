@@ -5,6 +5,94 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type CatalogProductImportMetadataVariantStatus = typeof CatalogProductImportMetadataVariantStatus[keyof typeof CatalogProductImportMetadataVariantStatus];
+
+
+export const CatalogProductImportMetadataVariantStatus = {
+  not_requested: 'not_requested',
+  verified: 'verified',
+  unverified: 'unverified',
+} as const;
+
+export type CatalogProductImportMetadataSelectedOptions = {[key: string]: string};
+
+export interface CatalogProductImportMetadata {
+  /** @maxLength 4096 */
+  originalUrl: string;
+  /**
+     * @maxLength 4096
+     * @nullable
+     */
+  productUrl: string | null;
+  /**
+     * @maxLength 4096
+     * @nullable
+     */
+  canonicalUrl: string | null;
+  selectedOptions: CatalogProductImportMetadataSelectedOptions;
+  variantStatus: CatalogProductImportMetadataVariantStatus;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  sku?: string | null;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  size?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  configurationVariant?: string | null;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  material?: string | null;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  color?: string | null;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  fabricCollection?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  fabricComposition?: string | null;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  availability?: string | null;
+  /**
+     * @maxLength 3
+     * @nullable
+     */
+  currency?: string | null;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  productType?: string | null;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  dimensionSource?: string | null;
+  /**
+     * @maxLength 2000
+     * @nullable
+     */
+  dimensionDetails?: string | null;
+}
+
 export type CatalogImportDraftReviewStatus = typeof CatalogImportDraftReviewStatus[keyof typeof CatalogImportDraftReviewStatus];
 
 
@@ -31,6 +119,7 @@ export const CatalogBrowseCategory = {
 } as const;
 
 export interface CatalogImportDraft {
+  importMetadata?: CatalogProductImportMetadata;
   reviewStatus: CatalogImportDraftReviewStatus;
   /** @nullable */
   reviewMessage: string | null;
@@ -1615,6 +1704,7 @@ export const CatalogItemInputStylesItem = {
 } as const;
 
 export interface CatalogItemInput {
+  importMetadata?: CatalogProductImportMetadata | null;
   /** Product name */
   name: string;
   /**

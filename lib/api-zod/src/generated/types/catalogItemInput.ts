@@ -7,8 +7,10 @@
  */
 import type { CatalogItemInputReferenceImagePreference } from './catalogItemInputReferenceImagePreference';
 import type { CatalogItemInputStylesItem } from './catalogItemInputStylesItem';
+import type { CatalogProductImportMetadata } from './catalogProductImportMetadata';
 
 export interface CatalogItemInput {
+  importMetadata?: CatalogProductImportMetadata | null;
   /** Product name */
   name: string;
   /**
