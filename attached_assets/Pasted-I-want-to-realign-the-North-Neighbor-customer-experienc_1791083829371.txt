@@ -1,0 +1,150 @@
+I want to realign the North + Neighbor customer experience around a design-first workflow.
+
+Do not remove or rebuild the systems we already created. Keep the catalog, My Finds, Room Budget, measurements, fit checks, placement rules, revisions, saved projects, PWA behavior, affiliate links, and render protections.
+
+The change is about customer flow and hierarchy.
+
+New main experience
+
+The primary path should be:
+
+Design my room
+
+Supporting copy:
+Share a photo of your space and we’ll create a shoppable design plan around your room, style and budget.
+
+Make this the dominant action.
+
+Add a smaller secondary option:
+
+I already have pieces in mind
+
+Supporting copy:
+Start with products from our catalog or add your own finds.
+
+This should open the existing catalog/My Finds workflow unchanged.
+
+⸻
+
+Design My Room intake
+
+Keep this short and simple:
+
+1. Your room photo
+2. Room details
+    * room type
+    * width
+    * length
+    * ceiling height
+    * measurements may remain optional, but explain that they improve fit recommendations
+3. Room budget
+    * reuse the existing Room Budget system and flexibility options
+4. What would you like help with?
+    * Better layout
+    * New furniture
+    * Rug
+    * Lighting
+    * Storage
+    * Window treatments
+    * Decor
+    * Color / paint direction
+    * Make the room feel more finished
+5. What should stay?
+    * Keep most of the room
+    * Keep a few pieces
+    * Start fresh
+    * optional note for specific items to keep
+6. Style direction
+    * Warm + organic
+    * Modern
+    * Transitional
+    * Cozy
+    * Traditional
+    * Light + airy
+    * Moody
+    * Not sure — help me decide
+
+Avoid a long questionnaire.
+
+⸻
+
+After intake
+
+The customer should not browse the entire catalog first.
+
+Use the existing room-analysis, measurements, budget, fit, placement and catalog systems to generate a recommended room plan.
+
+The plan should recommend a concise group of real catalog products based on:
+
+* room
+* measurements
+* architecture
+* circulation
+* items being kept
+* style
+* budget
+* product fit
+
+Do not silently invent or alter product variants, colors, sizes or configurations.
+
+⸻
+
+Customer result
+
+Create a customer-facing screen titled:
+
+Your North + Neighbor room plan
+
+Supporting copy:
+Here’s the direction we’d take for your space.
+
+Show:
+
+The layout
+A short explanation of the recommended arrangement.
+
+The pieces we chose
+Each recommended product should show:
+
+* image
+* name
+* price
+* why it works
+* shop link where available
+
+Your room budget
+Show estimated total and amount remaining / over target.
+
+Why this works
+Give a few simple design reasons such as scale, circulation, balance, storage or room anchoring.
+
+Then provide:
+
+* Create room image
+* Swap a product
+* Adjust the plan
+* Shop the room
+
+Reuse the guided revision system we already built.
+
+⸻
+
+Important
+
+North + Neighbor should feel like a design guide first and a shopping tool second.
+
+The customer should not need to know which sofa, rug or light they need before using the app.
+
+Preserve all existing backend logic and safeguards.
+
+Do not trigger live vision, planning or paid rendering while building this interface.
+
+Use mocked/test data only.
+
+Stop after showing me these three mobile screens:
+
+1. the new start screen with the two paths
+2. the Design My Room intake
+3. a mocked Your North + Neighbor room plan
+
+* Do not continue into unrelated work until I review them.
