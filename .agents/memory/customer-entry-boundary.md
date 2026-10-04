@@ -54,7 +54,7 @@ Saved Projects is secondary navigation, not a large inline Resume card.
 **How to apply:** Keep the existing saved-project list, Open project, private-link field and Open from link behind a compact panel or separate screen. Navigation changes must not replace project storage, change private-link identity, or introduce automatic analysis or rendering.
 
 North + Neighbor's requested direction is a design guide first and a shopping
-tool second. “Design my room” is the intended dominant entry; “I already have
+tool second. “Design my space” is the intended dominant entry; “I already have
 pieces in mind” preserves the existing catalog/My Finds flow as the secondary path.
 
 **Why:** The user explicitly said customers should not need to know which sofa,
@@ -68,3 +68,13 @@ the user approves connecting them; do not treat approval of the existing
 product-first flow as authorization for live vision, planning or paid rendering
 in this new entry path. Preserve saved projects, fit/placement rules, revisions,
 product variants, affiliate links and PWA behavior.
+
+Customer opening language should refer to a “space”, not only a “room”.
+The start-screen direction is warm, neutral and brand-led, without a photographic
+interior hero; login and saved projects remain subtle.
+
+**Why:** The user explicitly broadened the product to rooms, nooks, entryways,
+patios, built-ins, corners and other home areas on 2026-10-03.
+
+**How to apply:** Keep “Design my space” as the primary opening CTA. Start-screen
+design revisions remain isolated previews until live integration is approved.
