@@ -1454,14 +1454,14 @@ content_type = "image/png"
 id = "J9rmk-6T4fx7aHwalD4N9"
 uri = "file://screenshots/design-first-intake-390.png"
 type = "image"
-title = "2. Design My Room intake — 390px"
-description = "Full scrollable intake: local photo, optional measurements, existing Room Budget controls, help priorities, items to keep and style direction. Review-only; no upload or analysis."
+title = "North + Neighbor — Intake Review Screen"
+description = "The existing second mobile review screen, unchanged. This is the previously captured intake preview, not connected to live analysis, planning or rendering."
 logical_id = "ccad34a2-e994-463c-b844-d7e321d8e204"
 content_hash = "sha256:4d53fd28b0771cd2689eae5e15d626892d0dd49942614dcaebc0119a2f673672"
 size = 328618
 mtime_ms = 1791084137810
-storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/ccad34a2-e994-463c-b844-d7e321d8e204/dd7e9515-0588-42c0-8cb6-2555112022f9"
-storage_version_token = "1791084209046041"
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c5c7c6f0-c334-4ec6-a39d-187034f77f31/ccad34a2-e994-463c-b844-d7e321d8e204/8c21eca7-fd78-4752-8918-dea8684304fc"
+storage_version_token = "1791085507635440"
 content_type = "image/png"
 
 [[outputs]]
