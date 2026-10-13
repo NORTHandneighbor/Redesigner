@@ -6,7 +6,7 @@ import { verifyCatalogReferenceUrl, defaultCatalogReferenceVerificationDependenc
 import { AppDraftService } from "./appDraftService.js";
 import { createAppDraftRouter } from "../routes/appDrafts.js";
 import { isValidGenerateToken, statusTokenFor, isValidStatusToken } from "./shopToken.js";
-import { previewDiagnosticsOnly, previewBackgroundTasksPaused } from "./previewDiagnostics.js";
+import { appDraftRoutePolicy } from "./appDraftRoutePolicy.js";
 import { createRateLimiter } from "./rateLimit.js";
 import { customerFindService } from "./customerFindDependencies.js";
 import { analyzeSourceRoom } from "./roomAnalysis.js";
@@ -83,7 +83,8 @@ const service = new AppDraftService({
 export default createAppDraftRouter({
   authorizeFinds: (projectId, token, ids) => customerFindService.authorizedSelections(projectId, token, ids),
   service, read,
-  enabled: () => previewDiagnosticsOnly() && previewBackgroundTasksPaused(),
+  enabled: () => appDraftRoutePolicy().enabled,
+  customerOnly: () => appDraftRoutePolicy().customerOnly,
   validSource: isValidGenerateToken,
   token: id => statusTokenFor(`draft:${id}`),
   validToken: (id, token) => isValidStatusToken(`draft:${id}`, token),

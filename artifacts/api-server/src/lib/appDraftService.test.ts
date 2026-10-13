@@ -209,7 +209,7 @@ describe("app draft flow — private storage and all provider transport mocked",
       .set("X-Draft-Intent", "single-attempt-no-grading").expect(409);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
-  it("is disabled when the paused preview guard is not active", async () => {
+  it("is disabled when the route availability policy denies access", async () => {
     const app = express().use(createAppDraftRouter({
       service, enabled: () => false, read: deps.read, validSource: () => true, token: () => "", validToken: () => true,
     }));

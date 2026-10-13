@@ -1,11 +1,13 @@
 import { Router } from "express";
 import type { AppDraftService } from "../lib/appDraftService.js";
+import { isProductionCustomerDraftRoute, isSavedCustomerDraft } from "../lib/appDraftRoutePolicy.js";
 import { PrepareAppDraftBody, UpdateCustomerMeasurementsBody, UpdateSavedArrangementBody,
    ApproveRenderedDraftBody, SaveDraftCorrectionsBody, CreateDraftRevisionBody, PrepareGuidedRevisionBody } from "@workspace/api-zod";
 
 export function createAppDraftRouter(deps: {
   service: AppDraftService;
   enabled(): boolean;
+  customerOnly?(): boolean;
   validSource(key: string, token: string): boolean;
   token(id: string): string;
   validToken(id: string, token: string): boolean;
@@ -17,8 +19,11 @@ export function createAppDraftRouter(deps: {
   authorizeFinds?(projectId: string, token: string, ids: string[]): Promise<boolean>;
 }) {
   const router = Router();
-  router.use("/image-gen/drafts", (_req, res, next) => {
-    if (!deps.enabled()) { res.status(404).json({ error: "Draft generation is available only in the paused development preview." }); return; }
+  router.use("/image-gen/drafts", (req, res, next) => {
+    if (!deps.enabled()) { res.status(404).json({ error: "Draft routes are unavailable in this environment." }); return; }
+    if (deps.customerOnly?.() && !isProductionCustomerDraftRoute(req.method, req.path)) {
+      res.sendStatus(404); return;
+    }
     res.setHeader("Cache-Control", "no-store");
     next();
   });
@@ -28,6 +33,9 @@ export function createAppDraftRouter(deps: {
       detail: parsed.error.issues.map(issue => `${issue.path.join(".")}: ${issue.message}`).join("; ") }); return; }
     const data = { ...parsed.data, direction: parsed.data.direction ?? "",
       products: parsed.data.products.map(p => ({ ...p, placementIntent: p.placementIntent ?? "" })) };
+    if (deps.customerOnly?.() && !data.customerFlow) {
+      res.status(404).json({ error: "Legacy drafts are unavailable in production." }); return;
+    }
     const findIds = data.products.filter(p => p.productSource === "customer_find").map(p => p.productId);
     if (findIds.length && (!data.customerFlow || !data.customerProjectId || !deps.authorizeFinds ||
       !await deps.authorizeFinds(data.customerProjectId, req.get("X-Customer-Project-Token") ?? "", findIds))) {
@@ -64,14 +72,20 @@ export function createAppDraftRouter(deps: {
       res.status(403).json({ error: "Use a valid private saved-project link." }); return;
     }
     try {
+      if (deps.customerOnly?.() && !await isSavedCustomerDraft(deps.read, id)) {
+        res.status(404).json({ error: "Customer selection not found." }); return;
+      }
       const state = await deps.service.status(id);
       res.json({ state, token: deps.token(id), resumeToken: deps.resumeToken?.(id) });
     } catch { res.status(404).json({ error: "Saved selection not found. No other selection was opened." }); }
   });
-  router.use("/image-gen/drafts/:id", (req, res, next) => {
+  router.use("/image-gen/drafts/:id", async (req, res, next) => {
     const id = String(req.params.id);
     if (!/^[0-9a-f-]{36}$/i.test(id) || !deps.validToken(id, req.get("X-Draft-Token") ?? "")) {
       res.status(403).json({ error: "A valid draft capability is required." }); return;
+    }
+    if (deps.customerOnly?.() && !await isSavedCustomerDraft(deps.read, id)) {
+      res.status(404).json({ error: "Customer selection not found." }); return;
     }
     next();
   });
