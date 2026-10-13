@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import { Readable } from 'stream';
 import { File, Storage } from '@google-cloud/storage';
+import type { DurableDraftJobPage, StoredDurableDraftJob } from './durableDraftJobStore.js';
 
 import {
   canAccessObject,
@@ -221,6 +222,61 @@ export class ObjectStorageService {
       contentType, resumable: false, validation: "crc32c",
       ...(exclusive ? { preconditionOpts: { ifGenerationMatch: 0 } } : {}),
     });
+  }
+  /** Dormant Phase 1 journal storage, separate from all existing drafts/uploads. */
+  private durableDraftJobLocation(id?: string): { bucketName: string; prefix: string; objectName: string } {
+    if (id !== undefined && !/^[0-9a-f]{64}$/.test(id)) throw new Error("Invalid durable draft journal ID");
+    const { bucketName, objectName } = parseObjectPath(
+      `${this.getPrivateObjectDir().replace(/\/$/, '')}/durable-draft-jobs/v1/`,
+    );
+    const prefix = `${objectName.replace(/\/$/, '')}/`;
+    return { bucketName, prefix, objectName: id === undefined ? prefix : `${prefix}${id}.json` };
+  }
+
+  async readDurableDraftJob(id: string): Promise<StoredDurableDraftJob | null> {
+    const { bucketName, objectName } = this.durableDraftJobLocation(id);
+    const bucket = objectStorageClient.bucket(bucketName);
+    let generation: string;
+    try {
+      const [metadata] = await bucket.file(objectName).getMetadata();
+      if (!metadata.generation || !/^[1-9][0-9]*$/.test(String(metadata.generation)))
+        throw new Error("Durable draft journal has no generation");
+      generation = String(metadata.generation);
+    } catch (error) {
+      if (Number((error as { code?: unknown }).code) === 404) return null;
+      throw error;
+    }
+    try {
+      // Pin the download to that exact generation. Never pair old bytes with a new CAS token.
+      const [bytes] = await bucket.file(objectName, { generation }).download({ validation: "crc32c" });
+      return { bytes, generation };
+    } catch (error) {
+      if (Number((error as { code?: unknown }).code) === 404) {
+        throw Object.assign(new Error("Journal changed during generation-pinned read"), { code: 412 });
+      }
+      throw error;
+    }
+  }
+
+  async writeDurableDraftJob(id: string, bytes: Buffer, expectedGeneration: string): Promise<void> {
+    const { bucketName, objectName } = this.durableDraftJobLocation(id);
+    if (!/^(?:0|[1-9][0-9]*)$/.test(expectedGeneration)) throw new Error("Invalid journal generation");
+    if (bytes.length > 32_768) throw new Error("Journal exceeds metadata budget");
+    await objectStorageClient.bucket(bucketName).file(objectName).save(bytes, {
+      contentType: "application/json", resumable: false, validation: "crc32c",
+      preconditionOpts: { ifGenerationMatch: expectedGeneration },
+    });
+  }
+
+  async listDurableDraftJobIds(pageToken?: string, pageSize = 100): Promise<DurableDraftJobPage> {
+    if (!Number.isSafeInteger(pageSize) || pageSize <= 0 || pageSize > 100) throw new Error("Invalid journal page size");
+    const { bucketName, prefix } = this.durableDraftJobLocation();
+    const [files, next] = await objectStorageClient.bucket(bucketName).getFiles({
+      prefix, autoPaginate: false, maxResults: pageSize, ...(pageToken ? { pageToken } : {}),
+    });
+    const ids = files.filter(file => file.name.startsWith(prefix)).map(file => file.name.slice(prefix.length))
+      .filter(name => /^[0-9a-f]{64}\.json$/.test(name)).map(name => name.slice(0, -5));
+    return { ids, ...(next?.pageToken ? { nextPageToken: next.pageToken } : {}) };
   }
   /** Optimistic journal commit prevents cross-process review/history overwrites. */
   async writeDraftReview(id: string, expectedVersion: number, bytes: Buffer): Promise<void> {
