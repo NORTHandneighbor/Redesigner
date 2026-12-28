@@ -508,6 +508,37 @@ export interface CreateDraftRevision {
   arrangementAccepted?: boolean;
 }
 
+export type AppDraftPreparationInputChangeCategoriesItem = typeof AppDraftPreparationInputChangeCategoriesItem[keyof typeof AppDraftPreparationInputChangeCategoriesItem];
+
+
+export const AppDraftPreparationInputChangeCategoriesItem = {
+  'sofa-sectional': 'sofa-sectional',
+  'accent-chairs': 'accent-chairs',
+  'coffee-table': 'coffee-table',
+  'side-tables': 'side-tables',
+  rug: 'rug',
+  lighting: 'lighting',
+  'wall-art': 'wall-art',
+  'window-treatments': 'window-treatments',
+  'decor-plants': 'decor-plants',
+  bed: 'bed',
+  nightstands: 'nightstands',
+  dresser: 'dresser',
+  'dining-table': 'dining-table',
+  'dining-chairs': 'dining-chairs',
+  desk: 'desk',
+  'office-chair': 'office-chair',
+  'storage-bookcase': 'storage-bookcase',
+  'console-table': 'console-table',
+  'bench-seating': 'bench-seating',
+  'bar-seating': 'bar-seating',
+  'kitchen-cart': 'kitchen-cart',
+  'bath-accessories': 'bath-accessories',
+  'bath-mirror': 'bath-mirror',
+  'outdoor-seating': 'outdoor-seating',
+  'outdoor-table': 'outdoor-table',
+} as const;
+
 export type AppDraftPreparationInputProductsItemProductSource = typeof AppDraftPreparationInputProductsItemProductSource[keyof typeof AppDraftPreparationInputProductsItemProductSource];
 
 
@@ -599,6 +630,11 @@ export interface AppDraftPreparationInput {
   /** @maxLength 300 */
   direction?: string;
   customerFlow?: boolean;
+  /**
+     * @minItems 1
+     * @maxItems 12
+     */
+  changeCategories?: AppDraftPreparationInputChangeCategoriesItem[];
   measurements?: CustomerMeasurements;
   /** @maxLength 300 */
   architectureRequest?: string;
@@ -624,6 +660,37 @@ export const AppDraftStateStatus = {
   interrupted: 'interrupted',
 } as const;
 
+export type AppDraftStateChangeCategoriesItem = typeof AppDraftStateChangeCategoriesItem[keyof typeof AppDraftStateChangeCategoriesItem];
+
+
+export const AppDraftStateChangeCategoriesItem = {
+  'sofa-sectional': 'sofa-sectional',
+  'accent-chairs': 'accent-chairs',
+  'coffee-table': 'coffee-table',
+  'side-tables': 'side-tables',
+  rug: 'rug',
+  lighting: 'lighting',
+  'wall-art': 'wall-art',
+  'window-treatments': 'window-treatments',
+  'decor-plants': 'decor-plants',
+  bed: 'bed',
+  nightstands: 'nightstands',
+  dresser: 'dresser',
+  'dining-table': 'dining-table',
+  'dining-chairs': 'dining-chairs',
+  desk: 'desk',
+  'office-chair': 'office-chair',
+  'storage-bookcase': 'storage-bookcase',
+  'console-table': 'console-table',
+  'bench-seating': 'bench-seating',
+  'bar-seating': 'bar-seating',
+  'kitchen-cart': 'kitchen-cart',
+  'bath-accessories': 'bath-accessories',
+  'bath-mirror': 'bath-mirror',
+  'outdoor-seating': 'outdoor-seating',
+  'outdoor-table': 'outdoor-table',
+} as const;
+
 export type AppDraftStateProductsItemProductSource = typeof AppDraftStateProductsItemProductSource[keyof typeof AppDraftStateProductsItemProductSource];
 
 
@@ -639,6 +706,19 @@ export type AppDraftStateProductsItem = {
   placementIntent?: string;
   preference?: string;
   referenceAvailable?: boolean;
+  /** @nullable */
+  shopUrl?: string | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  price?: number | null;
+  /**
+     * @minLength 3
+     * @maxLength 3
+     * @nullable
+     */
+  currency?: string | null;
 };
 
 export type CustomerLayoutProposalVersion = typeof CustomerLayoutProposalVersion[keyof typeof CustomerLayoutProposalVersion];
@@ -1078,6 +1158,7 @@ export interface AppDraftState {
   createdAt: string;
   roomType?: string;
   direction?: string;
+  changeCategories?: AppDraftStateChangeCategoriesItem[];
   compilerWordCount?: number;
   omittedProductIds?: string[];
   proposal?: CustomerLayoutProposal;

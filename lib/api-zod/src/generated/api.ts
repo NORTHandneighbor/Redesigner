@@ -1177,6 +1177,8 @@ export const prepareAppDraftBodyRoomTypeMax = 60;
 
 export const prepareAppDraftBodyDirectionMax = 300;
 
+export const prepareAppDraftBodyChangeCategoriesMax = 12;
+
 export const prepareAppDraftBodyMeasurementsRoomWidthFtExclusiveMin = 0;
 export const prepareAppDraftBodyMeasurementsRoomWidthFtMax = 10000;
 
@@ -1225,6 +1227,7 @@ export const PrepareAppDraftBody = zod.object({
   "roomType": zod.string().min(1).max(prepareAppDraftBodyRoomTypeMax),
   "direction": zod.string().max(prepareAppDraftBodyDirectionMax).optional(),
   "customerFlow": zod.boolean().optional(),
+  "changeCategories": zod.array(zod.enum(['sofa-sectional', 'accent-chairs', 'coffee-table', 'side-tables', 'rug', 'lighting', 'wall-art', 'window-treatments', 'decor-plants', 'bed', 'nightstands', 'dresser', 'dining-table', 'dining-chairs', 'desk', 'office-chair', 'storage-bookcase', 'console-table', 'bench-seating', 'bar-seating', 'kitchen-cart', 'bath-accessories', 'bath-mirror', 'outdoor-seating', 'outdoor-table'])).min(1).max(prepareAppDraftBodyChangeCategoriesMax).optional(),
   "measurements": zod.object({
   "roomWidthFt": zod.number().gt(prepareAppDraftBodyMeasurementsRoomWidthFtExclusiveMin).max(prepareAppDraftBodyMeasurementsRoomWidthFtMax).optional(),
   "roomLengthFt": zod.number().gt(prepareAppDraftBodyMeasurementsRoomLengthFtExclusiveMin).max(prepareAppDraftBodyMeasurementsRoomLengthFtMax).optional(),
@@ -1377,6 +1380,11 @@ export const prepareAppDraftResponseObjectCorrectionsItemOriginalObservationTwoP
 
 export const prepareAppDraftResponseCorrectionOptionsItemOneDescriptionMax = 350;
 
+export const prepareAppDraftResponseProductsItemPriceMin = 0;
+
+export const prepareAppDraftResponseProductsItemCurrencyMin = 3;
+export const prepareAppDraftResponseProductsItemCurrencyMax = 3;
+
 
 
 export const PrepareAppDraftResponse = zod.object({
@@ -1390,6 +1398,7 @@ export const PrepareAppDraftResponse = zod.object({
   "createdAt": zod.string(),
   "roomType": zod.string().optional(),
   "direction": zod.string().optional(),
+  "changeCategories": zod.array(zod.enum(['sofa-sectional', 'accent-chairs', 'coffee-table', 'side-tables', 'rug', 'lighting', 'wall-art', 'window-treatments', 'decor-plants', 'bed', 'nightstands', 'dresser', 'dining-table', 'dining-chairs', 'desk', 'office-chair', 'storage-bookcase', 'console-table', 'bench-seating', 'bar-seating', 'kitchen-cart', 'bath-accessories', 'bath-mirror', 'outdoor-seating', 'outdoor-table'])).optional(),
   "compilerWordCount": zod.number().optional(),
   "omittedProductIds": zod.array(zod.string()).optional(),
   "proposal": zod.object({
@@ -1711,7 +1720,10 @@ export const PrepareAppDraftResponse = zod.object({
   "productSource": zod.enum(['catalog', 'customer_find']).optional(),
   "placementIntent": zod.string().optional(),
   "preference": zod.string().optional(),
-  "referenceAvailable": zod.boolean().optional()
+  "referenceAvailable": zod.boolean().optional(),
+  "shopUrl": zod.string().url().nullish(),
+  "price": zod.number().min(prepareAppDraftResponseProductsItemPriceMin).nullish(),
+  "currency": zod.string().min(prepareAppDraftResponseProductsItemCurrencyMin).max(prepareAppDraftResponseProductsItemCurrencyMax).nullish()
 }))
 })
 
@@ -1851,6 +1863,11 @@ export const getAppDraftResponseObjectCorrectionsItemOriginalObservationTwoPosit
 
 export const getAppDraftResponseCorrectionOptionsItemOneDescriptionMax = 350;
 
+export const getAppDraftResponseProductsItemPriceMin = 0;
+
+export const getAppDraftResponseProductsItemCurrencyMin = 3;
+export const getAppDraftResponseProductsItemCurrencyMax = 3;
+
 
 
 export const GetAppDraftResponse = zod.object({
@@ -1864,6 +1881,7 @@ export const GetAppDraftResponse = zod.object({
   "createdAt": zod.string(),
   "roomType": zod.string().optional(),
   "direction": zod.string().optional(),
+  "changeCategories": zod.array(zod.enum(['sofa-sectional', 'accent-chairs', 'coffee-table', 'side-tables', 'rug', 'lighting', 'wall-art', 'window-treatments', 'decor-plants', 'bed', 'nightstands', 'dresser', 'dining-table', 'dining-chairs', 'desk', 'office-chair', 'storage-bookcase', 'console-table', 'bench-seating', 'bar-seating', 'kitchen-cart', 'bath-accessories', 'bath-mirror', 'outdoor-seating', 'outdoor-table'])).optional(),
   "compilerWordCount": zod.number().optional(),
   "omittedProductIds": zod.array(zod.string()).optional(),
   "proposal": zod.object({
@@ -2185,7 +2203,10 @@ export const GetAppDraftResponse = zod.object({
   "productSource": zod.enum(['catalog', 'customer_find']).optional(),
   "placementIntent": zod.string().optional(),
   "preference": zod.string().optional(),
-  "referenceAvailable": zod.boolean().optional()
+  "referenceAvailable": zod.boolean().optional(),
+  "shopUrl": zod.string().url().nullish(),
+  "price": zod.number().min(getAppDraftResponseProductsItemPriceMin).nullish(),
+  "currency": zod.string().min(getAppDraftResponseProductsItemCurrencyMin).max(getAppDraftResponseProductsItemCurrencyMax).nullish()
 }))
 })
 
@@ -2326,6 +2347,11 @@ export const executeAppDraftResponseObjectCorrectionsItemOriginalObservationTwoP
 
 export const executeAppDraftResponseCorrectionOptionsItemOneDescriptionMax = 350;
 
+export const executeAppDraftResponseProductsItemPriceMin = 0;
+
+export const executeAppDraftResponseProductsItemCurrencyMin = 3;
+export const executeAppDraftResponseProductsItemCurrencyMax = 3;
+
 
 
 export const ExecuteAppDraftResponse = zod.object({
@@ -2339,6 +2365,7 @@ export const ExecuteAppDraftResponse = zod.object({
   "createdAt": zod.string(),
   "roomType": zod.string().optional(),
   "direction": zod.string().optional(),
+  "changeCategories": zod.array(zod.enum(['sofa-sectional', 'accent-chairs', 'coffee-table', 'side-tables', 'rug', 'lighting', 'wall-art', 'window-treatments', 'decor-plants', 'bed', 'nightstands', 'dresser', 'dining-table', 'dining-chairs', 'desk', 'office-chair', 'storage-bookcase', 'console-table', 'bench-seating', 'bar-seating', 'kitchen-cart', 'bath-accessories', 'bath-mirror', 'outdoor-seating', 'outdoor-table'])).optional(),
   "compilerWordCount": zod.number().optional(),
   "omittedProductIds": zod.array(zod.string()).optional(),
   "proposal": zod.object({
@@ -2660,7 +2687,10 @@ export const ExecuteAppDraftResponse = zod.object({
   "productSource": zod.enum(['catalog', 'customer_find']).optional(),
   "placementIntent": zod.string().optional(),
   "preference": zod.string().optional(),
-  "referenceAvailable": zod.boolean().optional()
+  "referenceAvailable": zod.boolean().optional(),
+  "shopUrl": zod.string().url().nullish(),
+  "price": zod.number().min(executeAppDraftResponseProductsItemPriceMin).nullish(),
+  "currency": zod.string().min(executeAppDraftResponseProductsItemCurrencyMin).max(executeAppDraftResponseProductsItemCurrencyMax).nullish()
 }))
 })
 
@@ -2803,6 +2833,11 @@ export const prepareCustomerSelectionResponseObjectCorrectionsItemOriginalObserv
 
 export const prepareCustomerSelectionResponseCorrectionOptionsItemOneDescriptionMax = 350;
 
+export const prepareCustomerSelectionResponseProductsItemPriceMin = 0;
+
+export const prepareCustomerSelectionResponseProductsItemCurrencyMin = 3;
+export const prepareCustomerSelectionResponseProductsItemCurrencyMax = 3;
+
 
 
 export const PrepareCustomerSelectionResponse = zod.object({
@@ -2816,6 +2851,7 @@ export const PrepareCustomerSelectionResponse = zod.object({
   "createdAt": zod.string(),
   "roomType": zod.string().optional(),
   "direction": zod.string().optional(),
+  "changeCategories": zod.array(zod.enum(['sofa-sectional', 'accent-chairs', 'coffee-table', 'side-tables', 'rug', 'lighting', 'wall-art', 'window-treatments', 'decor-plants', 'bed', 'nightstands', 'dresser', 'dining-table', 'dining-chairs', 'desk', 'office-chair', 'storage-bookcase', 'console-table', 'bench-seating', 'bar-seating', 'kitchen-cart', 'bath-accessories', 'bath-mirror', 'outdoor-seating', 'outdoor-table'])).optional(),
   "compilerWordCount": zod.number().optional(),
   "omittedProductIds": zod.array(zod.string()).optional(),
   "proposal": zod.object({
@@ -3137,7 +3173,10 @@ export const PrepareCustomerSelectionResponse = zod.object({
   "productSource": zod.enum(['catalog', 'customer_find']).optional(),
   "placementIntent": zod.string().optional(),
   "preference": zod.string().optional(),
-  "referenceAvailable": zod.boolean().optional()
+  "referenceAvailable": zod.boolean().optional(),
+  "shopUrl": zod.string().url().nullish(),
+  "price": zod.number().min(prepareCustomerSelectionResponseProductsItemPriceMin).nullish(),
+  "currency": zod.string().min(prepareCustomerSelectionResponseProductsItemCurrencyMin).max(prepareCustomerSelectionResponseProductsItemCurrencyMax).nullish()
 }))
 })
 
@@ -3280,6 +3319,11 @@ export const analyzeCustomerRoomResponseObjectCorrectionsItemOriginalObservation
 
 export const analyzeCustomerRoomResponseCorrectionOptionsItemOneDescriptionMax = 350;
 
+export const analyzeCustomerRoomResponseProductsItemPriceMin = 0;
+
+export const analyzeCustomerRoomResponseProductsItemCurrencyMin = 3;
+export const analyzeCustomerRoomResponseProductsItemCurrencyMax = 3;
+
 
 
 export const AnalyzeCustomerRoomResponse = zod.object({
@@ -3293,6 +3337,7 @@ export const AnalyzeCustomerRoomResponse = zod.object({
   "createdAt": zod.string(),
   "roomType": zod.string().optional(),
   "direction": zod.string().optional(),
+  "changeCategories": zod.array(zod.enum(['sofa-sectional', 'accent-chairs', 'coffee-table', 'side-tables', 'rug', 'lighting', 'wall-art', 'window-treatments', 'decor-plants', 'bed', 'nightstands', 'dresser', 'dining-table', 'dining-chairs', 'desk', 'office-chair', 'storage-bookcase', 'console-table', 'bench-seating', 'bar-seating', 'kitchen-cart', 'bath-accessories', 'bath-mirror', 'outdoor-seating', 'outdoor-table'])).optional(),
   "compilerWordCount": zod.number().optional(),
   "omittedProductIds": zod.array(zod.string()).optional(),
   "proposal": zod.object({
@@ -3614,7 +3659,10 @@ export const AnalyzeCustomerRoomResponse = zod.object({
   "productSource": zod.enum(['catalog', 'customer_find']).optional(),
   "placementIntent": zod.string().optional(),
   "preference": zod.string().optional(),
-  "referenceAvailable": zod.boolean().optional()
+  "referenceAvailable": zod.boolean().optional(),
+  "shopUrl": zod.string().url().nullish(),
+  "price": zod.number().min(analyzeCustomerRoomResponseProductsItemPriceMin).nullish(),
+  "currency": zod.string().min(analyzeCustomerRoomResponseProductsItemCurrencyMin).max(analyzeCustomerRoomResponseProductsItemCurrencyMax).nullish()
 }))
 })
 
@@ -3810,6 +3858,11 @@ export const updateCustomerMeasurementsResponseObjectCorrectionsItemOriginalObse
 
 export const updateCustomerMeasurementsResponseCorrectionOptionsItemOneDescriptionMax = 350;
 
+export const updateCustomerMeasurementsResponseProductsItemPriceMin = 0;
+
+export const updateCustomerMeasurementsResponseProductsItemCurrencyMin = 3;
+export const updateCustomerMeasurementsResponseProductsItemCurrencyMax = 3;
+
 
 
 export const UpdateCustomerMeasurementsResponse = zod.object({
@@ -3823,6 +3876,7 @@ export const UpdateCustomerMeasurementsResponse = zod.object({
   "createdAt": zod.string(),
   "roomType": zod.string().optional(),
   "direction": zod.string().optional(),
+  "changeCategories": zod.array(zod.enum(['sofa-sectional', 'accent-chairs', 'coffee-table', 'side-tables', 'rug', 'lighting', 'wall-art', 'window-treatments', 'decor-plants', 'bed', 'nightstands', 'dresser', 'dining-table', 'dining-chairs', 'desk', 'office-chair', 'storage-bookcase', 'console-table', 'bench-seating', 'bar-seating', 'kitchen-cart', 'bath-accessories', 'bath-mirror', 'outdoor-seating', 'outdoor-table'])).optional(),
   "compilerWordCount": zod.number().optional(),
   "omittedProductIds": zod.array(zod.string()).optional(),
   "proposal": zod.object({
@@ -4144,7 +4198,10 @@ export const UpdateCustomerMeasurementsResponse = zod.object({
   "productSource": zod.enum(['catalog', 'customer_find']).optional(),
   "placementIntent": zod.string().optional(),
   "preference": zod.string().optional(),
-  "referenceAvailable": zod.boolean().optional()
+  "referenceAvailable": zod.boolean().optional(),
+  "shopUrl": zod.string().url().nullish(),
+  "price": zod.number().min(updateCustomerMeasurementsResponseProductsItemPriceMin).nullish(),
+  "currency": zod.string().min(updateCustomerMeasurementsResponseProductsItemCurrencyMin).max(updateCustomerMeasurementsResponseProductsItemCurrencyMax).nullish()
 }))
 })
 
@@ -4318,6 +4375,11 @@ export const updateSavedArrangementResponseObjectCorrectionsItemOriginalObservat
 
 export const updateSavedArrangementResponseCorrectionOptionsItemOneDescriptionMax = 350;
 
+export const updateSavedArrangementResponseProductsItemPriceMin = 0;
+
+export const updateSavedArrangementResponseProductsItemCurrencyMin = 3;
+export const updateSavedArrangementResponseProductsItemCurrencyMax = 3;
+
 
 
 export const UpdateSavedArrangementResponse = zod.object({
@@ -4331,6 +4393,7 @@ export const UpdateSavedArrangementResponse = zod.object({
   "createdAt": zod.string(),
   "roomType": zod.string().optional(),
   "direction": zod.string().optional(),
+  "changeCategories": zod.array(zod.enum(['sofa-sectional', 'accent-chairs', 'coffee-table', 'side-tables', 'rug', 'lighting', 'wall-art', 'window-treatments', 'decor-plants', 'bed', 'nightstands', 'dresser', 'dining-table', 'dining-chairs', 'desk', 'office-chair', 'storage-bookcase', 'console-table', 'bench-seating', 'bar-seating', 'kitchen-cart', 'bath-accessories', 'bath-mirror', 'outdoor-seating', 'outdoor-table'])).optional(),
   "compilerWordCount": zod.number().optional(),
   "omittedProductIds": zod.array(zod.string()).optional(),
   "proposal": zod.object({
@@ -4652,7 +4715,10 @@ export const UpdateSavedArrangementResponse = zod.object({
   "productSource": zod.enum(['catalog', 'customer_find']).optional(),
   "placementIntent": zod.string().optional(),
   "preference": zod.string().optional(),
-  "referenceAvailable": zod.boolean().optional()
+  "referenceAvailable": zod.boolean().optional(),
+  "shopUrl": zod.string().url().nullish(),
+  "price": zod.number().min(updateSavedArrangementResponseProductsItemPriceMin).nullish(),
+  "currency": zod.string().min(updateSavedArrangementResponseProductsItemCurrencyMin).max(updateSavedArrangementResponseProductsItemCurrencyMax).nullish()
 }))
 })
 

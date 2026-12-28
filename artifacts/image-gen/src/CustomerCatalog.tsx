@@ -8,6 +8,7 @@ import { CatalogFilterSheet } from './CatalogFilterSheet';
 import './customerCatalog.css';
 import { RoomBudgetSelector, RoomBudgetEstimate } from './RoomBudgetSelector';
 import { recommendRoomBudget, money, type RoomBudgetSettings } from './roomBudget';
+import { productAllowedForCustomerChanges } from '@workspace/catalog-browser';
 
 const PAGE = 24;
 const COMPACT_PAGE = 6;
@@ -26,12 +27,13 @@ const EMPTY_NUMS = Object.fromEntries(NUMS.map(([k]) => [k, ''])) as Record<NumK
 type Props = {
   products: readonly BrowseProduct[]; pickedIds: readonly string[]; maxPick: number;
   onToggle: (id: string) => void; roomType: string; onRoomTypeChange: (value: string) => void;
+  changeCategories?: readonly string[]; showRoomTypeSelector?: boolean;
   budget?: RoomBudgetSettings; onBudgetChange?: (value: RoomBudgetSettings) => void;
   budgetProducts?: readonly BrowseProduct[]; compactMobile?: boolean;
   onContinueToDetails?: () => void; canContinueToDetails?: boolean;
 };
 
-export function CustomerCatalog({ products, pickedIds, maxPick, onToggle, roomType, onRoomTypeChange, budget, onBudgetChange, budgetProducts, compactMobile = false, onContinueToDetails, canContinueToDetails = true }: Props) {
+export function CustomerCatalog({ products, pickedIds, maxPick, onToggle, roomType, onRoomTypeChange, changeCategories = [], showRoomTypeSelector = true, budget, onBudgetChange, budgetProducts, compactMobile = false, onContinueToDetails, canContinueToDetails = true }: Props) {
   const [compact, setCompact] = useState(() => compactMobile && isCompact());
   useEffect(() => {
     if (!compactMobile) { setCompact(false); return; }
@@ -77,7 +79,9 @@ export function CustomerCatalog({ products, pickedIds, maxPick, onToggle, roomTy
   const facets = useMemo(() => catalogFacets(products), [products]);
   const filtered = useMemo(() => filterCatalog(products, filters, roomType), [products, filters, roomType]);
   const budgetResult = useMemo(() => budget ? recommendRoomBudget(filtered, budgetProducts ?? products, pickedIds, roomType, budget) : null, [filtered, products, budgetProducts, pickedIds, roomType, budget]);
-  const matches = budgetResult?.products ?? filtered;
+  const matches = [...(budgetResult?.products ?? filtered)].sort((a, b) =>
+    Number(productAllowedForCustomerChanges(b, changeCategories)) -
+    Number(productAllowedForCustomerChanges(a, changeCategories)));
   const cats = useMemo(() => categoriesForRoom(roomType), [roomType]);
   const counts = useMemo(() => {
     const m: Record<string, number> = {};
@@ -97,14 +101,14 @@ export function CustomerCatalog({ products, pickedIds, maxPick, onToggle, roomTy
 
   return (
     <div className="cc-root" data-testid="customer-catalog">
-      <div className="cc-row cc-top">
+      {showRoomTypeSelector && <div className="cc-row cc-top">
         <label className="cc-room">Room you are furnishing
           <select value={roomType} onChange={(e) => onRoomTypeChange(e.target.value)} data-testid="select-browse-room-type">
             {ROOMS.includes(roomType) ? null : <option value={roomType}>{label(roomType)}</option>}
             {ROOMS.map((r) => <option key={r} value={r}>{label(r)}</option>)}
           </select>
         </label>
-      </div>
+      </div>}
 
       {budget && onBudgetChange && <RoomBudgetSelector value={budget} onChange={onBudgetChange} />}
 
@@ -202,7 +206,9 @@ export function CustomerCatalog({ products, pickedIds, maxPick, onToggle, roomTy
           {visible.map((c) => {
             const on = pickedIds.includes(c.id);
             const eligible = c.imageVerification?.eligibleForRedesign === true;
-            const disabled = !eligible || (!on && pickedIds.length >= maxPick);
+            const matchesSelectedCategory = changeCategories.length === 0 ||
+              productAllowedForCustomerChanges(c, changeCategories);
+            const disabled = !eligible || !matchesSelectedCategory || (!on && pickedIds.length >= maxPick);
             const pair = classifyProduct(c);
             const sub = CATALOG_TAXONOMY.find((x) => x.id === pair.browseCategory)?.subcategories.find((s) => s.id === pair.browseSubcategory);
             return (
@@ -211,6 +217,7 @@ export function CustomerCatalog({ products, pickedIds, maxPick, onToggle, roomTy
                 <div className="cc-name" style={{ fontSize: 14, margin: '6px 0' }}>{c.name}<br />
                   <small className="cc-card-meta">{sub?.label ?? c.category}{c.brand ? ` - ${c.brand}` : ''}{typeof c.price === 'number' ? ` - $${c.price}` : ''}{eligible ? '' : ' - unavailable'}</small>
                 </div>
+                {!matchesSelectedCategory && <small className="cc-card-meta" role="note">To select this product, add its category under “What would you like to change?”</small>}
                 {budgetResult?.meta.get(c.id)?.label && <p className={`rb-badge${budgetResult.meta.get(c.id)?.splurge ? ' rb-splurge' : ''}`} data-testid={`budget-badge-${c.id}`}>
                   {budgetResult.meta.get(c.id)!.label}
                   <small>Suggested category guide: {money(Math.round(budgetResult.meta.get(c.id)!.guide))}. Not a price cap.</small>

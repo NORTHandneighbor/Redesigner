@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { AppDraftPreparationInputChangeCategoriesItem } from './appDraftPreparationInputChangeCategoriesItem';
 import type { AppDraftPreparationInputProductsItem } from './appDraftPreparationInputProductsItem';
 import type { CustomerMeasurements } from './customerMeasurements';
 
@@ -20,6 +21,11 @@ export interface AppDraftPreparationInput {
   /** @maxLength 300 */
   direction?: string;
   customerFlow?: boolean;
+  /**
+     * @minItems 1
+     * @maxItems 12
+     */
+  changeCategories?: AppDraftPreparationInputChangeCategoriesItem[];
   measurements?: CustomerMeasurements;
   /** @maxLength 300 */
   architectureRequest?: string;

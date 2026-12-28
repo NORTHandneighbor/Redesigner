@@ -16,7 +16,7 @@ export function withCustomerPlacementOptions(state: DraftState, original: SavedS
   const products = saved.products.map(p => ({ ...p.candidate, ...p.dimensions,
     ...state.measurements?.productDimensionsIn?.[p.candidate.id], placementPreference: p.preference,
     configurationGuidance: catalogConfigurationGuidance(p.candidate) }));
-  const candidates = replacementCandidates(analysis.observations);
+  const candidates = replacementCandidates(analysis.observations, saved.changeCategories);
   return { ...state, proposal: { ...state.proposal, items: state.proposal.items.map(item => {
     const product = products.find(p => p.id === item.productId);
     const options = !product ? [] : candidates.filter(candidate => {
@@ -27,7 +27,7 @@ export function withCustomerPlacementOptions(state: DraftState, original: SavedS
         analysis.observations).action !== "replace") return false;
       const trial = proposePhotoAwareRoomLayout(analysis, measurements,
         products.map(p => p.id === product.id ? { ...p, placementPreference: preference } : p),
-        state.architectureRequest ?? "");
+        state.architectureRequest ?? "", saved.changeCategories);
       const placed = trial.items.find(p => p.productId === product.id);
       return placed?.action === "replace" && placed.replacementCandidateId === candidate.id &&
         placed.fit?.status !== "conflict" &&

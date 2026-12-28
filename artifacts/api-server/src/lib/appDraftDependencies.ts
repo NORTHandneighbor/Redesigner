@@ -13,6 +13,12 @@ import { analyzeSourceRoom } from "./roomAnalysis.js";
 import { logger } from "./logger.js";
 
 const storage = new ObjectStorageService();
+const parseRoomTypes = (value: string): string[] => {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed.filter((room): room is string => typeof room === "string") : [];
+  } catch { return []; }
+};
 const limits = {
   prepare: createRateLimiter({ scope: "app-draft-prepare", limit: 20, windowMs: 60 * 60 * 1000 }),
   execute: createRateLimiter({ scope: "app-draft-execute", limit: 6, windowMs: 60 * 60 * 1000 }),
@@ -66,7 +72,12 @@ const service = new AppDraftService({
   selection: async id => {
     const [row] = await db.select().from(catalogItems).where(eq(catalogItems.id, id));
     if (!row || row.archivedAt) throw new Error("Selected catalog product is unavailable or archived.");
-    const candidate = { id: row.id, name: row.name, category: row.category, visualAttributes: row.visualAttributes ?? undefined };
+    const candidate = {
+      id: row.id, name: row.name, category: row.category,
+      productSubcategory: row.productSubcategory, roomTypes: parseRoomTypes(row.roomTypes),
+      widthIn: row.widthIn, depthIn: row.depthIn, heightIn: row.heightIn,
+      price: row.price, shopUrl: row.shopUrl, visualAttributes: row.visualAttributes ?? undefined,
+    };
     // Catalog asset reads only. Never invoke source analysis, planning, rendering or grading.
     try {
       const proof = await inspectCatalogImages(row);

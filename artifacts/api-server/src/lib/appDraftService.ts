@@ -10,7 +10,7 @@ import {
 import { savedPlanHash } from "./savedPlanExecution.js";
 import { buildAppDraftPlan } from "./appDraftPlan.js";
 import { DRAFT_SECTIONAL_POLICY } from "./draftSectionalConfiguration.js";
-import { DRAFT_USER_BRIEF_POLICY } from "./draftUserRendererBrief.js";
+import { DRAFT_USER_BRIEF_POLICY_V1 } from "./draftUserRendererBrief.js";
 import type { V2RendererCatalogCandidate } from "./designDirectorRendererV2.js";
 import type { UnmeasuredLayoutProposal, LayoutProduct, CustomerLayoutProposal, CustomerLayoutProduct, PhotoAwareLayoutProposal } from "./roomLayoutPlan.js";
 import type { PhotoRoomAnalysis, CustomerMeasurements, EffectiveMeasurements } from "./roomAnalysisPhoto.js";
@@ -25,18 +25,21 @@ import { DraftReviewService } from "./draftReviewService.js";
 import type { SaveDraftCorrections, CreateDraftRevision } from "@workspace/api-zod";
 import type { renderDraftRevision } from "./draftRevisionRenderer.js";
 import type { GuidedRevisionInput, GuidedRevisionProduct } from "@workspace/api-zod";
+import type { CustomerChangeCategoryId } from "@workspace/catalog-browser";
 
 export interface DraftPrepareInput {
   storageKey: string; sourceToken: string; roomType: string; direction: string;
   customerFlow?: boolean;
   customerProjectId?: string;
+  changeCategories?: CustomerChangeCategoryId[];
   measurements?: CustomerMeasurements;
   architectureRequest?: string;
   products: Array<{ productId: string; placementIntent: string; productSource?: "catalog" | "customer_find" }>;
 }
 export interface DraftState {
   id: string; status: "analysis-required" | "analyzing" | "analysis-failed" | "layout-review" | "prepared" | "rendering" | "draft-review-required" | "stopped" | "interrupted";
-  approved: boolean; estimatedFit: true; products: Array<{ productId?: string; name: string; placementIntent?: string; preference?: string; referenceAvailable?: boolean; productSource?: "catalog" | "customer_find" }>;
+  approved: boolean; estimatedFit: true; products: Array<{ productId?: string; name: string; placementIntent?: string; preference?: string; referenceAvailable?: boolean; productSource?: "catalog" | "customer_find"; shopUrl?: string | null; price?: number | null; currency?: string | null }>;
+  changeCategories?: CustomerChangeCategoryId[];
   customerProjectId?: string;
   roomType?: string; direction?: string;
   compilerWordCount?: number;
@@ -64,7 +67,7 @@ export interface AppDraftDependencies {
   findSelection?(projectId: string, id: string): Promise<CustomerCatalogSelection>;
   proposeLayout?(products: Array<LayoutProduct & { id: string; placementPreference?: string; configurationGuidance?: string[] }>): Promise<UnmeasuredLayoutProposal>;
   analyzeRoom?(input: { id: string; sourceSha256: string; roomType: string; attempt: number }): Promise<PhotoRoomAnalysis | null>;
-  planRoom?(analysis: PhotoRoomAnalysis, measurements: EffectiveMeasurements, products: CustomerLayoutProduct[], architectureRequest: string): Promise<PhotoAwareLayoutProposal>;
+  planRoom?(analysis: PhotoRoomAnalysis, measurements: EffectiveMeasurements, products: CustomerLayoutProduct[], architectureRequest: string, changeCategories?: CustomerChangeCategoryId[]): Promise<PhotoAwareLayoutProposal>;
   execute?: typeof executeDraftOnlyRender;
   revise?: typeof renderDraftRevision;
   writeReview?(id: string, expectedVersion: number, bytes: Buffer): Promise<void>;
@@ -169,7 +172,7 @@ export class AppDraftService {
         outputDir: path.join(temp, "prepared"), plan, expectedPlanHash: savedPlanHash(plan),
         userPlacementIntents: data.products.map(p => p.placementIntent),
         sectionalConfigurationPolicy: DRAFT_SECTIONAL_POLICY,
-        userAuthoredDraftBrief: DRAFT_USER_BRIEF_POLICY,
+        userAuthoredDraftBrief: DRAFT_USER_BRIEF_POLICY_V1,
         source: { bytes: sourceBytes, sha256: sha256(sourceBytes) },
         products: products.map(p => ({ candidate: p.candidate, bytes: p.bytes, sha256: sha256(p.bytes) })),
       };
@@ -223,7 +226,7 @@ export class AppDraftService {
       const context = manifest.customerRoomContext;
       validateSavedReplacementRoles(correctedRoomAnalysis(context.roomAnalysis, context.objectCorrections).observations, manifest.products.map(p => ({
         ...p.candidate, placementPreference: context.proposal.items.find(i => i.productId === p.candidate.id)?.preference,
-      })), context.proposal);
+      })), context.proposal, context.changeCategories as import("@workspace/catalog-browser").CustomerChangeCategoryId[] | undefined);
     }
     if (manifest.sectionalConfigurationPolicy !== DRAFT_SECTIONAL_POLICY)
       throw new Error("This preparation predates sectional configuration locks. Prepare a new draft; the saved evidence is unchanged.");

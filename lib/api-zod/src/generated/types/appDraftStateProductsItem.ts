@@ -14,4 +14,17 @@ export type AppDraftStateProductsItem = {
   placementIntent?: string;
   preference?: string;
   referenceAvailable?: boolean;
+  /** @nullable */
+  shopUrl?: string | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  price?: number | null;
+  /**
+     * @minLength 3
+     * @maxLength 3
+     * @nullable
+     */
+  currency?: string | null;
 };

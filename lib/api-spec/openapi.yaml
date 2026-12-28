@@ -2112,6 +2112,14 @@ components:
         roomType: { type: string, minLength: 1, maxLength: 60 }
         direction: { type: string, maxLength: 300 }
         customerFlow: { type: boolean }
+        changeCategories:
+          type: array
+          minItems: 1
+          maxItems: 12
+          uniqueItems: true
+          items:
+            type: string
+            enum: [sofa-sectional, accent-chairs, coffee-table, side-tables, rug, lighting, wall-art, window-treatments, decor-plants, bed, nightstands, dresser, dining-table, dining-chairs, desk, office-chair, storage-bookcase, console-table, bench-seating, bar-seating, kitchen-cart, bath-accessories, bath-mirror, outdoor-seating, outdoor-table]
         measurements: { $ref: '#/components/schemas/CustomerMeasurements' }
         architectureRequest: { type: string, maxLength: 300 }
         products:
@@ -2139,6 +2147,11 @@ components:
         createdAt: { type: string }
         roomType: { type: string }
         direction: { type: string }
+        changeCategories:
+          type: array
+          items:
+            type: string
+            enum: [sofa-sectional, accent-chairs, coffee-table, side-tables, rug, lighting, wall-art, window-treatments, decor-plants, bed, nightstands, dresser, dining-table, dining-chairs, desk, office-chair, storage-bookcase, console-table, bench-seating, bar-seating, kitchen-cart, bath-accessories, bath-mirror, outdoor-seating, outdoor-table]
         compilerWordCount: { type: integer }
         omittedProductIds:
           type: array
@@ -2169,6 +2182,9 @@ components:
               placementIntent: { type: string }
               preference: { type: string }
               referenceAvailable: { type: boolean }
+              shopUrl: { type: [string, 'null'], format: uri }
+              price: { type: [number, 'null'], minimum: 0 }
+              currency: { type: [string, 'null'], minLength: 3, maxLength: 3 }
     SavedArrangementUpdate:
       type: object
       additionalProperties: false

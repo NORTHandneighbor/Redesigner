@@ -31,13 +31,14 @@ export type Status = {
   id: string; token?: string; customerProjectId?: string; createdAt?: string;
   status: 'analysis-required' | 'analyzing' | 'analysis-failed' | 'layout-review' | 'prepared' | 'rendering' | 'draft-review-required' | 'stopped' | 'interrupted';
   roomType?: string; direction?: string; error?: string; analysisError?: string; architectureRequest?: string;
+  changeCategories?: string[];
   proposal?: Proposal; referenceCapacity?: Capacity;
   roomAnalysis?: Analysis; measurements?: Measurements; effectiveMeasurements?: Effective;
   arrangementRevision?: number;
   omittedProductIds?: string[];
   objectCorrections?: HomeownerObjectCorrection[];
   correctionOptions?: HomeownerCorrectionOption[];
-  products: Array<{ name: string; productId?: string; productSource?: 'catalog' | 'customer_find'; placementIntent?: string; preference?: string; referenceAvailable?: boolean }>;
+  products: Array<{ name: string; productId?: string; productSource?: 'catalog' | 'customer_find'; placementIntent?: string; preference?: string; referenceAvailable?: boolean; shopUrl?: string | null; price?: number | null; currency?: string | null }>;
 };
 /** Parse an optional positive number string. Blank is valid and omitted. */
 export function parsePos(s: string, max: number): { v?: number; err?: string } {

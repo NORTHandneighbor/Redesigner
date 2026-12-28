@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CustomerFind, CustomerFindInput } from '@workspace/api-client-react';
-import { CATALOG_TAXONOMY } from '@workspace/catalog-browser';
+import { CATALOG_TAXONOMY, productAllowedForCustomerChanges } from '@workspace/catalog-browser';
 import { btn, ghost, img } from './draftUi';
 import type { FindsApi } from './customerFinds';
 import './myFinds.css';
@@ -258,9 +258,11 @@ function FindEditor({ api, existing, onDone }: { api: FindsApi; existing: Custom
   );
 }
 
-type Props = { api: FindsApi; pickedIds: readonly string[]; maxPick: number; onToggle: (id: string) => void; locked?: boolean };
+type Props = { api: FindsApi; pickedIds: readonly string[]; maxPick: number; onToggle: (id: string) => void;
+  locked?: boolean; changeCategories?: readonly string[] };
 
-export function MyFinds({ api, pickedIds, maxPick, onToggle, locked = false }: Props) {
+export function MyFinds({ api, pickedIds, maxPick, onToggle, locked = false,
+  changeCategories = [] }: Props) {
   const [dlg, setDlg] = useState<{ find: CustomerFind | null } | null>(null);
   const finds = api.finds ?? [];
   return (
@@ -278,7 +280,11 @@ export function MyFinds({ api, pickedIds, maxPick, onToggle, locked = false }: P
         <ul className="cs-grid" style={{ marginTop: 12 }}>
           {finds.map((c) => {
             const on = pickedIds.includes(c.id);
-            const disabled = locked || (!on && pickedIds.length >= maxPick);
+            const categoryAllowed = changeCategories.length === 0 || productAllowedForCustomerChanges({
+              name: c.name, category: c.category, productSubcategory: c.productSubcategory,
+              browseCategory: c.browseCategory, browseSubcategory: c.browseSubcategory,
+            }, changeCategories);
+            const disabled = locked || !categoryAllowed || (!on && pickedIds.length >= maxPick);
              const dims = c.widthIn && c.depthIn && c.heightIn;
             return (
               <li key={c.id} className={`cs-prod mf-card${on ? ' on' : ''}`} data-testid={`card-find-${c.id}`}>
@@ -289,6 +295,7 @@ export function MyFinds({ api, pickedIds, maxPick, onToggle, locked = false }: P
                 <p className="mf-note">{dims ? `Size you entered: ${c.widthIn ?? '?'} W x ${c.depthIn ?? '?'} D x ${c.heightIn ?? '?'} H in. Fit not verified.` : FIT_MISSING}</p>
                 {!c.imageUrl && <p className="mf-warn" role={on ? 'alert' : undefined}>{NO_IMAGE}</p>}
                 {c.sourceUrl && <a className="cs-link" href={c.sourceUrl} target="_blank" rel="noopener noreferrer" data-testid={`link-find-original-${c.id}`}>View original product</a>}
+                {!categoryAllowed && <p className="mf-note" role="note">To select this product, add its category under “What would you like to change?”</p>}
                 <div className="mf-actions">
                   <button type="button" style={{ ...(on ? btn : ghost), width: '100%', opacity: disabled ? 0.5 : 1 }} disabled={disabled} aria-pressed={on} onClick={() => onToggle(c.id)} data-testid={`button-find-${c.id}`}>{on ? 'Selected ✓' : 'Select'}</button>
                   <button type="button" style={{ ...ghost, width: '100%' }} onClick={() => setDlg({ find: c })} data-testid={`button-edit-find-${c.id}`}>Edit</button>

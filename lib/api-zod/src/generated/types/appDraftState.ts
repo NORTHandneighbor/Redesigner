@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { AppDraftStateChangeCategoriesItem } from './appDraftStateChangeCategoriesItem';
 import type { AppDraftStateProductsItem } from './appDraftStateProductsItem';
 import type { AppDraftStateStatus } from './appDraftStateStatus';
 import type { CustomerLayoutProposal } from './customerLayoutProposal';
@@ -26,6 +27,7 @@ export interface AppDraftState {
   createdAt: string;
   roomType?: string;
   direction?: string;
+  changeCategories?: AppDraftStateChangeCategoriesItem[];
   compilerWordCount?: number;
   omittedProductIds?: string[];
   proposal?: CustomerLayoutProposal;

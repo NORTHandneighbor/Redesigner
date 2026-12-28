@@ -7,9 +7,11 @@
  */
 
 export * from './appDraftPreparationInput';
+export * from './appDraftPreparationInputChangeCategoriesItem';
 export * from './appDraftPreparationInputProductsItem';
 export * from './appDraftPreparationInputProductsItemProductSource';
 export * from './appDraftState';
+export * from './appDraftStateChangeCategoriesItem';
 export * from './appDraftStateProductsItem';
 export * from './appDraftStateProductsItemProductSource';
 export * from './appDraftStateStatus';

@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { BrowseProduct } from '@workspace/catalog-browser';
+import {
+  customerChangeCategoriesForRoom, defaultCustomerChangeCategories,
+  productAllowedForCustomerChanges,
+  type CustomerChangeCategoryId,
+} from '@workspace/catalog-browser';
 import { CustomerCatalog } from './CustomerCatalog';
 import { CustomerContinue } from './CustomerContinue';
 import { EMPTY_BUDGET, type RoomBudgetSettings } from './roomBudget';
@@ -17,6 +22,16 @@ import { readDraftRef, persistDraftRef, DEV_DRAFT_KEY, type DraftRef } from './d
 const BASE = import.meta.env.BASE_URL;
 const MAX_PICK = 12;
 const GENERIC = 'Something went wrong. Please try again in a moment.';
+const safeShopUrl = (value?: string | null) => {
+  if (!value) return null;
+  try { const url = new URL(value); return ['https:', 'http:'].includes(url.protocol) ? url.href : null; }
+  catch { return null; }
+};
+const formatPrice = (price?: number | null, currency?: string | null) => {
+  if (typeof price !== 'number' || !Number.isFinite(price) || price < 0) return null;
+  try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: currency || 'USD' }).format(price); }
+  catch { return `${currency || 'USD'} ${price}`; }
+};
 type Ref = DraftRef;
 type CatalogItem = BrowseProduct;
 type Upload = { storageKey: string; previewUrl: string; generateToken: string };
@@ -47,6 +62,8 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
   const [uploadErr, setUploadErr] = useState<string | null>(null);
   const [picked, setPicked] = useState<Array<{ id: string; intent: string; source?: 'customer_find' }>>([]);
   const [roomType, setRoomType] = useState('living-room');
+  const [changeCategories, setChangeCategories] = useState<CustomerChangeCategoryId[]>(() => defaultCustomerChangeCategories('living-room'));
+  const [categoryErr, setCategoryErr] = useState<string | null>(null);
   const [roomBudget, setRoomBudget] = useState<RoomBudgetSettings>(() => ({ ...EMPTY_BUDGET }));
   const [direction, setDirection] = useState('');
   const [mRoom, setMRoom] = useState({ w: '', l: '', c: '' });
@@ -62,7 +79,7 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
   const currentRef = useRef<Ref | null>(ref);
   currentRef.current = ref;
   const blobsRef = useRef<string[]>([]);
-  const formKey = JSON.stringify([upload?.storageKey, picked, roomType, direction, mRoom, mProduct, arch]);
+  const formKey = JSON.stringify([upload?.storageKey, picked, roomType, changeCategories, direction, mRoom, mProduct, arch]);
   const latestFormKey = useRef(formKey);
   latestFormKey.current = formKey;
   useEffect(() => { setFormErr(null); }, [formKey]);
@@ -80,7 +97,7 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
         price: !f.currency || f.currency.toUpperCase() === 'USD' ? f.price : null })),
   ], [catalog, finds.finds, picked]);
   const continueToRoomDetails = () => {
-    const heading = document.getElementById('c4');
+    const heading = document.getElementById('c5');
     if (!heading || !upload || uploading) return;
     heading.focus({ preventScroll: true });
     heading.scrollIntoView({ block: 'start',
@@ -194,8 +211,62 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
     setUploading(false);
   };
 
-  const toggle = (id: string) => setPicked((p) => p.some((x) => x.id === id) ? p.filter((x) => x.id !== id) : p.length >= MAX_PICK ? p : [...p, { id, intent: '' }]);
-  const toggleFind = (id: string) => setPicked((p) => p.some((x) => x.id === id) ? p.filter((x) => x.id !== id) : p.length >= MAX_PICK ? p : [...p, { id, intent: '', source: 'customer_find' as const }]);
+  const pickedProduct = (id: string): BrowseProduct | undefined => {
+    const item = catalog?.find((product) => product.id === id);
+    if (item) return item;
+    const found = finds.finds?.find((product) => product.id === id);
+    return found ? {
+      id: found.id, name: found.name, category: found.category, imageUrl: found.imageUrl ?? '',
+      productSubcategory: found.productSubcategory, browseCategory: found.browseCategory,
+      browseSubcategory: found.browseSubcategory,
+    } : undefined;
+  };
+  const toggleCategory = (id: CustomerChangeCategoryId) => {
+    setCategoryErr(null);
+    const next = changeCategories.includes(id)
+      ? changeCategories.filter((category) => category !== id)
+      : [...changeCategories, id];
+    if (!next.length) { setCategoryErr('Choose at least one category to change.'); return; }
+    const incompatible = picked.find((product) => {
+      const selected = pickedProduct(product.id);
+      return selected && !productAllowedForCustomerChanges(selected, next);
+    });
+    if (incompatible) {
+      setCategoryErr(`Keep ${incompatible.id} selected only if its product category stays selected, or remove that product first.`);
+      return;
+    }
+    setChangeCategories(next);
+  };
+  const changeRoomType = (nextRoomType: string) => {
+    const defaults = defaultCustomerChangeCategories(nextRoomType);
+    const incompatible = picked.find((product) => {
+      const selected = pickedProduct(product.id);
+      return selected && !productAllowedForCustomerChanges(selected, defaults);
+    });
+    if (incompatible) {
+      setCategoryErr('Remove or reselect products before changing the room type.');
+      return;
+    }
+    setRoomType(nextRoomType);
+    setChangeCategories(defaults);
+    setCategoryErr(null);
+  };
+  const toggleProduct = (id: string, source?: 'customer_find') => {
+    setCategoryErr(null);
+    if (picked.some((product) => product.id === id)) {
+      setPicked((current) => current.filter((product) => product.id !== id));
+      return;
+    }
+    const product = pickedProduct(id);
+    if (product && !productAllowedForCustomerChanges(product, changeCategories)) {
+      setCategoryErr('Add this product’s category under “What would you like to change?” before selecting it.');
+      return;
+    }
+    setPicked((current) => current.length >= MAX_PICK
+      ? current : [...current, { id, intent: '', ...(source ? { source } : {}) }]);
+  };
+  const toggle = (id: string) => toggleProduct(id);
+  const toggleFind = (id: string) => toggleProduct(id, 'customer_find');
   const intentsOk = picked.length >= 1 && picked.every((p) => p.intent.length <= 500);
   const dirOk = direction.length <= 300;
   const archOk = arch.length <= 300;
@@ -206,7 +277,12 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
     return { id: p.id, w: parsePos(d.w, 100000), d: parsePos(d.d, 100000), h: parsePos(d.h, 100000) };
   });
   const pdOk = pdParsed.every((p) => !p.w.err && !p.d.err && !p.h.err);
-  const canSave = !!upload && intentsOk && dirOk && archOk && measOk && pdOk && roomType.trim().length > 0 && !saving;
+  const canSave = !!upload && intentsOk && dirOk && archOk && measOk && pdOk &&
+    roomType.trim().length > 0 && changeCategories.length > 0 &&
+    picked.every((product) => {
+      const selected = pickedProduct(product.id);
+      return selected !== undefined && productAllowedForCustomerChanges(selected, changeCategories);
+    }) && !saving;
 
   const save = async () => {
     if (!upload || !canSave) return;
@@ -215,6 +291,7 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
     try {
       const body: Record<string, unknown> = {
         customerFlow: true, storageKey: upload.storageKey, sourceToken: upload.generateToken, roomType: roomType.trim(),
+        changeCategories,
         products: picked.map((p) => ({ productId: p.id, ...(p.source === 'customer_find' ? { productSource: 'customer_find' } : {}), ...(p.intent.trim() ? { placementIntent: p.intent.trim() } : {}) })),
       };
       if (direction.trim()) body.direction = direction.trim();
@@ -355,19 +432,47 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
             </section>
 
             <section className="cs-card" id="customer-step2" aria-labelledby="c2">
-              <span className="cs-step">Step 2</span><h2 id="c2">Choose products ({picked.length}/{MAX_PICK})</h2>
+              <span className="cs-step">Step 2</span><h2 id="c2">What would you like to change?</h2>
+              <label style={{ display: 'block', marginBottom: 12 }}>Room type
+                <select style={field} value={roomType} onChange={(e) => changeRoomType(e.target.value)} data-testid="select-room-type">
+                  {[...ROOMS, 'bathroom', 'outdoor'].map((room) => <option key={room} value={room}>{roomName(room)}</option>)}
+                </select>
+              </label>
+              <p style={{ marginTop: 0, fontSize: 14 }}>Choose at least one category. We’ll keep everything outside your selection unchanged.</p>
+              <fieldset style={{ border: `1px solid ${line}`, borderRadius: 8, margin: '0 0 12px', padding: 10 }}>
+                <legend>Items you may replace or add</legend>
+                <div role="group" aria-label="What would you like to change?" data-testid="customer-change-categories"
+                  style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))' }}>
+                  {customerChangeCategoriesForRoom(roomType).categories.map((category) => (
+                    <label key={category.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14 }}>
+                      <input type="checkbox" checked={changeCategories.includes(category.id)}
+                        onChange={() => toggleCategory(category.id)} data-testid={`change-category-${category.id}`} />
+                      {category.label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              {categoryErr && <p role="alert" style={{ color: danger }}>{categoryErr}</p>}
+              {changeCategories.length === 0 && <p role="alert" style={{ color: danger }}>Choose at least one category.</p>}
+            </section>
+
+            <section className="cs-card" aria-labelledby="c3">
+              <span className="cs-step">Step 3</span><h2 id="c3">Choose products ({picked.length}/{MAX_PICK})</h2>
               {catalogErr && <p role="alert" style={{ color: danger }}>We couldn't load the products. <button style={btn} onClick={loadCatalog} data-testid="button-retry-catalog">Try again</button></p>}
               {!catalog && !catalogErr && <p role="status">Loading products...</p>}
               {catalog && catalog.length === 0 && <p>No products are available right now.</p>}
-              {catalog && catalog.length > 0 && <CustomerCatalog products={catalog} pickedIds={picked.map((p) => p.id)} maxPick={MAX_PICK} onToggle={toggle} roomType={roomType} onRoomTypeChange={setRoomType}
+              {catalog && catalog.length > 0 && <CustomerCatalog products={catalog} pickedIds={picked.map((p) => p.id)} maxPick={MAX_PICK} onToggle={toggle} roomType={roomType} onRoomTypeChange={changeRoomType} changeCategories={changeCategories} showRoomTypeSelector={false}
                 budget={roomBudget} onBudgetChange={setRoomBudget} budgetProducts={budgetProducts} compactMobile
-                onContinueToDetails={continueToRoomDetails} canContinueToDetails={!!upload && !uploading} />}
+                onContinueToDetails={continueToRoomDetails} canContinueToDetails={!!upload && !uploading && changeCategories.length > 0} />}
               {picked.length >= MAX_PICK && <p style={{ fontSize: 14 }}>You've reached the {MAX_PICK}-product limit.</p>}
+              {categoryErr && <p role="alert" style={{ color: danger }}>{categoryErr}</p>}
+              <MyFinds api={finds} pickedIds={picked.map((p) => p.id)} maxPick={MAX_PICK}
+                onToggle={toggleFind} changeCategories={changeCategories} />
             </section>
 
             {picked.length > 0 && (
-              <section className="cs-card" aria-labelledby="c3">
-                <span className="cs-step">Step 3 · optional</span><h2 id="c3">Where should things go?</h2>
+              <section className="cs-card" aria-labelledby="c4">
+                <span className="cs-step">Step 4 · optional</span><h2 id="c4">Where should things go?</h2>
                 <p style={{ marginTop: 0, fontSize: 14 }}>Leave a note blank and we'll suggest a spot. Product sizes are optional too; add them only if you know them.</p>
                 {picked.map((p, i) => {
                   const fd = p.source === 'customer_find' ? finds.finds?.find((c) => c.id === p.id) : undefined;
@@ -398,16 +503,10 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
               </section>
             )}
 
-            <MyFinds api={finds} pickedIds={picked.map((p) => p.id)} maxPick={MAX_PICK} onToggle={toggleFind} />
             <CustomerContinue disabled={!upload || uploading} onContinue={continueToRoomDetails} />
 
-            <section className="cs-card" aria-labelledby="c4">
-              <span className="cs-step">Step 4</span><h2 id="c4" tabIndex={-1}>Room and style</h2>
-              <label style={{ display: 'block', marginBottom: 12 }}>Room type
-                <select style={field} value={roomType} onChange={(e) => setRoomType(e.target.value)} data-testid="select-room-type">
-                  {[...ROOMS, 'bathroom', 'outdoor'].map((r) => <option key={r} value={r}>{roomName(r)}</option>)}
-                </select>
-              </label>
+            <section className="cs-card" aria-labelledby="c5">
+              <span className="cs-step">Step 5</span><h2 id="c5" tabIndex={-1}>Room details and style</h2>
               <fieldset style={{ border: `1px solid ${line}`, borderRadius: 8, margin: '0 0 12px', padding: 10 }}>
                 <legend>Room measurements, optional (feet)</legend>
                 <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' }}>
@@ -506,7 +605,8 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
         )}
 
         {ref && valid && finds.finds && finds.finds.length > 0 && (
-          <MyFinds key={ref.id} api={finds} pickedIds={status?.products.map((p) => p.productId ?? '') ?? []} maxPick={MAX_PICK} onToggle={() => undefined} locked />
+            <MyFinds key={ref.id} api={finds} pickedIds={status?.products.map((p) => p.productId ?? '') ?? []}
+              maxPick={MAX_PICK} onToggle={() => undefined} locked changeCategories={status?.changeCategories ?? []} />
         )}
         {ref && valid && finds.error && <p role="alert">The saved Customer Finds could not be loaded. Your selected products and arrangement are unchanged.</p>}
 
@@ -514,6 +614,9 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
           <section className="cs-card" aria-labelledby="cfr" data-testid="panel-frozen-review">
             <h2 id="cfr">Your arrangement{st === 'prepared' ? ' — review before creating' : ''}</h2>
             <p style={{ margin: '4px 0' }}>Room: <strong>{roomName(status.roomType) || 'not reported'}</strong></p>
+            {!!status.changeCategories?.length && <p style={{ margin: '4px 0' }}>Changing: <strong>{status.changeCategories
+              .map((id) => customerChangeCategoriesForRoom(status.roomType ?? 'living-room').categories.find((category) => category.id === id)?.label ?? id)
+              .join(', ')}</strong></p>}
             {status.direction && <p style={{ margin: '4px 0' }}>Direction: {status.direction}</p>}
             <p role="note" style={notice}>
               <strong>Estimated layout, concept only.</strong> Overall fit, walkways and rug size haven't been verified, and the image may not match your products exactly.
@@ -564,6 +667,9 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
                     <li key={i}>
                       {A.products[i] && <img src={A.products[i]} alt={p.name} style={img} />}
                       <div style={{ fontSize: 14, marginTop: 6 }}>{p.name}{p.productSource === 'customer_find' && <> <span className="mf-badge">Customer Find</span></>}</div>
+                      {formatPrice(p.price, p.currency) && <div>{formatPrice(p.price, p.currency)}</div>}
+                      {safeShopUrl(p.shopUrl) && <a className="cs-link" href={safeShopUrl(p.shopUrl)!}
+                        target="_blank" rel="noopener noreferrer" data-testid={`link-shop-product-${p.productId ?? i}`}>Shop</a>}
                     </li>
                   ))}
                 </ul>

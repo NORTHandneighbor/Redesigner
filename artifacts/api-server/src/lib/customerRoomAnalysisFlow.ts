@@ -40,8 +40,8 @@ async function replan(d: AppDraftDependencies, state: DraftState, saved: SavedSe
     ...state.measurements?.productDimensionsIn?.[p.candidate.id],
     placementPreference: p.preference, configurationGuidance: catalogConfigurationGuidance(p.candidate) }));
   const planningAnalysis = correctedRoomAnalysis(analysis, state.objectCorrections);
-  const proposal = d.planRoom ? await d.planRoom(planningAnalysis, effectiveMeasurements, products, state.architectureRequest ?? "")
-    : proposePhotoAwareRoomLayout(planningAnalysis, effectiveMeasurements, products, state.architectureRequest ?? "");
+  const proposal = d.planRoom ? await d.planRoom(planningAnalysis, effectiveMeasurements, products, state.architectureRequest ?? "", saved.changeCategories)
+    : proposePhotoAwareRoomLayout(planningAnalysis, effectiveMeasurements, products, state.architectureRequest ?? "", saved.changeCategories);
   validateProposal(proposal, saved);
   if (proposal.mode !== "photo-aware") throw new Error("Photo-informed planning is required; generic fallback is forbidden");
   for (const candidate of proposal.replacementCandidates) {
@@ -61,8 +61,12 @@ async function replan(d: AppDraftDependencies, state: DraftState, saved: SavedSe
   const activeProducts = saved.products.map(p => ({ productId: p.candidate.id, name: p.candidate.name, preference: p.preference,
       ...(p.productSource ? { productSource: p.productSource } : {}),
       placementIntent: proposal.items.find(i => i.productId === p.candidate.id)!.placementIntent,
+      shopUrl: p.candidate.shopUrl ?? (typeof p.findSnapshot?.sourceUrl === "string" ? p.findSnapshot.sourceUrl : null),
+      price: p.candidate.price ?? (typeof p.findSnapshot?.price === "number" ? p.findSnapshot.price : null),
+      currency: typeof p.findSnapshot?.currency === "string" ? p.findSnapshot.currency : null,
       referenceAvailable: Boolean(p.references[0]?.sha256) }));
   return withCustomerPlacementOptions({ ...state, status: "layout-review", proposal, effectiveMeasurements, analysisError: undefined,
+    changeCategories: saved.changeCategories ?? state.changeCategories,
     products: state.products.map(p => activeProducts.find(a => a.productId === p.productId) ?? p) }, originalSelection);
 }
 export async function updateSavedArrangement(

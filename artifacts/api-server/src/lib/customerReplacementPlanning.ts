@@ -3,6 +3,7 @@ import type { CustomerLayoutProduct, CustomerLayoutProposal } from "./roomLayout
 import { resolveProductLightingRole } from "./productLightingRole.js";
 import { deduplicateCeilingFixtures, type FixtureSourceObservation } from "./ceilingFixtureIdentity.js";
 import type { HomeownerObjectCorrection } from "./homeownerObjectCorrections.js";
+import type { CustomerChangeCategoryId } from "@workspace/catalog-browser";
 
 export interface ReplacementCandidate {
   id: string; role: FunctionalRole; source: "existing-furniture" | "window" | "ceiling-fixture" | "media-area";
@@ -132,7 +133,54 @@ export function isRemovableReplacementContent(
   });
 }
 
-export function replacementCandidates(o: RoomPhotoObservations): ReplacementCandidate[] {
+function replacementAllowedForCategories(candidate: ReplacementCandidate, categories: readonly CustomerChangeCategoryId[]): boolean {
+  if (candidate.source === "media-area") return false;
+  const text = candidate.description.toLowerCase();
+  const has = (pattern: RegExp) => pattern.test(text);
+  switch (candidate.role) {
+    case "ceiling": return categories.includes("lighting");
+    case "window-treatment": return categories.includes("window-treatments");
+    case "rug": return categories.includes("rug");
+    case "sleep": return categories.includes("bed");
+    case "work": return categories.includes("desk") || categories.includes("office-chair");
+    case "dining":
+      return has(/\btable\b/) ? categories.includes("dining-table")
+        : categories.includes("dining-chairs") || categories.includes("bar-seating");
+    case "seating":
+      if (has(/\b(?:sofa|couch|sectional|loveseat)\b/)) return categories.includes("sofa-sectional");
+      if (has(/\b(?:office|task)\s+chair\b/)) return categories.includes("office-chair");
+      if (has(/\b(?:dining|bar|counter)\s+(?:chair|stool)\b/))
+        return categories.includes("dining-chairs") || categories.includes("bar-seating");
+      if (has(/\b(?:outdoor|patio)\b/))
+        return categories.includes("outdoor-seating") || categories.includes("bench-seating");
+      return categories.includes("accent-chairs") || categories.includes("bench-seating");
+    case "table":
+      if (has(/\bcoffee\b/)) return categories.includes("coffee-table");
+      if (has(/\b(?:side|end)\s+table\b/)) return categories.includes("side-tables");
+      if (has(/\bdining\b/)) return categories.includes("dining-table");
+      if (has(/\bdesk\b/)) return categories.includes("desk");
+      if (has(/\bconsole\b/)) return categories.includes("console-table");
+      return false;
+    case "console": return categories.includes("console-table");
+    case "storage":
+      if (has(/\bdresser\b/)) return categories.includes("dresser");
+      if (has(/\b(?:bookcase|bookshelf|shelving)\b/)) return categories.includes("storage-bookcase");
+      if (has(/\bconsole\b/)) return categories.includes("console-table");
+      return categories.includes("storage-bookcase") && has(/\b(?:storage|cabinet|shelf)\b/);
+    case "wall":
+      return has(/\bmirror\b/) ? categories.includes("bath-mirror") : categories.includes("wall-art");
+    case "supporting":
+      if (has(/\bbench\b/)) return categories.includes("bench-seating");
+      if (has(/\b(?:bar|counter)\s+stool\b/)) return categories.includes("bar-seating");
+      return categories.includes("lighting") && has(/\b(?:lamp|sconce)\b/);
+    case "media-storage":
+    case "unknown": return false;
+  }
+}
+
+export function replacementCandidates(
+  o: RoomPhotoObservations, changeCategories?: readonly CustomerChangeCategoryId[],
+): ReplacementCandidate[] {
   const result: ReplacementCandidate[] = [];
   for (const f of o.existingFurniture) {
     const role = existingFunctionalRole(f);
@@ -176,7 +224,10 @@ export function replacementCandidates(o: RoomPhotoObservations): ReplacementCand
       zoneId: f.id, wallId: f.wallId, position: f.position, description: `Media wall area: ${f.description}`,
       confidence: f.confidence, provenance: f.provenance, replacesObject: false, requiresReview: true });
   }
-  return deduplicateCeilingFixtures(result);
+  const deduplicated = deduplicateCeilingFixtures(result);
+  return changeCategories?.length
+    ? deduplicated.filter(candidate => replacementAllowedForCategories(candidate, changeCategories))
+    : deduplicated;
 }
 
 function seatingKind(text: string) {
@@ -225,8 +276,9 @@ export function decideReplacement(
 /** Old saved proposals must not bypass the current compatibility boundary. */
 export function validateSavedReplacementRoles(
   o: RoomPhotoObservations, products: CustomerLayoutProduct[], proposal: CustomerLayoutProposal,
+  changeCategories?: readonly CustomerChangeCategoryId[],
 ): void {
-  const candidates = replacementCandidates(o);
+  const candidates = replacementCandidates(o, changeCategories);
   for (const item of proposal.items) {
     if (!("action" in item) || item.action !== "replace") continue;
     const p = products.find(p => p.id === item.productId);
