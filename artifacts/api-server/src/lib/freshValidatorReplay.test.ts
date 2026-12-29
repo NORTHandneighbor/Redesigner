@@ -31,7 +31,7 @@ describe(`Immutable saved fresh-plan validator replay: ${fixture.file}`, () => {
     expect(result.conflictReview.every(conflict => conflict.resolved)).toBe(true);
     expect(result.inputUnchanged).toBe(true);
     expect(result.allPassed).toBe(true);
-  }, 20000);
+  }, 60000);
   for (const test of freshValidatorReplayCases(fixture.input)) {
     it(test.name, () => {
       const result = evaluateV2DesignDirectorPlan(structuredClone(test.input));

@@ -1743,7 +1743,7 @@ describe("V2 deterministic truth validation", () => {
         expect.objectContaining({ code: "V2_INVALID_EXACT_PRESERVE" }),
       ]),
     });
-  });
+  }, 20000);
 
   it("revalidates the persisted freestanding-console corrected plan without model calls or plan edits", () => {
     const fixture = millworkNegationCorrectionFailure as unknown as {

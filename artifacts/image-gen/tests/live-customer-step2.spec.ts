@@ -158,14 +158,21 @@ test('read-only live catalog: focused Step 2 screenshots at 390px', async ({ pag
   const dir = path.resolve(import.meta.dirname, '../../../screenshots/live-step2');
   await fs.mkdir(dir, { recursive: true });
   const blocked: string[] = [];
-  await page.route('**/api/**', route => {
+  await page.route('**/api/**', async route => {
     const request = route.request(), pathname = new URL(request.url()).pathname;
-    if (request.method() === 'GET' && pathname === '/api/catalog') return route.continue();
+    if (request.method() === 'GET' && pathname === '/api/catalog') {
+      try {
+        const live = await fetch('http://127.0.0.1:8080/api/catalog');
+        const body = live.ok ? await live.json() : [];
+        if (Array.isArray(body) && body.length > 0) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+      } catch { /* Local preview has no shared artifact proxy or populated catalog. */ }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(catalog) });
+    }
     blocked.push(`${request.method()} ${pathname}`);
     return route.fulfill({ status: 403, json: { error: 'Read-only screenshot: action blocked' } });
   });
   // Live reads use the shared artifact proxy, not Vite's frontend-only port.
-  await page.goto('http://127.0.0.1/image-gen/customer/start');
+  await page.goto('customer/start');
   await expect(page.getByTestId('room-budget-selector')).toBeVisible();
   await page.getByTestId('budget-range-3000-5000').click();
   await page.evaluate(() => document.fonts.ready);

@@ -101,7 +101,7 @@ test('saved redesigns persist after refresh and completed or failed jobs reopen'
     });
   });
 
-  await page.goto('/');
+  await page.goto('?studio=1');
   await page.getByTitle('Open Saved Designs').click();
   await expect(page.getByRole('heading', { name: 'Saved Designs' })).toBeVisible();
   await expect(page.getByRole('button').filter({ hasText: 'Living Room' })).toBeVisible();
@@ -142,6 +142,7 @@ test('saved redesigns persist after refresh and completed or failed jobs reopen'
   expect(regenerationRequest?.requestId).toMatch(/^[0-9a-f-]{36}$/);
   expect(regenerationRequest?.pipelineVersion).toBe('v2-fresh');
 
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15000 });
   await page.getByTitle('Open Saved Designs').click();
   await page.getByRole('button').filter({ hasText: 'Bedroom' }).click();
   await expect(page.getByText('This redesign failed')).toBeVisible();
@@ -183,7 +184,7 @@ test('poll errors keep catalog exclusions visible during reconnects', async ({ p
     });
   });
 
-  await page.goto('/');
+  await page.goto('?studio=1');
   await page.getByTitle('Open Saved Designs').click();
   await page.getByRole('button').filter({ hasText: 'Living Room' }).click();
   await page.getByRole('button', { name: 'Regenerate Design' }).click();
@@ -214,7 +215,7 @@ test('a completed saved job restored after reload shows the concept-only fit not
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="600"><rect width="900" height="600" fill="#ddd"/></svg>',
     }));
 
-  await page.goto('/');
+  await page.goto('?studio=1');
   for (let load = 0; load < 2; load += 1) {
     if (load > 0) await page.reload();
     await expect(page.getByRole('img', { name: 'After' })).toBeVisible();

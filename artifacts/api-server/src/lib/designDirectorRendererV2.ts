@@ -3,7 +3,7 @@ import { draftUserRendererBodies } from "./draftUserRendererBrief.js";
 import type { CustomerDesignerBriefContext } from "./draftUserRendererBrief.js";
 import {
   NORTH_NEIGHBOR_FRESH_GROUNDING, NORTH_NEIGHBOR_FRESH_LIGHTING,
-  NORTH_NEIGHBOR_GROUNDING, NORTH_NEIGHBOR_LIGHTING, NORTH_NEIGHBOR_STYLE,
+  NORTH_NEIGHBOR_LIGHTING, NORTH_NEIGHBOR_STYLE,
 } from "./northNeighborDesignerBrief.js";
 import {
   DRAFT_CONFIGURATION_WORD_LIMIT, CUSTOMER_CHANGE_PROMPT_WORD_LIMIT,
@@ -112,15 +112,6 @@ function rendererProductName(candidate: V2RendererCatalogCandidate): string {
   return candidate.name.replace(/\s+-\s+(?:Threshold|Project 62)™?.*$/i, "").trim();
 }
 
-function catalogDimensions(candidate: V2RendererCatalogCandidate): string {
-  const dimensions = [["width", candidate.widthIn], ["depth", candidate.depthIn], ["height", candidate.heightIn]]
-    .flatMap(([name, value]) => typeof value === "number" && Number.isFinite(value) && value > 0
-      ? [`${name} ${value} in`] : []);
-  return dimensions.length
-    ? ` Recorded catalog dimensions: ${dimensions.join(" × ")}.`
-    : " Catalog dimensions are unrecorded; preserve Image proportions.";
-}
-
 function catalogParagraph(plan: DesignDirectorPlan, selected: V2RendererCatalogCandidate[]): string {
   if (!selected.length) return "No catalog products selected; add no shoppable substitutions.";
   const fidelity = "Match referenced proportions, materials, texture, finish and construction exactly.";
@@ -152,11 +143,13 @@ function catalogParagraph(plan: DesignDirectorPlan, selected: V2RendererCatalogC
   ].join(" ");
 }
 
+/** Historical fresh-catalog prompt. Frozen drafts without the new policy must keep these bytes. */
 function constrainedFreshRendererPlan(plan: DesignDirectorPlan): DesignDirectorPlan {
   return {
     ...plan,
-    // Keep the Design Director's accepted creative direction and exact-object
-    // decisions. Only its approved movable/catalog work may change.
+    roomType: "room",
+    transformationLevel: "moderate",
+    designIntent: "Create a complete room furnished only with the exact selected catalog references.",
     functionalRequirements: [...plan.functionalRequirements],
     catalogSelections: plan.catalogSelections.map((selection) => ({ ...selection })),
     catalogDecisions: plan.catalogDecisions.map((decision) => ({
@@ -164,9 +157,23 @@ function constrainedFreshRendererPlan(plan: DesignDirectorPlan): DesignDirectorP
       rationale: "Use only the exact selected catalog product reference.",
     })),
     supportingDesign: [],
-    materialDirection: plan.materialDirection,
-    lightingDirection: NORTH_NEIGHBOR_FRESH_LIGHTING,
-    stylingDirection: "Use exact selected catalog products only; no invented or unselected products.",
+    exactExistingObjectsToKeep: [],
+    redesignExisting: [],
+    designMoves: [],
+    materialDirection:
+      "Use the exact materials and finishes visible in selected product references. Preserve every fixed room finish unchanged.",
+    lightingDirection:
+      "Preserve the source lighting and natural illumination; do not alter fixed lighting or add infrastructure.",
+    stylingDirection:
+      "Use only exact selected catalog products. Add no non-catalog furniture, decor, accessories, or props.",
+    negativeDirection:
+      "Do not alter architecture, openings, flooring, walls, trim, or fixed finishes; add no unselected furnishings or decor.",
+    wholeRoomAssessment: {
+      status: "resolved",
+      rationale: "Complete the room with the exact selected catalog products and no other movable items.",
+      compositionAssessment:
+        "Keep the source architecture intact and integrate selected products at realistic scale with clear circulation.",
+    },
   };
 }
 
@@ -210,7 +217,7 @@ function freshCatalogParagraph(plan: DesignDirectorPlan, selected: V2RendererCat
   return [
     "Match each referenced product's exact silhouette, proportions, scale, construction, materials, color, texture and finish.",
     ...selected.map((candidate, index) =>
-      `Image ${index + 2}, ${rendererProductName(candidate)}: ${plan.catalogSelections[index]!.placementIntent}.${catalogDimensions(candidate)}`),
+      `Image ${index + 2}, ${rendererProductName(candidate)}: ${plan.catalogSelections[index]!.placementIntent}`),
   ].join(" ");
 }
 
@@ -310,12 +317,13 @@ function compilePrompt(
     selected.some((candidate) => /\blamp\b/i.test(candidate.category)),
     V2_RENDERER_SECTION_HEADINGS, rendererBehavior);
   const freshAuthority = [
-    "Image 1 fixes the camera, crop, perspective, windows, doors, ceiling, walls and permanent geometry. Keep frames and proportions unchanged; do not reframe, zoom, move the camera or resize openings. Catalog references show products only. Change only movable items named in the accepted plan; add only selected products; preserve everything else exactly in place, scale and appearance.",
+    "Image 1 alone controls camera pose, crop, lens perspective and fixed geometry. Keep window/door frames, arch crowns, vents, fan and ceiling-wall junctions at identical frame positions and proportions; do not reframe, zoom, raise the viewpoint or resize openings. Catalog images control products only, never room geometry.",
+    "Remove every photographed movable furnishing and decor item; preserve none and do not match their colors or styles.",
   ].join(" ");
   const northNeighborAuthority =
     "Image 1 fixes camera, framing, perspective, windows, doors, ceiling, walls and fixed architecture; preserve them. Replace only planned movable items; keep every other photographed item unchanged in position, scale and appearance. Add selected products only.";
   const freshCatalogOnly =
-    "Add only the exact selected catalog products; no invented or unselected products.";
+    "Add only the exact selected catalog products; no unselected furnishings, decor, fillers or substitutes.";
   if (draftUserInstructions && !freshCatalogFurnishing)
     throw new Error("User-authored draft instructions require fresh catalog furnishing");
   const bodies = draftUserInstructions
@@ -332,12 +340,7 @@ function compilePrompt(
     freshCatalogFurnishing ? `${V2_ARCHITECTURE_LOCK} ${freshAuthority}` : V2_ARCHITECTURE_LOCK,
     freshCatalogFurnishing ? `${brief.paragraphs.design} ${freshCatalogOnly}` : brief.paragraphs.design,
     catalog,
-    freshCatalogFurnishing
-      ? `${NORTH_NEIGHBOR_STYLE} ${NORTH_NEIGHBOR_GROUNDING}`
-      : brief.paragraphs.materials,
-    freshCatalogFurnishing
-      ? NORTH_NEIGHBOR_LIGHTING
-      : brief.paragraphs.lighting];
+    brief.paragraphs.materials, brief.paragraphs.lighting];
   const prompt = V2_RENDERER_SECTION_HEADINGS
     .map((heading, index) => `${heading}\n${bodies[index]}`).join("\n\n");
   assertCleanProse(prompt, "prompt");

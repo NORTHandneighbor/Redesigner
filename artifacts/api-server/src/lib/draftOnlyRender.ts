@@ -355,9 +355,12 @@ export function assertDraftOnlyOutbound(prepared: PreparedDraft, body: string): 
     if (input.userAuthoredDraftBrief === DRAFT_USER_BRIEF_POLICY &&
         input.customerRoomContext?.changeCategories?.length) {
       // Customer-specific checks above own this prompt contract.
-    } else if (input.userAuthoredDraftBrief === DRAFT_USER_BRIEF_POLICY_V1) {
-      // Frozen V1 drafts keep their original prompt contract. The newer
-      // sectional policy may also be present, but must not reinterpret them.
+    } else if (input.userAuthoredDraftBrief === DRAFT_USER_BRIEF_POLICY_V1 ||
+        (input.userAuthoredDraftBrief === DRAFT_USER_BRIEF_POLICY &&
+          input.customerRoomContext && !input.customerRoomContext.changeCategories?.length)) {
+      // Frozen V1 drafts and older customer saves without change categories keep
+      // their original prompt contract. The newer sectional policy may also be
+      // present, but must not reinterpret them.
       for (const required of [
         "Preserve camera/crop/perspective/room geometry/openings/ceiling and permanent architecture exactly.",
         "Image 1 alone controls camera pose, crop, lens perspective and fixed geometry.",
@@ -377,11 +380,14 @@ export function assertDraftOnlyOutbound(prepared: PreparedDraft, body: string): 
       assert(!/Preserve the source lighting|Remove every photographed movable furnishing/i.test(payload.prompt),
         "V2 fresh outbound prompt retained obsolete lighting or whole-room removal directions");
     } else {
+     // Historical drafts compiled without the new sectional/North + Neighbor policy
+     // keep their original preservation contract.
      for (const required of [
-       "Match Image 1's camera/crop/perspective/room geometry/openings/ceiling and permanent architecture exactly",
-       "Image 1 fixes the camera, crop, perspective, windows, doors, ceiling, walls and permanent geometry",
-       "Change only movable items named in the accepted plan",
-       "preserve everything else exactly in place, scale and appearance",
+       "camera/crop/perspective/room geometry/openings/ceiling and permanent architecture exactly",
+       "Image 1 alone controls camera pose, crop, lens perspective and fixed geometry",
+       "Keep window/door frames, arch crowns, vents, fan and ceiling-wall junctions at identical frame positions and proportions",
+       "do not reframe, zoom, raise the viewpoint or resize openings",
+       "Do not alter architecture, openings, flooring, walls, trim, or fixed finishes",
      ]) assert(payload.prompt.includes(required), `Outbound preservation instruction missing: ${required}`);
    }
   assert.equal(payload.aspect_ratio, size, "Original aspect ratio lost");

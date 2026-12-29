@@ -32,7 +32,8 @@ const OBJECT_ALIASES: Array<[string, string]> = [
   ["window frame decor", "decorative-frame"], ["decorative frame", "decorative-frame"],
   ["mirror", "mirror"], ["wall mirror", "mirror"],
   ["table lamp", "table-lamp"], ["bedside lamp", "table-lamp"],
-  ["window curtain", "curtain"], ["curtain panel", "curtain"], ["curtain", "curtain"], ["drape", "curtain"],
+  ["window curtain", "curtain"], ["curtain panel", "curtain"], ["window panels", "curtain"], ["window panel", "curtain"],
+  ["curtain", "curtain"], ["drape", "curtain"],
   ["laundry basket", "laundry-basket"], ["wire basket", "laundry-basket"],
   ["potted cactus", "plant"], ["cactus", "plant"], ["plant", "plant"],
   ["bed frame", "bed"], ["bedding", "bed"], ["bed", "bed"],
@@ -96,7 +97,7 @@ export function referencedCanonicalTypes(value: string): string[] {
       candidate === "wall-decor");
     const windowIsOnlyAQualifier = distinct.some((candidate) =>
       candidate === "decorative-frame" || candidate === "window-covering" ||
-      candidate === "curtain") || /\bwindow\s+frames?\b/.test(normalized);
+      candidate === "curtain") || /\bwindow\s+(?:frames?|panels?)\b/.test(normalized);
     if (canonical === "cabinet" && hasSpecificCabinet) return false;
     if (canonical === "built-in" && hasSpecificCabinet) return false;
     if (canonical === "table" && hasSpecificTable) return false;

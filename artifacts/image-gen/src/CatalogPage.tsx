@@ -1430,6 +1430,7 @@ export function CatalogPage({ onBack }: { onBack: () => void }) {
             onDelete={(item) => handleDelete(item)}
             onArchive={handleArchive}
             archivePending={archiveMutation.isPending}
+            actionsDisabled={editorLocked}
           />
         )}
       </div>

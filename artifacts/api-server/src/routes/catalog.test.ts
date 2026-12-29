@@ -51,6 +51,7 @@ vi.mock("drizzle-orm", () => ({
   and: mockAnd,
   sql: mockSql,
   desc: vi.fn(),
+  isNull: vi.fn((column: unknown) => column),
 }));
 
 // Stub object storage — expose deleteObjectEntity so tests can assert on it.
@@ -910,7 +911,9 @@ describe("GET /catalog — image verification details", () => {
     };
     mockDbSelect.mockReturnValue({
       from: vi.fn().mockReturnValue({
-        orderBy: vi.fn().mockResolvedValue([row]),
+        where: vi.fn().mockReturnValue({
+          orderBy: vi.fn().mockResolvedValue([row]),
+        }),
       }),
     });
     mockInspectCatalogImages.mockResolvedValue({
