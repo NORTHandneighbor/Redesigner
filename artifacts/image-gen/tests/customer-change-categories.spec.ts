@@ -29,6 +29,9 @@ test('customer selects room categories before products and sends them with the s
         roomType: savedBody.roomType, changeCategories: savedBody.changeCategories, products: [] }, 201);
     }
     if (req.method() === 'GET' && pathname === '/api/image-gen/drafts/offline-saved/finds') return json([]);
+    if (req.method() === 'GET' && pathname === '/api/image-gen/drafts/offline-saved')
+      return json({ id: 'offline-saved', status: 'analysis-required', roomType: 'living-room',
+        changeCategories: savedBody?.changeCategories ?? [], products: [{ productId: 'living-sofa', name: 'Linen sofa' }] });
     unexpected.push(`${req.method()} ${pathname}`);
     return json({ error: 'This test blocks all unmocked requests.' }, 403);
   });

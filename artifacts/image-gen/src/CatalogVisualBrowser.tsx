@@ -41,12 +41,14 @@ export function CatalogVisualBrowser({
   onDelete,
   onArchive,
   archivePending = false,
+  actionsDisabled = false,
 }: {
   items: CatalogItem[];
   onEdit: (item: CatalogItem) => void;
   onDelete: (item: CatalogItem) => void;
   onArchive: (item: CatalogItem, archived: boolean) => void;
   archivePending?: boolean;
+  actionsDisabled?: boolean;
 }) {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
@@ -175,12 +177,12 @@ export function CatalogVisualBrowser({
                     {item.imageVerification?.errors?.length ? <small>{item.imageVerification.errors.join(' ')}</small> : null}
                   </div>
                   <div className="nn-card-actions">
-                    <Button size="sm" variant="outline" onClick={() => selectItem(item)}>Details</Button>
-                    <Button size="sm" variant="ghost" onClick={() => onEdit(item)} aria-label={`Edit ${item.name}`}><Pencil size={15} /></Button>
-                    <Button size="sm" variant="ghost" disabled={archivePending} onClick={() => onArchive(item, !archived)} aria-label={`${archived ? 'Restore' : 'Archive'} ${item.name}`}>
+                    <Button size="sm" variant="outline" disabled={actionsDisabled} onClick={() => selectItem(item)}>Details</Button>
+                    <Button size="sm" variant="ghost" disabled={actionsDisabled} onClick={() => onEdit(item)} aria-label={`Edit ${item.name}`}><Pencil size={15} /></Button>
+                    <Button size="sm" variant="ghost" disabled={actionsDisabled || archivePending} onClick={() => onArchive(item, !archived)} aria-label={`${archived ? 'Restore' : 'Archive'} ${item.name}`}>
                       {archived ? <RotateCcw size={15} /> : <Archive size={15} />}
                     </Button>
-                    <Button size="sm" variant="ghost" onClick={() => onDelete(item)} aria-label={`Delete ${item.name}`} title="Delete"><Trash2 size={15} /></Button>
+                    <Button size="sm" variant="ghost" disabled={actionsDisabled} onClick={() => onDelete(item)} aria-label={`Delete ${item.name}`} title="Delete"><Trash2 size={15} /></Button>
                   </div>
                 </div>
               </article>

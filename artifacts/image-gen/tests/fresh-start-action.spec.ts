@@ -67,7 +67,7 @@ for (const surface of ['sidebar', 'failure card'] as const) {
         jobId: newJobId, status: 'running', progress: 'Checking catalog references',
       } });
     });
-    await page.goto(process.env.PW_PREVIEW_URL ?? '/');
+    await page.goto(process.env.PW_PREVIEW_URL ?? '?studio=1');
     await expect(page.getByRole('alert')).toContainText('V2_CORRECTION_FAILED');
     await expect(page.getByRole('img', { name: 'Uploaded photo' })).toBeVisible();
     const fitNotice = page.getByTestId('fit-concept-notice');
@@ -119,7 +119,7 @@ for (const surface of ['sidebar', 'failure card'] as const) {
 test('new-job submission failure keeps the old failure and uploaded photo intact', async ({ page }) => {
   await page.route(`**/api/image-gen/saved-designs/${oldJobId}/regenerate`, route =>
     route.fulfill({ status: 503, json: { error: 'New redesign could not be started' } }));
-  await page.goto(process.env.PW_PREVIEW_URL ?? '/');
+  await page.goto(process.env.PW_PREVIEW_URL ?? '?studio=1');
   const button = page.getByRole('button', { name: 'Start New Catalog Redesign', exact: true }).first();
   await expect(button).toBeEnabled();
   await button.click();

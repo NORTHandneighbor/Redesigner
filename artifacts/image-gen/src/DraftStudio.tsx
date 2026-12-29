@@ -258,7 +258,7 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
       return;
     }
     const product = pickedProduct(id);
-    if (product && !productAllowedForCustomerChanges(product, changeCategories)) {
+    if (customer && product && !productAllowedForCustomerChanges(product, changeCategories)) {
       setCategoryErr('Add this product’s category under “What would you like to change?” before selecting it.');
       return;
     }
@@ -278,10 +278,10 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
   });
   const pdOk = pdParsed.every((p) => !p.w.err && !p.d.err && !p.h.err);
   const canSave = !!upload && intentsOk && dirOk && archOk && measOk && pdOk &&
-    roomType.trim().length > 0 && changeCategories.length > 0 &&
+    roomType.trim().length > 0 && (!customer || changeCategories.length > 0) &&
     picked.every((product) => {
       const selected = pickedProduct(product.id);
-      return selected !== undefined && productAllowedForCustomerChanges(selected, changeCategories);
+      return selected !== undefined && (!customer || productAllowedForCustomerChanges(selected, changeCategories));
     }) && !saving;
 
   const save = async () => {
@@ -291,7 +291,7 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
     try {
       const body: Record<string, unknown> = {
         customerFlow: true, storageKey: upload.storageKey, sourceToken: upload.generateToken, roomType: roomType.trim(),
-        changeCategories,
+        ...(customer ? { changeCategories } : {}),
         products: picked.map((p) => ({ productId: p.id, ...(p.source === 'customer_find' ? { productSource: 'customer_find' } : {}), ...(p.intent.trim() ? { placementIntent: p.intent.trim() } : {}) })),
       };
       if (direction.trim()) body.direction = direction.trim();
@@ -597,15 +597,15 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
               <button style={btn} disabled={analyzing} onClick={() => void analyze()} data-testid="button-reanalyze-saved-room">{analyzing ? 'Starting...' : 'Re-analyze room'}</button>
               {analyzeErr && <p role="alert" style={{ color: danger }}>{GENERIC}</p>}
             </section>}
-            <RoomAnalysisReview customer key={ref.id} status={status} onSave={saveMeasurements} />
+            <RoomAnalysisReview customer key={`analysis-${ref.id}`} status={status} onSave={saveMeasurements} />
           </>
         )}
         {ref && valid && status && status.proposal && (
-          <ProposedLayout key={ref.id} customer readOnly={st !== 'layout-review'} status={status} thumbs={thumbs} preparing={prepping} error={prepErr} onPrepare={() => void prepareImage()} onSaveArrangement={saveArrangement} />
+          <ProposedLayout key={`layout-${ref.id}`} customer readOnly={st !== 'layout-review'} status={status} thumbs={thumbs} preparing={prepping} error={prepErr} onPrepare={() => void prepareImage()} onSaveArrangement={saveArrangement} />
         )}
 
         {ref && valid && finds.finds && finds.finds.length > 0 && (
-            <MyFinds key={ref.id} api={finds} pickedIds={status?.products.map((p) => p.productId ?? '') ?? []}
+            <MyFinds key={`finds-${ref.id}`} api={finds} pickedIds={status?.products.map((p) => p.productId ?? '') ?? []}
               maxPick={MAX_PICK} onToggle={() => undefined} locked changeCategories={status?.changeCategories ?? []} />
         )}
         {ref && valid && finds.error && <p role="alert">The saved Customer Finds could not be loaded. Your selected products and arrangement are unchanged.</p>}

@@ -141,6 +141,7 @@ test('customer guided placement resolves conflicts only after backend validation
   const mock = await mockApi(page);
   await page.goto('customer/start');
   await page.getByTestId('input-room-photo').setInputFiles({ name: 'living-room.png', mimeType: 'image/png', buffer: png });
+  await page.getByTestId('change-category-storage-bookcase').check();
   for (const p of products) await page.getByTestId(`button-product-${p.id}`).click();
   await page.getByTestId('button-prepare-draft').click();
   await expect(page.getByTestId('button-analyze-room')).toBeVisible();

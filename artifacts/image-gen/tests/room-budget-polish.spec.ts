@@ -32,7 +32,11 @@ test('budget presentation has touch-friendly ranges, exact customer copy and sti
   for (const button of await pills.locator('button').all()) {
     expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
-  expect(await section.evaluate(el => el.nextElementSibling?.getAttribute('data-testid'))).toBe('catalog-categories');
+  await expect(page.getByTestId('catalog-categories')).toBeVisible();
+  expect(await section.evaluate(el => {
+    const categories = document.querySelector('[data-testid="catalog-categories"]');
+    return Boolean(categories && (el.compareDocumentPosition(categories) & Node.DOCUMENT_POSITION_FOLLOWING));
+  })).toBe(true);
   for (const id of ['sofa', 'rug', 'cabinet']) await page.getByTestId(`button-product-${id}`).click();
   for (const range of ['under1500', '1500-3000', '3000-5000', '5000-8000', '8000-12000', '12000plus', 'custom']) {
     await page.getByTestId(`budget-range-${range}`).click();

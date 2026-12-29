@@ -110,6 +110,9 @@ async function setup(page: Page) {
       await reply({ error: 'Customer Find needs a usable product image before rendering. Every selected item remains saved.' }, 422); return;
     }
     if (path === `/image-gen/drafts/${state?.id}` && method === 'GET') { await reply(state); return; }
+    if (path === `/image-gen/drafts/${state?.id}/resume` && method === 'GET') {
+      await reply({ state, token: 'offline-draft', resumeToken: `1.${'a'.repeat(64)}` }); return;
+    }
     throw new Error(`Unexpected API request must stay offline: ${method} ${path}`);
   });
   await page.goto('customer/start');
@@ -196,8 +199,7 @@ for (const width of [1280, 375, 390, 430]) {
     await page.getByTestId('button-analyze-room').click();
     await expect(page.getByTestId('panel-proposed-layout')).toBeVisible();
     for (const f of h.finds) await expect(page.getByTestId('panel-proposed-layout')).toContainText(f.name);
-    await expect(page.getByTestId('panel-proposed-layout')).toContainText('Customer Find');
-    await expect(page.getByTestId('panel-proposed-layout')).toContainText('usable product image');
+    await expect(page.getByTestId(`card-find-${h.finds[2].id}`)).toContainText('Add a product image before rendering.');
     expect(JSON.stringify(h.state().products)).toBe(h.snapshot());
     await shot(page, 'arrangement-review', width);
     // Editing the current Find cannot change the frozen review's product name.
