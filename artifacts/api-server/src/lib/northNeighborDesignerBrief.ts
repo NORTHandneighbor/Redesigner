@@ -10,7 +10,7 @@ export const NORTH_NEIGHBOR_GROUNDING =
 
 /** Compact equivalents used only by newly prepared automatic v2-fresh prompts. */
 export const NORTH_NEIGHBOR_FRESH_LIGHTING =
-  "Follow soft daylight from existing windows and the room's actual light direction; layer warm pictured or selected lamps, sconces, or pendants. Keep soft, consistent shadows and a warm inviting glow, never flat or cool. Relight products to match the room's light direction and color temperature. Add no windows or hardwired fixtures.";
+  "Follow soft daylight from existing windows in their actual direction, plus warm pictured or selected lamps, sconces, or pendants. Use soft consistent shadows and a warm inviting glow, never flat or cool. Relight products to match room direction and color temperature. Add no windows or hardwired fixtures.";
 
 export const NORTH_NEIGHBOR_FRESH_GROUNDING =
-  "Use realistic perspective and catalog width, depth, and height in inches to scale products against doors, windows, and ceiling. Preserve proportions; rest legs on floor or rug with soft contact shadows, lay rugs flat in perspective, and set wall art flush.";
+  "Use realistic perspective; scale from catalog width, depth, and height in inches against doors, windows, and ceiling. Keep proportions; rest legs on floor or rug with soft contact shadows, rugs flat and receding, wall art flush.";
