@@ -117,8 +117,8 @@ function catalogDimensions(candidate: V2RendererCatalogCandidate): string {
     .flatMap(([name, value]) => typeof value === "number" && Number.isFinite(value) && value > 0
       ? [`${name} ${value} in`] : []);
   return dimensions.length
-    ? ` Dimensions: ${dimensions.join(" × ")}.`
-    : " Dimensions unrecorded; preserve Image proportions.";
+    ? ` Recorded catalog dimensions: ${dimensions.join(" × ")}.`
+    : " Catalog dimensions are unrecorded; preserve Image proportions.";
 }
 
 function catalogParagraph(plan: DesignDirectorPlan, selected: V2RendererCatalogCandidate[]): string {
@@ -208,9 +208,26 @@ function freshCatalogParagraph(plan: DesignDirectorPlan, selected: V2RendererCat
     throw new Error("Fresh-catalog renderer requires at least one selected verified catalog product");
   }
   return [
-    "Match selected product silhouettes, proportions, materials, color, texture and finish exactly.",
+    "Match each referenced product's exact silhouette, proportions, scale, construction, materials, color, texture and finish.",
     ...selected.map((candidate, index) =>
       `Image ${index + 2}, ${rendererProductName(candidate)}: ${plan.catalogSelections[index]!.placementIntent}.${catalogDimensions(candidate)}`),
+  ].join(" ");
+}
+
+function northNeighborFreshCatalogParagraph(plan: DesignDirectorPlan, selected: V2RendererCatalogCandidate[]): string {
+  if (selected.length === 0) {
+    throw new Error("Fresh-catalog renderer requires at least one selected verified catalog product");
+  }
+  const dimensions = (candidate: V2RendererCatalogCandidate) => {
+    const values = [["width", candidate.widthIn], ["depth", candidate.depthIn], ["height", candidate.heightIn]]
+      .flatMap(([label, value]) => typeof value === "number" && Number.isFinite(value) && value > 0
+        ? [`${label} ${value}`] : []);
+    return values.length ? ` Catalog size in inches: ${values.join(", ")}.` : " Catalog dimensions unavailable; preserve Image proportions.";
+  };
+  return [
+    "Match selected product proportions, construction, materials, color, texture and finish exactly.",
+    ...selected.map((candidate, index) =>
+      `Image ${index + 2}, ${rendererProductName(candidate)}: ${plan.catalogSelections[index]!.placementIntent}.${dimensions(candidate)}`),
   ].join(" ");
 }
 
@@ -287,7 +304,7 @@ function compilePrompt(
   const renderPlan = useNorthNeighborFresh ? northNeighborFreshRendererPlan(plan)
     : freshCatalogFurnishing ? constrainedFreshRendererPlan(plan) : plan;
   const catalog = freshCatalogFurnishing
-    ? freshCatalogParagraph(plan, selected)
+    ? useNorthNeighborFresh ? northNeighborFreshCatalogParagraph(plan, selected) : freshCatalogParagraph(plan, selected)
     : catalogParagraph(plan, selected);
   const brief = compileV2VisualBrief(renderPlan, catalog,
     selected.some((candidate) => /\blamp\b/i.test(candidate.category)),
@@ -307,7 +324,7 @@ function compilePrompt(
     ? [
       northNeighborAuthority,
       "Follow only the accepted catalog placements; preserve clear circulation. Use exact selected references without substitutes or invented products.",
-      freshCatalogParagraph(plan, selected),
+      northNeighborFreshCatalogParagraph(plan, selected),
       `${NORTH_NEIGHBOR_STYLE} ${NORTH_NEIGHBOR_FRESH_GROUNDING}`,
       NORTH_NEIGHBOR_FRESH_LIGHTING,
     ]

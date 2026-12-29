@@ -11,7 +11,8 @@ import path from "node:path";
 import type { DesignDirectorPlan } from "./designDirectorPlanV2.js";
 import { savedPlanHash } from "./savedPlanExecution.js";
 import {
-  compileV2RendererInput, type V2RendererCatalogCandidate, type V2RendererCompilation,
+  compileV2RendererInput, V2_RENDERER_WORD_BUDGET,
+  type V2RendererCatalogCandidate, type V2RendererCompilation,
 } from "./designDirectorRendererV2.js";
 import {
   editRoomWithReferences, outputSizeForSource, serializeImageEditRequest,
@@ -189,7 +190,7 @@ export async function prepareDraftOnlyRender(input: FrozenDraftInput): Promise<P
         "\n\nMATERIAL + STYLING\n", ` ${locks.join(" ")}\n\nMATERIAL + STYLING\n`,
       );
       compilation.wordCount = compilation.prompt.trim().split(/\s+/).length;
-      assert(compilation.wordCount <= DRAFT_CONFIGURATION_WORD_LIMIT,
+      assert(compilation.wordCount <= V2_RENDERER_WORD_BUDGET.hardMaximum,
         "Draft configuration instructions exceed the bounded word limit; shorten placement notes, never truncate configuration locks");
     }
   }
