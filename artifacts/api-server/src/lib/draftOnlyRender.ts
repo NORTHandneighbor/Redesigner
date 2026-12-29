@@ -102,6 +102,19 @@ function customerDesignerBrief(
       .map(item => naturalPhotoLabel(item.description ?? "Existing ceiling fixture", observationIds)),
   ].filter(Boolean);
   const measurements = context.effectiveMeasurements;
+  const rugSelected = (context.changeCategories ?? []).includes("rug") ||
+    products.some(product => /\b(rug|carpet)\b/i.test(`${product.candidate.category} ${product.candidate.name}`));
+  const coffeeTables = products.filter(product =>
+    /\b(coffee[- ]table|cocktail[- ]table)\b/i.test(`${product.candidate.name} ${product.candidate.category} ${product.candidate.productSubcategory ?? ""}`));
+  const roomRules = [
+    ...(rugSelected ? [] : ["Keep the existing rug and its pattern exactly as photographed. Do not invent a new rug or change the rug pattern."]),
+    coffeeTables.length
+      ? "Use exactly one coffee table. Do not add a second coffee table."
+      : "Do not add a coffee table.",
+    ...(String(context.roomAnalysis.observations.roomType.description ?? "").toLowerCase().includes("living")
+      ? ["Do not place a console table or foyer table in the middle of the living room."]
+      : []),
+  ];
   const productPlacements = products.map((product, index) => {
     const item = proposal.items.find(candidate => candidate.productId === product.candidate.id);
     const placementNote = plan.catalogSelections[index]?.placementIntent ?? item?.placementIntent ?? "";
@@ -129,6 +142,7 @@ function customerDesignerBrief(
     ],
     architectureRequest: context.architectureRequest,
     productPlacements,
+    roomRules,
   };
 }
 
@@ -248,6 +262,13 @@ export async function prepareDraftOnlyRender(input: FrozenDraftInput): Promise<P
   const body = serializeImageEditRequest(
     [image(input.source.bytes), ...input.products.map(p => image(p.bytes)), ...additional.map(p => image(p.bytes))], compilation.prompt, size,
   );
+  const outbound = JSON.parse(body).input as { input_images: string[]; prompt: string };
+  assert.equal(outbound.input_images.length, 1 + input.products.length + additional.length,
+    "Product reference images were omitted from the render request");
+  for (const [index, product] of input.products.entries())
+    assert(outbound.prompt.includes(`${product.candidate.name} (Image ${index + 2})`) ||
+      outbound.prompt.includes(`Image ${index + 2}`) && outbound.prompt.includes(product.candidate.name),
+      `Render prompt lost the reference label for ${product.candidate.name}`);
   const prepared = { input, compilation, size, body, bodySha256: sha256(body) };
   assertDraftOnlyOutbound(prepared, body);
   // Exclusive directory creation prevents overwrites/repeated authorization.
@@ -314,8 +335,11 @@ export function assertDraftOnlyOutbound(prepared: PreparedDraft, body: string): 
       assert(payload.prompt.includes("North + Neighbor style"));
       assert(payload.prompt.includes("Relight the whole scene"));
       assert(payload.prompt.includes("Lift shadows and correct exposure"));
-      assert(payload.prompt.includes("neutral-to-warm white balance"));
+      assert(payload.prompt.includes("warm, golden, cozy editorial lighting"));
+      assert(payload.prompt.includes("2700K"));
       assert(payload.prompt.includes("soft contact shadows"));
+      assert(payload.prompt.includes("Same camera position, same framing, same lens perspective"));
+      assert(payload.prompt.includes("Reproduce each product exactly as in its reference photo"));
       assert(!/Preserve (?:the )?source lighting|natural illumination and fixed lighting|match the room's light direction|keep them unchanged|same identity, position, scale, and appearance/i.test(payload.prompt),
         "Customer prompt retained lighting-preservation language that blocks relighting");
       assert(payload.prompt.includes("camera position, framing, perspective, windows, doors, ceiling, wall positions, and fixed architecture unchanged"),
@@ -370,7 +394,7 @@ export function assertDraftOnlyOutbound(prepared: PreparedDraft, body: string): 
         "Image 1 alone controls camera pose, crop, lens perspective and fixed geometry.",
         "Do not alter architecture, openings, flooring, walls, trim, or fixed finishes.",
         "Remove photographed movable furnishings and decor.",
-        "Preserve source lighting, natural illumination and fixed lighting hardware.",
+        "warm, golden, cozy editorial lighting",
       ]) assert(payload.prompt.includes(required), `Historical V1 prompt omitted ${required}`);
     } else if (input.sectionalConfigurationPolicy === DRAFT_SECTIONAL_POLICY) {
       for (const required of [
@@ -380,6 +404,8 @@ export function assertDraftOnlyOutbound(prepared: PreparedDraft, body: string): 
         "North + Neighbor style:",
         "soft contact shadows",
         "Relight the whole scene",
+        "warm, golden, cozy editorial lighting",
+        "2700K",
       ]) assert(payload.prompt.includes(required), `V2 fresh outbound prompt omitted ${required}`);
       assert(!/Preserve the source lighting|Remove every photographed movable furnishing|match room direction and color temperature/i.test(payload.prompt),
         "V2 fresh outbound prompt retained obsolete lighting or whole-room removal directions");

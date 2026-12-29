@@ -5,6 +5,7 @@ import {
   editWithGptImage,
   MAX_PRODUCT_REFERENCES,
   OPENAI_IMAGE_MODEL,
+  mapOutputToSourceFrame,
   outputSizeForSource,
 } from "./openaiImage.js";
 
@@ -182,6 +183,28 @@ describe("editWithGptImage", () => {
   it("chooses a supported canvas from the original source dimensions", async () => {
     expect(await outputSizeForSource({ buffer: await imageBuffer(300, 200), contentType: "image/jpeg" }))
       .toBe("1536x1024");
+  });
+
+  it("maps a mismatched generated canvas back to the source framing", async () => {
+    const source = await imageBuffer(300, 200);
+    const generated = await sharp({
+      create: { width: 200, height: 200, channels: 3, background: { r: 20, g: 40, b: 60 } },
+    }).png().toBuffer();
+    const mapped = await mapOutputToSourceFrame(
+      { buffer: source, contentType: "image/jpeg" },
+      { buffer: generated, contentType: "image/png" },
+      "1536x1024",
+    );
+    const metadata = await sharp(mapped.buffer).metadata();
+    expect(metadata.width).toBe(1536);
+    expect(metadata.height).toBe(1024);
+  });
+
+  it("applies EXIF orientation before choosing the output canvas", async () => {
+    const rotated = await sharp({
+      create: { width: 300, height: 200, channels: 3, background: { r: 236, g: 230, b: 218 } },
+    }).jpeg().withMetadata({ orientation: 6 }).toBuffer();
+    expect(await outputSizeForSource({ buffer: rotated, contentType: "image/jpeg" })).toBe("1024x1536");
   });
 
   it("polls a pending prediction until Replicate returns an output", async () => {

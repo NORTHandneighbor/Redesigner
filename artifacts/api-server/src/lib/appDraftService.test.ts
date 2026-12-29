@@ -95,9 +95,8 @@ describe("app draft flow — private storage and all provider transport mocked",
     expect(prompt).toContain("never mirror, rearrange modules or convert a backed return into another chaise");
     expect(prompt).toContain("do not reframe, zoom, raise the viewpoint or resize openings");
     expect(state.compilerWordCount).toBe(prompt.trim().split(/\s+/).length);
-    expect(state.compilerWordCount).toBeLessThanOrEqual(450);
-    // This fixture is illustrative; the user's exact screenshot text is not available.
-    expect(state.compilerWordCount).toBe(327);
+    expect(state.compilerWordCount).toBeLessThanOrEqual(700);
+    expect(prompt).toContain("warm, golden, cozy editorial lighting");
     expect(state.products.map((p: { placementIntent: string }) => p.placementIntent)).toEqual(data.products.map(p => p.placementIntent));
     expect(fetchMock).not.toHaveBeenCalled();
     // Transport changes must really reach compilation, not a cached preparation.
@@ -128,7 +127,10 @@ describe("app draft flow — private storage and all provider transport mocked",
     const claim = await service.claim(state.id);
     await service.run(claim);
     expect(await service.status(state.id)).toMatchObject({ status: "draft-review-required", approved: false });
-    expect(await deps.read(state.id, "draft.png")).toEqual(output);
+    const savedDraft = await deps.read(state.id, "draft.png");
+    const sourceSize = await sharp(await deps.read(state.id, "original-room.png")).metadata();
+    const draftSize = await sharp(savedDraft).metadata();
+    expect(draftSize.width! / draftSize.height!).toBeCloseTo(sourceSize.width! / sourceSize.height!, 2);
     const receipt = JSON.parse((await deps.read(state.id, "completion-receipt.json")).toString());
     expect(receipt).toMatchObject({ liveGradingCalls: 0, planningCalls: 0, corrections: 0, retries: 0, registeredProductionJob: false, automaticRecovery: false });
     expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -204,7 +206,9 @@ describe("app draft flow — private storage and all provider transport mocked",
     await request(app).get(`/api/image-gen/drafts/${id}`).set("X-Draft-Token", token).expect(200);
     const download = await request(app).get(`/api/image-gen/drafts/${id}/assets/draft.png`).set("X-Draft-Token", token).expect(200);
     expect(download.headers["content-type"]).toContain("image/png");
-    expect(download.body).toEqual(output);
+    const sourceSize = await sharp(await deps.read(id, "original-room.png")).metadata();
+    const draftSize = await sharp(download.body).metadata();
+    expect(draftSize.width! / draftSize.height!).toBeCloseTo(sourceSize.width! / sourceSize.height!, 2);
     await request(app).post(`/api/image-gen/drafts/${id}/execute`).set("X-Draft-Token", token)
       .set("X-Draft-Intent", "single-attempt-no-grading").expect(409);
     expect(fetchMock).toHaveBeenCalledTimes(2);

@@ -42,7 +42,9 @@ describe("customer keep categories and automatic catalog casting", () => {
     ];
     const change = changeCategoriesAfterKeep("living-room", ["accent-chairs", "coffee-table", "side-tables", "rug", "lighting", "decor-plants"]);
     const picked = selectCustomerCatalogProducts(catalog, "living-room", change);
-    expect(picked.map(item => item.id)).toEqual(["sofa-1", "console-1", "curtain-1"]);
+    expect(picked.map(item => item.id)).toEqual(["sofa-1", "curtain-1"]);
+    expect(picked.map(item => item.id)).not.toContain("foyer-1");
+    expect(picked.map(item => item.id)).not.toContain("console-1");
     expect(selectCustomerCatalogProducts(catalog, "entryway", changeCategoriesAfterKeep("entryway", [])).map(item => item.id))
       .toContain("foyer-1");
   });

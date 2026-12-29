@@ -133,7 +133,9 @@ describe("Design Director V2 renderer compiler", () => {
       freshPromptPolicy: "north-neighbor-v2",
     });
     expect(compiled.prompt).not.toMatch(/Preserve the source lighting|Remove every photographed movable furnishing/i);
-    expect(compiled.wordCount).toBeLessThanOrEqual(325);
+    expect(compiled.wordCount).toBeLessThanOrEqual(560);
+    expect(compiled.prompt).toContain("warm, golden, cozy editorial lighting");
+    expect(compiled.prompt).toContain("2700K");
     expect(compiled.prompt).toContain("Replace only planned movable items");
     expect(compiled.prompt).toContain("keep every other photographed item's identity, position and scale");
     expect(compiled.prompt).toContain("Add selected products only");

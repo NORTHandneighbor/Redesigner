@@ -1,8 +1,10 @@
 import type { DesignDirectorPlan } from "./designDirectorPlanV2.js";
 import type { V2RendererCatalogCandidate } from "./designDirectorRendererV2.js";
 import {
-  NORTH_NEIGHBOR_GROUNDING, NORTH_NEIGHBOR_LIGHTING, NORTH_NEIGHBOR_STYLE,
+  NORTH_NEIGHBOR_CAMERA, NORTH_NEIGHBOR_GROUNDING, NORTH_NEIGHBOR_LIGHTING,
+  NORTH_NEIGHBOR_PRODUCT_FIDELITY, NORTH_NEIGHBOR_STYLE,
 } from "./northNeighborDesignerBrief.js";
+import { productConfigurationNote } from "./draftSectionalConfiguration.js";
 
 export const DRAFT_USER_BRIEF_POLICY_V1 = "full-user-intent-v1" as const;
 export const DRAFT_USER_BRIEF_POLICY = "customer-change-categories-v2" as const;
@@ -12,6 +14,7 @@ export interface CustomerDesignerBriefContext {
   roomFacts: string[];
   architectureRequest: string;
   productPlacements: string[];
+  roomRules?: string[];
 }
 
 /** Explicit app drafts only. The v1 branch is retained for already-frozen projects. */
@@ -29,7 +32,7 @@ export function draftUserRendererBodies(
       ...sectionalLocks,
     ].join(" "),
     "Use exact catalog finishes. Preserve fixed finishes. Keep circulation clear; fit is unverified.",
-    "Preserve source lighting, natural illumination and fixed lighting hardware.",
+    NORTH_NEIGHBOR_LIGHTING,
   ];
   const dimensions = (p: V2RendererCatalogCandidate) => {
     const parts = [["width", p.widthIn], ["depth", p.depthIn], ["height", p.heightIn]]
@@ -39,7 +42,7 @@ export function draftUserRendererBodies(
   };
   return [
     [
-      "Edit Image 1. Relight the whole scene; lighting correction is required and is not an architecture change. Keep camera position, framing, perspective, windows, doors, ceiling, wall positions, and fixed architecture unchanged. Change only items in the selected categories. Keep every other photographed item's identity, position, and scale. Do not copy the original photo's dim, flat, or color-cast lighting.",
+      `Edit Image 1. ${NORTH_NEIGHBOR_CAMERA} Relight the whole scene; lighting correction is required and is not an architecture change. Keep camera position, framing, perspective, windows, doors, ceiling, wall positions, and fixed architecture unchanged. Change only items in the selected categories. Keep every other photographed item's identity, position, and scale. Do not copy the original photo's dim, flat, or color-cast lighting.`,
       customerBrief.architectureRequest
         ? `The customer's only architectural exception is: ${customerBrief.architectureRequest}. Change only that feature; preserve all other architecture.`
         : "No architectural changes are authorized.",
@@ -51,9 +54,10 @@ export function draftUserRendererBodies(
       `Customer Direction (verbatim, subordinate to preservation): ${plan.designIntent}`,
     ].join(" "),
     [
-      "Use only these exact selected North + Neighbor catalog products; no invented, substitute, or unselected products. Supporting styling uses selected products in selected categories only.",
+      `Use only these exact selected North + Neighbor catalog products; no invented, substitute, or unselected products. Supporting styling uses selected products in selected categories only. ${NORTH_NEIGHBOR_PRODUCT_FIDELITY}`,
       ...products.map((p, i) =>
-        `${p.name} (Image ${i + 2}): ${customerBrief.productPlacements[i] ?? `Add this product. Customer placement note (verbatim): ${plan.catalogSelections[i]!.placementIntent}. Do not replace or remove existing items; keep each existing item's identity, position, and scale. Relight the scene.`} ${dimensions(p)}`),
+        `${p.name} (Image ${i + 2}): ${customerBrief.productPlacements[i] ?? `Add this product. Customer placement note (verbatim): ${plan.catalogSelections[i]!.placementIntent}. Do not replace or remove existing items; keep each existing item's identity, position, and scale. Relight the scene.`} ${dimensions(p)} ${productConfigurationNote(p)}`),
+      ...(customerBrief.roomRules ?? []),
       ...sectionalLocks,
     ].join(" "),
     `${NORTH_NEIGHBOR_STYLE} ${NORTH_NEIGHBOR_GROUNDING} Keep circulation clear; physical fit remains unverified.`,
