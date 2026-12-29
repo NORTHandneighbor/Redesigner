@@ -46,7 +46,21 @@ afterEach(() => { expect(fetch).not.toHaveBeenCalled(); vi.unstubAllGlobals(); }
 
 describe("customer selections: existing planner + mocked assets/planning/rendering only", () => {
   it.each([4, 7, 8, 12])("saves all %s selections with blank preferences and reopens the whole estimated proposal", async count => {
-    const saved = await service.prepare(data(count));
+      const request = data(count);
+      if (count === 7) {
+        request.direction = "Keep my walnut desk exactly as photographed and retain the original clear walkway.";
+        request.products[1]!.placementIntent = "Hang the selected curtains at the existing window.";
+        const varied = [
+          ["Linen sectional", "sofa"], ["Oatmeal curtains", "curtains"], ["Jute area rug", "rug"],
+          ["Oak accent chair", "chair"], ["Everett console table", "console"], ["Aged brass lamp", "lamp"],
+          ["Natural planter", "plant"],
+        ];
+        d.product = vi.fn(async productId => {
+          const [name, category] = varied[ids.indexOf(productId)]!;
+          return { candidate: { id: productId, name, category }, bytes: image };
+        });
+      }
+      const saved = await service.prepare(request);
     expect(saved.status).toBe("analysis-required");
     expect(saved.proposal).toBeUndefined();
     expect(d.analyzeRoom).not.toHaveBeenCalled();
@@ -69,10 +83,19 @@ describe("customer selections: existing planner + mocked assets/planning/renderi
     } else {
       const prepared = await service.prepareSelection(state.id);
       expect(prepared.status).toBe("prepared");
+      expect(prepared.compilerWordCount).toBeLessThanOrEqual(850);
       const body = JSON.parse((await d.read(state.id, "outbound-request-body.json")).toString()).input;
       expect(body.input_images).toHaveLength(count + 1);
       for (const item of state.proposal!.items) expect(body.prompt).toContain(item.placementIntent);
-      expect(body.prompt).toContain("do not reframe, zoom, raise the viewpoint or resize openings");
+      expect(body.prompt).toContain("camera position, framing, perspective, windows, doors, ceiling, wall positions, and fixed architecture unchanged");
+      expect(body.prompt).not.toContain("PERSISTED ROOM ANALYSIS + AUTHORITATIVE MEASUREMENTS");
+      if (count === 7) {
+        expect(body.prompt).toContain(request.direction);
+        expect(body.prompt).toContain(request.products[1]!.placementIntent);
+        expect(body.prompt).toContain("Linen sectional");
+        expect(body.prompt).toContain("Oatmeal curtains");
+        expect(body.prompt).toContain("warm inviting glow");
+      }
       expect(await service.prepareSelection(state.id)).toEqual(prepared);
     }
   });

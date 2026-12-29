@@ -172,6 +172,7 @@ export async function prepareDraftOnlyRender(input: FrozenDraftInput): Promise<P
     freshCatalogFurnishing: true,
     ...(input.sectionalConfigurationPolicy === DRAFT_SECTIONAL_POLICY
       ? { freshPromptPolicy: "north-neighbor-v2" as const } : {}),
+    ...(!input.sectionalConfigurationPolicy && !fullUserBrief ? { legacyDraftPrompt: true } : {}),
     ...(fullUserBrief
       ? { draftUserInstructions: {
           sectionalLocks: draftSectionalInstructions(input.products.map(p => p.candidate)),

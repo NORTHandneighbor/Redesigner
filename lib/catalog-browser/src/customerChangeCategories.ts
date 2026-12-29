@@ -6,7 +6,8 @@ export type CustomerChangeCategoryId =
   | "wall-art" | "window-treatments" | "decor-plants" | "bed" | "nightstands" | "dresser"
   | "dining-table" | "dining-chairs" | "desk" | "office-chair" | "storage-bookcase"
   | "console-table" | "bench-seating" | "bar-seating" | "kitchen-cart" | "bath-accessories"
-  | "bath-mirror" | "media-console" | "other-furniture" | "outdoor-seating" | "outdoor-table";
+  | "bath-mirror" | "media-console" | "other-furniture" | "outdoor-seating" | "outdoor-table"
+  | "outdoor-other-furniture";
 
 export interface CustomerChangeCategory {
   id: CustomerChangeCategoryId;
@@ -74,7 +75,7 @@ const sets: Record<string, RoomCategorySet> = {
   outdoor: {
     categories: [category("outdoor-seating", "Outdoor seating"), category("outdoor-table", "Outdoor table"),
       category("rug", "Outdoor rug"), category("lighting", "Outdoor lighting"),
-      category("decor-plants", "Planters / decor"), category("other-furniture", "Other outdoor furniture")],
+      category("decor-plants", "Planters / decor"), category("outdoor-other-furniture", "Other outdoor furniture")],
     defaults: ["outdoor-seating", "outdoor-table", "rug", "lighting", "decor-plants"],
   },
 };
@@ -134,6 +135,8 @@ export function productMatchesCustomerChangeCategory(
     case "outdoor-seating": return ["sofas-sectionals", "chairs", "benches"].includes(subcategory) &&
       (product.roomTypes?.some(room => room.toLowerCase() === "outdoor") === true || productHas(product, /\b(?:outdoor|patio)\b/i));
     case "outdoor-table": return ["dining-tables", "coffee-tables", "side-tables"].includes(subcategory) &&
+      (product.roomTypes?.some(room => room.toLowerCase() === "outdoor") === true || productHas(product, /\b(?:outdoor|patio)\b/i));
+    case "outdoor-other-furniture": return subcategory === "other-furniture" &&
       (product.roomTypes?.some(room => room.toLowerCase() === "outdoor") === true || productHas(product, /\b(?:outdoor|patio)\b/i));
   }
 }

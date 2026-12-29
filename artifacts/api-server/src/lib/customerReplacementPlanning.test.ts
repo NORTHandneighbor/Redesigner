@@ -119,6 +119,14 @@ describe("furnished living-room replacement planning — no providers", () => {
     a.observations.usableFurnitureZones[1].blockedBy.push("built-in-media");
     expect(plan(a).items.find(i => i.productId === "media")?.action).toBe("review");
   });
+  it("only makes a photographed freestanding media console replaceable when its category is selected, never the TV", () => {
+    const a = furnishedLivingRoom();
+    const selected = replacementCandidates(a.observations, ["media-console"]);
+    expect(selected.some(candidate => candidate.existingObjectIds.includes("existing-media-unit"))).toBe(true);
+    expect(selected.some(candidate => candidate.existingObjectIds.includes("existing-tv"))).toBe(false);
+    expect(replacementCandidates(a.observations, ["storage-bookcase"])
+      .some(candidate => candidate.existingObjectIds.includes("existing-media-unit"))).toBe(false);
+  });
   it("does not let another item rely on a replacement that was downgraded to review", () => {
     const a = furnishedLivingRoom();
     a.observations.existingFurniture.push({ ...a.observations.existingFurniture[0],

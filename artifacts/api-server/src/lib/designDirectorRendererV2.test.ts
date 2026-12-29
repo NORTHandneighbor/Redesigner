@@ -130,11 +130,13 @@ describe("Design Director V2 renderer compiler", () => {
       originalRoomImage: "https://example.com/room.jpg",
       eligibleCatalogCandidates: [lampBase, lampShade],
       freshCatalogFurnishing: true,
+      freshPromptPolicy: "north-neighbor-v2",
     });
     expect(compiled.prompt).not.toMatch(/Preserve the source lighting|Remove every photographed movable furnishing/i);
-    expect(compiled.prompt).toContain("Change only movable items named in the accepted plan");
-    expect(compiled.prompt).toContain("Keep every other photographed item exactly in place");
-    expect(compiled.prompt).toContain("Add only the exact selected catalog products");
+    expect(compiled.wordCount).toBeLessThanOrEqual(325);
+    expect(compiled.prompt).toContain("Replace only movable items named in the accepted plan");
+    expect(compiled.prompt).toContain("keep every other photographed item in place, scale and appearance");
+    expect(compiled.prompt).toContain("Add only selected products");
     expect(compiled.prompt).toContain("North + Neighbor style: warm, grounded, relaxed modern");
     expect(compiled.prompt).toContain("warm, inviting glow");
     expect(compiled.prompt).toContain("soft contact shadows");
@@ -182,9 +184,27 @@ describe("Design Director V2 renderer compiler", () => {
       originalRoomImage: "https://example.com/room.jpg",
       eligibleCatalogCandidates: [lampBase],
       freshCatalogFurnishing: true,
+      freshPromptPolicy: "north-neighbor-v2",
     });
-    expect(compiled.prompt).toContain("Add only the exact selected catalog products");
+    expect(compiled.prompt).toContain("Add only selected products");
     expect(compiled.prompt).not.toMatch(/repaint|photographed chair|current desk|unselected sofa|slate|add a plant/i);
+  });
+
+  it("rejects unsafe architecture or global removal language in accepted fresh placements", () => {
+    const unsafe = {
+      ...plan,
+      catalogSelections: [{
+        ...plan.catalogSelections[0]!,
+        productId: lampBase.id!,
+        placementIntent: "Place the lamp near the sofa and repaint the existing walls beige.",
+      }],
+      catalogDecisions: [{ productId: lampBase.id!, decision: "selected" as const, rationale: "Exact catalog product." }],
+    };
+    expect(() => compileV2RendererInput({
+      plan: unsafe, originalRoomImage: "https://example.com/room.jpg",
+      eligibleCatalogCandidates: [lampBase], freshCatalogFurnishing: true,
+      freshPromptPolicy: "north-neighbor-v2",
+    })).toThrow(/rejected a placement/);
   });
 
   it("fails closed instead of compiling a catalog-free fresh render", () => {

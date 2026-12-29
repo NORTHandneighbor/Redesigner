@@ -83,6 +83,8 @@ export interface V2RendererCompilerInput {
   freshCatalogFurnishing?: boolean;
   /** Explicit versioned prompt for newly prepared automatic v2-fresh renders. */
   freshPromptPolicy?: "north-neighbor-v2";
+  /** Recompile a previously frozen draft request without changing its old prompt bytes. */
+  legacyDraftPrompt?: boolean;
   /** Isolated app-draft mode. Normal and archived compilations retain their 325-word contract. */
   draftUserInstructions?: { sectionalLocks: string[]; customerBrief?: CustomerDesignerBriefContext };
 }
@@ -114,8 +116,8 @@ function catalogDimensions(candidate: V2RendererCatalogCandidate): string {
     .flatMap(([name, value]) => typeof value === "number" && Number.isFinite(value) && value > 0
       ? [`${name} ${value} in`] : []);
   return dimensions.length
-    ? ` Recorded catalog dimensions: ${dimensions.join(" × ")}.`
-    : " Catalog dimensions are unrecorded; preserve Image proportions.";
+    ? ` Dimensions: ${dimensions.join(" × ")}.`
+    : " Dimensions unrecorded; preserve Image proportions.";
 }
 
 function catalogParagraph(plan: DesignDirectorPlan, selected: V2RendererCatalogCandidate[]): string {
@@ -205,7 +207,7 @@ function freshCatalogParagraph(plan: DesignDirectorPlan, selected: V2RendererCat
     throw new Error("Fresh-catalog renderer requires at least one selected verified catalog product");
   }
   return [
-    "Match each referenced product's exact silhouette, proportions, scale, construction, materials, color, texture and finish.",
+    "Match selected product silhouettes, proportions, materials, color, texture and finish exactly.",
     ...selected.map((candidate, index) =>
       `Image ${index + 2}, ${rendererProductName(candidate)}: ${plan.catalogSelections[index]!.placementIntent}.${catalogDimensions(candidate)}`),
   ].join(" ");
@@ -272,6 +274,7 @@ function compilePrompt(
   freshCatalogFurnishing = false,
   draftUserInstructions?: { sectionalLocks: string[]; customerBrief?: CustomerDesignerBriefContext },
   freshPromptPolicy?: "north-neighbor-v2",
+  legacyDraftPrompt = false,
 ): { prompt: string; semanticSummary: V2RendererCompilation["semanticSummary"] } {
   assertSource(plan, candidates);
   const selected = selectedCandidates(plan, candidates);
@@ -292,7 +295,7 @@ function compilePrompt(
     "Image 1 fixes the camera, crop, perspective, windows, doors, ceiling, walls and permanent geometry. Keep frames and proportions unchanged; do not reframe, zoom, move the camera or resize openings. Catalog references show products only. Change only movable items named in the accepted plan; add only selected products; preserve everything else exactly in place, scale and appearance.",
   ].join(" ");
   const northNeighborAuthority =
-    "Image 1 fixes camera, framing, perspective, windows, doors, ceiling, walls and permanent architecture; keep them unchanged. Replace only movable items named in the accepted plan; keep every other photographed item in place, scale and appearance. Add only selected products.";
+    "Image 1 fixes camera, framing, perspective, windows, doors, ceiling, walls and fixed architecture; keep them unchanged. Replace only planned movable items; keep all other photographed items' position, scale and appearance. Add selected products only.";
   const freshCatalogOnly =
     "Add only the exact selected catalog products; no invented or unselected products.";
   if (draftUserInstructions && !freshCatalogFurnishing)
@@ -325,7 +328,7 @@ function compilePrompt(
   }
   const maximum = draftUserInstructions?.customerBrief
     ? CUSTOMER_CHANGE_PROMPT_WORD_LIMIT
-    : draftUserInstructions ? DRAFT_CONFIGURATION_WORD_LIMIT : V2_RENDERER_WORD_BUDGET.hardMaximum;
+    : draftUserInstructions || legacyDraftPrompt ? DRAFT_CONFIGURATION_WORD_LIMIT : V2_RENDERER_WORD_BUDGET.hardMaximum;
   if (wordCount(prompt) > maximum && draftUserInstructions) {
     throw new Error(`Draft prompt compiled to ${wordCount(prompt)} words; maximum ${maximum}. No instructions were truncated. Shorten Direction or placement notes explicitly; catalog configuration and room/camera locks are retained.`);
   }
@@ -374,6 +377,7 @@ export function compileV2RendererInput(input: V2RendererCompilerInput): V2Render
     input.freshCatalogFurnishing === true,
     input.draftUserInstructions,
     input.freshPromptPolicy,
+    input.legacyDraftPrompt,
   );
   return {
     prompt, wordCount: wordCount(prompt), references, semanticSummary,

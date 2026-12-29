@@ -37,4 +37,5 @@ export const AppDraftStateChangeCategoriesItem = {
   'other-furniture': 'other-furniture',
   'outdoor-seating': 'outdoor-seating',
   'outdoor-table': 'outdoor-table',
+  'outdoor-other-furniture': 'outdoor-other-furniture',
 } as const;

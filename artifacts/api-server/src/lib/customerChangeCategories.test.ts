@@ -39,6 +39,10 @@ describe("customer room-change categories", () => {
     expect(productAllowedForCustomerChanges(otherFurniture, ["other-furniture"])).toBe(true);
     expect(productAllowedForCustomerChanges(mirror, ["decor-plants"])).toBe(true);
     expect(productAllowedForCustomerChanges(mediaConsole, ["console-table"])).toBe(false);
+    expect(productAllowedForCustomerChanges(otherFurniture, ["outdoor-other-furniture"])).toBe(false);
+    expect(productAllowedForCustomerChanges(
+      { ...otherFurniture, roomTypes: ["outdoor"] }, ["outdoor-other-furniture"],
+    )).toBe(true);
   });
 
   it("does not classify a standard sofa as outdoor seating or an office chair as an accent chair", () => {

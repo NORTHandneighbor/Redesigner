@@ -1227,7 +1227,7 @@ export const PrepareAppDraftBody = zod.object({
   "roomType": zod.string().min(1).max(prepareAppDraftBodyRoomTypeMax),
   "direction": zod.string().max(prepareAppDraftBodyDirectionMax).optional(),
   "customerFlow": zod.boolean().optional(),
-  "changeCategories": zod.array(zod.enum(['sofa-sectional', 'accent-chairs', 'coffee-table', 'side-tables', 'rug', 'lighting', 'wall-art', 'window-treatments', 'decor-plants', 'bed', 'nightstands', 'dresser', 'dining-table', 'dining-chairs', 'desk', 'office-chair', 'storage-bookcase', 'console-table', 'bench-seating', 'bar-seating', 'kitchen-cart', 'bath-accessories', 'bath-mirror', 'media-console', 'other-furniture', 'outdoor-seating', 'outdoor-table'])).min(1).max(prepareAppDraftBodyChangeCategoriesMax).optional(),
+  "changeCategories": zod.array(zod.enum(['sofa-sectional', 'accent-chairs', 'coffee-table', 'side-tables', 'rug', 'lighting', 'wall-art', 'window-treatments', 'decor-plants', 'bed', 'nightstands', 'dresser', 'dining-table', 'dining-chairs', 'desk', 'office-chair', 'storage-bookcase', 'console-table', 'bench-seating', 'bar-seating', 'kitchen-cart', 'bath-accessories', 'bath-mirror', 'media-console', 'other-furniture', 'outdoor-seating', 'outdoor-table', 'outdoor-other-furniture'])).min(1).max(prepareAppDraftBodyChangeCategoriesMax).optional(),
   "measurements": zod.object({
   "roomWidthFt": zod.number().gt(prepareAppDraftBodyMeasurementsRoomWidthFtExclusiveMin).max(prepareAppDraftBodyMeasurementsRoomWidthFtMax).optional(),
   "roomLengthFt": zod.number().gt(prepareAppDraftBodyMeasurementsRoomLengthFtExclusiveMin).max(prepareAppDraftBodyMeasurementsRoomLengthFtMax).optional(),
@@ -1398,7 +1398,7 @@ export const PrepareAppDraftResponse = zod.object({
   "createdAt": zod.string(),
   "roomType": zod.string().optional(),
   "direction": zod.string().optional(),
-  "changeCategories": zod.array(zod.enum(['sofa-sectional', 'accent-chairs', 'coffee-table', 'side-tables', 'rug', 'lighting', 'wall-art', 'window-treatments', 'decor-plants', 'bed', 'nightstands', 'dresser', 'dining-table', 'dining-chairs', 'desk', 'office-chair', 'storage-bookcase', 'console-table', 'bench-seating', 'bar-seating', 'kitchen-cart', 'bath-accessories', 'bath-mirror', 'media-console', 'other-furniture', 'outdoor-seating', 'outdoor-table'])).optional(),
+  "changeCategories": zod.array(zod.enum(['sofa-sectional', 'accent-chairs', 'coffee-table', 'side-tables', 'rug', 'lighting', 'wall-art', 'window-treatments', 'decor-plants', 'bed', 'nightstands', 'dresser', 'dining-table', 'dining-chairs', 'desk', 'office-chair', 'storage-bookcase', 'console-table', 'bench-seating', 'bar-seating', 'kitchen-cart', 'bath-accessories', 'bath-mirror', 'media-console', 'other-furniture', 'outdoor-seating', 'outdoor-table', 'outdoor-other-furniture'])).optional(),
   "compilerWordCount": zod.number().optional(),
   "omittedProductIds": zod.array(zod.string()).optional(),
   "proposal": zod.object({
@@ -1881,7 +1881,7 @@ export const GetAppDraftResponse = zod.object({
   "createdAt": zod.string(),
   "roomType": zod.string().optional(),
   "direction": zod.string().optional(),
-  "changeCategories": zod.array(zod.enum(['sofa-sectional', 'accent-chairs', 'coffee-table', 'side-tables', 'rug', 'lighting', 'wall-art', 'window-treatments', 'decor-plants', 'bed', 'nightstands', 'dresser', 'dining-table', 'dining-chairs', 'desk', 'office-chair', 'storage-bookcase', 'console-table', 'bench-seating', 'bar-seating', 'kitchen-cart', 'bath-accessories', 'bath-mirror', 'media-console', 'other-furniture', 'outdoor-seating', 'outdoor-table'])).optional(),
+  "changeCategories": zod.array(zod.enum(['sofa-sectional', 'accent-chairs', 'coffee-table', 'side-tables', 'rug', 'lighting', 'wall-art', 'window-treatments', 'decor-plants', 'bed', 'nightstands', 'dresser', 'dining-table', 'dining-chairs', 'desk', 'office-chair', 'storage-bookcase', 'console-table', 'bench-seating', 'bar-seating', 'kitchen-cart', 'bath-accessories', 'bath-mirror', 'media-console', 'other-furniture', 'outdoor-seating', 'outdoor-table', 'outdoor-other-furniture'])).optional(),
   "compilerWordCount": zod.number().optional(),
   "omittedProductIds": zod.array(zod.string()).optional(),
   "proposal": zod.object({
@@ -2365,7 +2365,7 @@ export const ExecuteAppDraftResponse = zod.object({
   "createdAt": zod.string(),
   "roomType": zod.string().optional(),
   "direction": zod.string().optional(),
-  "changeCategories": zod.array(zod.enum(['sofa-sectional', 'accent-chairs', 'coffee-table', 'side-tables', 'rug', 'lighting', 'wall-art', 'window-treatments', 'decor-plants', 'bed', 'nightstands', 'dresser', 'dining-table', 'dining-chairs', 'desk', 'office-chair', 'storage-bookcase', 'console-table', 'bench-seating', 'bar-seating', 'kitchen-cart', 'bath-accessories', 'bath-mirror', 'media-console', 'other-furniture', 'outdoor-seating', 'outdoor-table'])).optional(),
+  "changeCategories": zod.array(zod.enum(['sofa-sectional', 'accent-chairs', 'coffee-table', 'side-tables', 'rug', 'lighting', 'wall-art', 'window-treatments', 'decor-plants', 'bed', 'nightstands', 'dresser', 'dining-table', 'dining-chairs', 'desk', 'office-chair', 'storage-bookcase', 'console-table', 'bench-seating', 'bar-seating', 'kitchen-cart', 'bath-accessories', 'bath-mirror', 'media-console', 'other-furniture', 'outdoor-seating', 'outdoor-table', 'outdoor-other-furniture'])).optional(),
   "compilerWordCount": zod.number().optional(),
   "omittedProductIds": zod.array(zod.string()).optional(),
   "proposal": zod.object({
@@ -2851,7 +2851,7 @@ export const PrepareCustomerSelectionResponse = zod.object({
   "createdAt": zod.string(),
   "roomType": zod.string().optional(),
   "direction": zod.string().optional(),
-  "changeCategories": zod.array(zod.enum(['sofa-sectional', 'accent-chairs', 'coffee-table', 'side-tables', 'rug', 'lighting', 'wall-art', 'window-treatments', 'decor-plants', 'bed', 'nightstands', 'dresser', 'dining-table', 'dining-chairs', 'desk', 'office-chair', 'storage-bookcase', 'console-table', 'bench-seating', 'bar-seating', 'kitchen-cart', 'bath-accessories', 'bath-mirror', 'media-console', 'other-furniture', 'outdoor-seating', 'outdoor-table'])).optional(),
+  "changeCategories": zod.array(zod.enum(['sofa-sectional', 'accent-chairs', 'coffee-table', 'side-tables', 'rug', 'lighting', 'wall-art', 'window-treatments', 'decor-plants', 'bed', 'nightstands', 'dresser', 'dining-table', 'dining-chairs', 'desk', 'office-chair', 'storage-bookcase', 'console-table', 'bench-seating', 'bar-seating', 'kitchen-cart', 'bath-accessories', 'bath-mirror', 'media-console', 'other-furniture', 'outdoor-seating', 'outdoor-table', 'outdoor-other-furniture'])).optional(),
   "compilerWordCount": zod.number().optional(),
   "omittedProductIds": zod.array(zod.string()).optional(),
   "proposal": zod.object({
@@ -3337,7 +3337,7 @@ export const AnalyzeCustomerRoomResponse = zod.object({
   "createdAt": zod.string(),
   "roomType": zod.string().optional(),
   "direction": zod.string().optional(),
-  "changeCategories": zod.array(zod.enum(['sofa-sectional', 'accent-chairs', 'coffee-table', 'side-tables', 'rug', 'lighting', 'wall-art', 'window-treatments', 'decor-plants', 'bed', 'nightstands', 'dresser', 'dining-table', 'dining-chairs', 'desk', 'office-chair', 'storage-bookcase', 'console-table', 'bench-seating', 'bar-seating', 'kitchen-cart', 'bath-accessories', 'bath-mirror', 'media-console', 'other-furniture', 'outdoor-seating', 'outdoor-table'])).optional(),
+  "changeCategories": zod.array(zod.enum(['sofa-sectional', 'accent-chairs', 'coffee-table', 'side-tables', 'rug', 'lighting', 'wall-art', 'window-treatments', 'decor-plants', 'bed', 'nightstands', 'dresser', 'dining-table', 'dining-chairs', 'desk', 'office-chair', 'storage-bookcase', 'console-table', 'bench-seating', 'bar-seating', 'kitchen-cart', 'bath-accessories', 'bath-mirror', 'media-console', 'other-furniture', 'outdoor-seating', 'outdoor-table', 'outdoor-other-furniture'])).optional(),
   "compilerWordCount": zod.number().optional(),
   "omittedProductIds": zod.array(zod.string()).optional(),
   "proposal": zod.object({
@@ -3876,7 +3876,7 @@ export const UpdateCustomerMeasurementsResponse = zod.object({
   "createdAt": zod.string(),
   "roomType": zod.string().optional(),
   "direction": zod.string().optional(),
-  "changeCategories": zod.array(zod.enum(['sofa-sectional', 'accent-chairs', 'coffee-table', 'side-tables', 'rug', 'lighting', 'wall-art', 'window-treatments', 'decor-plants', 'bed', 'nightstands', 'dresser', 'dining-table', 'dining-chairs', 'desk', 'office-chair', 'storage-bookcase', 'console-table', 'bench-seating', 'bar-seating', 'kitchen-cart', 'bath-accessories', 'bath-mirror', 'media-console', 'other-furniture', 'outdoor-seating', 'outdoor-table'])).optional(),
+  "changeCategories": zod.array(zod.enum(['sofa-sectional', 'accent-chairs', 'coffee-table', 'side-tables', 'rug', 'lighting', 'wall-art', 'window-treatments', 'decor-plants', 'bed', 'nightstands', 'dresser', 'dining-table', 'dining-chairs', 'desk', 'office-chair', 'storage-bookcase', 'console-table', 'bench-seating', 'bar-seating', 'kitchen-cart', 'bath-accessories', 'bath-mirror', 'media-console', 'other-furniture', 'outdoor-seating', 'outdoor-table', 'outdoor-other-furniture'])).optional(),
   "compilerWordCount": zod.number().optional(),
   "omittedProductIds": zod.array(zod.string()).optional(),
   "proposal": zod.object({
@@ -4393,7 +4393,7 @@ export const UpdateSavedArrangementResponse = zod.object({
   "createdAt": zod.string(),
   "roomType": zod.string().optional(),
   "direction": zod.string().optional(),
-  "changeCategories": zod.array(zod.enum(['sofa-sectional', 'accent-chairs', 'coffee-table', 'side-tables', 'rug', 'lighting', 'wall-art', 'window-treatments', 'decor-plants', 'bed', 'nightstands', 'dresser', 'dining-table', 'dining-chairs', 'desk', 'office-chair', 'storage-bookcase', 'console-table', 'bench-seating', 'bar-seating', 'kitchen-cart', 'bath-accessories', 'bath-mirror', 'media-console', 'other-furniture', 'outdoor-seating', 'outdoor-table'])).optional(),
+  "changeCategories": zod.array(zod.enum(['sofa-sectional', 'accent-chairs', 'coffee-table', 'side-tables', 'rug', 'lighting', 'wall-art', 'window-treatments', 'decor-plants', 'bed', 'nightstands', 'dresser', 'dining-table', 'dining-chairs', 'desk', 'office-chair', 'storage-bookcase', 'console-table', 'bench-seating', 'bar-seating', 'kitchen-cart', 'bath-accessories', 'bath-mirror', 'media-console', 'other-furniture', 'outdoor-seating', 'outdoor-table', 'outdoor-other-furniture'])).optional(),
   "compilerWordCount": zod.number().optional(),
   "omittedProductIds": zod.array(zod.string()).optional(),
   "proposal": zod.object({

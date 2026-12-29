@@ -146,9 +146,11 @@ describe("saved-plan renderer request fixes (generation mocked)", () => {
     const before = JSON.stringify(plan);
     const compilation = compileV2RendererInput({
       plan, originalRoomImage: source, eligibleCatalogCandidates: products, freshCatalogFurnishing: true,
+      freshPromptPolicy: "north-neighbor-v2",
     });
     for (const s of plan.catalogSelections) expect(compilation.prompt).toContain(s.placementIntent);
-    expect(compilation.prompt).toContain("identical frame positions and proportions");
+    expect(compilation.prompt).toContain("keep them unchanged");
+    expect(compilation.wordCount).toBeLessThanOrEqual(325);
     expect(compilation.prompt).not.toContain("room-appropriate position");
     expect(JSON.stringify(plan)).toBe(before);
     vi.stubEnv("REPLICATE_API_TOKEN", "mock-replicate");
