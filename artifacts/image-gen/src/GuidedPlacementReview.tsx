@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CustomerReplacementCandidate, SavedArrangementUpdate } from '@workspace/api-client-react';
 import type { ProposalItem, Status } from './draftUi';
 import './guidedPlacementReview.css';
+import { RevisionNoteField } from './RevisionNoteField';
 
 const MAX = 500;
 type Item = ProposalItem & { replacementOptions?: CustomerReplacementCandidate[] };
@@ -162,8 +163,8 @@ export function GuidedPlacementReview({ status, onSave, onBusyChange, disabled =
                   {c?.kind === 'other' && (
                     <div className="gpr-note">
                       <label htmlFor={`gpr-note-${id}`} className="gpr-hint">Describe where it should go</label>
-                      <textarea id={`gpr-note-${id}`} rows={3} value={text} aria-invalid={over}
-                        onChange={(e) => { setTexts((m) => ({ ...m, [id]: e.target.value })); setAgain(false); }}
+                      <RevisionNoteField id={`gpr-note-${id}`} value={text} aria-invalid={over}
+                        onChange={(value) => { setTexts((m) => ({ ...m, [id]: value })); setAgain(false); }}
                         data-testid={`input-placement-${id}`} />
                       <div className={`gpr-count${over ? ' is-over' : ''}`} role={over ? 'alert' : undefined}>
                         {text.length}/{MAX}{over ? ` — please shorten by ${text.length - MAX}.` : ''}

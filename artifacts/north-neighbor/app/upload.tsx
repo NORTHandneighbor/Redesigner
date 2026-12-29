@@ -19,8 +19,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
 import { useAppContext } from '@/context/AppContext';
-import { useAuth } from '@/context/AuthContext';
-import { requestUploadUrl, createHomeImage, getBaseUrl } from '@workspace/api-client-react';
+import { getBaseUrl } from '@workspace/api-client-react';
+import * as ImageManipulator from 'expo-image-manipulator';
 
 const PHOTO_SOURCE_KEY = '@north_neighbor/last_photo_source';
 type PhotoSource = 'library' | 'camera';
@@ -29,7 +29,6 @@ export default function UploadScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { setCurrentRoomImage } = useAppContext();
-  const { user } = useAuth();
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [imageAspectRatio, setImageAspectRatio] = useState(4 / 3);
   const [isUploading, setIsUploading] = useState(false);
@@ -81,6 +80,7 @@ export default function UploadScreen() {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       quality: 1,
+      preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
     });
 
     if (!result.canceled && result.assets[0]) {
@@ -147,102 +147,50 @@ export default function UploadScreen() {
   const handleContinue = async () => {
     if (!imageUri) return;
 
-    // Guest flow (no account): upload through the public studio endpoint so
-    // the AI can still redesign the real photo. No DB record is created.
-    if (!user) {
-      setIsUploading(true);
-      try {
-        const form = new FormData();
-        if (Platform.OS === 'web') {
-          // Web: fetch the blob from the object/data URI
-          const fileResponse = await fetch(imageUri);
-          const blob = await fileResponse.blob();
-          form.append('file', blob, 'room-photo.jpg');
-        } else {
-          // Native: append the RN file descriptor directly — some file://
-          // and content:// URIs cannot be fetched as blobs.
-          form.append('file', {
-            uri: imageUri,
-            name: 'room-photo.jpg',
-            type: 'image/jpeg',
-          } as unknown as Blob);
-        }
-        const base = getBaseUrl() ?? '';
-        const res = await fetch(`${base}/api/image-gen/upload`, { method: 'POST', body: form });
-        if (res.status === 429) {
-          // Rate limited — surface the server's message and stay on this
-          // screen; continuing would just fail again at the restyle step.
-          const body = await res.json().catch(() => null) as { error?: string } | null;
-          Alert.alert(
-            'Slow down a moment',
-            body?.error ?? 'Too many uploads — please wait a few minutes and try again.',
-          );
-          setIsUploading(false);
-          return;
-        }
-        if (!res.ok) throw new Error(`Upload failed: ${res.status}`);
-        // generateToken is the expiry-enforced capability required for AI
-        // generation; the plain token is only for viewing/shop-the-look.
-        const data = (await res.json()) as { storageKey: string; token: string; generateToken: string };
-        setCurrentRoomImage(imageUri, data.storageKey, null, data.generateToken);
-      } catch (err) {
-        console.error('Guest upload error:', err);
-        // Fall back to local-only preview; designs will show placeholders
-        setCurrentRoomImage(imageUri, null, null);
-      } finally {
-        setIsUploading(false);
-      }
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      router.push('/choose-room');
-      return;
-    }
-
+    // Customer redesigns use the same upload and draft pipeline as the web app.
     setIsUploading(true);
     try {
-      // Step 1: get presigned upload URL
-      const { uploadURL, objectPath } = await requestUploadUrl({
-        name: 'room-photo.jpg',
-        size: 0,
-        contentType: 'image/jpeg',
+      const prepared = await ImageManipulator.manipulateAsync(imageUri, [], {
+        compress: 0.9,
+        format: ImageManipulator.SaveFormat.JPEG,
       });
-
-      // Step 2: upload file directly to GCS
-      const fileResponse = await fetch(imageUri);
-      const blob = await fileResponse.blob();
-      const putResponse = await fetch(uploadURL, {
-        method: 'PUT',
-        body: blob,
-        headers: { 'Content-Type': 'image/jpeg' },
-      });
-      if (!putResponse.ok) {
-        throw new Error(`Upload failed: ${putResponse.status}`);
+      setImageUri(prepared.uri);
+      const form = new FormData();
+      if (Platform.OS === 'web') {
+        const fileResponse = await fetch(prepared.uri);
+        const blob = await fileResponse.blob();
+        form.append('file', blob, 'room-photo.jpg');
+      } else {
+        form.append('file', {
+          uri: prepared.uri,
+          name: 'room-photo.jpg',
+          type: 'image/jpeg',
+        } as unknown as Blob);
       }
-
-      // Step 3: record in DB
-      const record = await createHomeImage({ storageKey: objectPath });
-
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      setCurrentRoomImage(imageUri, record.storageKey, record.id);
-      router.push('/choose-room');
+      const base = getBaseUrl() ?? '';
+      const res = await fetch(`${base}/api/image-gen/upload`, { method: 'POST', body: form });
+      if (res.status === 429) {
+        const body = await res.json().catch(() => null) as { error?: string } | null;
+        Alert.alert(
+          'Slow down a moment',
+          body?.error ?? 'Too many uploads — please wait a few minutes and try again.',
+        );
+        setIsUploading(false);
+        return;
+      }
+      if (!res.ok) throw new Error(`Upload failed: ${res.status}`);
+      const data = (await res.json()) as { storageKey: string; token: string; generateToken: string };
+      setCurrentRoomImage(prepared.uri, data.storageKey, null, data.generateToken);
     } catch (err) {
-      console.error('Upload error:', err);
-      Alert.alert(
-        'Upload failed',
-        'Could not save your photo. You can still continue without saving.',
-        [
-          {
-            text: 'Continue anyway',
-            onPress: () => {
-              setCurrentRoomImage(imageUri, null, null);
-              router.push('/choose-room');
-            },
-          },
-          { text: 'Try again', style: 'cancel' },
-        ],
-      );
+      console.error('Room photo upload error:', err);
+      Alert.alert('Upload failed', 'Could not save your photo. Please try again.');
+      setIsUploading(false);
+      return;
     } finally {
       setIsUploading(false);
     }
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    router.push('/choose-room');
   };
 
   const canContinue = !!imageUri && !isUploading;

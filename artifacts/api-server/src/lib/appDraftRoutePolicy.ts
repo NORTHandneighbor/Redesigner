@@ -1,12 +1,11 @@
-import { previewBackgroundTasksPaused, previewDiagnosticsOnly } from "./previewDiagnostics.js";
-
-/** Production exposes customer drafts; development keeps its existing preview gate. */
+/** Customer drafts stay available in development and production.
+ * The preview diagnostics flag pauses provider calls; it must not hide the routes. */
 export function appDraftRoutePolicy(
   env: Record<string, string | undefined> = process.env,
 ): { enabled: boolean; customerOnly: boolean } {
   const customerOnly = env.NODE_ENV === "production";
   return {
-    enabled: customerOnly || (previewDiagnosticsOnly(env) && previewBackgroundTasksPaused(env)),
+    enabled: customerOnly || env.NODE_ENV === "development" || env.NODE_ENV === "test",
     customerOnly,
   };
 }

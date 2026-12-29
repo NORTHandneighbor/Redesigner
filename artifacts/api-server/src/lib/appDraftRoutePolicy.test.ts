@@ -10,13 +10,14 @@ describe("customer draft environment and endpoint policy", () => {
         .toEqual({ enabled: true, customerOnly: true });
     },
   );
-  it("preserves the existing paused development preview", () => {
+  it("keeps customer drafts available in development even when generation is paused", () => {
     expect(appDraftRoutePolicy({ NODE_ENV: "development", REDESIGN_PREVIEW_DIAGNOSTICS_ONLY: "true" }))
       .toEqual({ enabled: true, customerOnly: false });
+    expect(appDraftRoutePolicy({ NODE_ENV: "development", REDESIGN_PREVIEW_DIAGNOSTICS_ONLY: "false" }))
+      .toEqual({ enabled: true, customerOnly: false });
   });
-  it.each([{}, { NODE_ENV: "development" }, { NODE_ENV: "test" },
-    { NODE_ENV: "development", REDESIGN_AUTOMATIC_BACKGROUND_TASKS_PAUSED: "true" }])(
-    "fails closed outside production and the diagnostic preview: %j", env => {
+  it.each([{}, { NODE_ENV: "staging" }])(
+    "fails closed outside development, test, and production: %j", env => {
       expect(appDraftRoutePolicy(env)).toEqual({ enabled: false, customerOnly: false });
     },
   );

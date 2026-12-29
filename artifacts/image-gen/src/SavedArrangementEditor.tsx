@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SavedArrangementUpdate } from '@workspace/api-client-react';
 import { btn, danger, field, ghost, line, notice, type Status } from './draftUi';
+import { RevisionNoteField } from './RevisionNoteField';
 
 type Cls = 'permanent' | 'removable' | 'unknown';
 type Option = { observationId: string; description: string | null; wallId?: string | null; position?: string | null; confidence: string; provenance: string };
@@ -116,9 +117,10 @@ export function SavedArrangementEditor({ status, onSave, onBusyChange, customer 
             return (
               <div key={p.id}>
                 <label htmlFor={`note-${p.id}`} style={{ fontSize: 14 }}><strong>{p.name}</strong> placement note</label>
-                <textarea id={`note-${p.id}`} rows={3} style={{ ...field, borderColor: over ? danger : line, marginTop: 4 }} value={v} disabled={busy || disabled}
+                <RevisionNoteField id={`note-${p.id}`} style={{ ...field, borderColor: over ? danger : line, marginTop: 4 }} value={v} disabled={busy || disabled}
                   aria-invalid={over} aria-describedby={`note-count-${p.id}`}
-                  onChange={(e) => { setNotes((n) => ({ ...n, [p.id]: e.target.value })); setOk(false); }}
+                  onChange={(value) => { setNotes((n) => ({ ...n, [p.id]: value })); setOk(false); }}
+                  onSubmit={() => void save()}
                   data-testid={`placement-note-${p.id}`} />
                 <div id={`note-count-${p.id}`} style={{ fontSize: 12, color: over ? danger : undefined }} role={over ? 'alert' : undefined}>
                   {v.length}/{MAX} characters{over ? `. Shorten by ${v.length - MAX} to save; nothing is trimmed for you.` : ''}{edited(v, baseNotes[p.id] ?? '') ? ' (unsaved)' : ''}

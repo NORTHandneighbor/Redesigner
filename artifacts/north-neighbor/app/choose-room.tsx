@@ -13,6 +13,7 @@ import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
 import { useAppContext } from '@/context/AppContext';
+import { customerChangeCategoriesForRoom, type CustomerChangeCategoryId } from '@/lib/customerCatalog';
 
 /** Room types accepted by the restyle API (keep in sync with the API enum). */
 const ROOM_TYPES: { id: string; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
@@ -21,20 +22,23 @@ const ROOM_TYPES: { id: string; label: string; icon: keyof typeof Ionicons.glyph
   { id: 'dining-room', label: 'Dining Room', icon: 'wine-outline' },
   { id: 'bedroom', label: 'Bedroom', icon: 'bed-outline' },
   { id: 'bathroom', label: 'Bathroom', icon: 'water-outline' },
-  { id: 'play-room', label: 'Play Room', icon: 'game-controller-outline' },
   { id: 'home-office', label: 'Home Office', icon: 'laptop-outline' },
+  { id: 'entryway', label: 'Entryway', icon: 'enter-outline' },
+  { id: 'outdoor', label: 'Outdoor', icon: 'leaf-outline' },
 ];
 
 export default function ChooseRoomScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { setRoomType } = useAppContext();
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>('living-room');
+  const [keepCategories, setKeepCategories] = useState<CustomerChangeCategoryId[]>([]);
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
   const bottomPad = Platform.OS === 'web' ? 34 : insets.bottom;
 
   const handleSelect = (id: string) => {
     setSelected(id);
+    setKeepCategories([]);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
@@ -42,7 +46,7 @@ export default function ChooseRoomScreen() {
     if (!selected) return;
     setRoomType(selected);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    router.push('/room-measurements');
+    router.push({ pathname: '/redesign', params: { roomType: selected, keep: keepCategories.join(',') } } as never);
   };
 
   return (
@@ -58,7 +62,7 @@ export default function ChooseRoomScreen() {
 
       <ScrollView contentContainerStyle={ss.scroll} showsVerticalScrollIndicator={false}>
         <Text style={[ss.subtitle, { color: colors.mutedForeground }]}>
-          We'll keep the redesign true to how the room is used
+          Pick the room type, then optionally keep anything that should stay exactly as it is.
         </Text>
 
         {/* Progress dots */}
@@ -117,6 +121,28 @@ export default function ChooseRoomScreen() {
           })}
         </View>
 
+        {selected && (
+          <View style={{ marginTop: 22 }}>
+            <Text style={[ss.headerTitle, { color: colors.foreground, marginBottom: 8 }]}>Keep anything?</Text>
+            <Text style={[ss.subtitle, { color: colors.mutedForeground }]}>
+              Nothing is selected by default, so the movable pieces get restyled.
+            </Text>
+            {customerChangeCategoriesForRoom(selected).categories.map(category => {
+              const checked = keepCategories.includes(category.id);
+              return (
+                <Pressable
+                  key={category.id}
+                  onPress={() => setKeepCategories(current => checked ? current.filter(id => id !== category.id) : [...current, category.id])}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}
+                >
+                  <Ionicons name={checked ? 'checkbox' : 'square-outline'} size={22} color={colors.primary} />
+                  <Text style={{ color: colors.foreground, fontFamily: 'Inter_400Regular' }}>{category.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+
         <View style={{ height: Platform.OS === 'web' ? 34 + 84 : 120 }} />
       </ScrollView>
 
@@ -135,7 +161,7 @@ export default function ChooseRoomScreen() {
           ]}
         >
           <Text style={[ss.continueBtnText, { color: selected ? '#fff' : colors.mutedForeground }]}>
-            CONTINUE
+            Redesign my room
           </Text>
         </Pressable>
       </View>

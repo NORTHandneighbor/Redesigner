@@ -28,6 +28,10 @@ export function previewProviderRoute(method: string, path: string): boolean {
     /^\/home-images\/[^/]+\/restyle$/,
     /^\/internal\/design-director-v2\/jobs$/,
     /^\/catalog\/backfill-visual-attributes$/,
+    // The web and mobile customer pipeline. These were previously left open
+    // while /restyle was paused, so one client could generate and another could not.
+    /^\/image-gen\/drafts$/,
+    /^\/image-gen\/drafts\/[^/]+\/(?:analyze|prepare|execute|prepare-revision|revise)$/,
   ].some(pattern => pattern.test(normalized));
 }
 
