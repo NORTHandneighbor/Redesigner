@@ -535,6 +535,8 @@ export const AppDraftPreparationInputChangeCategoriesItem = {
   'kitchen-cart': 'kitchen-cart',
   'bath-accessories': 'bath-accessories',
   'bath-mirror': 'bath-mirror',
+  'media-console': 'media-console',
+  'other-furniture': 'other-furniture',
   'outdoor-seating': 'outdoor-seating',
   'outdoor-table': 'outdoor-table',
 } as const;
@@ -687,6 +689,8 @@ export const AppDraftStateChangeCategoriesItem = {
   'kitchen-cart': 'kitchen-cart',
   'bath-accessories': 'bath-accessories',
   'bath-mirror': 'bath-mirror',
+  'media-console': 'media-console',
+  'other-furniture': 'other-furniture',
   'outdoor-seating': 'outdoor-seating',
   'outdoor-table': 'outdoor-table',
 } as const;
