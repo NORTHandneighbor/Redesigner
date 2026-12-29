@@ -303,9 +303,9 @@ describe("saved customer photo analysis and measurement workflow — no image ge
     expect(d.proposeLayout).not.toHaveBeenCalled();
     await service.prepareSelection(saved.id);
     const payload = JSON.parse((await d.read(saved.id, "outbound-request-body.json")).toString()).input;
-    expect(payload.prompt).toContain(JSON.stringify(complete.roomAnalysis));
-    expect(payload.prompt).toContain("Preserve the original camera viewpoint");
-    expect(payload.prompt).toContain("No architectural modification is authorized");
+    expect(payload.prompt).not.toContain(JSON.stringify(complete.roomAnalysis));
+    expect(payload.prompt).toContain("camera position, framing, perspective, windows, doors, ceiling, wall positions, and fixed architecture unchanged");
+    expect(payload.prompt).toContain("No architectural changes are authorized");
     expect(payload.input_images).toHaveLength(2);
     expect(d.execute).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
@@ -429,9 +429,9 @@ describe("saved customer photo analysis and measurement workflow — no image ge
     expect(complete.proposal!.conflicts.some(c => c.code === "architecture-preference")).toBe(false);
     await service.prepareSelection(complete.id);
     const body = JSON.parse((await d.read(complete.id, "outbound-request-body.json")).toString()).input;
-    expect(body.prompt).toContain("The ONLY authorized architectural exception");
+    expect(body.prompt).toContain("The customer's only architectural exception is:");
     expect(body.prompt).toContain(data.architectureRequest);
-    expect(body.prompt).toContain("No other feature or camera change is authorized");
+    expect(body.prompt).toContain("Change only that feature; preserve all other architecture");
     expect(d.execute).not.toHaveBeenCalled();
   });
 });

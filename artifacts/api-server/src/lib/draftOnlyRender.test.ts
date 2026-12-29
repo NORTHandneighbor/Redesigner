@@ -8,6 +8,7 @@ import {
   prepareDraftOnlyRender, executeDraftOnlyRender, assertDraftOnlyOutbound, sha256,
   type FrozenDraftInput, type PreparedDraft,
 } from "./draftOnlyRender.js";
+import { DRAFT_SECTIONAL_POLICY } from "./draftSectionalConfiguration.js";
 
 const historical = JSON.parse(readFileSync(new URL(
   "../../../../attached_assets/saved-plan-render-5ef32973-0018-482e-8be7-65bd5055afd9-evidence.json",
@@ -29,6 +30,7 @@ beforeEach(async () => {
     outputDir: path.join(dir, "run"),
     plan: structuredClone(historical.preflight.validation.plan),
     expectedPlanHash: historical.planHash,
+    sectionalConfigurationPolicy: DRAFT_SECTIONAL_POLICY,
     source: { bytes: png, sha256: sha256(png) },
     products: trace.selectedProducts.map((candidate: { id: string }) => ({
       candidate, bytes: png, sha256: sha256(png),
@@ -108,11 +110,9 @@ describe("isolated draft-only stopping point (all provider calls mocked)", () =>
   it.each([
     "Center the exact Everett Long Wood Foyer Table on the clear back-wall span opposite the Macy's Radley Couch, leaving the tabletop and shelf unstyled.",
     "facing the back wall",
-    "camera/crop/perspective/room geometry/openings/ceiling and permanent architecture exactly",
-    "Image 1 alone controls camera pose, crop, lens perspective and fixed geometry",
-    "Keep window/door frames, arch crowns, vents, fan and ceiling-wall junctions at identical frame positions and proportions",
-    "do not reframe, zoom, raise the viewpoint or resize openings",
-    "Do not alter architecture, openings, flooring, walls, trim, or fixed finishes",
+    "Image 1 fixes camera, framing, perspective, windows, doors, ceiling, walls and fixed architecture",
+    "Replace only planned movable items",
+    "keep all other photographed items' position, scale and appearance",
   ])("fails closed if outbound instructions lose %s", async required => {
     const prepared = await prepareDraftOnlyRender(input);
     const payload = JSON.parse(prepared.body);

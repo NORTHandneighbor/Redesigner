@@ -134,11 +134,11 @@ describe("Design Director V2 renderer compiler", () => {
     });
     expect(compiled.prompt).not.toMatch(/Preserve the source lighting|Remove every photographed movable furnishing/i);
     expect(compiled.wordCount).toBeLessThanOrEqual(325);
-    expect(compiled.prompt).toContain("Replace only movable items named in the accepted plan");
-    expect(compiled.prompt).toContain("keep every other photographed item in place, scale and appearance");
-    expect(compiled.prompt).toContain("Add only selected products");
+    expect(compiled.prompt).toContain("Replace only planned movable items");
+    expect(compiled.prompt).toContain("keep all other photographed items' position, scale and appearance");
+    expect(compiled.prompt).toContain("Add selected products only");
     expect(compiled.prompt).toContain("North + Neighbor style: warm, grounded, relaxed modern");
-    expect(compiled.prompt).toContain("warm, inviting glow");
+    expect(compiled.prompt).toContain("warm inviting glow");
     expect(compiled.prompt).toContain("soft contact shadows");
     expect(compiled.references.map((reference) => reference.kind)).toEqual([
       "original-room", "selected-catalog-product", "selected-catalog-product",
@@ -186,7 +186,7 @@ describe("Design Director V2 renderer compiler", () => {
       freshCatalogFurnishing: true,
       freshPromptPolicy: "north-neighbor-v2",
     });
-    expect(compiled.prompt).toContain("Add only selected products");
+    expect(compiled.prompt).toContain("Add selected products only");
     expect(compiled.prompt).not.toMatch(/repaint|photographed chair|current desk|unselected sofa|slate|add a plant/i);
   });
 

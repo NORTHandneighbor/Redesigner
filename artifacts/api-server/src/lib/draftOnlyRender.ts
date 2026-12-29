@@ -357,8 +357,8 @@ export function assertDraftOnlyOutbound(prepared: PreparedDraft, body: string): 
     } else if (input.sectionalConfigurationPolicy === DRAFT_SECTIONAL_POLICY) {
       for (const required of [
         "Image 1 fixes camera, framing, perspective, windows, doors, ceiling, walls and permanent architecture",
-        "Replace only movable items named in the accepted plan",
-        "keep every other photographed item in place, scale and appearance",
+        "Replace only planned movable items",
+        "keep all other photographed items' position, scale and appearance",
         "North + Neighbor style:",
         "soft contact shadows",
         "warm inviting glow",

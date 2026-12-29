@@ -2,6 +2,7 @@ import type { DesignDirectorPlan } from "./designDirectorPlanV2.js";
 import { draftUserRendererBodies } from "./draftUserRendererBrief.js";
 import type { CustomerDesignerBriefContext } from "./draftUserRendererBrief.js";
 import {
+  NORTH_NEIGHBOR_FRESH_GROUNDING, NORTH_NEIGHBOR_FRESH_LIGHTING,
   NORTH_NEIGHBOR_GROUNDING, NORTH_NEIGHBOR_LIGHTING, NORTH_NEIGHBOR_STYLE,
 } from "./northNeighborDesignerBrief.js";
 import {
@@ -164,7 +165,7 @@ function constrainedFreshRendererPlan(plan: DesignDirectorPlan): DesignDirectorP
     })),
     supportingDesign: [],
     materialDirection: plan.materialDirection,
-    lightingDirection: NORTH_NEIGHBOR_LIGHTING,
+    lightingDirection: NORTH_NEIGHBOR_FRESH_LIGHTING,
     stylingDirection: "Use exact selected catalog products only; no invented or unselected products.",
   };
 }
@@ -307,8 +308,8 @@ function compilePrompt(
       northNeighborAuthority,
       "Follow only the accepted catalog placements; preserve clear circulation. Use exact selected references without substitutes or invented products.",
       freshCatalogParagraph(plan, selected),
-      `${NORTH_NEIGHBOR_STYLE} ${NORTH_NEIGHBOR_GROUNDING}`,
-      NORTH_NEIGHBOR_LIGHTING,
+      `${NORTH_NEIGHBOR_STYLE} ${NORTH_NEIGHBOR_FRESH_GROUNDING}`,
+      NORTH_NEIGHBOR_FRESH_LIGHTING,
     ]
     : [
     freshCatalogFurnishing ? `${V2_ARCHITECTURE_LOCK} ${freshAuthority}` : V2_ARCHITECTURE_LOCK,
