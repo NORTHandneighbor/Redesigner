@@ -376,17 +376,25 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
     } else if (d && d.id === r0.id && d.status) setStatus(d as Status);
     else await fetchStatus(r0);
   };
+  const analyzeLock = useRef<string | null>(null);
   const analyze = async () => {
     if (!ref || !valid || analyzing) return;
     const r0 = ref;
+    if (analyzeLock.current === r0.id) return;
+    analyzeLock.current = r0.id;
     setAnalyzing(true); setAnalyzeErr(null);
     try {
       const r = await fetch(`/api/image-gen/drafts/${encodeURIComponent(r0.id)}/analyze`, { method: 'POST', headers: { 'X-Draft-Token': r0.token } });
+      // A second analyze while the first is still running is expected protection, not a failed redesign.
+      if (r.status === 409) { await fetchStatus(r0); return; }
       if (!r.ok) throw new Error(await errText(r));
       await adopt(await r.json(), r0);
     } catch (e) {
       if (currentRef.current?.id === r0.id) setAnalyzeErr(String((e as Error).message || e));
-    } finally { setAnalyzing(false); }
+    } finally {
+      setAnalyzing(false);
+      if (analyzeLock.current === r0.id) analyzeLock.current = null;
+    }
   };
   const saveMeasurements = async (m: Measurements) => {
     if (!ref) return;
@@ -460,7 +468,8 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
 
   if (customer) {
     const roomName = (s?: string) => (s ?? '').replace(/-/g, ' ');
-    const generating = !!ref && (st === 'analyzing' || st === 'rendering' || (autoGenerate && !!st && !['draft-review-required', 'analysis-failed', 'stopped', 'interrupted'].includes(st)));
+    const failed = !!analyzeErr || !!prepErr || st === 'analysis-failed' || st === 'stopped' || st === 'interrupted';
+    const generating = !!ref && !failed && (st === 'analyzing' || st === 'rendering' || (autoGenerate && !!st && !['draft-review-required', 'analysis-failed', 'stopped', 'interrupted'].includes(st)));
     const loadingCopy = !status ? 'Opening your room...'
       : st === 'analysis-required' || st === 'analyzing' ? 'Looking at your room photo...'
       : st === 'layout-review' || st === 'prepared' ? 'Choosing furnishings and preparing your redesign...'
@@ -537,7 +546,7 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
             {valid && status && (
               <>
                 <p data-testid="text-draft-status" style={{ margin: '4px 0' }}>
-                  {st === 'draft-review-required' ? 'Your image is ready.' : generating ? loadingCopy : st === 'analysis-failed' ? "We couldn't finish looking at your photo." : "This redesign isn't finished yet."}
+                  {st === 'draft-review-required' ? 'Your image is ready.' : generating ? loadingCopy : failed ? "We couldn't finish this redesign." : "This redesign isn't finished yet."}
                 </p>
                 {generating && st !== 'draft-review-required' && (
                   <div className="cs-generating" data-testid="customer-generating" role="status">
@@ -546,11 +555,14 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
                     <p style={{ fontSize: 14, margin: 0 }}>You can leave this page open. We will keep going on our own.</p>
                   </div>
                 )}
-                {st === 'analysis-failed' && (
+                {failed && (
                   <>
-                    <p role="alert" style={{ color: danger }}>We couldn't finish looking at your photo. Your room is saved.</p>
-                    <button className="cs-primary" style={btn} disabled={analyzing} onClick={() => { markAutoGenerate(ref.id); void analyze(); }} data-testid="button-analyze-room">
-                      {analyzing ? 'Starting...' : 'Try again'}
+                    <p role="alert" style={{ color: danger }}>We couldn't finish this redesign. Your room is saved.</p>
+                    <button className="cs-primary" style={btn} disabled={analyzing || prepping} onClick={() => {
+                      analyzeLock.current = null; setAnalyzeErr(null); setPrepErr(null); markAutoGenerate(ref.id);
+                      if (st === 'analysis-failed' || st === 'analysis-required') void analyze();
+                    }} data-testid="button-analyze-room">
+                      {analyzing || prepping ? 'Starting...' : 'Try again'}
                     </button>
                   </>
                 )}
@@ -559,7 +571,6 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
                     Continue redesign
                   </button>
                 )}
-                {(prepErr || analyzeErr) && <p role="alert" style={{ color: danger }}>{prepErr || "We couldn't finish this redesign. Your room is saved."}</p>}
                 {ambiguous && <p role="alert" style={{ color: danger }}>We couldn't confirm that your image started. Check the status below rather than starting again.</p>}
                 {(st === 'stopped' || st === 'interrupted') && <p role="alert">This attempt didn't finish. You can start a new project below.</p>}
                 {!!status.products.length && st !== 'draft-review-required' && (

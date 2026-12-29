@@ -85,7 +85,7 @@ describe("mocked provider diagnostics and pre-response reference instructions", 
         offendingField: field, offendingWallId: wallId,
         providerMessage: `Room Analysis references an unobserved wall at ${field}: ${wallId}`,
       }),
-    }), "Customer room photo analysis failed; no placement fallback or rendering permitted");
+    }), "Customer room photo analysis failed");
     // Rejection cannot automatically spend another provider request.
     expect(await analyzeSourceRoom(sourceUrl, "source", "living-room", log, undefined, options)).toBeNull();
     expect(transport).toHaveBeenCalledTimes(1);
@@ -149,7 +149,7 @@ describe("mocked provider diagnostics and pre-response reference instructions", 
         httpStatus: status, providerErrorCode: "original-code",
         providerErrorType: "original-type", providerMessage: "Original provider failure",
       }),
-    }), "Customer room photo analysis failed; no placement fallback or rendering permitted");
+    }), "Customer room photo analysis failed");
     expect(transport).toHaveBeenCalledTimes(1);
   });
 
@@ -161,6 +161,6 @@ describe("mocked provider diagnostics and pre-response reference instructions", 
     expect(await analyzeSourceRoom(sourceUrl, "source", "living-room", log, undefined, options)).toBeNull();
     expect(log.info).toHaveBeenCalledWith(expect.objectContaining({
       err: expect.objectContaining({ httpStatus: 200, providerErrorType: "SyntaxError" }),
-    }), "Customer room photo analysis failed; no placement fallback or rendering permitted");
+    }), "Customer room photo analysis failed");
   });
 });

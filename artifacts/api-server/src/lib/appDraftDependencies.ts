@@ -54,7 +54,10 @@ const service = new AppDraftService({
   },
   findSelection: (projectId, id) => customerFindService.selection(projectId, id),
   analyzeRoom: async ({ id, sourceSha256, roomType, attempt }) => {
-    const url = await storage.getSignedDownloadUrl(`/objects/drafts/${id}/original-room.png`);
+    // Send the saved photo bytes. A signed storage URL is often unreachable
+    // from the managed vision provider, which then fails the room analysis.
+    const bytes = await read(id, "original-room.png");
+    const url = `data:image/png;base64,${bytes.toString("base64")}`;
     return analyzeSourceRoom(url, `customer-photo:${sourceSha256}`, roomType, logger, undefined,
       { schemaVersion: 2, sourceSha256, retryFailed: attempt > 1 });
   },

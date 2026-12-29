@@ -69,7 +69,7 @@ describe("mocked HTTP 200 evidence rejection retains exact diagnostics", () => {
           offendingObservationPath: path, offendingProvenance: provenance, offendingConfidence: confidence,
           providerMessage: expect.stringContaining(`at ${path}: provenance="${provenance}", confidence="${confidence}"`),
         }),
-      }), "Customer room photo analysis failed; no placement fallback or rendering permitted");
+      }), "Customer room photo analysis failed");
       expect(await run()).toBeNull(); // Cached rejection cannot trigger an automatic new provider call.
       expect(transport).toHaveBeenCalledTimes(1);
       expect(JSON.stringify(value)).toBe(raw);

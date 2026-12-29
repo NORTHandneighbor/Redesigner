@@ -584,8 +584,14 @@ async function analyzeOnce(
   }
 
   if (managedToken && managedBaseUrl) {
-    log.info({ replicateError: String(lastError) }, "Trying backup structured room-analysis vision provider");
+    log.info({
+      replicateError: String(lastError),
+      model: "gpt-5.4-mini",
+      imageInput: sourceUrl.startsWith("data:") ? "inline-photo" : "remote-url",
+    }, "Trying backup structured room-analysis vision provider");
     try {
+      // GPT-5 vision models reject a non-default temperature, so this request
+      // leaves temperature unset and lets the model use its supported default.
       const response = await fetch(`${managedBaseUrl.replace(/\/$/, "")}/chat/completions`, {
         method: "POST",
         headers: {
@@ -613,10 +619,16 @@ async function analyzeOnce(
             },
           },
           max_completion_tokens: photoMode ? 5000 : 3000,
-          temperature: 0,
         }),
         signal: AbortSignal.timeout(90_000),
       });
+      if (!response.ok) {
+        log.info({
+          httpStatus: response.status,
+          model: "gpt-5.4-mini",
+          providerMessage: (await response.clone().text()).slice(0, 300),
+        }, "Room analysis vision provider returned an error");
+      }
       const responseText = await response.text();
       const payload = (() => {
         try {
@@ -645,6 +657,15 @@ async function analyzeOnce(
       throw new RoomAnalysisProviderError(providerFailure(error));
     }
   }
+  log.info({
+    photoMode,
+    replicateConfigured: Boolean(token),
+    managedVisionConfigured: Boolean(managedToken && managedBaseUrl),
+    missing: [
+      ...(!managedToken ? ["AI_INTEGRATIONS_OPENAI_API_KEY"] : []),
+      ...(!managedBaseUrl ? ["AI_INTEGRATIONS_OPENAI_BASE_URL"] : []),
+    ],
+  }, "Room analysis stopped: no vision-capable provider accepted the photo");
   throw lastError;
 }
 
@@ -725,8 +746,8 @@ export function analyzeSourceRoom(
           provider: "managed-openai:gpt-5.4-mini", policy: CUSTOMER_PHOTO_POLICY, observations };
       } catch (error) {
         photoAnalysisFailures.add(key);
-        log.info({ err: providerFailure(error), sourceSha256: options.sourceSha256 },
-          "Customer room photo analysis failed; no placement fallback or rendering permitted");
+        log.info({ err: providerFailure(error), sourceSha256: options.sourceSha256, step: "room-analysis" },
+          "Customer room photo analysis failed");
         return null;
       }
     })();
