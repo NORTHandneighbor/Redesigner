@@ -19,7 +19,8 @@ import {
   MAX_PRODUCT_REFERENCES, assertProductReferenceCapacity,
 } from "./openaiImage.js";
 import {
-  DRAFT_SECTIONAL_POLICY, DRAFT_CONFIGURATION_WORD_LIMIT, draftSectionalInstructions,
+  DRAFT_SECTIONAL_POLICY, DRAFT_CONFIGURATION_WORD_LIMIT, CUSTOMER_CHANGE_PROMPT_WORD_LIMIT,
+  draftSectionalInstructions,
 } from "./draftSectionalConfiguration.js";
 import {
   DRAFT_USER_BRIEF_POLICY, DRAFT_USER_BRIEF_POLICY_V1,
@@ -64,10 +65,19 @@ const image = (bytes: Buffer): ImageEditSource => ({ buffer: bytes, contentType:
 const json = (value: unknown) => JSON.stringify(value, null, 2) + "\n";
 const save = (dir: string, name: string, bytes: string | Buffer) =>
   writeFile(path.join(dir, name), bytes, { flag: "wx" });
+function naturalPhotoLabel(value: string, observationIds: readonly string[]): string {
+  let label = value;
+  for (const id of observationIds) {
+    if (id) label = label.replace(new RegExp(id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), " ");
+  }
+  return label.replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/gi, " ")
+    .replace(/\s+/g, " ").replace(/^[\s,;:.-]+|[\s,;:.-]+$/g, "");
+}
 
 function customerDesignerBrief(
   context: NonNullable<FrozenDraftInput["customerRoomContext"]>,
   products: FrozenDraftInput["products"],
+  plan: DesignDirectorPlan,
 ): CustomerDesignerBriefContext | undefined {
   if (!context.changeCategories?.length || context.proposal.mode !== "photo-aware") return undefined;
   const proposal = context.proposal;
@@ -76,35 +86,37 @@ function customerDesignerBrief(
     .flatMap(item => proposal.replacementCandidates
       .find(candidate => candidate.id === item.replacementCandidateId)?.existingObjectIds ?? []));
   const observed = context.roomAnalysis.observations;
+  const observationIds = [
+    ...observed.existingFurniture, ...observed.permanentFeatures, ...observed.ceilingFixtures,
+    ...observed.windows, ...observed.doorsAndOpenings,
+  ].map(item => item.id);
   const existingItemsToKeep = [
     ...observed.existingFurniture.filter(item => !replacedIds.has(item.id))
-      .map(item => `${item.description ?? item.productType ?? "Existing furniture"}${item.position ? ` at ${item.position}` : ""}`),
+      .map(item => naturalPhotoLabel(item.description ?? item.productType ?? "Existing furniture", observationIds)),
     ...observed.permanentFeatures.filter(item => !replacedIds.has(item.id))
-      .map(item => item.description).filter((item): item is string => !!item),
-    ...observed.visibleWalls.map(item => `${item.label} wall`),
-    ...observed.windows.map(item => item.description ?? "Existing window"),
-    ...observed.doorsAndOpenings.map(item => item.description ?? "Existing door or opening"),
+      .map(item => naturalPhotoLabel(item.description, observationIds)).filter(Boolean),
+    ...observed.windows.map(item => naturalPhotoLabel(item.description ?? "Existing window", observationIds)),
+    ...observed.doorsAndOpenings.map(item => naturalPhotoLabel(item.description ?? "Existing door or opening", observationIds)),
     ...observed.ceilingFixtures.filter(item => !replacedIds.has(item.id))
-      .map(item => item.description ?? "Existing ceiling fixture"),
-  ];
+      .map(item => naturalPhotoLabel(item.description ?? "Existing ceiling fixture", observationIds)),
+  ].filter(Boolean);
   const measurements = context.effectiveMeasurements;
-  const productPlacements = products.map(product => {
+  const productPlacements = products.map((product, index) => {
     const item = proposal.items.find(candidate => candidate.productId === product.candidate.id);
+    const placementNote = plan.catalogSelections[index]?.placementIntent ?? item?.placementIntent ?? "";
     const replacement = item?.replacementCandidateId
       ? proposal.replacementCandidates.find(candidate => candidate.id === item.replacementCandidateId)
       : undefined;
     if (item?.action === "replace" && replacement) {
-      const existingIds = replacement.existingObjectIds.join(", ");
-      const instruction = item.preference.trim() || `Use its existing location (${replacement.position ?? replacement.zoneId})`;
+      const target = naturalPhotoLabel(replacement.description, observationIds) || "the observed selected-category item";
       const fixedMount = replacement.role === "window-treatment"
         ? " Keep the existing window, opening, and wall unchanged."
         : replacement.role === "ceiling"
           ? " Use the existing suitable light connection without changing ceiling geometry."
           : "";
-      return `Replace only the observed ${replacement.role} recorded as ${existingIds} (${replacement.description}) with this product. Approved placement: ${instruction}. Keep all other existing items in place.${fixedMount}`;
+      return `Replace only ${target} with this product. Customer placement note (verbatim): ${placementNote}. Keep every other existing item unchanged.${fixedMount}`;
     }
-    const instruction = item?.placementIntent ?? `the observed ${context.roomAnalysis.observations.focalArea.description ?? "appropriate open room area"}`;
-    return `Add ${product.candidate.name} at the approved placement: ${instruction}. Do not replace or remove any existing item. Keep all other existing items in place.`;
+    return `Add this product. Customer placement note (verbatim): ${placementNote || item?.placementIntent || "use the approved open room area"}. Do not replace or remove any existing item; keep all existing items unchanged.`;
   });
   return {
     changeCategories: context.changeCategories.map(category =>
@@ -148,7 +160,7 @@ export async function prepareDraftOnlyRender(input: FrozenDraftInput): Promise<P
   const fullUserBrief = input.userAuthoredDraftBrief === DRAFT_USER_BRIEF_POLICY ||
     input.userAuthoredDraftBrief === DRAFT_USER_BRIEF_POLICY_V1;
   const customerBrief = input.userAuthoredDraftBrief === DRAFT_USER_BRIEF_POLICY && input.customerRoomContext
-    ? customerDesignerBrief(input.customerRoomContext, input.products) : undefined;
+    ? customerDesignerBrief(input.customerRoomContext, input.products, input.plan) : undefined;
   if (fullUserBrief) assert(input.userPlacementIntents && input.sectionalConfigurationPolicy === DRAFT_SECTIONAL_POLICY,
     "Full user-authored draft brief requires explicit placements and catalog configuration locks");
   const compilation = compileV2RendererInput({
@@ -158,6 +170,8 @@ export async function prepareDraftOnlyRender(input: FrozenDraftInput): Promise<P
       ...p.candidate, primaryReferenceImage: { url: uri(p.bytes) },
     })),
     freshCatalogFurnishing: true,
+    ...(input.sectionalConfigurationPolicy === DRAFT_SECTIONAL_POLICY
+      ? { freshPromptPolicy: "north-neighbor-v2" as const } : {}),
     ...(fullUserBrief
       ? { draftUserInstructions: {
           sectionalLocks: draftSectionalInstructions(input.products.map(p => p.candidate)),
@@ -188,7 +202,8 @@ export async function prepareDraftOnlyRender(input: FrozenDraftInput): Promise<P
     }).join(" ");
     compilation.prompt = compilation.prompt.replace("\n\nMATERIAL + STYLING\n", ` ${instructions}\n\nMATERIAL + STYLING\n`);
     compilation.wordCount = compilation.prompt.trim().split(/\s+/).length;
-    assert(compilation.wordCount <= DRAFT_CONFIGURATION_WORD_LIMIT, "Complete draft references exceed instruction capacity; no reference or instruction was omitted");
+    assert(compilation.wordCount <= (customerBrief ? CUSTOMER_CHANGE_PROMPT_WORD_LIMIT : DRAFT_CONFIGURATION_WORD_LIMIT),
+      "Complete draft references exceed instruction capacity; no reference or instruction was omitted");
     compilation.redactedReferenceManifest = compilation.references.map(({ imageNumber, kind, label }) => ({ imageNumber, kind, label }));
   }
   if (input.customerRoomContext) {
@@ -222,6 +237,17 @@ export async function prepareDraftOnlyRender(input: FrozenDraftInput): Promise<P
           ? `The ONLY authorized architectural exception to the default preservation rules is: ${JSON.stringify(c.architectureRequest)}. No other feature or camera change is authorized.`
           : "No architectural modification is authorized. Preserve walls, windows, doors, ceiling, floor boundaries and built-ins exactly.");
       compilation.wordCount = compilation.prompt.trim().split(/\s+/).length;
+    } else if (input.sectionalConfigurationPolicy === DRAFT_SECTIONAL_POLICY) {
+      for (const required of [
+        "Image 1 fixes camera, framing, perspective, windows, doors, ceiling, walls and permanent architecture",
+        "Replace only movable items named in the accepted plan",
+        "keep every other photographed item in place, scale and appearance",
+        "North + Neighbor style:",
+        "soft contact shadows",
+        "warm inviting glow",
+      ]) assert(payload.prompt.includes(required), `V2 fresh outbound prompt omitted ${required}`);
+      assert(!/Preserve the source lighting|Remove every photographed movable furnishing/i.test(payload.prompt),
+        "V2 fresh outbound prompt retained obsolete lighting or whole-room removal directions");
     } else {
       assert(!compilation.prompt.includes(persistedContext), "New customer prompt must not append raw room-analysis JSON");
     }
@@ -283,11 +309,17 @@ export function assertDraftOnlyOutbound(prepared: PreparedDraft, body: string): 
     if (isNewCustomerPrompt) {
       assert(!payload.prompt.includes(JSON.stringify(input.customerRoomContext)),
         "Raw room-analysis JSON must not be appended to the customer prompt");
+      const brief = customerDesignerBrief(input.customerRoomContext, input.products, input.plan);
       for (const category of input.customerRoomContext.changeCategories ?? [])
         assert(payload.prompt.toLowerCase().includes(customerChangeCategoryLabel(category).toLowerCase()),
           `Outbound prompt omitted selected change category ${category}`);
-      assert(payload.prompt.includes("Every photographed item outside the selected categories remains exactly as pictured"),
+      assert(payload.prompt.includes("Change only items in the selected categories") &&
+        payload.prompt.includes("Keep every other photographed item in the same identity, position, scale, and appearance"),
         "Outbound prompt omitted the selected-category preservation boundary");
+      for (const item of brief?.existingItemsToKeep ?? [])
+        assert(payload.prompt.includes(item), `Outbound prompt omitted an observed item to keep: ${item}`);
+      for (const placement of brief?.productPlacements ?? [])
+        assert(payload.prompt.includes(placement), "Outbound prompt omitted or changed the saved product action and placement note");
       assert(payload.prompt.includes("North + Neighbor style"));
       assert(payload.prompt.includes("Relight inserted products"));
       assert(payload.prompt.includes("soft contact shadows"));
@@ -318,13 +350,24 @@ export function assertDraftOnlyOutbound(prepared: PreparedDraft, body: string): 
      assert(payload.prompt.includes(everett.placementIntent), "Actual prompt lost exact Everett opposite-wall placement");
      assert(payload.prompt.includes("facing the back wall"), "Seating orientation lost");
    }
-  for (const required of [
-    "camera/crop/perspective/room geometry/openings/ceiling and permanent architecture exactly",
-    "Image 1 alone controls camera pose, crop, lens perspective and fixed geometry",
-    "Keep window/door frames, arch crowns, vents, fan and ceiling-wall junctions at identical frame positions and proportions",
-    "do not reframe, zoom, raise the viewpoint or resize openings",
-    "Do not alter architecture, openings, flooring, walls, trim, or fixed finishes",
-  ]) assert(payload.prompt.includes(required), `Outbound preservation instruction missing: ${required}`);
+   if (!(input.userAuthoredDraftBrief === DRAFT_USER_BRIEF_POLICY &&
+       input.customerRoomContext?.changeCategories?.length)) {
+     for (const required of [
+       "camera/crop/perspective/room geometry/openings/ceiling and permanent architecture exactly",
+       "Image 1 alone controls camera pose, crop, lens perspective and fixed geometry",
+       "Keep window/door frames, arch crowns, vents, fan and ceiling-wall junctions at identical frame positions and proportions",
+       "do not reframe, zoom, raise the viewpoint or resize openings",
+       "Do not alter architecture, openings, flooring, walls, trim, or fixed finishes",
+     ]) assert(payload.prompt.includes(required), `Outbound preservation instruction missing: ${required}`);
+   } else {
+     for (const required of [
+       "camera position, framing, perspective, windows, doors, ceiling, wall positions, and fixed architecture unchanged",
+       "No architectural changes are authorized.",
+     ]) {
+       if (!input.customerRoomContext.architectureRequest.trim() || required !== "No architectural changes are authorized.")
+         assert(payload.prompt.includes(required), `Customer outbound preservation instruction missing: ${required}`);
+     }
+   }
   assert.equal(payload.aspect_ratio, size, "Original aspect ratio lost");
   assert.equal(payload.number_of_images, 1);
   assert.equal(payload.output_format, "png");

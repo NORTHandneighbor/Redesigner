@@ -6,7 +6,7 @@ export type CustomerChangeCategoryId =
   | "wall-art" | "window-treatments" | "decor-plants" | "bed" | "nightstands" | "dresser"
   | "dining-table" | "dining-chairs" | "desk" | "office-chair" | "storage-bookcase"
   | "console-table" | "bench-seating" | "bar-seating" | "kitchen-cart" | "bath-accessories"
-  | "bath-mirror" | "outdoor-seating" | "outdoor-table";
+  | "bath-mirror" | "media-console" | "other-furniture" | "outdoor-seating" | "outdoor-table";
 
 export interface CustomerChangeCategory {
   id: CustomerChangeCategoryId;
@@ -18,7 +18,7 @@ const commonDecor = [
   category("lighting", "Lighting"),
   category("wall-art", "Wall art"),
   category("window-treatments", "Curtains / window treatments"),
-  category("decor-plants", "Decor / plants"),
+  category("decor-plants", "Decor / plants / mirrors"),
 ];
 const sets: Record<string, RoomCategorySet> = {
   "living-room": {
@@ -27,46 +27,54 @@ const sets: Record<string, RoomCategorySet> = {
       category("accent-chairs", "Accent chairs"),
       category("coffee-table", "Coffee table"),
       category("side-tables", "Side tables"),
+      category("console-table", "Console table"),
+      category("media-console", "TV / media console"),
+      category("bench-seating", "Ottomans / benches"),
       category("rug", "Rug"),
       category("storage-bookcase", "Storage / bookcase"),
+      category("other-furniture", "Other furniture"),
       ...commonDecor,
     ],
     defaults: ["sofa-sectional", "accent-chairs", "coffee-table", "side-tables", "rug", "lighting", "decor-plants"],
   },
   bedroom: {
     categories: [category("bed", "Bed"), category("nightstands", "Nightstands"), category("dresser", "Dresser"),
-      category("rug", "Rug"), ...commonDecor],
+      category("rug", "Rug"), category("bench-seating", "Bench / seating"),
+      category("storage-bookcase", "Storage / wardrobe"), category("other-furniture", "Other furniture"), ...commonDecor],
     defaults: ["bed", "nightstands", "rug", "lighting", "decor-plants"],
   },
   "dining-room": {
     categories: [category("dining-table", "Dining table"), category("dining-chairs", "Dining chairs"),
-      category("rug", "Rug"), ...commonDecor],
+      category("rug", "Rug"), category("console-table", "Console table"),
+      category("bench-seating", "Bench / seating"), category("storage-bookcase", "Storage / sideboard"),
+      category("other-furniture", "Other furniture"), ...commonDecor],
     defaults: ["dining-table", "dining-chairs", "rug", "lighting", "decor-plants"],
   },
   "home-office": {
     categories: [category("desk", "Desk"), category("office-chair", "Office chair"),
-      category("storage-bookcase", "Storage / bookcase"), category("rug", "Rug"), ...commonDecor],
+      category("storage-bookcase", "Storage / bookcase"), category("rug", "Rug"),
+      category("bench-seating", "Bench / seating"), category("other-furniture", "Other furniture"), ...commonDecor],
     defaults: ["desk", "office-chair", "storage-bookcase", "lighting"],
   },
   entryway: {
     categories: [category("console-table", "Console table"), category("bench-seating", "Bench / seating"),
-      category("rug", "Rug / runner"), ...commonDecor],
+      category("rug", "Rug / runner"), category("other-furniture", "Other furniture"), ...commonDecor],
     defaults: ["console-table", "bench-seating", "rug", "lighting", "decor-plants"],
   },
   kitchen: {
     categories: [category("dining-table", "Kitchen table"), category("bar-seating", "Bar / counter seating"),
-      category("kitchen-cart", "Freestanding kitchen storage"), ...commonDecor],
+      category("kitchen-cart", "Freestanding kitchen storage"), category("other-furniture", "Other furniture"), ...commonDecor],
     defaults: ["bar-seating", "lighting", "decor-plants"],
   },
   bathroom: {
     categories: [category("bath-accessories", "Bath accessories"), category("bath-mirror", "Mirror"),
-      category("rug", "Bath rug"), ...commonDecor],
+      category("rug", "Bath rug"), category("other-furniture", "Other furniture"), ...commonDecor],
     defaults: ["bath-accessories", "bath-mirror", "lighting"],
   },
   outdoor: {
     categories: [category("outdoor-seating", "Outdoor seating"), category("outdoor-table", "Outdoor table"),
       category("rug", "Outdoor rug"), category("lighting", "Outdoor lighting"),
-      category("decor-plants", "Planters / decor")],
+      category("decor-plants", "Planters / decor"), category("other-furniture", "Other outdoor furniture")],
     defaults: ["outdoor-seating", "outdoor-table", "rug", "lighting", "decor-plants"],
   },
 };
@@ -104,7 +112,7 @@ export function productMatchesCustomerChangeCategory(
     case "lighting": return classifyProduct(product).browseCategory === "lighting";
     case "wall-art": return subcategory === "artwork";
     case "window-treatments": return classifyProduct(product).browseCategory === "window-treatments";
-    case "decor-plants": return ["plants-planters", "vases-objects", "pillows-throws", "other-decor"].includes(subcategory);
+    case "decor-plants": return ["plants-planters", "vases-objects", "pillows-throws", "other-decor", "mirrors"].includes(subcategory);
     case "bed": return subcategory === "beds";
     case "nightstands": return subcategory === "nightstands";
     case "dresser": return subcategory === "dressers";
@@ -114,6 +122,8 @@ export function productMatchesCustomerChangeCategory(
     case "office-chair": return subcategory === "chairs" && productHas(product, /\b(?:office|task)\b/i);
     case "storage-bookcase": return ["storage-cabinets", "shelving-bookcases", "closets-wardrobes", "other-storage"].includes(subcategory);
     case "console-table": return subcategory === "consoles";
+    case "media-console": return subcategory === "media-storage";
+    case "other-furniture": return subcategory === "other-furniture";
     case "bench-seating": return subcategory === "benches";
     case "bar-seating": return subcategory === "dining-chairs" && productHas(product, /\b(?:bar|counter|stool)\b/i);
     case "kitchen-cart": return ["storage-cabinets", "other-storage"].includes(subcategory) &&

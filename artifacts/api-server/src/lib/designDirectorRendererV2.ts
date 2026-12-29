@@ -79,6 +79,8 @@ export interface V2RendererCompilerInput {
   eligibleCatalogCandidates: V2RendererCatalogCandidate[];
   rendererBehavior?: "standard" | "exact-clean";
   freshCatalogFurnishing?: boolean;
+  /** Explicit versioned prompt for newly prepared automatic v2-fresh renders. */
+  freshPromptPolicy?: "north-neighbor-v2";
   /** Isolated app-draft mode. Normal and archived compilations retain their 325-word contract. */
   draftUserInstructions?: { sectionalLocks: string[]; customerBrief?: CustomerDesignerBriefContext };
 }
@@ -163,6 +165,39 @@ function constrainedFreshRendererPlan(plan: DesignDirectorPlan): DesignDirectorP
   };
 }
 
+function northNeighborFreshRendererPlan(plan: DesignDirectorPlan): DesignDirectorPlan {
+  return {
+    ...plan,
+    designIntent: `Create a ${plan.roomType} around the selected catalog products.`,
+    functionalRequirements: [],
+    catalogSelections: plan.catalogSelections.map((selection) => ({ ...selection })),
+    catalogDecisions: plan.catalogDecisions.map((decision) => ({
+      ...decision, rationale: "Use only the exact selected catalog product reference.",
+    })),
+    supportingDesign: [],
+    exactExistingObjectsToKeep: [],
+    redesignExisting: [],
+    designMoves: [],
+    materialDirection: "Use warm wood, ivory and oatmeal linen or boucle, jute and softly patterned rugs, natural ceramics, aged brass or matte-black accents, greenery and layered textures.",
+    lightingDirection: NORTH_NEIGHBOR_LIGHTING,
+    stylingDirection: "Style with selected catalog products only.",
+    negativeDirection: "",
+    wholeRoomAssessment: {
+      status: "resolved", rationale: "Use accepted catalog placements.",
+      compositionAssessment: "Preserve clear circulation and the photographed room.",
+    },
+  };
+}
+
+function assertSafeFreshPlacements(plan: DesignDirectorPlan): void {
+  const unsafe = /\b(?:repaint|wallpaper|demolish|reconstruct)\s+(?:the\s+)?(?:existing\s+)?(?:walls?|ceiling|trim|architecture|openings?)\b|\b(?:remove|clear)\s+(?:all|every|the)\s+(?:photographed|existing|movable)\s+(?:items?|furnishings?|furniture|decor)\b|\b(?:remove|replace)\s+(?:all|every|unselected)\b/i;
+  for (const selection of plan.catalogSelections) {
+    if (unsafe.test(selection.placementIntent)) {
+      throw new Error("V2 fresh renderer rejected a placement that changes architecture or removes items beyond the accepted selection");
+    }
+  }
+}
+
 function freshCatalogParagraph(plan: DesignDirectorPlan, selected: V2RendererCatalogCandidate[]): string {
   if (selected.length === 0) {
     throw new Error("Fresh-catalog renderer requires at least one selected verified catalog product");
@@ -234,13 +269,17 @@ function compilePrompt(
   rendererBehavior: "standard" | "exact-clean" = "standard",
   freshCatalogFurnishing = false,
   draftUserInstructions?: { sectionalLocks: string[]; customerBrief?: CustomerDesignerBriefContext },
+  freshPromptPolicy?: "north-neighbor-v2",
 ): { prompt: string; semanticSummary: V2RendererCompilation["semanticSummary"] } {
   assertSource(plan, candidates);
   const selected = selectedCandidates(plan, candidates);
   if (freshCatalogFurnishing && selected.length === 0) {
     throw new Error("Fresh-catalog renderer requires at least one selected verified catalog product");
   }
-  const renderPlan = freshCatalogFurnishing ? constrainedFreshRendererPlan(plan) : plan;
+  const useNorthNeighborFresh = freshCatalogFurnishing && freshPromptPolicy === "north-neighbor-v2";
+  if (useNorthNeighborFresh) assertSafeFreshPlacements(plan);
+  const renderPlan = useNorthNeighborFresh ? northNeighborFreshRendererPlan(plan)
+    : freshCatalogFurnishing ? constrainedFreshRendererPlan(plan) : plan;
   const catalog = freshCatalogFurnishing
     ? freshCatalogParagraph(plan, selected)
     : catalogParagraph(plan, selected);
@@ -250,12 +289,22 @@ function compilePrompt(
   const freshAuthority = [
     "Image 1 fixes the camera, crop, perspective, windows, doors, ceiling, walls and permanent geometry. Keep frames and proportions unchanged; do not reframe, zoom, move the camera or resize openings. Catalog references show products only. Change only movable items named in the accepted plan; add only selected products; preserve everything else exactly in place, scale and appearance.",
   ].join(" ");
+  const northNeighborAuthority =
+    "Image 1 fixes camera, framing, perspective, windows, doors, ceiling, walls and permanent architecture; keep them unchanged. Replace only movable items named in the accepted plan; keep every other photographed item in place, scale and appearance. Add only selected products.";
   const freshCatalogOnly =
     "Add only the exact selected catalog products; no invented or unselected products.";
   if (draftUserInstructions && !freshCatalogFurnishing)
     throw new Error("User-authored draft instructions require fresh catalog furnishing");
   const bodies = draftUserInstructions
     ? draftUserRendererBodies(plan, selected, draftUserInstructions.sectionalLocks, draftUserInstructions.customerBrief)
+    : useNorthNeighborFresh
+    ? [
+      northNeighborAuthority,
+      "Follow only the accepted catalog placements; preserve clear circulation. Use exact selected references without substitutes or invented products.",
+      freshCatalogParagraph(plan, selected),
+      `${NORTH_NEIGHBOR_STYLE} ${NORTH_NEIGHBOR_GROUNDING}`,
+      NORTH_NEIGHBOR_LIGHTING,
+    ]
     : [
     freshCatalogFurnishing ? `${V2_ARCHITECTURE_LOCK} ${freshAuthority}` : V2_ARCHITECTURE_LOCK,
     freshCatalogFurnishing ? `${brief.paragraphs.design} ${freshCatalogOnly}` : brief.paragraphs.design,
@@ -294,13 +343,15 @@ function compilePrompt(
 export function buildV2RendererPrompt(
   plan: DesignDirectorPlan,
   eligibleCatalogCandidates: V2RendererCatalogCandidate[],
-  options: { freshCatalogFurnishing?: boolean } = {},
+  options: { freshCatalogFurnishing?: boolean; freshPromptPolicy?: "north-neighbor-v2" } = {},
 ): string {
   return compilePrompt(
     plan,
     eligibleCatalogCandidates,
     "standard",
     options.freshCatalogFurnishing === true,
+    undefined,
+    options.freshPromptPolicy,
   ).prompt;
 }
 
@@ -319,6 +370,7 @@ export function compileV2RendererInput(input: V2RendererCompilerInput): V2Render
     input.rendererBehavior,
     input.freshCatalogFurnishing === true,
     input.draftUserInstructions,
+    input.freshPromptPolicy,
   );
   return {
     prompt, wordCount: wordCount(prompt), references, semanticSummary,

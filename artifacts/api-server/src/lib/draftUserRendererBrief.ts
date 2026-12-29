@@ -35,26 +35,25 @@ export function draftUserRendererBodies(
     const parts = [["width", p.widthIn], ["depth", p.depthIn], ["height", p.heightIn]]
       .flatMap(([name, value]) => typeof value === "number" && Number.isFinite(value) && value > 0
         ? [`${name} ${value} in`] : []);
-    return parts.length ? ` Recorded catalog dimensions: ${parts.join(" × ")}.` : " Catalog dimensions are unrecorded; preserve Image proportions.";
+    return parts.length ? ` Dimensions: ${parts.join(" × ")}.` : " Dimensions unrecorded; preserve Image proportions.";
   };
   return [
     [
-      "Edit the exact room in Image 1. Keep its camera position, framing, perspective, windows, doors, ceiling, wall positions and all fixed architecture unchanged. Remove or replace only the planned movable items in the chosen change categories; do not clear the room.",
+      "Edit Image 1. Keep camera position, framing, perspective, windows, doors, ceiling, wall positions, and fixed architecture unchanged. Change only items in the selected categories. Keep every other photographed item in the same identity, position, scale, and appearance.",
       customerBrief.architectureRequest
-        ? `The customer's sole explicit architectural exception is: ${customerBrief.architectureRequest}. Change only that named feature; preserve every other architectural detail.`
+        ? `The customer's only architectural exception is: ${customerBrief.architectureRequest}. Change only that feature; preserve all other architecture.`
         : "No architectural changes are authorized.",
-      "Every photographed item outside the selected categories remains exactly as pictured, with the same identity, position, scale, and appearance.",
     ].join(" "),
     [
-      `Room: ${plan.roomType}. Categories the customer chose to change: ${customerBrief.changeCategories.join(", ")}.`,
-      `Keep these observed items exactly: ${customerBrief.existingItemsToKeep.join("; ") || "all existing items not explicitly assigned a selected-category replacement"}.`,
+      `Room: ${plan.roomType}. Selected categories: ${customerBrief.changeCategories.join(", ")}.`,
+      `Keep observed: ${customerBrief.existingItemsToKeep.join("; ") || "all items not named for replacement"}.`,
       ...customerBrief.roomFacts,
-      `Customer style direction, subordinate to the room and preservation rules: ${plan.designIntent}`,
+      `Customer Direction (verbatim, subordinate to preservation): ${plan.designIntent}`,
     ].join(" "),
     [
-      "Add or replace products only with these exact selected North + Neighbor catalog references. No invented, substitute, or unselected products. Supporting styling may only use selected catalog products in the chosen categories.",
+      "Use only these exact selected North + Neighbor catalog products; no invented, substitute, or unselected products. Supporting styling uses selected products in selected categories only.",
       ...products.map((p, i) =>
-        `${p.name} (Image ${i + 2}): ${customerBrief.productPlacements[i] ?? `Use the saved placement: ${plan.catalogSelections[i]!.placementIntent}. Keep all other existing items in place.`}.${dimensions(p)}`),
+        `${p.name} (Image ${i + 2}): ${customerBrief.productPlacements[i] ?? `Add this product. Customer placement note (verbatim): ${plan.catalogSelections[i]!.placementIntent}. Do not replace or remove existing items; keep them unchanged.`} ${dimensions(p)}`),
       ...sectionalLocks,
     ].join(" "),
     `${NORTH_NEIGHBOR_STYLE} ${NORTH_NEIGHBOR_GROUNDING} Keep circulation clear; physical fit remains unverified.`,

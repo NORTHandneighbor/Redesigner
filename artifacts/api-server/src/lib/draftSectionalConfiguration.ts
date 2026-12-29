@@ -3,6 +3,7 @@ import type { V2RendererCatalogCandidate } from "./designDirectorRendererV2.js";
 /** Draft-only policy: frozen attempts without this version retain their old evidence. */
 export const DRAFT_SECTIONAL_POLICY = "catalog-rigid-assembly-v1" as const;
 export const DRAFT_CONFIGURATION_WORD_LIMIT = 450;
+export const CUSTOMER_CHANGE_PROMPT_WORD_LIMIT = 850;
 export const RADLEY_REFERENCE_ID = "78195134-5e0b-415c-bd1e-162e22838420";
 
 export function catalogConfigurationGuidance(product: V2RendererCatalogCandidate): string[] {

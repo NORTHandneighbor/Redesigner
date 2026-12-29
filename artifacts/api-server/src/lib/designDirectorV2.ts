@@ -377,6 +377,7 @@ async function compileRenderAndPersistV2Plan(
       originalRoomImage: sourceImageUrl,
       eligibleCatalogCandidates: selectedProducts,
       freshCatalogFurnishing,
+      ...(freshCatalogFurnishing ? { freshPromptPolicy: "north-neighbor-v2" as const } : {}),
     }));
   const imageRoleManifest = buildImageRoleManifest(selectedProducts, selectedProducts.length)
     .filter((entry) => compilation.references.some((reference) =>

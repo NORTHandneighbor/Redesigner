@@ -2119,7 +2119,7 @@ components:
           uniqueItems: true
           items:
             type: string
-            enum: [sofa-sectional, accent-chairs, coffee-table, side-tables, rug, lighting, wall-art, window-treatments, decor-plants, bed, nightstands, dresser, dining-table, dining-chairs, desk, office-chair, storage-bookcase, console-table, bench-seating, bar-seating, kitchen-cart, bath-accessories, bath-mirror, outdoor-seating, outdoor-table]
+            enum: [sofa-sectional, accent-chairs, coffee-table, side-tables, rug, lighting, wall-art, window-treatments, decor-plants, bed, nightstands, dresser, dining-table, dining-chairs, desk, office-chair, storage-bookcase, console-table, bench-seating, bar-seating, kitchen-cart, bath-accessories, bath-mirror, media-console, other-furniture, outdoor-seating, outdoor-table]
         measurements: { $ref: '#/components/schemas/CustomerMeasurements' }
         architectureRequest: { type: string, maxLength: 300 }
         products:
@@ -2151,7 +2151,7 @@ components:
           type: array
           items:
             type: string
-            enum: [sofa-sectional, accent-chairs, coffee-table, side-tables, rug, lighting, wall-art, window-treatments, decor-plants, bed, nightstands, dresser, dining-table, dining-chairs, desk, office-chair, storage-bookcase, console-table, bench-seating, bar-seating, kitchen-cart, bath-accessories, bath-mirror, outdoor-seating, outdoor-table]
+            enum: [sofa-sectional, accent-chairs, coffee-table, side-tables, rug, lighting, wall-art, window-treatments, decor-plants, bed, nightstands, dresser, dining-table, dining-chairs, desk, office-chair, storage-bookcase, console-table, bench-seating, bar-seating, kitchen-cart, bath-accessories, bath-mirror, media-console, other-furniture, outdoor-seating, outdoor-table]
         compilerWordCount: { type: integer }
         omittedProductIds:
           type: array

@@ -173,7 +173,7 @@ function replacementAllowedForCategories(candidate: ReplacementCandidate, catego
       if (has(/\bbench\b/)) return categories.includes("bench-seating");
       if (has(/\b(?:bar|counter)\s+stool\b/)) return categories.includes("bar-seating");
       return categories.includes("lighting") && has(/\b(?:lamp|sconce)\b/);
-    case "media-storage":
+    case "media-storage": return categories.includes("media-console") && candidate.source === "existing-furniture";
     case "unknown": return false;
   }
 }
