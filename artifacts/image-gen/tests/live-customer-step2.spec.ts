@@ -58,6 +58,14 @@ test('live Step 2: budget, compact browsing, retained selections and details-onl
   const counter = page.getByTestId('catalog-selection-counter');
   const total = page.getByTestId('room-budget-estimate');
   const shortcut = page.getByTestId('button-continue-room-details-shortcut');
+  const roomType = page.getByTestId('select-room-type');
+  await expect(roomType).toHaveValue('living-room');
+  await expect(page.getByTestId('change-category-sofa-sectional')).toBeChecked();
+  await expect(page.getByTestId('change-category-rug')).toBeChecked();
+  await roomType.selectOption('bedroom');
+  await expect(page.getByTestId('change-category-bed')).toBeChecked();
+  await expect(page.getByTestId('change-category-sofa-sectional')).not.toBeVisible();
+  await roomType.selectOption('living-room');
   await expect(cards).toHaveCount(6);
   await expect(counter).toHaveText('2 of 12 selected');
   await expect(shortcut).toBeDisabled();
@@ -66,10 +74,12 @@ test('live Step 2: budget, compact browsing, retained selections and details-onl
   expect(await page.getByTestId('select-budget-preference').locator('option').allTextContents())
     .toEqual(['Stay within my budget', 'Aim around my budget', 'Show me a few splurges']);
   expect(await page.evaluate(() => {
-    const room = document.querySelector('[data-testid="select-browse-room-type"]')!;
+    const room = document.querySelector('[data-testid="select-room-type"]')!;
     const budget = document.querySelector('[data-testid="room-budget-selector"]')!;
     const search = document.querySelector('[data-testid="input-catalog-search"]')!;
-    return !!(room.compareDocumentPosition(budget) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+    const changes = document.querySelector('[data-testid="customer-change-categories"]')!;
+    return !!(room.compareDocumentPosition(changes) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+      !!(changes.compareDocumentPosition(budget) & Node.DOCUMENT_POSITION_FOLLOWING) &&
       !!(budget.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING);
   })).toBe(true);
 
@@ -99,11 +109,6 @@ test('live Step 2: budget, compact browsing, retained selections and details-onl
   await expect(cards).toHaveCount(6);
   await expect(counter).toHaveText('4 of 12 selected');
   await page.getByTestId('input-catalog-search').fill('');
-  await page.getByTestId('select-browse-room-type').selectOption('bedroom');
-  await expect(cards).toHaveCount(6);
-  await expect(counter).toHaveText('4 of 12 selected');
-  await page.getByTestId('select-browse-room-type').selectOption('living-room');
-
   await page.getByTestId('budget-range-under1500').click();
   await expect(total).toContainText('Room total: $400 of $1,500');
   await expect(page.getByTestId('room-budget-remaining')).toHaveText('$1,100 left to work with');
@@ -136,8 +141,8 @@ test('live Step 2: budget, compact browsing, retained selections and details-onl
   await page.screenshot({ path: path.join(dir, '01-budget-toolbar-390.png') });
   await page.locator('.cc-browse').screenshot({ path: path.join(dir, '02-compact-products-390.png') });
   await shortcut.click();
-  await expect(page.locator('#c4')).toBeFocused();
-  await expect(page.locator('#c4')).toBeInViewport();
+  await expect(page.locator('#c5')).toBeFocused();
+  await expect(page.locator('#c5')).toBeInViewport();
   await expect(counter).toHaveText('4 of 12 selected');
   await expect(note).toHaveValue('Keep this exact placement note.');
   await expect(total).toContainText('Room total: $400 of $1,500');

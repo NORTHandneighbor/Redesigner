@@ -102,8 +102,11 @@ describe("saved customer photo analysis and measurement workflow — no image ge
     expect((await service.prepareSelection(saved.id)).status).toBe("prepared");
     const body = JSON.parse((await d.read(saved.id, "outbound-request-body.json")).toString()).input;
     expect(body.input_images).toHaveLength(5);
-    expect(body.prompt).toContain("replacementCandidateId");
-    expect(body.prompt).toContain("Window treatments attach at the existing window without replacing it");
+    expect(body.prompt).not.toContain("PERSISTED ROOM ANALYSIS + AUTHORITATIVE MEASUREMENTS");
+    expect(body.prompt).toContain("Categories the customer chose to change:");
+    expect(body.prompt).toContain("Replace only the observed rug recorded as old-rug (Existing rug)");
+    expect(body.prompt).not.toMatch(/Keep these observed items exactly:[^\n]*Existing rug/);
+    expect(body.prompt).toContain("Use the existing suitable light connection without changing ceiling geometry");
     expect(body.prompt).toContain("without changing ceiling geometry");
     expect(await d.read(saved.id, "customer-selection.json")).toEqual(before);
     expect(d.execute).not.toHaveBeenCalled();

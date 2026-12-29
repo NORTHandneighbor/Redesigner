@@ -107,7 +107,7 @@ const plan: DesignDirectorPlan = {
 };
 
 describe("Design Director V2 renderer compiler", () => {
-  it("makes fresh-catalog renders clear all movable contents and use only selected references", () => {
+  it("keeps unplanned room items and uses the North + Neighbor design brief", () => {
     const freshPlan: DesignDirectorPlan = {
       ...plan,
       designIntent: "Create a fresh, catalog-only furnishing composition with a complete referenced lamp.",
@@ -131,9 +131,13 @@ describe("Design Director V2 renderer compiler", () => {
       eligibleCatalogCandidates: [lampBase, lampShade],
       freshCatalogFurnishing: true,
     });
-    expect(compiled.prompt).toContain("Remove every photographed movable furnishing and decor item");
-    expect(compiled.prompt).toContain("preserve none");
+    expect(compiled.prompt).not.toMatch(/Preserve the source lighting|Remove every photographed movable furnishing/i);
+    expect(compiled.prompt).toContain("Change only movable items named in the accepted plan");
+    expect(compiled.prompt).toContain("Keep every other photographed item exactly in place");
     expect(compiled.prompt).toContain("Add only the exact selected catalog products");
+    expect(compiled.prompt).toContain("North + Neighbor style: warm, grounded, relaxed modern");
+    expect(compiled.prompt).toContain("warm, inviting glow");
+    expect(compiled.prompt).toContain("soft contact shadows");
     expect(compiled.references.map((reference) => reference.kind)).toEqual([
       "original-room", "selected-catalog-product", "selected-catalog-product",
     ]);

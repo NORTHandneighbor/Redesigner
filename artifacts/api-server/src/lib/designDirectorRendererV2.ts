@@ -248,8 +248,7 @@ function compilePrompt(
     selected.some((candidate) => /\blamp\b/i.test(candidate.category)),
     V2_RENDERER_SECTION_HEADINGS, rendererBehavior);
   const freshAuthority = [
-    "Image 1 alone controls camera pose, crop, lens perspective and fixed geometry. Keep window/door frames, arch crowns, vents, fan and ceiling-wall junctions at identical frame positions and proportions; do not reframe, zoom, raise the viewpoint or resize openings. Catalog images control products only, never room geometry.",
-    "Change only movable items named in the accepted plan and add only selected catalog products. Keep every other photographed item exactly in place with its original scale, appearance and construction.",
+    "Image 1 fixes the camera, crop, perspective, windows, doors, ceiling, walls and permanent geometry. Keep frames and proportions unchanged; do not reframe, zoom, move the camera or resize openings. Catalog references show products only. Change only movable items named in the accepted plan; add only selected products; preserve everything else exactly in place, scale and appearance.",
   ].join(" ");
   const freshCatalogOnly =
     "Add only the exact selected catalog products; no invented or unselected products.";
@@ -262,10 +261,10 @@ function compilePrompt(
     freshCatalogFurnishing ? `${brief.paragraphs.design} ${freshCatalogOnly}` : brief.paragraphs.design,
     catalog,
     freshCatalogFurnishing
-      ? `${brief.paragraphs.materials} ${NORTH_NEIGHBOR_STYLE} ${NORTH_NEIGHBOR_GROUNDING}`
+      ? `${NORTH_NEIGHBOR_STYLE} ${NORTH_NEIGHBOR_GROUNDING}`
       : brief.paragraphs.materials,
     freshCatalogFurnishing
-      ? `${brief.paragraphs.lighting} ${NORTH_NEIGHBOR_LIGHTING}`
+      ? NORTH_NEIGHBOR_LIGHTING
       : brief.paragraphs.lighting];
   const prompt = V2_RENDERER_SECTION_HEADINGS
     .map((heading, index) => `${heading}\n${bodies[index]}`).join("\n\n");

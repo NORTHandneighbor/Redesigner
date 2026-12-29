@@ -28,6 +28,7 @@ const sets: Record<string, RoomCategorySet> = {
       category("coffee-table", "Coffee table"),
       category("side-tables", "Side tables"),
       category("rug", "Rug"),
+      category("storage-bookcase", "Storage / bookcase"),
       ...commonDecor,
     ],
     defaults: ["sofa-sectional", "accent-chairs", "coffee-table", "side-tables", "rug", "lighting", "decor-plants"],

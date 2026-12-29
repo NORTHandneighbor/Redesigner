@@ -44,7 +44,9 @@ async function mockCustomer(page: Page, count: number, blocking = false, failOnc
     id: 'offline-customer', status: 'analysis-required', roomType: 'living-room', approved: false, estimatedFit: true,
     createdAt: '2026-10-02T00:00:00.000Z',
     compilerWordCount: 327, // deliberately present in response; must never appear in the main customer view
-    products: products.map(p => ({ productId: p.id, name: p.name, preference: '', referenceAvailable: true, placementIntent: 'In a supporting seating position.' })),
+    products: products.map(p => ({ productId: p.id, name: p.name, preference: '',
+      shopUrl: `https://shop.example/${p.id}`, price: 250, currency: 'USD',
+      referenceAvailable: true, placementIntent: 'In a supporting seating position.' })),
     referenceCapacity: { required: count, supported: 7, withinCapacity: count <= 7, missingProductIds: [],
       message: count > 7 ? 'Your selection is saved. The image needs too many product photos; no selected item has been removed.' : 'All product photos fit the current request capacity; fidelity is not verified.' },
   };
@@ -168,6 +170,11 @@ test('customer fresh-start route isolates old drafts and completes the clean exp
   if (testInfo.project.name === 'mobile-chromium') await page.screenshot({ path: '../../screenshots/customer-paid-confirmation-mobile.png', fullPage: true });
   await page.getByTestId('button-generate-draft').click();
   await expect(page.getByTestId('panel-draft-result')).toBeVisible();
+  const shopLinks = page.locator('[data-testid^="link-shop-product-"]');
+  await expect(shopLinks).toHaveCount(2);
+  await expect(shopLinks.first()).toHaveAttribute('href', `https://shop.example/${m.products[0].id}`);
+  await expect(shopLinks.first()).toHaveAttribute('target', '_blank');
+  await expect(shopLinks.first()).toHaveAttribute('rel', 'noopener noreferrer');
   await expect(page.getByTestId('panel-draft-review')).toBeVisible();
   await expect(page.getByTestId('revision-draft-1')).toBeVisible();
   await noOverflow();

@@ -63,7 +63,7 @@ async function replan(d: AppDraftDependencies, state: DraftState, saved: SavedSe
       placementIntent: proposal.items.find(i => i.productId === p.candidate.id)!.placementIntent,
       shopUrl: p.candidate.shopUrl ?? (typeof p.findSnapshot?.sourceUrl === "string" ? p.findSnapshot.sourceUrl : null),
       price: p.candidate.price ?? (typeof p.findSnapshot?.price === "number" ? p.findSnapshot.price : null),
-      currency: typeof p.findSnapshot?.currency === "string" ? p.findSnapshot.currency : null,
+      currency: typeof p.findSnapshot?.currency === "string" ? p.findSnapshot.currency : "USD",
       referenceAvailable: Boolean(p.references[0]?.sha256) }));
   return withCustomerPlacementOptions({ ...state, status: "layout-review", proposal, effectiveMeasurements, analysisError: undefined,
     changeCategories: saved.changeCategories ?? state.changeCategories,

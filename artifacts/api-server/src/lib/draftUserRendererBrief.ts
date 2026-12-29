@@ -11,6 +11,7 @@ export interface CustomerDesignerBriefContext {
   existingItemsToKeep: string[];
   roomFacts: string[];
   architectureRequest: string;
+  productPlacements: string[];
 }
 
 /** Explicit app drafts only. The v1 branch is retained for already-frozen projects. */
@@ -53,7 +54,7 @@ export function draftUserRendererBodies(
     [
       "Add or replace products only with these exact selected North + Neighbor catalog references. No invented, substitute, or unselected products. Supporting styling may only use selected catalog products in the chosen categories.",
       ...products.map((p, i) =>
-        `${p.name} (Image ${i + 2}): ${plan.catalogSelections[i]!.placementIntent}.${dimensions(p)}`),
+        `${p.name} (Image ${i + 2}): ${customerBrief.productPlacements[i] ?? `Use the saved placement: ${plan.catalogSelections[i]!.placementIntent}. Keep all other existing items in place.`}.${dimensions(p)}`),
       ...sectionalLocks,
     ].join(" "),
     `${NORTH_NEIGHBOR_STYLE} ${NORTH_NEIGHBOR_GROUNDING} Keep circulation clear; physical fit remains unverified.`,
