@@ -313,7 +313,7 @@ function compilePrompt(
     "Image 1 fixes the camera, crop, perspective, windows, doors, ceiling, walls and permanent geometry. Keep frames and proportions unchanged; do not reframe, zoom, move the camera or resize openings. Catalog references show products only. Change only movable items named in the accepted plan; add only selected products; preserve everything else exactly in place, scale and appearance.",
   ].join(" ");
   const northNeighborAuthority =
-    "Image 1 fixes camera, framing, perspective, windows, doors, ceiling, walls and fixed architecture. Keep them unchanged. Replace only planned movable items; keep all others in position, scale and appearance. Add selected products only.";
+    "Image 1 fixes camera, framing, perspective, windows, doors, ceiling, walls and fixed architecture; preserve them. Replace only planned movable items; keep every other photographed item unchanged in position, scale and appearance. Add selected products only.";
   const freshCatalogOnly =
     "Add only the exact selected catalog products; no invented or unselected products.";
   if (draftUserInstructions && !freshCatalogFurnishing)
@@ -323,7 +323,7 @@ function compilePrompt(
     : useNorthNeighborFresh
     ? [
       northNeighborAuthority,
-      "Use accepted placements and exact selected products only; no substitutes or invented products. Keep circulation clear.",
+      "Use accepted placements and selected products only; no substitutes. Keep circulation clear.",
       northNeighborFreshCatalogParagraph(plan, selected),
       `${NORTH_NEIGHBOR_STYLE} ${NORTH_NEIGHBOR_FRESH_GROUNDING}`,
       NORTH_NEIGHBOR_FRESH_LIGHTING,

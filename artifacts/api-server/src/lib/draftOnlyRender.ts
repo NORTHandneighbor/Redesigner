@@ -173,7 +173,7 @@ export async function prepareDraftOnlyRender(input: FrozenDraftInput): Promise<P
     freshCatalogFurnishing: true,
     ...(input.sectionalConfigurationPolicy === DRAFT_SECTIONAL_POLICY
       ? { freshPromptPolicy: "north-neighbor-v2" as const } : {}),
-    ...(!input.sectionalConfigurationPolicy && !fullUserBrief ? { legacyDraftPrompt: true } : {}),
+    ...(!fullUserBrief ? { legacyDraftPrompt: true } : {}),
     ...(fullUserBrief
       ? { draftUserInstructions: {
           sectionalLocks: draftSectionalInstructions(input.products.map(p => p.candidate)),
@@ -190,7 +190,7 @@ export async function prepareDraftOnlyRender(input: FrozenDraftInput): Promise<P
         "\n\nMATERIAL + STYLING\n", ` ${locks.join(" ")}\n\nMATERIAL + STYLING\n`,
       );
       compilation.wordCount = compilation.prompt.trim().split(/\s+/).length;
-      assert(compilation.wordCount <= V2_RENDERER_WORD_BUDGET.hardMaximum,
+      assert(compilation.wordCount <= DRAFT_CONFIGURATION_WORD_LIMIT,
         "Draft configuration instructions exceed the bounded word limit; shorten placement notes, never truncate configuration locks");
     }
   }
@@ -357,9 +357,9 @@ export function assertDraftOnlyOutbound(prepared: PreparedDraft, body: string): 
       // Customer-specific checks above own this prompt contract.
     } else if (input.sectionalConfigurationPolicy === DRAFT_SECTIONAL_POLICY) {
       for (const required of [
-        "Image 1 fixes camera, framing, perspective, windows, doors, ceiling, walls and permanent architecture",
+        "Image 1 fixes camera, framing, perspective, windows, doors, ceiling, walls and fixed architecture",
         "Replace only planned movable items",
-        "keep all other photographed items' position, scale and appearance",
+        "keep every other photographed item unchanged in position, scale and appearance",
         "North + Neighbor style:",
         "soft contact shadows",
         "warm inviting glow",
@@ -368,11 +368,10 @@ export function assertDraftOnlyOutbound(prepared: PreparedDraft, body: string): 
         "V2 fresh outbound prompt retained obsolete lighting or whole-room removal directions");
     } else {
      for (const required of [
-       "camera/crop/perspective/room geometry/openings/ceiling and permanent architecture exactly",
-       "Image 1 alone controls camera pose, crop, lens perspective and fixed geometry",
-       "Keep window/door frames, arch crowns, vents, fan and ceiling-wall junctions at identical frame positions and proportions",
-       "do not reframe, zoom, raise the viewpoint or resize openings",
-       "Do not alter architecture, openings, flooring, walls, trim, or fixed finishes",
+       "Match Image 1's camera/crop/perspective/room geometry/openings/ceiling and permanent architecture exactly",
+       "Image 1 fixes the camera, crop, perspective, windows, doors, ceiling, walls and permanent geometry",
+       "Change only movable items named in the accepted plan",
+       "preserve everything else exactly in place, scale and appearance",
      ]) assert(payload.prompt.includes(required), `Outbound preservation instruction missing: ${required}`);
    }
   assert.equal(payload.aspect_ratio, size, "Original aspect ratio lost");
