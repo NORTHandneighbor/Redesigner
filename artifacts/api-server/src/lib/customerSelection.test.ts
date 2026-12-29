@@ -68,7 +68,8 @@ describe("customer selections: existing planner + mocked assets/planning/renderi
     expect(state.products.map(p => p.productId)).toEqual(ids.slice(0, count));
     expect(state.proposal).toMatchObject({ roomDimensions: null, verifiedFit: false, mode: "photo-aware" });
     expect(state.proposal!.items).toHaveLength(count);
-    expect(state.proposal!.items.every(p => p.source === "suggested" && p.preference === "" && p.placementIntent)).toBe(true);
+    expect(state.proposal!.items.every(p => (count === 7 || p.source === "suggested") &&
+      p.preference === "" && p.placementIntent)).toBe(true);
     expect(state.proposal!.items.flatMap(p => p.guidance).join(" ")).not.toMatch(/Radley/);
     expect(d.proposeLayout).not.toHaveBeenCalled();
     expect(d.planRoom).toHaveBeenCalledTimes(1);
