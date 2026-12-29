@@ -355,6 +355,16 @@ export function assertDraftOnlyOutbound(prepared: PreparedDraft, body: string): 
     if (input.userAuthoredDraftBrief === DRAFT_USER_BRIEF_POLICY &&
         input.customerRoomContext?.changeCategories?.length) {
       // Customer-specific checks above own this prompt contract.
+    } else if (input.userAuthoredDraftBrief === DRAFT_USER_BRIEF_POLICY_V1) {
+      // Frozen V1 drafts keep their original prompt contract. The newer
+      // sectional policy may also be present, but must not reinterpret them.
+      for (const required of [
+        "Preserve camera/crop/perspective/room geometry/openings/ceiling and permanent architecture exactly.",
+        "Image 1 alone controls camera pose, crop, lens perspective and fixed geometry.",
+        "Do not alter architecture, openings, flooring, walls, trim, or fixed finishes.",
+        "Remove photographed movable furnishings and decor.",
+        "Preserve source lighting, natural illumination and fixed lighting hardware.",
+      ]) assert(payload.prompt.includes(required), `Historical V1 prompt omitted ${required}`);
     } else if (input.sectionalConfigurationPolicy === DRAFT_SECTIONAL_POLICY) {
       for (const required of [
         "Image 1 fixes camera, framing, perspective, windows, doors, ceiling, walls and fixed architecture",
