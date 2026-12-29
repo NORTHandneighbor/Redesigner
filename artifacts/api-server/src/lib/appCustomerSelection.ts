@@ -15,6 +15,7 @@ import { savedPlanHash } from "./savedPlanExecution.js";
 import { validateSavedReplacementRoles } from "./customerReplacementPlanning.js";
 import { correctedRoomAnalysis } from "./homeownerObjectCorrections.js";
 import { selectionWithCurrentNotes } from "./savedArrangementPreferences.js";
+import { settleCustomerAutoPreparation } from "./customerAutoLayout.js";
 import {
   customerChangeCategoriesForRoom, matchingCustomerChangeCategories, productAllowedForCustomerChanges,
   type CustomerChangeCategoryId,
@@ -135,6 +136,7 @@ export async function saveCustomerSelection(
       currency: typeof p.findSnapshot?.currency === "string" ? p.findSnapshot.currency : "USD",
       referenceAvailable: Boolean(p.references[0]?.sha256) })),
     changeCategories, referenceCapacity: capacity, measurements: data.measurements ?? {}, architectureRequest: data.architectureRequest ?? "",
+    ...(data.customerAutoFlow ? { customerAutoFlow: true } : {}),
   };
   for (const [file, bytes] of files) await d.write(id, file, bytes);
   await d.write(id, "customer-selection.json", json(saved));
@@ -147,8 +149,15 @@ export async function prepareSavedCustomerSelection(d: AppDraftDependencies, sta
   if (state.status === "prepared") return state; // safe idempotent repeat
   if (state.status !== "layout-review") throw new Error("This selection is already prepared or no longer editable.");
   if (!state.executeBefore || Date.now() > state.executeBefore) throw new Error("Photo authorization expired. The selection remains saved; upload the room again before preparing an image.");
-  const saved = selectionWithCurrentNotes(JSON.parse((await d.read(state.id, "customer-selection.json")).toString()) as SavedSelection, state);
-  validateProposal(state.proposal!, saved);
+  let saved = selectionWithCurrentNotes(JSON.parse((await d.read(state.id, "customer-selection.json")).toString()) as SavedSelection, state);
+  if (state.customerAutoFlow) {
+    const settled = await settleCustomerAutoPreparation(d, state, saved);
+    state = settled.state;
+    saved = settled.saved;
+  }
+  if (!state.roomAnalysis || state.proposal?.mode !== "photo-aware" || !state.effectiveMeasurements)
+    throw new Error("Room analysis is required before preparing placements or an image. Every selection remains saved.");
+  validateProposal(state.proposal, saved);
   if (saved.changeCategories?.length) assert.deepEqual(state.changeCategories, saved.changeCategories,
     "Saved change categories do not match the accepted room selection.");
   validateSavedReplacementRoles(correctedRoomAnalysis(state.roomAnalysis, state.objectCorrections).observations, saved.products.map(p => ({

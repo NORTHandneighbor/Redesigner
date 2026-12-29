@@ -32,4 +32,18 @@ describe("customer keep categories and automatic catalog casting", () => {
     const picked = selectCustomerCatalogProducts(catalog, "living-room", change);
     expect(picked.map(item => item.id)).toEqual(["sofa-1", "lamp-1"]);
   });
+
+  it("does not cast a foyer table into a living room", () => {
+    const catalog = [
+      product("sofa-1", "Linen sofa", "sofa"),
+      product("foyer-1", "Everett Long Wood Foyer Table", "console", { productSubcategory: "console", roomTypes: ["entryway"] }),
+      product("console-1", "Oak living room console", "console", { productSubcategory: "console", roomTypes: ["living-room"] }),
+      product("curtain-1", "Classic Voile Sheer Curtain Set of 2", "curtains"),
+    ];
+    const change = changeCategoriesAfterKeep("living-room", ["accent-chairs", "coffee-table", "side-tables", "rug", "lighting", "decor-plants"]);
+    const picked = selectCustomerCatalogProducts(catalog, "living-room", change);
+    expect(picked.map(item => item.id)).toEqual(["sofa-1", "console-1", "curtain-1"]);
+    expect(selectCustomerCatalogProducts(catalog, "entryway", changeCategoriesAfterKeep("entryway", [])).map(item => item.id))
+      .toContain("foyer-1");
+  });
 });

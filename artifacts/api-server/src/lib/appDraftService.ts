@@ -32,6 +32,7 @@ export interface DraftPrepareInput {
   customerFlow?: boolean;
   customerProjectId?: string;
   changeCategories?: CustomerChangeCategoryId[];
+  customerAutoFlow?: boolean;
   measurements?: CustomerMeasurements;
   architectureRequest?: string;
   products: Array<{ productId: string; placementIntent: string; productSource?: "catalog" | "customer_find" }>;
@@ -40,6 +41,7 @@ export interface DraftState {
   id: string; status: "analysis-required" | "analyzing" | "analysis-failed" | "layout-review" | "prepared" | "rendering" | "draft-review-required" | "stopped" | "interrupted";
   approved: boolean; estimatedFit: true; products: Array<{ productId?: string; name: string; placementIntent?: string; preference?: string; referenceAvailable?: boolean; productSource?: "catalog" | "customer_find"; shopUrl?: string | null; price?: number | null; currency?: string | null }>;
   changeCategories?: CustomerChangeCategoryId[];
+  customerAutoFlow?: boolean;
   customerProjectId?: string;
   roomType?: string; direction?: string;
   compilerWordCount?: number;
@@ -199,8 +201,11 @@ export class AppDraftService {
       return state;
     } finally { await rm(temp, { recursive: true, force: true }); }
   }
-  async prepareSelection(id: string): Promise<DraftState> {
-    return this.edit(id, async () => prepareSavedCustomerSelection(this.d, await this.status(id)));
+  async prepareSelection(id: string, customerAutoFlow = false): Promise<DraftState> {
+    return this.edit(id, async () => {
+      const state = await this.status(id);
+      return prepareSavedCustomerSelection(this.d, customerAutoFlow ? { ...state, customerAutoFlow: true } : state);
+    });
   }
   async claimAnalysis(id: string): Promise<DraftState> {
     return this.edit(id, async () => beginCustomerRoomAnalysis(this.d, await this.status(id), this.instance));

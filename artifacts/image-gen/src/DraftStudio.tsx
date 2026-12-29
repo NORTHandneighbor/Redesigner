@@ -409,7 +409,9 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
     const r0 = ref;
     setPrepping(true); setPrepErr(null);
     try {
-      const r = await fetch(`/api/image-gen/drafts/${encodeURIComponent(r0.id)}/prepare`, { method: 'POST', headers: { 'X-Draft-Token': r0.token } });
+      const r = await fetch(`/api/image-gen/drafts/${encodeURIComponent(r0.id)}/prepare`, { method: 'POST', headers: {
+        'X-Draft-Token': r0.token, ...(customer ? { 'X-Customer-Auto-Flow': '1' } : {}),
+      } });
       if (!r.ok) throw new Error(await errText(r));
       const d = await r.json();
       if (currentRef.current?.id !== r0.id) return;
