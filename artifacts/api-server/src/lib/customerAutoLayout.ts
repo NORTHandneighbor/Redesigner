@@ -5,6 +5,7 @@ import { validateSavedReplacementRoles } from "./customerReplacementPlanning.js"
 import { correctedRoomAnalysis } from "./homeownerObjectCorrections.js";
 import type { PhotoAwareLayoutProposal } from "./roomLayoutPlan.js";
 import { MAX_PRODUCT_REFERENCES } from "./openaiImage.js";
+import { customerProductFitsRoom, isCoffeeTableProduct } from "@workspace/catalog-browser";
 
 const json = (value: unknown) => Buffer.from(JSON.stringify(value, null, 2) + "\n");
 
@@ -80,6 +81,19 @@ export async function settleCustomerAutoPreparation(
   if (!state.customerAutoFlow) return { state, saved };
   let nextState = resolveCustomerAutoLayout(state);
   let nextSaved = saved;
+
+  const roomType = state.roomType ?? saved.roomType;
+  const fittedToRoom = nextSaved.products.filter(product => customerProductFitsRoom(product.candidate, roomType));
+  const roomSafe: typeof fittedToRoom = [];
+  for (const product of fittedToRoom) {
+    if (isCoffeeTableProduct(product.candidate) && roomSafe.some(item => isCoffeeTableProduct(item.candidate))) continue;
+    roomSafe.push(product);
+  }
+  if (roomSafe.length && roomSafe.length !== nextSaved.products.length) {
+    const kept = keepProducts(nextSaved, nextState, new Set(roomSafe.map(product => product.candidate.id)));
+    nextSaved = kept.saved;
+    nextState = kept.state;
+  }
 
   const usable = nextSaved.products.filter(product =>
     product.references.length > 0 && product.references.every(reference => reference.sha256));

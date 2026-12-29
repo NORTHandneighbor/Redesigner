@@ -55,7 +55,7 @@ describe("sectional instructions — compilation only, provider calls prohibited
     expect(payload.prompt).toContain("catalog-left chaise appears image-right");
     expect(payload.prompt).toContain("keep that chaise near it");
     expect(payload.prompt).toContain(plan.catalogSelections[1].placementIntent);
-    expect(prepared.compilation.wordCount).toBeLessThanOrEqual(450);
+    expect(prepared.compilation.wordCount).toBeLessThanOrEqual(700);
     expect(payload.number_of_images).toBe(1);
     assertDraftOnlyOutbound(prepared, prepared.body);
     expect(fetch).not.toHaveBeenCalled();

@@ -2,9 +2,10 @@ import type { DesignDirectorPlan } from "./designDirectorPlanV2.js";
 import { draftUserRendererBodies } from "./draftUserRendererBrief.js";
 import type { CustomerDesignerBriefContext } from "./draftUserRendererBrief.js";
 import {
-  NORTH_NEIGHBOR_FRESH_GROUNDING, NORTH_NEIGHBOR_FRESH_LIGHTING,
-  NORTH_NEIGHBOR_LIGHTING, NORTH_NEIGHBOR_STYLE,
+  NORTH_NEIGHBOR_CAMERA, NORTH_NEIGHBOR_FRESH_GROUNDING, NORTH_NEIGHBOR_FRESH_LIGHTING,
+  NORTH_NEIGHBOR_LIGHTING, NORTH_NEIGHBOR_PRODUCT_FIDELITY, NORTH_NEIGHBOR_STYLE,
 } from "./northNeighborDesignerBrief.js";
+import { productConfigurationNote } from "./draftSectionalConfiguration.js";
 import {
   DRAFT_CONFIGURATION_WORD_LIMIT, CUSTOMER_CHANGE_PROMPT_WORD_LIMIT,
 } from "./draftSectionalConfiguration.js";
@@ -234,7 +235,7 @@ function northNeighborFreshCatalogParagraph(plan: DesignDirectorPlan, selected: 
   return [
     "Match selected product proportions, construction, materials, color, texture and finish exactly.",
     ...selected.map((candidate, index) =>
-      `Image ${index + 2}, ${rendererProductName(candidate)}: ${plan.catalogSelections[index]!.placementIntent}.${dimensions(candidate)}`),
+      `Image ${index + 2}, ${rendererProductName(candidate)}: ${plan.catalogSelections[index]!.placementIntent}.${dimensions(candidate)} ${productConfigurationNote(candidate)}`),
   ].join(" ");
 }
 
@@ -321,7 +322,7 @@ function compilePrompt(
     "Remove every photographed movable furnishing and decor item; preserve none and do not match their colors or styles.",
   ].join(" ");
   const northNeighborAuthority =
-    "Image 1 fixes camera, framing, perspective, windows, doors, ceiling, walls and fixed architecture; preserve them. Relight the whole scene. Replace only planned movable items; keep every other photographed item's identity, position and scale. Add selected products only.";
+    `Image 1 fixes camera, framing, perspective, windows, doors, ceiling, walls and fixed architecture; preserve them. ${NORTH_NEIGHBOR_CAMERA} Relight the whole scene. Replace only planned movable items; keep every other photographed item's identity, position and scale. Add selected products only. ${NORTH_NEIGHBOR_PRODUCT_FIDELITY}`;
   const freshCatalogOnly =
     "Add only the exact selected catalog products; no unselected furnishings, decor, fillers or substitutes.";
   if (draftUserInstructions && !freshCatalogFurnishing)
@@ -349,7 +350,8 @@ function compilePrompt(
   }
   const maximum = draftUserInstructions?.customerBrief
     ? CUSTOMER_CHANGE_PROMPT_WORD_LIMIT
-    : draftUserInstructions || legacyDraftPrompt ? DRAFT_CONFIGURATION_WORD_LIMIT : V2_RENDERER_WORD_BUDGET.hardMaximum;
+    : draftUserInstructions || legacyDraftPrompt ? DRAFT_CONFIGURATION_WORD_LIMIT
+    : useNorthNeighborFresh ? 560 : V2_RENDERER_WORD_BUDGET.hardMaximum;
   if (wordCount(prompt) > maximum && draftUserInstructions) {
     throw new Error(`Draft prompt compiled to ${wordCount(prompt)} words; maximum ${maximum}. No instructions were truncated. Shorten Direction or placement notes explicitly; catalog configuration and room/camera locks are retained.`);
   }

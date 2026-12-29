@@ -73,7 +73,7 @@ describe("customer selections: existing planner + mocked assets/planning/renderi
       const prepared = await service.prepareSelection(state.id);
       expect(prepared.status).toBe("prepared");
       const body = JSON.parse((await d.read(state.id, "outbound-request-body.json")).toString()).input;
-      expect(body.prompt.trim().split(/\s+/).length).toBeLessThanOrEqual(850);
+      expect(body.prompt.trim().split(/\s+/).length).toBeLessThanOrEqual(1200);
       expect(body.input_images).toHaveLength(count + 1);
       for (const item of state.proposal!.items) expect(body.prompt).toContain(item.placementIntent);
       expect(body.prompt).toContain("camera position, framing, perspective, windows, doors, ceiling, wall positions, and fixed architecture unchanged");

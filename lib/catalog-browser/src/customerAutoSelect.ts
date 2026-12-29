@@ -23,12 +23,27 @@ function roomCompatible(product: BrowseProduct, roomType: string): boolean {
   return product.roomTypes.some(room => roomKey(room) === wanted);
 }
 
-function fitsSelectedRoom(product: BrowseProduct, roomType: string, category: CustomerChangeCategoryId): boolean {
-  if (!roomCompatible(product, roomType)) return false;
+export function customerProductFitsRoom(
+  product: Pick<BrowseProduct, "name" | "category" | "productSubcategory" | "roomTypes">,
+  roomType: string,
+): boolean {
+  if (product.roomTypes?.length) {
+    const wanted = roomKey(roomType);
+    if (!product.roomTypes.some(room => roomKey(room) === wanted)) return false;
+  }
   const text = `${product.name} ${product.category} ${product.productSubcategory ?? ""}`;
-  if (roomKey(roomType) === "living-room" && /\b(foyer|entryway|entry)\b/i.test(text)) return false;
-  if (category === "console-table" && /\bfoyer\b/i.test(text) && roomKey(roomType) !== "entryway") return false;
+  if (roomKey(roomType) === "living-room" && /\b(foyer|entryway|entry|console)\b/i.test(text)) return false;
   return true;
+}
+
+function fitsSelectedRoom(product: BrowseProduct, roomType: string, category: CustomerChangeCategoryId): boolean {
+  if (!customerProductFitsRoom(product, roomType)) return false;
+  if (category === "console-table" && roomKey(roomType) === "living-room") return false;
+  return true;
+}
+
+export function isCoffeeTableProduct(product: Pick<BrowseProduct, "name" | "category" | "productSubcategory">): boolean {
+  return /\b(coffee[- ]table|cocktail[- ]table)\b/i.test(`${product.name} ${product.category} ${product.productSubcategory ?? ""}`);
 }
 
 /** Pick one verified catalog product per restyled category that fits the selected room. */
@@ -50,6 +65,7 @@ export function selectCustomerCatalogProducts(
       productMatchesCustomerChangeCategory(product, category) &&
       fitsSelectedRoom(product, roomType, category));
     if (!preferred) continue;
+    if (isCoffeeTableProduct(preferred) && picked.some(isCoffeeTableProduct)) continue;
     picked.push(preferred);
     used.add(preferred.id);
   }

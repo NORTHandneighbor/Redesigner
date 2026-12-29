@@ -125,6 +125,18 @@ function sourceToReplicateReference(source: ImageEditSource): string {
   return `data:${source.contentType || "image/jpeg"};base64,${source.buffer.toString("base64")}`;
 }
 
+async function orientSource(source: ImageEditSource): Promise<ImageEditSource> {
+  if (typeof source === "string") return source;
+  try {
+    const image = sharp(source.buffer).rotate();
+    const metadata = await sharp(source.buffer).metadata();
+    if (!metadata.orientation || metadata.orientation === 1) return source;
+    return { buffer: await image.png().toBuffer(), contentType: "image/png", filename: source.filename };
+  } catch {
+    return source;
+  }
+}
+
 async function sourceBufferForMetadata(source: ImageEditSource): Promise<Buffer> {
   if (typeof source !== "string") return source.buffer;
 
@@ -143,7 +155,10 @@ export async function outputSizeForSource(source: ImageEditSource): Promise<Supp
   try {
     const metadata = await sharp(await sourceBufferForMetadata(source)).metadata();
     if (!metadata.width || !metadata.height) throw new Error("image dimensions unavailable");
-    const sourceRatio = metadata.width / metadata.height;
+    const turned = metadata.orientation !== undefined && metadata.orientation >= 5;
+    const width = turned ? metadata.height : metadata.width;
+    const height = turned ? metadata.width : metadata.height;
+    const sourceRatio = width / height;
     return SUPPORTED_OUTPUT_SIZES.reduce((closest, candidate) =>
       Math.abs(candidate.ratio - sourceRatio) < Math.abs(closest.ratio - sourceRatio)
         ? candidate
@@ -233,8 +248,14 @@ export async function editRoomWithReferences(
       "REPLICATE_API_TOKEN is not set",
     );
   }
-  const inputImages = [roomSource, ...productSources];
-  const pinnedOutputSize = outputSize ?? await outputSizeForSource(roomSource);
+  const roomBytes = typeof roomSource === "string"
+    ? { buffer: await sourceBufferForMetadata(roomSource), contentType: "image/jpeg" }
+    : roomSource;
+  const orientedRoom = await orientSource(roomBytes);
+  const roomForRequest = typeof roomSource === "string" && orientedRoom === roomBytes ? roomSource : orientedRoom;
+  const orientedProducts = await Promise.all(productSources.map(orientSource));
+  const inputImages = [roomForRequest, ...orientedProducts];
+  const pinnedOutputSize = outputSize ?? await outputSizeForSource(orientedRoom);
   const body = serializeImageEditRequest(inputImages, prompt, pinnedOutputSize);
   // Deliberately outside the transport catch: a failed preflight is NOT a
   // provider failure, and it must stop before fetch. Submit these exact bytes.
@@ -272,10 +293,52 @@ export async function editRoomWithReferences(
       `Replicate GPT Image 2 output download failed (${output.status})`,
     );
   }
-  return {
+  const generated = {
     buffer: Buffer.from(await output.arrayBuffer()),
     contentType: output.headers.get("content-type")?.split(";")[0] || "image/webp",
   };
+  return mapOutputToSourceFrame(orientedRoom, generated, pinnedOutputSize);
+}
+
+/** Keep the returned image in the uploaded photo's framing and aspect ratio. */
+export async function mapOutputToSourceFrame(
+  roomSource: ImageEditSource,
+  generated: GeneratedImage,
+  pinnedSize?: SupportedOutputSize,
+): Promise<GeneratedImage> {
+  try {
+    const source = sharp(await sourceBufferForMetadata(roomSource)).rotate();
+    const sourceMeta = await source.metadata();
+    const output = sharp(generated.buffer).rotate();
+    const outputMeta = await output.metadata();
+    if (!sourceMeta.width || !sourceMeta.height || !outputMeta.width || !outputMeta.height) return generated;
+    const sourceRatio = sourceMeta.width / sourceMeta.height;
+    const outputRatio = outputMeta.width / outputMeta.height;
+    let framed = output;
+    if (Math.abs(sourceRatio - outputRatio) > 0.01) {
+      const cropWidth = outputRatio > sourceRatio
+        ? Math.max(1, Math.round(outputMeta.height * sourceRatio))
+        : outputMeta.width;
+      const cropHeight = outputRatio > sourceRatio
+        ? outputMeta.height
+        : Math.max(1, Math.round(outputMeta.width / sourceRatio));
+      framed = sharp(await framed.png().toBuffer()).extract({
+        left: Math.max(0, Math.floor((outputMeta.width - cropWidth) / 2)),
+        top: Math.max(0, Math.floor((outputMeta.height - cropHeight) / 2)),
+        width: Math.min(cropWidth, outputMeta.width),
+        height: Math.min(cropHeight, outputMeta.height),
+      });
+    }
+    const target = pinnedSize?.split("x").map(Number);
+    const width = target?.[0] ?? sourceMeta.width;
+    const height = target?.[1] ?? sourceMeta.height;
+    return {
+      buffer: await framed.resize(width, height, { fit: "fill" }).png().toBuffer(),
+      contentType: "image/png",
+    };
+  } catch {
+    return generated;
+  }
 }
 
 /**

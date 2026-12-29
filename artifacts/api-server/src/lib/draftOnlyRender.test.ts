@@ -58,7 +58,10 @@ describe("isolated draft-only stopping point (all provider calls mocked)", () =>
     expect(fetchMock.mock.calls[0][1].body).toBe(
       await readFile(path.join(input.outputDir, "outbound-request-body.json"), "utf8"));
     expect(fetchMock.mock.calls[0][0]).toContain("/models/openai/gpt-image-2/predictions");
-    expect(await readFile(path.join(input.outputDir, "draft.png"))).toEqual(resultBytes);
+    const saved = await readFile(path.join(input.outputDir, "draft.png"));
+    const sourceSize = await sharp(input.source.bytes).metadata();
+    const savedSize = await sharp(saved).metadata();
+    expect(savedSize.width! / savedSize.height!).toBeCloseTo(sourceSize.width! / sourceSize.height!, 2);
     expect(receipt).toMatchObject({
       status: "draft-review-required", approved: false, stoppedBeforeGrading: true,
       planningCalls: 0, liveGradingCalls: 0, retries: 0, corrections: 0,

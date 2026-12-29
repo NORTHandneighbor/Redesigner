@@ -99,6 +99,35 @@ describe("customer prepare conflicts — mocked vision and render only", () => {
     const prompt = JSON.parse((await d.read(customer.body.id, "outbound-request-body.json")).toString()).input.prompt;
     expect(prompt).toContain("Lucca Iron Chandelier");
     expect(prompt).toContain("Relight the whole scene");
+    expect(prompt).toContain("warm, golden, cozy editorial lighting");
+    expect(prompt).toContain("Same camera position, same framing, same lens perspective");
+    expect(prompt).toContain("Keep the existing rug and its pattern exactly as photographed");
+    expect(prompt).toContain("sectional with chaise");
+    expect(prompt).toContain("Reproduce each product exactly as in its reference photo");
+    const body = JSON.parse((await d.read(customer.body.id, "outbound-request-body.json")).toString()).input;
+    expect(body.input_images).toHaveLength(prepared.body.products.length + 1);
+    expect(body.aspect_ratio).not.toBe("1:1");
+    expect(prompt).toContain("Macy's Radley Couch (Image 2)");
+  });
+
+  it("drops a saved foyer table when a customer draft is prepared again", async () => {
+    const foyer = { id: "10000000-0000-4000-8000-000000000006", name: "Everett Long Wood Foyer Table", category: "console" };
+    d.selection = vi.fn(async id => {
+      const product = [...products, foyer].find(item => item.id === id)!;
+      return { candidate: product, references: [{ bytes: image }] };
+    });
+    const saved = await service.prepare({
+      customerFlow: true, customerAutoFlow: true, changeCategories: changeCategories as never,
+      storageKey: "/objects/uploads/30000000-0000-4000-8000-000000000001",
+      sourceToken: "4102444800.offline", roomType: "living-room", direction: "",
+      products: [...products, foyer].map(product => ({ productId: product.id, placementIntent: "" })),
+    });
+    await analyze(saved.id);
+    const prepared = await service.prepareSelection(saved.id, true);
+    expect(prepared.products.map(product => product.name)).not.toContain(foyer.name);
+    const prompt = JSON.parse((await d.read(saved.id, "outbound-request-body.json")).toString()).input.prompt;
+    expect(prompt).not.toContain(foyer.name);
+    expect(prompt).toContain("Do not place a console table or foyer table in the middle of the living room.");
   });
 
   it("retries an already analyzed customer draft without the saved auto-flow flag", async () => {

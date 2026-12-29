@@ -150,7 +150,8 @@ describe("saved-plan renderer request fixes (generation mocked)", () => {
     });
     for (const s of plan.catalogSelections) expect(compilation.prompt).toContain(s.placementIntent);
     expect(compilation.prompt).toContain("preserve them");
-    expect(compilation.wordCount).toBeLessThanOrEqual(325);
+    expect(compilation.wordCount).toBeLessThanOrEqual(560);
+    expect(compilation.prompt).toContain("warm, golden, cozy editorial lighting");
     expect(compilation.prompt).not.toContain("room-appropriate position");
     expect(JSON.stringify(plan)).toBe(before);
     vi.stubEnv("REPLICATE_API_TOKEN", "mock-replicate");
