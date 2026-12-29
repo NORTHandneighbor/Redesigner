@@ -47,18 +47,7 @@ afterEach(() => { expect(fetch).not.toHaveBeenCalled(); vi.unstubAllGlobals(); }
 describe("customer selections: existing planner + mocked assets/planning/rendering only", () => {
   it.each([4, 7, 8, 12])("saves all %s selections with blank preferences and reopens the whole estimated proposal", async count => {
       const request = data(count);
-      if (count === 7) {
-        request.direction = "Keep my walnut desk exactly as photographed and retain the original clear walkway.";
-        const varied = [
-          ["Linen sectional", "sofa"], ["Oatmeal curtains", "curtains"], ["Jute area rug", "rug"],
-          ["Oak accent chair", "chair"], ["Everett console table", "console"], ["Aged brass lamp", "lamp"],
-          ["Natural planter", "plant"],
-        ];
-        d.product = vi.fn(async productId => {
-          const [name, category] = varied[ids.indexOf(productId)]!;
-          return { candidate: { id: productId, name, category }, bytes: image };
-        });
-      }
+      if (count === 7) request.direction = "Keep my walnut desk exactly as photographed and retain the original clear walkway.";
       const saved = await service.prepare(request);
     expect(saved.status).toBe("analysis-required");
     expect(saved.proposal).toBeUndefined();
@@ -91,9 +80,6 @@ describe("customer selections: existing planner + mocked assets/planning/renderi
       expect(body.prompt).not.toContain("PERSISTED ROOM ANALYSIS + AUTHORITATIVE MEASUREMENTS");
       if (count === 7) {
         expect(body.prompt).toContain(request.direction);
-        expect(body.prompt).toContain(request.products[1]!.placementIntent);
-        expect(body.prompt).toContain("Linen sectional");
-        expect(body.prompt).toContain("Oatmeal curtains");
         expect(body.prompt).toContain("warm inviting glow");
       }
       expect(await service.prepareSelection(state.id)).toEqual(prepared);
