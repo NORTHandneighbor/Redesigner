@@ -264,7 +264,10 @@ describe("roomAnalysis", () => {
 
     expect(first).toBeNull();
     expect(second).toBeNull();
-    expect(logger.info).toHaveBeenCalledTimes(1);
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({ managedVisionConfigured: false }),
+      "Room analysis stopped: no vision-capable provider accepted the photo",
+    );
     expect(logger.info).toHaveBeenCalledWith(
       expect.objectContaining({ sourceStorageKey: "/objects/uploads/source-3" }),
       "Room analysis unavailable; continuing with the existing redesign fallback",

@@ -3,13 +3,15 @@ import { randomUUID } from "node:crypto";
 import type { AppDraftDependencies, DraftState } from "./appDraftService.js";
 import { validateProposal, type SavedSelection } from "./appCustomerSelection.js";
 import { proposePhotoAwareRoomLayout } from "./roomLayoutPlan.js";
-import { CUSTOMER_PHOTO_POLICY, applyCustomerMeasurements, validateCustomerMeasurements, validatePhotoObservations, type CustomerMeasurements } from "./roomAnalysisPhoto.js";
+import { CUSTOMER_PHOTO_POLICY, applyCustomerMeasurements, validateCustomerMeasurements, validatePhotoObservations, type CustomerMeasurements, type PhotoRoomAnalysis } from "./roomAnalysisPhoto.js";
 import { catalogConfigurationGuidance } from "./draftSectionalConfiguration.js";
 import { sha256 } from "./draftOnlyRender.js";
 import { correctedRoomAnalysis, eligibleCabinetry } from "./homeownerObjectCorrections.js";
 import { selectionWithCurrentNotes } from "./savedArrangementPreferences.js";
 import { withCustomerPlacementOptions } from "./customerPlacementOptions.js";
 import type { SavedArrangementUpdate } from "@workspace/api-zod";
+import { logger } from "./logger.js";
+import { roomTypeFallbackAnalysis } from "./roomTypeFallbackAnalysis.js";
 const json = (x: unknown) => Buffer.from(JSON.stringify(x, null, 2) + "\n");
 const savedSelection = async (d: AppDraftDependencies, id: string): Promise<SavedSelection> =>
   JSON.parse((await d.read(id, "customer-selection.json")).toString());
@@ -136,21 +138,52 @@ export async function finishCustomerRoomAnalysis(d: AppDraftDependencies, claim:
   if (current.status !== "analyzing" || current.instance !== instance || current.analysisAttempt !== claim.analysisAttempt) return;
   try { await d.write(claim.id, `analysis-continuation-${claim.analysisAttempt}.json`, json({ attempt: claim.analysisAttempt })); }
   catch { return; }
+  let visionFailed = false;
   try {
     const saved = await savedSelection(d, claim.id);
     const original = await d.read(claim.id, "original-room.png");
     assert.equal(sha256(original), saved.sourceSha256, "Saved photograph changed before analysis");
     if (!d.analyzeRoom) throw new Error("Room vision analysis is unavailable");
-    const analysis = await d.analyzeRoom({ id: claim.id, sourceSha256: saved.sourceSha256,
-      roomType: saved.roomType, attempt: claim.analysisAttempt! });
-    if (!analysis) throw new Error("Vision did not return reliable room observations");
+    let analysis: PhotoRoomAnalysis | null = null;
+    try {
+      analysis = await d.analyzeRoom({ id: claim.id, sourceSha256: saved.sourceSha256,
+        roomType: saved.roomType, attempt: claim.analysisAttempt! });
+    } catch (error) {
+      visionFailed = true;
+      logger.error({ draftId: claim.id, step: "room-analysis", err: error instanceof Error ? error.message : String(error) },
+        "Customer room analysis failed");
+    }
+    if (!analysis) {
+      visionFailed = true;
+      logger.error({ draftId: claim.id, step: "room-analysis", roomType: saved.roomType },
+        "Customer room analysis returned no observations; continuing with the selected room type");
+      analysis = roomTypeFallbackAnalysis(saved.sourceSha256, saved.roomType);
+    }
     const next = await replan(d, { ...claim, roomAnalysis: analysis }, saved);
     if (!await isCurrent()) return; // A newer explicit retry owns the state, not this stale continuation.
     await d.write(claim.id, `room-analysis-${claim.analysisAttempt}.json`, json(analysis));
     await d.write(claim.id, "state.json", json(next), false);
-  } catch {
+  } catch (error) {
     if (!await isCurrent()) return;
-    // No generic placements, substitutions, render or automatic retry on any failure.
+    logger.error({ draftId: claim.id, step: "room-analysis", err: error instanceof Error ? error.message : String(error) },
+      "Customer room analysis failed");
+    const saved = visionFailed ? await savedSelection(d, claim.id).catch(() => null) : null;
+    if (saved) {
+      try {
+        const analysis = roomTypeFallbackAnalysis(saved.sourceSha256, saved.roomType);
+        const next = await replan(d, { ...claim, roomAnalysis: analysis }, saved);
+        if (!await isCurrent()) return;
+        logger.error({ draftId: claim.id, step: "room-analysis-fallback", roomType: saved.roomType },
+          "Customer redesign continued with the selected room type after room analysis failed");
+        await d.write(claim.id, `room-analysis-${claim.analysisAttempt}.json`, json(analysis));
+        await d.write(claim.id, "state.json", json(next), false);
+        return;
+      } catch (fallbackError) {
+        logger.error({ draftId: claim.id, step: "room-analysis-fallback",
+          err: fallbackError instanceof Error ? fallbackError.message : String(fallbackError) },
+          "Customer room analysis fallback failed");
+      }
+    }
     await d.write(claim.id, "state.json", json({ ...claim, status: "analysis-failed",
       roomAnalysis: undefined, proposal: undefined, effectiveMeasurements: undefined,
       analysisError: "Room analysis needs to be retried. Your photograph, every product, preferences and measurements are still saved. No image was generated." }), false);
