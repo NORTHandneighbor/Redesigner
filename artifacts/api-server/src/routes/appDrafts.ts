@@ -27,10 +27,18 @@ export function createAppDraftRouter(deps: {
     res.setHeader("Cache-Control", "no-store");
     next();
   });
+  const logDraftValidation = (req: { log?: { warn: (fields: unknown, message: string) => void } }, issues: { path: PropertyKey[]; message: string }[]) => {
+    req.log?.warn({ issues: issues.map(issue => ({ path: issue.path.join("."), message: issue.message })) },
+      "Draft input failed validation");
+  };
   router.post("/image-gen/drafts", async (req, res) => {
     const parsed = PrepareAppDraftBody.safeParse(req.body);
-    if (!parsed.success) { res.status(400).json({ error: "Invalid draft input; nothing was truncated.",
-      detail: parsed.error.issues.map(issue => `${issue.path.join(".")}: ${issue.message}`).join("; ") }); return; }
+    if (!parsed.success) {
+      const detail = parsed.error.issues.map(issue => `${issue.path.join(".")}: ${issue.message}`).join("; ");
+      logDraftValidation(req, parsed.error.issues);
+      res.status(400).json({ error: "Invalid draft input; nothing was truncated.", detail });
+      return;
+    }
     const data = { ...parsed.data, direction: parsed.data.direction ?? "",
       products: parsed.data.products.map(p => ({ ...p, placementIntent: p.placementIntent ?? "" })),
       // The simplified customer screen sends change categories and no placement notes.
@@ -133,7 +141,7 @@ export function createAppDraftRouter(deps: {
   });
   router.post("/image-gen/drafts/:id/measurements", async (req, res) => {
     const parsed = UpdateCustomerMeasurementsBody.safeParse(req.body);
-    if (!parsed.success) { res.status(400).json({ error: "Enter positive measurements in the labeled units. Nothing was changed." }); return; }
+    if (!parsed.success) { logDraftValidation(req, parsed.error.issues); res.status(400).json({ error: "Enter positive measurements in the labeled units. Nothing was changed." }); return; }
     if (deps.limit && !await deps.limit("prepare", req.ip ?? "anonymous")) {
       res.status(429).json({ error: "Measurement update limit reached. Your previous values are still saved." }); return;
     }
@@ -147,6 +155,7 @@ export function createAppDraftRouter(deps: {
   router.post("/image-gen/drafts/:id/arrangement", async (req, res) => {
     const parsed = UpdateSavedArrangementBody.safeParse(req.body);
     if (!parsed.success) {
+      logDraftValidation(req, parsed.error.issues);
       res.status(400).json({ error: "Use valid product notes up to 500 characters and a correction choice. Nothing was changed." }); return;
     }
     if (deps.limit && !await deps.limit("prepare", req.ip ?? "anonymous")) {
@@ -182,7 +191,7 @@ export function createAppDraftRouter(deps: {
   });
   router.post("/image-gen/drafts/:id/prepare-revision", async (req, res) => {
     const parsed = PrepareGuidedRevisionBody.safeParse(req.body);
-    if (!parsed.success) { res.status(400).json({ error: "Choose valid product changes and mark their areas. Nothing was prepared." }); return; }
+    if (!parsed.success) { logDraftValidation(req, parsed.error.issues); res.status(400).json({ error: "Choose valid product changes and mark their areas. Nothing was prepared." }); return; }
     if (deps.limit && !await deps.limit("prepare", req.ip ?? "anonymous")) {
       res.status(429).json({ error: "Revision preparation limit reached. Your saved draft is unchanged." }); return;
     }
@@ -191,13 +200,13 @@ export function createAppDraftRouter(deps: {
   });
   router.post("/image-gen/drafts/:id/approve", async (req, res) => {
     const parsed = ApproveRenderedDraftBody.safeParse(req.body);
-    if (!parsed.success) { res.status(400).json({ error: "Choose a rendered revision to approve." }); return; }
+    if (!parsed.success) { logDraftValidation(req, parsed.error.issues); res.status(400).json({ error: "Choose a rendered revision to approve." }); return; }
     try { res.json(await deps.service.approveRevision(String(req.params.id), parsed.data.revisionId)); }
     catch (e) { res.status(409).json({ error: e instanceof Error ? e.message : "Approval unavailable" }); }
   });
   router.post("/image-gen/drafts/:id/corrections", async (req, res) => {
     const parsed = SaveDraftCorrectionsBody.safeParse(req.body);
-    if (!parsed.success) { res.status(400).json({ error: "Supply a correction type, text up to 1000 characters, product and valid marked area. Nothing was truncated." }); return; }
+    if (!parsed.success) { logDraftValidation(req, parsed.error.issues); res.status(400).json({ error: "Supply a correction type, text up to 1000 characters, product and valid marked area. Nothing was truncated." }); return; }
     try { res.json(await deps.service.saveCorrections(String(req.params.id), parsed.data)); }
     catch (e) { res.status(409).json({ error: e instanceof Error ? e.message : "Corrections could not be saved" }); }
   });
@@ -206,7 +215,7 @@ export function createAppDraftRouter(deps: {
       res.status(400).json({ error: "An explicit one-paid-revision button action is required." }); return;
     }
     const parsed = CreateDraftRevisionBody.safeParse(req.body);
-    if (!parsed.success) { res.status(400).json({ error: "Save and review a correction summary first." }); return; }
+    if (!parsed.success) { logDraftValidation(req, parsed.error.issues); res.status(400).json({ error: "Save and review a correction summary first." }); return; }
     if (deps.limit && !await deps.limit("execute", req.ip ?? "anonymous")) {
       res.status(429).json({ error: "Render attempt limit reached. No revised image was requested." }); return;
     }
