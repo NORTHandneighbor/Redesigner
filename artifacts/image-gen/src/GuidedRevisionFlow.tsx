@@ -5,6 +5,7 @@ import { btn, danger, field, ghost, notice } from './draftUi';
 import { DraftEditRegion } from './DraftEditRegion';
 import { CATEGORY_LABEL, fitMessages, formatChange, friendlyRole, unchangedRoles } from './guidedRevisionCopy';
 import './guidedRevision.css';
+import { RevisionNoteField } from './RevisionNoteField';
 
 type Cat = GuidedRevisionChange['category'];
 type Act = GuidedRevisionChange['action'];
@@ -204,7 +205,7 @@ export function GuidedRevisionFlow(p: Props) {
                   <option value="">Choose a spot</option>{opts.zones.map((z) => <option key={z.id} value={z.id}>{z.description}</option>)}</select></div>}
               {cur.action === 'other' && <p className="gr-note">Describe what to change about this item only. We cannot redesign the room or alter architecture.</p>}
               {cur.action && <div><label htmlFor="gr-text">Tell us what you’d like to change{needsText ? '' : ' (optional)'}</label>
-                <textarea id="gr-text" rows={3} style={field} value={cur.text} placeholder="Try a warmer sofa color and a larger rug." onChange={(e) => setCur((c) => ({ ...c, text: e.target.value }))} data-testid="input-guided-text" />
+                <RevisionNoteField id="gr-text" style={field} value={cur.text} placeholder="Try a warmer sofa color and a larger rug." onChange={(text) => setCur((c) => ({ ...c, text }))} onSubmit={addChange} data-testid="input-guided-text" />
                 <div className="gr-note">{cur.text.length}/{MAX}</div></div>}
               {cur.action && region}
               {cur.action && curErr && <div className="gr-err" role="status" data-testid="text-guided-validation">{curErr}</div>}

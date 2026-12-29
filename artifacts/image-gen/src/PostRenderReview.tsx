@@ -4,6 +4,7 @@ import { btn, card, danger, field, ghost, img, line, notice, type Status } from 
 import { DraftEditRegion } from './DraftEditRegion';
 import { GuidedRevisionFlow } from './GuidedRevisionFlow';
 import { formatChange } from './guidedRevisionCopy';
+import { RevisionNoteField } from './RevisionNoteField';
 
 type Props = { draftId: string; token: string; products: Status['products']; originalUrl?: string; customer?: boolean };
 type Row = { key: number; kind: DraftCorrectionKind; productId: string | null; text: string; region: Region | null; architectureChange: boolean };
@@ -214,7 +215,7 @@ export function PostRenderReview({ draftId, token, products, originalUrl, custom
                         </select></div>
                     </div>
                     <div><label style={lbl} htmlFor={`t-${r.key}`}>Tell us what you want changed</label>
-                      <textarea id={`t-${r.key}`} rows={3} style={{ ...field, borderColor: over ? danger : line }} value={r.text} aria-invalid={over} onChange={(ev) => edit(r.key, { text: ev.target.value })} data-testid={`input-text-${i}`} />
+                      <RevisionNoteField id={`t-${r.key}`} style={{ ...field, borderColor: over ? danger : line }} value={r.text} aria-invalid={over} onChange={(text) => edit(r.key, { text })} onSubmit={save} data-testid={`input-text-${i}`} />
                       <div style={{ fontSize: 12, color: over ? danger : undefined }}>{r.text.length}/{MAX}{over ? '. Nothing is trimmed for you; shorten it to save.' : ''}</div>
                       {HINT[r.kind] && <div style={{ fontSize: 12 }}>{HINT[r.kind]}</div>}</div>
                     <div>

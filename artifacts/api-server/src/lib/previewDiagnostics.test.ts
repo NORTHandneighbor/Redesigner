@@ -27,6 +27,10 @@ describe("provider-free preview startup", () => {
       "/image-gen/saved-designs/example/regenerate", "/home-images/example/restyle",
       "/internal/design-director-v2/jobs", "/catalog/backfill-visual-attributes",
       "/IMAGE-GEN/RESTYLE/",
+      "/image-gen/drafts",
+      "/image-gen/drafts/10000000-0000-4000-8000-000000000001/analyze",
+      "/image-gen/drafts/10000000-0000-4000-8000-000000000001/prepare",
+      "/image-gen/drafts/10000000-0000-4000-8000-000000000001/execute",
     ]) expect(previewProviderRoute("POST", path)).toBe(true);
   });
   it("does not block photo uploads, catalog edits, authentication, or read-only routes", () => {

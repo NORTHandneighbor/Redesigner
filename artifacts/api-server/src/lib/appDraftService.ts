@@ -93,7 +93,7 @@ const png = async (bytes: Buffer) => {
   if (bytes.length > 12 * 1024 * 1024) throw new Error("Photo exceeds 12 MB.");
   const image = sharp(bytes, { failOn: "error", limitInputPixels: 20_000_000 });
   const meta = await image.metadata();
-  if (!["png", "jpeg", "webp"].includes(meta.format ?? "")) throw new Error("Use a PNG, JPEG or WebP photo.");
+  if (!["png", "jpeg", "webp", "heif"].includes(meta.format ?? "")) throw new Error("Use a PNG, JPEG, WebP, or iPhone HEIC photo.");
   // Decode/orient without cropping/resizing. Original uploaded bytes are also retained.
   return image.rotate().png().toBuffer();
 };

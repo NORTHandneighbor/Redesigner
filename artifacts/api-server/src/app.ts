@@ -38,6 +38,7 @@ app.use(express.urlencoded({ extended: true }));
 
 app.use("/api", (req, res, next) => {
   if (previewDiagnosticsOnly() && previewProviderRoute(req.method, req.path)) {
+    logger.warn({ method: req.method, path: req.path }, "Preview generation guard blocked a provider route");
     res.status(503).json({
       error: "Planning and image generation are paused for provider-free preview verification. No job was started or retried.",
       code: "PREVIEW_GENERATION_PAUSED",

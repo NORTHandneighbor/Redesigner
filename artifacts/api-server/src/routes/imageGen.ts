@@ -43,6 +43,20 @@ import { userFacingRestyleFailureReason } from "../lib/userFacingRestyleFailure.
 // Router
 // ---------------------------------------------------------------------------
 
+async function normalizeUploadedRoomPhoto(bytes: Buffer, mime: string): Promise<{ bytes: Buffer; contentType: string }> {
+  try {
+    const image = sharp(bytes, { failOn: "none", limitInputPixels: 40_000_000 }).rotate();
+    const meta = await sharp(bytes, { failOn: "none" }).metadata();
+    const heic = /heic|heif/i.test(mime) || meta.format === "heif";
+    if (heic || (meta.orientation && meta.orientation !== 1)) {
+      return { bytes: await image.jpeg({ quality: 90 }).toBuffer(), contentType: "image/jpeg" };
+    }
+    return { bytes, contentType: mime || "image/jpeg" };
+  } catch {
+    throw new Error("This photo could not be read. Please choose a JPEG or PNG from the camera roll.");
+  }
+}
+
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
 
@@ -136,8 +150,9 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 20 * 1024 * 1024 },
   fileFilter(_req, file, cb) {
-    const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-    cb(null, allowed.includes(file.mimetype));
+    const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/heic", "image/heif", "image/heic-sequence"];
+    const name = file.originalname.toLowerCase();
+    cb(null, allowed.includes(file.mimetype) || /\.(heic|heif|jpe?g|png|webp)$/.test(name));
   },
 });
 
@@ -827,10 +842,8 @@ router.post(
     }
 
     try {
-      const storageKey = await objectStorageService.uploadBuffer(
-        req.file.buffer,
-        req.file.mimetype,
-      );
+      const photo = await normalizeUploadedRoomPhoto(req.file.buffer, req.file.mimetype);
+      const storageKey = await objectStorageService.uploadBuffer(photo.bytes, photo.contentType);
       const previewUrl = await objectStorageService.getSignedDownloadUrl(storageKey);
       // `token` lets the web studio (no accounts) persist this upload in local
       // history and later re-request a fresh signed URL via /rehydrate.
@@ -844,7 +857,9 @@ router.post(
       });
     } catch (err) {
       req.log.error({ err }, "Error uploading source image");
-      res.status(500).json({ error: "Failed to upload image" });
+      const message = err instanceof Error && /could not be read/.test(err.message)
+        ? err.message : "Failed to upload image";
+      res.status(message === "Failed to upload image" ? 500 : 400).json({ error: message });
     }
   },
 );
