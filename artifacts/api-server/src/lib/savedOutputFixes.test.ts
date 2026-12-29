@@ -149,7 +149,7 @@ describe("saved-plan renderer request fixes (generation mocked)", () => {
       freshPromptPolicy: "north-neighbor-v2",
     });
     for (const s of plan.catalogSelections) expect(compilation.prompt).toContain(s.placementIntent);
-    expect(compilation.prompt).toContain("keep them unchanged");
+    expect(compilation.prompt).toContain("preserve them");
     expect(compilation.wordCount).toBeLessThanOrEqual(325);
     expect(compilation.prompt).not.toContain("room-appropriate position");
     expect(JSON.stringify(plan)).toBe(before);
