@@ -26,6 +26,20 @@ async function readError(response: Response): Promise<string> {
   return body?.error || `Request failed (${response.status})`;
 }
 
+/** Body posted by the mobile customer redesign. */
+export function buildMobileCustomerDraftRequest(input: {
+  storageKey: string; sourceToken: string; roomType: string; changeCategories: string[]; productIds: string[];
+}) {
+  return {
+    customerFlow: true as const,
+    storageKey: input.storageKey,
+    sourceToken: input.sourceToken,
+    roomType: input.roomType,
+    changeCategories: input.changeCategories,
+    products: input.productIds.map(productId => ({ productId })),
+  };
+}
+
 export async function startCustomerDraft(
   fetcher: FetchLike,
   base: string,
@@ -34,14 +48,7 @@ export async function startCustomerDraft(
   const response = await fetcher(`${base}/api/image-gen/drafts`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      customerFlow: true,
-      storageKey: input.storageKey,
-      sourceToken: input.sourceToken,
-      roomType: input.roomType,
-      changeCategories: input.changeCategories,
-      products: input.productIds.map(productId => ({ productId })),
-    }),
+    body: JSON.stringify(buildMobileCustomerDraftRequest(input)),
   });
   if (!response.ok) throw new Error(await readError(response));
   const body = await response.json() as { id: string; token: string };

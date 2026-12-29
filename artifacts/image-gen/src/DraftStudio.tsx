@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import type { BrowseProduct } from '@workspace/catalog-browser';
 import {
   changeCategoriesAfterKeep, customerChangeCategoriesForRoom, defaultCustomerChangeCategories,
-  productAllowedForCustomerChanges, selectCustomerCatalogProducts,
+  productAllowedForCustomerChanges, selectCustomerCatalogProducts, buildCustomerDraftRequest,
   type CustomerChangeCategoryId,
 } from '@workspace/catalog-browser';
 import { CustomerCatalog } from './CustomerCatalog';
@@ -306,13 +306,16 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
     setSaving(true); setFormErr(null);
     const submitted = formKey;
     try {
-      const body = {
-        customerFlow: true, storageKey: upload.storageKey, sourceToken: upload.generateToken, roomType: roomType.trim(),
-        changeCategories: customerChangeCategories,
-        products: customerAutoProducts.map((product) => ({ productId: product.id })),
-      };
+      const body = buildCustomerDraftRequest({
+        storageKey: upload.storageKey, sourceToken: upload.generateToken, roomType,
+        changeCategories: customerChangeCategories, productIds: customerAutoProducts.map((product) => product.id),
+      });
       const r = await fetch('/api/image-gen/drafts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      if (!r.ok) throw new Error(await errText(r));
+      if (!r.ok) {
+        const rejected = await r.json().catch(() => null) as { detail?: string } | null;
+        if (r.status === 400 && rejected?.detail) console.error('Customer draft request rejected', rejected.detail);
+        throw new Error(rejected?.detail || 'Draft request failed');
+      }
       const d = await r.json();
       if (latestFormKey.current !== submitted) return;
       const nr = { id: String(d.id), token: String(d.token) };

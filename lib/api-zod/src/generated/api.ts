@@ -1177,7 +1177,7 @@ export const prepareAppDraftBodyRoomTypeMax = 60;
 
 export const prepareAppDraftBodyDirectionMax = 300;
 
-export const prepareAppDraftBodyChangeCategoriesMax = 12;
+export const prepareAppDraftBodyChangeCategoriesMax = 20;
 
 export const prepareAppDraftBodyMeasurementsRoomWidthFtExclusiveMin = 0;
 export const prepareAppDraftBodyMeasurementsRoomWidthFtMax = 10000;
