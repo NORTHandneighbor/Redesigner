@@ -80,7 +80,9 @@ describe("customer selections: existing planner + mocked assets/planning/renderi
       expect(body.prompt).not.toContain("PERSISTED ROOM ANALYSIS + AUTHORITATIVE MEASUREMENTS");
       if (count === 7) {
         expect(body.prompt).toContain(request.direction);
-        expect(body.prompt).toContain("warm inviting glow");
+        expect(body.prompt).toContain("Relight the whole scene");
+        expect(body.prompt).toContain("Lift shadows and correct exposure");
+        expect(body.prompt).not.toMatch(/Preserve (?:the )?source lighting|match the room's light direction/i);
       }
       expect(await service.prepareSelection(state.id)).toEqual(prepared);
     }

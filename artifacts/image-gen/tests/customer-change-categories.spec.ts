@@ -4,15 +4,15 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
 const image = 'data:image/svg+xml,' + encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="#eee"/></svg>');
 const catalog = [
-  { id: 'living-sofa', name: 'Linen sofa', category: 'sofa', productSubcategory: 'sofa', imageUrl: image,
+  { id: '10000000-0000-4000-8000-000000000001', name: 'Linen sofa', category: 'sofa', productSubcategory: 'sofa', imageUrl: image,
     imageVerification: { eligibleForRedesign: true } },
-  { id: 'living-rug', name: 'Woven rug', category: 'rug', productSubcategory: 'area-rug', imageUrl: image,
+  { id: '10000000-0000-4000-8000-000000000002', name: 'Woven rug', category: 'rug', productSubcategory: 'area-rug', imageUrl: image,
     imageVerification: { eligibleForRedesign: true } },
-  { id: 'bed-frame', name: 'Oak bed', category: 'bed', productSubcategory: 'bed', imageUrl: image,
+  { id: '10000000-0000-4000-8000-000000000003', name: 'Oak bed', category: 'bed', productSubcategory: 'bed', imageUrl: image,
     imageVerification: { eligibleForRedesign: true } },
 ];
 
-test('customer selects room categories before products and sends them with the saved project', async ({ page }) => {
+test('customer keep picker starts empty and sends the inverse change categories', async ({ page }) => {
   let savedBody: Record<string, unknown> | undefined;
   const unexpected: string[] = [];
   await page.route('**/api/**', async route => {
@@ -31,33 +31,35 @@ test('customer selects room categories before products and sends them with the s
     if (req.method() === 'GET' && pathname === '/api/image-gen/drafts/offline-saved/finds') return json([]);
     if (req.method() === 'GET' && pathname === '/api/image-gen/drafts/offline-saved')
       return json({ id: 'offline-saved', status: 'analysis-required', roomType: 'living-room',
-        changeCategories: savedBody?.changeCategories ?? [], products: [{ productId: 'living-sofa', name: 'Linen sofa' }] });
+        changeCategories: savedBody?.changeCategories ?? [], products: [{ productId: catalog[0].id, name: 'Linen sofa' }] });
+    if (req.method() === 'POST' && pathname === '/api/image-gen/drafts/offline-saved/analyze')
+      return json({ id: 'offline-saved', token: 'offline-draft-token', status: 'analyzing' }, 202);
     unexpected.push(`${req.method()} ${pathname}`);
     return json({ error: 'This test blocks all unmocked requests.' }, 403);
   });
 
   await page.goto('customer/start');
+  await expect(page.getByTestId('customer-catalog')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Keep anything?' })).toBeVisible();
   const room = page.getByTestId('select-room-type');
   await expect(room).toHaveValue('living-room');
-  const expectedDefaults = ['sofa-sectional', 'accent-chairs', 'coffee-table', 'side-tables', 'rug', 'lighting', 'decor-plants'];
-  for (const category of expectedDefaults)
-    await expect(page.getByTestId(`change-category-${category}`)).toBeChecked();
+  await expect(page.getByTestId('keep-category-sofa-sectional')).not.toBeChecked();
+  await expect(page.getByTestId('keep-category-rug')).not.toBeChecked();
 
   await room.selectOption('bedroom');
-  await expect(page.getByTestId('change-category-bed')).toBeChecked();
-  await expect(page.getByTestId('change-category-sofa-sectional')).toHaveCount(0);
+  await expect(page.getByTestId('keep-category-bed')).toBeVisible();
+  await expect(page.getByTestId('keep-category-sofa-sectional')).toHaveCount(0);
   await room.selectOption('living-room');
+  await page.getByTestId('keep-category-sofa-sectional').check();
 
-  const bedCard = page.getByTestId('card-product-bed-frame');
-  await expect(bedCard.getByTestId('button-product-bed-frame')).toBeDisabled();
-  await expect(bedCard).toContainText('add its category');
   await page.getByTestId('input-room-photo').setInputFiles({
     name: 'room.png', mimeType: 'image/png', buffer: png,
   });
-  await page.getByTestId('button-product-living-sofa').click();
-  await page.getByTestId('button-prepare-draft').click();
+  await expect(page.getByTestId('button-generate-redesign')).toBeEnabled();
+  await page.getByTestId('button-generate-redesign').click();
   await expect.poll(() => savedBody).toBeDefined();
-  expect(savedBody?.changeCategories).toEqual(expectedDefaults);
-  expect(savedBody?.products).toEqual([{ productId: 'living-sofa' }]);
-  expect(unexpected).toEqual([]);
+  expect(savedBody?.changeCategories).not.toContain('sofa-sectional');
+  expect(savedBody?.changeCategories).toContain('rug');
+  expect(savedBody?.products).toEqual([{ productId: catalog[1].id }]);
+  expect(unexpected.filter(item => !item.includes('/analyze'))).toEqual([]);
 });

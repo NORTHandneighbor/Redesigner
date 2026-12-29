@@ -39,7 +39,7 @@ export function draftUserRendererBodies(
   };
   return [
     [
-      "Edit Image 1. Keep camera position, framing, perspective, windows, doors, ceiling, wall positions, and fixed architecture unchanged. Change only items in the selected categories. Keep every other photographed item in the same identity, position, scale, and appearance.",
+      "Edit Image 1. Relight the whole scene; lighting correction is required and is not an architecture change. Keep camera position, framing, perspective, windows, doors, ceiling, wall positions, and fixed architecture unchanged. Change only items in the selected categories. Keep every other photographed item's identity, position, and scale. Do not copy the original photo's dim, flat, or color-cast lighting.",
       customerBrief.architectureRequest
         ? `The customer's only architectural exception is: ${customerBrief.architectureRequest}. Change only that feature; preserve all other architecture.`
         : "No architectural changes are authorized.",
@@ -53,7 +53,7 @@ export function draftUserRendererBodies(
     [
       "Use only these exact selected North + Neighbor catalog products; no invented, substitute, or unselected products. Supporting styling uses selected products in selected categories only.",
       ...products.map((p, i) =>
-        `${p.name} (Image ${i + 2}): ${customerBrief.productPlacements[i] ?? `Add this product. Customer placement note (verbatim): ${plan.catalogSelections[i]!.placementIntent}. Do not replace or remove existing items; keep them unchanged.`} ${dimensions(p)}`),
+        `${p.name} (Image ${i + 2}): ${customerBrief.productPlacements[i] ?? `Add this product. Customer placement note (verbatim): ${plan.catalogSelections[i]!.placementIntent}. Do not replace or remove existing items; keep each existing item's identity, position, and scale. Relight the scene.`} ${dimensions(p)}`),
       ...sectionalLocks,
     ].join(" "),
     `${NORTH_NEIGHBOR_STYLE} ${NORTH_NEIGHBOR_GROUNDING} Keep circulation clear; physical fit remains unverified.`,

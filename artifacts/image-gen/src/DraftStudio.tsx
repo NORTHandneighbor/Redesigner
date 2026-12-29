@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { BrowseProduct } from '@workspace/catalog-browser';
 import {
-  customerChangeCategoriesForRoom, defaultCustomerChangeCategories,
-  productAllowedForCustomerChanges,
+  changeCategoriesAfterKeep, customerChangeCategoriesForRoom, defaultCustomerChangeCategories,
+  productAllowedForCustomerChanges, selectCustomerCatalogProducts,
   type CustomerChangeCategoryId,
 } from '@workspace/catalog-browser';
 import { CustomerCatalog } from './CustomerCatalog';
@@ -63,7 +63,9 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
   const [picked, setPicked] = useState<Array<{ id: string; intent: string; source?: 'customer_find' }>>([]);
   const [roomType, setRoomType] = useState('living-room');
   const [changeCategories, setChangeCategories] = useState<CustomerChangeCategoryId[]>(() => defaultCustomerChangeCategories('living-room'));
+  const [keepCategories, setKeepCategories] = useState<CustomerChangeCategoryId[]>([]);
   const [categoryErr, setCategoryErr] = useState<string | null>(null);
+  const [autoGenerate, setAutoGenerate] = useState(false);
   const [roomBudget, setRoomBudget] = useState<RoomBudgetSettings>(() => ({ ...EMPTY_BUDGET }));
   const [direction, setDirection] = useState('');
   const [mRoom, setMRoom] = useState({ w: '', l: '', c: '' });
@@ -238,6 +240,12 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
     setChangeCategories(next);
   };
   const changeRoomType = (nextRoomType: string) => {
+    if (customer) {
+      setRoomType(nextRoomType);
+      setKeepCategories([]);
+      setCategoryErr(null);
+      return;
+    }
     const defaults = defaultCustomerChangeCategories(nextRoomType);
     const incompatible = picked.find((product) => {
       const selected = pickedProduct(product.id);
@@ -250,6 +258,10 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
     setRoomType(nextRoomType);
     setChangeCategories(defaults);
     setCategoryErr(null);
+  };
+  const toggleKeepCategory = (id: CustomerChangeCategoryId) => {
+    setCategoryErr(null);
+    setKeepCategories((current) => current.includes(id) ? current.filter((category) => category !== id) : [...current, id]);
   };
   const toggleProduct = (id: string, source?: 'customer_find') => {
     setCategoryErr(null);
@@ -277,12 +289,40 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
     return { id: p.id, w: parsePos(d.w, 100000), d: parsePos(d.d, 100000), h: parsePos(d.h, 100000) };
   });
   const pdOk = pdParsed.every((p) => !p.w.err && !p.d.err && !p.h.err);
+  const customerChangeCategories = changeCategoriesAfterKeep(roomType, keepCategories);
+  const customerAutoProducts = catalog ? selectCustomerCatalogProducts(catalog, roomType, customerChangeCategories) : [];
+  const canGenerateCustomer = !!upload && !uploading && roomType.trim().length > 0 &&
+    customerChangeCategories.length > 0 && !!catalog && customerAutoProducts.length > 0 && !saving && !catalogErr;
   const canSave = !!upload && intentsOk && dirOk && archOk && measOk && pdOk &&
-    roomType.trim().length > 0 && (!customer || changeCategories.length > 0) &&
-    picked.every((product) => {
-      const selected = pickedProduct(product.id);
-      return selected !== undefined && (!customer || productAllowedForCustomerChanges(selected, changeCategories));
-    }) && !saving;
+    roomType.trim().length > 0 &&
+    picked.every((product) => pickedProduct(product.id) !== undefined) && !saving;
+
+  const markAutoGenerate = (id: string) => {
+    try { sessionStorage.setItem('north-neighbor.customer.autogen', id); } catch { /* ignore */ }
+    setAutoGenerate(true);
+  };
+  const generateCustomerRedesign = async () => {
+    if (!upload || !canGenerateCustomer) return;
+    setSaving(true); setFormErr(null);
+    const submitted = formKey;
+    try {
+      const body = {
+        customerFlow: true, storageKey: upload.storageKey, sourceToken: upload.generateToken, roomType: roomType.trim(),
+        changeCategories: customerChangeCategories,
+        products: customerAutoProducts.map((product) => ({ productId: product.id })),
+      };
+      const r = await fetch('/api/image-gen/drafts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      if (!r.ok) throw new Error(await errText(r));
+      const d = await r.json();
+      if (latestFormKey.current !== submitted) return;
+      const nr = { id: String(d.id), token: String(d.token) };
+      persistDraftRef(customer, nr);
+      markAutoGenerate(nr.id);
+      setAmbiguous(null); setAssets({ products: [] }); setStatus(null); setRef(nr);
+    } catch (e) {
+      if (latestFormKey.current === submitted) setFormErr(String((e as Error).message || e));
+    } finally { setSaving(false); }
+  };
 
   const save = async () => {
     if (!upload || !canSave) return;
@@ -401,6 +441,17 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
   };
 
   const startOver = () => { localStorage.removeItem(DEV_DRAFT_KEY); setRef(null); setAmbiguous(null); setAssets({ products: [] }); setPrepErr(null); };
+  useEffect(() => {
+    if (!customer || !ref) { setAutoGenerate(false); return; }
+    try { setAutoGenerate(sessionStorage.getItem('north-neighbor.customer.autogen') === ref.id); }
+    catch { setAutoGenerate(false); }
+  }, [customer, ref?.id]);
+  useEffect(() => {
+    if (!customer || !autoGenerate || !ref || !valid || !status || prepErr || analyzeErr) return;
+    if (status.status === 'analysis-required' && !analyzing) void analyze();
+    else if (status.status === 'layout-review' && status.roomAnalysis && !prepping) void prepareImage();
+    else if (status.status === 'prepared' && status.roomAnalysis && frozenReviewReady && !executing && !ambiguous) void execute();
+  }, [customer, autoGenerate, ref, valid, status, analyzing, prepping, executing, ambiguous, frozenReviewReady, prepErr, analyzeErr]);
   const st = valid ? status?.status : undefined;
   const thumbs: Record<string, string> = {};
   if (valid && status) activeProducts.forEach((p, i) => { if (p.productId && A.products[i]) thumbs[p.productId] = A.products[i]!; });
@@ -408,8 +459,13 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
   const legacy = !status?.proposal;
 
   if (customer) {
-    const setPd = (id: string, k: 'w' | 'd' | 'h', v: string) => setMProduct((m) => ({ ...m, [id]: { ...(m[id] ?? { w: '', d: '', h: '' }), [k]: v } }));
     const roomName = (s?: string) => (s ?? '').replace(/-/g, ' ');
+    const generating = !!ref && (st === 'analyzing' || st === 'rendering' || (autoGenerate && !!st && !['draft-review-required', 'analysis-failed', 'stopped', 'interrupted'].includes(st)));
+    const loadingCopy = !status ? 'Opening your room...'
+      : st === 'analysis-required' || st === 'analyzing' ? 'Looking at your room photo...'
+      : st === 'layout-review' || st === 'prepared' ? 'Choosing furnishings and preparing your redesign...'
+      : st === 'rendering' ? 'Creating your image. This can take a minute.'
+      : 'Working on your redesign...';
 
     return (
       <main className="cs-root">
@@ -418,7 +474,7 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
           <span className="cs-sub">Image Studio</span>
         </header>
         <h1 className="cs-title">Furnish your room</h1>
-        <p className="cs-lede">Share a photo, choose up to {MAX_PICK} pieces, and review a suggested arrangement before anything is created.</p>
+        <p className="cs-lede">Add a photo, pick the room type, and tell us if anything should stay. We will furnish the rest from the North + Neighbor catalog.</p>
         {projectPicker}
 
         {!ref && (
@@ -432,220 +488,92 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
             </section>
 
             <section className="cs-card" id="customer-step2" aria-labelledby="c2">
-              <span className="cs-step">Step 2</span><h2 id="c2">What would you like to change?</h2>
-              <label style={{ display: 'block', marginBottom: 12 }}>Room type
+              <span className="cs-step">Step 2</span><h2 id="c2">Room type</h2>
+              <label style={{ display: 'block' }}>Room type
                 <select style={field} value={roomType} onChange={(e) => changeRoomType(e.target.value)} data-testid="select-room-type">
                   {[...ROOMS, 'bathroom', 'outdoor'].map((room) => <option key={room} value={room}>{roomName(room)}</option>)}
                 </select>
               </label>
-              <p style={{ marginTop: 0, fontSize: 14 }}>Choose at least one category. We’ll keep everything outside your selection unchanged.</p>
+            </section>
+
+            <section className="cs-card" aria-labelledby="c3">
+              <span className="cs-step">Step 3 · optional</span><h2 id="c3">Keep anything?</h2>
+              <p style={{ marginTop: 0, fontSize: 14 }}>Leave everything unchecked to restyle the movable pieces. Check only what should stay exactly as it is.</p>
               <fieldset style={{ border: `1px solid ${line}`, borderRadius: 8, margin: '0 0 12px', padding: 10 }}>
-                <legend>Items you may replace or add</legend>
-                <div role="group" aria-label="What would you like to change?" data-testid="customer-change-categories"
+                <legend>Items to keep</legend>
+                <div role="group" aria-label="Keep anything?" data-testid="customer-keep-categories"
                   style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))' }}>
                   {customerChangeCategoriesForRoom(roomType).categories.map((category) => (
                     <label key={category.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14 }}>
-                      <input type="checkbox" checked={changeCategories.includes(category.id)}
-                        onChange={() => toggleCategory(category.id)} data-testid={`change-category-${category.id}`} />
+                      <input type="checkbox" checked={keepCategories.includes(category.id)}
+                        onChange={() => toggleKeepCategory(category.id)} data-testid={`keep-category-${category.id}`} />
                       {category.label}
                     </label>
                   ))}
                 </div>
               </fieldset>
-              {categoryErr && <p role="alert" style={{ color: danger }}>{categoryErr}</p>}
-              {changeCategories.length === 0 && <p role="alert" style={{ color: danger }}>Choose at least one category.</p>}
+              {customerChangeCategories.length === 0 && <p role="alert" style={{ color: danger }}>Leave at least one kind of item unchecked so we can restyle the room.</p>}
             </section>
 
-            <section className="cs-card" aria-labelledby="c3">
-              <span className="cs-step">Step 3</span><h2 id="c3">Choose products ({picked.length}/{MAX_PICK})</h2>
-              {catalogErr && <p role="alert" style={{ color: danger }}>We couldn't load the products. <button style={btn} onClick={loadCatalog} data-testid="button-retry-catalog">Try again</button></p>}
-              {!catalog && !catalogErr && <p role="status">Loading products...</p>}
-              {catalog && catalog.length === 0 && <p>No products are available right now.</p>}
-              {catalog && catalog.length > 0 && <CustomerCatalog products={catalog} pickedIds={picked.map((p) => p.id)} maxPick={MAX_PICK} onToggle={toggle} roomType={roomType} onRoomTypeChange={changeRoomType} changeCategories={changeCategories} showRoomTypeSelector={false}
-                budget={roomBudget} onBudgetChange={setRoomBudget} budgetProducts={budgetProducts} compactMobile
-                onContinueToDetails={continueToRoomDetails} canContinueToDetails={!!upload && !uploading && changeCategories.length > 0} />}
-              {picked.length >= MAX_PICK && <p style={{ fontSize: 14 }}>You've reached the {MAX_PICK}-product limit.</p>}
-              {categoryErr && <p role="alert" style={{ color: danger }}>{categoryErr}</p>}
-              <MyFinds api={finds} pickedIds={picked.map((p) => p.id)} maxPick={MAX_PICK}
-                onToggle={toggleFind} changeCategories={changeCategories} />
-            </section>
-
-            {picked.length > 0 && (
-              <section className="cs-card" aria-labelledby="c4">
-                <span className="cs-step">Step 4 · optional</span><h2 id="c4">Where should things go?</h2>
-                <p style={{ marginTop: 0, fontSize: 14 }}>Leave a note blank and we'll suggest a spot. Product sizes are optional too; add them only if you know them.</p>
-                {picked.map((p, i) => {
-                  const fd = p.source === 'customer_find' ? finds.finds?.find((c) => c.id === p.id) : undefined;
-                  const name = fd ? fd.name : catalog?.find((c) => c.id === p.id)?.name ?? 'Selected product';
-                  const pd = pdParsed.find((x) => x.id === p.id);
-                  const cur = mProduct[p.id] ?? { w: '', d: '', h: '' };
-                  return (
-                    <div key={p.id} style={{ marginBottom: 16 }}>
-                      <label style={{ display: 'block' }}>{i + 1}. {name}{fd && <> <span className="mf-badge">Customer Find</span></>} ({p.intent.length}/500)
-                        <textarea style={field} rows={2} value={p.intent} data-testid={`input-placement-${p.id}`}
-                          onChange={(e) => setPicked((x) => x.map((y) => y.id === p.id ? { ...y, intent: e.target.value } : y))} />
-                      </label>
-                      {p.intent.length > 500 && <span role="alert" style={{ color: danger }}>Over 500 characters. Please shorten it.</span>}
-                      <details>
-                        <summary style={{ cursor: 'pointer', fontSize: 14, display: 'flex', alignItems: 'center' }}>Product size (inches, optional)</summary>
-                        <div className="cs-dims">
-                          {([['w', 'Width'], ['d', 'Depth'], ['h', 'Height']] as const).map(([k, lab]) => (
-                            <label key={k} style={{ fontSize: 13 }}>{lab}
-                              <input style={field} inputMode="decimal" value={cur[k]} data-testid={`input-product-${k}-${p.id}`} aria-invalid={!!pd?.[k].err} onChange={(e) => setPd(p.id, k, e.target.value)} />
-                              {pd?.[k].err && <span role="alert" style={{ color: danger }}>{pd[k].err}</span>}
-                            </label>
-                          ))}
-                        </div>
-                      </details>
-                    </div>
-                  );
-                })}
-              </section>
-            )}
-
-            <CustomerContinue disabled={!upload || uploading} onContinue={continueToRoomDetails} />
-
-            <section className="cs-card" aria-labelledby="c5">
-              <span className="cs-step">Step 5</span><h2 id="c5" tabIndex={-1}>Room details and style</h2>
-              <fieldset style={{ border: `1px solid ${line}`, borderRadius: 8, margin: '0 0 12px', padding: 10 }}>
-                <legend>Room measurements, optional (feet)</legend>
-                <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' }}>
-                  {([['w', 'Room width', 'input-room-width', mw], ['l', 'Room length', 'input-room-length', ml], ['c', 'Ceiling height', 'input-ceiling-height', mc]] as const).map(([k, lab, tid, pr]) => (
-                    <label key={k} style={{ fontSize: 14 }}>{lab} (ft)
-                      <input style={field} inputMode="decimal" value={mRoom[k]} data-testid={tid} aria-invalid={!!pr.err} onChange={(e) => setMRoom((x) => ({ ...x, [k]: e.target.value }))} />
-                      {pr.err && <span role="alert" style={{ color: danger }}>{pr.err}</span>}
-                    </label>
-                  ))}
-                </div>
-                <small>Blank fields are left out. You can add wall, door and window sizes after we look at your photo.</small>
-              </fieldset>
-              <label style={{ display: 'block', marginBottom: 12 }}>Changes to the room itself, optional ({arch.length}/300)
-                <textarea style={field} rows={2} value={arch} onChange={(e) => setArch(e.target.value)} data-testid="input-architecture-request" />
-                <small>Your room's walls, windows and layout stay as they are unless you list a change here.</small>
-                {arch.length > 300 && <span role="alert" style={{ display: 'block', color: danger }}>Over 300 characters. Please shorten it.</span>}
-              </label>
-              <label style={{ display: 'block' }}>Style direction, optional ({direction.length}/300)
-                <textarea style={field} rows={3} value={direction} onChange={(e) => setDirection(e.target.value)} data-testid="input-direction" />
-                {direction.length > 300 && <span role="alert" style={{ color: danger }}>Over 300 characters. Please shorten it.</span>}
-              </label>
-              {formErr && <p role="alert" style={{ color: danger }}>We couldn't save your selection. {GENERIC}</p>}
-              <button className="cs-primary" style={{ ...btn, marginTop: 14, opacity: canSave ? 1 : 0.5 }} disabled={!canSave} onClick={() => void save()} data-testid="button-prepare-draft">
-                {saving ? 'Saving...' : 'Continue to room analysis'}
+            <section className="cs-card" aria-labelledby="c4">
+              <span className="cs-step">Step 4</span><h2 id="c4">Create your redesign</h2>
+              {catalogErr && <p role="alert" style={{ color: danger }}>We couldn't load the furnishings. <button style={btn} onClick={loadCatalog} data-testid="button-retry-catalog">Try again</button></p>}
+              {!catalog && !catalogErr && <p role="status">Loading furnishings...</p>}
+              {catalog && customerChangeCategories.length > 0 && customerAutoProducts.length === 0 && <p role="alert" style={{ color: danger }}>No catalog pieces are available for this room right now.</p>}
+              {formErr && <p role="alert" style={{ color: danger }}>We couldn't start your redesign. {GENERIC}</p>}
+              <button className="cs-primary" style={{ ...btn, marginTop: 8, opacity: canGenerateCustomer ? 1 : 0.5 }} disabled={!canGenerateCustomer} onClick={() => void generateCustomerRedesign()} data-testid="button-generate-redesign">
+                {saving ? 'Starting...' : 'Redesign my room'}
               </button>
               {!upload && <p style={{ fontSize: 13 }}>Add a room photo to continue.</p>}
-              {upload && picked.length === 0 && <p style={{ fontSize: 13 }}>Select at least one product to continue.</p>}
             </section>
           </>
         )}
 
         {ref && (
           <section className="cs-card" aria-labelledby="cst" data-testid="panel-draft-status">
-            <h2 id="cst">Your project</h2>
+            <h2 id="cst">Your redesign</h2>
             {!status && !statusErr && <p role="status">Loading your project...</p>}
             {statusErr && <p role="alert" style={{ color: danger }}>We couldn't open your project. <button style={btn} onClick={() => void fetchStatus(ref)} data-testid="button-refresh-status">Try again</button></p>}
             {valid && status && (
               <>
                 <p data-testid="text-draft-status" style={{ margin: '4px 0' }}>
-                  {st === 'analysis-required' && 'Saved. Next, we look at your photo.'}
-                  {st === 'analysis-failed' && "We couldn't finish looking at your photo. Your choices are saved."}
-                  {st === 'analyzing' && 'Looking at your room photo...'}
-                  {st === 'layout-review' && 'Review the suggested arrangement.'}
-                  {st === 'prepared' && 'Final review before your image is created.'}
-                  {st === 'rendering' && 'Creating your image. This can take a minute.'}
-                  {st === 'draft-review-required' && 'Your image is ready.'}
-                  {(st === 'stopped' || st === 'interrupted') && "This image wasn't completed."}
+                  {st === 'draft-review-required' ? 'Your image is ready.' : generating ? loadingCopy : st === 'analysis-failed' ? "We couldn't finish looking at your photo." : "This redesign isn't finished yet."}
                 </p>
-                {sourceReview && A.original && <figure style={{ margin: '12px 0' }}>
-                  <img src={A.original} alt="Your room, unchanged" style={{ ...img, maxWidth: 480 }} />
-                  <figcaption style={{ fontSize: 14 }}>Your room, unchanged</figcaption>
-                </figure>}
-                {status.architectureRequest && <p style={{ fontSize: 14 }}>Room change you asked for (only this change is allowed): {status.architectureRequest}</p>}
-                <p style={{ fontSize: 14 }}>Products ({activeProducts.length}): {activeProducts.length ? activeProducts.map((p, i) => <span key={i}>{i > 0 && ', '}{p.name}{p.productSource === 'customer_find' && <> <span className="mf-badge">Customer Find</span></>}</span>) : 'none'}</p>
-                {(st === 'analysis-required' || st === 'analysis-failed' || (st === 'prepared' && !status.roomAnalysis)) && (
+                {generating && st !== 'draft-review-required' && (
+                  <div className="cs-generating" data-testid="customer-generating" role="status">
+                    <span className="cs-spinner" aria-hidden="true" />
+                    <p>{loadingCopy}</p>
+                    <p style={{ fontSize: 14, margin: 0 }}>You can leave this page open. We will keep going on our own.</p>
+                  </div>
+                )}
+                {st === 'analysis-failed' && (
                   <>
-                    {st === 'analysis-required' && <p role="note" style={notice}>We'll study your photo to suggest where things could go. This doesn't create a picture.</p>}
-                    {st === 'prepared' && <p role="note" style={notice}>This selection needs a room analysis before an image can be created.</p>}
-                    {analyzeErr && <p role="alert" style={{ color: danger }}>We couldn't start the analysis. {GENERIC}</p>}
-                    <button className="cs-primary" style={{ ...btn, opacity: analyzing ? 0.5 : 1 }} disabled={analyzing} onClick={() => void analyze()} data-testid="button-analyze-room">
-                      {analyzing ? 'Starting...' : st === 'analysis-failed' ? 'Try analyzing again' : 'Analyze room'}
+                    <p role="alert" style={{ color: danger }}>We couldn't finish looking at your photo. Your room is saved.</p>
+                    <button className="cs-primary" style={btn} disabled={analyzing} onClick={() => { markAutoGenerate(ref.id); void analyze(); }} data-testid="button-analyze-room">
+                      {analyzing ? 'Starting...' : 'Try again'}
                     </button>
                   </>
                 )}
-                {st === 'analyzing' && <p role="status">Analyzing your room. This page updates on its own.</p>}
-                {ambiguous && <p role="alert" style={{ color: danger }}>We couldn't confirm that your image started. To avoid a double charge we won't retry automatically. Check the status below.</p>}
-                {st === 'prepared' && !!status.roomAnalysis && !ambiguous && (
-                  <>
-                    <p role="note" style={notice}>Approving creates one image and uses one paid render. It can't be retried automatically and starts only when you tap.</p>
-                    <button className="cs-primary" style={{ ...btn, opacity: executing || !frozenReviewReady ? 0.5 : 1 }} disabled={executing || !frozenReviewReady} onClick={() => void execute()} data-testid="button-generate-draft">
-                      {executing ? 'Starting...' : 'Approve arrangement and create image'}
-                    </button>
-                  </>
+                {!autoGenerate && st && !['draft-review-required', 'rendering', 'analyzing', 'analysis-failed', 'stopped', 'interrupted'].includes(st) && (
+                  <button className="cs-primary" style={{ ...btn, marginTop: 8 }} onClick={() => markAutoGenerate(ref.id)} data-testid="button-continue-redesign">
+                    Continue redesign
+                  </button>
                 )}
-                {st === 'rendering' && <p role="status">Creating your image. This page updates on its own.</p>}
-                {(st === 'stopped' || st === 'interrupted') && <p role="alert">This attempt didn't finish and won't be retried. You can start a new project below.</p>}
-                {(ambiguous || st !== 'rendering') && <button style={{ ...ghost, marginTop: 8 }} onClick={() => void fetchStatus(ref)} data-testid="button-read-status">Refresh</button>}
+                {(prepErr || analyzeErr) && <p role="alert" style={{ color: danger }}>{prepErr || "We couldn't finish this redesign. Your room is saved."}</p>}
+                {ambiguous && <p role="alert" style={{ color: danger }}>We couldn't confirm that your image started. Check the status below rather than starting again.</p>}
+                {(st === 'stopped' || st === 'interrupted') && <p role="alert">This attempt didn't finish. You can start a new project below.</p>}
+                {!!status.products.length && st !== 'draft-review-required' && (
+                  <p style={{ fontSize: 14 }}>Furnishings: {status.products.map((p) => p.name).join(', ')}</p>
+                )}
               </>
             )}
-            <p style={{ marginTop: 14 }}><a className="cs-link" href={`${BASE}customer/start`} onClick={() => clearFindContext()} data-testid="link-new-draft">Start a new project</a></p>
-          </section>
-        )}
-
-        {ref && valid && status && st !== 'rendering' && status.roomAnalysis && (
-          <>
-            {status.roomAnalysis.policy !== 'replacement-aware-v1' && <section className="cs-card">
-              <p>Your room analysis is from an older version. Re-analyze the same photo to get an updated arrangement. No picture is created.</p>
-              <button style={btn} disabled={analyzing} onClick={() => void analyze()} data-testid="button-reanalyze-saved-room">{analyzing ? 'Starting...' : 'Re-analyze room'}</button>
-              {analyzeErr && <p role="alert" style={{ color: danger }}>{GENERIC}</p>}
-            </section>}
-            <RoomAnalysisReview customer key={`analysis-${ref.id}`} status={status} onSave={saveMeasurements} />
-          </>
-        )}
-        {ref && valid && status && status.proposal && (
-          <ProposedLayout key={`layout-${ref.id}`} customer readOnly={st !== 'layout-review'} status={status} thumbs={thumbs} preparing={prepping} error={prepErr} onPrepare={() => void prepareImage()} onSaveArrangement={saveArrangement} />
-        )}
-
-        {ref && valid && finds.finds && finds.finds.length > 0 && (
-            <MyFinds key={`finds-${ref.id}`} api={finds} pickedIds={status?.products.map((p) => p.productId ?? '') ?? []}
-              maxPick={MAX_PICK} onToggle={() => undefined} locked changeCategories={status?.changeCategories ?? []} />
-        )}
-        {ref && valid && finds.error && <p role="alert">The saved Customer Finds could not be loaded. Your selected products and arrangement are unchanged.</p>}
-
-        {ref && valid && status && pre && (
-          <section className="cs-card" aria-labelledby="cfr" data-testid="panel-frozen-review">
-            <h2 id="cfr">Your arrangement{st === 'prepared' ? ' — review before creating' : ''}</h2>
-            <p style={{ margin: '4px 0' }}>Room: <strong>{roomName(status.roomType) || 'not reported'}</strong></p>
-            {!!status.changeCategories?.length && <p style={{ margin: '4px 0' }}>Changing: <strong>{status.changeCategories
-              .map((id) => customerChangeCategoriesForRoom(status.roomType ?? 'living-room').categories.find((category) => category.id === id)?.label ?? id)
-              .join(', ')}</strong></p>}
-            {status.direction && <p style={{ margin: '4px 0' }}>Direction: {status.direction}</p>}
-            <p role="note" style={notice}>
-              <strong>Estimated layout, concept only.</strong> Overall fit, walkways and rug size haven't been verified, and the image may not match your products exactly.
-            </p>
-            {assetErr && <p role="alert" style={{ color: danger }}>We couldn't load your photos. <button style={ghost} onClick={() => void fetchStatus(ref)}>Try again</button></p>}
-            {!A.original && !assetErr && <p role="status">Loading your room and products...</p>}
-            {A.original && (
-              <div className="cs-two">
-                <figure style={{ margin: 0 }}>
-                  <img src={A.original} alt="Your room photo, uncropped" style={img} />
-                  <figcaption style={{ fontSize: 14, marginTop: 6 }}>Your room</figcaption>
-                </figure>
-                <ul className="cs-grid" style={{ flex: '2 1 300px' }}>
-                  {activeProducts.map((p, i) => (
-                    <li key={i}>
-                      {A.products[i] ? <img src={A.products[i]} alt={p.name} style={img} /> : <div style={{ ...img, padding: 12, fontSize: 13 }}>No product picture available</div>}
-                      <div style={{ fontSize: 14, marginTop: 6 }}><strong>{p.name}</strong>{p.productSource === 'customer_find' && <> <span className="mf-badge">Customer Find</span></>}<br />Placement: {p.placementIntent ?? 'not specified'}</div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+            <p style={{ marginTop: 14 }}><a className="cs-link" href={`${BASE}customer/start`} onClick={() => { clearFindContext(); try { sessionStorage.removeItem('north-neighbor.customer.autogen'); } catch { /* ignore */ } }} data-testid="link-new-draft">Start a new project</a></p>
           </section>
         )}
 
         {ref && ready && (
           <section className="cs-card" aria-labelledby="cres" data-testid="panel-draft-result">
             <h2 id="cres">Your image is ready</h2>
-            <p role="note" style={notice}><strong>Estimated layout, concept only.</strong> Room size, product fit and clearances haven't been verified.</p>
             {assetErr && <p role="alert" style={{ color: danger }}>We couldn't load your images. <button style={ghost} onClick={() => void fetchStatus(ref)}>Try again</button></p>}
             {!A.draft && !assetErr && <p role="status">Loading images...</p>}
             {A.draft && (
@@ -656,17 +584,17 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
                     <figcaption style={{ fontSize: 14, marginTop: 6 }}>Before</figcaption>
                   </figure>
                   <figure style={{ margin: 0 }}>
-                    <img src={A.draft} alt="Your new arrangement" style={img} />
+                    <img src={A.draft} alt="Your redesigned room" style={img} />
                     <figcaption style={{ fontSize: 14, marginTop: 6 }}>After</figcaption>
                   </figure>
                 </div>
                 <PostRenderReview customer key={ref.id} draftId={ref.id} token={ref.token} products={status?.products ?? []} originalUrl={A.original} />
-                <h3>Selected products</h3>
+                <h3>Shop the furnishings</h3>
                 <ul className="cs-grid">
                   {status?.products.map((p, i) => (
                     <li key={i}>
                       {A.products[i] && <img src={A.products[i]} alt={p.name} style={img} />}
-                      <div style={{ fontSize: 14, marginTop: 6 }}>{p.name}{p.productSource === 'customer_find' && <> <span className="mf-badge">Customer Find</span></>}</div>
+                      <div style={{ fontSize: 14, marginTop: 6 }}>{p.name}</div>
                       {formatPrice(p.price, p.currency) && <div>{formatPrice(p.price, p.currency)}</div>}
                       {safeShopUrl(p.shopUrl) && <a className="cs-link" href={safeShopUrl(p.shopUrl)!}
                         target="_blank" rel="noopener noreferrer" data-testid={`link-shop-product-${p.productId ?? i}`}>Shop</a>}

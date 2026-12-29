@@ -321,7 +321,7 @@ function compilePrompt(
     "Remove every photographed movable furnishing and decor item; preserve none and do not match their colors or styles.",
   ].join(" ");
   const northNeighborAuthority =
-    "Image 1 fixes camera, framing, perspective, windows, doors, ceiling, walls and fixed architecture; preserve them. Replace only planned movable items; keep every other photographed item unchanged in position, scale and appearance. Add selected products only.";
+    "Image 1 fixes camera, framing, perspective, windows, doors, ceiling, walls and fixed architecture; preserve them. Relight the whole scene. Replace only planned movable items; keep every other photographed item's identity, position and scale. Add selected products only.";
   const freshCatalogOnly =
     "Add only the exact selected catalog products; no unselected furnishings, decor, fillers or substitutes.";
   if (draftUserInstructions && !freshCatalogFurnishing)
