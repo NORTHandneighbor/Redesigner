@@ -135,11 +135,12 @@ describe("Design Director V2 renderer compiler", () => {
     expect(compiled.prompt).not.toMatch(/Preserve the source lighting|Remove every photographed movable furnishing/i);
     expect(compiled.wordCount).toBeLessThanOrEqual(325);
     expect(compiled.prompt).toContain("Replace only planned movable items");
-    expect(compiled.prompt).toContain("keep every other photographed item unchanged in position, scale and appearance");
+    expect(compiled.prompt).toContain("keep every other photographed item's identity, position and scale");
     expect(compiled.prompt).toContain("Add selected products only");
     expect(compiled.prompt).toContain("North + Neighbor style: warm, grounded, relaxed modern");
-    expect(compiled.prompt).toContain("warm inviting glow");
+    expect(compiled.prompt).toContain("Relight the whole scene");
     expect(compiled.prompt).toContain("soft contact shadows");
+    expect(compiled.prompt).not.toMatch(/Preserve the source lighting|match room direction and color temperature/i);
     expect(compiled.references.map((reference) => reference.kind)).toEqual([
       "original-room", "selected-catalog-product", "selected-catalog-product",
     ]);

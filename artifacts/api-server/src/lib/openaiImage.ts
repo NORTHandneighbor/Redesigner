@@ -65,6 +65,9 @@ export function serializeImageEditRequest(
       number_of_images: 1,
       output_format: "png",
       background: "opaque",
+      // GPT Image 2 has no input_fidelity or image-strength control. The model
+      // always reads reference photos at high fidelity, so lighting correction
+      // must be authorized in the prompt rather than by a preserve parameter.
     },
   });
 }

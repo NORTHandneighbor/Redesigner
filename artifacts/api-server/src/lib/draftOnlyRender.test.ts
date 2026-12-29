@@ -112,7 +112,7 @@ describe("isolated draft-only stopping point (all provider calls mocked)", () =>
     "facing the back wall",
     "Image 1 fixes camera, framing, perspective, windows, doors, ceiling, walls and fixed architecture",
     "Replace only planned movable items",
-    "keep every other photographed item unchanged in position, scale and appearance",
+    "keep every other photographed item's identity, position and scale",
   ])("fails closed if outbound instructions lose %s", async required => {
     const prepared = await prepareDraftOnlyRender(input);
     const payload = JSON.parse(prepared.body);

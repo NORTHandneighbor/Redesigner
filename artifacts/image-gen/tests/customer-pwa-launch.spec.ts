@@ -63,7 +63,7 @@ test('PWA launch stays home; saved projects and intentional private links still 
   await page.getByTestId('button-saved-projects').click();
   await page.getByTestId(`project-open-${id}`).click();
   await expect(page.getByTestId(`project-open-${id}`)).toHaveText('Open now');
-  await expect(page.getByText('Keep the existing placement note.', { exact: false }).first()).toBeVisible();
+  await expect(page.getByText('Existing selected chair', { exact: false }).first()).toBeVisible();
   const privateLink = new URL('customer', response.url().replace('customer/manifest.webmanifest', ''));
   privateLink.hash = `project=${encodeURIComponent(JSON.stringify({ id, resumeToken: ref.resumeToken }))}`;
   await page.goto(privateLink.href);
@@ -81,7 +81,7 @@ test('PWA launch stays home; saved projects and intentional private links still 
   await page.getByTestId('project-link-input').fill(privateLink.href);
   await page.getByTestId('project-link-open').click();
   await expect(page).toHaveURL(new RegExp(`customer\\?project=${id}$`));
-  await expect(page.getByText('Keep the existing placement note.', { exact: false }).first()).toBeVisible();
+  await expect(page.getByText('Existing selected chair', { exact: false }).first()).toBeVisible();
   expect(await page.evaluate(key => localStorage.getItem(key), savedKey)).toBe(savedBefore);
   expect(apiCalls.some(call => call.method !== 'GET')).toBe(false);
 });

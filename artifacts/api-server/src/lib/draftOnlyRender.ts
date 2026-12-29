@@ -115,9 +115,9 @@ function customerDesignerBrief(
         : replacement.role === "ceiling"
           ? " Use the existing suitable light connection without changing ceiling geometry."
           : "";
-      return `Replace only ${target} with this product. Customer placement note (verbatim): ${placementNote}. Keep every other existing item unchanged.${fixedMount}`;
+      return `Replace only ${target} with this product. Customer placement note (verbatim): ${placementNote}. Keep every other existing item's identity, position, and scale. Relight the scene.${fixedMount}`;
     }
-    return `Add this product. Customer placement note (verbatim): ${placementNote || item?.placementIntent || "use the approved open room area"}. Do not replace or remove any existing item; keep all existing items unchanged.`;
+    return `Add this product. Customer placement note (verbatim): ${placementNote || item?.placementIntent || "use the approved open room area"}. Do not replace or remove any existing item; keep each existing item's identity, position, and scale. Relight the scene.`;
   });
   return {
     changeCategories: context.changeCategories.map(category =>
@@ -305,15 +305,19 @@ export function assertDraftOnlyOutbound(prepared: PreparedDraft, body: string): 
         assert(payload.prompt.toLowerCase().includes(customerChangeCategoryLabel(category).toLowerCase()),
           `Outbound prompt omitted selected change category ${category}`);
       assert(payload.prompt.includes("Change only items in the selected categories") &&
-        payload.prompt.includes("Keep every other photographed item in the same identity, position, scale, and appearance"),
+        payload.prompt.includes("Keep every other photographed item's identity, position, and scale"),
         "Outbound prompt omitted the selected-category preservation boundary");
       for (const item of brief?.existingItemsToKeep ?? [])
         assert(payload.prompt.includes(item), `Outbound prompt omitted an observed item to keep: ${item}`);
       for (const placement of brief?.productPlacements ?? [])
         assert(payload.prompt.includes(placement), "Outbound prompt omitted or changed the saved product action and placement note");
       assert(payload.prompt.includes("North + Neighbor style"));
-      assert(payload.prompt.includes("Relight inserted products"));
+      assert(payload.prompt.includes("Relight the whole scene"));
+      assert(payload.prompt.includes("Lift shadows and correct exposure"));
+      assert(payload.prompt.includes("neutral-to-warm white balance"));
       assert(payload.prompt.includes("soft contact shadows"));
+      assert(!/Preserve (?:the )?source lighting|natural illumination and fixed lighting|match the room's light direction|keep them unchanged|same identity, position, scale, and appearance/i.test(payload.prompt),
+        "Customer prompt retained lighting-preservation language that blocks relighting");
       assert(payload.prompt.includes("camera position, framing, perspective, windows, doors, ceiling, wall positions, and fixed architecture unchanged"),
         "Customer outbound camera or architecture lock is missing");
       if (input.customerRoomContext.architectureRequest.trim()) {
@@ -372,12 +376,12 @@ export function assertDraftOnlyOutbound(prepared: PreparedDraft, body: string): 
       for (const required of [
         "Image 1 fixes camera, framing, perspective, windows, doors, ceiling, walls and fixed architecture",
         "Replace only planned movable items",
-        "keep every other photographed item unchanged in position, scale and appearance",
+        "keep every other photographed item's identity, position and scale",
         "North + Neighbor style:",
         "soft contact shadows",
-        "warm inviting glow",
+        "Relight the whole scene",
       ]) assert(payload.prompt.includes(required), `V2 fresh outbound prompt omitted ${required}`);
-      assert(!/Preserve the source lighting|Remove every photographed movable furnishing/i.test(payload.prompt),
+      assert(!/Preserve the source lighting|Remove every photographed movable furnishing|match room direction and color temperature/i.test(payload.prompt),
         "V2 fresh outbound prompt retained obsolete lighting or whole-room removal directions");
     } else {
      // Historical drafts compiled without the new sectional/North + Neighbor policy
