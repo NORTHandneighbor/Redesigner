@@ -4,7 +4,9 @@ import type { CustomerDesignerBriefContext } from "./draftUserRendererBrief.js";
 import {
   NORTH_NEIGHBOR_GROUNDING, NORTH_NEIGHBOR_LIGHTING, NORTH_NEIGHBOR_STYLE,
 } from "./northNeighborDesignerBrief.js";
-import { DRAFT_CONFIGURATION_WORD_LIMIT } from "./draftSectionalConfiguration.js";
+import {
+  DRAFT_CONFIGURATION_WORD_LIMIT, CUSTOMER_CHANGE_PROMPT_WORD_LIMIT,
+} from "./draftSectionalConfiguration.js";
 import {
   catalogPlacement,
   compileV2VisualBrief,
@@ -321,8 +323,9 @@ function compilePrompt(
   if (new RegExp(V2_OPERATIONAL_HARDWARE.source, "i").test(prompt)) {
     throw new Error("V2 renderer prompt contains operational implementation hardware");
   }
-  const maximum = draftUserInstructions
-    ? DRAFT_CONFIGURATION_WORD_LIMIT : V2_RENDERER_WORD_BUDGET.hardMaximum;
+  const maximum = draftUserInstructions?.customerBrief
+    ? CUSTOMER_CHANGE_PROMPT_WORD_LIMIT
+    : draftUserInstructions ? DRAFT_CONFIGURATION_WORD_LIMIT : V2_RENDERER_WORD_BUDGET.hardMaximum;
   if (wordCount(prompt) > maximum && draftUserInstructions) {
     throw new Error(`Draft prompt compiled to ${wordCount(prompt)} words; maximum ${maximum}. No instructions were truncated. Shorten Direction or placement notes explicitly; catalog configuration and room/camera locks are retained.`);
   }

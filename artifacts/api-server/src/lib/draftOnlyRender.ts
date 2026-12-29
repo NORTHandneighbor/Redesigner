@@ -237,17 +237,6 @@ export async function prepareDraftOnlyRender(input: FrozenDraftInput): Promise<P
           ? `The ONLY authorized architectural exception to the default preservation rules is: ${JSON.stringify(c.architectureRequest)}. No other feature or camera change is authorized.`
           : "No architectural modification is authorized. Preserve walls, windows, doors, ceiling, floor boundaries and built-ins exactly.");
       compilation.wordCount = compilation.prompt.trim().split(/\s+/).length;
-    } else if (input.sectionalConfigurationPolicy === DRAFT_SECTIONAL_POLICY) {
-      for (const required of [
-        "Image 1 fixes camera, framing, perspective, windows, doors, ceiling, walls and permanent architecture",
-        "Replace only movable items named in the accepted plan",
-        "keep every other photographed item in place, scale and appearance",
-        "North + Neighbor style:",
-        "soft contact shadows",
-        "warm inviting glow",
-      ]) assert(payload.prompt.includes(required), `V2 fresh outbound prompt omitted ${required}`);
-      assert(!/Preserve the source lighting|Remove every photographed movable furnishing/i.test(payload.prompt),
-        "V2 fresh outbound prompt retained obsolete lighting or whole-room removal directions");
     } else {
       assert(!compilation.prompt.includes(persistedContext), "New customer prompt must not append raw room-analysis JSON");
     }
@@ -350,8 +339,21 @@ export function assertDraftOnlyOutbound(prepared: PreparedDraft, body: string): 
      assert(payload.prompt.includes(everett.placementIntent), "Actual prompt lost exact Everett opposite-wall placement");
      assert(payload.prompt.includes("facing the back wall"), "Seating orientation lost");
    }
-   if (!(input.userAuthoredDraftBrief === DRAFT_USER_BRIEF_POLICY &&
-       input.customerRoomContext?.changeCategories?.length)) {
+    if (input.userAuthoredDraftBrief === DRAFT_USER_BRIEF_POLICY &&
+        input.customerRoomContext?.changeCategories?.length) {
+      // Customer-specific checks above own this prompt contract.
+    } else if (input.sectionalConfigurationPolicy === DRAFT_SECTIONAL_POLICY) {
+      for (const required of [
+        "Image 1 fixes camera, framing, perspective, windows, doors, ceiling, walls and permanent architecture",
+        "Replace only movable items named in the accepted plan",
+        "keep every other photographed item in place, scale and appearance",
+        "North + Neighbor style:",
+        "soft contact shadows",
+        "warm inviting glow",
+      ]) assert(payload.prompt.includes(required), `V2 fresh outbound prompt omitted ${required}`);
+      assert(!/Preserve the source lighting|Remove every photographed movable furnishing/i.test(payload.prompt),
+        "V2 fresh outbound prompt retained obsolete lighting or whole-room removal directions");
+    } else {
      for (const required of [
        "camera/crop/perspective/room geometry/openings/ceiling and permanent architecture exactly",
        "Image 1 alone controls camera pose, crop, lens perspective and fixed geometry",
@@ -360,13 +362,17 @@ export function assertDraftOnlyOutbound(prepared: PreparedDraft, body: string): 
        "Do not alter architecture, openings, flooring, walls, trim, or fixed finishes",
      ]) assert(payload.prompt.includes(required), `Outbound preservation instruction missing: ${required}`);
    } else {
-     for (const required of [
-       "camera position, framing, perspective, windows, doors, ceiling, wall positions, and fixed architecture unchanged",
-       "No architectural changes are authorized.",
-     ]) {
-       if (!input.customerRoomContext.architectureRequest.trim() || required !== "No architectural changes are authorized.")
-         assert(payload.prompt.includes(required), `Customer outbound preservation instruction missing: ${required}`);
-     }
+      assert(payload.prompt.includes("camera position, framing, perspective, windows, doors, ceiling, wall positions, and fixed architecture unchanged"),
+        "Customer outbound camera or architecture lock is missing");
+      if (input.customerRoomContext.architectureRequest.trim()) {
+        assert(payload.prompt.includes(`The customer's only architectural exception is: ${input.customerRoomContext.architectureRequest}`),
+          "Customer architectural exception changed or was omitted");
+        assert(payload.prompt.includes("Change only that feature; preserve all other architecture"),
+          "Customer architectural exception weakened the remaining architecture lock");
+      } else {
+        assert(payload.prompt.includes("No architectural changes are authorized."),
+          "Customer prompt authorized an unspecified architectural change");
+      }
    }
   assert.equal(payload.aspect_ratio, size, "Original aspect ratio lost");
   assert.equal(payload.number_of_images, 1);

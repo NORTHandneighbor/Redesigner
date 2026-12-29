@@ -71,6 +71,7 @@ async function setup(page: Page) {
     if (path === '/image-gen/upload') {
       await reply({ storageKey: '/objects/uploads/10000000-0000-4000-8000-000000000099', generateToken: '9999999999.offline', previewUrl: image }); return;
     }
+    if (method === 'GET' && /^\/image-gen\/drafts\/[^/]+\/finds$/.test(path)) { findLoads++; await reply(finds); return; }
     if (path === '/image-gen/drafts' && method === 'POST') {
       const body = r.postDataJSON();
       expect(body.customerProjectId).toBe(projectId);

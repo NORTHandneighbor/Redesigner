@@ -45,8 +45,8 @@ test("customer catalog filters, room ordering and selections work without any ge
   await expect(page.getByTestId("select-filter-color")).not.toBeVisible();
   if (testInfo.project.name === "mobile-chromium") await expect(category("all")).toHaveText("All", { useInnerText: true });
   const searchBox = await page.getByTestId("input-catalog-search").boundingBox();
-  const roomBox = await page.getByTestId("select-browse-room-type").boundingBox();
-  if (testInfo.project.name === "mobile-chromium") expect(searchBox!.y).toBeLessThan(roomBox!.y);
+  const roomBox = await page.getByTestId("select-room-type").boundingBox();
+  if (testInfo.project.name === "mobile-chromium") expect(searchBox!.y).toBeGreaterThan(roomBox!.y);
   await expect(cards.first()).toHaveAttribute("data-testid", `card-product-${id(1)}`);
   await page.getByTestId("button-load-more").click();
   await expect(cards).toHaveCount(products.length);
@@ -107,17 +107,16 @@ test("customer catalog filters, room ordering and selections work without any ge
   expect(await dialog.evaluate(el => el.getBoundingClientRect().width)).toBeLessThanOrEqual(page.viewportSize()!.width);
   await reset();
 
-  await page.getByTestId("select-browse-room-type").selectOption("bedroom");
+  await page.getByTestId(`button-remove-selected-${id(1)}`).click();
+  await page.getByTestId("select-room-type").selectOption("bedroom");
   await expect(cards.first()).toHaveAttribute("data-testid", `card-product-${id(2)}`);
-  await page.getByTestId("select-browse-room-type").selectOption("kitchen");
+  await page.getByTestId("select-room-type").selectOption("kitchen");
   await expect(catalog.locator('[data-testid^="chip-category-"]').nth(1)).toHaveAttribute("data-testid", "chip-category-kitchen-bath");
   await expect(cards.first()).toHaveAttribute("data-testid", `card-product-${id(8)}`);
-  await page.getByTestId("select-browse-room-type").selectOption("bathroom");
+  await page.getByTestId("select-room-type").selectOption("bathroom");
   await expect(page.getByTestId("select-room-type")).toHaveValue("bathroom");
   await category("architectural-remodel").click();
   await expect(cards).toHaveCount(1);
-  await expect(page.getByTestId(`selected-product-${id(1)}`)).toBeVisible();
-  await page.getByTestId(`button-remove-selected-${id(1)}`).click();
   await expect(page.getByTestId(`selected-product-${id(1)}`)).toHaveCount(0);
   await category("all").click();
   await expect(cards).toHaveCount(24);

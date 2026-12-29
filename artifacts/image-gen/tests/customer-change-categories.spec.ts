@@ -28,6 +28,7 @@ test('customer selects room categories before products and sends them with the s
       return json({ id: 'offline-saved', token: 'offline-draft-token', status: 'analysis-required',
         roomType: savedBody.roomType, changeCategories: savedBody.changeCategories, products: [] }, 201);
     }
+    if (req.method() === 'GET' && pathname === '/api/image-gen/drafts/offline-saved/finds') return json([]);
     unexpected.push(`${req.method()} ${pathname}`);
     return json({ error: 'This test blocks all unmocked requests.' }, 403);
   });
