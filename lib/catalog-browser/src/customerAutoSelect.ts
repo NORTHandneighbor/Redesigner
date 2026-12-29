@@ -23,7 +23,15 @@ function roomCompatible(product: BrowseProduct, roomType: string): boolean {
   return product.roomTypes.some(room => roomKey(room) === wanted);
 }
 
-/** Pick one verified catalog product per restyled category, core pieces first. */
+function fitsSelectedRoom(product: BrowseProduct, roomType: string, category: CustomerChangeCategoryId): boolean {
+  if (!roomCompatible(product, roomType)) return false;
+  const text = `${product.name} ${product.category} ${product.productSubcategory ?? ""}`;
+  if (roomKey(roomType) === "living-room" && /\b(foyer|entryway|entry)\b/i.test(text)) return false;
+  if (category === "console-table" && /\bfoyer\b/i.test(text) && roomKey(roomType) !== "entryway") return false;
+  return true;
+}
+
+/** Pick one verified catalog product per restyled category that fits the selected room. */
 export function selectCustomerCatalogProducts(
   products: readonly BrowseProduct[],
   roomType: string,
@@ -37,9 +45,10 @@ export function selectCustomerCatalogProducts(
   const used = new Set<string>();
   for (const category of [...defaults, ...rest]) {
     if (picked.length >= limit) break;
-    const candidates = eligible.filter(product =>
-      !used.has(product.id) && productMatchesCustomerChangeCategory(product, category));
-    const preferred = candidates.find(product => roomCompatible(product, roomType)) ?? candidates[0];
+    const preferred = eligible.find(product =>
+      !used.has(product.id) &&
+      productMatchesCustomerChangeCategory(product, category) &&
+      fitsSelectedRoom(product, roomType, category));
     if (!preferred) continue;
     picked.push(preferred);
     used.add(preferred.id);

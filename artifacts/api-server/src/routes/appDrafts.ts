@@ -32,7 +32,10 @@ export function createAppDraftRouter(deps: {
     if (!parsed.success) { res.status(400).json({ error: "Invalid draft input; nothing was truncated.",
       detail: parsed.error.issues.map(issue => `${issue.path.join(".")}: ${issue.message}`).join("; ") }); return; }
     const data = { ...parsed.data, direction: parsed.data.direction ?? "",
-      products: parsed.data.products.map(p => ({ ...p, placementIntent: p.placementIntent ?? "" })) };
+      products: parsed.data.products.map(p => ({ ...p, placementIntent: p.placementIntent ?? "" })),
+      // The simplified customer screen sends change categories and no placement notes.
+      // The studio still reviews layout conflicts, so only the customer screen auto-resolves them.
+      customerAutoFlow: Array.isArray(req.body?.changeCategories) && req.body.changeCategories.length > 0 };
     if (deps.customerOnly?.() && !data.customerFlow) {
       res.status(404).json({ error: "Legacy drafts are unavailable in production." }); return;
     }
@@ -107,7 +110,7 @@ export function createAppDraftRouter(deps: {
   });
   router.post("/image-gen/drafts/:id/prepare", async (req, res) => {
     try {
-      const state = await deps.service.prepareSelection(String(req.params.id));
+      const state = await deps.service.prepareSelection(String(req.params.id), req.get("X-Customer-Auto-Flow") === "1");
       res.json(state);
     } catch (error) {
       req.log?.warn({ err: error }, "Customer selection preparation blocked; saved layout unchanged");

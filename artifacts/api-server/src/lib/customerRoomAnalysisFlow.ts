@@ -12,6 +12,7 @@ import { withCustomerPlacementOptions } from "./customerPlacementOptions.js";
 import type { SavedArrangementUpdate } from "@workspace/api-zod";
 import { logger } from "./logger.js";
 import { roomTypeFallbackAnalysis } from "./roomTypeFallbackAnalysis.js";
+import { resolveCustomerAutoLayout } from "./customerAutoLayout.js";
 const json = (x: unknown) => Buffer.from(JSON.stringify(x, null, 2) + "\n");
 const savedSelection = async (d: AppDraftDependencies, id: string): Promise<SavedSelection> =>
   JSON.parse((await d.read(id, "customer-selection.json")).toString());
@@ -67,9 +68,9 @@ async function replan(d: AppDraftDependencies, state: DraftState, saved: SavedSe
       price: p.candidate.price ?? (typeof p.findSnapshot?.price === "number" ? p.findSnapshot.price : null),
       currency: typeof p.findSnapshot?.currency === "string" ? p.findSnapshot.currency : "USD",
       referenceAvailable: Boolean(p.references[0]?.sha256) }));
-  return withCustomerPlacementOptions({ ...state, status: "layout-review", proposal, effectiveMeasurements, analysisError: undefined,
+  return resolveCustomerAutoLayout(withCustomerPlacementOptions({ ...state, status: "layout-review", proposal, effectiveMeasurements, analysisError: undefined,
     changeCategories: saved.changeCategories ?? state.changeCategories,
-    products: state.products.map(p => activeProducts.find(a => a.productId === p.productId) ?? p) }, originalSelection);
+    products: state.products.map(p => activeProducts.find(a => a.productId === p.productId) ?? p) }, originalSelection));
 }
 export async function updateSavedArrangement(
   d: AppDraftDependencies, state: DraftState, input: SavedArrangementUpdate,
