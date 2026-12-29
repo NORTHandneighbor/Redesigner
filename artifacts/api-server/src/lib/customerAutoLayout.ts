@@ -6,6 +6,7 @@ import { correctedRoomAnalysis } from "./homeownerObjectCorrections.js";
 import type { PhotoAwareLayoutProposal } from "./roomLayoutPlan.js";
 import { MAX_PRODUCT_REFERENCES } from "./openaiImage.js";
 import { customerProductFitsRoom, isCoffeeTableProduct } from "@workspace/catalog-browser";
+import { confirmedRoomWalls, confirmedRoomWindows, isWallMountedProduct, isWindowTreatmentProduct } from "./customerArchitectureFit.js";
 
 const json = (value: unknown) => Buffer.from(JSON.stringify(value, null, 2) + "\n");
 
@@ -83,6 +84,23 @@ export async function settleCustomerAutoPreparation(
   let nextSaved = saved;
 
   const roomType = state.roomType ?? saved.roomType;
+  const analysis = nextState.roomAnalysis ? correctedRoomAnalysis(nextState.roomAnalysis, nextState.objectCorrections) : undefined;
+  const windows = confirmedRoomWindows(analysis);
+  const walls = confirmedRoomWalls(analysis);
+  const architectureSafe = nextSaved.products.filter(product => {
+    if (isWindowTreatmentProduct(product.candidate) && windows.length === 0) return false;
+    if (isWallMountedProduct(product.candidate) && walls.length === 0) return false;
+    return true;
+  });
+  if (architectureSafe.length && architectureSafe.length !== nextSaved.products.length) {
+    const kept = keepProducts(nextSaved, nextState, new Set(architectureSafe.map(product => product.candidate.id)));
+    nextSaved = kept.saved;
+    nextState = kept.state;
+    if (!architectureSafe.some(product => isWindowTreatmentProduct(product.candidate))) {
+      nextSaved = { ...nextSaved, changeCategories: nextSaved.changeCategories?.filter(category => category !== "window-treatments") };
+      nextState = { ...nextState, changeCategories: nextState.changeCategories?.filter(category => category !== "window-treatments") };
+    }
+  }
   const fittedToRoom = nextSaved.products.filter(product => customerProductFitsRoom(product.candidate, roomType));
   const roomSafe: typeof fittedToRoom = [];
   for (const product of fittedToRoom) {

@@ -14,10 +14,7 @@ export function roomTypeFallbackAnalysis(sourceSha256: string, roomType: string)
       usableForFurniture: true, widthIn: null, heightIn: null,
       description: "Back wall used because photo analysis was unavailable.",
     }],
-    windows: [{
-      ...seen, id: "window-1", wallId: "back-wall", position: "back wall",
-      description: "Existing window", widthIn: null, heightIn: null,
-    }],
+    windows: [],
     doorsAndOpenings: [],
     permanentFeatures: [],
     existingFurniture: [],
@@ -36,7 +33,7 @@ export function roomTypeFallbackAnalysis(sourceSha256: string, roomType: string)
     }],
     relativeScale: { description: "Physical room size is unknown.", confidence: "unknown", provenance: "unknown" },
     dimensions: { roomWidthFt: null, roomLengthFt: null, ceilingHeightFt: null },
-    unknowns: ["Photo analysis was unavailable, so placements use the selected room type only."],
+    unknowns: ["Photo analysis was unavailable, so placements use the selected room type only.", "Windows were not confirmed, so no window treatments are added."],
   });
   return {
     version: 2, sourceSha256, analyzedAt: new Date().toISOString(),
