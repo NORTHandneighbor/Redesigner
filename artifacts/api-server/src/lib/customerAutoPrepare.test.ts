@@ -101,6 +101,9 @@ describe("customer prepare conflicts — mocked vision and render only", () => {
     expect(prompt).toContain("Relight the whole scene");
     expect(prompt).toContain("warm, golden, cozy editorial lighting");
     expect(prompt).toContain("Same camera position, same framing, same lens perspective");
+    expect(prompt).toContain("Never add, remove, enlarge or move windows, doors, openings, or walls. If no window is visible, do not create one.");
+    expect(prompt).toContain("Hang curtains and window treatments ONLY on these existing windows.");
+    expect(prompt).toContain("Classic Voile Sheer Curtain Set of 2");
     expect(prompt).toContain("Keep the existing rug and its pattern exactly as photographed");
     expect(prompt).toContain("sectional with chaise");
     expect(prompt).toContain("Reproduce each product exactly as in its reference photo");
@@ -128,6 +131,31 @@ describe("customer prepare conflicts — mocked vision and render only", () => {
     const prompt = JSON.parse((await d.read(saved.id, "outbound-request-body.json")).toString()).input.prompt;
     expect(prompt).not.toContain(foyer.name);
     expect(prompt).toContain("Do not place a console table or foyer table in the middle of the living room.");
+  });
+
+  it("skips curtains when the empty room has no confirmed window", async () => {
+    d.analyzeRoom = vi.fn(async ({ sourceSha256 }) => {
+      const analysis = offlinePhotoAnalysis(sourceSha256);
+      analysis.observations.windows = [];
+      analysis.observations.existingFurniture = [];
+      analysis.observations.permanentFeatures = [];
+      return analysis;
+    });
+    const saved = await service.prepare({
+      customerFlow: true, customerAutoFlow: true, changeCategories: changeCategories as never,
+      storageKey: "/objects/uploads/30000000-0000-4000-8000-000000000001",
+      sourceToken: "4102444800.offline", roomType: "living-room", direction: "",
+      products: products.map(product => ({ productId: product.id, placementIntent: "" })),
+    });
+    await analyze(saved.id);
+    const prepared = await service.prepareSelection(saved.id, true);
+    expect(prepared.products.map(product => product.name)).not.toContain("Classic Voile Sheer Curtain Set of 2");
+    expect(prepared.products.map(product => product.name)).toContain("Macy's Radley Couch");
+    const prompt = JSON.parse((await d.read(saved.id, "outbound-request-body.json")).toString()).input.prompt;
+    expect(prompt).not.toContain("Classic Voile Sheer Curtain Set of 2");
+    expect(prompt).toContain("Never add, remove, enlarge or move windows, doors, openings, or walls. If no window is visible, do not create one.");
+    expect(prompt).toContain("No window is confirmed in this photograph. Do not add curtains, drapes, shades, blinds, curtain rods, or a window.");
+    expect(prompt).toContain("Hang sconces, curtain rods, art, and mirrors only on walls that are already visible.");
   });
 
   it("retries an already analyzed customer draft without the saved auto-flow flag", async () => {

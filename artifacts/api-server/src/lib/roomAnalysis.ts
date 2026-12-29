@@ -549,6 +549,7 @@ async function analyzeOnce(
       "Never infer physical dimensions: all numeric room, wall, window and opening dimensions MUST be null. " +
       "Describe relative scale only in words. Unseen walls, hidden objects, depth, door swing or other unreliable details are unknown, never invented. " +
       "Record visible walls with stable ASCII IDs, openings, windows, permanent architecture, movable furniture and its approximate image-relative location, " +
+      "Record every visible window with its wall and position. If no window is visible, return an empty windows array. Do not invent a window. If a window is uncertain, leave it out and say so in unknowns. " +
       "ceiling fixtures, likely focal area, traffic paths and usable furniture zones. Each observation ID must be globally unique. " +
       PHOTO_WALL_REFERENCE_RULE + " " +
       "Identify the existing functional furnishings separately: sofas/seating, rugs, curtains/window treatments, movable media/TV storage, tables and storage. " +

@@ -3,7 +3,7 @@ export const NORTH_NEIGHBOR_STYLE =
   "North + Neighbor style: warm, grounded, relaxed modern; warm wood; ivory and oatmeal linen or boucle; jute or softly patterned rugs; natural ceramics; aged brass or matte-black accents; greenery; layered textures.";
 
 export const NORTH_NEIGHBOR_CAMERA =
-  "Same camera position, same framing, same lens perspective, and same aspect ratio as Image 1. Do not zoom out, reframe, widen the view, or change the crop. Do not add, remove, or move windows. Keep the same window count and positions. Walls, doors, built-ins, and ceiling stay identical.";
+  "Same camera position, same framing, same lens perspective, and same aspect ratio as Image 1. Do not zoom out, reframe, widen the view, or change the crop. Do not add, remove, or move windows. Keep the same window count and positions. Walls, doors, built-ins, and ceiling stay identical. Never add, remove, enlarge or move windows, doors, openings, or walls. If no window is visible, do not create one.";
 
 export const NORTH_NEIGHBOR_PRODUCT_FIDELITY =
   "Reproduce each product exactly as in its reference photo; do not simplify or change its configuration.";

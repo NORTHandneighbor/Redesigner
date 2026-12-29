@@ -31,6 +31,7 @@ import { CUSTOMER_PHOTO_POLICY, validatePhotoObservations, applyCustomerMeasurem
   type PhotoRoomAnalysis, type CustomerMeasurements, type EffectiveMeasurements } from "./roomAnalysisPhoto.js";
 import type { CustomerLayoutProposal } from "./roomLayoutPlan.js";
 import { customerChangeCategoryLabel } from "@workspace/catalog-browser";
+import { WALL_MOUNT_RULE, windowInventoryRule } from "./customerArchitectureFit.js";
 
 export const sha256 = (bytes: string | Buffer) => createHash("sha256").update(bytes).digest("hex");
 export const DRAFT_ONLY_POLICY = Object.freeze({
@@ -114,6 +115,8 @@ function customerDesignerBrief(
     ...(String(context.roomAnalysis.observations.roomType.description ?? "").toLowerCase().includes("living")
       ? ["Do not place a console table or foyer table in the middle of the living room."]
       : []),
+    windowInventoryRule(context.roomAnalysis),
+    WALL_MOUNT_RULE,
   ];
   const productPlacements = products.map((product, index) => {
     const item = proposal.items.find(candidate => candidate.productId === product.candidate.id);

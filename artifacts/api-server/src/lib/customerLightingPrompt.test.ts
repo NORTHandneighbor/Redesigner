@@ -31,6 +31,7 @@ describe("customer-path lighting prompt", () => {
     expect(prompt).toContain("Lift shadows and correct exposure");
     expect(prompt).toContain("Same camera position, same framing, same lens perspective");
     expect(prompt).toContain("Do not zoom out");
+    expect(prompt).toContain("Never add, remove, enlarge or move windows, doors, openings, or walls. If no window is visible, do not create one.");
     expect(prompt).toContain("camera position, framing, perspective, windows, doors");
     expect(prompt).toContain("Reproduce each product exactly as in its reference photo");
     expect(prompt).not.toMatch(/bright, airy/i);
