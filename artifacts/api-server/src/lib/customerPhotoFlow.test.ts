@@ -103,9 +103,9 @@ describe("saved customer photo analysis and measurement workflow — no image ge
     const body = JSON.parse((await d.read(saved.id, "outbound-request-body.json")).toString()).input;
     expect(body.input_images).toHaveLength(5);
     expect(body.prompt).not.toContain("PERSISTED ROOM ANALYSIS + AUTHORITATIVE MEASUREMENTS");
-    expect(body.prompt).toContain("Categories the customer chose to change:");
-    expect(body.prompt).toContain("Replace only the observed rug recorded as old-rug (Existing rug)");
-    expect(body.prompt).not.toMatch(/Keep these observed items exactly:[^\n]*Existing rug/);
+    expect(body.prompt).toContain("Selected categories: Sofa / sectional, Accent chairs, Coffee table, Side tables, Console table, Ottomans / benches, Rug, Storage / bookcase, Lighting, Wall art, Curtains / window treatments, Decor / plants / mirrors");
+    expect(body.prompt).toContain("Replace only Existing rug with this product.");
+    expect(body.prompt).not.toMatch(/Keep observed:[^\n]*Existing rug/);
     expect(body.prompt).toContain("Use the existing suitable light connection without changing ceiling geometry");
     expect(body.prompt).toContain("without changing ceiling geometry");
     expect(await d.read(saved.id, "customer-selection.json")).toEqual(before);

@@ -15,6 +15,10 @@ describe("customer room-change categories", () => {
     expect(customerChangeCategoriesForRoom("bathroom").categories.map(category => category.id))
       .toContain("bath-accessories");
     expect(isCustomerChangeCategoryForRoom("bedroom", "sofa-sectional")).toBe(false);
+    const living = customerChangeCategoriesForRoom("living-room").categories.map(category => category.id);
+    expect(living).toContain("console-table");
+    expect(living).toContain("media-console");
+    expect(living).toContain("other-furniture");
   });
 
   it("only allows selected catalog categories and classifies customer-facing products", () => {
@@ -24,6 +28,17 @@ describe("customer room-change categories", () => {
     expect(productAllowedForCustomerChanges(sofa, ["sofa-sectional"])).toBe(true);
     expect(productAllowedForCustomerChanges(sofa, ["rug", "lighting"])).toBe(false);
     expect(productAllowedForCustomerChanges(lamp, ["lighting"])).toBe(true);
+  });
+
+  it("keeps media consoles, uncategorized furniture, and mirrors reachable through explicit choices", () => {
+    const mediaConsole = { name: "Oak TV console", category: "storage", productSubcategory: "media-storage" };
+    const otherFurniture = { name: "Unusual furniture item", category: "furniture" };
+    const mirror = { name: "Round wall mirror", category: "mirror" };
+    expect(matchingCustomerChangeCategories(mediaConsole, "living-room")).toContain("media-console");
+    expect(productAllowedForCustomerChanges(mediaConsole, ["media-console"])).toBe(true);
+    expect(productAllowedForCustomerChanges(otherFurniture, ["other-furniture"])).toBe(true);
+    expect(productAllowedForCustomerChanges(mirror, ["decor-plants"])).toBe(true);
+    expect(productAllowedForCustomerChanges(mediaConsole, ["console-table"])).toBe(false);
   });
 
   it("does not classify a standard sofa as outdoor seating or an office chair as an accent chair", () => {
