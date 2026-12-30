@@ -32,6 +32,7 @@ export interface DraftPrepareInput {
   customerFlow?: boolean;
   customerProjectId?: string;
   changeCategories?: CustomerChangeCategoryId[];
+  keepCategories?: CustomerChangeCategoryId[];
   customerAutoFlow?: boolean;
   measurements?: CustomerMeasurements;
   architectureRequest?: string;
@@ -41,6 +42,7 @@ export interface DraftState {
   id: string; status: "analysis-required" | "analyzing" | "analysis-failed" | "layout-review" | "prepared" | "rendering" | "draft-review-required" | "stopped" | "interrupted";
   approved: boolean; estimatedFit: true; products: Array<{ productId?: string; name: string; placementIntent?: string; preference?: string; referenceAvailable?: boolean; productSource?: "catalog" | "customer_find"; shopUrl?: string | null; price?: number | null; currency?: string | null }>;
   changeCategories?: CustomerChangeCategoryId[];
+  keepCategories?: CustomerChangeCategoryId[];
   customerAutoFlow?: boolean;
   customerProjectId?: string;
   roomType?: string; direction?: string;
@@ -69,7 +71,7 @@ export interface AppDraftDependencies {
   findSelection?(projectId: string, id: string): Promise<CustomerCatalogSelection>;
   proposeLayout?(products: Array<LayoutProduct & { id: string; placementPreference?: string; configurationGuidance?: string[] }>): Promise<UnmeasuredLayoutProposal>;
   analyzeRoom?(input: { id: string; sourceSha256: string; roomType: string; attempt: number }): Promise<PhotoRoomAnalysis | null>;
-  planRoom?(analysis: PhotoRoomAnalysis, measurements: EffectiveMeasurements, products: CustomerLayoutProduct[], architectureRequest: string, changeCategories?: CustomerChangeCategoryId[]): Promise<PhotoAwareLayoutProposal>;
+  planRoom?(analysis: PhotoRoomAnalysis, measurements: EffectiveMeasurements, products: CustomerLayoutProduct[], architectureRequest: string, changeCategories?: CustomerChangeCategoryId[], keepCategories?: CustomerChangeCategoryId[]): Promise<PhotoAwareLayoutProposal>;
   execute?: typeof executeDraftOnlyRender;
   revise?: typeof renderDraftRevision;
   writeReview?(id: string, expectedVersion: number, bytes: Buffer): Promise<void>;
@@ -231,7 +233,8 @@ export class AppDraftService {
       const context = manifest.customerRoomContext;
       validateSavedReplacementRoles(correctedRoomAnalysis(context.roomAnalysis, context.objectCorrections).observations, manifest.products.map(p => ({
         ...p.candidate, placementPreference: context.proposal.items.find(i => i.productId === p.candidate.id)?.preference,
-      })), context.proposal, context.changeCategories as import("@workspace/catalog-browser").CustomerChangeCategoryId[] | undefined);
+      })), context.proposal, context.changeCategories as import("@workspace/catalog-browser").CustomerChangeCategoryId[] | undefined,
+        context.keepCategories as import("@workspace/catalog-browser").CustomerChangeCategoryId[] | undefined);
     }
     if (manifest.sectionalConfigurationPolicy !== DRAFT_SECTIONAL_POLICY)
       throw new Error("This preparation predates sectional configuration locks. Prepare a new draft; the saved evidence is unchanged.");

@@ -2,12 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import type { BrowseProduct } from '@workspace/catalog-browser';
 import {
   changeCategoriesAfterKeep, customerChangeCategoriesForRoom, defaultCustomerChangeCategories,
-  productAllowedForCustomerChanges, selectCustomerCatalogProducts, buildCustomerDraftRequest,
-  type CustomerChangeCategoryId,
+  productAllowedForCustomerChanges, selectCustomerCatalogProducts, buildCustomerDraftRequest, buildStudioDraftRequest,
+  matchingCustomerChangeCategories, type CustomerChangeCategoryId,
 } from '@workspace/catalog-browser';
 import { CustomerCatalog } from './CustomerCatalog';
 import { CustomerContinue } from './CustomerContinue';
 import { EMPTY_BUDGET, type RoomBudgetSettings } from './roomBudget';
+import { KeepAnythingList } from './KeepAnythingList';
 import { MyFinds } from './MyFinds';
 import { bindFindsToDraft, clearFindContext, findHeaders, persistFindSelection, useCustomerFinds } from './customerFinds';
 import { ProposedLayout } from './ProposedLayout';
@@ -81,7 +82,7 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
   const currentRef = useRef<Ref | null>(ref);
   currentRef.current = ref;
   const blobsRef = useRef<string[]>([]);
-  const formKey = JSON.stringify([upload?.storageKey, picked, roomType, changeCategories, direction, mRoom, mProduct, arch]);
+  const formKey = JSON.stringify([upload?.storageKey, picked, roomType, changeCategories, keepCategories, direction, mRoom, mProduct, arch]);
   const latestFormKey = useRef(formKey);
   latestFormKey.current = formKey;
   useEffect(() => { setFormErr(null); }, [formKey]);
@@ -257,6 +258,7 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
     }
     setRoomType(nextRoomType);
     setChangeCategories(defaults);
+    setKeepCategories([]);
     setCategoryErr(null);
   };
   const toggleKeepCategory = (id: CustomerChangeCategoryId) => {
@@ -332,13 +334,6 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
     setSaving(true); setFormErr(null);
     const submitted = formKey;
     try {
-      const body: Record<string, unknown> = {
-        customerFlow: true, storageKey: upload.storageKey, sourceToken: upload.generateToken, roomType: roomType.trim(),
-        ...(customer ? { changeCategories } : {}),
-        products: picked.map((p) => ({ productId: p.id, ...(p.source === 'customer_find' ? { productSource: 'customer_find' } : {}), ...(p.intent.trim() ? { placementIntent: p.intent.trim() } : {}) })),
-      };
-      if (direction.trim()) body.direction = direction.trim();
-      if (arch.trim()) body.architectureRequest = arch.trim();
       const meas: Measurements = {};
       if (mw.v !== undefined) meas.roomWidthFt = mw.v;
       if (ml.v !== undefined) meas.roomLengthFt = ml.v;
@@ -352,9 +347,22 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
         if (Object.keys(o).length) pdi[p.id] = o;
       });
       if (Object.keys(pdi).length) meas.productDimensionsIn = pdi;
-      if (Object.keys(meas).length) body.measurements = meas;
       const hasFind = picked.some((p) => p.source === 'customer_find') && !!finds.access;
-      if (hasFind && finds.access) body.customerProjectId = finds.access.projectId;
+      const body = customer ? {
+        customerFlow: true, storageKey: upload.storageKey, sourceToken: upload.generateToken, roomType: roomType.trim(),
+        changeCategories,
+        products: picked.map((p) => ({ productId: p.id, ...(p.source === 'customer_find' ? { productSource: 'customer_find' } : {}), ...(p.intent.trim() ? { placementIntent: p.intent.trim() } : {}) })),
+        ...(direction.trim() ? { direction: direction.trim() } : {}),
+        ...(arch.trim() ? { architectureRequest: arch.trim() } : {}),
+        ...(Object.keys(meas).length ? { measurements: meas } : {}),
+        ...(hasFind && finds.access ? { customerProjectId: finds.access.projectId } : {}),
+      } : buildStudioDraftRequest({
+        storageKey: upload.storageKey, sourceToken: upload.generateToken, roomType,
+        keepCategories,
+        products: picked.map((p) => ({ productId: p.id, ...(p.source === 'customer_find' ? { productSource: 'customer_find' as const } : {}), ...(p.intent.trim() ? { placementIntent: p.intent.trim() } : {}) })),
+        direction, architectureRequest: arch, measurements: meas,
+        ...(hasFind && finds.access ? { customerProjectId: finds.access.projectId } : {}),
+      });
       const r = await fetch('/api/image-gen/drafts', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(hasFind && finds.access ? findHeaders(finds.access.token) : {}) }, body: JSON.stringify(body) });
       if (!r.ok) throw new Error(await errText(r));
       const d = await r.json();
@@ -513,19 +521,7 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
             <section className="cs-card" aria-labelledby="c3">
               <span className="cs-step">Step 3 · optional</span><h2 id="c3">Keep anything?</h2>
               <p style={{ marginTop: 0, fontSize: 14 }}>Leave everything unchecked to restyle the movable pieces. Check only what should stay exactly as it is.</p>
-              <fieldset style={{ border: `1px solid ${line}`, borderRadius: 8, margin: '0 0 12px', padding: 10 }}>
-                <legend>Items to keep</legend>
-                <div role="group" aria-label="Keep anything?" data-testid="customer-keep-categories"
-                  style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))' }}>
-                  {customerChangeCategoriesForRoom(roomType).categories.map((category) => (
-                    <label key={category.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14 }}>
-                      <input type="checkbox" checked={keepCategories.includes(category.id)}
-                        onChange={() => toggleKeepCategory(category.id)} data-testid={`keep-category-${category.id}`} />
-                      {category.label}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
+              <KeepAnythingList roomType={roomType} keepCategories={keepCategories} onToggle={toggleKeepCategory} testId="customer-keep-categories" />
               {customerChangeCategories.length === 0 && <p role="alert" style={{ color: danger }}>Leave at least one kind of item unchecked so we can restyle the room.</p>}
             </section>
 
@@ -630,7 +626,7 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
     <main style={{ maxWidth: 1200, margin: '0 auto', padding: 24, color: ink }}>
       <nav style={{ display: 'flex', gap: 24, flexWrap: 'wrap', fontSize: 14 }}>
         <a href={BASE} style={{ color: ink }} data-testid="link-archived-draft">View archived successful draft</a>
-        <a href={`${BASE}?studio=1`} style={{ color: ink }} data-testid="link-main-studio">Open main studio</a>
+        <a href={`${BASE}?atelier=1`} style={{ color: ink }} data-testid="link-main-studio">Open main studio</a>
       </nav>
       <h1 style={{ fontSize: 'clamp(24px, 4vw, 36px)', fontFamily: 'var(--app-font-serif)', margin: '12px 0 4px' }}>Furnish your room</h1>
       <p style={{ marginTop: 0 }}>Choose a room photo and up to {MAX_PICK} products. We suggest an arrangement for you to review first. Nothing is rendered until you say so.</p>
@@ -667,6 +663,22 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
               </ul>
             )}
             {picked.length >= MAX_PICK && <p style={{ fontSize: 14 }}>You have reached the {MAX_PICK}-product limit for one saved selection.</p>}
+          </section>
+
+          <section style={card} aria-labelledby="s-keep">
+            <h2 id="s-keep" style={{ fontSize: 20, marginTop: 0 }}>Keep anything? (optional)</h2>
+            <p style={{ marginTop: 0, fontSize: 14 }}>Nothing is checked by default. Checked items stay exactly as photographed: the same piece, position, and look. This does not limit which products you can pick.</p>
+            <KeepAnythingList roomType={roomType} keepCategories={keepCategories} onToggle={toggleKeepCategory} testId="studio-keep-categories" />
+            {picked.flatMap((product) => {
+              const selected = pickedProduct(product.id);
+              if (!selected) return [];
+              const conflict = matchingCustomerChangeCategories(selected, roomType).find((category) => keepCategories.includes(category));
+              if (!conflict) return [];
+              const label = customerChangeCategoriesForRoom(roomType).categories.find((category) => category.id === conflict)?.label ?? conflict;
+              return [<p key={product.id} role="status" data-testid={`studio-keep-conflict-${product.id}`} style={{ fontSize: 14 }}>
+                You kept {label} and also picked {selected.name}. The photographed {label.toLowerCase()} will stay exactly as it is. Remove the product or uncheck Keep if you want to use the new piece. Saving is still allowed.
+              </p>];
+            })}
           </section>
 
           {picked.length > 0 && (
@@ -736,6 +748,7 @@ export function DraftStudio({ customer = false, freshStart = false, initialRef, 
                 <figcaption>Uploaded room — unchanged</figcaption>
               </figure>}
               {status.architectureRequest && <p style={{ fontSize: 14 }}>Architectural change requested (only this change is authorized): {status.architectureRequest}</p>}
+              {!!status.keepCategories?.length && <p style={{ fontSize: 14 }} data-testid="studio-saved-keep">Kept exactly as photographed: {status.keepCategories.map((id) => customerChangeCategoriesForRoom(status.roomType ?? roomType).categories.find((category) => category.id === id)?.label ?? id).join(', ')}.</p>}
               {(st === 'analysis-required' || st === 'analysis-failed') && (
                 <>
                   {st === 'analysis-failed' && <p role="alert" style={{ color: danger }} data-testid="text-analysis-error">{status.analysisError || 'Room analysis needs to be retried.'} Your selections, photo, notes and measurements are still saved.</p>}

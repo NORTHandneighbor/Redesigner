@@ -32,6 +32,7 @@ export type Status = {
   status: 'analysis-required' | 'analyzing' | 'analysis-failed' | 'layout-review' | 'prepared' | 'rendering' | 'draft-review-required' | 'stopped' | 'interrupted';
   roomType?: string; direction?: string; error?: string; analysisError?: string; architectureRequest?: string;
   changeCategories?: string[];
+  keepCategories?: string[];
   proposal?: Proposal; referenceCapacity?: Capacity;
   roomAnalysis?: Analysis; measurements?: Measurements; effectiveMeasurements?: Effective;
   arrangementRevision?: number;

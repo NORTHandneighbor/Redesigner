@@ -16,7 +16,7 @@ export function withCustomerPlacementOptions(state: DraftState, original: SavedS
   const products = saved.products.map(p => ({ ...p.candidate, ...p.dimensions,
     ...state.measurements?.productDimensionsIn?.[p.candidate.id], placementPreference: p.preference,
     configurationGuidance: catalogConfigurationGuidance(p.candidate) }));
-  const candidates = replacementCandidates(analysis.observations, saved.changeCategories);
+  const candidates = replacementCandidates(analysis.observations, saved.changeCategories, saved.keepCategories);
   return { ...state, proposal: { ...state.proposal, items: state.proposal.items.map(item => {
     const product = products.find(p => p.id === item.productId);
     const options = !product ? [] : candidates.filter(candidate => {

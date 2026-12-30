@@ -1227,6 +1227,7 @@ export const PrepareAppDraftBody = zod.object({
   "roomType": zod.string().min(1).max(prepareAppDraftBodyRoomTypeMax),
   "direction": zod.string().max(prepareAppDraftBodyDirectionMax).optional(),
   "customerFlow": zod.boolean().optional(),
+  "keepCategories": zod.array(zod.enum(['sofa-sectional', 'accent-chairs', 'coffee-table', 'side-tables', 'rug', 'lighting', 'wall-art', 'window-treatments', 'decor-plants', 'bed', 'nightstands', 'dresser', 'dining-table', 'dining-chairs', 'desk', 'office-chair', 'storage-bookcase', 'console-table', 'bench-seating', 'bar-seating', 'kitchen-cart', 'bath-accessories', 'bath-mirror', 'media-console', 'other-furniture', 'outdoor-seating', 'outdoor-table', 'outdoor-other-furniture'])).max(prepareAppDraftBodyChangeCategoriesMax).optional(),
   "changeCategories": zod.array(zod.enum(['sofa-sectional', 'accent-chairs', 'coffee-table', 'side-tables', 'rug', 'lighting', 'wall-art', 'window-treatments', 'decor-plants', 'bed', 'nightstands', 'dresser', 'dining-table', 'dining-chairs', 'desk', 'office-chair', 'storage-bookcase', 'console-table', 'bench-seating', 'bar-seating', 'kitchen-cart', 'bath-accessories', 'bath-mirror', 'media-console', 'other-furniture', 'outdoor-seating', 'outdoor-table', 'outdoor-other-furniture'])).min(1).max(prepareAppDraftBodyChangeCategoriesMax).optional(),
   "measurements": zod.object({
   "roomWidthFt": zod.number().gt(prepareAppDraftBodyMeasurementsRoomWidthFtExclusiveMin).max(prepareAppDraftBodyMeasurementsRoomWidthFtMax).optional(),

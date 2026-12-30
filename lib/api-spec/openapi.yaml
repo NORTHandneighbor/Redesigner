@@ -2112,6 +2112,14 @@ components:
         roomType: { type: string, minLength: 1, maxLength: 60 }
         direction: { type: string, maxLength: 300 }
         customerFlow: { type: boolean }
+        keepCategories:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          description: Studio keep list. Checked categories stay exactly as photographed. Empty means nothing is kept.
+          items:
+            type: string
+            enum: [sofa-sectional, accent-chairs, coffee-table, side-tables, rug, lighting, wall-art, window-treatments, decor-plants, bed, nightstands, dresser, dining-table, dining-chairs, desk, office-chair, storage-bookcase, console-table, bench-seating, bar-seating, kitchen-cart, bath-accessories, bath-mirror, media-console, other-furniture, outdoor-seating, outdoor-table, outdoor-other-furniture]
         changeCategories:
           type: array
           minItems: 1

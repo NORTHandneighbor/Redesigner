@@ -43,8 +43,8 @@ async function replan(d: AppDraftDependencies, state: DraftState, saved: SavedSe
     ...state.measurements?.productDimensionsIn?.[p.candidate.id],
     placementPreference: p.preference, configurationGuidance: catalogConfigurationGuidance(p.candidate) }));
   const planningAnalysis = correctedRoomAnalysis(analysis, state.objectCorrections);
-  const proposal = d.planRoom ? await d.planRoom(planningAnalysis, effectiveMeasurements, products, state.architectureRequest ?? "", saved.changeCategories)
-    : proposePhotoAwareRoomLayout(planningAnalysis, effectiveMeasurements, products, state.architectureRequest ?? "", saved.changeCategories);
+  const proposal = d.planRoom ? await d.planRoom(planningAnalysis, effectiveMeasurements, products, state.architectureRequest ?? "", saved.changeCategories, saved.keepCategories)
+    : proposePhotoAwareRoomLayout(planningAnalysis, effectiveMeasurements, products, state.architectureRequest ?? "", saved.changeCategories, saved.keepCategories);
   validateProposal(proposal, saved);
   if (proposal.mode !== "photo-aware") throw new Error("Photo-informed planning is required; generic fallback is forbidden");
   for (const candidate of proposal.replacementCandidates) {
@@ -70,6 +70,7 @@ async function replan(d: AppDraftDependencies, state: DraftState, saved: SavedSe
       referenceAvailable: Boolean(p.references[0]?.sha256) }));
   return resolveCustomerAutoLayout(withCustomerPlacementOptions({ ...state, status: "layout-review", proposal, effectiveMeasurements, analysisError: undefined,
     changeCategories: saved.changeCategories ?? state.changeCategories,
+    keepCategories: saved.keepCategories ?? state.keepCategories,
     products: state.products.map(p => activeProducts.find(a => a.productId === p.productId) ?? p) }, originalSelection));
 }
 export async function updateSavedArrangement(

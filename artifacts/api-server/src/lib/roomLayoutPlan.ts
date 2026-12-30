@@ -659,12 +659,13 @@ export function proposePhotoAwareRoomLayout(
   analysis: PhotoRoomAnalysis, measurements: EffectiveMeasurements,
   products: CustomerLayoutProduct[], architectureRequest = "",
   changeCategories?: CustomerChangeCategoryId[],
+  keepCategories?: CustomerChangeCategoryId[],
 ): PhotoAwareLayoutProposal {
   const o = analysis.observations;
   const walls = new Map(o.visibleWalls.map(w => [w.id, w]));
   const focalWall = observedFocalWall(o);
   const focal = focalWall.wallId ? walls.get(focalWall.wallId) : undefined;
-  const replacements = replacementCandidates(o, changeCategories);
+  const replacements = replacementCandidates(o, changeCategories, keepCategories);
   const decisions = new Map(products.map(p => [p.id, decideReplacement(p, replacements, o)]));
   // Resolve dependent obstructions before assigning any product. A rejected
   // replacement must not make its old object look removable to another item.
