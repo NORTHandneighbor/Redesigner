@@ -180,6 +180,7 @@ function replacementAllowedForCategories(candidate: ReplacementCandidate, catego
 
 export function replacementCandidates(
   o: RoomPhotoObservations, changeCategories?: readonly CustomerChangeCategoryId[],
+  keepCategories?: readonly CustomerChangeCategoryId[],
 ): ReplacementCandidate[] {
   const result: ReplacementCandidate[] = [];
   for (const f of o.existingFurniture) {
@@ -225,9 +226,11 @@ export function replacementCandidates(
       confidence: f.confidence, provenance: f.provenance, replacesObject: false, requiresReview: true });
   }
   const deduplicated = deduplicateCeilingFixtures(result);
-  return changeCategories?.length
+  const allowed = changeCategories?.length
     ? deduplicated.filter(candidate => replacementAllowedForCategories(candidate, changeCategories))
     : deduplicated;
+  if (!keepCategories?.length) return allowed;
+  return allowed.filter(candidate => !keepCategories.some(category => replacementAllowedForCategories(candidate, [category])));
 }
 
 function seatingKind(text: string) {
@@ -277,8 +280,9 @@ export function decideReplacement(
 export function validateSavedReplacementRoles(
   o: RoomPhotoObservations, products: CustomerLayoutProduct[], proposal: CustomerLayoutProposal,
   changeCategories?: readonly CustomerChangeCategoryId[],
+  keepCategories?: readonly CustomerChangeCategoryId[],
 ): void {
-  const candidates = replacementCandidates(o, changeCategories);
+  const candidates = replacementCandidates(o, changeCategories, keepCategories);
   for (const item of proposal.items) {
     if (!("action" in item) || item.action !== "replace") continue;
     const p = products.find(p => p.id === item.productId);

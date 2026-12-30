@@ -141,6 +141,7 @@ export async function settleCustomerAutoPreparation(
         nextSaved.products.map(product => ({ ...product.candidate, placementPreference: product.preference })),
         nextState.proposal,
         nextSaved.changeCategories,
+        nextSaved.keepCategories,
       );
     } catch {
       const proposal = nextState.proposal;

@@ -23,7 +23,7 @@ test('primary source-room previews preserve the complete uploaded photo', async 
     });
   });
 
-  await page.goto('?studio=1');
+  await page.goto('?atelier=1');
   await page.locator('input[type="file"]').setInputFiles(tallRoomPhoto);
 
   const sourcePreview = page.getByRole('img', { name: 'Source' });
@@ -103,7 +103,7 @@ test('new room redesigns use the fresh pipeline and keep exclusion warnings visi
     });
   });
 
-  await page.goto('?studio=1');
+  await page.goto('?atelier=1');
   await page.locator('input[type="file"]').setInputFiles(tallRoomPhoto);
   await expect(page.getByText(/architecture and camera view/)).toBeVisible();
   await expect(page.getByText(/catalog products that have usable references/)).toBeVisible();

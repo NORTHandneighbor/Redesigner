@@ -1983,7 +1983,7 @@ function MainStudio() {
 
 function App() {
   const [showDraft, setShowDraft] = useState(
-    () => !window.location.search.includes('studio=1') && window.location.hash !== '#catalog',
+    () => !window.location.search.includes('atelier=1') && window.location.hash !== '#catalog',
   );
   const customerPath = window.location.pathname.replace(/\/+$/, '');
   const customerRoot = `${import.meta.env.BASE_URL}customer`.replace(/\/+$/, '');
@@ -2003,7 +2003,7 @@ function App() {
   if (adminCatalogRoute) {
     return (
       <QueryClientProvider client={queryClient}>
-        <CatalogPage onBack={() => { window.location.href = `${imageGenBase}/?studio=1`; }} />
+        <CatalogPage onBack={() => { window.location.href = `${imageGenBase}/?atelier=1`; }} />
         <Toaster position="top-center" theme="light" className="font-sans uppercase tracking-widest text-[10px] font-bold" />
       </QueryClientProvider>
     );
@@ -2011,7 +2011,7 @@ function App() {
   if (designPreviewRoute) return <DesignFirstPreview />;
   if (budgetPreviewRoute) return <RoomBudgetPreview />;
   if (customerRoute) return <CustomerProjects freshStart={customerPath.endsWith('/start')} />;
-  if (window.location.search.includes('draft=1')) return <DraftStudio />;
+  if (window.location.search.includes('draft=1') || window.location.search.includes('studio=1')) return <DraftStudio />;
   if (showDraft) return <DraftReview onOpenStudio={() => setShowDraft(false)} />;
   return (
     <QueryClientProvider client={queryClient}>

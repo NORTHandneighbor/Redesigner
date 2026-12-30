@@ -24,6 +24,7 @@ import {
 const json = (x: unknown) => Buffer.from(JSON.stringify(x, null, 2) + "\n");
 export interface SavedSelection {
   roomType: string; direction: string; sourceSha256: string; changeCategories?: CustomerChangeCategoryId[];
+  keepCategories?: CustomerChangeCategoryId[];
   products: Array<{
     productSource?: "catalog" | "customer_find";
     findSnapshot?: Record<string, unknown>;
@@ -59,6 +60,10 @@ export async function saveCustomerSelection(
   assert.equal(new Set(data.products.map(p => p.productId)).size, data.products.length, "Duplicate selected product IDs");
   const roomCategories = customerChangeCategoriesForRoom(data.roomType).categories.map(category => category.id);
   const requestedCategories = data.changeCategories ?? [];
+  const keepCategories = data.keepCategories ?? [];
+  assert(new Set(keepCategories).size === keepCategories.length, "Choose each kept category only once.");
+  assert(keepCategories.every(category => roomCategories.includes(category)),
+    "Keep only categories available for this room type.");
   assert(requestedCategories.length === 0 || new Set(requestedCategories).size === requestedCategories.length,
     "Choose each change category only once.");
   assert(requestedCategories.every(category => roomCategories.includes(category)),
@@ -120,6 +125,7 @@ export async function saveCustomerSelection(
       `${product.candidate.name} does not match the selected change categories. Add its category or remove the product.`);
   }
   saved.changeCategories = changeCategories;
+  if (keepCategories.length) saved.keepCategories = keepCategories;
   const capacity = checkReferenceCapacity(saved.products.map(p => ({
     productId: p.candidate.id, required: p.references.length, available: p.references.filter(r => r.sha256).length,
   })));
@@ -135,7 +141,7 @@ export async function saveCustomerSelection(
       price: p.candidate.price ?? (typeof p.findSnapshot?.price === "number" ? p.findSnapshot.price : null),
       currency: typeof p.findSnapshot?.currency === "string" ? p.findSnapshot.currency : "USD",
       referenceAvailable: Boolean(p.references[0]?.sha256) })),
-    changeCategories, referenceCapacity: capacity, measurements: data.measurements ?? {}, architectureRequest: data.architectureRequest ?? "",
+    changeCategories, ...(keepCategories.length ? { keepCategories } : {}), referenceCapacity: capacity, measurements: data.measurements ?? {}, architectureRequest: data.architectureRequest ?? "",
     ...(data.customerAutoFlow ? { customerAutoFlow: true } : {}),
   };
   for (const [file, bytes] of files) await d.write(id, file, bytes);
@@ -162,7 +168,7 @@ export async function prepareSavedCustomerSelection(d: AppDraftDependencies, sta
     "Saved change categories do not match the accepted room selection.");
   validateSavedReplacementRoles(correctedRoomAnalysis(state.roomAnalysis, state.objectCorrections).observations, saved.products.map(p => ({
     ...p.candidate, placementPreference: p.preference,
-  })), state.proposal, saved.changeCategories);
+  })), state.proposal, saved.changeCategories, saved.keepCategories);
   const capacity = checkReferenceCapacity(saved.products.map(p => ({
     productId: p.candidate.id, required: p.references.length, available: p.references.filter(r => r.sha256).length,
   })));
@@ -191,6 +197,7 @@ export async function prepareSavedCustomerSelection(d: AppDraftDependencies, sta
         roomAnalysis: state.roomAnalysis, measurements: state.measurements ?? {},
         effectiveMeasurements: state.effectiveMeasurements, architectureRequest: state.architectureRequest ?? "",
         proposal: state.proposal, objectCorrections: state.objectCorrections, changeCategories: saved.changeCategories,
+        keepCategories: saved.keepCategories,
       },
       source: { bytes: sourceBytes, sha256: saved.sourceSha256 }, products,
     };
